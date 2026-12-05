@@ -129,3 +129,21 @@
   .pbox { padding: 8px; }
   .prow { grid-template-columns: 18px 1fr auto; }
 }
+
+/* 真人隊伍 */
+#coopCard .cardh { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#coopCard .member { padding: 6px 0; border-top: 1px dashed var(--line2); }
+#coopCard .member.away { opacity: .6; }
+#coopCard .lead { color: var(--gold); margin-right: 3px; }
+#coopCard .off { color: var(--red); margin-left: 6px; }
+#coopCard .chp.low { background: var(--red); }
+#coopCard .atbbar.thin { height: 2px; background: var(--line2); margin-top: 2px; }
+#coopCard .atbbar.thin i { display: block; height: 100%; background: var(--dim); }
+#coopCard .line .btn.small { margin-left: 4px; min-height: 26px; padding: 0 8px; }
+.coinv { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px; margin: 4px 0; border: 1px solid var(--gold); }
+.conote { margin-top: 6px; }
+.corow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--line2); }
+.coname { display: flex; gap: 6px; margin: 10px 0; }
+.coname input { flex: 1; min-width: 0; background: transparent; color: var(--text); border: 1px solid var(--line); padding: 4px 8px; font: inherit; }
+#coopCard .member .line { flex-wrap: wrap; row-gap: 2px; }
+#coopCard .member .line > .small { min-width: 0; overflow-wrap: anywhere; }

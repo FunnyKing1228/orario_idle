@@ -347,7 +347,7 @@ function usable(c, p, act, tg) {
     case 'guard': return !on(c.arts.st, 'guard') && !on(c.arts.st, 'roar') && !has(c, 'b_ks_thirst');
     case 'potion': return c.potions > 0 && c.hp < p.maxhp && !(madOn(c, p) && c.hp >= p.maxhp * .25);
     case 'flee': return !madOn(c, p);
-    case 'taunt': return !!c.mons.length && !(c.arts.cd.taunt > 0) && (PA().alive(c).length > 0 || c.mons.some((m) => m.ext));
+    case 'taunt': return !!c.mons.length && !(c.arts.cd.taunt > 0) && (PA().alive(c).length > 0 || c.mons.some((m) => m.ext || m.co));
   }
   const [t, k] = act.split(':');
   if (t === 'art') return !!tg && artReady(c, k);
@@ -639,14 +639,18 @@ function monAct(c, m, p) {
     if (m.acts >= T.every) {
       m.acts = 0; m.ch = { ...T };
       if (has(c, 'r_scout')) { m.atb -= .3 * M(c, 'r_scout'); X(c, 'r_scout'); }
-      log(c, 'danger tele', `${m.n} ${T.cast ? '開始詠唱' : '開始'}「${T.n}」……（蓄力中${T.aoe ? '・全隊' : T.tg === 'weak' ? '・瞄準最虛弱的人' : ''}）`);
+      for (const x of PA().aoeOf(c, m)) log(x, 'danger tele', `${m.n} ${T.cast ? '開始詠唱' : '開始'}「${T.n}」……（蓄力中${T.aoe ? '・全隊' : T.tg === 'weak' ? '・瞄準最虛弱的人' : ''}）`);
       return;
     }
   }
   if (zerk(m) && !m.zerk) { m.zerk = 1; log(c, 'danger', `${m.n} 受了重傷，狂暴了！（攻擊 ×1.4、動作變快）`); }
   // 組隊：範圍攻擊打全隊；其他照仇恨挑目標（沒有隊友時一定打玩家，而且不吃亂數，跟單人完全一樣）
-  if (rel && rel.aoe) { hitPlayer(c, m, p, rel); if (c.state === 'hunt' && !c.loc.town) PA().hitAllies(c, m, rel); return; }
+  if (rel && rel.aoe) {
+    for (const x of PA().aoeOf(c, m)) { hitPlayer(x, m, x === c ? p : E.stats(x), rel); if (x.state === 'hunt' && !x.loc.town) PA().hitAllies(x, m, rel); } // 真人組隊：同場每個人
+    return;
+  }
   const tg = PA().target(c, m, rel);
+  if (m._tgC) { const o = m._tgC; m._tgC = null; if (o !== c) { c = o; p = E.stats(c); } } // 真人組隊：怪物轉向別的玩家
   // 掩護：要打殘血的隊友時，你衝過去替他挨
   if (tg && has(c, 'g_cover') && tg.hp < tg.s.maxhp * .5 * M(c, 'g_cover') && c.hp > p.maxhp * .25 && !on(c.arts.st, 'stun') && !(c.arts.md > 0)) {
     log(c, 'me', `你衝到 ${tg.n} 前面，替他擋下 ${m.n} 的${rel ? `「${rel.n}」` : '攻擊'}！`);
@@ -845,6 +849,7 @@ function fightTick(c, p) {
   // 怪物身上的狀態：流血、燃燒、再生
   for (const m of [...c.mons]) {
     if (!c.mons.includes(m) || m.ext) continue; // 樓層主的狀態由 boss.js 統一處理（不然幾個人就扣幾次）
+    if (m.co) { if (m.stk === PA().CO().tk()) continue; m.stk = PA().CO().tk(); } // 真人組隊：共用的怪也一樣
     const S = mst(m);
     if (m.sti > 0) m.sti -= TICK;
     let dot = 0;

@@ -1,0 +1,327 @@
+// 歐拉麗・文字掛機版（fun 分支）：真人組隊（co-op）
+//
+// 隊伍只放在記憶體（G）；角色身上記 c.coop = { g }。伺服器重開時隊伍解散（init 清掉），每個人留在原地繼續單人掛機。
+// 「同一場戰鬥」＝跟隊長在同一個區域（不在路上、不在地面）的隊員。這些人的 c.mons 指向同一個陣列 g.mons，
+// 怪物物件也是同一批（跟歌利亞一樣）。引擎每個角色 tick 前後呼叫 pre/post：
+//   pre：把共用的陣列交給他；post：他這回合打倒的怪（hp<=0 或 gone）從共用陣列拿掉，新叫出來的加進去。
+//   撤退、倒下、移動的人不會動到共用的怪（只是自己離開）。
+// 共用的怪（m.co）一個世界 tick 只行動一次、狀態只扣一次（m.tk / m.stk 記在哪一個 tick 動過）。
+// 怪由隊長叫出來（隊員不叫），數量、HP、出現速度照「整場的人數（真人＋NPC 隊友）」算。
+// 打倒：有出手的人各自結算（自己的魔石、掉落、任務、探索），但每人每隻只拿 f = 怪的 HP 倍率 / 在場真人數 的份
+//   （累積到 1 才拿一整份），所以每個人每小時的收穫、任務進度跟單人差不多。成長只來自自己的行動（arts.strike / 被打）。
+// 斷線：角色照常掛機；離線超過 GRACE_S（預設 120 秒）會進入 away（engine），這時自動離開隊伍。
+'use strict';
+const H = require('./hooks');
+const E = require('./engine');
+let PY = null; const P = () => PY || (PY = require('./party'));
+
+const HUMAN_MAX = 4, TOTAL_MAX = 6, INV_TTL = 5 * 60 * 1000;
+const G = new Map();
+let seq = 0, TK = 0;
+const log = (c, cls, s) => E.log(c, cls, s);
+const say = (s) => { try { if (H.api.say) H.api.say('news', '', s); } catch (_) { /* */ } };
+const byId = (id) => P().chars().find((x) => String(x.id) === String(id)) || null;
+const grp = (c) => (c && c.coop && G.get(c.coop.g)) || null;
+const lead = (g) => byId(g.lead);
+const mems = (g) => g.mem.map(byId).filter(Boolean);
+const locKey = (c) => (!c || c.trip || !c.loc || c.loc.town ? null : c.loc.f + ':' + c.loc.zone);
+const inTown = (c) => !!(c.loc && c.loc.town && !c.trip);
+// 跟隊長在同一場戰鬥
+function inInst(c) {
+  const g = grp(c); if (!g) return false;
+  const L = lead(g); if (!L) return false;
+  const k = locKey(c);
+  return !!k && k === locKey(L) && c.state !== 'away' && L.state !== 'away';
+}
+const inst = (g) => mems(g).filter(inInst);
+const fighting = (x) => x.state === 'hunt' && x.hp > 0 && !x.trip && !(x.loc && x.loc.town);
+const npcN = (x) => (x.loc && x.loc.town ? (x.party ? x.party.ids.length : 0) : P().alive(x).length);
+const bodies = (g) => mems(g).reduce((s, x) => s + 1 + npcN(x), 0);
+
+// ---------------- 引擎用 ----------------
+const tk = () => TK;
+// 同一場戰鬥裡、除了自己以外有幾個人（真人＋NPC）；不在共同戰鬥裡回 null（照原本的 NPC 隊友算）
+function others(c) {
+  if (!G.size || !inInst(c)) return null;
+  return inst(grp(c)).reduce((s, x) => s + 1 + P().alive(x).length, 0) - 1;
+}
+const humans = (c) => (G.size && inInst(c) ? inst(grp(c)).length : 1);
+const coOf = (c) => (G.size && inInst(c) ? grp(c).id : 0);
+const canSpawn = (c) => !(G.size && inInst(c) && grp(c).lead !== c.id);
+// 自動挑戰：同場的真人 HP 也要到門檻
+const ready = (c, pct) => !(G.size && inInst(c)) || inst(grp(c)).every((x) => x === c || x.state !== 'hunt' || x.hp / E.stats(x).maxhp * 100 >= pct - 1e-9);
+function tag(g, m) { if (m && !m.ext) m.co = g.id; }
+function clean(g) { for (let i = g.mons.length - 1; i >= 0; i--) { const m = g.mons[i]; if (!m || m.hp <= 0 || m.gone) g.mons.splice(i, 1); } }
+// 共用陣列要對著隊長現在的位置；換地方就清掉（新的地方重新來）
+function place(g) {
+  const L = lead(g), k = locKey(L);
+  if (g.key === k) return;
+  g.key = k; g.mons = k && L ? L.mons.filter((m) => m && m.hp > 0) : [];
+  for (const m of g.mons) tag(g, m);
+}
+function begin() {
+  TK++;
+  if (!G.size) return;
+  const t = Date.now();
+  for (const g of [...G.values()]) {
+    for (const [id, at] of Object.entries(g.inv)) if (t - at > INV_TTL) delete g.inv[id];
+    fixLead(g);
+  }
+}
+function pre(c) {
+  if (!G.size || !c.coop) return;
+  const g = grp(c);
+  if (!g) { delete c.coop; return; }
+  if (c.state === 'away') { leave(c, `${c.name} 離線太久，離開了隊伍。`); return; }
+  c._co = null;
+  // 不在共同戰鬥裡（被留在原地、剛離開）：身上不該留著隊伍的怪
+  if (!inInst(c)) { if (c.mons.some((m) => m && m.co)) c.mons = c.mons.filter((m) => !m.co); return; }
+  place(g);
+  if (c.mons !== g.mons) { for (const m of c.mons) if (m && m.hp > 0 && !g.mons.includes(m)) { tag(g, m); g.mons.push(m); } }
+  c.mons = g.mons; c._co = g.key;
+  const L = lead(g); if (L && L !== c) c.hunt = L.hunt;
+}
+function post(c) {
+  if (!c._co) return;
+  const k = c._co; c._co = null;
+  const g = grp(c);
+  if (!g || g.key !== k || locKey(c) !== k || !inInst(c)) return; // 撤退、倒下、移動：自己離開，不動共用的怪
+  if (c.mons !== g.mons) {
+    const mine = new Set(c.mons);
+    for (const m of c.mons) if (m && !g.mons.includes(m)) { tag(g, m); g.mons.push(m); }
+    for (let i = g.mons.length - 1; i >= 0; i--) { const m = g.mons[i]; if (!mine.has(m) && (m.hp <= 0 || m.gone)) g.mons.splice(i, 1); }
+  }
+  clean(g);
+}
+// 世界 tick 結束（樓層主行動前後）：同場的人都拿到同一個陣列
+function endTick() {
+  if (!G.size) return;
+  for (const g of G.values()) {
+    place(g); clean(g);
+    for (const x of inst(g)) x.mons = g.mons;
+  }
+}
+
+// ---------------- 仇恨、目標 ----------------
+function units(c) {
+  const out = [];
+  for (const x of inst(grp(c))) {
+    if (!fighting(x)) continue;
+    out.push({ c: x, a: null });
+    for (const a of P().alive(x)) out.push({ c: x, a });
+  }
+  return out;
+}
+const ukey = (u) => (u.a ? 'a:' + u.c.id + ':' + u.a.id : 'p:' + u.c.id);
+const uhp = (u) => (u.a ? u.a.hp / u.a.s.maxhp : u.c.hp / E.stats(u.c).maxhp);
+function top(c, m) {
+  const U = units(c); if (!U.length) return null;
+  const ag = P().agOf(c, m);
+  let best = U[0], bv = -1;
+  for (const u of U) { const v = ag[ukey(u)] != null ? ag[ukey(u)] : (u.a ? 0 : 1); if (v > bv) { bv = v; best = u; } }
+  return best;
+}
+// 怪物要打誰：回傳 NPC 隊友物件或 null（玩家）；m._tgC 是被打的那個真人（arts.monAct 換成他）
+function target(c, m, rel, rnd, RAND_TG) {
+  const U = units(c);
+  if (!U.length) { m._tgC = c; return null; }
+  let u;
+  if (rel && rel.tg === 'weak') { u = U[0]; for (const x of U) if (uhp(x) < uhp(u)) u = x; }
+  else { u = top(c, m); if (!(m.taunt > 0) && rnd() < RAND_TG) u = U[Math.floor(rnd() * U.length)]; }
+  m._tgC = u.c; m.tgt = ukey(u);
+  return u.a;
+}
+function tgName(c, m) { const u = top(c, m); return !u ? null : u.a ? u.a.n : u.c === c ? '你' : u.c.name; }
+// 範圍攻擊、蓄力的提示：同場在打的每個人
+const aoeOf = (c, m) => (m && m.co && G.size && inInst(c) ? inst(grp(c)).filter(fighting) : [c]);
+
+// ---------------- 打倒：有出手的人各自結算 ----------------
+function kill(c, m) {
+  const g = grp(c); if (!g || !inInst(c)) return false;
+  const L = inst(g), hn = L.length; if (hn < 2) return false;
+  m.hp = Math.min(m.hp, 0);
+  const f = Math.min(1, (m.pk || 1) / hn), dm = m.dm || {};
+  for (const x of L) {
+    if (x !== c && !(dm[x.id] > 0)) continue;
+    x.coK = (x.coK || 0) + f;
+    if (x.coK >= 1 - 1e-9) { x.coK -= 1; E.reward(x, m); }
+    else log(x, 'loot', `${m.n} 倒下了。（隊伍分配：這隻的魔石和掉落歸隊友）`);
+  }
+  return true;
+}
+const credit = (c, m, d) => { if (m.co && d > 0) { const dm = m.dm || (m.dm = {}); dm[c.id] = (dm[c.id] || 0) + d; } };
+
+// ---------------- 隊伍管理 ----------------
+function tell(g, s, cls = 'sys') { for (const x of mems(g)) log(x, cls, s); }
+function mkGroup(c) { const g = { id: ++seq, lead: c.id, mem: [c.id], inv: {}, mons: [], key: null }; G.set(g.id, g); c.coop = { g: g.id }; return g; }
+function passLead(g, why) {
+  const M = mems(g).filter((x) => String(x.id) !== String(g.lead) && x.state !== 'away');
+  const nx = M.find((x) => locKey(x)) || M.find((x) => x.online) || M[0];
+  if (!nx) return;
+  g.lead = nx.id; g.key = null;
+  tell(g, `${why}${nx.name} 接手當隊長。`);
+}
+function fixLead(g) {
+  const L = lead(g);
+  if (!L) { g.mem = g.mem.filter((id) => byId(id)); if (!g.mem.length) { G.delete(g.id); return; } passLead(g, ''); return; }
+  // 隊長回到地面（倒下、自己回去），還有人在地城裡：交給地城裡的人
+  if (inTown(L) && mems(g).some((x) => x !== L && locKey(x))) passLead(g, `隊長 ${L.name} 回到了地面，`);
+}
+function detach(c, g) {
+  if (c.mons === g.mons) c.mons = c.mons.filter((m) => m.ext); // 自己退開（共用的怪留給隊伍）
+  delete c.coop; c._co = null;
+}
+function leave(c, msg) {
+  const g = grp(c); if (!g) { delete c.coop; return; }
+  g.mem = g.mem.filter((id) => String(id) !== String(c.id));
+  detach(c, g);
+  log(c, 'sys', msg || '你離開了隊伍。');
+  tell(g, msg || `${c.name} 離開了隊伍。`);
+  if (g.mem.length <= 1) return dissolve(g, '隊伍只剩一個人，解散了。');
+  if (String(g.lead) === String(c.id)) passLead(g, '');
+}
+function dissolve(g, msg) {
+  for (const x of mems(g)) {
+    if (x.mons === g.mons) x.mons = g.mons.slice();
+    for (const m of x.mons) if (m.co) { m.co = 0; m.ag = null; m.dm = null; }
+    delete x.coop; x._co = null;
+    if (msg) log(x, 'sys', msg);
+  }
+  G.delete(g.id);
+}
+const sameSpot = (x, L) => (inTown(x) && inTown(L)) || (!!locKey(x) && locKey(x) === locKey(L));
+const onlineish = (x) => x.online || Date.now() - (x.lastSeen || 0) < E.GRACE * 1000;
+function invite(c, name) {
+  name = String(name || '').trim();
+  const t = P().chars().find((x) => x.name === name);
+  if (!t) return `找不到叫「${name}」的冒險者。`;
+  if (t === c) return '不能邀請自己。';
+  if (!t.online) return `${t.name} 現在不在線上。`;
+  let g = grp(c);
+  if (g && String(g.lead) !== String(c.id)) return '只有隊長能邀請。';
+  if (grp(t)) return `${t.name} 已經在別的隊伍裡了。`;
+  const hn = g ? g.mem.length : 1;
+  if (hn >= HUMAN_MAX) return `真人最多 ${HUMAN_MAX} 位。`;
+  const b = (g ? bodies(g) : 1 + npcN(c)) + 1 + npcN(t);
+  if (b > TOTAL_MAX) return `一場戰鬥最多 ${TOTAL_MAX} 人（真人＋NPC 隊友）：加上 ${t.name}${npcN(t) ? `和他的 ${npcN(t)} 位隊友` : ''}會變成 ${b} 人。先減少 NPC 隊友。`;
+  if (!g) g = mkGroup(c);
+  if (g.inv[t.id]) return `已經邀請過 ${t.name} 了，等他回覆。`;
+  g.inv[t.id] = Date.now();
+  log(c, 'sys', `你邀請了 ${t.name} 加入隊伍（5 分鐘內有效）。`);
+  log(t, 'sys', `${c.name} 邀請你加入隊伍。到隊伍卡上按「接受」。`);
+  return null;
+}
+function accept(c, gid) {
+  const g = G.get(Number(gid));
+  if (!g || !g.inv[c.id]) return '這個邀請已經失效了。';
+  if (grp(c)) return '你已經在隊伍裡了，先離開。';
+  if (!inTown(c)) return '要回到地面才能加入隊伍。';
+  delete g.inv[c.id];
+  if (g.mem.length >= HUMAN_MAX) return `隊伍已經滿了（真人最多 ${HUMAN_MAX} 位）。`;
+  if (bodies(g) + 1 + npcN(c) > TOTAL_MAX) return `加上你（和你的 NPC 隊友）會超過 ${TOTAL_MAX} 人。先減少 NPC 隊友。`;
+  g.mem.push(c.id); c.coop = { g: g.id };
+  const L = lead(g);
+  tell(g, `${c.name} 加入了隊伍。（隊長：${L ? L.name : '?'}）`);
+  say(`${c.name} 加入了 ${L ? L.name : ''} 的隊伍。`);
+  if (L && !inTown(L)) log(c, 'sys', `隊長在${L.trip ? '路上' : ` B${L.loc.f}`}。按「歸隊」去找他。`);
+  return null;
+}
+function follow(c) {
+  const g = grp(c); if (!g) return '你不在隊伍裡。';
+  const L = lead(g); if (!L || L === c) return '你就是隊長。';
+  if (c.trip) return '正在移動中。';
+  if (sameSpot(c, L)) return '你已經在隊長身邊了。';
+  const to = L.trip ? { f: L.trip.to, z: L.trip.zone } : inTown(L) ? { f: 0 } : { f: L.loc.f, z: L.loc.zone };
+  if (!to.f) { log(c, 'sys', '回地面跟隊長會合。'); return E.toTown(c); }
+  if ((c.maxFloor || 1) < to.f) return `你還沒到過 B${to.f}。`;
+  const e = E.goDungeon(c, to.f, to.z); if (e) return e;
+  log(c, 'sys', `往隊長那裡去（B${to.f}）。`);
+  return null;
+}
+// 隊長移動：同一個地方的隊員一起走（路上的秒數對齊）
+function moveTogether(c, fn) {
+  const g = grp(c); if (!g) return undefined;
+  if (String(g.lead) !== String(c.id)) return null;
+  const W = mems(g).filter((x) => x !== c && sameSpot(x, c));
+  const r0 = fn(c, true); if (r0) return r0;
+  for (const x of W) {
+    if (!onlineish(x)) { leave(x, `${x.name} 不在線上，離開了隊伍。`); continue; }
+    const e = fn(x, false);
+    if (e) { log(x, 'sys', `沒能跟上隊伍：${e}`); continue; }
+    if (x.trip && c.trip) { x.trip.left = c.trip.left; x.trip.total = c.trip.total; }
+  }
+  return 'ok';
+}
+function command(c, m) {
+  switch (m.a) {
+    case 'c_inv': return invite(c, m.n);
+    case 'c_acc': return accept(c, m.g);
+    case 'c_dec': { const g = G.get(Number(m.g)); if (g && g.inv[c.id]) { delete g.inv[c.id]; const L = lead(g); if (L) log(L, 'sys', `${c.name} 婉拒了邀請。`); } return null; }
+    case 'c_leave': return grp(c) ? (leave(c), null) : '你不在隊伍裡。';
+    case 'c_kick': {
+      const g = grp(c); if (!g || String(g.lead) !== String(c.id)) return '只有隊長能請人離開。';
+      const t = byId(m.id); if (!t || t === c || !g.mem.some((id) => String(id) === String(t.id))) return '這個人不在隊伍裡。';
+      leave(t, `${t.name} 被隊長請出了隊伍。`); return null;
+    }
+    case 'c_lead': {
+      const g = grp(c); if (!g || String(g.lead) !== String(c.id)) return '只有隊長能交出隊長。';
+      const t = byId(m.id); if (!t || t === c || !g.mem.some((id) => String(id) === String(t.id))) return '這個人不在隊伍裡。';
+      g.lead = t.id; g.key = null; tell(g, `${c.name} 把隊長交給了 ${t.name}。`); return null;
+    }
+    case 'c_follow': return follow(c);
+    case 'c_list': c._coList = Date.now(); return null;
+  }
+  const g = grp(c); if (!g) return undefined;
+  const isLead = String(g.lead) === String(c.id);
+  switch (m.a) {
+    case 'go': {
+      if (!isLead) return '在隊伍裡由隊長決定去哪裡。可以按「歸隊」回到隊長身邊，或離開隊伍。';
+      const f = Math.floor(Number(m.f));
+      const slow = mems(g).find((x) => x !== c && sameSpot(x, c) && (x.maxFloor || 1) < f);
+      if (slow) return `${slow.name} 還沒到過 B${f}，隊伍去不了。`;
+      const r = moveTogether(c, (x) => E.goDungeon(x, m.f, m.zone));
+      return r === 'ok' ? null : r;
+    }
+    case 'town': {
+      if (!isLead) return undefined; // 隊員自己回地面：可以（留在隊伍裡，之後再歸隊）
+      const r = moveTogether(c, (x) => E.toTown(x));
+      return r === 'ok' ? null : r;
+    }
+    case 'hunt': return isLead ? undefined : '狩獵由隊長決定（你會跟著隊長）。';
+  }
+  return undefined;
+}
+// p_set（NPC 隊友）的人數上限
+function npcCap(c, n) {
+  const g = grp(c); if (!g) return null;
+  const b = bodies(g) - npcN(c) + n;
+  return b > TOTAL_MAX ? `隊伍裡已經有 ${bodies(g) - npcN(c)} 人，再帶 ${n} 位 NPC 會超過 ${TOTAL_MAX} 人。` : null;
+}
+function where(x) {
+  if (x.trip) return x.trip.to ? `往 B${x.trip.to}` : '回地面中';
+  if (inTown(x)) return '地面';
+  return `B${x.loc.f}`;
+}
+function view(c) {
+  const out = {};
+  const g = grp(c);
+  if (g) {
+    const L = lead(g);
+    out.co = { id: g.id, lead: L ? L.name : '', me: String(g.lead) === String(c.id), with: !!(L && sameSpot(c, L)),
+      mem: mems(g).map((x) => { const p = E.stats(x); return { id: x.id, n: x.name, lv: x.lv, hp: Math.max(0, Math.round(x.hp)), maxhp: p.maxhp, atb: Math.min(1, x.atb || 0), st: x.state, where: where(x), on: !!x.online, npc: npcN(x), lead: String(x.id) === String(g.lead), me: x === c, with: !!(L && sameSpot(x, L)) }; }),
+      inv: Object.keys(g.inv).map((id) => (byId(id) || {}).name).filter(Boolean), max: HUMAN_MAX, total: TOTAL_MAX, bodies: bodies(g) };
+  }
+  const inv = [];
+  for (const x of G.values()) if (x.inv[c.id]) { const L = lead(x); inv.push({ g: x.id, from: L ? L.name : '?', n: x.mem.length }); }
+  if (inv.length) out.coInv = inv;
+  if (c._coList && Date.now() - c._coList < 60000) {
+    out.coOnline = P().chars().filter((x) => x !== c && x.online && x.name).slice(0, 60).map((x) => ({ n: x.name, lv: x.lv, busy: !!grp(x), here: inTown(x) }));
+  }
+  return out;
+}
+function init(c) {
+  if (c && c.coop) { delete c.coop; log(c, 'sys', '伺服器重新啟動過，真人隊伍解散了（你留在原地繼續）。'); }
+  if (c) { delete c._co; delete c._coList; if (Array.isArray(c.mons)) for (const m of c.mons) if (m && m.co) { m.co = 0; m.ag = null; m.dm = null; } }
+}
+const _reset = () => { G.clear(); };
+module.exports = { G, tk, begin, pre, post, endTick, others, humans, coOf, canSpawn, ready, target, tgName, top, aoeOf, kill, credit, command, npcCap, view, init, inInst, grp, leave, dissolve, units, _reset, HUMAN_MAX, TOTAL_MAX };

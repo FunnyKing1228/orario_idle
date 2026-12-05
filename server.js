@@ -1,6 +1,6 @@
 // 歐拉麗・文字掛機版：伺服器（一個伺服器就是一個世界）
 // node server.js [埠，預設 8740]
-// 給朋友連：HOST=$(tailscale ip -4) node server.js
+// 給朋友連：HOST=127.0.0.1,$(tailscale ip -4) node server.js（自己用 127.0.0.1＋token，朋友用 Tailscale IP）
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -66,17 +66,26 @@ function whois(ip, cb, i = 0) {
 
 // ---------------- 網頁 ----------------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
-const server = http.createServer((req, res) => {
+const handler = (req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/') p = '/index.html';
   const file = path.join(PUB, path.normalize(p));
   if (!file.startsWith(PUB) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('not found'); }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
   fs.createReadStream(file).pipe(res);
-});
+};
 
 // ---------------- 連線 ----------------
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ noServer: true });
+// HOST 可以用逗號列多個位址，例如 HOST=127.0.0.1,100.x.y.z：自己用 localhost＋token，朋友用 Tailscale
+const servers = String(HOST).split(',').map((h) => h.trim()).filter(Boolean).map((h) => {
+  const sv = http.createServer(handler);
+  sv.on('upgrade', (req, sock, head) => {
+    if (req.url.split('?')[0] !== '/ws') return sock.destroy();
+    wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws, req));
+  });
+  return { h, sv };
+});
 const socks = new Set();
 const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
 // 聊天和廣播：存最後 60 句，新連線補給他
@@ -120,7 +129,9 @@ wss.on('connection', (ws, req) => {
       const ts = await tsReady;
       const tok = String(m.token || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40);
       if (!ts && !tok) return send(ws, { t: 'err', s: '沒有身分。' });
+      const old = ws.key;
       ws.key = ts || 'tok_' + tok;
+      if (old && old !== ws.key) setOnline(old); // 同一條連線換了身分：舊的角色要標成離線
       setOnline(ws.key);
       const c = world.chars[ws.key];
       if (!c) return send(ws, { t: 'create', weapons: Object.entries(D.WEAP).map(([k, w]) => ({ k, n: w.n, type: D.WTYPE[w.t].n, d: D.WEAP_DESC[k] })) });
@@ -213,7 +224,7 @@ function push(ws, full) {
   const log = c.log.filter((l) => l.i > ws.lastLog);
   if (log.length) ws.lastLog = log[log.length - 1].i;
   const all = Object.values(world.chars);
-  const here = all.filter((o) => o.online && o !== c && (c.loc.town ? o.loc.town : o.loc.f === c.loc.f && o.loc.zone === c.loc.zone))
+  const here = all.filter((o) => o.online && o !== c && (c.loc.town ? o.loc.town : !c.trip && !o.trip && o.loc.f === c.loc.f && o.loc.zone === c.loc.zone)) // 路上的人不算「在這裡」
     .map((o) => ({ n: o.name, st: o.state }))
     .concat(H.run('here', c, world) || []); // NPC 冒險者等：[{ n, st, sub? }]
   const w = { online: all.filter((o) => o.online).length, hunting: all.filter((o) => o.online && !o.loc.town).length,
@@ -232,6 +243,6 @@ setInterval(() => {
   for (const ws of socks) if (ws.key) push(ws);
 }, E.TICK * 1000);
 
-server.listen(PORT, HOST, () => console.log(`歐拉麗・文字掛機版：http://${HOST}:${PORT}/  （存檔：${DATA_DIR}）`));
+for (const { h, sv } of servers) sv.listen(PORT, h, () => console.log(`歐拉麗・文字掛機版：http://${h}:${PORT}/  （存檔：${DATA_DIR}）`));
 const bye = () => { for (const c of Object.values(world.chars)) dirty.add(c.id); saveAll(); process.exit(0); };
 process.on('SIGINT', bye); process.on('SIGTERM', bye);

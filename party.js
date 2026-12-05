@@ -15,6 +15,7 @@ const H = require('./hooks');
 const E = require('./engine'); // engine 在 module.exports 之後才 require 這裡
 let A = null; const AR = () => A || (A = require('./arts'));
 let B = null; const BO = () => B || (B = require('./boss'));
+let CQ = null; const CO = () => CQ || (CQ = require('./coop')); // 真人組隊
 
 const TICK = .5;
 const RAND_TG = Number(process.env.RAND_TG || .4); // 怪物不看仇恨、隨便挑一個人打的機率（亂戰）
@@ -113,7 +114,7 @@ function inParty(id) {
   return chars().some((c) => c.party && inDun(c) && c.party.mem.some((a) => a.id === id && !a.ko));
 }
 // 仇恨的 key：一般的怪是每個玩家自己的（me／隊友 id）；樓層主是全伺服器共用的，要加上玩家 id
-const tkey = (c, m, who) => (m.ext ? (who === 'me' ? 'p:' + c.id : 'a:' + c.id + ':' + who) : who);
+const tkey = (c, m, who) => (m.ext || m.co ? (who === 'me' ? 'p:' + c.id : 'a:' + c.id + ':' + who) : who);
 // 玩家的仇恨倍率：盾衛流派的節點、防禦姿態
 function meK(c) {
   const sn = (c.arts && c.arts.sn) || {};
@@ -122,6 +123,7 @@ function meK(c) {
   return k;
 }
 function agOf(c, m) {
+  if (m.co && !m.ext) { if (!m.ag || m.ag._c !== 'g') m.ag = { _c: 'g' }; return m.ag; } // 真人組隊：整場共用一張表
   if (m.ag && m.ag._c === (m.ext ? 'x' : c.id)) return m.ag;
   if (m.ext) { m.ag = m.ag || { _c: 'x' }; return m.ag; }
   // 第一次：前衛的初始仇恨比較高
@@ -132,17 +134,19 @@ function agOf(c, m) {
 function addThreat(c, m, who, v) {
   if (!m || !(v > 0)) return;
   const ag = agOf(c, m), k = tkey(c, m, who);
-  if (m.ext && ag[k] == null) ag[k] = who === 'me' ? PD.ME_START * meK(c) : PD.ROLE[(c.party.mem.find((a) => a.id === who) || { role: 'back' }).role].start;
+  if ((m.ext || m.co) && ag[k] == null) ag[k] = who === 'me' ? PD.ME_START * meK(c) : PD.ROLE[(c.party.mem.find((a) => a.id === who) || { role: 'back' }).role].start;
   ag[k] = (ag[k] || 0) + v;
 }
 // 玩家打中（arts.strike 呼叫）：累積仇恨；樓層主記傷害
 function onPlayerHit(c, m, d) {
   if (m.ext) BO().credit(c, null, d);
-  if (!m.ext && !alive(c).length) return;
+  if (m.co) CO().credit(c, m, d);
+  if (!m.ext && !m.co && !alive(c).length) return;
   addThreat(c, m, 'me', d * meK(c));
 }
 // 目前這隻怪在打誰（null＝玩家）
 function topOf(c, m) {
+  if (m.co && !m.ext) { const u = CO().top(c, m); return u && u.c === c ? u.a : null; } // 真人組隊：只回自己的 NPC 隊友
   const al = alive(c);
   if (!al.length) return null;
   const ag = agOf(c, m);
@@ -153,6 +157,7 @@ function topOf(c, m) {
 // 怪物要打誰（arts.monAct 呼叫）；沒有隊友就一定是玩家（而且不吃亂數，跟單人時完全一樣）
 function target(c, m, rel) {
   if (m.ext) return null;
+  if (m.co && CO().inInst(c)) return CO().target(c, m, rel, rnd, RAND_TG);
   const al = alive(c);
   if (!al.length) return null;
   if (rel && rel.tg === 'weak') {
@@ -169,6 +174,7 @@ function target(c, m, rel) {
 }
 function tgName(c, m) {
   if (m.ext) return BO().tgName(c);
+  if (m.co && CO().inInst(c)) return CO().tgName(c, m);
   if (!alive(c).length) return null;
   const t = topOf(c, m);
   return t ? t.n : '你';
@@ -190,20 +196,27 @@ function taunt(c, who) {
 // 有隊友時，怪物的攻擊會分散到每個人身上，玩家被打、閃避的次數會少很多（耐久、敏捷長不起來）。
 // 所以「自己被打／閃開」那一下的耐久、敏捷成長照人數補回來，讓每小時的成長跟單人差不多（不會更快：sim 校準）。
 const SHARE_K = Number(process.env.SHARE_K || .35);
+const HSHARE = Number(process.env.HSHARE || 1.1);
 const HP_N = Number(process.env.HP_N || .35);   // 每多一位隊友，新出現的怪 HP +35%
-const hpK = (c) => 1 + HP_N * alive(c).length;
+// 同一場戰鬥裡除了自己的人數（真人組隊時算整場；不然就是自己的 NPC 隊友）
+const nOth = (c) => { const n = CO().others(c); return n == null ? alive(c).length : n; };
+// 加權：NPC 隊友（比較弱）和真人隊友各算各的（真人的權重用 sim --humans 校準，讓每個人分到的怪和單人差不多）
+const HP_H = Number(process.env.HP_H || .5), CAP_H = Number(process.env.CAP_H || 1), RATE_H = Number(process.env.RATE_H || 1);
+const wOth = (c, kn, kh) => { const n = nOth(c); if (!n) return 0; const h = CO().humans(c); return (n - (h - 1)) * kn + (h - 1) * kh; };
+const hpK = (c) => 1 + wOth(c, HP_N, HP_H);
 function gainK(c, k) {
   if (k !== 'end' && k !== 'agi') return 1;
-  const n = c.party ? c.party.mem.filter((a) => !a.ko).length : 0;
-  return n ? 1 + SHARE_K * n : 1;
+  const n = c.party ? nOth(c) : 0; if (!n) return 1;
+  const h = CO().humans(c); // 真人隊友搶的是同一份仇恨（平分），補得比 NPC 多（sim --humans 校準）
+  return 1 + SHARE_K * (n - (h - 1)) + (h > 1 ? HSHARE * Math.pow(h - 1, .45) : 0);
 }
 
 // ---------------- 出怪：人多怪多，但每個人分到的不會變多（引擎呼叫）----------------
 const CAP_N = Number(process.env.CAP_N || .5);
-const capAdd = (c) => Math.round(alive(c).length * CAP_N + .01); // 隊友 1–2 位 +1、3 位 +2（範圍、貫穿武器不會因為怪擠在一起長太快）
-const rateK = (c) => 1 / (1 + .5 * alive(c).length);
+const capAdd = (c) => Math.round(wOth(c, CAP_N, CAP_H) + .01); // 隊友 1–2 位 +1、3 位 +2（範圍、貫穿武器不會因為怪擠在一起長太快）
+const rateK = (c) => 1 / (1 + wOth(c, .5, RATE_H));
 // 自動挑戰：隊友的 HP 也要到門檻（倒下的不算）
-const ready = (c, pct) => alive(c).every((a) => a.hp / a.s.maxhp * 100 >= pct - 1e-9);
+const ready = (c, pct) => alive(c).every((a) => a.hp / a.s.maxhp * 100 >= pct - 1e-9) && CO().ready(c, pct);
 const restDone = (c) => alive(c).every((a) => a.hp >= a.s.maxhp);
 function regen(c, k) { for (const a of alive(c)) a.hp = Math.min(a.s.maxhp, a.hp + a.s.maxhp * k * TICK); }
 function restTick(c, p, k) { regen(c, k); for (const a of alive(c)) { cool(a); a.fx = {}; a.doing = '休息'; } }
@@ -213,7 +226,7 @@ function cool(a) { for (const k of Object.keys(a.cd)) { a.cd[k] -= TICK; if (a.c
 function tick(c, p) {
   const P = c.party; if (!P || !P.mem.length) return;
   const z = E.areaHere(c);
-  for (const m of c.mons) if (m.taunt > 0) m.taunt -= TICK;
+  for (const m of c.mons) if (m.taunt > 0 && !(m.co && m.ttk === CO().tk())) { m.taunt -= TICK; if (m.co) m.ttk = CO().tk(); }
   for (const a of alive(c)) {
     cool(a);
     // 狀態：暈眩、流血、燃燒、中毒、緩速
@@ -300,6 +313,7 @@ function strike(c, a, m, mul, verb, o = {}) {
   m.hp -= d; a.dmg += d;
   addThreat(c, m, a.id, d * PD.ROLE[a.role].threat);
   if (m.ext) BO().credit(c, a, d);
+  if (m.co) CO().credit(c, m, d);
   log(c, 'ally' + (o.basic ? ' ab' : '') + (crit ? ' crit' : ''), `${a.n} ${o.basic ? verb + '，' : '的' + verb + '打中，'}${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
   if (m.hp > 0) {
     if (o.int && m.ch) {
@@ -392,6 +406,7 @@ function setParty(c, ids) {
   if (!Array.isArray(ids)) return '隊伍的格式不對。';
   ids = [...new Set(ids.map(String))];
   if (ids.length > PD.PARTY_MAX) return `最多帶 ${PD.PARTY_MAX} 位隊友。`;
+  { const e = CO().npcCap(c, ids.length); if (e) return e; }
   const R = roster(c), ok = new Set(R.map((n) => n.id));
   const bad = ids.find((id) => !ok.has(id));
   if (bad) return '這位現在不能一起下地城（可能在養傷、遠征，或已經不在名單上）。';
@@ -547,11 +562,13 @@ function view(c) {
   };
   if (c.loc.town || P.want) { out.px.roster = rosterView(c); P.want = false; }
   if (inRivira(c)) out.rv = riviraView(c);
+  Object.assign(out.px, CO().view(c));
   return out;
 }
 
 // ---------------- 指令 ----------------
 function command(c, m) {
+  { const r = CO().command(c, m); if (r !== undefined) return r; }
   switch (m.a) {
     case 'p_set': return setParty(c, m.ids);
     case 'p_roster': c.party.want = true; RV_CACHE.delete(c.id); return null;
@@ -563,7 +580,7 @@ function command(c, m) {
 }
 
 // ---------------- 鉤子 ----------------
-H.on('init', init);
+H.on('init', (c) => { init(c); CO().init(c); });
 H.on('town', (c, fainted) => onTown(c, fainted));
 H.on('faint', (c) => { for (const a of alive(c)) a.doing = '撤退'; });
 H.on('view', view);
@@ -579,7 +596,8 @@ module.exports = {
   init, roster, allyStats, mkAlly, alive, inParty, target, tgName, taunt, onPlayerHit, addThreat, topOf, capAdd, rateK, ready, restDone, regen, restTick,
   tick, hitAlly, hitAllies, down, setParty, depart, dismiss, onTown, inRivira, rivira, view, command, now, today, news, event, chars, clockKind,
   setRoster, setClock, strike, meK, tkey, agOf, CH,
-  gainK, hpK, passable: () => BO().passable(), worldTick: () => BO().tick(),
+  gainK, hpK, passable: () => BO().passable(), worldTick: () => { CO().endTick(); BO().tick(); CO().endTick(); },
+  CO: () => CO(), aoeOf: (c, m) => CO().aoeOf(c, m),
 };
 // 樓層主在 boss.js（會註冊自己的鉤子和 H.api.boss）
 BO();

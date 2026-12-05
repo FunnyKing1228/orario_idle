@@ -133,6 +133,7 @@ function spawn(c, forceK) {
   const used = new Set(c.mons.filter((x) => x.k === k).map((x) => x.n));
   m.n = ['', 'Ｂ', 'Ｃ', 'Ｄ', 'Ｅ'].map((s) => b.n + s).find((n) => !used.has(n)) || b.n;
   c.mons.push(m);
+  { const co = PY().CO().coOf(c); if (co) m.co = co; } // 真人組隊：整隊共用的怪
   F.decorate(c, m);
   if (m.elite || m.k === 'mino') {} // 強化種、牛頭人在 fun.js 另外寫紀錄
   else if (m.rare) { log(c, 'rare', `稀有怪物 ${m.n} 出現了！`); emit(`${c.name} 在 B${f} 遇到了稀有怪物「${m.n}」。`); }
@@ -155,6 +156,11 @@ function strike(c, p, m, mul, verb, aoe, o) { return AR().strike(c, p, m, mul, v
 
 function kill(c, m) {
   c.mons = c.mons.filter((x) => x !== m);
+  if (m.co && PY().CO().kill(c, m)) return; // 真人組隊：有出手的人各自結算（coop.js）
+  reward(c, m);
+}
+// 打倒一隻怪的收穫（魔石、掉落、圖鑑、探索、任務）
+function reward(c, m) {
   c.stones += m.val; c.stoneN++;
   c.sess.kills++; c.sess.val += m.val;
   c.book = c.book || {}; c.book[m.k] = (c.book[m.k] || 0) + 1;
@@ -260,7 +266,7 @@ function tickChar(c, now) {
   c.sess.secs += TICK;
   // 引怪
   const z0 = areaHere(c);
-  if (c.hunt && !F.paused(c) && !z0.noSpawn) {
+  if (c.hunt && !F.paused(c) && !z0.noSpawn && PY().CO().canSpawn(c)) { // 真人組隊：只有隊長叫怪
     const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c); // 組隊：每多一位隊友上限 +1
     // 身邊沒怪：很快就找到下一隻（SEARCH 秒內）
     if (!c.mons.length) c.spawnIn = Math.min(c.spawnIn, SEARCH);
@@ -283,9 +289,10 @@ function tickChar(c, now) {
   explore(c, c.loc.f, TICK);
   // 稀有怪：太久沒打倒就跑掉
   for (const m of [...c.mons]) {
+    if (m.co) { if (m.agk === PY().CO().tk()) continue; m.agk = PY().CO().tk(); } // 共用的怪一個 tick 只算一次
     m.age = (m.age || 0) + TICK;
     const fl = D.MON[m.k] && D.MON[m.k].flee;
-    if (fl && m.age >= fl) { c.mons = c.mons.filter((x) => x !== m); log(c, 'rare', `${m.n} 飛走了……`); }
+    if (fl && m.age >= fl) { m.gone = 1; c.mons = c.mons.filter((x) => x !== m); log(c, 'rare', `${m.n} 飛走了……`); }
   }
   // 系統 B：狀態、持續傷害、詠唱、精神力、冷卻（可能讓人倒下或打倒怪）
   AR().fightTick(c, p);
@@ -302,6 +309,7 @@ function tickChar(c, now) {
   for (const m of [...c.mons]) {
     if (c.state !== 'hunt' || c.loc.town) break;
     if (!c.mons.includes(m) || m.ext) continue; // 樓層主由 boss.js 統一行動
+    if (m.co) { if (m.tk === PY().CO().tk()) continue; m.tk = PY().CO().tk(); } // 真人組隊：共用的怪一個 tick 只動一次
     const k = AR().monSpeedK(c, m); if (!k) continue; // 暈眩
     m.atb += m.spd / 100 * TICK / MON_GAP * k;
     if (m.atb >= 1) { m.atb -= 1; monAct(c, m); }
@@ -309,7 +317,9 @@ function tickChar(c, now) {
 }
 
 function tick(world, now = Date.now()) {
-  for (const c of Object.values(world.chars)) tickChar(c, now);
+  const CO = PY().CO();
+  CO.begin();
+  for (const c of Object.values(world.chars)) { CO.pre(c); tickChar(c, now); CO.post(c); } // 真人組隊：共用的怪（coop.js）
   PY().worldTick(); // 樓層主（全伺服器共用，一次 tick 只動一次）
 }
 
@@ -762,7 +772,7 @@ module.exports = {
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   gearFx, gearView, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
-  strike, playerAct, monAct, basicAttack, kill, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, MON_GAP,
+  strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, MON_GAP,
 };
 
 F.bind({ log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,

@@ -68,22 +68,43 @@ function botGam(c) {
 }
 
 const score = (p) => Math.sqrt(p.atk * (1 + p.crit * p.critDmg) * p.spd / p.gap * (1 + p.aoe * .3)) * Math.sqrt(p.maxhp * (1 + p.def * .15) / (1 - p.ev) / (1 - p.dr) / (1 - p.block * .7));
+// --humans N：N 個機器人組成真人隊伍（第一個是隊長），每個人都印一行（看每個人的成長有沒有比單人快）
+const HUMANS = Math.max(1, Math.min(4, Number(arg('humans', 1))));
 function run(weapon, seed) {
   let s = seed;
   E.setRandom(() => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648));
-  const c = E.newChar('bot', 'bot', weapon);
   if (PARTY) PY.setRoster(fakeRoster);
+  let t = 0;
   PY.setClock(() => t);
+  PY.CO()._reset();
+  const world = { chars: {} };
+  const bots = [];
+  for (let i = 0; i < HUMANS; i++) bots.push(mkBot(i, weapon, world, () => t, bots));
+  if (HUMANS > 1) { const L0 = bots[0].c; for (const b of bots.slice(1)) { let e = E.command(L0, { a: 'c_inv', n: b.c.name }); if (!e) e = E.command(b.c, { a: 'c_acc', g: L0.coop.g }); if (e) throw new Error(e); } }
+  for (const b of [...bots].reverse()) b.restock();
+  while (t < HOURS * 3600) {
+    t += E.TICK;
+    E.tick(world, 0);
+    for (const b of [...bots].reverse()) b.step(t);
+  }
+  return bots.map((b) => b.out());
+}
+function mkBot(idx, weapon, world, now, bots) {
+  const id = idx ? 'bot' + (idx + 1) : 'bot';
+  const c = E.newChar(id, id, weapon);
+  world.chars[id] = c;
+  const lead = () => !c.coop || PY.CO().grp(c) && String(PY.CO().grp(c).lead) === String(c.id);
+  const leadC = () => { const g = PY.CO().grp(c); return g ? world.chars[g.lead] : c; };
   if (arg('mino', 'flee') === 'fight') c.tactic.mino = 'fight';
   const lvAt = {};
   c.tp = (c.tp || 0) + Number(arg('tp', 0));
   c.log = []; c.online = true;
-  const world = { chars: { bot: c } };
   let downs = 0;
-  let t = 0, trips = 0, hourMark = 3600, earned = 0, lastEarned = 0, lastKills = 0;
+  let t = 0; const T = () => (t = now());
+  let trips = 0, hourMark = 3600, earned = 0, lastEarned = 0, lastKills = 0;
   const rows = [];
   // 機器人像一般玩家：這趟倒下就退一級（危險→安全→上一層），順利又有剩藥就往下一級
-  const ladder = () => { const L = []; for (let f = 1; f <= c.maxFloor; f++) for (const a of D.FLOORS[f].areas) L.push([f, a.k]); return L; };
+  const ladder = () => { const L = [], mf = Math.min(...bots.filter((o) => !c.coop || o.c.coop).map((o) => o.c.maxFloor)); for (let f = 1; f <= mf; f++) for (const a of D.FLOORS[f].areas) L.push([f, a.k]); return L; };
   let step = 0, lastFaints = 0;
   const plan = () => {
     const L = ladder(), fainted = (c.faintN || 0) > lastFaints;
@@ -93,7 +114,8 @@ function run(weapon, seed) {
     step = Math.min(step, L.length - 1);
     return L[step];
   };
-  const restock = () => {
+  const restock = (noGo) => {
+    T();
     while (!E.claimQuest(c));
     const m0 = c.money; E.sellAll(c, 'all'); earned += c.money - m0; E.updateFalna(c);
     if (c.devPick) E.pickDev(c, ['hunter', 'abnorm', 'swift', 'heal', 'luck'].find((k) => !c.dev.includes(k)));
@@ -115,7 +137,8 @@ function run(weapon, seed) {
     }
     const need = Math.max(0, POT_STOCK - c.potions);
     if (need) E.buyPotions(c, Math.min(need, Math.floor(c.money / D.POTION.cost)) || 1);
-    const [f, z] = plan(); E.goDungeon(c, f, z); trips++;
+    if (noGo || !lead()) { trips++; return; } // 隊員：等隊長帶（一起出發）
+    const [f, z] = plan(); const e = c.coop ? E.command(c, { a: 'go', f, zone: z }) : E.goDungeon(c, f, z); if (e) throw new Error(e); trips++;
   };
   // --dual 1：短刀／劍的機器人把背包裡最好的同類武器裝到副手（雙持）
   function dualGear() {
@@ -134,17 +157,20 @@ function run(weapon, seed) {
       if (score(E.stats(c)) <= before) { if (old) E.equip(c, old.id); else E.unequip(c, it.slot); }
     }
   }
-  restock();
-  while (t < HOURS * 3600) {
-    t += E.TICK;
-    const fBefore = c.faintN || 0;
-    E.tick(world, 0);
-    if (DBG && (c.faintN || 0) > fBefore) console.log(`--- 倒下 ${(t / 3600).toFixed(2)}h B${c.lastF} 藥${c.potions} 剩錢${c.money}\n` + c.log.slice(-DBG).map((l) => '  ' + l.s).join('\n'));
+  // 每個 tick（引擎 tick 之後）：回城、補給、出發
+  function tickBot() {
+    T();
     if (c.loc.f) c.lastF = c.loc.f + (c.loc.zone || '');
     if (c.party) downs = Math.max(downs, 0) + c.party.mem.filter((a) => a.ko && !a._cnt && (a._cnt = 1)).length;
-    // 回城條件：被打回城、或藥喝光又退去休息、或掛了 40 分鐘
-    if (c.loc.town) restock();
-    else if (!c.trip && ((c.state === 'rest' && c.potions === 0) || (c.sess && c.sess.secs > 2400))) E.toTown(c);
+    if (c.coop && !lead()) {
+      // 隊員：在地面就補給；隊長在地城就歸隊；藥喝光又在休息就自己回去
+      const L = leadC();
+      if (c.loc.town && !c.trip) { if (!c._stocked) { restock(true); c._stocked = 1; } if (L && !L.loc.town && !L.trip) E.command(c, { a: 'c_follow' }); }
+      else { c._stocked = 0; if (!c.trip && c.state === 'rest' && c.potions === 0) E.toTown(c); }
+    } else if (c.loc.town) {
+      // 隊長：等在地面的隊員都補給好（他們在同一個 tick 先跑）
+      restock();
+    } else if (!c.trip && ((c.state === 'rest' && c.potions === 0) || (c.sess && c.sess.secs > 2400))) { if (c.coop) E.command(c, { a: 'town' }); else E.toTown(c); }
     if (t >= hourMark) {
       const tot = E.STAT_KEYS.reduce((a, k) => a + c.st[k] + (c.base ? c.base[k] : 0), 0);
       const k = Object.values(c.floorKills).reduce((a, b) => a + b, 0);
@@ -153,15 +179,17 @@ function run(weapon, seed) {
       hourMark += 3600;
     }
   }
-  return { rows, trips, c, lvAt, downs };
+  return { c, restock, step: tickBot, out: () => ({ rows, trips, c, lvAt, downs }) };
 }
+
 
 for (const w of WEAPONS) {
   console.log(`\n=== ${D.WEAP[w].n} ===  （每小時：最深層、這小時賣得的法利、這小時擊殺、能力總和；最後的力/耐/靈/敏/魔）`);
   for (let r = 0; r < RUNS; r++) {
-    const { rows, c, lvAt, downs } = run(w, 1000 + r * 7919);
+   for (const { rows, c, lvAt, downs } of run(w, 1000 + r * 7919)) {
     const faints = c.faintN || 0;
     if (arg('dump', '0') === '1') { const p = E.stats(c); console.log('DUMP', JSON.stringify({ lv: c.lv, maxF: c.maxFloor, hp: p.maxhp, atk: +p.atk.toFixed(1), def: +p.def.toFixed(1), spd: Math.round(p.spd), dex: Math.round(p.dex), crit: +p.crit.toFixed(2), matk: +p.matk.toFixed(1), pot: c.potions, money: c.money, gear: Object.values(c.eq).filter(Boolean).map((x) => x.n).join('/') })); }
     console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q} L${x.lv}偉${x.exc}技${x.sk}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）升級時間 ${JSON.stringify(lvAt)} 技能 ${c.skills.join(',')} 計數 ${JSON.stringify(c.cnt)} 流派 ${Object.keys(c.arts.sn).join(',')} 魔法 ${c.arts.spells.join(',')} 熟練 ${Math.floor(c.arts.mastery[c.wt])}${PARTY ? ` 隊友倒下 ${downs}` : ''} 節點熟練 ${JSON.stringify(Object.fromEntries(Object.keys(c.arts.sn).map((k) => [k, Math.floor((c.arts.nm || {})[k] || 0)])))} 組合 ${JSON.stringify(c.arts.cc || {})}`);
+   }
   }
 }

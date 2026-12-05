@@ -142,7 +142,7 @@ function tick() {
     if (!inHall(c)) { if (c.mons.some((m) => m.ext)) c.mons = c.mons.filter((m) => !m.ext); continue; }
     if (c.state === 'rest') { retreat(c); continue; }
     if (c.state !== 'hunt' || c.hp <= 0) { if (c.mons.includes(M)) c.mons = c.mons.filter((m) => m !== M); continue; }
-    if (!c.mons.includes(M)) join(c);
+    if (!c.mons.includes(M) || !(S.fight && S.fight.who[c.id])) join(c); // 真人組隊：共用陣列裡已經有歌利亞的隊員也要登記
   }
   const L = parts();
   if (!L.length) { idle(); return; }

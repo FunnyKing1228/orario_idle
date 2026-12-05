@@ -261,8 +261,74 @@
 
   // 路線的安全樓層／樓層主標籤、地點的危險度、怪物卡的「→ 目標」：app.js 原生處理（怪物卡有 data-id）
 
+  // ---------------- 真人隊伍（伺服器在 coop.js）----------------
+  const coBox = el('section', 'card coop', 'coopCard');
+  card.parentNode.insertBefore(coBox, card.nextSibling);
+  const coModal = el('div', 'modal pmodal', 'coopModal'); coModal.hidden = true; document.body.appendChild(coModal);
+  function renderCo(v) {
+    const px = v.px || {}, co = px.co, inv = px.coInv || [];
+    const sig = [co && [co.id, co.lead, co.me, co.with, co.inv, co.bodies, co.mem.map((x) => [x.id, x.lead, x.on, x.where, x.st, x.with, x.npc])], inv];
+    if (changed('co', sig)) {
+      let h = `<div class="cardh">真人隊伍${co ? ` <span class="dim">${co.mem.length}/${co.max} ・ 戰鬥 ${co.bodies}/${co.total} 人</span>` : ''}<span class="sp"></span>`;
+      if (!co || co.me) h += '<button class="btn small" data-co="pick">邀請</button>';
+      if (co) h += ' <button class="btn small" data-co="c_leave">離開</button>';
+      h += '</div>';
+      for (const x of inv) h += `<div class="coinv"><span><b>${esc(x.from)}</b> 邀請你加入隊伍（${x.n} 人）</span><span class="sp"></span><button class="btn small gold" data-co="c_acc" data-g="${x.g}">接受</button><button class="btn small" data-co="c_dec" data-g="${x.g}">拒絕</button></div>`;
+      if (!co) h += `<div class="dim small pempty">${inv.length ? '' : '跟其他玩家一起下地城：隊長決定去哪裡，大家打同一群怪，收穫各自算。最多 4 人，加上 NPC 隊友最多 6 人。'}</div>`;
+      else {
+        for (const x of co.mem) {
+          h += `<div class="member human${x.with ? '' : ' away'}" data-cid="${esc(x.id)}"><div class="line"><b>${x.lead ? '<span class="lead" title="隊長">★</span>' : ''}${esc(x.n)}${x.me ? ' <span class="dim small">（你）</span>' : ''}</b>
+            <span class="sp"></span><span class="small dim">Lv${x.lv} ・ ${esc(x.where)}${x.npc ? ` ・ NPC×${x.npc}` : ''}</span>${x.on ? '' : '<span class="off small" title="離線（離線超過 2 分鐘會自動離隊）">離線</span>'}</div>
+            <div class="hpbar thin"><i class="chp"></i></div><div class="atbbar thin"><i class="catb"></i></div>
+            <div class="line small"><span class="cst dim"></span><span class="sp"></span><span class="chpt"></span>${co.me && !x.me ? `<button class="btn small" data-co="c_lead" data-id="${esc(x.id)}" title="把隊長交給他">交隊長</button><button class="btn small" data-co="c_kick" data-id="${esc(x.id)}" title="請他離開隊伍">×</button>` : ''}</div></div>`;
+        }
+        if (co.inv.length) h += `<div class="dim small">邀請中：${co.inv.map(esc).join('、')}</div>`;
+        if (!co.me) h += `<div class="dim small conote">隊長（${esc(co.lead)}）決定去哪裡、要不要狩獵。${co.with ? '' : ' <button class="btn small gold" data-co="c_follow">歸隊</button>'}</div>`;
+      }
+      coBox.innerHTML = h;
+    }
+    if (co) for (const x of co.mem) {
+      const e = coBox.querySelector(`[data-cid="${CSS.escape(String(x.id))}"]`); if (!e) continue;
+      e.querySelector('.chp').style.width = pct(x.hp, x.maxhp) + '%';
+      e.querySelector('.chp').classList.toggle('low', x.hp < x.maxhp * .3);
+      e.querySelector('.catb').style.width = (x.atb * 100) + '%';
+      e.querySelector('.chpt').textContent = `HP ${fmt(x.hp)} / ${fmt(x.maxhp)}`;
+      e.querySelector('.cst').textContent = (OI.STATE || {})[x.st] || x.st;
+    }
+    // 隊員不能自己切換狩獵
+    const hb = $('huntBtn');
+    if (hb) { const lock = !!(co && !co.me); if (hb.disabled !== lock) hb.disabled = lock; hb.title = lock ? '狩獵由隊長決定' : ''; }
+    renderPick(v);
+  }
+  let picking = false;
+  function renderPick(v) {
+    if (!picking) return;
+    const L = (v.px && v.px.coOnline) || [];
+    if (!changed('copick', L)) return;
+    coModal.innerHTML = `<div class="mbox pform"><div class="ph1">邀請冒險者</div>
+      <div class="dim small">只能邀請在線上的人；對方要在地面按「接受」。</div>
+      <form class="coname" data-co="byname"><input name="n" maxlength="12" placeholder="輸入名字" autocomplete="off"><button class="btn small">邀請</button></form>
+      <div class="prows">${L.map((x) => `<div class="corow"><b>${esc(x.n)}</b><span class="small dim">Lv${x.lv} ・ ${x.here ? '地面' : '地城裡'}${x.busy ? ' ・ 已在隊伍' : ''}</span><span class="sp"></span><button class="btn small" data-co="c_inv" data-n="${esc(x.n)}" ${x.busy ? 'disabled' : ''}>邀請</button></div>`).join('') || '<div class="dim">現在沒有其他人在線上。</div>'}</div>
+      <div class="pbtns"><button class="btn" data-co="close">關閉</button></div></div>`;
+  }
+  function coClick(e) {
+    const b = e.target.closest('[data-co]'); if (!b || b.disabled || b.tagName === 'FORM') return;
+    const a = b.dataset.co;
+    if (a === 'pick') { picking = true; SIG.copick = null; coModal.hidden = false; coModal.innerHTML = '<div class="mbox pform"><div class="dim">讀取中…</div></div>'; cmd('c_list'); return; }
+    if (a === 'close') { picking = false; coModal.hidden = true; return; }
+    if (a === 'c_leave' && !confirm('離開真人隊伍？')) return;
+    if (a === 'c_kick' && !confirm('請他離開隊伍？')) return;
+    if (a === 'c_inv') { cmd('c_inv', { n: b.dataset.n }); b.disabled = true; return; }
+    cmd(a, b.dataset.g ? { g: +b.dataset.g } : b.dataset.id ? { id: b.dataset.id } : {});
+  }
+  coBox.addEventListener('click', coClick);
+  coModal.addEventListener('click', (e) => { if (e.target === coModal) { picking = false; coModal.hidden = true; return; } coClick(e); });
+  coModal.addEventListener('submit', (e) => { e.preventDefault(); const n = e.target.n && e.target.n.value.trim(); if (n) { cmd('c_inv', { n }); e.target.n.value = ''; } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !coModal.hidden) { picking = false; coModal.hidden = true; } });
+
   OI.always((v) => {
     try { renderCard(v); } catch (e) { console.error(e); }
+    try { renderCo(v); } catch (e) { console.error(e); }
     renderForm(v); renderBoss(v); renderTown(v); renderRes(v); renderRv(v);
   });
 })();
