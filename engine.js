@@ -81,9 +81,16 @@ function stats(c) {
 // 目前的武器類型和名字（空手就用創角選的類型）
 function gw(c) { const w = c.eq && c.eq.weapon; return w ? { t: w.sub, n: w.n } : { t: c.wt || 'dagger', n: '拳頭' }; }
 // 九格裝備的屬性加總
+// 副手：盾牌，或第二把單手武器（短刀、劍）。副手武器屬性算一半，普攻後有機率用副手追擊（追擊不長能力）
+const OFF_OK = ['dagger', 'sword'], OFF_K = .5, OFF_HIT = { dagger: .5, sword: .35 }, OFF_MUL = .6;
+const offWeapon = (c) => { const x = c.eq && c.eq.shield; return x && x.slot === 'weapon' ? x : null; };
 function gearSum(c) {
   const o = {};
-  for (const sl of I.SLOTS) { const it = c.eq && c.eq[sl]; if (it) for (const [k, v] of Object.entries(I.itemStats(it))) o[k] = (o[k] || 0) + v; }
+  for (const sl of I.SLOTS) {
+    const it = c.eq && c.eq[sl]; if (!it) continue;
+    const k0 = sl === 'shield' && it.slot === 'weapon' ? OFF_K : 1; // 副手拿武器：屬性算一半
+    for (const [k, v] of Object.entries(I.itemStats(it))) o[k] = (o[k] || 0) + v * k0;
+  }
   const r = F.bonus(c, Q.talentStats(c, o));
   H.run('stats', c, r); // 外掛模組加屬性（直接改 r）
   return r;
@@ -197,6 +204,8 @@ function basicAttack(c, p, tg, o = {}) {
     return;
   }
   strike(c, p, tg, 1, pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]), false, o);
+  const ow = offWeapon(c);
+  if (ow && tg.hp > 0 && c.mons.includes(tg) && rnd() < (OFF_HIT[ow.sub] || 0)) strike(c, p, tg, OFF_MUL, `反手用${ow.n}追擊`, false, { ...o, noGain: 1 });
   const second = c.mons.find((m) => m !== tg);
   if (second && t === 'sword' && third) strike(c, p, second, .6, '順勢一掃', true, o);
   if (second && t === 'spear') strike(c, p, second, .5, '的槍尖貫穿過去', true, o);
@@ -417,10 +426,28 @@ function equip(c, id) {
   c.inv.splice(r.i, 1);
   const old = c.eq[it.slot]; c.eq[it.slot] = it; it.isNew = false;
   if (old) c.inv.push(old);
+  if (it.slot === 'weapon' && !OFF_OK.includes(it.sub) && offWeapon(c)) { c.inv.push(c.eq.shield); log(c, 'sys', `${it.n} 要用雙手拿，副手的 ${c.eq.shield.n} 收回背包。`); delete c.eq.shield; }
   if (twoHand(it) && c.eq.shield) { c.inv.push(c.eq.shield); log(c, 'sys', `雙手武器拿不了盾，${c.eq.shield.n} 收回背包。`); delete c.eq.shield; }
   c.invVer++;
   const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
   log(c, 'sys', `裝備了 ${itemName(it)}。`);
+  if (Q.onAct(c, 'equip')) questReady(c);
+  return null;
+}
+// 把一把單手武器裝到副手（雙持）
+function equipOff(c, id) {
+  if (inFight(c)) return '戰鬥中不能換裝備。';
+  const r = findItem(c, id); if (!r || r.slot) return '背包裡沒有這件。';
+  const it = r.it;
+  if (it.slot !== 'weapon' || !OFF_OK.includes(it.sub)) return '副手只能拿短刀或單手劍（或盾牌）。';
+  const main = c.eq.weapon;
+  if (!main || !OFF_OK.includes(main.sub)) return '主手也要是短刀或單手劍才能雙持。';
+  c.inv.splice(r.i, 1);
+  const old = c.eq.shield; c.eq.shield = it; it.isNew = false;
+  if (old) c.inv.push(old);
+  c.invVer++;
+  const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
+  log(c, 'sys', `副手拿起了 ${itemName(it)}，雙持！`);
   if (Q.onAct(c, 'equip')) questReady(c);
   return null;
 }
@@ -537,9 +564,9 @@ function useStone(c, id, k) {
 }
 
 // 給網頁的裝備資料（有變才送）
-function itemView(it, worn) {
+function itemView(it, worn, at) {
   const lim = I.enhLimit(it);
-  return { id: it.id, slot: it.slot, sub: it.sub, n: it.n, q: it.q, f: it.f, band: it.band, plus: it.plus, tries: it.tries, lim,
+  return { id: it.id, slot: it.slot, at: at || it.slot, offOk: it.slot === 'weapon' && OFF_OK.includes(it.sub), sub: it.sub, n: it.n, q: it.q, f: it.f, band: it.band, plus: it.plus, tries: it.tries, lim,
     lock: !!it.lock, isNew: !!it.isNew, d: it.d || '', shop: !!it.shop, worn: !!worn, twoHand: !!twoHand(it),
     fixed: Object.entries(it.fixed).map(([k, v]) => I.fmtStat(k, v)),
     lines: it.lines.map((l) => ({ t: I.lineText(l), tier: l.tier })),
@@ -549,7 +576,7 @@ function itemView(it, worn) {
     dirs: I.dirsOf(it.slot), stone: I.stoneBlock(it) };
 }
 function gearView(c) {
-  return { eq: Object.fromEntries(I.SLOTS.map((s) => [s, c.eq[s] ? itemView(c.eq[s], true) : null])),
+  return { eq: Object.fromEntries(I.SLOTS.map((s) => [s, c.eq[s] ? itemView(c.eq[s], true, s) : null])),
     inv: c.inv.map((it) => itemView(it, false)), filter: c.filter, ws: c.ws, max: INV_MAX };
 }
 
@@ -692,7 +719,7 @@ function view(c) {
 module.exports = {
   TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
-  answer: F.answer, pickDev: F.pickDev, H,
+  answer: F.answer, pickDev: F.pickDev, H, equipOff,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   gearFx, gearView, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具

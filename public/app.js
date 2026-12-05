@@ -334,7 +334,8 @@ function itemCard(it, acts) {
 }
 function itemActs(it, town) {
   if (!it) return '';
-  let a = it.worn ? `<button class="btn small" data-act="unequip" data-slot="${it.slot}">卸下</button>` : `<button class="btn small" data-act="equip" data-id="${it.id}">裝備</button>`;
+  let a = it.worn ? `<button class="btn small" data-act="unequip" data-slot="${it.at || it.slot}">卸下</button>` : `<button class="btn small" data-act="equip" data-id="${it.id}">${it.offOk ? '裝到主手' : '裝備'}</button>`;
+  if (!it.worn && it.offOk) a += `<button class="btn small" data-act="equipoff" data-id="${it.id}">裝到副手</button>`;
   a += `<button class="btn small" data-act="lock" data-id="${it.id}">${it.lock ? '解鎖' : '上鎖'}</button>`;
   if (!it.worn) a += `<button class="btn small" data-act="sellitem" data-id="${it.id}" ${town && !it.lock ? '' : 'disabled'}>賣 ₣${fmt(it.price)}</button>`;
   if (it.lim > it.tries || !it.stone) a += `<button class="btn small" data-act="toshop" data-id="${it.id}">工坊</button>`;
@@ -511,6 +512,7 @@ document.body.addEventListener('click', (e) => {
     const d = ac.dataset;
     switch (d.act) {
       case 'equip': return cmd('equip', { id: d.id });
+      case 'equipoff': return cmd('equipoff', { id: d.id });
       case 'unequip': return cmd('unequip', { slot: d.slot });
       case 'lock': return cmd('lock', { id: d.id });
       case 'sellitem': if (sel === d.id) sel = null; return cmd('sellitem', { id: d.id });

@@ -82,16 +82,25 @@ function run(weapon, seed) {
         const cur = c.eq[g.slot]; if (cur && cur.cost >= g.cost) continue;
         if (!E.buyGear(c, k)) bestGear();
       }
-      bestGear();
+      bestGear(); dualGear();
       E.sellJunk(c, ['plain', 'fine', 'rare', 'set', 'named']);
     }
     const need = Math.max(0, POT_STOCK - c.potions);
     if (need) E.buyPotions(c, Math.min(need, Math.floor(c.money / D.POTION.cost)) || 1);
     const [f, z] = plan(); E.goDungeon(c, f, z); trips++;
   };
+  // --dual 1：短刀／劍的機器人把背包裡最好的同類武器裝到副手（雙持）
+  function dualGear() {
+    if (arg('dual', '0') !== '1' || !['dagger', 'sword'].includes(c.wt) || !c.eq.weapon) return;
+    const cur = c.eq.shield && c.eq.shield.slot === 'weapon' ? c.eq.shield : null;
+    const best = c.inv.filter((x) => x.slot === 'weapon' && x.sub === c.wt).sort((a, b) => b.band - a.band || b.lines.length - a.lines.length)[0];
+    if (best && (!cur || best.band > cur.band)) E.equipOff(c, best.id);
+    else if (!cur && !best) { const k = Object.keys(D.GEAR).find((k) => D.GEAR[k].sub === c.wt && D.GEAR[k].src === 'shop'); if (k && c.money > D.GEAR[k].cost + 1000) { E.buyGear(c, k); const it = c.inv.find((x) => x.gk === k); if (it) E.equipOff(c, it.id); } }
+  }
   function bestGear() {
     for (const it of [...c.inv]) {
       if (it.slot === 'weapon' && it.sub !== c.wt) continue;
+      if (arg('dual', '0') === '1' && it.slot === 'shield' && ['dagger', 'sword'].includes(c.wt)) continue;
       const before = score(E.stats(c)), old = c.eq[it.slot];
       if (E.equip(c, it.id)) continue;
       if (score(E.stats(c)) <= before) { if (old) E.equip(c, old.id); else E.unequip(c, it.slot); }

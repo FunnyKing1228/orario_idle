@@ -171,6 +171,7 @@ function command(c, m) {
     case 'sellitem': return inTown ? E.sellItem(c, String(m.id)) : '要回到地面才能賣裝備。';
     case 'selljunk': return inTown ? E.sellJunk(c, m.qs) : '要回到地面才能賣裝備。';
     case 'equip': return E.equip(c, String(m.id));
+    case 'equipoff': return E.equipOff(c, String(m.id));
     case 'unequip': return E.unequip(c, String(m.slot));
     case 'lock': return E.lockItem(c, String(m.id));
     case 'seen': return E.seenAll(c);

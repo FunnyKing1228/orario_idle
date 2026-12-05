@@ -4,7 +4,7 @@
 
 // ---------------- 欄位 ----------------
 const SLOTS = ['weapon', 'shield', 'armor', 'head', 'hands', 'feet', 'neck', 'ear', 'ring'];
-const SLOTN = { weapon: '武器', shield: '盾牌', armor: '鎧甲', head: '頭盔', hands: '手套', feet: '鞋子', neck: '項鍊', ear: '耳環', ring: '戒指' };
+const SLOTN = { weapon: '武器', shield: '副手', armor: '鎧甲', head: '頭盔', hands: '手套', feet: '鞋子', neck: '項鍊', ear: '耳環', ring: '戒指' };
 const ACC = new Set(['neck', 'ear', 'ring']);
 
 // ---------------- 品質（SAO：正品／上品／極品／名品／珍品）----------------

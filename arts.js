@@ -232,7 +232,7 @@ function condTarget(c, p, g) {
 function artReady(c, k) {
   const A = ARTS[k], a = c.arts; if (!A) return false;
   if (a.cd[k] > 0) return false;
-  if (A.node) return has(c, A.node) && !!(c.eq && c.eq.shield);
+  if (A.node) return has(c, A.node) && !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield');
   return A.w === E.gw(c).t && (a.mastery[A.w] || 0) >= A.m;
 }
 function spellReady(c, p, k) {
@@ -738,7 +738,7 @@ function view(c) {
       st: stList(a.st), gam: a.gam, res: a.res, slots: slots(c), custom: !!a.custom, q: a.q,
       wt: t, mastery: Object.fromEntries(Object.entries(a.mastery).map(([k, v]) => [k, Math.floor(v)])),
       cd: Object.fromEntries(Object.entries(a.cd).filter(([k]) => k[0] !== '_').map(([k, v]) => [k, Math.ceil(v)])),
-      spells: a.spells, sn: Object.keys(a.sn), pts: ptsAll(c) - ptsUsed(c), used: ptsUsed(c), shield: !!(c.eq && c.eq.shield),
+      spells: a.spells, sn: Object.keys(a.sn), pts: ptsAll(c) - ptsUsed(c), used: ptsUsed(c), shield: !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield'),
       aw: Object.entries(SPELLS).filter(([k, S]) => S.aw && !a.spells.includes(k)).map(([k, S]) => ({ hint: S.aw.hint, pct: Math.min(99, Math.floor(((c.cnt || {})[S.aw.c] || 0) / S.aw.need * 100)) })),
     },
     mx: Object.fromEntries(c.mons.map((m) => [m.id, monView(c, m)])),
