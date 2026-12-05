@@ -267,7 +267,7 @@ function tickChar(c, now) {
   // 引怪
   const z0 = areaHere(c);
   if (c.hunt && !F.paused(c) && !z0.noSpawn && PY().CO().canSpawn(c)) { // 真人組隊：只有隊長叫怪
-    const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c); // 組隊：每多一位隊友上限 +1
+    const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c, z); // 組隊：每多一位隊友上限 +1
     // 身邊沒怪：很快就找到下一隻（SEARCH 秒內）
     if (!c.mons.length) c.spawnIn = Math.min(c.spawnIn, SEARCH);
     c.spawnIn -= TICK;
@@ -770,7 +770,7 @@ module.exports = {
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
-  gearFx, gearView, itemView, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
+  gearFx, gearView, itemView, explore, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
   strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, MON_GAP,
 };

@@ -196,24 +196,29 @@ function taunt(c, who) {
 // 有隊友時，怪物的攻擊會分散到每個人身上，玩家被打、閃避的次數會少很多（耐久、敏捷長不起來）。
 // 所以「自己被打／閃開」那一下的耐久、敏捷成長照人數補回來，讓每小時的成長跟單人差不多（不會更快：sim 校準）。
 const SHARE_K = Number(process.env.SHARE_K || .35);
-const HSHARE = Number(process.env.HSHARE || 1.1);
+const HSHARE = Number(process.env.HSHARE || 2);
 const HP_N = Number(process.env.HP_N || .35);   // 每多一位隊友，新出現的怪 HP +35%
 // 同一場戰鬥裡除了自己的人數（真人組隊時算整場；不然就是自己的 NPC 隊友）
 const nOth = (c) => { const n = CO().others(c); return n == null ? alive(c).length : n; };
 // 加權：NPC 隊友（比較弱）和真人隊友各算各的（真人的權重用 sim --humans 校準，讓每個人分到的怪和單人差不多）
-const HP_H = Number(process.env.HP_H || .5), CAP_H = Number(process.env.CAP_H || 1), RATE_H = Number(process.env.RATE_H || 1);
+// 真人：怪的數量跟人數成正比（2 人 = 同時在場上限、出怪速度都 ×2），每隻的 HP 照單人（HP_H = 0）
+const HP_H = Number(process.env.HP_H || 0), CAP_H = Number(process.env.CAP_H || 1), RATE_H = Number(process.env.RATE_H || 1);
 const wOth = (c, kn, kh) => { const n = nOth(c); if (!n) return 0; const h = CO().humans(c); return (n - (h - 1)) * kn + (h - 1) * kh; };
 const hpK = (c) => 1 + wOth(c, HP_N, HP_H);
+// 真人組隊：怪死得快、每個人分到的出手和挨打變少，全部能力再補一點（sim --humans 校準，不超過單人）
+const HALL = Number(process.env.HALL || .25);
 function gainK(c, k) {
-  if (k !== 'end' && k !== 'agi') return 1;
-  const n = c.party ? nOth(c) : 0; if (!n) return 1;
-  const h = CO().humans(c); // 真人隊友搶的是同一份仇恨（平分），補得比 NPC 多（sim --humans 校準）
-  return 1 + SHARE_K * (n - (h - 1)) + (h > 1 ? HSHARE * Math.pow(h - 1, .45) : 0);
+  const h = CO().humans(c), all = h > 1 ? 1 + HALL * Math.pow(h - 1, .6) : 1;
+  if (k !== 'end' && k !== 'agi') return all;
+  const n = c.party || h > 1 ? nOth(c) : 0; if (!n) return all;
+  // 真人隊友搶的是同一份仇恨（平分），補得比 NPC 多
+  return all * (1 + SHARE_K * (n - (h - 1)) + (h > 1 ? HSHARE * Math.pow(h - 1, .45) : 0));
 }
 
 // ---------------- 出怪：人多怪多，但每個人分到的不會變多（引擎呼叫）----------------
 const CAP_N = Number(process.env.CAP_N || .5);
-const capAdd = (c) => Math.round(wOth(c, CAP_N, CAP_H) + .01); // 隊友 1–2 位 +1、3 位 +2（範圍、貫穿武器不會因為怪擠在一起長太快）
+// NPC 隊友：1–2 位 +1、3 位 +2（範圍、貫穿武器不會因為怪擠在一起長太快）；真人隊友：每多一位，多一整份區域上限
+const capAdd = (c, z) => { const n = nOth(c); if (!n) return 0; const h = CO().humans(c); return Math.round((n - (h - 1)) * CAP_N + .01) + Math.round((h - 1) * CAP_H * ((z && z.cap) || 1)); };
 const rateK = (c) => 1 / (1 + wOth(c, .5, RATE_H));
 // 自動挑戰：隊友的 HP 也要到門檻（倒下的不算）
 const ready = (c, pct) => alive(c).every((a) => a.hp / a.s.maxhp * 100 >= pct - 1e-9) && CO().ready(c, pct);

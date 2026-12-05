@@ -200,7 +200,7 @@ function render(m) {
     $('excBar').style.width = (Math.min(a, b) * 100) + '%';
     $('excBar').parentNode.classList.toggle('ready', v.canLv);
     $('excTxt').innerHTML = v.canLv ? '<span class="gold">★ 可以升級了！回地面找主神更新恩惠</span>'
-      : `<span class="${a >= 1 ? 'gold' : 'dim'}">偉業 ${v.exc}/${v.excNeed}</span> ・ <span class="${b >= 1 ? 'gold' : 'dim'}">最高能力 ${v.best}/${v.lvStat}（D）</span> <span class="dim">→ Lv.${v.lv + 1}</span>`;
+      : `<b>Lv.${v.lv}</b> <span class="dim">升 Lv.${v.lv + 1} 要：</span><span class="${a >= 1 ? 'gold' : 'dim'}">偉業 ${v.exc}/${v.excNeed}</span> ・ <span class="${b >= 1 ? 'gold' : 'dim'}">最高能力 ${v.best}/${v.lvStat}（D）</span>`;
   } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
   $('money').textContent = fmt(v.money); $('potions').textContent = v.potions;
   $('bag').textContent = v.bagN ? `背包 ${v.bagN} 件 ≈ ₣${fmt(v.bagV)}` : '背包是空的';
