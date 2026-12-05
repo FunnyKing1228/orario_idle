@@ -34,7 +34,7 @@
   OI.always((v) => {
     const w = v.world; if (!w) return;
     if (v.wh) WH = v.wh;
-    clk.innerHTML = `第 <b>${w.day}</b> 天・${esc(w.part)} ${String(w.h).padStart(2, '0')}時${w.alias ? ` <span class="walias">『${esc(w.alias)}』</span>` : ''}`;
+    clk.innerHTML = w.day == null ? '' : `第 <b>${w.day}</b> 天・${esc(w.part)} ${String(w.h).padStart(2, '0')}時${w.alias ? ` <span class="walias">『${esc(w.alias)}』</span>` : ''}`;
     renderModal(w);
     renderBanner(v, w);
     renderTownPanel(v, w);
