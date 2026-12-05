@@ -12,7 +12,15 @@ const POT_STOCK = Number(arg('pots', 8));
 const GEAR = arg('gear', '1') === '1';
 const MAGIC = arg('magic', '1') === '1';
 const DBG = Number(arg('dbg', 0));
-const CASTER = arg('caster', '0') === '1'; // 法師機器人：買魔導書、點詠唱者、魔法優先 // 倒下時印最後幾行紀錄 // 錢夠就買便宜的魔導書（火花）
+const CASTER = arg('caster', '0') === '1';
+const PARTY = Math.max(0, Math.min(3, Number(arg('party', 0)))); // 組隊：給機器人 N 位假隊友（sim 沒有 W 的名單）
+const PY = require('./party'), PD = require('./partydata'), FN = require('./fun');
+// 假隊友：等級跟機器人一樣，能力值總和是機器人的 85%，照 W 的比例分配（前衛劍、後衛槍、治療杖）
+const ST_W = { sword: { str: .46, end: .24, dex: .22, agi: .06, mag: .02 }, spear: { str: .36, end: .16, dex: .34, agi: .12, mag: .02 }, mage: { str: .06, end: .2, dex: .22, agi: .08, mag: .44 } };
+function fakeRoster(c) {
+  const tot = E.STAT_KEYS.reduce((a, k) => a + FN.stOf(c, k), 0) * .85;
+  return PD.SIM_ALLIES.slice(0, PARTY).map((x) => ({ ...x, lv: c.lv, fam: '模擬眷族', st: Object.fromEntries(Object.entries(ST_W[x.wt]).map(([k, w]) => [k, Math.round(tot * w)])) }));
+} // 法師機器人：買魔導書、點詠唱者、魔法優先 // 倒下時印最後幾行紀錄 // 錢夠就買便宜的魔導書（火花）
 // 系統 B：每種武器挑一個流派，照順序點
 const STYLE_PLAN = {
   dagger: ['a_slip', 'a_rend', 'a_exec', 'a_ambush', 'a_shadow', 'a_mark', 'a_chain', 'a_venom', 'a_vanish'],
@@ -49,10 +57,13 @@ function run(weapon, seed) {
   let s = seed;
   E.setRandom(() => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648));
   const c = E.newChar('bot', 'bot', weapon);
+  if (PARTY) PY.setRoster(fakeRoster);
+  PY.setClock(() => t);
   if (arg('mino', 'flee') === 'fight') c.tactic.mino = 'fight';
   const lvAt = {};
   c.log = []; c.online = true;
   const world = { chars: { bot: c } };
+  let downs = 0;
   let t = 0, trips = 0, hourMark = 3600, earned = 0, lastEarned = 0, lastKills = 0;
   const rows = [];
   // 機器人像一般玩家：這趟倒下就退一級（危險→安全→上一層），順利又有剩藥就往下一級
@@ -76,6 +87,7 @@ function run(weapon, seed) {
     if (CASTER) for (const k of ['spark', 'lance', 'blaze']) if (!c.arts.spells.includes(k) && c.arts.spells.length < 3 && c.money > AD.SPELLS[k].grim + 2000) E.command(c, { a: 'grim', k });
     if (MAGIC && !c.arts.spells.includes('spark') && c.arts.spells.length < 3 && c.money > 12000) E.command(c, { a: 'grim', k: 'spark' });
     botGam(c);
+    if (PARTY) { const e = E.command(c, { a: 'p_set', ids: PD.SIM_ALLIES.slice(0, PARTY).map((x) => x.id).filter((id) => !(c.party.down[id] > t)) }); if (e) throw new Error(e); }
     // 像玩家一樣換裝：撿到的裝備比身上好就換，剩下的賣掉；錢夠（留 1000 買藥）就買商店的同類型武器和基本防具
     if (GEAR) {
       for (const [k, g] of Object.entries(D.GEAR)) if (g.src === 'shop' && (g.slot !== 'weapon' || g.sub === c.wt) && c.money - g.cost > 1000 && !(g.slot === 'shield' && c.wt === 'heavy')) {
@@ -110,9 +122,10 @@ function run(weapon, seed) {
   while (t < HOURS * 3600) {
     t += E.TICK;
     const fBefore = c.faintN || 0;
-    E.tickChar(c, 0);
+    E.tick(world, 0);
     if (DBG && (c.faintN || 0) > fBefore) console.log(`--- 倒下 ${(t / 3600).toFixed(2)}h B${c.lastF} 藥${c.potions} 剩錢${c.money}\n` + c.log.slice(-DBG).map((l) => '  ' + l.s).join('\n'));
     if (c.loc.f) c.lastF = c.loc.f + (c.loc.zone || '');
+    if (c.party) downs = Math.max(downs, 0) + c.party.mem.filter((a) => a.ko && !a._cnt && (a._cnt = 1)).length;
     // 回城條件：被打回城、或藥喝光又退去休息、或掛了 40 分鐘
     if (c.loc.town) restock();
     else if (!c.trip && ((c.state === 'rest' && c.potions === 0) || (c.sess && c.sess.secs > 2400))) E.toTown(c);
@@ -124,14 +137,15 @@ function run(weapon, seed) {
       hourMark += 3600;
     }
   }
-  return { rows, trips, c, lvAt };
+  return { rows, trips, c, lvAt, downs };
 }
 
 for (const w of WEAPONS) {
   console.log(`\n=== ${D.WEAP[w].n} ===  （每小時：最深層、這小時賣得的法利、這小時擊殺、能力總和；最後的力/耐/靈/敏/魔）`);
   for (let r = 0; r < RUNS; r++) {
-    const { rows, c, lvAt } = run(w, 1000 + r * 7919);
+    const { rows, c, lvAt, downs } = run(w, 1000 + r * 7919);
     const faints = c.faintN || 0;
-    console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q} L${x.lv}偉${x.exc}技${x.sk}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）升級時間 ${JSON.stringify(lvAt)} 技能 ${c.skills.join(',')} 計數 ${JSON.stringify(c.cnt)} 流派 ${Object.keys(c.arts.sn).join(',')} 魔法 ${c.arts.spells.join(',')} 熟練 ${Math.floor(c.arts.mastery[c.wt])}`);
+    if (arg('dump', '0') === '1') { const p = E.stats(c); console.log('DUMP', JSON.stringify({ lv: c.lv, maxF: c.maxFloor, hp: p.maxhp, atk: +p.atk.toFixed(1), def: +p.def.toFixed(1), spd: Math.round(p.spd), dex: Math.round(p.dex), crit: +p.crit.toFixed(2), matk: +p.matk.toFixed(1), pot: c.potions, money: c.money, gear: Object.values(c.eq).filter(Boolean).map((x) => x.n).join('/') })); }
+    console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q} L${x.lv}偉${x.exc}技${x.sk}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）升級時間 ${JSON.stringify(lvAt)} 技能 ${c.skills.join(',')} 計數 ${JSON.stringify(c.cnt)} 流派 ${Object.keys(c.arts.sn).join(',')} 魔法 ${c.arts.spells.join(',')} 熟練 ${Math.floor(c.arts.mastery[c.wt])}${PARTY ? ` 隊友倒下 ${downs}` : ''}`);
   }
 }

@@ -17,7 +17,15 @@ const NPC_MIN = 46;               // 活著的 NPC 少於這個數，公會就�
 const NPC_NEED = { 1: 200, 2: 420, 3: 800, 4: 1500, 5: 3000, 6: Infinity };
 const NPC_RANGE = { 1: [1, 7], 2: [5, 15], 3: [12, 25], 4: [20, 38], 5: [30, 50], 6: [40, 58], 7: [50, 65] };
 const BIG = new Set(Object.keys(WD.FAMS).filter((k) => WD.FAMS[k].big));
-const FACIL = ['storage', 'pharmacy', 'forge', 'training', 'guest'];
+const FACIL = ['storage', 'pharmacy', 'forge', 'training', 'guest', 'kitchen'];
+const TITHE = .5;                 // 自由狩獵的家人把收入的一半交給眷族
+const GOL_F = 17;                 // 歌利亞（樓層主）在 B17；活著的時候 B18 以下過不去
+// 跟其他模組的約定（ARCH2.md 第 1 節）：P 提供 inParty 和 boss，可能還沒載入，一律先檢查
+const inParty = (id) => { try { return typeof A.inParty === 'function' && !!A.inParty(id); } catch (e) { return false; } };
+const bossApi = () => (A.boss && typeof A.boss.alive === 'function' ? A.boss : null);
+const golAlive = () => { const b = bossApi(); try { return !!(b && b.alive(GOL_F)); } catch (e) { return false; } };
+// 用 id 做出固定的亂數（不吃 rnd()，同一個 NPC 每次算出來都一樣）
+const hashK = (str) => { let h = 2166136261; for (const ch of String(str)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
 const HARD = /甲|鱗|牙|角|爪|殼|皮/;
 
 const rnd = () => A.rnd();
@@ -88,9 +96,21 @@ function normalize(w) {
   for (const [k, f] of Object.entries(WD.FAMS)) {
     const s = w.fam[k] = w.fam[k] || {};
     s.fund = s.fund || 0; s.pts = s.pts ?? f.pts;
-    s.home = Object.assign({ hall: 0, storage: 0, pharmacy: 0, forge: 0, training: 0, guest: 0 }, f.home, s.home || {});
+    s.home = Object.assign({ hall: 0, storage: 0, pharmacy: 0, forge: 0, training: 0, guest: 0, kitchen: 0 }, f.home, s.home || {});
     s.warCd = s.warCd || 0;
+    // 第二輪：家人的工作、眷族倉庫、家計簿、招募
+    s.store = s.store && typeof s.store === 'object' ? s.store : {};
+    s.ledger = Array.isArray(s.ledger) ? s.ledger : [];
+    s.apps = Array.isArray(s.apps) ? s.apps : [];
+    if (s.rec === undefined) s.rec = null;
+    s.today = s.today && typeof s.today === 'object' ? s.today : newToday();
   }
+  for (const n of w.npcs) {
+    if (!n.role || !WD.ROLEN[n.role]) n.role = roleOf(n);
+    if (!WD.JOBS[n.job]) n.job = 'dun';
+    if (n.trap && n.st !== 'dun') n.trap = false;
+  }
+  if (w.gol === undefined) w.gol = null;
   for (const m of Object.keys(MAT_BASE)) if (!w.mkt[m]) w.mkt[m] = 1;
 }
 
@@ -112,56 +132,158 @@ function inbox(c, s, cls = 'sys ev') {
 // ---------------- NPC ----------------
 function mkNpc(r) {
   const [id, n, fam, lv, wt, pers, style, intro, alias, ruby] = r;
-  return { id, n, fam, lv, wt, pers, style, intro, alias: alias || '', ruby: ruby || '', st: 'town', f: 0, left: 0, rest: 0,
-    exc: Math.floor(rnd() * Math.min(NPC_NEED[lv], 1000) * .85), money: 300 * lv * lv, best: NPC_RANGE[lv][0], born: 1 };
+  const o = { id, n, fam, lv, wt, pers, style, intro, alias: alias || '', ruby: ruby || '', st: 'town', f: 0, left: 0, rest: 0,
+    exc: Math.floor(rnd() * Math.min(NPC_NEED[lv], 1000) * .85), money: 300 * lv * lv, best: NPC_RANGE[lv][0], born: 1, job: 'dun' };
+  o.role = roleOf(o);
+  return o;
 }
+// 職責：原本的 51 人照 worlddata 的表；公會新人看武器和個性（治療只有杖，而且要溫柔、膽小或懶散的人才會想站在後面補血）
+function roleOf(n) {
+  if (WD.ROLE[n.id]) return WD.ROLE[n.id];
+  const p = n.pers, w = n.wt;
+  if (w === 'staff') return ['gentle', 'timid', 'lazy', 'serious'].includes(p) && hashK(n.id + 'r') < .6 ? 'heal' : 'back';
+  if (w === 'bow') return 'back';
+  if (w === 'heavy' || w === 'fist') return 'front';
+  if (w === 'dagger') return ['hot', 'proud'].includes(p) ? 'front' : 'back';
+  if (w === 'spear') return ['timid', 'gentle', 'cold'].includes(p) ? 'back' : 'front';
+  return ['cunning', 'lazy', 'timid'].includes(p) ? 'back' : 'front';
+}
+// ---------------- NPC 的戰鬥數值（給組隊用，跟玩家同一個尺度）----------------
+// 能力值總和（含升級前累積的）：剛升 Lv.2 的玩家大約 900～1000（至少一項到 D=500），之後每級大約再多 1000
+const NPC_SUM = { 1: 250, 2: 950, 3: 1950, 4: 2950, 5: 3950, 6: 4950, 7: 5950 };
+const NPC_SPAN = { 1: 450, 2: 700, 3: 800, 4: 800, 5: 800, 6: 800, 7: 800 };
+// 各武器的能力分配（參考 sim.js 機器人升級時的樣子）
+const ST_W = {
+  dagger: { str: .26, end: .12, dex: .3, agi: .3, mag: .02 }, sword: { str: .46, end: .24, dex: .22, agi: .06, mag: .02 },
+  heavy: { str: .52, end: .3, dex: .12, agi: .04, mag: .02 }, spear: { str: .36, end: .16, dex: .34, agi: .12, mag: .02 },
+  bow: { str: .16, end: .1, dex: .46, agi: .26, mag: .02 }, staff: { str: .06, end: .16, dex: .22, agi: .08, mag: .48 },
+  fist: { str: .44, end: .2, dex: .12, agi: .22, mag: .02 },
+};
+const ST_P = { hot: { str: 1.15 }, proud: { str: 1.1, dex: 1.05 }, timid: { agi: 1.3, end: .9 }, serious: { end: 1.2 }, cold: { dex: 1.15 },
+  cunning: { agi: 1.15, dex: 1.05 }, gentle: { mag: 1.4, end: 1.1 }, friendly: { end: 1.1 }, greedy: { dex: 1.05 }, lazy: {} };
+const WT_PARTY = { dagger: 'dagger', sword: 'sword', heavy: 'heavy', spear: 'spear', staff: 'mage', bow: 'spear', fist: 'dagger' };
+function npcStats(n) {
+  const lv = clamp(n.lv || 1, 1, 7), prog = clamp((n.exc || 0) / (NPC_NEED[lv] === Infinity ? 3000 : NPC_NEED[lv]), 0, 1);
+  const sum = (NPC_SUM[lv] + NPC_SPAN[lv] * prog) * (n.pers === 'lazy' ? .93 : 1) * (.95 + hashK(n.id) * .1);
+  const w = { ...(ST_W[n.wt] || ST_W.sword) }, pm = ST_P[n.pers] || {};
+  if (n.role === 'heal') { w.mag = Math.max(w.mag, .4); w.end += .04; }
+  for (const k of Object.keys(w)) w[k] *= (pm[k] || 1) * (.92 + hashK(n.id + k) * .16);
+  const tot = Object.values(w).reduce((a, b) => a + b, 0), st = {};
+  for (const k of Object.keys(w)) st[k] = Math.round(sum * w[k] / tot);
+  return st;
+}
+const newToday = () => ({ dun: 0, work: 0, mats: 0, pot: 0, hurt: [], lv: [], harass: null, guard: 0 });
 function rangeOf(n) {
   const [lo, hi] = NPC_RANGE[n.lv] || NPC_RANGE[7], P = WD.PERS[n.pers];
   return P.risk >= 1.2 ? [lo + 1, hi + 2] : P.risk <= .75 ? [lo, Math.max(lo + 1, hi - 2)] : [lo, hi];
 }
+// 歌利亞活著的時候（每小時記一次 W.gol）NPC 不能下到 B18 以下
+const golBlock = () => !!(W && W.gol === true);
 function chooseFloor(n) {
   const [lo, hi] = rangeOf(n), u = Math.pow(rnd(), 1 / WD.PERS[n.pers].risk);
-  return Math.round(lo + u * (hi - lo));
+  const f = Math.round(lo + u * (hi - lo));
+  return golBlock() ? Math.min(f, GOL_F) : f;
 }
+// 採集：在自己程度的最上面幾層
+function gatherFloor(n) { const [lo] = rangeOf(n); return clamp(lo + Math.floor(rnd() * 3), 1, Math.min(D.MAX_FLOOR, golBlock() ? GOL_F : 99)); }
 const npcById = (id) => ensure().npcs.find((n) => n.id === id);
 const alive = (n) => n && n.st !== 'dead';
 const npcDesc = (n) => `${n.n}${n.alias ? `「${n.alias}」` : ''}`;
 const isMember = (n, k) => n.fam === k && alive(n);
+// 玩家管理的眷族：小眷族、而且有玩家在裡面（家人的工作只在這種眷族生效）
+const managed = (k) => !!k && !BIG.has(k) && k !== 'thanatos' && pcMembers(k).length > 0;
+const jobOf = (n) => (managed(n.fam) ? n.job || 'dun' : 'dun');
 
 function npcLine(n, k, o = {}) {
   const L = WD.PERS[n.pers].L[k] || WD.PERS.friendly.L[k] || [''];
   return fill(pick(L), { n: n.n, ...o });
 }
+const WORKK = { lazy: .6, serious: 1.2, friendly: 1.1, greedy: 1.15, hot: 1.05, gentle: 1, timid: .95, cold: 1, cunning: 1.1, proud: .9 };
+// 家人放進眷族倉庫的素材
+function storeMat(k, f, q = 1) {
+  const s = famState(k), ms = F_MATS[clamp(f, 1, D.MAX_FLOOR)] || [];
+  if (!ms.length) return 0;
+  const cap = WD.STORE_CAP[clamp(s.home.storage || 0, 0, 3)], have = Object.values(s.store).reduce((a, b) => a + b, 0);
+  const n = Math.min(q, cap - have); if (n <= 0) { s.today.full = 1; return 0; }
+  const m = pick(ms); s.store[m] = (s.store[m] || 0) + n; s.today.mats += n;
+  return n;
+}
+// 工作（打工、駐守、特訓）：一個世界小時
+function jobHour(n, job, h, s) {
+  const P = WD.PERS[n.pers], day = h >= 7 && h < 21;
+  if (job === 'guard') { n.st = 'guard'; if (s.home.training) { n.exc += .06 * s.home.training; npcLevel(n); } return; }
+  if (!day) { n.st = rnd() < P.tav * .4 ? 'tav' : 'town'; return; }
+  if (job === 'work') {
+    n.st = 'work';
+    const v = Math.round((35 + 15 * n.lv) * (WORKK[n.pers] || 1) * (1 + .05 * (s.home.kitchen || 0)) * (.85 + rnd() * .3));
+    s.fund += v; s.today.work += v;
+    return;
+  }
+  if (job === 'train') {
+    if (!s.home.training) { n.job = 'dun'; n.st = 'town'; return; }
+    n.st = 'train';
+    n.exc += .25 * (1 + .5 * s.home.training) * (.8 + rnd() * .4);
+    npcLevel(n);
+  }
+}
 
 // 一個世界小時：每個 NPC 決定要做什麼
 function npcHour() {
   const { h } = clock();
+  golHour();
   for (const n of W.npcs) {
     if (n.st === 'dead' || n.st === 'exp') continue;
-    const P = WD.PERS[n.pers];
+    // 正跟玩家在地城裡（P 的 inParty）：世界模擬跳過，只讓傷慢慢好
+    if (inParty(n.id)) { if (n.st === 'hurt') { if (--n.rest <= 0) n.st = 'party'; } else n.st = 'party'; continue; }
+    if (n.st === 'party') n.st = 'town';  // 隊伍散了（沒收到 leave 也一樣）
+    const P = WD.PERS[n.pers], s = famState(n.fam), job = jobOf(n), mng = managed(n.fam);
     if (n.st === 'hurt') { if (--n.rest <= 0) n.st = 'town'; continue; }
+    if (s && !n.trap && (job === 'work' || job === 'guard' || job === 'train')) { if (n.st === 'dun') n.st = 'town'; jobHour(n, job, h, s); continue; }
+    if (n.st === 'work' || n.st === 'guard' || n.st === 'train') n.st = 'town';
     if (n.st === 'dun') {
+      const gath = job === 'gather' && !n.trap;
       const [lo, hi] = rangeOf(n), x = clamp((n.f - lo) / Math.max(1, hi - lo), 0, 1.3);
-      const pDie = .00013 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1);
-      const pHurt = .006 * (.5 + 1.5 * x) * P.risk;
+      const pDie = gath ? 0 : .00013 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1);
+      const pHurt = .006 * (.5 + 1.5 * x) * P.risk * (gath ? .3 : 1) * (mng ? 1 - .1 * (s.home.forge || 0) : 1);
       const r = rnd();
       if (r < pDie) { die(n, n.f, pick(['怪物群', '強化種', '突然崩落的通道', '來不及逃走的怪物宴會'])); continue; }
       if (r < pDie + pHurt) {
+        if (n.trap) { n.left += 2; continue; } // 被困在里維拉：在旅店躺著（里維拉價格）
         n.st = 'hurt'; n.rest = 4 + Math.floor(rnd() * 12);
+        if (mng) s.today.hurt.push(n.n);
         if (rnd() < .35) addNews(fill(pick(WD.NEWS.hurt), { n: n.n, fam: famN(n.fam), f: n.f }), 'hurt');
         continue;
       }
-      n.exc += (.6 + x) * (.8 + rnd() * .4);
-      n.money += Math.round(15 * n.f * (.5 + rnd()));
+      n.exc += (.6 + x) * (.8 + rnd() * .4) * (gath ? .3 : 1);
+      if (gath) {
+        if (rnd() < .75) storeMat(n.fam, n.f, 1 + (rnd() < .3 ? 1 : 0));
+        if (rnd() < .2) s.today.herb = (s.today.herb || 0) + 1;
+      } else {
+        const v = Math.round(15 * n.f * (.5 + rnd()));
+        if (mng) {
+          // 玩家管理的眷族：家人把魔石拿去公會換錢，一半交回家（數字比 NPC 自己的帳大：他們也會撿素材、接零星委託）
+          const t = Math.round((30 + 30 * n.lv * n.lv) * (.7 + rnd() * .6) * (1 + .05 * (s.home.kitchen || 0)));
+          s.fund += t; s.today.dun += t; n.money += v;
+          if (rnd() < .2) storeMat(n.fam, n.f);
+        } else if (s && n.fam !== 'thanatos') { const t = Math.round(v * TITHE); s.fund += t; n.money += v - t; } else n.money += v;
+      }
       if (n.f <= D.MAX_FLOOR) for (const m of F_MATS[n.f] || []) W.mkt[m] = Math.max(.6, (W.mkt[m] || 1) - .004);
       if (n.f > n.best) { n.best = n.f; if (n.lv >= 3 && rnd() < .3) addNews(fill(pick(WD.NEWS.deep), { n: n.n, fam: famN(n.fam), f: n.f }), 'deep'); }
-      if (rnd() < .15) n.f = clamp(n.f + (rnd() < .5 ? -1 : 1), 1, rangeOf(n)[1] + 2);
-      if (--n.left <= 0) n.st = 'town';
+      if (rnd() < .15) {
+        const top = n.trap ? rangeOf(n)[1] + 2 : golBlock() ? Math.min(GOL_F, rangeOf(n)[1] + 2) : rangeOf(n)[1] + 2;
+        n.f = clamp(n.f + (rnd() < .5 ? -1 : 1), n.trap ? GOL_F + 1 : 1, Math.max(n.trap ? GOL_F + 1 : 1, top));
+        if (gath) n.f = Math.min(n.f, D.MAX_FLOOR);
+      }
+      if (--n.left <= 0) { if (n.trap) n.left = 2 + Math.floor(rnd() * 4); else n.st = 'town'; }
       npcLevel(n);
       continue;
     }
     // 在地面：下地城、去酒館、休息
     const night = h < 5 || h >= 23, eve = h >= 17;
+    if (job === 'gather') {
+      if (h >= 6 && h < 19 && rnd() < .6) { n.st = 'dun'; n.f = gatherFloor(n); n.left = 3 + Math.floor(rnd() * 4); continue; }
+      n.st = rnd() < (eve ? P.tav * .6 : .05) ? 'tav' : 'town'; continue;
+    }
     const goP = night ? .06 : eve ? .14 : .32;
     if (n.fam !== 'thanatos' && rnd() < goP) { n.st = 'dun'; n.f = chooseFloor(n); n.left = 3 + Math.floor(rnd() * 8); continue; }
     if (n.fam === 'thanatos') {
@@ -176,9 +298,37 @@ function npcHour() {
     n.st = rnd() < (eve ? P.tav : night ? P.tav * .3 : P.tav * .2) ? 'tav' : 'town';
   }
 }
+// 歌利亞：每小時看一次牠的死活。重生時 B18 以下的 NPC 被困住；被打倒時放出來
+function golHour() {
+  const b = bossApi();
+  if (!b) { W.gol = null; return false; }
+  const al = golAlive();
+  if (W.gol === null || W.gol === undefined) { W.gol = al; if (al) trapBelow(false); return al; }
+  if (al && !W.gol) trapBelow(true);
+  else if (!al && W.gol) {
+    const tr = W.npcs.filter((n) => n.trap && alive(n));
+    for (const n of W.npcs) if (n.trap) { n.trap = false; n.left = Math.min(n.left, 2); }
+    if (tr.length) {
+      addNews(`被困在 B18 以下的 ${tr.length} 名冒險者終於回到了地面。${pick(tr).n}：「${pick(['里維拉的麵包一個要 ₣500……再也不想去了。', '我發誓，下次一定在歌利亞重生前回來。', '能看到天空真好……'])}」`, 'boss', true);
+      for (const c of chars()) for (const n of tr) if (wdOf(c).god === n.fam || affOf(c, n) >= 30) inbox(c, `${n.n} 從 B18 以下平安回來了！`, 'loot ev');
+    }
+  }
+  W.gol = al;
+  return al;
+}
+function trapBelow(loud) {
+  const below = W.npcs.filter((n) => n.st === 'dun' && n.f > GOL_F && !inParty(n.id));
+  for (const n of below) n.trap = true;
+  if (!loud) return;
+  const names = below.slice(0, 3).map((n) => n.n).join('、') + (below.length > 3 ? ' 等人' : '');
+  // 重生的新聞由 boss.js 發；這裡只報被困的人
+  if (below.length) addNews(`【歌利亞】歌利亞重生的時候，還有 ${below.length} 名冒險者在 B18 以下（${names}）。他們回不了地面了。`, 'boss', true);
+  for (const c of chars()) for (const n of below) if (wdOf(c).god === n.fam || affOf(c, n) >= 30) inbox(c, `【歌利亞】${n.n} 被困在 B18 以下了。只能等有人打倒歌利亞……`, 'danger ev');
+}
 function npcLevel(n) {
   if (n.exc < (NPC_NEED[n.lv] || Infinity)) return;
   n.exc = 0; n.lv++; W.stat.lvups++;
+  if (managed(n.fam)) famState(n.fam).today.lv.push(`${n.n} Lv.${n.lv}`);
   addNews(fill(pick(WD.NEWS.lvup), { n: n.n, fam: famN(n.fam), lv: n.lv }), 'lvup', n.lv >= 3);
   W.denQ.push({ t: 'npc', id: n.id, lv: n.lv });
   famPts(n.fam, 150 * n.lv);
@@ -262,7 +412,7 @@ function famPts(k, n) { const s = famState(k); if (!s) return; const before = ra
   if (after !== before && n > 0) addNews(`公會把${famN(k)}的等級從 ${before} 調升到 ${after}。`, 'fam', true); }
 const npcMembers = (k) => ensure().npcs.filter((n) => isMember(n, k));
 const pcMembers = (k) => chars().filter((o) => o.wd && o.wd.god === k);
-const memberCap = (k) => { const h = famState(k).home; return [1, 2, 4, 6, 8][h.hall] + 2 * h.guest; };
+const memberCap = (k) => { const h = famState(k).home; return WD.CAP[clamp(h.hall || 0, 0, 4)] + 2 * (h.guest || 0); };
 function famPower(k) {
   let p = Math.sqrt(famState(k).pts) * 2;
   for (const n of npcMembers(k)) p += n.lv * n.lv * 10;
@@ -290,6 +440,95 @@ function joinWhy(c, k) {
   if (why) return why;
   if (J.trial && !d.trial[k]) return '要先通過入團考驗';
   return null;
+}
+
+// ---------------- 家人：家計簿、被找麻煩、招募 ----------------
+const rankIdx = (pts) => Math.max(0, WD.FRANK.findIndex(([r]) => r === rankOf(pts)));
+const homeName = (k) => { const s = famState(k); return `${famN(k)}的${WD.HOME.hall.lvN[clamp(s.home.hall || 0, 0, 4)]}`; };
+const avail = (n) => alive(n) && n.st !== 'hurt' && n.st !== 'exp' && n.st !== 'party' && !inParty(n.id) && !n.trap;
+// 每個世界日 0 時：結算昨天（家計簿）、眷族點數、被找麻煩
+function familyDaily(k, day) {
+  const s = famState(k), ms = npcMembers(k), t = s.today;
+  harassDaily(k, s, ms);
+  // 眷族點數：人多、在外面拚的人多，等級就爬得快
+  let pts = 0;
+  for (const n of ms) pts += jobOf(n) === 'dun' ? 2 * n.lv : n.lv;
+  if ((s.home.hall || 0) >= 2) pts += (s.home.hall - 1) * 10;
+  if (pts) famPts(k, pts);
+  const herb = t.herb || 0;
+  const e = { d: day - 1, dun: Math.round(t.dun), work: Math.round(t.work), mats: t.mats, herb, hurt: t.hurt.slice(0, 5), lv: t.lv.slice(0, 5), harass: t.harass, pts, n: ms.length, full: !!t.full };
+  s.ledger.push(e); if (s.ledger.length > 7) s.ledger.shift();
+  s.today = newToday();
+  const sum = e.dun + e.work;
+  const parts = [];
+  if (sum) parts.push(`家人交來 ₣${fmt(sum)}`);
+  if (e.mats) parts.push(`倉庫多了 ${e.mats} 個素材`);
+  if (e.lv.length) parts.push(`${e.lv.join('、')}！`);
+  if (e.hurt.length) parts.push(`${e.hurt.join('、')} 受傷了`);
+  if (parts.length) for (const c of pcMembers(k)) A.log(c, 'sys', `【家計簿・第 ${e.d} 天】${parts.join('，')}。（眷族點數 +${pts}）`);
+}
+function harassDaily(k, s, ms) {
+  const ri = rankIdx(s.pts);
+  if (ms.length < 3 && ri < 2) return;               // 還沒什麼名氣：沒人理你
+  const pcs = pcMembers(k), rel = WD.FAMS[k].rel || {};
+  const foes = Object.keys(WD.FAMS).filter((o) => o !== k && o !== 'thanatos' && ((rel[o] || 0) <= -30 || pcs.some((c) => repOf(c, o) <= -20)));
+  const guards = ms.filter((n) => jobOf(n) === 'guard' && avail(n));
+  let p = .12 + .03 * Math.min(6, ms.length / 3) + .04 * Math.min(4, foes.length) + .02 * ri;
+  p *= Math.max(.4, 1 - .15 * guards.length);
+  if (rnd() >= p) return;
+  const who = foes.length && rnd() < .8 ? pick(foes) : null;
+  const whoN = who ? `${famN(who)}的人` : pick(['一群地痞', '幾個喝醉的冒險者', '來路不明的傢伙']);
+  const home = homeName(k);
+  const gp = guards.reduce((a, n) => a + n.lv * (1 + .25 * (s.home.training || 0)) * (n.role === 'front' ? 1.3 : 1), 0);
+  const threat = 1.5 + ri * .4 + (who && BIG.has(who) ? 2 : 0);
+  if (guards.length && rnd() < gp / (gp + threat)) {
+    const g = pick(guards); g.exc += 6; npcLevel(g);
+    const txt = fill(pick(WD.HARASS.repel), { who: whoN, home, n: g.n });
+    addNews(txt, 'fam'); s.today.harass = { ok: true, s: txt };
+    for (const c of pcs) { addAff(c, g, 2); A.log(c, 'sys npc', `【本部】${txt}`); }
+    if (who) { const key = pairKey(k, who); W.tension[key] = r1((W.tension[key] || 0) + 4); }
+    return;
+  }
+  const r = rnd(); let txt;
+  const tg = ms.filter((n) => avail(n) && ['work', 'town', 'tav', 'guard'].includes(n.st));
+  if (r < .35 && s.fund >= 1000) { const v = Math.round(Math.min(s.fund * (.05 + rnd() * .07), 2000 + 2000 * ri)); s.fund -= v; txt = fill(pick(WD.HARASS.theft), { home, v: fmt(v) }); }
+  else if (r < .7 && s.fund >= 300) { const v = Math.round(Math.min(s.fund, 300 + rnd() * 700 + ri * 300)); s.fund -= v; txt = fill(pick(WD.HARASS.vandal), { who: whoN, home, v: fmt(v) }); }
+  else if (tg.length && r >= .7) { const n = pick(tg); n.st = 'hurt'; n.rest = 6 + Math.floor(rnd() * 8); n.job = n.job || 'dun'; txt = fill(pick(WD.HARASS.ambush), { who: whoN, n: n.n }); }
+  else { txt = fill(pick(WD.HARASS.graffiti), { who: whoN, home }); famPts(k, -10); }
+  addNews(txt, 'fam'); s.today.harass = { ok: false, s: txt };
+  for (const c of pcs) inbox(c, `【本部】${txt}${guards.length ? '（駐守的家人沒擋下來）' : '（指派家人「駐守」可以擋下這種事）'}`, 'danger ev');
+}
+// 招募告示：花錢在公會貼告示，半天內會有人來應徵
+const recruitCost = (k) => 1000 + 300 * npcMembers(k).length;
+function makeApplicant(k) {
+  const east = k === 'takemikazuchi' || rnd() < .1;
+  let name = '';
+  for (let i = 0; i < 20; i++) {
+    name = east ? (([a, b]) => `${a} ${b}`)(pick(WD.EAST)) : `${pick(WD.GIVEN)}・${pick(WD.FAMILY)}`;
+    if (!W.npcs.some((n) => n.n === name) && !Object.values(W.fam).some((f) => (f.apps || []).some((a) => a.n === name))) break;
+  }
+  const wt = pick(Object.keys(WD.WEAPN)), pers = pick(Object.keys(WD.PERS)), lv = rnd() < .15 ? 2 : 1;
+  const a = { id: `r${++W.seq}`, n: name, lv, wt, pers, style: WD.STYLE_ROOKIE[wt], intro: pick(WD.APPLY_LINE), until: W.sec + DAY, exc: 0 };
+  a.role = roleOf(a);
+  return a;
+}
+function recruitHour() {
+  for (const [k, s] of Object.entries(W.fam)) {
+    if (s.apps.length) s.apps = s.apps.filter((a) => a.until > W.sec);
+    if (!s.rec || W.sec < s.rec.at) continue;
+    const q = s.rec.q; s.rec = null;
+    for (let i = 0; i < q; i++) s.apps.push(makeApplicant(k));
+    s.apps = s.apps.slice(-6);
+    for (const c of pcMembers(k)) inbox(c, `【招募】看到公會告示的 ${q} 個人來應徵了！到「眷族」分頁看看（一天內決定）。`, 'loot ev');
+  }
+}
+function hire(c, k, a) {
+  const n = mkNpc([a.id, a.n, k, a.lv, a.wt, a.pers, a.style, a.intro, null, null]);
+  n.exc = 0; n.born = clock().day; n.role = a.role; n.job = 'dun';
+  W.npcs.push(n); W.stat.rookies++;
+  meet(c, n); addAff(c, n, 10);
+  addNews(`${a.n} 看到告示，加入了${famN(k)}。${godN(k)}：「歡迎回家！」`, 'fam');
+  return n;
 }
 
 // ---------------- 加成（PERK）----------------
@@ -441,8 +680,8 @@ function resolveNpcWar(w) {
   w.phase = 'done'; w.win = win; w.doneAt = W.sec;
   famPts(win, famState(lose).pts * .05 + 200); famPts(lose, -famState(lose).pts * .08);
   let extra = '';
-  const cand = npcMembers(lose).filter((n) => n.lv <= 3 && n.st !== 'exp');
-  if (cand.length && rnd() < .4) { const n = pick(cand); n.fam = win; extra = `${n.n} 依照約定改宗到了${famN(win)}。`; }
+  const cand = npcMembers(lose).filter((n) => n.lv <= 3 && n.st !== 'exp' && !inParty(n.id));
+  if (cand.length && rnd() < .4) { const n = pick(cand); n.fam = win; n.job = 'dun'; extra = `${n.n} 依照約定改宗到了${famN(win)}。`; }
   const upset = (winA ? w.p : 1 - w.p) < .4;
   addNews(`【戰爭遊戲結果】${famN(win)} 打敗了 ${famN(lose)}！${upset ? '大冷門！' : ''}${extra}`, 'war', true);
   // 下注
@@ -488,8 +727,8 @@ function pcWarEnd(w, won, c, why) {
     const v = w.prize, toFund = Math.round(v * .6);
     s.fund += toFund; famPts(k, 600); famPts(a, -famState(a).pts * .06);
     let extra = '';
-    const cand = npcMembers(a).filter((n) => n.lv <= 2 && n.st !== 'exp');
-    if (cand.length && npcMembers(k).length < memberCap(k)) { const n = pick(cand); n.fam = k; extra = `${n.n} 依照約定改宗到了${famN(k)}。`; }
+    const cand = npcMembers(a).filter((n) => n.lv <= 2 && n.st !== 'exp' && !inParty(n.id));
+    if (cand.length && npcMembers(k).length < memberCap(k)) { const n = pick(cand); n.fam = k; n.job = 'dun'; extra = `${n.n} 依照約定改宗到了${famN(k)}。`; }
     addNews(`【戰爭遊戲結果】${famN(k)} 打敗了 ${famN(a)}！${c ? c.name + ' 一個人打穿了整個鬥技場。' : ''}${extra}`, 'war', true);
     for (const o of pcMembers(k)) {
       addRep(o, a, -15); addGuild(o, 8);
@@ -504,8 +743,8 @@ function pcWarEnd(w, won, c, why) {
     if (payer && left > 0) { const m = Math.min(payer.money, left); payer.money -= m; left -= m; }
     famPts(k, -s.pts * .1); famPts(a, 300);
     let extra = '';
-    const mine = npcMembers(k).filter((n) => n.st !== 'exp');
-    if (mine.length && !(why && why.includes('拒絕'))) { const n = pick(mine); n.fam = a; extra = `${n.n} 被${famN(a)}帶走了。`; }
+    const mine = npcMembers(k).filter((n) => n.st !== 'exp' && !inParty(n.id));
+    if (mine.length && !(why && why.includes('拒絕'))) { const n = pick(mine); n.fam = a; n.job = 'dun'; extra = `${n.n} 被${famN(a)}帶走了。`; }
     addNews(`【戰爭遊戲結果】${famN(a)} 贏了 ${famN(k)}。${why || ''}${extra}`, 'war', true);
     for (const o of pcMembers(k)) { addGuild(o, why && why.includes('拒絕') ? -2 : -3); inbox(o, `【敗北】${why || '戰爭遊戲輸了'}。賠款 ₣${fmt(pay)}（先從眷族資金扣）。${extra}`, 'danger ev'); }
   }
@@ -522,14 +761,32 @@ function expDaily() {
       addNews(`${famN(k)}宣布明天出發遠征，目標是第 ${e.target} 層。正在募集補給。`, 'exp', true);
       for (const c of pcMembers(k)) inbox(c, `【遠征】${famN(k)}明天出發遠征。Lv.2 以上的成員可以出 10 瓶藥水當後援補給，回來時分戰利品。`, 'sys ev');
     } else if (e.st === 'gather' && day >= e.at) {
-      e.st = 'away'; e.at = day + 3 + Math.floor(rnd() * 3);
-      e.who = W.npcs.filter((n) => alive(n) && n.st !== 'hurt' && n.lv >= 3 && (n.fam === k || (k === 'loki' && n.fam === 'hephaestus' && rnd() < .5))).map((n) => n.id);
+      e.st = 'away'; e.at = day + 3 + Math.floor(rnd() * 3); e.g17 = false; e.passAt = W.sec + HOUR * (3 + Math.floor(rnd() * 5));
+      e.who = W.npcs.filter((n) => alive(n) && n.st !== 'hurt' && !n.trap && !inParty(n.id) && n.lv >= 3 && (n.fam === k || (k === 'loki' && n.fam === 'hephaestus' && rnd() < .5))).map((n) => n.id);
       for (const id of e.who) { const n = npcById(id); n.st = 'exp'; }
       addNews(`${famN(k)}的遠征隊（${e.who.length} 人）從巴別塔出發了。街上的人揮手送行。`, 'exp', true);
     } else if (e.st === 'away' && day >= e.at) expReturn(k, e);
   }
 }
+// 遠征隊經過 B17 的嘆息大廳：歌利亞活著就順手打倒（P 的 boss.killByNpc）
+function golKill(k, back) {
+  const b = bossApi(); if (!b || !golAlive() || typeof b.killByNpc !== 'function') return false;
+  let ok;
+  try { ok = b.killByNpc(GOL_F, famN(k)); } catch (e) { console.error('killByNpc 失敗', e.message); return false; }
+  if (ok === false) { if (!back) addNews(`${famN(k)}的遠征隊在嘆息大廳前停下來等——裡面有冒險者正在跟歌利亞打。`, 'boss'); return false; }
+  famPts(k, 300);
+  addNews(back ? `【討伐】${famN(k)}的遠征隊在回程又碰上重生的歌利亞——順手把牠打倒了。` : `【討伐】${famN(k)}的遠征隊在 B17 嘆息大廳擊敗了歌利亞！通往里維拉的路暫時通了。`, 'boss', true);
+  golHour();
+  return true;
+}
+function expHour() {
+  // 有玩家正在打的話 killByNpc 會拒絕：過幾個小時再試（最多等到遠征回來）
+  for (const [k, e] of Object.entries(W.exp)) if (e.st === 'away' && !e.g17 && W.sec >= (e.passAt || 0)) {
+    if (!golAlive() || golKill(k, false)) e.g17 = true; else e.passAt = W.sec + HOUR * 3;
+  }
+}
 function expReturn(k, e) {
+  golKill(k, true);
   const reached = e.target - Math.floor(rnd() * 4), dead = [], hurt = [];
   for (const id of e.who || []) {
     const n = npcById(id); if (!n || n.st === 'dead') continue;
@@ -569,7 +826,7 @@ function philiaHour() {
   if (h >= 12 && h < 20 && P.st === 'open') { P.st = 'on'; addNews('【怪物祭】出事了！馴養的怪物從籠子裡逃出來，衝上了東大街！在地面的冒險者請協助制伏！', 'philia', true);
     for (const c of chars()) if (c.loc && c.loc.town) A.log(c, 'danger ev', '【怪物祭】東大街傳來尖叫聲——怪物逃出來了！（在地面點「參戰」）'); }
   if (P.st === 'on' && h > 12 && h < 20 && rnd() < .5) {
-    const n = pick(W.npcs.filter((x) => alive(x) && x.st !== 'exp' && x.st !== 'hurt' && x.fam !== 'thanatos'));
+    const n = pick(W.npcs.filter((x) => alive(x) && x.st !== 'exp' && x.st !== 'hurt' && x.st !== 'party' && !x.trap && x.fam !== 'thanatos'));
     if (n) addNews(`${n.n}（${famN(n.fam)}）在東大街制伏了${pick(['逃走的銀背猩猩', '暴走的一角兔', '迷路的狗頭人', '逃走的洞窟蜥蜴'])}。`, 'philia');
   }
   if (h >= 20 && P.st === 'on') philiaEnd();
@@ -612,6 +869,7 @@ function traitsOf(c) {
   if ((cnt.party || 0) >= 10) t.push('party');
   if (c.money >= 200000) t.push('rich');
   if (c.wd && c.wd.cnt.war) t.push('war');
+  if (c.wd && c.wd.cnt.boss) t.unshift('giant');
   const ks = ['str', 'end', 'dex', 'agi', 'mag'];
   const best = ks.reduce((a, k) => (F.stOf(c, k) > F.stOf(c, a) ? k : a), 'str');
   t.push(best);
@@ -630,7 +888,7 @@ function genTitle(wt, traits, lv) {
   return { title, ruby };
 }
 function denatus() {
-  const q = W.denQ; W.denQ = [];
+  const q = W.denQ.sort((x, y) => (x.boss ? 1 : 0) - (y.boss ? 1 : 0)); W.denQ = [];
   const host = pick(WD.TITLE.host);
   if (!q.length) { addNews(`【神會】今天的神會沒有新升級的孩子。${host}提議改成喝酒大會，全場通過。`, 'den', true); return; }
   addNews(`【神會】巴別塔頂樓召開了神會，主持人是${host}。這次有 ${q.length} 位冒險者要命名。`, 'den', true);
@@ -639,9 +897,12 @@ function denatus() {
     const key = e.t + e.id; if (seen.has(key)) continue; seen.add(key);
     if (e.t === 'npc') {
       const n = npcById(e.id); if (!alive(n)) continue;
+      if (e.boss && n.alias) continue;
       const tr = { hot: ['str'], cold: ['dex', 'dark'], timid: ['agi'], proud: ['str', 'dark'], gentle: ['help'], cunning: ['agi', 'dark'], greedy: ['rich'], serious: ['end'], friendly: ['end'], lazy: ['faint'] }[n.pers] || ['str'];
+      if (e.boss || n.boss) tr.unshift('giant', 'giant');
       const t = genTitle(n.wt, tr, n.lv); n.alias = t.title; n.ruby = t.ruby;
-      addNews(`【神會】${n.n}（${famN(n.fam)}，Lv.${n.lv}）的二つ名：『${t.title}（${t.ruby}）』`, 'den', true);
+      addNews(`【神會】${e.boss ? '討伐歌利亞的' : ''}${n.n}（${famN(n.fam)}，Lv.${n.lv}）的二つ名：『${t.title}（${t.ruby}）』`, 'den', true);
+      for (const c of chars()) if (wdOf(c).god === n.fam || affOf(c, n) >= 30) inbox(c, `【神會】${n.n} 拿到了二つ名『${t.title}』！`, 'loot ev');
     } else {
       const c = chars().find((o) => o.id === e.id); if (!c) continue;
       const d = wdOf(c), t = genTitle(A.gw(c).t, traitsOf(c), c.lv);
@@ -662,6 +923,8 @@ function hourly() {
   const { h, day } = clock();
   if (h === 0) daily(day);
   npcHour();
+  expHour();
+  recruitHour();
   marketHour();
   bountyHour();
   tensionHour();
@@ -693,7 +956,7 @@ function daily(day) {
   // 眷族的 NPC 成員把收入的一部分交給眷族；神會那天公會收稅
   for (const k of Object.keys(WD.FAMS)) {
     const s = famState(k);
-    for (const n of npcMembers(k)) s.fund += 120 * n.lv;
+    if (managed(k)) familyDaily(k, day);
     if (day % 7 === 0 && !BIG.has(k)) { const r = { I: 0, H: 0, G: 0, F: .03, E: .03, D: .05, C: .05, B: .08, A: .08, S: .08 }[rankOf(s.pts)]; const tax = Math.floor(s.fund * r); if (tax > 0 && pcMembers(k).length) { s.fund -= tax; for (const c of pcMembers(k)) inbox(c, `公會向${famN(k)}收了這週的稅 ₣${fmt(tax)}（眷族等級 ${rankOf(s.pts)}）。`); } }
   }
   // 在地面的玩家領每日的東西
@@ -701,13 +964,20 @@ function daily(day) {
   // 緊張度自然消退一點；偶爾和解
   for (const k of Object.keys(W.tension)) { W.tension[k] = r1(W.tension[k] * .97); if (rnd() < .03 && W.tension[k] > 30) { const [a, b] = k.split('|'); W.tension[k] = r1(W.tension[k] * .5); addNews(fill(pick(WD.NEWS.calm), { a: godN(a), b: godN(b) }), 'fight'); } }
 }
+// 食堂：每趟出門帶家裡做的菜（自己買的料理優先）
+function homeMeal(c) {
+  const d = wdOf(c); if (d.meal || !d.god) return;
+  const kl = clamp(homeLv(c, 'kitchen'), 0, 3); if (kl) d.meal = { k: 'home' + kl, used: false };
+}
 function dailyClaim(c) {
   const d = wdOf(c), { day } = clock();
   if (d.dc >= day || !d.god) return;
   d.dc = day; d.ver++;
   const h = famState(d.god).home, got = [];
-  const pot = [0, 3, 6, 10][h.pharmacy] || 0; if (pot) { c.potions += pot; got.push(`回復藥水 ×${pot}`); }
-  const st = [0, 1, 1, 2][h.forge] || 0; if (st) { c.ws = c.ws || {}; c.ws.enh = (c.ws.enh || 0) + st; c.invVer = (c.invVer || 0) + 1; got.push(`強化石 ×${st}`); }
+  const ph = h.pharmacy || 0, gath = ph ? npcMembers(d.god).filter((n) => jobOf(n) === 'gather').length : 0;
+  const pot = ([0, 3, 6, 10][ph] || 0) + Math.min(ph * 4, gath * ph);
+  if (pot) { c.potions += pot; got.push(`回復藥水 ×${pot}${gath ? `（採集的家人帶回藥草，多 ${Math.min(ph * 4, gath * ph)} 瓶）` : ''}`); }
+  const st = clamp(h.forge || 0, 0, 3); if (st) { c.ws = c.ws || {}; c.ws.enh = (c.ws.enh || 0) + st; c.invVer = (c.invVer || 0) + 1; got.push(`強化石 ×${st}`); }
   if (d.god === 'soma' && day - d.soma >= 3) { d.soma = day; const v = 300 * (c.lv || 1); c.money += v; got.push(`失敗作神酒的分紅 ₣${fmt(v)}`); }
   if (got.length) A.log(c, 'loot', `【${famN(d.god)}】今天的配給：${got.join('、')}。`);
 }
@@ -725,7 +995,7 @@ function encGap(c) {
 function encounter(c, p) {
   const d = wdOf(c), x = wx(c);
   let cs = candidates(c);
-  if (d.date) { const dn = npcById(d.date.id); if (alive(dn) && dn.st !== 'exp' && dn.st !== 'hurt') { dn.st = 'dun'; dn.f = c.loc.f; dn.left = Math.max(dn.left, 3); cs = [dn]; } }
+  if (d.date) { const dn = npcById(d.date.id); if (alive(dn) && dn.st !== 'exp' && dn.st !== 'hurt' && dn.st !== 'party' && !dn.trap && !inParty(dn.id)) { dn.st = 'dun'; dn.f = c.loc.f; dn.left = Math.max(dn.left, 3); cs = [dn]; } }
   if (!cs.length) { x.enc = 60 + rnd() * 60; return; }
   // 洛基眷族：常常遇到自家前輩
   if (d.god === 'loki' && rnd() < .3) { const ls = W.npcs.filter((n) => isMember(n, 'loki') && n.st !== 'exp' && n.st !== 'hurt'); if (ls.length) { const n = pick(ls); n.st = 'dun'; n.f = c.loc.f; n.left = Math.max(n.left, 2); cs = [n]; } }
@@ -954,6 +1224,7 @@ H.on('priceK', (c, name) => priceK(c, name));
 
 H.on('dungeonTick', (c, p) => {
   ensure();
+  if (!LIVE) W.sec += TICK;   // 模擬器沒有 worldTick：讓世界時間跟著地城的時間走（給 worldTime 用）
   const d = wdOf(c), x = wx(c);
   x.ticks++;
   if (d.meal && !d.meal.used) { d.meal.used = true; d.ver++; }
@@ -1033,6 +1304,7 @@ H.on('town', (c, fainted) => {
   d.bpay = [];
   if (d.meal && d.meal.used) d.meal = null;
   if (d.god === 'njord' && !d.meal && rnd() < .35) { d.meal = { k: 'fish', used: false }; A.log(c, 'loot', '尼約爾德扛著一籃魚經過：「拿去！下次下地城前吃！」（烤魚：下一趟 HP +8%、防禦 +4%）'); }
+  homeMeal(c);
   if (d.date && d.date.day < clock().day - 1) d.date = null;
   dailyClaim(c);
   d.ver++;
@@ -1059,7 +1331,7 @@ H.on('levelUp', (c) => {
 H.on('here', (c) => {
   if (!W || !c.loc || c.trip || c.loc.f === 0) return [];
   const d = wdOf(c), out = [];
-  const st = (n) => ({ dun: `B${n.f} 狩獵中`, tav: `在${WD.TAVERN.n}`, town: '在街上', hurt: '養傷中', exp: '遠征中' })[n.st] || '';
+  const st = (n) => ({ dun: n.trap ? `B${n.f}（被困）` : jobOf(n) === 'gather' ? `B${n.f} 採集中` : `B${n.f} 狩獵中`, tav: `在${WD.TAVERN.n}`, town: '在街上', hurt: '養傷中', exp: '遠征中' })[n.st] || '';
   const L = c.loc.town ? W.npcs.filter((n) => n.st === 'tav' || n.st === 'town') : W.npcs.filter((n) => n.st === 'dun' && n.f === c.loc.f);
   L.sort((a, b) => (b.st === 'tav') - (a.st === 'tav') || (d.met[b.id] ? 1 : 0) - (d.met[a.id] ? 1 : 0) || b.lv - a.lv);
   for (const n of L.slice(0, c.loc.town ? 8 : 6)) {
@@ -1093,6 +1365,95 @@ H.on('worldTick', (world) => {
   W.sec += TICK;
   if (Math.floor(W.sec / HOUR) !== h0) hourly();
 });
+
+// ---------------- 組隊（ARCH2.md 1.1）：W 提供名單，P 帶下地城 ----------------
+// c.party 的格式歸 P 管：這裡只寬鬆地找 id（陣列、{ids}、{mem}、{list}，元素可以是 id 或 {id}）
+function partyHas(c, id) {
+  const p = c && c.party; if (!p) return false;
+  const L = Array.isArray(p) ? p : ['ids', 'mem', 'members', 'list', 'npcs'].map((k) => p[k]).find(Array.isArray) || [];
+  return L.some((x) => x === id || (x && x.id === id));
+}
+// 這個 NPC 現在能不能跟 c 下地城；null 可以，字串是原因（介面用）
+function partyWhy(c, n) {
+  if (!alive(n)) return '已經不在了';
+  if (n.fam === 'thanatos') return '……';
+  if (n.st === 'exp') return '遠征中';
+  if (n.st === 'hurt') return '養傷中';
+  if (n.trap) return '被困在 B18 以下';
+  if (inParty(n.id) && !partyHas(c, n.id)) return '正跟別人在地城裡';
+  if ((n.lv || 1) > (c.lv || 1) + 1) return `Lv.${n.lv} 的前輩不會帶 Lv.${c.lv || 1} 的新人`;
+  return null;
+}
+function partyLine(n) {
+  const L = WD.PARTY_L[n.pers] || WD.PARTY_L.friendly;
+  return L[Math.floor(hashK(n.id + ':' + clock().day) * L.length)];
+}
+function rosterOf(n, src) {
+  return { id: n.id, n: n.n, lv: n.lv, fam: famN(n.fam), famK: n.fam, wt: WT_PARTY[n.wt] || 'sword', wtN: WD.WEAPN[n.wt] || '',
+    role: n.role || roleOf(n), st: npcStats(n), pers: n.pers, persN: (WD.PERS[n.pers] || {}).n || '', line: partyLine(n), alias: n.alias || '', src };
+}
+function partyRoster(c) {
+  const d = wdOf(c), out = [];
+  if (d.god) for (const n of npcMembers(d.god)) if (!partyWhy(c, n)) out.push(rosterOf(n, 'fam'));
+  if (d.date) { const n = npcById(d.date.id); if (n && n.fam !== d.god && !partyWhy(c, n)) out.push(rosterOf(n, 'date')); }
+  return out;
+}
+H.on('partyRoster', (c) => { ensure(); return partyRoster(c); });
+// 小額的好感度先累積起來，滿 1 再加（addAff 會四捨五入）
+function affBit(c, n, v, capPerDay) {
+  const d = wdOf(c), day = clock().day, k = n.id;
+  d.pa = d.pa || {};
+  const r = d.pa[k] && d.pa[k].day === day ? d.pa[k] : (d.pa[k] = { day, v: 0, got: 0 });
+  if (r.got >= capPerDay) return;
+  r.v += v;
+  if (r.v >= 1) { const g = Math.floor(r.v); r.v -= g; r.got += g; addAff(c, n, g); }
+  for (const id of Object.keys(d.pa)) if (d.pa[id].day < day - 1) delete d.pa[id];
+}
+function partyEvent(c, id, type, data) {
+  data = data || {};
+  const d = wdOf(c);
+  if (id == null) { // 玩家自己（例如樓層主戰）
+    if (type === 'boss') { d.cnt.boss = (d.cnt.boss || 0) + 1; d.ver++; }
+    return;
+  }
+  const n = npcById(String(id)); if (!alive(n)) return;
+  meet(c, n);
+  const f = (c.loc && c.loc.f) || n.f || 0;
+  switch (type) {
+    case 'join': n.st = 'party'; n.f = f; n.trap = false; affBit(c, n, 1, 3); break;
+    case 'leave': if (n.st === 'party') n.st = 'town'; affBit(c, n, 2, 4); break;
+    case 'down': {
+      const fam = famState(n.fam), fk = managed(n.fam) ? 1 - .1 * (fam.home.forge || 0) : 1;
+      n.st = 'hurt'; n.rest = Math.max(2, Math.round((4 + rnd() * 6) * fk));
+      affBit(c, n, 1, 3);
+      if (n.lv >= 3 && rnd() < .5) addNews(`${n.n}（${famN(n.fam)}，Lv.${n.lv}）在 B${f} 被打倒，被同伴背回了地面。`, 'hurt');
+      break;
+    }
+    case 'save':
+      affBit(c, n, 6, 12);
+      d.cnt.saved = (d.cnt.saved || 0) + 1;
+      if (rnd() < .25) addNews(`${n.n}（${famN(n.fam)}）在 B${f} 救了 ${c.name} 一命。`, 'w');
+      break;
+    case 'assist':
+      n.exc += .04; npcLevel(n);
+      affBit(c, n, .25, 6);
+      break;
+    case 'boss': {
+      n.exc += 40 + (data.last ? 30 : 0) + (data.rank === 1 ? 15 : 0); n.boss = (n.boss || 0) + 1;
+      addAff(c, n, 8);
+      if (!n.alias) W.denQ.push({ t: 'npc', id: n.id, lv: n.lv, boss: true });
+      npcLevel(n);
+      if (data.last || data.rank === 1) addNews(`${n.n}（${famN(n.fam)}）在歌利亞討伐戰${data.last ? '給了最後一擊' : '打出了最多傷害'}！眾神已經在討論下次神會要給他什麼名字。`, 'boss', true);
+      break;
+    }
+    default: return;
+  }
+  d.ver++; W.ver++;
+}
+H.on('partyEvent', (c, id, type, data) => { ensure(); try { partyEvent(c, id, type, data); } catch (e) { console.error('partyEvent', type, e.message); } });
+// 世界時間和新聞（ARCH2.md 1.2）。模擬器裡世界是懶惰建立的，時間跟著地城的 tick 走
+A.worldTime = () => { ensure(); const k = clock(); return { sec: W.sec, day: k.day, h: k.h, part: k.part, live: LIVE }; };
+A.news = (s, k) => { ensure(); addNews(String(s), typeof k === 'string' ? k : 'w', true); };
 
 // ---------------- 指令 ----------------
 const inTownOnly = (c) => (c.loc.town ? null : '要在地面才能做這件事。');
@@ -1146,9 +1507,11 @@ function cmd(c, m) {
       s.fund -= cost; s.home[k] = lv + 1; famPts(d.god, cost / 200);
       const nm = k === 'hall' ? Hm.lvN[lv + 1] : `${Hm.n} Lv.${lv + 1}`;
       addNews(`${famN(d.god)}的本部擴建了：${nm}。戈布紐眷族的工匠忙了一整天。`, 'fam', true);
-      for (const o of pcMembers(d.god)) A.log(o, 'loot', `【本部】${nm} 完工了！${Hm.d(lv + 1)}。`);
+      for (const o of pcMembers(d.god)) { A.log(o, 'loot', `【本部】${nm} 完工了！${Hm.d(lv + 1)}。`); if (k === 'kitchen' && o.loc && o.loc.town && o.wd.meal && /^home/.test(o.wd.meal.k) && !o.wd.meal.used) o.wd.meal = null; if (o.loc && o.loc.town) homeMeal(o); }
       return null;
     }
+    case 'w_job': case 'w_jobauto': case 'w_recruit': case 'w_hire': case 'w_reject': case 'w_dismiss': case 'w_store':
+      return famCmd(c, d, a, m, n);
     case 'w_pot': {
       const e = inTownOnly(c); if (e) return e;
       const price = d.god === 'miach' ? 28 : repOf(c, 'miach') >= 40 ? 34 : 0; if (!price) return '米亞赫的藥舖只賣給成員和熟客（聲望 40）。';
@@ -1276,7 +1639,7 @@ function cmd(c, m) {
       if ((d.cnt.inv || 0) && d.cnt.invDay === clock().day) return '今天已經邀請過人了。';
       d.cnt.inv = 1; d.cnt.invDay = clock().day;
       if (rnd() < .4 + (affOf(c, n) - 60) / 80) {
-        const old = n.fam; n.fam = d.god; addRep(c, old, -8);
+        const old = n.fam; n.fam = d.god; n.job = 'dun'; addRep(c, old, -8);
         A.log(c, 'loot ev', `${n.n}：「${npcLine(n, 'yes')}」——${n.n} 改宗到了${famN(d.god)}！`);
         addNews(fill(pick(WD.NEWS.convert), { n: n.n, from: famN(old), to: famN(d.god), god: godN(d.god) }), 'fam', true);
       } else { addAff(c, n, -3); A.log(c, 'sys npc', `${n.n}：「${npcLine(n, 'no')}」`); }
@@ -1315,6 +1678,87 @@ function cmd(c, m) {
     case 'w_seen': if (m.k === 'title') d.titleNew = null; if (m.k === 'inbox') d.inbox = []; return null;
   }
   return '不知道要做什麼。';
+}
+// 眷族的管理：指派工作、招募、送走、領倉庫
+function famCmd(c, d, a, m, n) {
+  const g = d.god; if (!g) return '你還沒有眷族。';
+  const s = famState(g);
+  if (a === 'w_store') {
+    const e = inTownOnly(c); if (e) return e;
+    const L = Object.entries(s.store).filter(([, q]) => q > 0); if (!L.length) return '眷族倉庫是空的。';
+    c.mats = c.mats || {}; let q = 0;
+    for (const [mm, v] of L) { c.mats[mm] = (c.mats[mm] || 0) + v; q += v; }
+    s.store = {};
+    A.log(c, 'loot', `你把眷族倉庫的 ${q} 個素材搬回自己的倉庫（${L.slice(0, 4).map(([mm, v]) => `${mm}×${v}`).join('、')}${L.length > 4 ? '…' : ''}）。`);
+    return null;
+  }
+  if (BIG.has(g)) return '大眷族的事由團長安排，你插不上手。';
+  if (a === 'w_recruit') {
+    if (s.rec) return '招募告示已經貼出去了，等人來應徵吧。';
+    if (npcMembers(g).length >= memberCap(g)) return `本部住不下了（上限 ${memberCap(g)} 人）。先擴建本部或客房。`;
+    const cost = recruitCost(g), fromFund = Math.min(s.fund, cost), fromMe = cost - fromFund;
+    if (c.money < fromMe) return `招募告示要 ₣${fmt(cost)}（眷族資金 ₣${fmt(s.fund)} 不夠，差額 ₣${fmt(fromMe)} 要自己出）。`;
+    s.fund -= fromFund; c.money -= fromMe;
+    s.rec = { at: W.sec + HOUR * (4 + Math.floor(rnd() * 8)), q: 2 + (rankIdx(s.pts) >= 3 ? 1 : 0) + (rnd() < .3 ? 1 : 0), by: c.name };
+    A.log(c, 'sys', `你在公會的布告欄貼了${famN(g)}的招募告示（₣${fmt(cost)}${fromMe ? `，其中 ₣${fmt(fromMe)} 是你自己出的` : ''}）。幾個小時內應該會有人來。`);
+    return null;
+  }
+  if (a === 'w_hire' || a === 'w_reject') {
+    const ap = s.apps.find((x) => x.id === String(m.id)); if (!ap) return '這個人已經走了。';
+    s.apps = s.apps.filter((x) => x !== ap);
+    if (a === 'w_reject') { A.log(c, 'sys', `你婉拒了 ${ap.n}。「……我知道了。謝謝你肯見我。」`); return null; }
+    if (npcMembers(g).length >= memberCap(g)) { s.apps.push(ap); return `本部住不下了（上限 ${memberCap(g)} 人）。`; }
+    const nn = hire(c, g, ap);
+    A.log(c, 'loot ev', `${nn.n}（Lv.${nn.lv}・${WD.WEAPN[nn.wt]}・${WD.ROLEN[nn.role]}）加入了${famN(g)}！「${nn.intro}」`);
+    for (const o of pcMembers(g)) if (o !== c) A.log(o, 'loot', `${c.name} 收了新的家人：${nn.n}。`);
+    return null;
+  }
+  if (a === 'w_jobauto') {
+    const ms = npcMembers(g).filter((x) => x.st !== 'exp');
+    if (!ms.length) return '還沒有家人可以安排。';
+    const plan = autoJobs(g, ms);
+    for (const x of ms) { const j = plan[x.id] || 'dun'; if (x.job !== j && ['work', 'guard', 'train'].includes(x.st)) x.st = 'town'; x.job = j; }
+    const cnt = {}; for (const x of ms) cnt[x.job] = (cnt[x.job] || 0) + 1;
+    A.log(c, 'sys npc', `${godN(g)}拿起名冊想了一下：「${Object.entries(cnt).map(([k, v]) => `${WD.JOBS[k].n} ${v} 人`).join('、')}——這樣分怎麼樣？」`);
+    return null;
+  }
+  if (!n || !isMember(n, g)) return '他不是你的家人。';
+  if (a === 'w_job') {
+    const j = String(m.job); if (!WD.JOBS[j]) return '沒有這種工作。';
+    if (j === 'train' && !s.home.training) return '要先蓋訓練場才能特訓。';
+    if (n.job === j) return null;
+    n.job = j;
+    if (['work', 'guard', 'train'].includes(n.st)) n.st = 'town';
+    A.log(c, 'sys npc', `${n.n}：「${{ dun: '好，我去地下城了！', gather: '採集嗎？交給我。', work: '打工？……好吧，為了眷族。', guard: '家裡就交給我守。', train: '去訓練場揮到手斷為止！' }[j]}」（${WD.JOBS[j].n}）`);
+    return null;
+  }
+  if (a === 'w_dismiss') {
+    const e = inTownOnly(c); if (e) return e;
+    if (inParty(n.id)) return '他正跟你在隊伍裡。先讓他離隊。';
+    const to = pick(WD.START_FAMS.filter((k) => k !== g));
+    n.fam = to; n.job = 'dun'; addAff(c, n, -20);
+    A.log(c, 'sys npc', `你跟 ${n.n} 談了很久。他收拾行李，改宗到了${famN(to)}。「……保重。」`);
+    addNews(`${n.n} 離開了${famN(g)}，改宗到${famN(to)}。`, 'fam');
+    return null;
+  }
+  return '不知道要做什麼。';
+}
+// 「交給主神安排」：前衛裡最強的守家（人多才需要），溫柔膽小的採集，懶散友善的打工，其他人去狩獵
+function autoJobs(g, ms) {
+  const s = famState(g), plan = {}, L = [...ms].sort((a, b) => b.lv - a.lv), N = ms.length;
+  const nG = N >= 3 ? Math.min(3, 1 + Math.floor(N / 10)) : 0;
+  for (const x of L.filter((y) => y.role === 'front').slice(0, nG)) plan[x.id] = 'guard';
+  // 各種工作有名額，剩下的人去狩獵（狩獵才會升級、交最多錢）
+  const quota = { gather: Math.round(N / 6), work: Math.round(N / 8), train: s.home.training ? Math.floor(N / 8) : 0 };
+  const want = (x) => x.role === 'heal' || ['gentle', 'timid'].includes(x.pers) ? 'gather'
+    : ['lazy', 'friendly', 'greedy'].includes(x.pers) && x.lv <= 1 ? 'work'
+    : x.lv <= 1 && ['serious', 'hot'].includes(x.pers) ? 'train' : 'dun';
+  for (const x of [...L].reverse()) {
+    if (plan[x.id]) continue;
+    const w = want(x);
+    if (w !== 'dun' && quota[w] > 0) { quota[w]--; plan[x.id] = w; } else plan[x.id] = 'dun';
+  }
+  return plan;
 }
 function joinFam(c, k, first) {
   const d = wdOf(c), old = d.god, F = WD.FAMS[k];
@@ -1384,7 +1828,7 @@ function heavyView(c) {
   o.cal = { day, h, part, den: nd, denIn: realMin(nd - day + (12 - h) / 24), philia: np, philiaIn: realMin(np - day + (9 - h) / 24), dayMin: DAY / 60,
     exps: Object.entries(W.exp).map(([k, e]) => ({ k, n: famN(k), st: e.st, at: e.at, target: e.target, last: e.last || null, sup: d.exp === e.id, n2: (e.who || []).length })),
     anom: W.anom && (W.anom.st === 'on' || g === 'hermes') ? { ...WD.ANOM.find((x) => x.k === W.anom.k), st: W.anom.st } : null,
-    stat: W.stat };
+    stat: W.stat, gol: (() => { const b = bossApi(); if (!b || typeof b.info !== 'function') return null; try { const i = b.info(GOL_F); return i ? { n: i.n, alive: !!i.alive, day: i.respawnDay || null, by: i.lastKiller || null, trap: W.npcs.filter((n) => n.trap && alive(n)).length } : null; } catch (e) { return null; } })() };
   o.news = W.news.slice(-50).reverse();
   o.inbox = d.inbox.slice().reverse();
   o.guild = d.guild;
@@ -1397,7 +1841,14 @@ function heavyView(c) {
       home: Object.entries(WD.HOME).map(([k, Hm]) => { const lv = s.home[k] || 0, max = k === 'hall' ? Hm.max : Math.min(Hm.max, s.home.hall + 1);
         return { k, n: Hm.n, lv, lvN: k === 'hall' ? Hm.lvN[lv] : `Lv.${lv}`, d: Hm.d(lv), nd: lv < Hm.max ? Hm.d(lv + 1) : '', cost: lv < Hm.max ? Hm.cost[lv] : null, can: lv < max, lock: lv < Hm.max && lv >= max }; }),
       pcs: pcMembers(g).map((o2) => ({ n: o2.name, lv: o2.lv || 1, alias: o2.wd.alias, me: o2 === c, on: !!o2.online })),
-      npcs: npcMembers(g).map((n) => npcView(c, n)),
+      npcs: npcMembers(g).map((n) => ({ ...npcView(c, n), job: jobOf(n), role: n.role, rn: WD.ROLEN[n.role], pw: Object.values(npcStats(n)).reduce((a2, b2) => a2 + b2, 0),
+        st6: npcStats(n), pwhy: partyWhy(c, n), inp: inParty(n.id) || n.st === 'party', trap: !!n.trap, nlv: NPC_NEED[n.lv] === Infinity ? null : Math.round(Math.min(1, n.exc / NPC_NEED[n.lv]) * 100) })),
+      mng: !F.big, jobs: WD.JOBS, roleN: WD.ROLEN, ledger: s.ledger.slice().reverse(), today: { dun: Math.round(s.today.dun), work: Math.round(s.today.work), mats: s.today.mats },
+      store: Object.entries(s.store).filter(([, q]) => q > 0).map(([m2, q]) => ({ m: m2, q, p: Math.round((MAT_BASE[m2] || 1) * q) })), storeCap: WD.STORE_CAP[clamp(s.home.storage || 0, 0, 3)],
+      apps: s.apps.map((a2) => ({ id: a2.id, n: a2.n, lv: a2.lv, wt: WD.WEAPN[a2.wt], pers: WD.PERS[a2.pers].n, rn: WD.ROLEN[a2.role], role: a2.role, intro: a2.intro, style: a2.style,
+        pw: Object.values(npcStats(a2)).reduce((x2, y2) => x2 + y2, 0), left: Math.max(0, Math.round((a2.until - W.sec) / 60)) })),
+      rec: s.rec ? { left: Math.max(1, Math.round((s.rec.at - W.sec) / 60)), by: s.rec.by } : null, recCost: recruitCost(g), training: s.home.training || 0,
+      guards: npcMembers(g).filter((n) => jobOf(n) === 'guard' && avail(n)).length, gol: W.gol,
       exp: W.exp[g] && W.exp[g].st === 'gather' ? { ok: (c.lv || 1) >= 2 && d.exp !== W.exp[g].id, done: d.exp === W.exp[g].id, target: W.exp[g].target } : null };
   }
   o.titles = d.titles;
@@ -1428,11 +1879,13 @@ function priceKPreview(c, name) {
   return k * (1 + clamp(c.wd ? c.wd.guild : 0, -100, 100) / 1000);
 }
 function npcView(c, n) {
-  const d = wdOf(c), known = !!d.met[n.id];
-  const st = { dun: `B${n.f}`, tav: WD.TAVERN.n, town: '街上', hurt: '養傷中', exp: '遠征中', dead: `殉職（第 ${n.died} 天・B${n.dieF}）` }[n.st] || '';
+  const d = wdOf(c), known = !!d.met[n.id] || (!!d.god && n.fam === d.god);
+  const gath = n.st === 'dun' && jobOf(n) === 'gather';
+  const st = { dun: n.trap ? `B${n.f}（被困在里維拉）` : gath ? `B${n.f} 採集中` : `B${n.f}`, tav: WD.TAVERN.n, town: '街上', hurt: '養傷中', exp: '遠征中', dead: `殉職（第 ${n.died} 天・B${n.dieF}）`,
+    work: `在${(WD.WORKPLACE[n.pers] || ['城裡'])[Math.floor(hashK(n.id) * (WD.WORKPLACE[n.pers] || ['']).length)]}打工`, guard: '駐守本部', train: '在訓練場特訓', party: '跟冒險者同行' }[n.st] || '';
   if (!known) return { id: n.id, known: false, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), lv: null, st: n.st === 'dead' ? st : '', dead: n.st === 'dead', wt: WD.WEAPN[n.wt] };
   return { id: n.id, known: true, n: n.n, alias: n.alias, ruby: n.ruby, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), famK: n.fam, lv: n.lv, wt: WD.WEAPN[n.wt], pers: WD.PERS[n.pers].n, style: n.style, intro: n.intro,
-    st, stK: n.st, dead: n.st === 'dead', aff: Math.round(affOf(c, n)), best: n.best, mine: n.fam === d.god };
+    st, stK: n.st, dead: n.st === 'dead', aff: Math.round(affOf(c, n)), best: n.best, mine: n.fam === d.god, rn: WD.ROLEN[n.role] || '', role: n.role };
 }
 H.on('view', (c) => {
   if (!c.wd) return {};
@@ -1440,7 +1893,9 @@ H.on('view', (c) => {
   const x = wx(c), v = { world: lightView(c) };
   const ver = W.ver + ':' + c.wd.ver;
   x.push++;
-  if (x.hv !== ver || x.push % 8 === 1) { x.hv = ver; v.wh = heavyView(c); }
+  // 同一個角色可能開了好幾個分頁（每個連線輪流推送）：有變化時連續送 3 次，平常每 8 次送一次，才不會有分頁一直拿不到
+  if (x.hv !== ver) { x.hv = ver; x.hvN = 3; }
+  if (x.hvN > 0 || x.push % 8 === 1 || x.push % 8 === 4) { x.hvN = (x.hvN || 0) - 1; v.wh = heavyView(c); }
   return v;
 });
 

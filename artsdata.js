@@ -11,6 +11,8 @@ const TAGS = {
   swarm:   { n: '成群', d: '出現時常常帶著同伴。' },
   caster:  { n: '施法', d: '會詠唱魔法：無視防禦和盾，打中牠有機會打斷。' },
   regen:   { n: '再生', d: '每秒回復 HP；燃燒或流血時不會再生。' },
+  berserk: { n: '狂暴', d: 'HP 30% 以下時攻擊 ×1.4、動作變快。要嘛一口氣打倒，要嘛小心收尾。' },
+  guardian:{ n: '守護', d: '牠活著的時候，其他怪受到的傷害 −30%。先打倒牠。' },
 };
 
 // ---------------- 狀態 ----------------
@@ -57,6 +59,9 @@ const CONDS = {
   tgTag:    { n: '目標特性是', p: 'tag' },
   ready:    { n: '冷卻好了：', p: 'skill' },
   noBuff:   { n: '身上沒有', p: 'buff' },
+  // 組隊（有隊友時才會成立）
+  allyHpLt: { n: '有隊友 HP <', p: 'pct' },
+  allyHit:  { n: '有怪在打隊友' },
 };
 // 行動：attack、guard、potion、flee，加上 art:<key>、spell:<key>
 const ACTS = {
@@ -64,6 +69,7 @@ const ACTS = {
   guard:  { n: '防禦姿態' },
   potion: { n: '喝藥' },
   flee:   { n: '撤退' },
+  taunt:  { n: '挑釁' },   // 組隊或樓層主戰：把怪物的注意力全部拉到自己身上（14 秒一次）
 };
 const GAM_MIN = 4, GAM_MAX = 8; // Lv1 有 4 格，每升一級 +1，最多 8 格
 

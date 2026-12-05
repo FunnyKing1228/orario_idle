@@ -9,6 +9,9 @@ const H = require('./hooks');
 const Q = require('./quest');
 const F = require('./fun');
 const E = require('./engine'); // engine 在 module.exports 之後才 require 這裡，拿得到完整的工具
+// 組隊（隊友、仇恨）和樓層主：之後才載入，用到時再拿
+let PT = null; const PA = () => PT || (PT = require('./party'));
+const BO = () => require('./boss');
 
 const TICK = .5;
 const GUARD_T = 3.5; // 防禦姿態維持幾秒
@@ -26,9 +29,9 @@ const tagsOf = (m) => m.tags || MONB(m).tags || [];
 const teleOf = (m) => m.tele || MONB(m).tele || null;
 const weakOf = (m) => MONB(m).weak || [];
 const resOf = (m) => MONB(m).resist || [];
-const isStrong = (m) => !!(m.rare || m.elite || m.k === 'mino');
+const isStrong = (m) => !!(m.rare || m.elite || m.k === 'mino' || m.boss);
 const mst = (m) => m.st || (m.st = {});
-const powOf = (m) => E.pow({ atk: m.atk, def: m.def, maxhp: m.maxhp, spd: m.spd });
+const powOf = (m) => E.pow({ atk: m.atk, def: m.def, maxhp: m.maxhp / (m.pk || 1), spd: m.spd }); // pk：組隊時加的 HP 不算進成長
 const slots = (c) => clamp(AD.GAM_MIN + (c.lv || 1) - 1, AD.GAM_MIN, AD.GAM_MAX);
 const cnt = (c, k, n = 1) => { c.cnt = c.cnt || {}; c.cnt[k] = (c.cnt[k] || 0) + n; };
 
@@ -68,15 +71,15 @@ function init(c) {
 }
 
 // ---------------- 狀態 ----------------
-// 給怪物上狀態；回傳有沒有生效
-function applyM(c, p, m, k, secs) {
+// 給怪物上狀態；回傳有沒有生效。src：隊友出的手 { n, key }（沒有就是玩家自己）
+function applyM(c, p, m, k, secs, src) {
   const S = mst(m);
   if (k === 'stun') {
-    interrupt(c, m);
-    if ((m.sti || 0) > 0) return false;          // 剛暈過，3 秒內不會再暈（避免暈到死）
-    if (isStrong(m)) secs *= .5;
-    S.stun = { t: secs }; m.sti = secs + 3;
-    log(c, 'me', `${m.n} 暈眩了（${secs} 秒）。`);
+    interrupt(c, m, src);
+    if ((m.sti || 0) > 0) return false;          // 剛暈過，3 秒內不會再暈（避免暈到死）；樓層主 12 秒
+    if (m.ext) secs = Math.round(secs * .4 * 10) / 10; else if (isStrong(m)) secs *= .5;
+    S.stun = { t: secs }; m.sti = secs + (m.ext ? 12 : 3);
+    log(c, src ? 'ally' : 'me', `${m.n} 暈眩了（${secs} 秒）。`);
     return true;
   }
   if (k === 'bleed') {
@@ -84,6 +87,7 @@ function applyM(c, p, m, k, secs) {
     S.bleed = { t: secs, n: cur && cur.t > 0 ? Math.min(max, cur.n + 1) : 1, d: p.atk * .22 };
   } else if (k === 'burn') S.burn = { t: secs, d: Math.max(p.matk, p.atk * .6) * .3 };
   else S[k] = { t: secs };
+  if (m.ext && S[k]) S[k].by = src ? src.key : 'p:' + c.id; // 樓層主：流血、燃燒的傷害算給上狀態的人
   return true;
 }
 // 給玩家上狀態
@@ -104,16 +108,24 @@ function applyP(c, m, k, secs) {
     log(c, 'enemy', `你${{ bleed: '流血了', poison: '中毒了', burn: '身上著火了' }[k]}（${secs} 秒）。`);
   } else a.st[k] = { t: secs };
 }
-// 打斷怪物的蓄力
-function interrupt(c, m) {
+// 打斷怪物的蓄力（src：隊友出的手，不吃玩家的流派節點）
+function interrupt(c, m, src) {
   if (!m.ch) return false;
-  log(c, 'me hit int', `打斷了 ${m.n} 的「${m.ch.n}」！`);
+  if (m.ch.noInt) { if (!src) log(c, 'me', `「${m.ch.n}」打斷不了——擺好防禦姿態！`); return false; }
+  log(c, src ? 'ally int' : 'me hit int', `${src ? src.n + ' ' : ''}打斷了 ${m.n} 的「${m.ch.n}」！`);
   m.ch = null; m.acts = 0; m.atb = Math.max(0, m.atb - .3);
+  if (m.ext) BO().interrupted(c, src ? src.n : c.name);
+  if (src) return true;
   cnt(c, 'int');
   if (has(c, 'r_pin')) applyM(c, E.stats(c), m, 'stun', 2);
   if (has(c, 'r_tempo')) c.atb = Math.max(c.atb, 1);
   return true;
 }
+// 守護（蜥蜴人戰士）：牠活著的時候，其他怪受到的傷害 −30%
+function guardK(c, m) { return c.mons.some((x) => x !== m && x.hp > 0 && tagsOf(x).includes('guardian')) ? .7 : 1; }
+// 狂暴：HP 30% 以下攻擊 ×1.4
+const zerk = (m) => tagsOf(m).includes('berserk') && m.hp < m.maxhp * .3;
+const monAtkK = (m) => (zerk(m) ? 1.4 : 1);
 // 玩家的詠唱被打斷：損失一半的精神力
 function breakChant(c, why) {
   const a = c.arts; if (!a.chant) return;
@@ -152,6 +164,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   }
   if (inf && --inf.n <= 0) delete a.st.infuse;
   if (tags.includes('armored') && !on(S, 'sunder') && !mag) { mult *= .65; if (!tag) tag = '（硬甲）'; }
+  { const g = guardK(c, m); if (g < 1) { mult *= g; if (!tag) tag = '（被守護）'; } }
   mult *= styleK(c, p, m, o);
   let critP = mag ? (has(c, 'c_crit') ? p.crit : 0) : p.crit + (o.crit || 0);
   if (o.autoCrit || (has(c, 'a_mark') && (on(S, 'stun') || on(S, 'slow')))) critP = 1;
@@ -162,6 +175,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   d = Math.round(Math.min(d, m.hp));
   m.hp -= d;
   c.sess.dealt += d;
+  PA().onPlayerHit(c, m, d); // 仇恨、樓層主的傷害紀錄
   log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
   // 出手慢的武器每下長得多，每秒的成長跟快武器一樣（魔法的成長在施放時另外算）
   if (!mag && !o.noGain) { E.gain(c, 'str', p.gap * gk, r); E.gain(c, 'dex', .35 * p.gap * gk, r); }
@@ -175,7 +189,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (o.drain) c.hp = Math.min(p.maxhp, c.hp + d * o.drain);
   if (m.hp <= 0) {
     if (o.spell && has(c, 's_echo')) a.mp = Math.min(p.maxmp, a.mp + (o.spellMp || 0) / 2);
-    E.kill(c, m);
+    if (m.ext) BO().defeat(c, null); else E.kill(c, m);
   }
   return d;
 }
@@ -226,6 +240,9 @@ function condTarget(c, p, g) {
     case 'tgTag': return find((m) => tagsOf(m).includes(g.x));
     case 'ready': return ready(c, p, g.x) ? null : false;
     case 'noBuff': return on(a.st, g.x) ? false : null;
+    // 組隊：隊友 HP 低、怪物正在打隊友（回傳那隻怪）
+    case 'allyHpLt': return PA().alive(c).some((y) => y.hp / y.s.maxhp * 100 < x) ? null : false;
+    case 'allyHit': { const al = PA().alive(c); if (!al.length) return false; return find((m) => !m.ext && !!PA().topOf(c, m)); }
   }
   return false;
 }
@@ -247,6 +264,7 @@ function usable(c, p, act, tg) {
     case 'guard': return !on(c.arts.st, 'guard') && !on(c.arts.st, 'roar');
     case 'potion': return c.potions > 0 && c.hp < p.maxhp;
     case 'flee': return true;
+    case 'taunt': return !!c.mons.length && !(c.arts.cd.taunt > 0) && (PA().alive(c).length > 0 || c.mons.some((m) => m.ext));
   }
   const [t, k] = act.split(':');
   if (t === 'art') return !!tg && artReady(c, k);
@@ -301,6 +319,7 @@ function doAct(c, p, act, tg) {
       return;
     case 'potion': return drinkPotion(c, p);
     case 'flee': return flee(c, p);
+    case 'taunt': return PA().taunt(c, 'me');
   }
   const [t, k] = act.split(':');
   if (t === 'art') return runArt(c, p, k, tg);
@@ -338,6 +357,7 @@ function flee(c, p) {
   if (ok) {
     log(c, 'sys', c.potions > 0 ? '你甩開怪物，退到安全的角落休息。' : 'HP 太低又沒有藥水，你甩開怪物，退到安全的角落休息。');
     c.mons = []; c.state = 'rest'; c.atb = 0; c.arts.chant = null;
+    if (BO().inHall(c)) BO().retreat(c); // 在嘆息大廳撤退：退到大廳外
   } else log(c, 'danger', '你想撤退，但被怪物擋住了去路！');
 }
 
@@ -461,7 +481,7 @@ function mindCheck(c, p) {
 
 // ---------------- 怪物出手 ----------------
 function monAct(c, m, p) {
-  const a = c.arts, b = MONB(m), T = teleOf(m);
+  const T = teleOf(m);
   let rel = null;
   if (m.ch) { rel = m.ch; m.ch = null; }
   else if (T) {
@@ -469,10 +489,20 @@ function monAct(c, m, p) {
     if (m.acts >= T.every) {
       m.acts = 0; m.ch = { ...T };
       if (has(c, 'r_scout')) m.atb -= .3;
-      log(c, 'danger tele', `${m.n} ${T.cast ? '開始詠唱' : '開始'}「${T.n}」……（蓄力中）`);
+      log(c, 'danger tele', `${m.n} ${T.cast ? '開始詠唱' : '開始'}「${T.n}」……（蓄力中${T.aoe ? '・全隊' : T.tg === 'weak' ? '・瞄準最虛弱的人' : ''}）`);
       return;
     }
   }
+  if (zerk(m) && !m.zerk) { m.zerk = 1; log(c, 'danger', `${m.n} 受了重傷，狂暴了！（攻擊 ×1.4、動作變快）`); }
+  // 組隊：範圍攻擊打全隊；其他照仇恨挑目標（沒有隊友時一定打玩家，而且不吃亂數，跟單人完全一樣）
+  if (rel && rel.aoe) { hitPlayer(c, m, p, rel); if (c.state === 'hunt' && !c.loc.town) PA().hitAllies(c, m, rel); return; }
+  const tg = PA().target(c, m, rel);
+  if (tg) { PA().hitAlly(c, m, tg, rel); return; }
+  hitPlayer(c, m, p, rel);
+}
+// 怪物的一下打在玩家身上（rel：蓄力的那一下；樓層主也用這個）
+function hitPlayer(c, m, p, rel) {
+  const a = c.arts, b = MONB(m);
   const mag = !!(rel && rel.mag), r = powOf(m) / E.pow(p);
   let ev = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + E.areaHere(c).mist * .8 + p.ev, .02, .5);
   if (on(a.st, 'blur')) ev += .35;
@@ -498,7 +528,7 @@ function monAct(c, m, p) {
   }
   if (on(a.st, 'brace')) { strike(c, p, m, .6, '的槍陣先刺中迎上來的牠', false, { gk: .5, noAct: 1 }); if (!c.mons.includes(m)) return; }
   const crit = !rel && rnd() < .05;
-  let d = Math.max(1, m.atk * (rel ? rel.k : 1) * (.85 + rnd() * .3) - (mag ? 0 : p.def * .5));
+  let d = Math.max(1, m.atk * (rel ? rel.k : 1) * monAtkK(m) * (.85 + rnd() * .3) - (mag ? 0 : p.def * .5));
   if (crit) d *= 1.5;
   if (E.gw(c).t === 'heavy' && !mag) d *= .85; // 重武器用劍身擋
   const blk = !mag && rnd() < p.block;
@@ -541,7 +571,8 @@ function monAct(c, m, p) {
     else applyP(c, m, sk, v);
   }
   // 詠唱被打斷
-  if (a.chant && !has(c, 'c_parallel') && rnd() < (rel ? 1 : .5) * (has(c, 'c_focus') ? .5 : 1)) breakChant(c, `${m.n} 的攻擊打中你`);
+  if (a.chant && rel && rel.brk) breakChant(c, `${m.n} 的衝撞把你撞飛`);
+  else if (a.chant && !has(c, 'c_parallel') && rnd() < (rel ? 1 : .5) * (has(c, 'c_focus') ? .5 : 1)) breakChant(c, `${m.n} 的攻擊打中你`);
   if (has(c, 'b_frenzy')) c.atb = Math.min(1.2, c.atb + .2);
   if (has(c, 'g_grudge')) a.gr = Math.min(5, (a.gr || 0) + 1);
   if (has(c, 'g_auto') && c.hp > 0 && c.hp < p.maxhp * .35 && !(a.cd._auto > 0) && !guard) {
@@ -598,7 +629,7 @@ function fightTick(c, p) {
   }
   // 怪物身上的狀態：流血、燃燒、再生
   for (const m of [...c.mons]) {
-    if (!c.mons.includes(m)) continue;
+    if (!c.mons.includes(m) || m.ext) continue; // 樓層主的狀態由 boss.js 統一處理（不然幾個人就扣幾次）
     const S = mst(m);
     if (m.sti > 0) m.sti -= TICK;
     let dot = 0;
@@ -621,7 +652,7 @@ function restTick(c, p) {
 }
 const canAct = (c) => !c.arts.chant && !(c.arts.md > 0) && !on(c.arts.st, 'stun');
 const speedK = (c) => (on(c.arts.st, 'haste') ? 1.35 : 1) * (on(c.arts.st, 'slow') ? .7 : 1);
-const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : on(m.st, 'slow') ? .6 : 1;
+const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : (on(m.st, 'slow') ? .6 : 1) * (zerk(m) ? 1.3 : 1);
 
 // ---------------- 新的怪出現 ----------------
 let spawning = false;
@@ -724,7 +755,7 @@ const stList = (st) => Object.entries(st || {}).filter(([, s]) => s.t > 0)
 function monView(c, m) {
   const known = has(c, 'r_scout') || ((c.book && c.book[m.k]) || 0) >= 5;
   return {
-    ch: m.ch ? m.ch.n : null, cast: !!(m.ch && m.ch.cast), st: stList(m.st),
+    ch: m.ch ? m.ch.n : null, cast: !!(m.ch && m.ch.cast), st: stList(m.st), tg: PA().tgName(c, m), zerk: zerk(m),
     tags: known ? tagsOf(m).map((t) => TAGS[t].n) : [], weak: known ? weakOf(m).map((e) => ELEM[e]) : [], res: known ? resOf(m).map((e) => ELEM[e]) : [],
   };
 }
@@ -828,7 +859,7 @@ H.on('view', view);
 H.on('command', command);
 
 module.exports = {
-  init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p),
+  hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p),
   learnNode, resetStyle, setGam, defGam, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
   CATALOG,
 };

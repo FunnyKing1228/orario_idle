@@ -1,0 +1,585 @@
+// 歐拉麗・文字掛機版（fun 分支）：組隊（NPC 隊友、仇恨、隊友 AI）和里維拉（B18 安全樓層）
+// 樓層主歌利亞在 boss.js。資料在 partydata.js。規格見 ARCH2.md 第 1、2 節。
+//
+// 隊伍的資料都在 c.party：
+//   ids  下一趟要帶的隊友（NPC id，最多 3 位，在地面編隊）
+//   mem  這一趟實際跟著的隊友（出發時從名單複製數值；倒下的留在清單裡標 ko）
+//   down 倒下回地面休養的隊友 { id: 到什麼時候（世界時間秒）}
+//   res  還沒看過的樓層主結算（boss.js 寫入）
+// 隊友只在玩家「離開地面」時編成，回到地面就解散（下次出發再從名單重組，數值也跟著 W 的名單更新）。
+// 能力成長：隊友打的傷害、打倒的怪都不會讓玩家的能力成長（成長只在 arts.strike／monAct 裡算玩家自己的行動）。
+'use strict';
+const D = require('./data');
+const PD = require('./partydata');
+const H = require('./hooks');
+const E = require('./engine'); // engine 在 module.exports 之後才 require 這裡
+let A = null; const AR = () => A || (A = require('./arts'));
+let B = null; const BO = () => B || (B = require('./boss'));
+
+const TICK = .5;
+const RAND_TG = Number(process.env.RAND_TG || .4); // 怪物不看仇恨、隨便挑一個人打的機率（亂戰）
+const rnd = () => H.api.rnd();
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const log = (c, cls, s) => E.log(c, cls, s);
+const on = (o, k) => !!(o && o[k] && o[k].t > 0);
+
+// ---------------- 時間：模擬器可以覆寫 > W 的世界時間 > 真實時間 ----------------
+let clockOver = null;
+function now() {
+  if (clockOver) return clockOver();
+  const wt = H.api.worldTime;
+  if (typeof wt === 'function') { try { const t = wt(); if (t && isFinite(t.sec)) return t.sec; } catch (e) { /* W 還沒好 */ } }
+  return Date.now() / 1000;
+}
+const clockKind = () => (clockOver ? 's' : typeof H.api.worldTime === 'function' ? 'w' : 'r');
+function today() {
+  const wt = H.api.worldTime;
+  if (!clockOver && typeof wt === 'function') { try { const t = wt(); if (t && t.day) return t.day; } catch (e) { /* */ } }
+  return Math.floor(now() / 1800) + 1;
+}
+// 新聞：W 有 news 就用（會進新聞欄並廣播），沒有就直接廣播
+function news(s) {
+  if (typeof H.api.news === 'function') { try { H.api.news(s, 'boss'); return; } catch (e) { /* */ } }
+  if (H.api.emit) H.api.emit(s);
+}
+const event = (c, id, type, data) => { try { H.run('partyEvent', c, id, type, data || {}); } catch (e) { console.error('partyEvent', type, e && e.message); } };
+
+// ---------------- 角色清單（伺服器的 world.chars；模擬器和測試用 init 時記下來的）----------------
+let WORLD = null;
+const CH = new Map();
+const chars = () => (WORLD ? Object.values(WORLD.chars) : [...CH.values()]);
+
+// ---------------- 隊友名單：W 的 partyRoster（模擬器可以覆寫）----------------
+let rosterOver = null;
+const normWt = (w) => (PD.WT[w] ? w : PD.WT_ALIAS[w] || 'sword');
+function normNpc(n) {
+  if (!n || n.id == null || !n.n) return null;
+  const st = {};
+  for (const k of E.STAT_KEYS) st[k] = Math.max(0, Number(n.st && n.st[k]) || 0);
+  return { id: String(n.id), n: String(n.n).slice(0, 16), lv: clamp(Math.floor(Number(n.lv) || 1), 1, 7), fam: n.fam ? String(n.fam) : '',
+    wt: normWt(n.wt), role: PD.ROLE[n.role] ? n.role : 'back', st, pers: n.pers || '', line: n.line ? String(n.line) : '', alias: n.alias || '', src: n.src || '' };
+}
+function roster(c) {
+  let L;
+  try { L = rosterOver ? rosterOver(c) : H.run('partyRoster', c); } catch (e) { console.error('partyRoster', e && e.message); L = null; }
+  if (!Array.isArray(L)) return [];
+  const seen = new Set(), out = [];
+  for (const x of L) { const n = normNpc(x); if (n && !seen.has(n.id)) { seen.add(n.id); out.push(n); } }
+  return out;
+}
+
+// ---------------- 隊友的戰鬥數值：跟玩家同一套公式（engine.stats），裝備用等級換算 ----------------
+function allyStats(n) {
+  const s = n.st, R = PD.ROLE[n.role], t = PD.WT[n.wt], L = 1 + .2 * (n.lv - 1), K = PD.ALLY_K;
+  const g = PD.GEAR_ATK(n.lv), gk = 1 + Math.pow(g, .8) * .045;
+  return {
+    maxhp: Math.round((40 + s.end * .12 + s.str * .03 + PD.GEAR_HP(n.lv)) * L * R.hpK),
+    atk: (6 + s.str * .05) * gk * t.dmg * t.gap * L * R.atkK * K,
+    matk: (5 + s.mag * .06) * gk * L * (n.role === 'heal' ? 1 : R.atkK) * K * (t.magic ? 1.6 : 1),
+    def: (1 + s.end * .03 + PD.GEAR_DEF(n.lv) * .6) * L * R.defK,
+    spd: 40 + s.agi * .12, dex: 45 + s.dex, crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)), gap: t.gap,
+  };
+}
+function mkAlly(n) {
+  const a = { ...n, cd: {}, fx: {}, atb: rnd() * .5, ko: false, dmg: 0, heal: 0, kills: 0, doing: '待命', saveCd: 0 };
+  a.s = allyStats(a); a.hp = a.s.maxhp;
+  return a;
+}
+
+// ---------------- 角色資料（新角色、舊存檔都會呼叫，可以重複呼叫）----------------
+function init(c) {
+  if (!c || typeof c !== 'object') return;
+  const p = c.party && typeof c.party === 'object' && !Array.isArray(c.party) ? c.party : {};
+  p.ids = Array.isArray(p.ids) ? p.ids.map(String).slice(0, PD.PARTY_MAX) : [];
+  p.mem = Array.isArray(p.mem) ? p.mem.filter((a) => a && a.id && a.st && PD.ROLE[a.role]) : [];
+  for (const a of p.mem) { a.wt = normWt(a.wt); a.cd = a.cd || {}; a.fx = a.fx || {}; a.s = allyStats(a); if (!(a.hp >= 0)) a.hp = a.s.maxhp; a.hp = Math.min(a.hp, a.s.maxhp); }
+  p.down = p.down && typeof p.down === 'object' ? p.down : {};
+  if (p.res === undefined) p.res = null;
+  if (c.loc && c.loc.town) p.mem = [];   // 在地面就不該有隨行的隊友（舊存檔、當機時存的）
+  c.party = p;
+  // 樓層主是全伺服器共用的物件：存檔裡的是舊的複本，載入時拿掉（boss.js 會在大廳裡重新放回去）
+  if (Array.isArray(c.mons)) c.mons = c.mons.filter((m) => !(m && m.ext));
+  if (c.id != null) CH.set(c.id, c);
+  return c;
+}
+
+// ---------------- 小工具 ----------------
+const alive = (c) => (c.party ? c.party.mem.filter((a) => !a.ko) : []);
+const inDun = (c) => !!(c.loc && !c.loc.town);
+function inParty(id) {
+  id = String(id);
+  return chars().some((c) => c.party && inDun(c) && c.party.mem.some((a) => a.id === id && !a.ko));
+}
+// 仇恨的 key：一般的怪是每個玩家自己的（me／隊友 id）；樓層主是全伺服器共用的，要加上玩家 id
+const tkey = (c, m, who) => (m.ext ? (who === 'me' ? 'p:' + c.id : 'a:' + c.id + ':' + who) : who);
+// 玩家的仇恨倍率：盾衛流派的節點、防禦姿態
+function meK(c) {
+  const sn = (c.arts && c.arts.sn) || {};
+  let k = 1 + .25 * Object.keys(sn).filter((x) => x[0] === 'g' && x[1] === '_').length;
+  if (c.arts && on(c.arts.st, 'guard')) k *= 1.5;
+  return k;
+}
+function agOf(c, m) {
+  if (m.ag && m.ag._c === (m.ext ? 'x' : c.id)) return m.ag;
+  if (m.ext) { m.ag = m.ag || { _c: 'x' }; return m.ag; }
+  // 第一次：前衛的初始仇恨比較高
+  const ag = m.ag = { _c: c.id, me: PD.ME_START * meK(c) };
+  for (const a of alive(c)) ag[a.id] = PD.ROLE[a.role].start;
+  return ag;
+}
+function addThreat(c, m, who, v) {
+  if (!m || !(v > 0)) return;
+  const ag = agOf(c, m), k = tkey(c, m, who);
+  if (m.ext && ag[k] == null) ag[k] = who === 'me' ? PD.ME_START * meK(c) : PD.ROLE[(c.party.mem.find((a) => a.id === who) || { role: 'back' }).role].start;
+  ag[k] = (ag[k] || 0) + v;
+}
+// 玩家打中（arts.strike 呼叫）：累積仇恨；樓層主記傷害
+function onPlayerHit(c, m, d) {
+  if (m.ext) BO().credit(c, null, d);
+  if (!m.ext && !alive(c).length) return;
+  addThreat(c, m, 'me', d * meK(c));
+}
+// 目前這隻怪在打誰（null＝玩家）
+function topOf(c, m) {
+  const al = alive(c);
+  if (!al.length) return null;
+  const ag = agOf(c, m);
+  let best = null, bv = ag.me || 0;
+  for (const a of al) { const v = ag[a.id] || 0; if (v > bv) { bv = v; best = a; } }
+  return best;
+}
+// 怪物要打誰（arts.monAct 呼叫）；沒有隊友就一定是玩家（而且不吃亂數，跟單人時完全一樣）
+function target(c, m, rel) {
+  if (m.ext) return null;
+  const al = alive(c);
+  if (!al.length) return null;
+  if (rel && rel.tg === 'weak') {
+    const p = E.stats(c);
+    let best = null, bv = c.hp / p.maxhp;
+    for (const a of al) { const v = a.hp / a.s.maxhp; if (v < bv) { bv = v; best = a; } }
+    m.tgt = best ? best.id : 'me';
+    return best;
+  }
+  let tg = topOf(c, m);
+  if (!(m.taunt > 0) && rnd() < RAND_TG) { const r = Math.floor(rnd() * (al.length + 1)); tg = r < al.length ? al[r] : null; }
+  m.tgt = tg ? tg.id : 'me';
+  return tg;
+}
+function tgName(c, m) {
+  if (m.ext) return BO().tgName(c);
+  if (!alive(c).length) return null;
+  const t = topOf(c, m);
+  return t ? t.n : '你';
+}
+// 挑釁：把眼前所有怪的注意力拉到自己身上（who：'me' 或隊友物件）
+function taunt(c, who) {
+  const key = who === 'me' ? 'me' : who.id;
+  for (const m of c.mons) {
+    const ag = agOf(c, m);
+    const top = Math.max(0, ...Object.entries(ag).filter(([k]) => k !== '_c').map(([, v]) => v || 0));
+    ag[tkey(c, m, key)] = top * 1.2 + 30;
+    m.taunt = 6;
+  }
+  if (who === 'me') { c.arts.cd.taunt = PD.TAUNT.cd; log(c, 'me', '你大喝一聲，把怪物的注意力全部拉到自己身上！'); }
+  else { who.cd.taunt = PD.TAUNT.cd; log(c, 'ally', `${who.n} 舉起武器大吼：「看這邊！」——怪物轉向了 ${who.n}。`); }
+}
+
+// ---------------- 成長：隊友替你擋掉的攻擊 ----------------
+// 有隊友時，怪物的攻擊會分散到每個人身上，玩家被打、閃避的次數會少很多（耐久、敏捷長不起來）。
+// 所以「自己被打／閃開」那一下的耐久、敏捷成長照人數補回來，讓每小時的成長跟單人差不多（不會更快：sim 校準）。
+const SHARE_K = Number(process.env.SHARE_K || .35);
+const HP_N = Number(process.env.HP_N || .35);   // 每多一位隊友，新出現的怪 HP +35%
+const hpK = (c) => 1 + HP_N * alive(c).length;
+function gainK(c, k) {
+  if (k !== 'end' && k !== 'agi') return 1;
+  const n = c.party ? c.party.mem.filter((a) => !a.ko).length : 0;
+  return n ? 1 + SHARE_K * n : 1;
+}
+
+// ---------------- 出怪：人多怪多，但每個人分到的不會變多（引擎呼叫）----------------
+const CAP_N = Number(process.env.CAP_N || .5);
+const capAdd = (c) => Math.round(alive(c).length * CAP_N + .01); // 隊友 1–2 位 +1、3 位 +2（範圍、貫穿武器不會因為怪擠在一起長太快）
+const rateK = (c) => 1 / (1 + .5 * alive(c).length);
+// 自動挑戰：隊友的 HP 也要到門檻（倒下的不算）
+const ready = (c, pct) => alive(c).every((a) => a.hp / a.s.maxhp * 100 >= pct - 1e-9);
+const restDone = (c) => alive(c).every((a) => a.hp >= a.s.maxhp);
+function regen(c, k) { for (const a of alive(c)) a.hp = Math.min(a.s.maxhp, a.hp + a.s.maxhp * k * TICK); }
+function restTick(c, p, k) { regen(c, k); for (const a of alive(c)) { cool(a); a.fx = {}; a.doing = '休息'; } }
+
+// ---------------- 隊友的回合（引擎在玩家出手之後、怪物出手之前呼叫）----------------
+function cool(a) { for (const k of Object.keys(a.cd)) { a.cd[k] -= TICK; if (a.cd[k] <= 0) delete a.cd[k]; } if (a.saveCd > 0) a.saveCd -= TICK; }
+function tick(c, p) {
+  const P = c.party; if (!P || !P.mem.length) return;
+  const z = E.areaHere(c);
+  for (const m of c.mons) if (m.taunt > 0) m.taunt -= TICK;
+  for (const a of alive(c)) {
+    cool(a);
+    // 狀態：暈眩、流血、燃燒、中毒、緩速
+    for (const [k, s] of Object.entries(a.fx)) {
+      if (s.d) { a.hp -= s.d * TICK; if (a.hp <= 0) { down(c, a, { 'bleed': '傷口', 'burn': '火焰', 'poison': '毒' }[k] || '傷勢'); break; } }
+      s.t -= TICK; if (s.t <= 0) delete a.fx[k];
+    }
+    if (a.ko) continue;
+    if (!c.mons.length) { a.hp = Math.min(a.s.maxhp, a.hp + a.s.maxhp * .015 * (z.regen || 1) * TICK); a.atb = Math.min(1, a.atb + a.s.spd / 100 * TICK / a.s.gap); a.doing = '警戒'; continue; }
+    if (on(a.fx, 'stun')) { a.doing = '暈眩'; continue; }
+    a.atb += a.s.spd / 100 * TICK / a.s.gap * (on(a.fx, 'slow') ? .7 : 1);
+    if (a.atb >= 1) { a.atb -= 1; act(c, a, p); if (c.state !== 'hunt' || !c.mons.length) break; }
+  }
+}
+// 單位（玩家或隊友）的 HP 比例
+function units(c, p) { return [{ me: 1, n: '你', hp: c.hp, max: p.maxhp }, ...alive(c).map((a) => ({ a, n: a.n, hp: a.hp, max: a.s.maxhp }))]; }
+function act(c, a, p) {
+  const mons = c.mons.filter((m) => m.hp > 0); if (!mons.length) return;
+  const sk = PD.ASK[a.wt] || PD.ASK.sword, intS = sk.find((s) => s.int && !(a.cd[s.k] > 0)), dmgS = sk.find((s) => !s.int && !(a.cd[s.k] > 0));
+  const charging = mons.find((m) => m.ch && !m.ch.noInt);
+  // 治療：補 HP 最低的人、解毒；沒事才攻擊
+  if (a.role === 'heal') {
+    const U = units(c, p).filter((u) => u.hp > 0).sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
+    if (U && U.hp / U.max < PD.HEAL.at && !(a.cd.heal > 0)) return heal(c, a, p, U);
+    const bad = (fx) => fx && ['poison', 'bleed', 'burn'].some((k) => on(fx, k));
+    if (!(a.cd.cure > 0)) {
+      if (bad(c.arts && c.arts.st)) return cure(c, a, null);
+      const t = alive(c).find((x) => bad(x.fx)); if (t) return cure(c, a, t);
+    }
+  }
+  // 前衛：有怪在打後排（或快倒下的玩家）就挑釁
+  if (a.role === 'front' && !(a.cd.taunt > 0)) {
+    const hurt = mons.find((m) => { const t = m.ext ? null : topOf(c, m); return t ? t.role !== 'front' : (!m.ext && c.hp < p.maxhp * .5); });
+    if (hurt && mons.length) { if (c.hp < p.maxhp * .3 && !(a.saveCd > 0)) saved(c, a); return taunt(c, a); }
+  }
+  // 打斷：前衛和後衛看到蓄力就用打斷的招（治療不會）
+  if (charging && intS && a.role !== 'heal') return skill(c, a, p, intS, charging);
+  // 目標：後衛打最殘的，前衛打在打隊友的，治療打最近的
+  let tg = mons[0];
+  if (a.role === 'back' || a.role === 'heal') tg = mons.reduce((b, m) => (m.hp / m.maxhp < b.hp / b.maxhp ? m : b), mons[0]);
+  else { const t = mons.find((m) => !m.ext && topOf(c, m) && topOf(c, m) !== a); if (t) tg = t; }
+  if (dmgS && a.role !== 'heal') return skill(c, a, p, dmgS, tg);
+  // 打斷的招在沒有蓄力的時候也拿來輸出（冷卻好太久就用掉）
+  if (intS && a.role !== 'heal' && rnd() < .25) return skill(c, a, p, intS, tg);
+  basic(c, a, tg);
+}
+function basic(c, a, m) {
+  const mag = !!PD.WT[a.wt].magic;
+  a.doing = `攻擊 ${m.n}`;
+  strike(c, a, m, 1, mag ? '放出魔力彈' : '出手', { basic: 1, mag });
+}
+function skill(c, a, p, S, tg) {
+  a.cd[S.k] = S.cd;
+  a.doing = `【${S.n}】`;
+  log(c, 'ally art', `${a.n}：【${S.n}】！`);
+  const list = S.aoe ? [...c.mons] : [tg];
+  for (const m of list) for (let i = 0; i < (S.hits || 1); i++) {
+    const t = c.mons.includes(m) && m.hp > 0 ? m : (S.aoe ? null : c.mons.find((x) => x.hp > 0));
+    if (!t) break;
+    strike(c, a, t, S.mul, S.n, { mag: !!S.mag, el: S.el, int: S.int, st: S.st, pen: S.pen });
+  }
+}
+// 隊友打一下（跟 arts.strike 同一套傷害公式，但不會讓玩家成長）
+function strike(c, a, m, mul, verb, o = {}) {
+  if (!c.mons.includes(m) || m.hp <= 0) return 0;
+  const s = a.s, Ar = AR(), tags = Ar.tagsOf(m), MB = D.MON[m.k] || {};
+  if (!o.mag) {
+    let mist = E.areaHere(c).mist;
+    if (tags.includes('flying') && a.wt !== 'spear') mist += .12;
+    if (!E.hitRoll(s.dex, m.dex, mist)) { if (!o.basic) log(c, 'ally miss', `${a.n} 的${verb}被 ${m.n} 躲開了。`); return 0; }
+  }
+  let mult = mul, tag = '';
+  if (o.el) {
+    if ((MB.weak || []).includes(o.el)) { mult *= 1.5; tag = '（弱點！）'; }
+    else if ((MB.resist || []).includes(o.el)) mult *= .5;
+  }
+  if (tags.includes('armored') && !on(m.st, 'sunder') && !o.mag) mult *= .65;
+  mult *= Ar.guardK(c, m);
+  const crit = !o.mag && rnd() < s.crit;
+  const def = m.def * (on(m.st, 'sunder') ? .3 : 1), pen = o.mag ? .75 : (o.pen || 0);
+  let d = Math.max(1, (o.mag ? s.matk : s.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen));
+  if (crit) d *= 1.5;
+  d = Math.round(Math.min(d, m.hp));
+  m.hp -= d; a.dmg += d;
+  addThreat(c, m, a.id, d * PD.ROLE[a.role].threat);
+  if (m.ext) BO().credit(c, a, d);
+  log(c, 'ally' + (o.basic ? ' ab' : '') + (crit ? ' crit' : ''), `${a.n} ${o.basic ? verb + '，' : '的' + verb + '打中，'}${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
+  if (m.hp > 0) {
+    if (o.int && m.ch) {
+      if (m.ch.noInt) log(c, 'ally', `${a.n} 想打斷「${m.ch.n}」，但牠根本不在乎！`);
+      else { const n = m.ch.n; m.ch = null; m.acts = 0; m.atb = Math.max(0, m.atb - .3); log(c, 'ally int', `${a.n} 打斷了 ${m.n} 的「${n}」！`); if (m.ext) BO().interrupted(c, a.n); }
+    }
+    const pp = { atk: s.atk, matk: s.matk };
+    for (const [k, [ch, secs]] of Object.entries(o.st || {})) if (rnd() < ch) Ar.applyM(c, pp, m, k, secs, a.n);
+  } else {
+    a.kills++;
+    if (m.ext) BO().defeat(c, a);
+    else {
+      log(c, 'ally', `${a.n} 給了 ${m.n} 最後一擊。`);
+      E.kill(c, m);
+      if (m.elite || m.rare || m.k === 'mino') event(c, a.id, 'assist', { k: m.k, n: m.n, strong: 1 });
+      else if (rnd() < .2) event(c, a.id, 'assist', { k: m.k, n: m.n });
+    }
+  }
+  return d;
+}
+function heal(c, a, p, U) {
+  a.cd.heal = PD.HEAL.cd;
+  const v = Math.round(U.max * PD.HEAL.k + a.s.matk * PD.HEAL.magK);
+  a.doing = `治療 ${U.n}`;
+  if (U.me) {
+    const before = c.hp, low = c.hp < p.maxhp * .25;
+    c.hp = Math.min(p.maxhp, c.hp + v);
+    log(c, 'ally heal', `${a.n}：「${PD.HEAL.n}」——你的傷口在光裡合起來（+${Math.round(c.hp - before)} HP）。`);
+    if (low && !(a.saveCd > 0)) saved(c, a);
+    healThreat(c, a, c.hp - before);
+  } else {
+    const t = U.a, before = t.hp; t.hp = Math.min(t.s.maxhp, t.hp + v);
+    log(c, 'ally heal', `${a.n}：「${PD.HEAL.n}」→ ${t.n}（+${Math.round(t.hp - before)} HP）`);
+    a.heal += t.hp - before; healThreat(c, a, t.hp - before);
+  }
+}
+function cure(c, a, t) {
+  a.cd.cure = PD.CURE.cd;
+  if (!t) { for (const k of ['poison', 'bleed', 'burn']) delete c.arts.st[k]; log(c, 'ally heal', `${a.n} 替你${PD.CURE.n}，身上的毒和傷口都清乾淨了。`); }
+  else { for (const k of ['poison', 'bleed', 'burn']) delete t.fx[k]; log(c, 'ally heal', `${a.n} 替 ${t.n} ${PD.CURE.n}。`); }
+  a.doing = PD.CURE.n;
+}
+function healThreat(c, a, v) { if (!(v > 0) || !c.mons.length) return; for (const m of c.mons) addThreat(c, m, a.id, v * .5 * PD.ROLE.heal.threat / c.mons.length); }
+function saved(c, a) {
+  a.saveCd = 90;
+  log(c, 'ally', `${a.n}：${pick(PD.LINES.save)}`);
+  event(c, a.id, 'save', {});
+}
+
+// ---------------- 怪物打隊友（arts.monAct 呼叫）----------------
+// rel：蓄力的那一下（k 倍率、verb、st、mag），沒有就是普通攻擊
+function hitAlly(c, m, a, rel) {
+  if (!a || a.ko) return;
+  const s = a.s, b = D.MON[m.k] || {}, mag = !!(rel && rel.mag);
+  let ev = clamp(.05 + (s.spd - m.spd) / 400 + (s.dex - m.dex) / 2000 + E.areaHere(c).mist * .8, .02, .4);
+  if (mag) ev *= .5;
+  if (on(a.fx, 'stun')) ev = 0;
+  const what = rel ? `「${rel.n}」` : '攻擊';
+  if (rnd() < ev) { log(c, 'ally ah', `${a.n} 閃開了 ${m.n} 的${what}。`); return; }
+  let d = Math.max(1, (m.atk * (rel ? rel.k : 1) * AR().monAtkK(m)) * (.85 + rnd() * .3) - (mag ? 0 : s.def * .5));
+  if (a.role === 'front' && !mag) d *= .85; // 前衛會用武器和身體擋
+  d = Math.round(d);
+  a.hp -= d;
+  if (rel) log(c, 'ally hurt', `${m.n} ${rel.verb}——${a.n} 受到 ${fmt(d)} 點傷害。`);
+  else log(c, 'ally ah', `${m.n} 攻擊 ${a.n}，${a.n} 受到 ${fmt(d)} 點傷害。`);
+  if (a.hp <= 0) { down(c, a, m.n); return; }
+  for (const [k, [ch, secs]] of Object.entries((rel && rel.st) || {})) if (rnd() < ch) fxAlly(a, m, k, secs);
+  for (const [k, [ch, v]] of Object.entries(b.hit || {})) if (k !== 'drain' && rnd() < ch) fxAlly(a, m, k, v);
+}
+function hitAllies(c, m, rel) { for (const a of alive(c)) if (c.state === 'hunt') hitAlly(c, m, a, rel); }
+function fxAlly(a, m, k, secs) {
+  const dk = { bleed: .08, poison: .07, burn: .1 }[k];
+  if (k === 'stun') { if (!(a.sti > 0)) { a.fx.stun = { t: secs }; } return; }
+  if (dk) { const cur = a.fx[k]; a.fx[k] = { t: Math.max(secs, cur ? cur.t : 0), d: Math.max(m.atk * dk, cur ? cur.d : 0) }; }
+  else a.fx[k] = { t: secs };
+}
+// 隊友倒下：撤退回地面休養（不會死）
+function down(c, a, by) {
+  a.ko = true; a.hp = 0; a.fx = {}; a.doing = '倒下';
+  c.party.down[a.id] = now() + PD.DOWN_SECS;
+  log(c, 'danger', `${a.n} 被${by}打倒了！${pick(PD.LINES.down).replace('{n}', a.n)}——其他冒險者扶著 ${a.n} 撤回地面休養。`);
+  for (const m of c.mons) if (m.ag) delete m.ag[tkey(c, m, a.id)];
+  event(c, a.id, 'down', { by, f: c.loc && c.loc.f });
+  if (!alive(c).length) log(c, 'sys', '隊友都撤退了，剩下你一個人。');
+}
+
+// ---------------- 編隊（只能在地面）----------------
+function setParty(c, ids) {
+  if (!c.loc.town) return '要在地面才能編隊（隊友跟著你出發，回到地面才解散）。';
+  if (!Array.isArray(ids)) return '隊伍的格式不對。';
+  ids = [...new Set(ids.map(String))];
+  if (ids.length > PD.PARTY_MAX) return `最多帶 ${PD.PARTY_MAX} 位隊友。`;
+  const R = roster(c), ok = new Set(R.map((n) => n.id));
+  const bad = ids.find((id) => !ok.has(id));
+  if (bad) return '這位現在不能一起下地城（可能在養傷、遠征，或已經不在名單上）。';
+  const t = now(); for (const id of ids) if (c.party.down[id] > t) return '這位還在養傷。';
+  const before = c.party.ids;
+  c.party.ids = ids;
+  const add = ids.filter((id) => !before.includes(id)).map((id) => R.find((n) => n.id === id).n);
+  const rem = before.filter((id) => !ids.includes(id)).length;
+  if (add.length) log(c, 'sys', `${add.join('、')} 加入了隊伍。下次出發時一起下地城。`);
+  else if (rem && !ids.length) log(c, 'sys', '隊伍解散了，下次一個人出發。');
+  return null;
+}
+// 出發（從地面往下走的瞬間，engine.goDungeon 呼叫）：照名單把隊友編進來
+function depart(c) {
+  const P = c.party; P.mem = [];
+  if (!P.ids.length) return;
+  const R = roster(c), t = now(), names = [], miss = [];
+  for (const id of P.ids) {
+    const n = R.find((x) => x.id === id);
+    if (!n || P.down[id] > t) { miss.push(id); continue; }
+    const a = mkAlly(n); P.mem.push(a); names.push(`${a.n}（${PD.ROLE[a.role].n}）`);
+  }
+  if (miss.length) { P.ids = P.ids.filter((id) => !miss.includes(id)); log(c, 'sys', `有 ${miss.length} 位隊友這次沒辦法一起去，從隊伍裡拿掉了。`); }
+  if (!P.mem.length) return;
+  log(c, 'sys', `隊伍出發：${names.join('、')}。`);
+  const a0 = pick(P.mem);
+  log(c, 'ally', `${a0.n}：${a0.line ? `「${a0.line.replace(/^「|」$/g, '')}」` : pick(PD.LINES.join)}`);
+  for (const a of P.mem) event(c, a.id, 'join', { f: 0 });
+}
+// 地城裡讓一位隊友先回去
+function dismiss(c, id) {
+  const P = c.party, a = P.mem.find((x) => x.id === String(id));
+  if (!a) { P.ids = P.ids.filter((x) => x !== String(id)); return null; }
+  if (c.mons.length && !a.ko) return '戰鬥中沒辦法讓隊友離開。';
+  P.mem = P.mem.filter((x) => x !== a); P.ids = P.ids.filter((x) => x !== a.id);
+  if (!a.ko) { log(c, 'sys', `${a.n} 先回地面了。「下次再一起來吧。」`); event(c, a.id, 'leave', {}); }
+  return null;
+}
+// 回到地面：隊友分走自己的那份魔石，然後解散
+function onTown(c, fainted) {
+  const P = c.party; if (!P) return;
+  const t = now();
+  for (const id of Object.keys(P.down)) if (P.down[id] <= t) delete P.down[id];
+  if (!P.mem.length) return;
+  const up = P.mem.filter((a) => !a.ko);
+  if (fainted && up.length) log(c, 'sys', `${up.map((a) => a.n).join('、')} 把你扛回了地面。`);
+  const parts = P.mem.map((a) => `${a.n} 傷害 ${fmt(a.dmg)}${a.heal ? `・治療 ${fmt(a.heal)}` : ''}${a.kills ? `・擊倒 ${a.kills}` : ''}${a.ko ? '（倒下）' : ''}`);
+  log(c, 'sys', `這趟的隊伍：${parts.join('；')}`);
+  for (const a of P.mem) if (!a.ko) event(c, a.id, 'leave', { dmg: a.dmg, kills: a.kills, fainted: !!fainted });
+  P.mem = [];
+}
+
+// ---------------- 里維拉（B18）----------------
+const inRivira = (c) => !!(c.loc && c.loc.f === D.SAFE_FLOOR && E.areaHere(c).safe && !c.trip);
+function rvPrice(it) {
+  if (it.price) return it.price;
+  const base = it.base === 'potion' ? D.POTION.cost : require('./items').STONES.enh.cost;
+  return Math.round(base * it.mul) * (it.qty || 1);
+}
+function rvDeal() {
+  const R = PD.RIVIRA, d = today();
+  const m = R.dealMats[(d * 7 + 3) % R.dealMats.length];
+  return { m, n: R.dealN, k: R.dealK, day: d };
+}
+// 歌利亞的戰利品不在里維拉賤賣（要留著打造；想賣回地面賣）
+const KEEP = new Set(Object.values(PD.GOLIATH.loot));
+function rvSellable(c) { return Object.entries(c.bag).filter(([name]) => !KEEP.has(name)); }
+function rvSellK(c, name) { return (1 + E.stats(c).val) * H.mul('priceK', c, name) * PD.RIVIRA.buyK; }
+function rivira(c, m) {
+  if (!inRivira(c)) return '要在里維拉才能用。';
+  const R = PD.RIVIRA, p = E.stats(c);
+  switch (m.a) {
+    case 'rv_buy': {
+      const it = R.shop.find((x) => x.k === String(m.k)); if (!it) return '沒有賣這個。';
+      const v = rvPrice(it); if (c.money < v) return `法利不夠（₣${fmt(v)}）。`;
+      c.money -= v;
+      if (it.base === 'potion') { c.potions += it.qty || 1; log(c, 'loot', `在里維拉買了${it.n}（₣${fmt(v)}）。老闆：「地面的價錢？這裡是第 18 層啊。」`); }
+      else if (it.base === 'stone') { c.ws.enh = (c.ws.enh || 0) + 1; c.invVer++; log(c, 'loot', `在里維拉買了一顆強化石（₣${fmt(v)}）。`); }
+      else if (it.k === 'mind') { c.arts.mp = p.maxmp; c.arts.md = 0; log(c, 'loot', `你一口氣喝乾了精神藥（₣${fmt(v)}），腦袋清楚多了。`); }
+      else if (it.k === 'meal') { c.hp = p.maxhp; c.arts.st.might = { t: 120 }; log(c, 'loot', `迷宮特製燉肉（₣${fmt(v)}）：不知道是什麼肉，但很好吃（HP 回滿，戰意 2 分鐘）。`); }
+      return null;
+    }
+    case 'rv_sell': {
+      let v = c.stones * (1 + p.val) * R.buyK, n = c.stoneN;
+      const L = rvSellable(c);
+      for (const [name, q] of L) { v += H.api.priceOf(name) * q * rvSellK(c, name); n += q; }
+      if (!n) return '背包裡沒有可以賣的（歌利亞的戰利品不在這裡賣）。';
+      v = Math.round(v); c.money += v; c.stones = 0; c.stoneN = 0; for (const [name] of L) delete c.bag[name];
+      log(c, 'loot', `里維拉的收購站壓著價收走了 ${n} 件魔石和素材：₣${fmt(v)}（地面的六成）。「嫌便宜？那你扛回去啊。」`);
+      return null;
+    }
+    case 'rv_deal': {
+      const d = rvDeal(), have = c.bag[d.m] || 0;
+      if (have < d.n) return `要 ${d.n} 個「${d.m}」（背包裡有 ${have} 個）。`;
+      c.party.deal = c.party.deal || {};
+      if (c.party.deal.day === d.day) return '今天的委託已經做過了。明天再來。';
+      c.bag[d.m] -= d.n; if (!c.bag[d.m]) delete c.bag[d.m];
+      const v = Math.round(H.api.priceOf(d.m) * d.n * d.k * (1 + p.val));
+      c.money += v; c.party.deal = { day: d.day };
+      log(c, 'loot', `布告欄的委託：交出「${d.m}」×${d.n}，拿到 ₣${fmt(v)}（地面的 ${d.k} 倍）。「這才叫做生意。」`);
+      return null;
+    }
+    case 'rv_inn': {
+      const v = R.inn.base + R.inn.perAlly * alive(c).length;
+      const need = c.hp < p.maxhp || c.arts.mp < p.maxmp || alive(c).some((a) => a.hp < a.s.maxhp) || on(c.arts.st, 'poison') || on(c.arts.st, 'bleed');
+      if (!need) return '大家都精神飽滿，不用住店。';
+      if (c.money < v) return `住一晚要 ₣${fmt(v)}。`;
+      c.money -= v; c.hp = p.maxhp; c.arts.mp = p.maxmp; c.arts.md = 0; c.arts.st = {};
+      for (const a of alive(c)) { a.hp = a.s.maxhp; a.fx = {}; }
+      log(c, 'loot', `住進了${R.inn.n}（₣${fmt(v)}）。床很硬，但一覺醒來全身都輕了。`);
+      return null;
+    }
+  }
+  return undefined;
+}
+function riviraView(c) {
+  const R = PD.RIVIRA, p = E.stats(c), d = rvDeal(), day = today();
+  let v = c.stones * (1 + p.val) * R.buyK;
+  const L = rvSellable(c);
+  for (const [name, q] of L) v += H.api.priceOf(name) * q * rvSellK(c, name);
+  const n = c.stoneN + L.reduce((a, [, q]) => a + q, 0), kept = Object.keys(c.bag).filter((k) => KEEP.has(k));
+  const rum = []; for (let i = 0; i < 3; i++) rum.push(R.rumors[(day * 5 + i * 7 + (c.id ? String(c.id).length : 0)) % R.rumors.length]);
+  return { n: R.n, d: R.d, shops: R.shops, deeper: R.deeper,
+    shop: R.shop.map((it) => ({ k: it.k, n: it.n, d: it.d.replace('{base}', fmt(it.base === 'potion' ? D.POTION.cost : 0)), price: rvPrice(it), ground: it.base === 'potion' ? D.POTION.cost * (it.qty || 1) : it.base === 'stone' ? require('./items').STONES.enh.cost : null })),
+    sellV: Math.round(v), sellN: n, kept, inn: { n: R.inn.n, d: R.inn.d, price: R.inn.base + R.inn.perAlly * alive(c).length },
+    deal: { m: d.m, n: d.n, k: d.k, have: c.bag[d.m] || 0, done: !!(c.party.deal && c.party.deal.day === d.day), v: Math.round(H.api.priceOf(d.m) * d.n * d.k * (1 + p.val)) },
+    rumors: [...new Set(rum)], boss: BO().api.info(D.BOSS_FLOOR) };
+}
+
+// ---------------- 介面資料 ----------------
+const RV_CACHE = new Map(); // 名單每 3 秒最多跟 W 要一次
+function rosterView(c) {
+  const x = RV_CACHE.get(c.id), t = Date.now();
+  if (x && t - x.t < 3000) return x.v;
+  const t2 = now();
+  const v = roster(c).map((n) => { const s = allyStats(n); return { id: n.id, n: n.n, lv: n.lv, fam: n.fam, wt: n.wt, wtN: PD.WT[n.wt].n, role: n.role, rn: PD.ROLE[n.role].n, pers: n.pers, line: n.line, alias: n.alias, src: n.src,
+    st: n.st, hp: s.maxhp, atk: Math.round(n.wt === 'mage' || n.role === 'heal' ? s.matk : s.atk), def: Math.round(s.def), spd: Math.round(s.spd), down: c.party.down[n.id] > t2 ? Math.ceil(c.party.down[n.id] - t2) : 0 }; });
+  RV_CACHE.set(c.id, { t, v });
+  return v;
+}
+function view(c) {
+  const P = c.party; if (!P) return {};
+  const t = now();
+  const out = {
+    px: {
+      ids: P.ids, max: PD.PARTY_MAX,
+      mem: P.mem.map((a) => ({ id: a.id, n: a.n, lv: a.lv, role: a.role, rn: PD.ROLE[a.role].n, wt: PD.WT[a.wt].n, hp: Math.max(0, Math.round(a.hp)), maxhp: a.s.maxhp, atb: Math.min(1, a.atb),
+        ko: !!a.ko, doing: a.doing, fx: Object.entries(a.fx).filter(([, s]) => s.t > 0).map(([k, s]) => ({ k, n: (AR().STATUS[k] || { n: k }).n, t: Math.ceil(s.t) })), dmg: Math.round(a.dmg), heal: Math.round(a.heal), kills: a.kills })),
+      down: Object.entries(P.down).filter(([, v]) => v > t).map(([id, v]) => ({ id, left: Math.ceil(v - t) })),
+      res: P.res || null,
+      taunt: alive(c).length ? { cd: Math.ceil((c.arts && c.arts.cd.taunt) || 0) } : null,
+    },
+  };
+  if (c.loc.town || P.want) { out.px.roster = rosterView(c); P.want = false; }
+  if (inRivira(c)) out.rv = riviraView(c);
+  return out;
+}
+
+// ---------------- 指令 ----------------
+function command(c, m) {
+  switch (m.a) {
+    case 'p_set': return setParty(c, m.ids);
+    case 'p_roster': c.party.want = true; RV_CACHE.delete(c.id); return null;
+    case 'p_dismiss': return dismiss(c, m.id);
+    case 'p_resok': c.party.res = null; return null;
+    case 'rv_buy': case 'rv_sell': case 'rv_deal': case 'rv_inn': return rivira(c, m);
+  }
+  return BO().command(c, m);
+}
+
+// ---------------- 鉤子 ----------------
+H.on('init', init);
+H.on('town', (c, fainted) => onTown(c, fainted));
+H.on('faint', (c) => { for (const a of alive(c)) a.doing = '撤退'; });
+H.on('view', view);
+H.on('command', command);
+H.on('worldLoad', (dir, world) => { WORLD = world; for (const c of Object.values(world.chars)) init(c); });
+H.api.inParty = inParty;
+
+// 給測試、模擬器用
+const setRoster = (f) => { rosterOver = f; RV_CACHE.clear(); };
+const setClock = (f) => { clockOver = f; };
+
+module.exports = {
+  init, roster, allyStats, mkAlly, alive, inParty, target, tgName, taunt, onPlayerHit, addThreat, topOf, capAdd, rateK, ready, restDone, regen, restTick,
+  tick, hitAlly, hitAllies, down, setParty, depart, dismiss, onTown, inRivira, rivira, view, command, now, today, news, event, chars, clockKind,
+  setRoster, setClock, strike, meK, tkey, agOf, CH,
+  gainK, hpK, passable: () => BO().passable(), worldTick: () => BO().tick(),
+};
+// 樓層主在 boss.js（會註冊自己的鉤子和 H.api.boss）
+BO();

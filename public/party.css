@@ -1,1 +1,132 @@
-/* 組隊模組 */
+/* 組隊、樓層主、里維拉（party_ui.js） */
+#partyCard .cardh { display: flex; align-items: center; gap: 6px; }
+#partyCard .member { padding: 6px 0; border-top: 1px solid var(--line2); }
+#partyCard .member:first-of-type { border-top: 0; }
+#partyCard .member.wait { opacity: .75; }
+#partyCard .member.ko { opacity: .45; }
+#partyCard .member.ko b { text-decoration: line-through; }
+#partyCard .role { font-size: 11px; padding: 0 5px; border: 1px solid var(--line); color: var(--dim); }
+.role.r-front { border-color: var(--blue); color: var(--blue); }
+.role.r-back { border-color: var(--orange); color: var(--orange); }
+.role.r-heal { border-color: var(--green); color: var(--green); }
+#partyCard .ahp.low { background: var(--red); }
+#partyCard .atbbar.thin { height: 2px; background: var(--line2); margin-top: 2px; }
+#partyCard .atbbar.thin i { display: block; height: 100%; background: var(--dim); }
+#partyCard .doing { color: var(--cyan); }
+#partyCard .afx { color: var(--purple); }
+#partyCard .pdown, #partyCard .pempty { margin-top: 6px; }
+
+/* 戰鬥紀錄：隊友 */
+#log .ally { color: #9fc6e8; }
+#log.no-ally .ally { display: none; }
+#log .ab { display: none; }
+#log.show-ab:not(.no-ally) .ab { display: block; }
+
+/* 共用框 */
+.pbox { border: 1px solid var(--line); background: var(--panel2); padding: 10px 12px; margin: 8px 0; position: relative; }
+.pbox .sp, .pmodal .sp { flex: 1; }
+
+/* 樓層主血條 */
+.boss-panel { border-color: #6b2a2a; background: #160f0f; }
+.boss-panel.enraged { border-color: var(--red); box-shadow: 0 0 0 1px rgba(224,90,90,.25) inset; }
+.boss-panel .bh { display: flex; align-items: baseline; gap: 8px; }
+.boss-panel .bn { color: var(--red); font-size: 16px; letter-spacing: 2px; }
+.boss-panel .bph { color: var(--orange); }
+.boss-panel .bph.ph2 { color: var(--red); font-weight: 700; }
+.bhp { position: relative; height: 16px; background: #2a1414; margin: 6px 0; overflow: hidden; }
+.bhp i { position: absolute; left: 0; top: 0; bottom: 0; }
+.bhp .bhpg { background: #d9d9d9; opacity: .35; transition: width .4s; }
+.bhp .bhpi { background: linear-gradient(90deg, #a52a2a, #e05a5a); z-index: 1; transition: width .25s; }
+.bhp s { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--gold); z-index: 2; opacity: .8; }
+.bhp .bhpn { position: absolute; inset: 0; z-index: 3; font-size: 11px; line-height: 16px; text-align: center; color: #fff; text-shadow: 0 0 3px #000; }
+.btele { border: 1px solid var(--orange); padding: 5px 8px; margin: 6px 0; animation: ptele 1s infinite alternate; }
+.btele.aoe { border-color: var(--red); }
+.btele.int { border-style: dashed; }
+.btele .btn1 { display: flex; gap: 8px; align-items: baseline; }
+.btele .btk { color: var(--orange); }
+.btele.aoe .btk { color: var(--red); }
+.btele .btb { height: 4px; background: var(--line2); margin-top: 4px; }
+.btele .btb i { display: block; height: 100%; background: var(--orange); transition: width .45s linear; }
+.btele.aoe .btb i { background: var(--red); }
+@keyframes ptele { from { background: rgba(224,90,90,.04); } to { background: rgba(224,90,90,.16); } }
+.boss-panel .bline { display: flex; gap: 8px; flex-wrap: wrap; }
+.boss-panel .btg { color: var(--gold); }
+.boss-panel .bst { color: var(--purple); }
+.boss-panel .brg.on { color: var(--green); } .boss-panel .brg.off { color: var(--dim); }
+.bboard summary { cursor: pointer; color: var(--dim); margin-top: 4px; }
+.bbr { display: grid; grid-template-columns: 18px minmax(0, 1.3fr) 1fr 52px; gap: 6px; align-items: center; font-size: 12px; padding: 1px 0; }
+.bbr .rk { color: var(--dim); text-align: right; }
+.bbr .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bbr .nm small { color: var(--dim); margin-left: 4px; }
+.bbr .bar { height: 6px; background: var(--line2); }
+.bbr .bar i { display: block; height: 100%; background: var(--dim); }
+.bbr.mine .nm { color: var(--gold); } .bbr.mine .bar i { background: var(--gold); }
+.bbr .pc { text-align: right; color: var(--dim); }
+.mon.ext-hide { display: none; }
+.mon .mtg { color: var(--gold); margin-top: 2px; }
+.mon.zerk { border-color: var(--red); }
+
+/* 地面：討伐隊 */
+.boss-town { border-color: #5a3a2a; }
+.boss-town .bth { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.boss-town .bth b { color: var(--orange); }
+.boss-town .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.boss-town .red { color: var(--red); }
+
+/* 編組 */
+.pmodal .mbox { max-height: 90vh; overflow-y: auto; }
+.pform { max-width: 640px; width: 94vw; text-align: left; }
+.ph1 { font-size: 18px; color: var(--gold); margin-bottom: 6px; }
+.prows { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.prow { display: grid; grid-template-columns: 22px 1fr auto; grid-template-areas: "ck nm rl" "ck st st" "ck q q"; gap: 2px 8px; text-align: left; background: transparent; color: var(--text); border: 1px solid var(--line); padding: 8px; font: inherit; cursor: pointer; }
+.prow:hover:not(:disabled) { border-color: var(--text); }
+.prow.on { border-color: var(--gold); background: #1c1810; }
+.prow:disabled { opacity: .4; cursor: default; }
+.prow .pck { grid-area: ck; color: var(--gold); font-weight: 700; }
+.prow .pn { grid-area: nm; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.prow .pn small { font-size: 11px; }
+.prow .role { grid-area: rl; align-self: start; font-size: 11px; padding: 0 5px; border: 1px solid var(--line); }
+.prow .pst { grid-area: st; }
+.prow .pq { grid-area: q; }
+.pbtns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* 討伐結果 */
+.pres { background: rgba(0,0,0,.85); }
+.rbox { max-width: 520px; width: 94vw; border-color: var(--gold); box-shadow: 0 0 40px rgba(240,194,74,.15); animation: pres .8s ease-out; }
+@keyframes pres { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+.rbox .rsub { color: var(--dim); font-size: 12px; letter-spacing: 4px; }
+.rbox .rh1 { font-size: 30px; color: var(--gold); letter-spacing: 10px; font-weight: 700; margin: 4px 0; }
+.rbox .rname { color: var(--red); letter-spacing: 3px; margin-bottom: 12px; }
+.rgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
+.rgrid div { border: 1px solid var(--line2); padding: 6px 4px; }
+.rgrid small { display: block; color: var(--dim); font-size: 11px; }
+.rgrid b { font-size: 15px; } .rgrid b em { font-style: normal; color: var(--dim); font-size: 12px; }
+.rgrid b.gold { color: var(--gold); }
+.rboard { text-align: left; margin: 10px 0; }
+.rloot { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; margin: 10px 0; }
+.rloot .small { flex-basis: 100%; }
+.rloot .q-named { color: var(--orange); } .rloot .q-rare { color: var(--blue); }
+.rexc { color: var(--green); font-size: 13px; margin: 8px 0 14px; }
+
+/* 里維拉 */
+.rv-panel { border-color: #2f5a4a; background: #0f1513; }
+.rv-panel .rvh { display: flex; align-items: baseline; gap: 8px; }
+.rv-panel .rvh b { color: var(--cyan); font-size: 16px; letter-spacing: 2px; }
+.rv-panel .rvd { margin: 4px 0 8px; }
+.rvg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rvc { border: 1px solid var(--line2); padding: 6px 8px; }
+.rvt { color: var(--gold); font-size: 13px; margin: 6px 0 2px; }
+.rvc .rvt:first-child { margin-top: 0; }
+.rvi { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 3px 0; border-top: 1px dashed var(--line2); }
+.rvi .btn { white-space: nowrap; }
+.rvr { margin: 2px 0 8px; padding-left: 18px; color: var(--text); }
+.rvdeep { margin-top: 8px; color: var(--dim); font-style: italic; text-align: center; letter-spacing: 1px; }
+
+@media (max-width: 600px) {
+  .rvg { grid-template-columns: 1fr; }
+  .rgrid { grid-template-columns: repeat(2, 1fr); }
+  .rbox .rh1 { font-size: 24px; letter-spacing: 6px; }
+  .bbr { grid-template-columns: 16px minmax(0, 1fr) 60px 46px; }
+  .pbox { padding: 8px; }
+  .prow { grid-template-columns: 18px 1fr auto; }
+}

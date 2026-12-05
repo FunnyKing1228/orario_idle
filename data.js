@@ -33,6 +33,17 @@ const MON = {
   hound:   { n: '地獄犬',     lv: 10, hp: 100, atk: 22, def: 6,  spd: 60, dex: 110, val: 100, weak: ['ice'], resist: ['fire'], tele: { every: 4, k: 2.2, n: '吸氣', verb: '張開嘴噴出火焰', el: 'fire', mag: 1, st: { burn: [1, 5] } } },
   lizman:  { n: '蜥蜴人',     lv: 11, hp: 140, atk: 26, def: 9,  spd: 45, dex: 110, val: 120, tags: ['armored', 'regen'], weak: ['thunder'], tele: { every: 4, k: 2, n: '舉起石斧', verb: '一斧劈了下來' } },
   minotaur:{ n: '牛頭人',     lv: 12, hp: 260, atk: 34, def: 14, spd: 45, dex: 110, val: 200, tele: { every: 3, k: 2, n: '掄起拳頭', verb: '狠狠砸了下來', st: { stun: [.5, 1.5] } } },
+  // 中層 B16–17（組隊模組 P，2026-12-05）：機制往上疊
+  //   tele.aoe：打全隊（自己和所有隊友）；tele.tg 'weak'：撲向 HP 比例最低的人；tele.brk：一定打斷詠唱
+  //   tags berserk：HP 30% 以下狂暴（攻擊 ×1.4、行動 ×1.3）；guardian：活著的時候，其他怪受到的傷害 −30%
+  bugbear: { n: '熊獸',       lv: 13, hp: 300, atk: 36, def: 15, spd: 40, dex: 110, val: 220, tags: ['berserk'], weak: ['fire'], tele: { every: 4, k: 2.3, n: '張開雙臂', verb: '把人整個抱住勒緊', st: { stun: [.7, 2] } } },
+  liger:   { n: '獠牙虎',     lv: 13, hp: 200, atk: 40, def: 8,  spd: 85, dex: 160, val: 200, hit: { bleed: [.3, 5] }, weak: ['ice'], tele: { every: 3, k: 2, n: '伏低身子', verb: '撲向最虛弱的人', tg: 'weak', st: { bleed: [1, 6] } } },
+  boar:    { n: '戰鬥野豬',   lv: 12, hp: 280, atk: 34, def: 12, spd: 55, dex: 100, val: 180, weak: ['ice'], tele: { every: 4, k: 2.4, n: '用蹄子刨地', verb: '低著頭猛衝過來', brk: 1, st: { stun: [.5, 1.5] } } },
+  fungus:  { n: '暗黑菌菇',   lv: 12, hp: 150, atk: 24, def: 6,  spd: 45, dex: 80,  val: 160, tags: ['caster'], weak: ['fire'], resist: ['dark'], tele: { every: 3, k: 1.3, n: '鼓起菌傘', verb: '噴出一大片毒孢子', aoe: 1, mag: 1, cast: 1, st: { poison: [1, 8] } } },
+  lizknight:{ n: '蜥蜴人戰士', lv: 14, hp: 320, atk: 38, def: 18, spd: 45, dex: 120, val: 260, tags: ['armored', 'guardian'], weak: ['thunder'], tele: { every: 4, k: 2.2, n: '舉起骨盾', verb: '用骨盾把人撞飛', st: { stun: [.6, 2] } } },
+  mantis:  { n: '水晶螳螂',   lv: 14, hp: 220, atk: 40, def: 10, spd: 75, dex: 170, val: 240, hit: { bleed: [.2, 5] }, weak: ['thunder'], resist: ['ice'], tele: { every: 3, k: 1.6, n: '雙鐮交叉', verb: '鐮刀橫掃整個隊伍', aoe: 1 } },
+  // 樓層主（boss.js 自己生成，不會從牆壁裡出來；hidden：手冊另外列）
+  goliath: { n: '歌利亞',     lv: 22, hp: 1, atk: 1, def: 1, spd: 1, dex: 1, val: 0, fixed: 1, hidden: 1 },
 };
 
 // [名稱, 售價, 掉落率]（B1–4 是動作版的 DROPS，去掉重量）
@@ -58,6 +69,14 @@ const DROPS = {
   hound:   [['地獄犬的爪', 160, .3], ['地獄犬的火焰袋', 260, .08]],
   lizman:  [['蜥蜴人的鱗皮', 180, .3]],
   minotaur:[['牛頭人的角', 600, .15], ['牛頭人的皮', 400, .25]],
+  bugbear: [['熊獸的毛皮', 260, .3], ['熊獸的爪', 380, .1]],
+  liger:   [['獠牙虎的牙', 300, .28]],
+  boar:    [['戰鬥野豬的獠牙', 240, .3]],
+  fungus:  [['暗黑菌菇的孢子', 200, .3]],
+  lizknight:[['蜥蜴人的鱗皮', 180, .3], ['蜥蜴人戰士的骨盾', 420, .12]],
+  mantis:  [['水晶螳螂的鐮刀', 400, .2]],
+  // 歌利亞：不從擊殺掉落（機率 0），討伐的結算另外發。放在這裡是為了 priceOf 查得到價格
+  goliath: [['歌利亞的牙', 24000, 0], ['歌利亞的皮', 12000, 0], ['歌利亞的魔石碎片', 4000, 0]],
 };
 
 // 區域特性
@@ -70,6 +89,9 @@ const TRAITS = {
   nest:   { s: '湧出不停', d: '巢穴，怪不斷湧出', cap: 3, every: .5, valK: 1, lv: 1 },
   mist:   { s: '命中低', d: '濃霧，雙方都比較難命中', mist: .15, valK: 1.15 },
   wood:   { s: '怪攻擊高', d: '地城樹林，怪物拿樹幹當武器', atkK: 1.25, valK: 1.25, lv: 1 },
+  // 組隊模組：樓層主的房間（不會自己出怪，異常事態不會發生）、安全樓層（沒有怪物）
+  boss:   { s: '樓層主', d: '樓層主的房間。牆壁不會生出一般的怪物', noSpawn: 1, noEv: 1, cap: 0 },
+  safe:   { s: '安全樓層', d: '冒險者自己蓋的地下城市，沒有怪物', noSpawn: 1, noEv: 1, safe: 1, cap: 0, regen: 3 },
 };
 
 // 樓層：每層 1–3 個區域。mons 是出怪的抽籤袋；rare 是稀有怪和每次出怪的機率
@@ -121,8 +143,21 @@ const FLOORS = {
   15: { n: '中層・牛頭人的巢', areas: [
     { k: 'main', n: '岩窟', mons: ['hound', 'lizman', 'minotaur'] },
     { k: 'narrow', n: '窄道', t: 'narrow', mons: ['minotaur', 'lizman'] }] },
+  16: { n: '中層・獸之迴廊', areas: [
+    { k: 'main', n: '迴廊', mons: ['bugbear', 'liger', 'boar', 'fungus'] },
+    { k: 'wood', n: '巨木區', t: 'wood', mons: ['bugbear', 'boar', 'boar'] },
+    { k: 'dark', n: '獠牙虎的獵場', t: 'dark', mons: ['liger', 'liger', 'fungus'] }] },
+  17: { n: '中層・嘆息之壁', areas: [
+    { k: 'main', n: '大裂谷', mons: ['lizknight', 'bugbear', 'liger', 'mantis'] },
+    { k: 'narrow', n: '壁前窄道', t: 'narrow', mons: ['lizknight', 'mantis'] },
+    { k: 'hall', n: '嘆息大廳', t: 'boss', mons: [], lvShow: 22 }] },
+  // 安全樓層：冒險者的地下城市。往下（B19 以後）這一輪還沒開放
+  18: { n: '安全樓層・迷宮的樂園', areas: [
+    { k: 'rivira', n: '里維拉', t: 'safe', mons: [] },
+    { k: 'forest', n: '中央樹林', t: 'spring', mons: ['boar', 'mantis', 'fungus'] }] },
 };
-const MAX_FLOOR = 15;
+const MAX_FLOOR = 18;
+const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 const BASE_AREA = { cap: 3, every: 4.5, hpK: 1, atkK: 1, valK: 1, lv: 0, regen: 1, mist: 0 };
 // 區域的實際數值：一般值蓋上特性
 function areaOf(f, k) {
@@ -188,6 +223,15 @@ const GEAR = {
   impspear:    { slot: 'w', n: '惡魔角槍',     t: 'spear',  atk: 20, dex: 80, cost: 55000, src: 'craft', need: { '小惡魔的角': 8, '半獸人的牙': 2 } },
   silversword: { slot: 'w', n: '銀鬃劍',       t: 'sword',  atk: 21, dex: 30, crit: .04, cost: 70000, src: 'craft', need: { '銀背猩猩的毛': 2, '小惡魔的角': 4 } },
   dragonknife: { slot: 'w', n: '幼龍牙短刀',   t: 'dagger', atk: 18, spd: .12, crit: .12, cost: 120000, src: 'craft', need: { '幼龍的角': 1, '幼龍的鱗片': 2 } },
+  // B16–17 與歌利亞的素材（組隊模組）
+  ligerknife:  { slot: 'w', n: '獠牙虎短刀',   t: 'dagger', atk: 24, spd: .12, crit: .12, cost: 150000, src: 'craft', need: { '獠牙虎的牙': 6 } },
+  mantisblade: { slot: 'w', n: '晶鐮劍',       t: 'sword',  atk: 28, dex: 40, crit: .06, cost: 160000, src: 'craft', need: { '水晶螳螂的鐮刀': 4, '蜥蜴人的鱗皮': 2 } },
+  bearaxe:     { slot: 'w', n: '熊爪戰斧',     t: 'heavy',  atk: 42, spd: -.12, crit: .05, cost: 160000, src: 'craft', need: { '熊獸的爪': 3, '熊獸的毛皮': 3 } },
+  boarspear:   { slot: 'w', n: '野豬牙槍',     t: 'spear',  atk: 27, dex: 100, cost: 150000, src: 'craft', need: { '戰鬥野豬的獠牙': 6 } },
+  golknife:    { slot: 'w', n: '巨人牙短刀',   t: 'dagger', atk: 32, spd: .14, crit: .14, cost: 380000, src: 'craft', need: { '歌利亞的牙': 1, '獠牙虎的牙': 4 } },
+  golsword:    { slot: 'w', n: '巨人骨劍',     t: 'sword',  atk: 37, dex: 50, crit: .08, cost: 380000, src: 'craft', need: { '歌利亞的牙': 1, '水晶螳螂的鐮刀': 3 } },
+  golhammer:   { slot: 'w', n: '巨人牙大劍',   t: 'heavy',  atk: 56, spd: -.1, crit: .06, cost: 380000, src: 'craft', need: { '歌利亞的牙': 1, '熊獸的爪': 2 } },
+  golspear:    { slot: 'w', n: '巨人牙槍',     t: 'spear',  atk: 36, dex: 130, cost: 380000, src: 'craft', need: { '歌利亞的牙': 1, '戰鬥野豬的獠牙': 4 } },
   // 防具
   none:      { slot: 'a', n: '布衣',       def: 0, cost: 0, src: 'start' },
   coat:      { slot: 'a', n: '冒險者外套', def: 1, dex: 5, cost: 400, src: 'shop' },
@@ -199,6 +243,8 @@ const GEAR = {
   antmail:   { slot: 'a', n: '蟻殼甲',     def: 12, spd: -.05, cost: 30000, src: 'craft', need: { '殺人蟻的甲殼': 8 } },
   armormail: { slot: 'a', n: '硬甲鎧',     def: 16, spd: -.12, dex: -20, cost: 45000, src: 'craft', need: { '硬甲獸的甲片': 8 } },
   silvercoat:{ slot: 'a', n: '銀背皮甲',   def: 14, dex: 10, hpP: .08, cost: 80000, src: 'craft', need: { '銀背猩猩的毛': 3, '半獸人的皮': 3 } },
+  bearcoat:  { slot: 'a', n: '熊獸皮甲',   def: 19, dex: 10, hpP: .1, cost: 140000, src: 'craft', need: { '熊獸的毛皮': 5, '蜥蜴人戰士的骨盾': 1 } },
+  golmail:   { slot: 'a', n: '巨人皮鎧',   def: 26, hpP: .14, cost: 360000, src: 'craft', need: { '歌利亞的皮': 2, '熊獸的毛皮': 3 } },
   // 飾品（兩格）
   charm:      { slot: 'x', n: '旅人的護身符', travel: .25, cost: 4000, src: 'shop' },
   whistle:    { slot: 'x', n: '獵人的哨子',   lure: .15, cost: 12000, src: 'shop' },
@@ -247,4 +293,4 @@ const RANKS = ['I', 'H', 'G', 'F', 'E', 'D', 'C', 'B', 'A', 'S'];
 const rankOf = (v) => RANKS[Math.min(9, Math.floor(Math.max(0, v) / 100))];
 const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag: '魔力' };
 
-module.exports = { VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };

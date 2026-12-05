@@ -111,7 +111,7 @@ function gain(c, k, base, ratio) {
   if (!c.sess) return;
   const cur = c.st[k] + c.pend[k];
   if (cur >= 999) return;
-  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100);
+  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100) * PY().gainK(c, k);
   c.pend[k] = Math.min(999 - c.st[k], c.pend[k] + g);
 }
 
@@ -121,9 +121,10 @@ function spawn(c, forceK) {
   const k = forceK || (z.rare && rnd() < z.rare[1] ? z.rare[0] : pick(z.mons)), b = D.MON[k], fk = b.fixed ? 1 : D.floorK(f);
   // 稀有怪不吃區域倍率（牠本身就是重點）
   const hk = b.rare ? 1 : z.hpK, ak = b.rare ? 1 : z.atkK;
-  const hp = Math.round(b.hp * fk * hk);
+  const pk = PY().hpK(c); // 組隊：人多，怪也比較耐打（成長照原本的強度算，見 arts 的 powOf）
+  const hp = Math.round(b.hp * fk * hk * pk);
   const m = {
-    id: c.nextId++, k, n: b.n, hp, maxhp: hp, lv: b.lv + (b.rare ? 0 : z.lv), rare: !!b.rare,
+    id: c.nextId++, k, n: b.n, hp, maxhp: hp, pk, lv: b.lv + (b.rare ? 0 : z.lv), rare: !!b.rare,
     atk: b.atk * fk * ak, def: b.def * fk, spd: b.spd, dex: b.dex * fk,
     val: Math.max(1, Math.round(b.val * fk * z.valK * D.VAL_K * D.earlyK(f))),
     atb: z.firstK ? .55 + rnd() * .4 : rnd() * .4, age: 0,
@@ -138,7 +139,7 @@ function spawn(c, forceK) {
   else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));
   AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
   // 長槍：新的怪一出現就先刺一下
-  if (gw(c).t === 'spear' && c.hp > 0 && c.mons.includes(m)) strike(c, stats(c), m, .6, '搶先刺出');
+  if (gw(c).t === 'spear' && c.hp > 0 && c.mons.includes(m)) strike(c, stats(c), m, .6, '搶先刺出', false, { gk: PY().rateK(c) }); // 組隊時怪來得快，搶先刺的成長照比例縮（不會因為人多長更快）
 }
 
 function hitRoll(aDex, dDex, mist = 0) { return rnd() < clamp(.85 + (aDex - dDex) / 300 - mist, .3, .97); }
@@ -147,6 +148,9 @@ function hitRoll(aDex, dDex, mist = 0) { return rnd() < clamp(.85 + (aDex - dDex
 // 這裡留著原本的名字給其他模組用：strike(c, p, m, mul, verb, aoe, o) 回傳造成的傷害
 let A = null;
 const AR = () => A || (A = require('./arts'));
+// 組隊（隊友、仇恨、里維拉）和樓層主：party.js（最後才載入）
+let PM = null;
+const PY = () => PM || (PM = require('./party'));
 function strike(c, p, m, mul, verb, aoe, o) { return AR().strike(c, p, m, mul, verb, aoe, o); }
 
 function kill(c, m) {
@@ -183,6 +187,7 @@ function explore(c, f, pts) {
     c.maxFloor = f + 1;
     emit(`${c.name} 找到了往 B${f + 1} 的樓梯。`);
     log(c, 'sys', `你找到了往 B${f + 1} 的樓梯。`);
+    if (f === D.BOSS_FLOOR && !PY().passable()) log(c, 'danger', '……樓梯在嘆息大廳的另一頭。樓層主「歌利亞」守在那裡：打倒牠，才過得去。');
     if (Q.done(c) && Q.cur(c).g.t === 'reach') questReady(c);
   }
 }
@@ -246,27 +251,32 @@ function tickChar(c, now) {
   if (c.state === 'rest') {
     c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .02 * areaHere(c).regen * (1 + p.restK) * TICK);
     AR().restTick(c, p); // 精神力、冷卻、狀態慢慢退掉
-    if (c.hp >= p.maxhp && c.hunt) { c.state = 'hunt'; log(c, 'sys', 'HP 回滿了，繼續狩獵。'); }
+    PY().restTick(c, p, .02 * areaHere(c).regen); // 隊友一起休息
+    if (c.hp >= p.maxhp && c.hunt && PY().restDone(c)) { c.state = 'hunt'; log(c, 'sys', PY().alive(c).length ? '大家的 HP 都回滿了，繼續狩獵。' : 'HP 回滿了，繼續狩獵。'); }
     return;
   }
   if (!c.hunt && !c.mons.length) return;
   c.sess.secs += TICK;
   // 引怪
-  if (c.hunt && !F.paused(c)) {
-    const z = areaHere(c), cap = z.cap + F.capAdd(c);
+  const z0 = areaHere(c);
+  if (c.hunt && !F.paused(c) && !z0.noSpawn) {
+    const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c); // 組隊：每多一位隊友上限 +1
     // 身邊沒怪：很快就找到下一隻（SEARCH 秒內）
     if (!c.mons.length) c.spawnIn = Math.min(c.spawnIn, SEARCH);
     c.spawnIn -= TICK;
     if (c.spawnIn <= 0) {
-      // 自動挑戰：HP 沒到設定的比例就先不引新的怪
-      if (c.mons.length < cap && (F.capAdd(c) || c.hp / p.maxhp * 100 >= (c.tactic.engageAt || 0) - 1e-9)) spawn(c);
-      // 已經在打了：第二、三隻要等比較久（EXTRA 倍）才會加進來
-      c.spawnIn = z.every * EXTRA * (.7 + rnd() * .6) * (1 - p.lure) * F.rateK(c);
+      // 自動挑戰：HP 沒到設定的比例就先不引新的怪（隊友也要）
+      const eg = c.tactic.engageAt || 0;
+      if (c.mons.length < cap && (F.capAdd(c) || (c.hp / p.maxhp * 100 >= eg - 1e-9 && PY().ready(c, eg)))) spawn(c);
+      // 已經在打了：第二、三隻要等比較久（EXTRA 倍）才會加進來；組隊時人多，怪也來得快
+      c.spawnIn = z.every * EXTRA * (.7 + rnd() * .6) * (1 - p.lure) * F.rateK(c) * PY().rateK(c);
     }
   }
-  // 異常事態
-  if (c.hunt || c.ev.ask || c.ev.cur) { F.tick(c, p); if (c.state !== 'hunt') return; }
-  H.run('dungeonTick', c, p);
+  // 異常事態（樓層主的房間、安全樓層不會發生；W 的相遇也一樣）
+  if (!z0.noEv) {
+    if (c.hunt || c.ev.ask || c.ev.cur) { F.tick(c, p); if (c.state !== 'hunt') return; }
+    H.run('dungeonTick', c, p);
+  }
   if (c.state !== 'hunt' || c.loc.town || c.trip) return;
   // 兩波怪之間喘口氣：每秒回 1.5% HP
   explore(c, c.loc.f, TICK);
@@ -279,6 +289,8 @@ function tickChar(c, now) {
   // 系統 B：狀態、持續傷害、詠唱、精神力、冷卻（可能讓人倒下或打倒怪）
   AR().fightTick(c, p);
   if (c.state !== 'hunt' || c.loc.town || c.trip) return;
+  PY().tick(c, p); // 隊友：狀態、冷卻、出手（沒怪時回血）
+  if (c.state !== 'hunt' || c.loc.town || c.trip) return;
   if (!c.mons.length) { if (AR().canAct(c)) c.atb = Math.min(1, c.atb + p.spd / 100 * TICK); c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * (1 + p.idleK) * TICK); return; }
   if (p.regen) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * p.regen * TICK);
   // 行動條（詠唱中、暈眩、Mind Down 時不會動）
@@ -288,7 +300,7 @@ function tickChar(c, now) {
   }
   for (const m of [...c.mons]) {
     if (c.state !== 'hunt' || c.loc.town) break;
-    if (!c.mons.includes(m)) continue;
+    if (!c.mons.includes(m) || m.ext) continue; // 樓層主由 boss.js 統一行動
     const k = AR().monSpeedK(c, m); if (!k) continue; // 暈眩
     m.atb += m.spd / 100 * TICK / MON_GAP * k;
     if (m.atb >= 1) { m.atb -= 1; monAct(c, m); }
@@ -297,6 +309,7 @@ function tickChar(c, now) {
 
 function tick(world, now = Date.now()) {
   for (const c of Object.values(world.chars)) tickChar(c, now);
+  PY().worldTick(); // 樓層主（全伺服器共用，一次 tick 只動一次）
 }
 
 // ---------------- 玩家指令 ----------------
@@ -308,14 +321,18 @@ function startTrip(c, to, zone) {
   const from = c.loc.town ? 0 : c.loc.f, secs = travelSecs(c, from, to);
   c.trip = { from, to, zone, left: secs, total: secs };
   c.loc = { trip: true }; c.mons = []; c.state = 'travel'; c.atb = 0;
+  if (from > D.BOSS_FLOOR && to <= D.BOSS_FLOOR && !PY().passable()) log(c, 'sys', '歌利亞還在嘆息大廳裡。你們貼著牆邊、屏住呼吸溜了過去……');
   log(c, 'sys', to === 0 ? `往地面走回去……（約 ${Math.round(secs)} 秒）` : `往 B${to} 移動……（約 ${Math.round(secs)} 秒）`);
 }
 function tickTrip(c) {
   const p = stats(c);
   c.trip.left -= TICK;
   c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .01 * TICK); // 路上慢慢回一點血
+  PY().regen(c, .01);
   if (c.trip.left > 0) return;
   const t = c.trip; c.trip = null;
+  // 走到一半歌利亞重生了：被擋在 B17
+  if (t.to > D.BOSS_FLOOR && !PY().passable()) { log(c, 'danger', '嘆息大廳裡站著重生的歌利亞——往 B18 的路被擋住了，只好先停在 B17。'); enterArea(c, D.BOSS_FLOOR, 'main'); return; }
   if (t.to === 0) arriveTown(c); else enterArea(c, t.to, t.zone);
 }
 function enterArea(c, f, zone) {
@@ -342,7 +359,10 @@ function goDungeon(c, f, zone) {
   if (c.trip) return '正在移動中。';
   if (!(f >= 1 && f <= c.maxFloor)) return '還不能去那一層。';
   if (!D.FLOORS[f].areas.some((a) => a.k === zone)) return '沒有這個區域。';
+  // 歌利亞活著：往 B18 以下的路被嘆息大廳擋住（已經在 B18 的人在樓層裡走動不受影響）
+  if (f > D.BOSS_FLOOR && !(c.loc.f > D.BOSS_FLOOR) && !PY().passable()) return '樓層主「歌利亞」擋在嘆息大廳裡，過不去。先討伐牠（B17・嘆息大廳），或等牠被打倒。';
   if (c.hp <= 0) c.hp = stats(c).maxhp;
+  if (c.loc.town) PY().depart(c); // 組隊：出發的瞬間把隊友編進來
   if (c.loc.town || !c.sess) c.sess = newSess();
   // 同一層換區域：直接走過去
   if (!c.loc.town && c.loc.f === f) { enterArea(c, f, zone); return null; }
@@ -705,7 +725,7 @@ function view(c) {
     bagN: Object.values(c.bag).reduce((a, b) => a + b, 0) + c.stoneN,
     bagV: c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0),
     loc: c.loc, maxFloor: c.maxFloor, state: c.state, hunt: c.hunt, tactic: c.tactic,
-    mons: c.mons.map((m) => ({ id: m.id, n: m.n, lv: m.lv || 1, rare: !!m.rare, elite: !!m.elite, boss: m.k === 'mino', hp: Math.ceil(m.hp), maxhp: m.maxhp, atb: Math.min(1, m.atb) })),
+    mons: c.mons.map((m) => ({ id: m.id, n: m.n, lv: m.lv || 1, rare: !!m.rare, elite: !!m.elite, boss: m.k === 'mino' || !!m.boss, ext: !!m.ext, hp: Math.ceil(m.hp), maxhp: m.maxhp, atb: Math.min(1, m.atb) })),
     stair: c.maxFloor < D.MAX_FLOOR ? { f: c.maxFloor, lock: F.stairLocked(c, c.maxFloor), pct: Math.min(99, Math.floor((c.explore && c.explore[c.maxFloor] || 0) / D.exploreNeed(c.maxFloor) * 100)) } : null,
     area: c.loc.town || c.trip ? null : (({ n, d, t }) => ({ n, d, t: t || '' }))(areaHere(c)),
     trip: c.trip && { from: c.trip.from, to: c.trip.to, left: Math.ceil(c.trip.left), total: Math.round(c.trip.total) },
@@ -714,7 +734,8 @@ function view(c) {
       const f = i + 1;
       return { f, n: D.FLOORS[f].n, open: f <= c.maxFloor, areas: D.FLOORS[f].areas.map((a) => {
         const z = D.areaOf(f, a.k), lvs = a.mons.map((k) => D.MON[k].lv + z.lv);
-        return { k: a.k, n: a.n, s: D.TRAITS[a.t || ''].s, d: D.TRAITS[a.t || ''].d, lo: Math.min(...lvs), hi: Math.max(...lvs), rare: !!a.rare };
+        if (!lvs.length) lvs.push(a.lvShow || 0); // 樓層主的房間、里維拉：沒有一般的怪
+        return { k: a.k, n: a.n, s: D.TRAITS[a.t || ''].s, d: D.TRAITS[a.t || ''].d, lo: Math.min(...lvs), hi: Math.max(...lvs), rare: !!a.rare, safe: !!z.safe, boss: a.t === 'boss' };
       }) };
     }),
     book: Object.entries(D.MON).filter(([k, m]) => !k.startsWith('w_') && !m.hidden).map(([k, m]) => ({ n: m.n, lv: m.lv, rare: !!m.rare, kills: (c.book && c.book[k]) || 0,
