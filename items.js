@@ -20,9 +20,9 @@ const QORDER = ['plain', 'fine', 'rare', 'named', 'set'];
 const MAX_LINES = { fine: 3, rare: 5, set: 4 }; // 添石最多加到幾條
 
 // ---------------- 樓層帶：B1–2 第 1 帶 … B11–12 第 6 帶 ----------------
-const bandOf = (f) => Math.min(6, Math.max(1, Math.ceil(f / 2)));
-const BAND_PRE = ['', '粗製', '鐵', '鋼', '精鋼', '黑鐵', '秘銀'];
-const ACC_PRE = ['', '銅', '銀', '金', '白金', '魔晶', '秘銀'];
+const bandOf = (f) => Math.min(8, Math.max(1, Math.ceil(f / 2)));
+const BAND_PRE = ['', '粗製', '鐵', '鋼', '精鋼', '黑鐵', '秘銀', '精金', '山銅'];
+const ACC_PRE = ['', '銅', '銀', '金', '白金', '魔晶', '秘銀', '精金', '山銅'];
 
 // ---------------- 底材（正品的固定屬性，照帶數成長）----------------
 // 武器四型沿用原本的戰鬥特色；重武器是雙手，不能拿盾
@@ -32,13 +32,13 @@ const WEAPON_T = {
   heavy:  { noun: '大劍', atk: 1.6, spd: -.08, twoHand: true },
   spear:  { noun: '長槍', atk: 1.1, dex: 20 },
 };
-const W_ATK = [0, 4, 7, 11, 16, 22, 30];
+const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52];
 const ARMOR_T = {
   heavy: { noun: '板甲', def: 1, spd: -.06 },
   mid:   { noun: '鎖子甲', def: .7 },
   light: { noun: '皮甲', def: .45, evade: .02 },
 };
-const A_DEF = [0, 2, 4, 7, 10, 14, 18];
+const A_DEF = [0, 2, 4, 7, 10, 14, 18, 23, 29];
 function baseStats(slot, sub, b) {
   const o = rawBase(slot, sub, b);
   for (const k of Object.keys(o)) if (o[k] < 0) delete o[k]; // 不要負面詞條

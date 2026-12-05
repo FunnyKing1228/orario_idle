@@ -10,7 +10,7 @@ const { WebSocketServer } = require('ws');
 const E = require('./engine');
 const D = require('./data');
 
-const PORT = Number(process.argv[2] || process.env.PORT || 8740);
+const PORT = Number(process.argv[2] || process.env.PORT || 8742); // fun 分支用 8742，跟原版 8740 分開
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'saves');
 const PUB = path.join(__dirname, 'public');
@@ -182,6 +182,8 @@ function command(c, m) {
     case 'tactic': return E.setTactic(c, m);
     case 'hunt': return E.setHunt(c, m.on);
     case 'drink': return E.drink(c);
+    case 'evans': return E.answer(c, m.ans === 'fight' ? 'fight' : 'flee');
+    case 'dev': return E.pickDev(c, String(m.k));
   }
   return '不知道要做什麼。';
 }

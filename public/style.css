@@ -92,6 +92,26 @@ b { font-weight: 600; }
 .mon .tb { height: 2px; background: #262626; margin-top: 3px; position: relative; } .mon .tb i { position: absolute; inset: 0 auto 0 0; background: var(--dim); transition: width .45s linear; }
 .mon.rare { border: 1px solid var(--purple); background: #1c1626; } .mon.rare .top b { color: var(--purple); }
 .mon.dead { opacity: 0; transition: opacity .4s; }
+.mon.elite { border: 1px solid var(--orange); background: #261a0e; } .mon.elite .top b { color: var(--orange); }
+.mon.boss { border: 2px solid var(--red); background: #2a1010; grid-column: 1 / -1; animation: fadein .25s, quake .4s 2; } .mon.boss .top b { color: var(--red); font-size: 16px; }
+@keyframes quake { 0%,100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+.evbox { border: 1px solid var(--orange); background: #22190d; padding: 8px 12px; margin: 8px 0; }
+.evbox.ask { border-color: var(--red); background: #2a1010; animation: pulse 1s infinite alternate; }
+@keyframes pulse { from { box-shadow: 0 0 0 rgba(224,90,90,0); } to { box-shadow: 0 0 14px rgba(224,90,90,.5); } }
+.evh { display: flex; align-items: baseline; gap: 8px; } .evh b { color: var(--orange); } .evbox.ask .evh b { color: var(--red); }
+.evt { font-size: 18px; font-weight: 700; }
+.btn.danger-b { border-color: var(--red); color: var(--red); }
+.excbar { position: relative; height: 4px; background: #262626; margin-top: 6px; } .excbar i { position: absolute; inset: 0 auto 0 0; background: var(--purple); transition: width .5s; }
+.excbar.ready i { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+.gold { color: var(--gold); }
+.skill { font-size: 13px; margin: 2px 0; } .skill.on b { color: var(--gold); } .skill.off { color: var(--dim); }
+#skills .cardh { margin-top: 8px; } .carry { margin-top: 6px; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 20; }
+.mbox { border: 1px solid var(--gold); background: var(--panel); padding: 20px 24px; max-width: 560px; text-align: center; }
+.lvbig { font-size: 40px; color: var(--gold); font-weight: 700; letter-spacing: 4px; }
+.devs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 14px; }
+.devs .btn { display: flex; flex-direction: column; gap: 2px; padding: 10px; } .devs .btn b { color: var(--gold); } .devs .btn small { color: var(--dim); font-size: 11px; }
+select { background: var(--panel); color: var(--text); border: 1px solid var(--line); font: inherit; padding: 2px 6px; }
 .mons .none { color: var(--dim); font-size: 13px; align-self: center; }
 @keyframes fadein { from { opacity: 0; } }
 .float { position: absolute; right: 8px; top: -6px; font-weight: 700; color: var(--text); pointer-events: none; animation: up .9s ease-out forwards; }
@@ -156,6 +176,8 @@ table.book { border-collapse: collapse; width: 100%; font-size: 13px; }
 #log .me { color: var(--text); } #log .enemy { color: var(--dim); } #log .loot { color: var(--gold); font-weight: 600; }
 #log .sys { color: #cfcfcf; } #log .rare { color: var(--purple); font-weight: 700; } #log .danger { color: var(--red); font-weight: 700; }
 #log .crit { font-weight: 700; } #log .miss { opacity: .6; }
+#log .feat { color: var(--gold); font-weight: 700; } #log .lvup { font-size: 16px; border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); padding: 4px 0; margin: 4px 0; }
+#log .ev { border-left: 3px solid currentColor; padding-left: 6px; }
 #log.no-me .me.hit, #log.no-me .me:not(.hit) { display: none; }
 #log.no-enemy .enemy { display: none; }
 #log.no-loot .loot, #log.no-loot .rare { display: none; }

@@ -1,0 +1,301 @@
+// 歐拉麗・文字掛機版（fun 分支）：異常事態、偉業與升級、技能覺醒、發展能力
+// 引擎在載入時用 bind() 把需要的工具交過來（避免互相 require）
+'use strict';
+const D = require('./data');
+const I = require('./items');
+
+let X = null;
+function bind(api) { X = api; }
+const TICK = 0.5;
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+// ================= 升級（原作：偉業＋能力夠高，主神才能讓你升級）=================
+// LV_NEED：從這一級升到下一級要的偉業；LV_STAT：至少一項能力要到 D（500）
+const LV_NEED = { 1: 10, 2: 40, 3: 70, 4: 100 };
+const LV_STAT = 500;
+const LV_K = .2;          // 每多一級，攻擊、防禦、HP 再 ×1.2
+const MAX_LV = 5;
+const MID_LV = 2;         // 公會規定：Lv2 以上才能進中層（B13 起）
+
+// 發展能力：升級時從還沒有的裡面選一個
+const DEV = {
+  hunter: { n: '狩人', d: '攻擊 +10%', s: { atkPct: .1 } },
+  abnorm: { n: '耐異常', d: '受到的傷害 −6%、HP +5%', s: { dmgTaken: .06, hpPct: .05 } },
+  luck:   { n: '幸運', d: '裝備掉落率 +30%、魔石和素材賣價 +10%', s: { dropK: .3, val: .1 } },
+  heal:   { n: '治力', d: '藥水回復量 +30%、戰鬥中每秒回 0.2% HP', s: { potionHeal: .3, regenPct: .002 } },
+  swift:  { n: '神速', d: '攻速 +6%、迴避 +2%', s: { speedPct: .06, evade: .02 } },
+};
+
+// ================= 技能覺醒：條件達成後，下次更新恩惠時才會出現 =================
+// c：看哪個計數；need：要多少；s：加的屬性（underdog 是特別處理）
+const SKILLS = {
+  underdog: { n: '逆境之心', d: 'HP 30% 以下時攻擊 +25%', hint: '在瀕死之中獲勝……', c: 'near', need: 3 },
+  gale:     { n: '疾風步', d: '迴避 +3%、攻速 +4%', hint: '閃過無數次攻擊……', c: 'ev', need: 1000, s: { evade: .03, speedPct: .04 } },
+  iron:     { n: '鋼鐵之軀', d: '受到的傷害 −5%', hint: '承受無數次攻擊……', c: 'hit', need: 5000, s: { dmgTaken: .05 } },
+  instinct: { n: '獵殺本能', d: '暴擊率 +3%、暴擊傷害 +10%', hint: '打倒成千上萬的怪物……', c: 'kill', need: 8000, s: { crit: .03, critDmg: .1 } },
+  party:    { n: '宴會生還者', d: '範圍傷害 +20%、防禦 +5%', hint: '從怪物宴會裡活下來……', c: 'party', need: 10, s: { aoeDmg: .2, defPct: .05 } },
+  seeker:   { n: '尋寶者', d: '裝備掉落率 +25%', hint: '撿起別人遺落的東西……', c: 'bag', need: 15, s: { dropK: .25 } },
+  mercy:    { n: '慈悲之手', d: '藥水回復量 +20%', hint: '把藥水分給需要的人……', c: 'help', need: 8, s: { potionHeal: .2 } },
+  slayer:   { n: '強化種殺手', d: '無視防禦 +10%、攻擊 +4%', hint: '打倒強化種……', c: 'elite', need: 25, s: { armorPen: .1, atkPct: .04 } },
+  hero:     { n: '英雄願望', d: '攻擊 +8%、HP +6%', hint: '打倒不該出現在這裡的怪物……', c: 'mino', need: 1, s: { atkPct: .08, hpPct: .06 } },
+};
+
+// ================= 異常事態：狩獵時平均每 6 分鐘一次 =================
+const EV_GAP = [240, 480];
+const EV = {
+  party:  { n: '怪物宴會', d: '牆壁接連裂開，怪物一隻接一隻湧出來！撐過去會有獎勵。', w: 18, f: 2 },
+  elite:  { n: '強化種', d: '吃了同類魔石的強化種出現了。很強，但打倒能得到偉業。', w: 24, f: 1 },
+  bag:    { n: '遺落的背包', d: '', w: 20, f: 1 },
+  hurt:   { n: '受傷的冒險者', d: '', w: 14, f: 1 },
+  spring: { n: '隱藏的泉水', d: '', w: 10, f: 1 },
+  mino:   { n: '牛頭人', d: '不該出現在上層的中層怪物。打倒牠是了不起的偉業，但也可能被牠打倒。', w: 6, f: 5, to: 9, maxLv: 1 },
+};
+const FAMILIA = ['米亞赫眷族', '戈布紐眷族', '迪安凱特眷族', '尼約爾德眷族', '塔納托斯眷族', '甘尼許眷族', '德米特眷族'];
+
+function init(c) {
+  c.lv = c.lv || 1;
+  c.base = c.base || { str: 0, end: 0, dex: 0, agi: 0, mag: 0 };
+  c.exc = c.exc || 0;
+  c.cnt = c.cnt || {};
+  c.skills = c.skills || [];
+  c.dev = c.dev || [];
+  c.ev = c.ev || { cd: 120, cur: null, ask: null, near: 0 };
+  c.favor = c.favor || [];
+  if (c.tactic && !c.tactic.mino) c.tactic.mino = 'flee';
+  return c;
+}
+const cnt = (c, k, n = 1) => { c.cnt[k] = (c.cnt[k] || 0) + n; };
+const stOf = (c, k) => c.st[k] + (c.base ? c.base[k] : 0);
+const lvK = (c) => 1 + LV_K * ((c.lv || 1) - 1);
+const bestStat = (c) => Math.max(...['str', 'end', 'dex', 'agi', 'mag'].map((k) => c.st[k]));
+const need = (c) => LV_NEED[c.lv] || Infinity;
+
+// 技能和發展能力的屬性，加到裝備加總裡
+function bonus(c, o) {
+  const add = (s) => { for (const [k, v] of Object.entries(s || {})) o[k] = (o[k] || 0) + v; };
+  for (const k of c.skills || []) if (SKILLS[k]) add(SKILLS[k].s);
+  for (const k of c.dev || []) if (DEV[k]) add(DEV[k].s);
+  return o;
+}
+// 逆境之心：HP 低時攻擊加成
+const lowHpK = (c, maxhp) => (c.skills || []).includes('underdog') && c.hp > 0 && c.hp / maxhp < .3 ? 1.25 : 1;
+
+function addExc(c, n, why) {
+  c.exc += n;
+  X.log(c, 'feat', `★ 偉業 +${n}：${why}（${c.exc}/${need(c) === Infinity ? '—' : need(c)}）`);
+  if (canLevel(c) && !c.lvHinted) { c.lvHinted = true; X.log(c, 'feat', '你感覺得到——回去找主神更新恩惠，也許會發生什麼。'); }
+}
+const canLevel = (c) => c.lv < MAX_LV && c.exc >= need(c) && bestStat(c) >= LV_STAT;
+
+// ---------------- 狩獵中每 0.5 秒 ----------------
+function tick(c, p) {
+  const e = c.ev;
+  if (e.near > 0) e.near -= TICK;
+  if (e.ask) {
+    e.ask.t -= TICK;
+    if (e.ask.t <= 0) answer(c, c.tactic.mino || 'flee', true);
+    return;
+  }
+  if (e.cur) {
+    const k = e.cur.k;
+    e.cur.t -= TICK;
+    if (k === 'party') {
+      if (e.cur.t <= 0 && !c.mons.length) endParty(c);
+    } else if (k === 'elite') {
+      if (!e.cur.spawned) c.spawnIn = Math.min(c.spawnIn, 1);
+      else if (!c.mons.some((m) => m.elite)) e.cur = null; // 逃走或已打倒
+      if (e.cur && e.cur.t < -120) e.cur = null;
+    } else if (k === 'mino') {
+      if (!c.mons.some((m) => m.k === 'mino')) e.cur = null;
+    } else if (e.cur.t <= 0) e.cur = null;
+    return;
+  }
+  e.cd -= TICK;
+  if (e.cd > 0) return;
+  e.cd = EV_GAP[0] + X.rnd() * (EV_GAP[1] - EV_GAP[0]);
+  fire(c, p);
+}
+
+function fire(c, p) {
+  const f = c.loc.f, z = X.area(c);
+  const ok = Object.entries(EV).filter(([k, v]) => f >= v.f && (!v.to || f <= v.to) && (!v.maxLv || c.lv <= v.maxLv)
+    && !(k === 'party' && z.cap <= 1) && !(k === 'mino' && c.cnt.minoSeen && X.rnd() < .5));
+  let r = X.rnd() * ok.reduce((a, [, v]) => a + v.w, 0), k = ok[0][0];
+  for (const [kk, v] of ok) { r -= v.w; if (r <= 0) { k = kk; break; } }
+  const fk = D.floorK(f);
+  switch (k) {
+    case 'party':
+      c.ev.cur = { k, t: 30, kills: 0 };
+      X.log(c, 'danger ev', '【異常事態】怪物宴會！牆壁接連裂開，怪物一隻接一隻湧了出來！');
+      c.spawnIn = 0;
+      break;
+    case 'elite':
+      c.ev.cur = { k, t: 60, spawned: false };
+      X.log(c, 'rare ev', '【異常事態】空氣變得沉重……附近有吃了同類魔石的「強化種」。');
+      break;
+    case 'bag': {
+      cnt(c, 'bag');
+      const r2 = X.rnd();
+      if (r2 < .4) { const n = 1 + Math.floor(X.rnd() * 3); c.potions += n; X.log(c, 'loot ev', `【發現】岩縫裡有個被丟下的背包，裡面有 ${n} 瓶回復藥水。`); }
+      else if (r2 < .75) { const v = Math.round(f * 40 * fk * (1 + X.rnd())); c.money += v; X.log(c, 'loot ev', `【發現】一個沾滿灰塵的錢袋，裡面有 ₣${fmt(v)}。`); }
+      else { const sk = X.rnd() < .8 ? 'enh' : 'reroll'; c.ws[sk] = (c.ws[sk] || 0) + 1; c.invVer++; X.log(c, 'loot ev', `【發現】被丟下的背包裡有一顆${I.STONES[sk].n}。`); }
+      break;
+    }
+    case 'hurt':
+      if (c.potions >= 3) {
+        c.potions--; cnt(c, 'help');
+        const fam = FAMILIA[Math.floor(X.rnd() * FAMILIA.length)];
+        c.favor.push({ fam, v: Math.round(f * 70 * fk) });
+        X.log(c, 'sys ev', `【相遇】${fam}的冒險者受了傷靠在牆邊。你分了一瓶藥水給他。「謝了……回到地面一定答謝你。」`);
+      } else X.log(c, 'sys ev', '【相遇】一個受傷的冒險者靠在牆邊。你沒有多的藥水，只能告訴他往上的路。');
+      break;
+    case 'spring': {
+      const before = c.hp; c.hp = p.maxhp;
+      X.log(c, 'loot ev', `【發現】岩壁後面藏著一小池泉水，喝了之後全身都輕了（+${Math.round(c.hp - before)} HP）。`);
+      break;
+    }
+    case 'mino':
+      c.cnt.minoSeen = (c.cnt.minoSeen || 0) + 1;
+      c.ev.ask = { k, t: 20 };
+      X.log(c, 'danger ev', '【異常事態】地面在震動……一頭牛頭人出現在通道的另一頭！牠是中層的怪物，不該在這裡。');
+      X.log(c, 'danger ev', `要迎戰還是逃跑？（20 秒後照設定自動：${c.tactic.mino === 'fight' ? '迎戰' : '逃跑'}）`);
+      X.emit(`${c.name} 在 B${f} 遇到了不該出現在上層的牛頭人！`);
+      break;
+  }
+}
+
+// 牛頭人：迎戰或逃跑
+function answer(c, a, auto) {
+  const e = c.ev; if (!e.ask) return '現在沒有要決定的事。';
+  e.ask = null;
+  const p = X.stats(c);
+  if (a !== 'fight') {
+    const ok = X.rnd() < clamp(.45 + (p.spd - 50) / 150, .25, .9);
+    if (ok) {
+      X.log(c, 'sys ev', `${auto ? '（自動）' : ''}你轉身拚命地跑，牛頭人的咆哮在身後越來越遠……逃掉了。`);
+      c.mons = []; c.state = 'rest';
+      return null;
+    }
+    X.log(c, 'danger ev', '你想逃，但牛頭人比你快——退路被擋住了！只能打了！');
+  } else X.log(c, 'danger ev', `${auto ? '（自動）' : ''}你握緊武器，朝牛頭人衝了過去。`);
+  e.cur = { k: 'mino', t: 999 };
+  X.spawnK(c, 'mino');
+  return null;
+}
+
+function endParty(c) {
+  const e = c.ev, k = e.cur.kills, f = c.loc.f;
+  e.cur = null;
+  cnt(c, 'party');
+  X.log(c, 'loot ev', `怪物宴會結束了。你在宴會中打倒了 ${k} 隻怪物。`);
+  if (k >= 6) addExc(c, 1, '從怪物宴會中生還');
+  const v = Math.round(f * 30 * D.floorK(f) * (1 + k / 6));
+  c.money += v;
+  X.log(c, 'loot ev', `在怪物留下的殘骸裡找到 ₣${fmt(v)}。`);
+  const it = I.rollDrop(X.R, f, true, 1);
+  if (it) X.pickUp(c, it);
+}
+
+// 新的怪出現時：如果正在等強化種，就把這隻變成強化種
+function decorate(c, m) {
+  const e = c.ev;
+  if (!e.cur || e.cur.k !== 'elite' || e.cur.spawned || m.rare) return;
+  e.cur.spawned = true;
+  m.elite = true;
+  m.hp = m.maxhp = Math.round(m.maxhp * 3);
+  m.atk *= 1.4; m.def *= 1.3; m.dex *= 1.1; m.val *= 5; m.lv += 2;
+  m.n = '強化種・' + m.n;
+  X.log(c, 'rare ev', `${m.n} 出現了！眼睛泛著紅光，體型比同類大了一圈。`);
+}
+
+function onKill(c, m) {
+  const e = c.ev, f = c.loc.f;
+  cnt(c, 'kill');
+  if (e.cur && e.cur.k === 'party') e.cur.kills++;
+  if (m.elite) {
+    cnt(c, 'elite');
+    addExc(c, 1, `打倒強化種（${m.n.replace('強化種・', '')}）`);
+    const it = I.rollDrop(X.R, f, true, 1); if (it) X.pickUp(c, it);
+  }
+  if (m.k === 'mino') {
+    cnt(c, 'mino');
+    addExc(c, 6, '在上層打倒了牛頭人');
+    X.emit(`${c.name} 在 B${f} 打倒了牛頭人！`);
+  }
+  if (m.k === 'dragon') addExc(c, 2, '打倒幼龍');
+  // 瀕死獲勝：打倒最後一隻時 HP 不到 15%（10 分鐘最多一次）
+  const p = X.stats(c);
+  if (!c.mons.length && c.hp > 0 && c.hp / p.maxhp < .15 && e.near <= 0) {
+    e.near = 600; cnt(c, 'near');
+    addExc(c, 1, '在瀕死之中獲勝');
+  }
+}
+
+function onEvade(c) { cnt(c, 'ev'); }
+function onHit(c) { cnt(c, 'hit'); }
+function clear(c) { c.ev.cur = null; c.ev.ask = null; }
+
+// 出怪上限和速度：怪物宴會時大增
+function capAdd(c) { return c.ev.cur && c.ev.cur.k === 'party' && c.ev.cur.t > 0 ? 3 : 0; }
+function rateK(c) { return c.ev.cur && c.ev.cur.k === 'party' && c.ev.cur.t > 0 ? .15 : 1; }
+// 正在等玩家決定的時候不出新的怪
+const paused = (c) => !!c.ev.ask || (c.ev.cur && c.ev.cur.k === 'mino');
+
+// ---------------- 回到地面：答謝 ----------------
+function onTown(c) {
+  for (const x of c.favor) { c.money += x.v; X.log(c, 'loot', `${x.fam}的人在公會等你：「謝謝你救了我們的人。」收下了謝禮 ₣${fmt(x.v)}。`); }
+  c.favor = [];
+}
+
+// ---------------- 更新恩惠時：覺醒技能、升級 ----------------
+function onUpdate(c) {
+  const out = [];
+  for (const [k, s] of Object.entries(SKILLS)) {
+    if (c.skills.includes(k) || (c.cnt[s.c] || 0) < s.need) continue;
+    c.skills.push(k);
+    X.log(c, 'feat', `✦ 主神盯著你的背看了很久：「……出現了新的技能。」【${s.n}】${s.d}`);
+    X.emit(`${c.name} 覺醒了技能「${s.n}」。`);
+    out.push(k);
+  }
+  if (canLevel(c)) levelUp(c);
+  return out;
+}
+function levelUp(c) {
+  for (const k of Object.keys(c.base)) { c.base[k] += c.st[k]; c.st[k] = 0; c.pend[k] = 0; }
+  c.exc = 0; c.lv++; c.lvHinted = false;
+  c.devPick = true;
+  X.log(c, 'feat lvup', `✦✦ 主神的手停了下來。「……恭喜你。升級了——Lv.${c.lv}。」`);
+  X.log(c, 'feat', '能力值歸零重新累積，但之前的努力全部都還在身體裡（攻擊、防禦、HP 再 ×1.2）。選一個發展能力吧。');
+  X.emit(`${c.name} 升到了 Lv.${c.lv}！`);
+  if (X.onAct) X.onAct(c, 'levelup');
+}
+function pickDev(c, k) {
+  if (!c.devPick) return '現在不能選發展能力。';
+  if (!DEV[k] || c.dev.includes(k)) return '不能選這個。';
+  c.dev.push(k); c.devPick = false;
+  X.log(c, 'feat', `發展能力「${DEV[k].n}」出現在你的恩惠上。（${DEV[k].d}）`);
+  return null;
+}
+
+// 中層的關口：Lv 不夠找不到往 B13 的樓梯
+const stairLocked = (c, f) => f >= 12 && c.lv < MID_LV;
+
+function view(c) {
+  const e = c.ev;
+  return {
+    lv: c.lv, exc: c.exc, excNeed: need(c) === Infinity ? null : need(c), lvStat: LV_STAT, best: Math.floor(bestStat(c)), canLv: canLevel(c), maxLv: MAX_LV,
+    base: Object.fromEntries(Object.entries(c.base).map(([k, v]) => [k, Math.floor(v)])),
+    skills: Object.entries(SKILLS).map(([k, s]) => c.skills.includes(k)
+      ? { n: s.n, d: s.d, on: true }
+      : { hint: s.hint, pct: Math.min(99, Math.floor((c.cnt[s.c] || 0) / s.need * 100)), ready: (c.cnt[s.c] || 0) >= s.need }),
+    dev: c.dev.map((k) => ({ n: DEV[k].n, d: DEV[k].d })),
+    devPick: c.devPick ? Object.entries(DEV).filter(([k]) => !c.dev.includes(k)).map(([k, d]) => ({ k, n: d.n, d: d.d })) : null,
+    ev: e.ask ? { ask: true, n: EV[e.ask.k].n, d: EV[e.ask.k].d, t: Math.ceil(e.ask.t), def: c.tactic.mino }
+      : e.cur ? { n: EV[e.cur.k].n, d: EV[e.cur.k].d, t: e.cur.k === 'party' ? Math.max(0, Math.ceil(e.cur.t)) : null, kills: e.cur.kills } : null,
+    favor: c.favor.length,
+  };
+}
+
+module.exports = { bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
+  onTown, onUpdate, pickDev, answer, view, stairLocked, canLevel, addExc, SKILLS, DEV, EV, LV_NEED, MID_LV };

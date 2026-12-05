@@ -21,6 +21,13 @@ const MON = {
   silver:  { n: '銀背猩猩',   lv: 6, hp: 120, atk: 22, def: 6,  spd: 45, dex: 80,  val: 90 },
   papilio: { n: '藍蝶',       lv: 3, hp: 30,  atk: 2,  def: 0,  spd: 100, dex: 150, val: 60, rare: 1, flee: 12 },
   dragon:  { n: '幼龍',       lv: 8, hp: 320, atk: 30, def: 10, spd: 40, dex: 90,  val: 400, rare: 1 },
+  // 異常事態：跑到上層的牛頭人（fixed：不吃樓層倍率；sp：每幾下來一次重的）
+  mino:    { n: '牛頭人',     lv: 10, hp: 700, atk: 50, def: 12, spd: 50, dex: 110, val: 600, rare: 1, fixed: 1, sp: { every: 3, k: 1.6, verb: '掄起拳頭狠狠砸下' } },
+  // 中層（B13 起，Lv.2 才能進）
+  almiraj: { n: '一角兔',     lv: 9,  hp: 70,  atk: 20, def: 3,  spd: 95, dex: 150, val: 70 },
+  hound:   { n: '地獄犬',     lv: 10, hp: 100, atk: 22, def: 6,  spd: 60, dex: 110, val: 100, sp: { every: 4, k: 2, verb: '張開嘴噴出火焰' } },
+  lizman:  { n: '蜥蜴人',     lv: 11, hp: 140, atk: 26, def: 12, spd: 45, dex: 110, val: 120 },
+  minotaur:{ n: '牛頭人',     lv: 12, hp: 260, atk: 34, def: 14, spd: 45, dex: 110, val: 200, sp: { every: 3, k: 1.6, verb: '掄起拳頭狠狠砸下' } },
 };
 
 // [名稱, 售價, 掉落率]（B1–4 是動作版的 DROPS，去掉重量）
@@ -41,6 +48,11 @@ const DROPS = {
   silver:  [['銀背猩猩的毛', 110, .25]],
   papilio: [['藍蝶的翅膀', 600, .9]],
   dragon:  [['幼龍的鱗片', 900, .8], ['幼龍的角', 2400, .25]],
+  mino:    [['牛頭人的角', 600, 1], ['牛頭人的皮', 400, .6]],
+  almiraj: [['一角兔的角', 120, .3]],
+  hound:   [['地獄犬的爪', 160, .3], ['地獄犬的火焰袋', 260, .08]],
+  lizman:  [['蜥蜴人的鱗皮', 180, .3]],
+  minotaur:[['牛頭人的角', 600, .15], ['牛頭人的皮', 400, .25]],
 };
 
 // 區域特性
@@ -94,8 +106,18 @@ const FLOORS = {
     { k: 'mist', n: '霧原', t: 'mist', mons: ['orc', 'silver', 'imp', 'bat'], rare: ['dragon', .012] },
     { k: 'wood', n: '樹林', t: 'wood', mons: ['orc', 'silver', 'orc'], rare: ['dragon', .008] },
     { k: 'hall', n: '大廳', t: 'hall', mons: ['orc', 'imp', 'bat', 'bat'] }] },
+  // 中層：公會規定 Lv.2 以上
+  13: { n: '中層・岩窟', areas: [
+    { k: 'main', n: '岩窟', mons: ['almiraj', 'almiraj', 'hound'] },
+    { k: 'dark', n: '暗窟', t: 'dark', mons: ['hound', 'almiraj'] }] },
+  14: { n: '中層・岩窟', areas: [
+    { k: 'main', n: '岩窟', mons: ['almiraj', 'hound', 'lizman'] },
+    { k: 'hall', n: '大空洞', t: 'hall', mons: ['almiraj', 'almiraj', 'hound', 'lizman'] }] },
+  15: { n: '中層・牛頭人的巢', areas: [
+    { k: 'main', n: '岩窟', mons: ['hound', 'lizman', 'minotaur'] },
+    { k: 'narrow', n: '窄道', t: 'narrow', mons: ['minotaur', 'lizman'] }] },
 };
-const MAX_FLOOR = 12;
+const MAX_FLOOR = 15;
 const BASE_AREA = { cap: 3, every: 4.5, hpK: 1, atkK: 1, valK: 1, lv: 0, regen: 1, mist: 0 };
 // 區域的實際數值：一般值蓋上特性
 function areaOf(f, k) {

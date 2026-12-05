@@ -15,6 +15,8 @@ function run(weapon, seed) {
   let s = seed;
   E.setRandom(() => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648));
   const c = E.newChar('bot', 'bot', weapon);
+  if (arg('mino', 'flee') === 'fight') c.tactic.mino = 'fight';
+  const lvAt = {};
   c.log = []; c.online = true;
   const world = { chars: { bot: c } };
   let t = 0, trips = 0, hourMark = 3600, earned = 0, lastEarned = 0, lastKills = 0;
@@ -33,6 +35,8 @@ function run(weapon, seed) {
   const restock = () => {
     while (!E.claimQuest(c));
     const m0 = c.money; E.sellAll(c, 'all'); earned += c.money - m0; E.updateFalna(c);
+    if (c.devPick) E.pickDev(c, ['hunter', 'abnorm', 'swift', 'heal', 'luck'].find((k) => !c.dev.includes(k)));
+    if (!lvAt[c.lv]) lvAt[c.lv] = (t / 3600).toFixed(1);
     while (!E.claimQuest(c));
     for (const k of ['might', 'tough', 'herb', 'guard', 'eye', 'nimble', 'luck', 'trade', 'walk']) while (!E.learnTalent(c, k));
     // 像玩家一樣換裝：撿到的裝備比身上好就換，剩下的賣掉；錢夠（留 1000 買藥）就買商店的同類型武器和基本防具
@@ -64,21 +68,21 @@ function run(weapon, seed) {
     if (c.loc.town) restock();
     else if (!c.trip && ((c.state === 'rest' && c.potions === 0) || (c.sess && c.sess.secs > 2400))) E.toTown(c);
     if (t >= hourMark) {
-      const tot = E.STAT_KEYS.reduce((a, k) => a + c.st[k], 0);
+      const tot = E.STAT_KEYS.reduce((a, k) => a + c.st[k] + (c.base ? c.base[k] : 0), 0);
       const k = Object.values(c.floorKills).reduce((a, b) => a + b, 0);
-      rows.push({ g: Object.values(c.eq).filter(Boolean).map((it) => it.n + (it.q !== 'plain' ? '(' + it.q[0] + ')' : '')).join('/') + ' 殺' + Math.round(score(E.stats(c))), h: hourMark / 3600, floor: `B${c.loc.f || 0}${c.loc.zone || ''}/${c.maxFloor}`, fN: c.faintN || 0, inc: earned - lastEarned, kph: k - lastKills, total: Math.round(tot), q: c.q.i, st: E.STAT_KEYS.map((k) => Math.floor(c.st[k])).join('/') });
+      rows.push({ g: Object.values(c.eq).filter(Boolean).map((it) => it.n + (it.q !== 'plain' ? '(' + it.q[0] + ')' : '')).join('/') + ' 殺' + Math.round(score(E.stats(c))), h: hourMark / 3600, floor: `B${c.loc.f || 0}${c.loc.zone || ''}/${c.maxFloor}`, fN: c.faintN || 0, inc: earned - lastEarned, kph: k - lastKills, total: Math.round(tot), q: c.q.i, lv: c.lv, exc: c.exc, sk: c.skills.length, st: E.STAT_KEYS.map((k) => Math.floor(c.st[k])).join('/') });
       lastEarned = earned; lastKills = k;
       hourMark += 3600;
     }
   }
-  return { rows, trips, c };
+  return { rows, trips, c, lvAt };
 }
 
 for (const w of WEAPONS) {
   console.log(`\n=== ${D.WEAP[w].n} ===  （每小時：最深層、這小時賣得的法利、這小時擊殺、能力總和；最後的力/耐/靈/敏/魔）`);
   for (let r = 0; r < RUNS; r++) {
-    const { rows, c } = run(w, 1000 + r * 7919);
+    const { rows, c, lvAt } = run(w, 1000 + r * 7919);
     const faints = c.faintN || 0;
-    console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）`);
+    console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q} L${x.lv}偉${x.exc}技${x.sk}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）升級時間 ${JSON.stringify(lvAt)} 技能 ${c.skills.join(',')} 計數 ${JSON.stringify(c.cnt)}`);
   }
 }

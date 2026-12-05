@@ -11,6 +11,8 @@ let CAT = null; // 裝備目錄、素材價格
 
 const store = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (_) { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+// 網址帶 ?token=… 可以沿用原本的角色（換了連接埠，瀏覽器的 localStorage 是分開的）
+{ const u = new URLSearchParams(location.search).get('token'); if (u) { keep('oi_token', u.replace(/[^a-zA-Z0-9]/g, '')); history.replaceState(null, '', location.pathname); } }
 let token = store('oi_token', '');
 if (!token) { token = Math.random().toString(36).slice(2) + Date.now().toString(36); keep('oi_token', token); }
 
@@ -115,7 +117,7 @@ function renderMons(v) {
     let e = monEls.get(m.id);
     if (!e) {
       e = { el: document.createElement('div'), hp: m.hp };
-      e.el.className = 'mon' + (m.rare ? ' rare' : '');
+      e.el.className = 'mon' + (m.boss ? ' boss' : m.elite ? ' elite' : m.rare ? ' rare' : '');
       e.el.innerHTML = `<div class="top"><b>${esc(m.n)}</b><span class="lv">Lv${m.lv}</span><span class="hpn"></span></div><div class="hpbar"><i></i></div><div class="tb"><i></i></div>`;
       monEls.set(m.id, e); box.appendChild(e.el);
     }
@@ -154,8 +156,16 @@ function render(m) {
   prevHp = v.hp;
   const st = v.stair;
   $('expBar').style.width = (st ? st.pct : 100) + '%';
-  $('expTxt').textContent = st ? `B${st.f} 探索 ${st.pct}%` : '上層全部探索完畢';
+  $('expTxt').textContent = st ? (st.lock && st.pct >= 99 ? `B${st.f} 的樓梯找到了（中層要 Lv.2）` : `B${st.f} 探索 ${st.pct}%`) : '全部探索完畢';
   $('incH').textContent = v.incH ? `+₣${fmt(v.incH)}/h` : '';
+  // 偉業：兩個條件都要（偉業夠、至少一項能力到 D）
+  if (v.excNeed) {
+    const a = Math.min(1, v.exc / v.excNeed), b = Math.min(1, v.best / v.lvStat);
+    $('excBar').style.width = (Math.min(a, b) * 100) + '%';
+    $('excBar').parentNode.classList.toggle('ready', v.canLv);
+    $('excTxt').innerHTML = v.canLv ? '<span class="gold">★ 可以升級了！回地面找主神更新恩惠</span>'
+      : `<span class="${a >= 1 ? 'gold' : 'dim'}">偉業 ${v.exc}/${v.excNeed}</span> ・ <span class="${b >= 1 ? 'gold' : 'dim'}">最高能力 ${v.best}/${v.lvStat}（D）</span> <span class="dim">→ Lv.${v.lv + 1}</span>`;
+  } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
   $('money').textContent = fmt(v.money); $('potions').textContent = v.potions;
   $('bag').textContent = v.bagN ? `背包 ${v.bagN} 件 ≈ ₣${fmt(v.bagV)}` : '背包是空的';
   // 隊伍（現在只有自己）
@@ -174,6 +184,18 @@ function render(m) {
     $('pendSum').textContent = sum ? `待更新 +${sum}` : '';
     $('combat').innerHTML = `<span>攻擊<b>${Math.round(v.atk)}</b></span><span>防禦<b>${Math.round(v.def)}</b></span><span>速度<b>${v.spd}</b></span>`;
   });
+  once('skills', [v.skills, v.dev, v.lv, v.base], () => {
+    let h = '';
+    if (v.lv > 1) h += `<div class="dim small carry">升級前累積：${Object.keys(STATN).map((k) => STATN[k][0] + v.base[k]).join(' ')}</div>`;
+    if (v.dev.length) h += `<div class="cardh small">發展能力</div>` + v.dev.map((d) => `<div class="skill on"><b>${esc(d.n)}</b> <span class="dim small">${esc(d.d)}</span></div>`).join('');
+    const on = v.skills.filter((s) => s.on), off = v.skills.filter((s) => !s.on);
+    h += `<div class="cardh small">技能 <span class="dim">${on.length}/${v.skills.length}</span></div>`;
+    h += on.map((s) => `<div class="skill on"><b>【${esc(s.n)}】</b> <span class="dim small">${esc(s.d)}</span></div>`).join('');
+    h += off.map((s) => `<div class="skill off" title="條件達成後，下次更新恩惠時覺醒"><span>？？？</span> <span class="dim small">${esc(s.hint)}</span>${s.ready ? '<span class="gold small"> 更新恩惠看看</span>' : s.pct >= 50 ? `<span class="dim small"> ${s.pct}%</span>` : ''}</div>`).join('');
+    $('skills').innerHTML = h;
+  });
+  renderEv(v);
+  renderDev(v);
 
   // 中：行動頁
   const fn = (f) => f ? `B${f}` : '地面';
@@ -199,6 +221,31 @@ function render(m) {
     $('here').innerHTML = m.here.length ? m.here.map((p) => `<div class="person"><span>${esc(p.n)}</span><span class="sp"></span><span class="dim">${STATE[p.st] || ''}</span></div>`).join('') : '<div class="dim small">沒有其他人。</div>';
   });
   renderTab(v);
+}
+
+// 異常事態的橫幅：牛頭人要選迎戰／逃跑
+function renderEv(v) {
+  const e = v.ev, box = $('evBox');
+  box.hidden = !e || !!v.loc.town || !!v.trip;
+  if (box.hidden) { keys.ev = ''; return; }
+  // 倒數另外更新，按鈕才不會每秒被換掉（點不到）
+  once('ev', { ...e, t: e.t != null, kills: null }, () => {
+    box.className = 'evbox' + (e.ask ? ' ask' : '');
+    box.innerHTML = `<div class="evh"><b>【異常事態】${esc(e.n)}</b><span class="sp"></span>${e.t != null ? '<span class="evt"></span>' : ''}</div>
+      <div class="small">${esc(e.d)}<span class="evk"></span></div>
+      ${e.ask ? `<div class="row"><button class="btn danger-b" data-act="evans" data-ans="fight">迎戰</button><button class="btn" data-act="evans" data-ans="flee">逃跑</button><span class="dim small">沒選的話自動：${e.def === 'fight' ? '迎戰' : '逃跑'}</span></div>` : ''}`;
+  });
+  const t = box.querySelector('.evt'); if (t) t.textContent = e.t + ' 秒';
+  const k = box.querySelector('.evk'); if (k) k.textContent = e.kills != null ? ` ・ 已打倒 ${e.kills} 隻` : '';
+}
+// 升級：選一個發展能力
+function renderDev(v) {
+  $('devModal').hidden = !v.devPick;
+  if (!v.devPick) { keys.dev = ''; return; }
+  once('dev', v.devPick, () => {
+    $('devModal').innerHTML = `<div class="mbox"><div class="lvbig">Lv.${v.lv}</div><div>主神：「恭喜你，升級了。新的發展能力可以選一個。」</div>
+      <div class="devs">${v.devPick.map((d) => `<button class="btn" data-act="dev" data-k="${d.k}"><b>${esc(d.n)}</b><small>${esc(d.d)}</small></button>`).join('')}</div></div>`;
+  });
 }
 
 let potQty = 10;
@@ -378,11 +425,13 @@ function renderTab(v) {
       <div class="slider"><span>自動喝藥：HP <b id="tPotV">${t.potAt}%</b> 以下</span><input type="range" min="0" max="90" step="5" id="tPot" value="${t.potAt}"></div>
       <div class="slider"><span>自動挑戰：HP <b id="tEngV">${t.engageAt || 0}%</b> 以上才進攻</span><input type="range" min="0" max="100" step="5" id="tEng" value="${t.engageAt || 0}"></div>
       <div class="slider"><span>撤退：沒藥且 HP <b id="tFleeV">${t.fleeAt}%</b> 以下</span><input type="range" min="0" max="90" step="5" id="tFlee" value="${t.fleeAt}"></div>
+      <div class="slider"><span>遇到牛頭人（異常事態）來不及決定時</span><select id="tMino"><option value="flee" ${t.mino !== 'fight' ? 'selected' : ''}>逃跑</option><option value="fight" ${t.mino === 'fight' ? 'selected' : ''}>迎戰</option></select></div>
       <div class="dim small">每次輪到你出手，照順序檢查：喝藥 → 撤退 → 攻擊最早出現的怪。「自動挑戰」是 HP 不夠時先不引新的怪，等兩波之間自然回血。</div>` + filterHtml();
     for (const x of document.querySelectorAll('[data-fs]')) x.onchange = () => cmd('filter', { grid: { [x.dataset.fs]: { [x.dataset.fq]: x.checked } } });
     if ($('fMin')) $('fMin').onchange = () => cmd('filter', { minF: +$('fMin').value });
     const upd = () => { $('tPotV').textContent = $('tPot').value + '%'; $('tEngV').textContent = $('tEng').value + '%'; $('tFleeV').textContent = $('tFlee').value + '%'; };
-    const commit = () => cmd('tactic', { potAt: +$('tPot').value, fleeAt: +$('tFlee').value, engageAt: +$('tEng').value, stopNoPot: $('tStop').checked });
+    const commit = () => cmd('tactic', { potAt: +$('tPot').value, fleeAt: +$('tFlee').value, engageAt: +$('tEng').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
+    $('tMino').onchange = commit;
     for (const id of ['tPot', 'tEng', 'tFlee']) { $(id).oninput = upd; $(id).onchange = commit; }
     $('tStop').onchange = commit;
   });
@@ -452,6 +501,8 @@ document.body.addEventListener('click', (e) => {
       case 'quest': return cmd('quest');
       case 'talent': return cmd('talent', { k: d.k });
       case 'talreset': if (confirm('重置天賦？')) cmd('talreset'); return;
+      case 'evans': return cmd('evans', { ans: d.ans });
+      case 'dev': return cmd('dev', { k: d.k });
     }
   }
   const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat]'); if (!b || b.disabled || !V) return;

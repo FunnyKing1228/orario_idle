@@ -39,6 +39,11 @@ const QUESTS = [
   { n: '銀背猩猩', d: '打倒 20 隻銀背猩猩。', g: { t: 'kill', k: 'silver', n: 20 }, r: { money: 20000, tp: 1 } },
   { n: '上層的盡頭', d: '找到往 B12 的樓梯。', g: { t: 'reach', f: 12 }, r: { money: 30000, tp: 2 } },
   { n: '幼龍', d: '傳說 B12 偶爾會出現幼龍。', g: { t: 'kill', k: 'dragon', n: 1 }, r: { money: 50000, ws: { add: 2 }, tp: 2 } },
+  { n: '升級', d: '累積偉業，讓主神替你升到 Lv.2。', g: { t: 'act', a: 'levelup', n: 1 }, r: { money: 30000, tp: 2 } },
+  { n: '中層', d: '找到往 B14 的樓梯。', g: { t: 'reach', f: 14 }, r: { money: 40000, ws: { tier: 1 }, tp: 1 } },
+  { n: '地獄犬的火焰', d: '小心牠每隔幾下就噴一次火。', g: { t: 'kill', k: 'hound', n: 60 }, r: { money: 50000, tp: 1 } },
+  { n: '牛頭人的巢', d: '找到往 B15 的樓梯。', g: { t: 'reach', f: 15 }, r: { money: 60000, ws: { add: 1 }, tp: 2 } },
+  { n: '牛頭人討伐', d: '在 B15 打倒 30 隻牛頭人。', g: { t: 'kill', k: 'minotaur', n: 30 }, r: { money: 80000, ws: { tier: 2 }, tp: 2 } },
 ];
 
 function cur(c) { c.q = c.q || { i: 0, p: 0 }; return QUESTS[c.q.i] || null; }
@@ -74,7 +79,7 @@ function goalText(g, MON) {
     case 'killF': return `在 B${g.f} 以下打倒 ${g.n} 隻怪物`;
     case 'reach': return `找到往 B${g.f} 的樓梯`;
     case 'collect': return `交出 ${g.item} ${g.n} 個`;
-    case 'act': return { update: '更新恩惠', equip: '換一件裝備', enhance: '強化一次裝備' }[g.a] + (g.n > 1 ? ` ${g.n} 次` : '');
+    case 'act': return { update: '更新恩惠', equip: '換一件裝備', enhance: '強化一次裝備', levelup: '升到下一級' }[g.a] + (g.n > 1 ? ` ${g.n} 次` : '');
   }
   return '';
 }

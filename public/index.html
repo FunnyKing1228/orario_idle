@@ -35,6 +35,8 @@
         <div class="line small"><span class="sp"></span><span id="hpTxt"></span></div>
         <div class="expbar"><i id="expBar"></i></div>
         <div class="line small dim"><span id="expTxt"></span></div>
+        <div class="excbar"><i id="excBar"></i></div>
+        <div class="line small" id="excTxt"></div>
         <div class="line small green" id="incH"></div>
         <div class="line big"><span>₣ <b id="money"></b></span><span class="sp"></span><span>藥 <b id="potions"></b></span></div>
         <div class="line small dim"><span id="bag"></span></div>
@@ -54,6 +56,7 @@
         <div class="cardh">恩惠 <span class="dim small" id="pendSum"></span></div>
         <div class="stats" id="stats"></div>
         <div class="combat" id="combat"></div>
+        <div id="skills"></div>
       </section>
     </aside>
 
@@ -74,6 +77,7 @@
         <div class="lochead"><span class="loc" id="where"></span><span class="sp"></span><span class="dim small" id="danger"></span></div>
         <div class="dim" id="trait"></div>
         <div>狀態：<b id="state"></b></div>
+        <section id="evBox" class="evbox" hidden></section>
 
         <section id="town" class="tiles" hidden></section>
         <section id="trip" class="trip" hidden><div id="tripTxt"></div><div class="tripbar"><i id="tripBar"></i></div></section>
@@ -128,6 +132,7 @@
     </aside>
   </div>
   <div id="toast" class="toast" hidden></div>
+  <div id="devModal" class="modal" hidden></div>
 </div>
 <script src="app.js"></script>
 </body>
