@@ -102,6 +102,16 @@
 .cb-list .sn-det { grid-column: 1 / -1; margin: 0; }
 .cbn .sn-h small { white-space: nowrap; }
 
+/* 熟練度、等級門檻、組合技 */
+.sn-rk { font-size: 10px; line-height: 13px; padding: 0 3px; border: 1px solid var(--line); color: var(--dim); font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; flex: none; }
+.sn-rk.r1 { color: var(--text); } .sn-rk.r2 { color: var(--cyan); border-color: #2b5555; } .sn-rk.r3 { color: var(--orange); border-color: #6a4a20; } .sn-rk.r4 { color: var(--gold); border-color: var(--gold); }
+.sn-lv { color: var(--orange); }
+.rk { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; }
+.rk-bar { display: inline-block; width: 120px; height: 6px; background: var(--line2); position: relative; }
+.rk-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--cyan); width: 0; }
+.rk-next { color: var(--text); }
+.cb-n { color: var(--cyan); white-space: nowrap; }
+#log .combo { color: var(--cyan); border-left: 2px solid var(--cyan); padding-left: 6px; font-weight: 600; }
 @media (max-width: 700px) {
   .gam-row { grid-template-columns: 1.4em minmax(0, 1fr); }
   .gam-row .gc, .gam-row .ga, .gam-row .gb, .gam-row .gover { grid-column: 2; }

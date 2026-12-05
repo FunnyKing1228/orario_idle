@@ -13,6 +13,8 @@ const GEAR = arg('gear', '1') === '1';
 const MAGIC = arg('magic', '1') === '1';
 const DBG = Number(arg('dbg', 0));
 const CASTER = arg('caster', '0') === '1';
+// --nolv 1：拿掉流派節點的等級門檻（只用來量熟練度的累積速度）
+if (arg('nolv', '0') === '1') for (const N of Object.values(AD.NODE)) N.lv = 1;
 const PARTY = Math.max(0, Math.min(3, Number(arg('party', 0)))); // 組隊：給機器人 N 位假隊友（sim 沒有 W 的名單）
 const PY = require('./party'), PD = require('./partydata'), FN = require('./fun');
 // 假隊友：等級跟機器人一樣，能力值總和是機器人的 85%，照 W 的比例分配（前衛劍、後衛槍、治療杖）
@@ -160,6 +162,6 @@ for (const w of WEAPONS) {
     const { rows, c, lvAt, downs } = run(w, 1000 + r * 7919);
     const faints = c.faintN || 0;
     if (arg('dump', '0') === '1') { const p = E.stats(c); console.log('DUMP', JSON.stringify({ lv: c.lv, maxF: c.maxFloor, hp: p.maxhp, atk: +p.atk.toFixed(1), def: +p.def.toFixed(1), spd: Math.round(p.spd), dex: Math.round(p.dex), crit: +p.crit.toFixed(2), matk: +p.matk.toFixed(1), pot: c.potions, money: c.money, gear: Object.values(c.eq).filter(Boolean).map((x) => x.n).join('/') })); }
-    console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q} L${x.lv}偉${x.exc}技${x.sk}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）升級時間 ${JSON.stringify(lvAt)} 技能 ${c.skills.join(',')} 計數 ${JSON.stringify(c.cnt)} 流派 ${Object.keys(c.arts.sn).join(',')} 魔法 ${c.arts.spells.join(',')} 熟練 ${Math.floor(c.arts.mastery[c.wt])}${PARTY ? ` 隊友倒下 ${downs}` : ''}`);
+    console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q} L${x.lv}偉${x.exc}技${x.sk}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）升級時間 ${JSON.stringify(lvAt)} 技能 ${c.skills.join(',')} 計數 ${JSON.stringify(c.cnt)} 流派 ${Object.keys(c.arts.sn).join(',')} 魔法 ${c.arts.spells.join(',')} 熟練 ${Math.floor(c.arts.mastery[c.wt])}${PARTY ? ` 隊友倒下 ${downs}` : ''} 節點熟練 ${JSON.stringify(Object.fromEntries(Object.keys(c.arts.sn).map((k) => [k, Math.floor((c.arts.nm || {})[k] || 0)])))} 組合 ${JSON.stringify(c.arts.cc || {})}`);
   }
 }

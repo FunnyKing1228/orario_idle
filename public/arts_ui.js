@@ -156,18 +156,26 @@
   // 每個流派 5 層 × 3 欄（左 a、中 c、右 b）；組合節點另外一頁。規則跟伺服器的 nodeWhy 一樣（只是拿來顯示）
   const COLS = ['a', 'c', 'b'];
   const NODE = () => { if (CAT._node) return CAT._node; const o = {};
-    for (const [s, S] of Object.entries(CAT.styles)) for (const [k, n] of Object.entries(S.nodes)) o[k] = { ...n, s };
-    for (const [k, n] of Object.entries(CAT.combos || {})) o[k] = { ...n, s: 'combo', t: 0 };
+    for (const [s, S] of Object.entries(CAT.styles)) for (const [k, n] of Object.entries(S.nodes)) o[k] = { ...n, s, lv: CAT.lv[k] || 1, mx: CAT.mx[k] };
+    for (const [k, n] of Object.entries(CAT.combos || {})) o[k] = { ...n, s: 'combo', t: 0, lv: CAT.lv[k] || 2, mx: CAT.mx[k] };
     return (CAT._node = o); };
+  // 說明文字的數字跟著熟練度（跟伺服器 artsdata.fmtD 一樣）：{v} ×倍率、{/v} ÷倍率、{#v} 取整數
+  const fnum = (x) => (Math.abs(x) >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10));
+  const fmtD = (d, m) => String(d).replace(/\{([\/#]?)([\d.]+)\}/g, (_, t, v) => (t === '/' ? fnum(+v / m) : t === '#' ? String(Math.max(1, Math.round(+v * m))) : fnum(+v * m)));
+  const rkOf = (ax, k) => (ax.nr && ax.nr[k]) || 0;
+  const dOf = (ax, k) => fmtD(NODE()[k].d, CAT.rankK[ax.sn.includes(k) ? rkOf(ax, k) : 0]);
+  // 熟練度進度：[這一階的起點, 下一階的門檻]（滿了回 null）
+  const rkSpan = (k, r) => { const mx = NODE()[k].mx; return r >= 4 ? null : [CAT.rankAt[r] * mx, CAT.rankAt[r + 1] * mx]; };
+  const ssOf = (x) => x.ss || [];
   const inSty = (sn, s) => sn.filter((k) => (NODE()[k] || {}).s === s).length;
   // 學 k 的條件：[{ ok, s 文字 }]
   function reqs(k, ax, lv) {
     const N = NODE()[k], sn = ax.sn, L = [];
-    if (N.s === 'combo') { for (const s of [N.a, N.b]) { const n = inSty(sn, s); L.push({ ok: n >= CAT.comboNeed, s: `${CAT.styles[s].n} ${Math.min(n, CAT.comboNeed)}/${CAT.comboNeed} 點` }); } return L; }
+    if (N.lv > 1) L.push({ ok: lv >= N.lv, s: `Lv.${N.lv} 解鎖${lv >= N.lv ? '' : `（現在 Lv.${lv}）`}` });
+    if (N.s === 'combo') { for (const s of ssOf(N)) { const n = inSty(sn, s); L.push({ ok: n >= CAT.comboNeed, s: `${CAT.styles[s].n} ${Math.min(n, CAT.comboNeed)}/${CAT.comboNeed} 點` }); } return L; }
     const need = CAT.tier[N.t] || 0, got = inSty(sn.filter((x) => x !== k), N.s);
     if (need) L.push({ ok: got >= need, s: `${CAT.styles[N.s].n}投入 ${Math.min(got, need)}/${need} 點` });
     if (N.req) L.push({ ok: N.req.some((r) => sn.includes(r)), s: `先學會${N.req.map((r) => `「${NODE()[r].n}」`).join('或')}` });
-    if (N.cap) L.push({ ok: lv >= CAT.capLv, s: `Lv.${CAT.capLv} 以上（現在 Lv.${lv}）` });
     if (N.x) { const o = sn.find((x) => x !== k && NODE()[x] && NODE()[x].x === N.x); const mates = Object.entries(NODE()).filter(([x, n]) => x !== k && n.x === N.x).map(([, n]) => `「${n.n}」`).join('、');
       L.push({ ok: !o, x: !o, s: o ? `已經選了「${NODE()[o].n}」（二選一）` : `跟${mates}二選一，選了就不能學另一個` }); }
     return L;
@@ -202,26 +210,34 @@
     return `<div class="sy-line"><b>${esc(main)}</b><span class="dim">　${esc(flavor)}</span></div>
       <div class="sy-bars">${by.map(([s, n]) => `<span class="sy-bar" title="${esc(CAT.styles[s].n)} ${n} 點"><i>${esc(CAT.styles[s].n)}</i>${'<u></u>'.repeat(Math.min(n, 13))}<b>${n}</b></span>`).join('')}</div>
       ${kw.length ? `<div class="small"><span class="dim">會做的事：</span>${esc(kw.join('、'))}。</div>` : ''}
-      ${big.map((k) => `<div class="small sy-big">${tagOf(N[k]) || '<span class="sn-tag cb">組合</span>'}<b>${esc(N[k].n)}</b>　${esc(N[k].d)}</div>`).join('')}
+      ${big.map((k) => `<div class="small sy-big">${tagOf(N[k]) || '<span class="sn-tag cb">組合</span>'}<b>${esc(N[k].n)}</b><span class="sn-rk r${rkOf(ax, k)}">${CAT.rankN[rkOf(ax, k)]}</span>　${esc(dOf(ax, k))}</div>`).join('')}
       ${warn.map((w) => `<div class="note warn">${esc(w)}</div>`).join('')}`;
   }
   let nodeSel = null;
   function nodeBtn(k, ax, lv) {
     const N = NODE()[k], st = stateOf(k, ax, lv);
     return `<button class="snode ${st}${N.x && !N.ks ? ' x' : ''}${N.ks ? ' ks' : ''}${N.cap ? ' cap' : ''}${k === nodeSel ? ' sel' : ''}" data-axnode="${k}" aria-pressed="${k === nodeSel}" title="${esc(N.n)}：${ST_T[st]}">
-      <span class="sn-h"><span class="sn-i">${st === 'got' ? '◆' : st === 'lock' ? '·' : st === 'ex' ? '×' : '◇'}</span><b>${esc(N.n)}</b></span><small>${esc(N.k)}</small>${tagOf(N)}</button>`;
+      <span class="sn-h"><span class="sn-i">${st === 'got' ? '◆' : st === 'lock' ? '·' : st === 'ex' ? '×' : '◇'}</span><b>${esc(N.n)}</b>${st === 'got' ? `<span class="sn-rk r${rkOf(ax, k)}" title="熟練度">${CAT.rankN[rkOf(ax, k)]}</span>` : ''}</span><small>${lv < N.lv ? `<span class="sn-lv">Lv${N.lv} 解鎖</span>` : esc(N.k)}</small>${tagOf(N)}</button>`;
   }
   function detail(k, ax, lv, town) {
     const N = NODE()[k]; if (!N) return '';
     const st = stateOf(k, ax, lv), R = reqs(k, ax, lv);
-    const where = N.s === 'combo' ? `組合・${CAT.styles[N.a].n}＋${CAT.styles[N.b].n}` : `${CAT.styles[N.s].n}・第 ${N.t} 層`;
+    const where = N.s === 'combo' ? `${ssOf(N).length > 2 ? '三流派' : ''}組合・${ssOf(N).map((s) => CAT.styles[s].n).join('＋')}` : `${CAT.styles[N.s].n}・第 ${N.t} 層`;
+    const got = st === 'got', r = got ? rkOf(ax, k) : 0, sp = rkSpan(k, r);
+    const rk = got
+      ? `<div class="rk"><span class="sn-rk r${r}">${CAT.rankN[r]}</span><span class="small">熟練度 ${CAT.rankN[r]}（效果 ${Math.round(CAT.rankK[r] * 100)}%）</span>
+          ${sp ? `<span class="rk-bar" title="${esc(CAT.u[k] || '使用')}累積"><i data-rkbar="${k}"></i></span><span class="dim small" data-rktxt="${k}"></span>` : '<span class="gold small">完全掌握</span>'}
+          ${N.s === 'combo' ? `<span class="small cb-n">觸發 <b data-cck="${k}">${(ax.cc || {})[k] || 0}</b> 次</span>` : ''}</div>
+        ${sp ? `<div class="small rk-next"><span class="dim">下一階（${CAT.rankN[r + 1]}）：</span>${esc(fmtD(N.d, CAT.rankK[r + 1]))}</div>` : ''}`
+      : `<div class="dim small">學會時從熟練度 I 開始（效果 40%），${esc(CAT.u[k] || '使用')}越多越強，V 是 100%。</div>`;
     const kids = Object.entries(NODE()).filter(([, n]) => (n.req || []).includes(k)).map(([, n]) => n.n);
     const btn = st === 'got' ? '<span class="gold small">◆ 已學會</span>'
       : `<button class="btn primary small" data-axlearn="${k}" ${st === 'can' ? '' : 'disabled'} title="${esc(st === 'can' ? '' : ST_T[st])}">學會（花 1 點・剩 ${ax.pts}）</button>`
         + (st !== 'can' ? `<span class="dim small">${st === 'open' ? '沒有流派點數了（任務和升級會給）。' : st === 'ex' ? '同組已經選了另一個；要換得先重置。' : '條件還不夠（看上面打 ✗ 的）。'}</span>` : '');
     return `<div class="sn-det" data-sndet="${k}">
       <div class="sech"><b>${esc(N.n)}</b>${tagOf(N)}<span class="dim small">${esc(where)}</span><span class="sp"></span><button class="btn small" data-axnode="${k}" title="收起（Esc）">✕</button></div>
-      <div>${esc(N.d)}</div>
+      <div>${esc(dOf(ax, k))}</div>
+      ${rk}
       ${R.length ? `<div class="sn-req">${R.map((r) => `<span class="${r.x ? 'xo' : r.ok ? 'ok' : 'no'}">${r.x ? '⇄' : r.ok ? '✓' : '✗'} ${esc(r.s)}</span>`).join('')}</div>` : '<div class="sn-req"><span class="ok">✓ 第 1 層，不用前置</span></div>'}
       ${kids.length ? `<div class="dim small">往下接：${esc(kids.join('、'))}</div>` : ''}
       <div class="row">${btn}</div></div>`;
@@ -245,7 +261,7 @@
     const keys = [...Object.keys(CAT.styles), 'combo'], lv = v.lv || 1;
     if (!styleSel || !keys.includes(styleSel)) styleSel = keys.find((s) => ax.sn.some((n) => CAT.styles[s] && CAT.styles[s].nodes[n])) || keys[0];
     const cost = ax.used * CAT.reset, canReset = town && ax.used > 0 && v.money >= cost;
-    OI.once('x_ax_sty', [styleSel, nodeSel, ax.sn, ax.pts, lv, town, canReset, ax.shield, ax.spells, ax.res, ax.gam.map((g) => g.a + (g.off ? '0' : '1')).join()], () => {
+    OI.once('x_ax_sty', [styleSel, nodeSel, ax.sn, ax.pts, lv, town, canReset, ax.shield, ax.spells, ax.res, ax.gam.map((g) => g.a + (g.off ? '0' : '1')).join(), ax.nr], () => {
       const scroll = (body.closest('.tabpage') || {}).scrollTop;
       const N = NODE(), total = ax.pts + ax.used;
       const pick = keys.map((s) => {
@@ -255,11 +271,15 @@
       }).join('');
       let tree = '';
       if (styleSel === 'combo') {
-        tree = `<div class="dim small">兩個流派各投入 ${CAT.comboNeed} 點，就能學它們之間的組合節點（組合不算進任何流派的點數）。</div>
-          <div class="cb-list">${Object.entries(CAT.combos).map(([k, x]) => {
-            const st = stateOf(k, ax, lv), a = inSty(ax.sn, x.a), b = inSty(ax.sn, x.b);
-            return `<button class="cbn snode ${st}${k === nodeSel ? ' sel' : ''}" data-axnode="${k}"><span class="sn-h"><span class="sn-i">${st === 'got' ? '◆' : st === 'lock' ? '·' : '◇'}</span><b>${esc(x.n)}</b><span class="sp"></span><small class="${a >= CAT.comboNeed ? '' : 'dim'}">${esc(CAT.styles[x.a].n)} ${Math.min(a, CAT.comboNeed)}/${CAT.comboNeed}</small><small class="${b >= CAT.comboNeed ? '' : 'dim'}">${esc(CAT.styles[x.b].n)} ${Math.min(b, CAT.comboNeed)}/${CAT.comboNeed}</small></span><small>${esc(x.k)}</small></button>${k === nodeSel ? detail(k, ax, lv, town) : ''}`;
-          }).join('')}</div>`;
+        const cbBtn = ([k, x]) => {
+          const st = stateOf(k, ax, lv), N = NODE()[k], ss = ssOf(x);
+          const need = ss.map((s) => { const n = inSty(ax.sn, s); return `<small class="${n >= CAT.comboNeed ? '' : 'dim'}">${esc(CAT.styles[s].n)} ${Math.min(n, CAT.comboNeed)}/${CAT.comboNeed}</small>`; }).join('');
+          return `<button class="cbn snode ${st}${k === nodeSel ? ' sel' : ''}" data-axnode="${k}"><span class="sn-h"><span class="sn-i">${st === 'got' ? '◆' : st === 'lock' ? '·' : '◇'}</span><b>${esc(x.n)}</b>${st === 'got' ? `<span class="sn-rk r${rkOf(ax, k)}">${CAT.rankN[rkOf(ax, k)]}</span>` : ''}<span class="sp"></span>${need}</span><small>${lv < N.lv ? `<span class="sn-lv">Lv${N.lv} 解鎖</span>　` : ''}${esc(x.k)}${st === 'got' ? `<span class="cb-n">　觸發 <b data-cck="${k}">${(ax.cc || {})[k] || 0}</b> 次</span>` : ''}</small></button>${k === nodeSel ? detail(k, ax, lv, town) : ''}`;
+        };
+        const E2 = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).length === 2), E3 = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).length > 2);
+        tree = `<div class="dim small">Lv.2 起，兩個流派各投入 ${CAT.comboNeed} 點，就能學它們之間的組合技；Lv.3 起，三個流派各 ${CAT.comboNeed} 點可以學三流派組合技（組合不算進任何流派的點數）。觸發時紀錄會出現「◆ 組合技・…」。</div>
+          <div class="st-th"><b>雙流派</b>・Lv.2</div><div class="cb-list">${E2.map(cbBtn).join('')}</div>
+          <div class="st-th"><b>三流派</b>・Lv.3</div><div class="cb-list">${E3.map(cbBtn).join('')}</div>`;
       } else {
         const S = CAT.styles[styleSel], inS = inSty(ax.sn, styleSel);
         const rows = [];
@@ -268,7 +288,8 @@
           const xs = Object.values(S.nodes).filter((n) => n.t === t && n.x);
           const xn = xs.length ? `・${[...new Set(xs.map((n) => n.x))].map((g) => xs.filter((n) => n.x === g).map((n) => n.n).join(' ／ ')).join('；')} 二選一` : '';
           if (t > 1) rows.push(`<div class="st-links">${links(S, t, ax)}</div>`);
-          rows.push(`<div class="st-th ${open ? '' : 'dim'}"><b>第 ${t} 層</b>${CAT.tier[t] ? `・${esc(S.n)} ${CAT.tier[t]} 點` : ''}${t === 5 ? `・Lv.${CAT.capLv}` : ''}${t === 4 ? '・關鍵' : ''}${esc(xn)}${open ? '' : ` <span class="small">（還差 ${CAT.tier[t] - inS} 點）</span>`}</div>`);
+          const tl = CAT.tierLv[t] || 1, lvOk = lv >= tl;
+          rows.push(`<div class="st-th ${open && lvOk ? '' : 'dim'}"><b>第 ${t} 層</b>${tl > 1 ? `・<span class="${lvOk ? '' : 'sn-lv'}">Lv.${tl}${lvOk ? '' : ' 解鎖'}</span>` : ''}${CAT.tier[t] ? `・${esc(S.n)} ${CAT.tier[t]} 點` : ''}${t === 4 ? '・關鍵' : ''}${t === 5 ? '・頂點' : ''}${esc(xn)}${open ? '' : ` <span class="small">（還差 ${CAT.tier[t] - inS} 點）</span>`}</div>`);
           rows.push(`<div class="st-row">${COLS.map((col) => {
             const ks = Object.entries(S.nodes).filter(([, n]) => n.t === t && n.col === col).map(([k]) => k);
             return `<div class="st-cell${ks.length > 1 ? ' pair' : ''}">${ks.map((k) => nodeBtn(k, ax, lv)).join('')}</div>`;
@@ -276,11 +297,11 @@
           const selHere = nodeSel && S.nodes[nodeSel] && S.nodes[nodeSel].t === t;
           if (selHere) rows.push(detail(nodeSel, ax, lv, town));
         }
-        const cbs = Object.entries(CAT.combos).filter(([, x]) => x.a === styleSel || x.b === styleSel);
+        const cbs = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).includes(styleSel));
         tree = `<div class="sty-d"><b>${esc(S.n)}</b> <span class="dim">${esc(S.d)}</span><span class="sp"></span><span class="small">這個流派 <b>${inS}</b> 點</span></div>
           <div class="st-tree">${rows.join('')}</div>
-          <div class="st-cb"><span class="dim small">組合（另一個流派也要 ${CAT.comboNeed} 點）：</span>${cbs.map(([k, x]) => { const st = stateOf(k, ax, lv); const o = x.a === styleSel ? x.b : x.a;
-            return `<button class="chip-n ${st}" data-axcb="${k}" title="${esc(x.d)}">${st === 'got' ? '◆' : '◇'} ${esc(x.n)}<span class="dim">＋${esc(CAT.styles[o].n)}</span></button>`; }).join('')}</div>`;
+          <div class="st-cb"><span class="dim small">組合（另一個流派也要 ${CAT.comboNeed} 點）：</span>${cbs.map(([k, x]) => { const st = stateOf(k, ax, lv); const o = ssOf(x).filter((s) => s !== styleSel).map((s) => CAT.styles[s].n).join('＋');
+            return `<button class="chip-n ${st}" data-axcb="${k}" title="${esc(fmtD(x.d, CAT.rankK[rkOf(ax, k)]))}">${st === 'got' ? '◆' : '◇'} ${esc(x.n)}<span class="dim">＋${esc(o)}</span></button>`; }).join('')}</div>`;
       }
       body.innerHTML = `<div class="gsec sy">
           <div class="sech"><b>流派點數</b><span>剩 <b class="${ax.pts ? 'gold' : ''}">${ax.pts}</b> 點</span><span class="dim small">已用 ${ax.used}／共 ${total}</span><span class="sp"></span>
@@ -291,10 +312,18 @@
         <div class="gsec">
           <div class="seg sty-pick">${pick}</div>
           ${tree}
-          <div class="dim small">點數從公會任務拿，每升一級再 +2。每個節點 1 點；越下面的層要在那個流派投入越多點，第 4 層是改規則的「關鍵」（二選一），第 5 層「頂點」要 Lv.${CAT.capLv}。</div>
+          <div class="dim small">點數從公會任務拿，每升一級再 +2。每個節點 1 點；越下面的層要在那個流派投入越多點，第 1、2 層 Lv.1 就能學，第 3 層要 Lv.2，第 4 層「關鍵」（改規則、二選一）要 Lv.3，第 5 層「頂點」要 Lv.4。學會的節點從熟練度 I（效果 40%）開始，用得越多越強，到 V 是 100%；重置流派不會清掉熟練度。</div>
         </div>`;
       const pg = body.closest('.tabpage'); if (pg && scroll != null) pg.scrollTop = scroll;
     });
+    // 熟練度進度、組合技次數：每次更新直接改數字（不重畫整棵樹）
+    for (const el of body.querySelectorAll('[data-rkbar]')) {
+      const k = el.dataset.rkbar, sp = rkSpan(k, rkOf(ax, k)); if (!sp) continue;
+      const x = (ax.nx || {})[k] || 0, f = Math.max(0, Math.min(1, (x - sp[0]) / (sp[1] - sp[0])));
+      el.style.width = (f * 100).toFixed(1) + '%';
+      const t = body.querySelector(`[data-rktxt="${k}"]`); if (t) t.textContent = `${fmt(Math.floor(x))} / ${fmt(Math.ceil(sp[1]))}（${CAT.u[k] || '使用'}）`;
+    }
+    for (const el of body.querySelectorAll('[data-cck]')) { const n = String((ax.cc || {})[el.dataset.cck] || 0); if (el.textContent !== n) el.textContent = n; }
   }
 
   // ---------------- 操作 ----------------

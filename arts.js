@@ -23,6 +23,29 @@ const { ARTS, SPELLS, STYLES, NODE, ELEM, TAGS, STATUS } = AD;
 
 // ---------------- 小工具 ----------------
 const has = (c, k) => !!(c.arts && c.arts.sn && c.arts.sn[k]);
+// 熟練度：節點從 I（40%）開始，用得越多越強（V＝100%）
+function rankOf(c, k) {
+  const N = NODE[k], x = (c.arts && c.arts.nm && c.arts.nm[k]) || 0; if (!N) return 0;
+  let r = 0; for (let i = 1; i < 5; i++) if (x >= AD.RANK_AT[i] * N.mx) r = i;
+  return r;
+}
+const M = (c, k) => (has(c, k) ? AD.RANK_K[rankOf(c, k)] : 0);
+// 節點發動一次：累積熟練度，升階時寫紀錄
+function X(c, k, n = 1) {
+  if (!has(c, k)) return false;
+  const a = c.arts; a.nm = a.nm || {};
+  const r0 = rankOf(c, k); a.nm[k] = (a.nm[k] || 0) + n; const r1 = rankOf(c, k);
+  if (r1 > r0) log(c, 'feat', `✦ ${NODE[k].n} 熟練度 ${AD.RANK_N[r1]}！${r1 === 4 ? '（完全掌握）' : ''}——${AD.fmtD(NODE[k].d, AD.RANK_K[r1])}`);
+  return true;
+}
+// 組合技發動：顯眼的紀錄、計次、熟練度
+// 頻繁觸發的組合技：次數照算，紀錄 sec 秒最多寫一次
+function CBt(c, k, s, sec) { const a = c.arts; if (a.cd['_l' + k] > 0) { a.cc = a.cc || {}; a.cc[k] = (a.cc[k] || 0) + 1; X(c, k); return; } a.cd['_l' + k] = sec; CB(c, k, s); }
+function CB(c, k, s) {
+  const a = c.arts; a.cc = a.cc || {}; a.cc[k] = (a.cc[k] || 0) + 1;
+  log(c, 'combo', `◆ 組合技・${NODE[k].n}！${s || ''}`);
+  X(c, k);
+}
 const on = (o, k) => !!(o && o[k] && o[k].t > 0);
 const MONB = (m) => D.MON[m.k] || {};
 const tagsOf = (m) => m.tags || MONB(m).tags || [];
@@ -55,9 +78,10 @@ function init(c) {
   a.md = a.md || 0;
   a.st = a.st || {};
   a.sn = a.sn || {};
-  // 流派樹改版（v2：13 節點＋組合）：學不起來的節點退回點數
+  a.nm = a.nm || {}; a.cc = a.cc || {};   // 節點熟練度、組合技觸發次數（重置流派也留著）
+  // 流派樹改版（等級門檻、熟練度）：現在學不起來的節點退回點數（可以重複呼叫，退過就不會再退）
   const lost = pruneNodes(c);
-  if (lost.length && c.log) log(c, 'sys', `流派樹擴充了：${lost.length} 個節點的前置條件變了（${lost.map((k) => (NODE[k] || { n: k }).n).join('、')}），點數退回來了，到「戰技 › 流派」重新分配吧。`);
+  if (lost.length && c.log) log(c, 'sys', `流派樹改版了：${lost.length} 個節點現在要更高的等級或前置條件（${lost.map((k) => (NODE[k] || { n: k }).n).join('、')}），點數退回來了，到「戰技 › 流派」重新分配吧。`);
   if (!Array.isArray(a.gam)) a.gam = defGam(c);
   a.gam = a.gam.filter((g) => g && AD.CONDS[g.c] && validAct(g.a)).slice(0, AD.GAM_MAX);
   a.q = null;
@@ -85,8 +109,10 @@ function applyM(c, p, m, k, secs, src) {
     return true;
   }
   if (k === 'bleed') {
-    const tox = has(c, 'a_ks_toxin') && !src, max = tox ? 5 : has(c, 'a_venom') && !src ? 3 : 1, cur = S.bleed;
-    S.bleed = { t: secs, n: cur && cur.t > 0 ? Math.min(max, cur.n + 1) : 1, d: p.atk * .22 };
+    const mt = src ? 0 : M(c, 'a_ks_toxin'), mv = src ? 0 : Math.max(M(c, 'a_venom'), mt), max = mt ? 5 : mv ? 3 : 1, cur = S.bleed;
+    const n = cur && cur.t > 0 ? Math.min(max, cur.n + 1) : 1;
+    if (cur && cur.t > 0 && n > cur.n) X(c, n > 3 ? 'a_ks_toxin' : 'a_venom');
+    S.bleed = { t: secs, n, w: 1 + Math.max(0, Math.min(n, 3) - 1) * mv + Math.max(0, n - 3) * mt, d: p.atk * .22 };
   } else if (k === 'burn') S.burn = { t: secs, d: Math.max(p.matk, p.atk * .6) * .3 };
   else S[k] = { t: secs };
   if (m.ext && S[k]) S[k].by = src ? src.key : 'p:' + c.id; // 樓層主：流血、燃燒的傷害算給上狀態的人
@@ -96,8 +122,10 @@ function applyM(c, p, m, k, secs, src) {
 function applyP(c, m, k, secs) {
   const a = c.arts;
   if (k === 'stun') {
-    if (has(c, 'b_numb')) return;
-    if (has(c, 'b_thick')) secs *= .5;
+    secs *= (1 - M(c, 'b_numb')) * (1 - .5 * M(c, 'b_thick'));
+    if (has(c, 'b_numb')) X(c, 'b_numb');
+    if (secs < .3) return;
+    secs = Math.round(secs * 10) / 10;
     a.st.stun = { t: secs };
     if (a.chant) breakChant(c, '你被打暈了');
     log(c, 'danger', `你被打得頭昏眼花（暈眩 ${secs} 秒）。`);
@@ -119,13 +147,16 @@ function interrupt(c, m, src) {
   if (m.ext) BO().interrupted(c, src ? src.n : c.name);
   if (src) return true;
   cnt(c, 'int');
-  if (has(c, 'r_pin')) applyM(c, E.stats(c), m, 'stun', 2);
-  if (has(c, 'r_tempo')) c.atb = Math.max(c.atb, 1);
-  // 守望：打斷的那隻怪轉過來盯著你（有隊友時）
-  if (has(c, 'x_gr') && !m.ext && PA().alive(c).length && c.mons.includes(m)) {
-    const ag = PA().agOf(c, m), top = Math.max(0, ...Object.entries(ag).filter(([k]) => k !== '_c').map(([, v]) => v || 0));
-    ag.me = top * 1.2 + 30; m.taunt = 6;
-    log(c, 'me', `${m.n} 被你打斷，轉過來瞪著你。`);
+  if (X(c, 'r_pin')) applyM(c, E.stats(c), m, 'stun', Math.round(2 * M(c, 'r_pin') * 10) / 10);
+  if (X(c, 'r_tempo')) c.atb = Math.max(c.atb, Math.min(1, c.atb + M(c, 'r_tempo')));
+  // 守望：打斷的那隻怪轉過來盯著你（有隊友時拉仇恨），自己幾秒內減傷
+  if (has(c, 'x_gr') && c.mons.includes(m)) {
+    if (!m.ext && PA().alive(c).length) {
+      const ag = PA().agOf(c, m), top = Math.max(0, ...Object.entries(ag).filter(([k]) => k !== '_c').map(([, v]) => v || 0));
+      ag.me = top * 1.2 + 30; m.taunt = 6;
+    }
+    c.arts.st.watch = { t: Math.round(4 * M(c, 'x_gr') * 10) / 10 };
+    CB(c, 'x_gr', `${m.n} 轉過來盯著你，你架好了守勢（受到的傷害 −30%）。`);
   }
   return true;
 }
@@ -151,14 +182,15 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   const a = c.arts, S = mst(m), tags = tagsOf(m);
   // 魔劍：普攻改成魔法傷害（成長照普攻）
   const sword = !!(o.basic && !o.mag && has(c, 's_ks_magic')), mag = !!o.mag || sword;
+  if (sword && !o.noGain) X(c, 's_ks_magic');
   // 狙擊：主要那一下的普攻 ×1.7、必中、可以打斷
   const snipe = !!(o.basic && !aoe && !o.noGain && has(c, 'r_ks_snipe'));
-  if (snipe) { mul *= 1.7; o = { ...o, int: 1 }; }
+  if (snipe) { mul *= 1 + .7 * M(c, 'r_ks_snipe'); o = { ...o, int: 1 }; X(c, 'r_ks_snipe'); }
   if (aoe) mul *= 1 + p.aoe;
   const r = powOf(m) / E.pow(p), gk = o.gk == null ? 1 : o.gk;
   if (!mag && !snipe) {
     let mist = E.areaHere(c).mist;
-    if (tags.includes('flying') && E.gw(c).t !== 'spear' && !has(c, 'r_eye')) mist += .12;
+    if (tags.includes('flying') && E.gw(c).t !== 'spear') { if (has(c, 'r_eye')) X(c, 'r_eye'); else mist += .12; }
     if (!E.hitRoll(p.dex, m.dex, mist)) {
       log(c, 'me miss hit', `你${verb}，被 ${m.n} 躲開了。`);
       if (!o.noGain) E.gain(c, 'dex', .15 * gk, r);
@@ -170,11 +202,12 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   // 屬性：魔法自己的屬性，或附魔的普攻（屬性看破：換成目標弱的、你會的屬性）
   const inf = o.basic && !o.noGain && on(a.st, 'infuse') ? a.st.infuse : null;
   let infEl = inf ? inf.v : null;
-  if (inf && has(c, 's_arc')) { const w = a.spells.map((k) => SPELLS[k].el).find((e) => e && weakOf(m).includes(e)); if (w) infEl = w; }
+  if (inf && has(c, 's_arc')) { const w = a.spells.map((k) => SPELLS[k].el).find((e) => e && weakOf(m).includes(e)); if (w) { if (w !== infEl) X(c, 's_arc'); infEl = w; } }
+  if (inf) X(c, 's_infuse');
   const el = o.el || infEl;
   let tag = '', weakHit = false;
   if (el) {
-    if (weakOf(m).includes(el)) { mult *= has(c, 'c_amp') ? 2 : 1.5; tag = `（${ELEM[el]}・弱點！）`; weakHit = true; }
+    if (weakOf(m).includes(el)) { mult *= 1.5 + .5 * M(c, 'c_amp'); if (mag) X(c, 'c_amp'); tag = `（${ELEM[el]}・弱點！）`; weakHit = true; }
     else if (resOf(m).includes(el)) { mult *= .5; tag = `（${ELEM[el]}・抗性）`; }
   }
   const reso = !!(inf && weakHit && has(c, 's_cap')); // 元素共鳴：打中弱點不扣附魔次數，追加魔法追擊
@@ -182,18 +215,27 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (tags.includes('armored') && !on(S, 'sunder') && !mag) { mult *= .65; if (!tag) tag = '（硬甲）'; }
   { const g = guardK(c, m); if (g < 1) { mult *= g; if (!tag) tag = '（被守護）'; } }
   mult *= styleK(c, p, m, o);
-  let critP = mag ? (has(c, 'c_crit') ? p.crit : 0) : p.crit + (o.crit || 0);
-  if (o.autoCrit || (has(c, 'a_mark') && (on(S, 'stun') || on(S, 'slow')))) critP = 1;
-  if (has(c, 'a_feint') && !m.acted && !m.ext) critP = 1;           // 虛招：還沒出過手的怪
+  let critP = mag ? p.crit * M(c, 'c_crit') : p.crit + (o.crit || 0);
+  if (o.autoCrit) critP = 1;
+  if (has(c, 'a_mark') && (on(S, 'stun') || on(S, 'slow')) && rnd() < M(c, 'a_mark')) { critP = 1; X(c, 'a_mark'); }
+  if (has(c, 'a_feint') && !m.acted && !m.ext && rnd() < M(c, 'a_feint')) { critP = 1; X(c, 'a_feint'); } // 虛招：還沒出過手的怪
+  if (o.silent) critP = 1;                                           // 無聲詠唱
   if (!o.noAct) {
-    if (on(a.st, 'hide')) { mult *= 1.8; critP = 1; delete a.st.hide; tag += '（從暗處）'; } // 無影
-    if (a.nc) { critP = 1; a.nc = 0; }                                // 伏擊：踩到陷阱後的下一擊
+    if (on(a.st, 'hide')) { mult *= 1 + .8 * M(c, 'a_cap'); critP = 1; delete a.st.hide; tag += '（從暗處）'; if (has(c, 'x_ac')) a.st.silent = { t: 10 }; } // 無影
+    if (a.nc) { critP = 1; mult *= 1 + .3 * M(c, 'x_ar'); a.nc = 0; }  // 伏擊：踩到陷阱後的下一擊
   }
   const crit = rnd() < critP;
+  if (crit && mag && o.spell && has(c, 'c_crit')) X(c, 'c_crit');
   const def = m.def * (on(S, 'sunder') ? .3 : 1), pen = mag ? .75 : Math.min(.9, p.pen + (o.pen || 0));
   let d = Math.max(1, (mag ? p.matk : p.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen));
-  if (crit) d *= mag ? 2 : 1 + p.critDmg;
-  if (o.art && a.vgo) { d += a.vgo; tag += `（復仇 +${fmt(a.vgo)}）`; a.vgo = 0; } // 復仇：累積的傷害一口氣打出去
+  if (crit) d *= mag ? (o.silent ? 1 + M(c, 'x_ac') : 2) : 1 + p.critDmg;
+  // 三重奏：同一隻怪踩過陷阱、被打中弱點、被暴擊
+  if (has(c, 't_arb') && m.trapped && (weakHit || m.wk) && crit && !o.trio) {
+    if (m.ext) { d *= 1 + 2 * M(c, 't_arb'); CB(c, 't_arb', `陷阱、弱點、暴擊——${m.n} 受到 ×${(1 + 2 * M(c, 't_arb')).toFixed(1)} 的一擊！`); }
+    else if (rnd() < M(c, 't_arb')) { d = m.hp; CB(c, 't_arb', `陷阱、弱點、暴擊——${m.n} 被一擊處決！`); }
+  }
+  if (weakHit) m.wk = 1;
+  if (o.art && a.vgo) { X(c, 'g_ks_venge'); d += a.vgo; tag += `（復仇 +${fmt(a.vgo)}）`; a.vgo = 0; } // 復仇：累積的傷害一口氣打出去
   d = Math.round(Math.min(d, m.hp));
   m.hp -= d;
   c.sess.dealt += d;
@@ -201,20 +243,25 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
   // 出手慢的武器每下長得多，每秒的成長跟快武器一樣（魔法的成長在施放時另外算）
   if ((!mag || sword) && !o.noGain) { E.gain(c, 'str', p.gap * gk, r); E.gain(c, 'dex', .35 * p.gap * gk, r); }
-  if (has(c, 'b_ks_thirst')) c.hp = Math.min(p.maxhp, c.hp + d * .08); // 血之渴望
+  if (has(c, 'b_ks_thirst')) { c.hp = Math.min(p.maxhp, c.hp + d * .08 * M(c, 'b_ks_thirst')); if (!o.noAct) X(c, 'b_ks_thirst'); } // 血之渴望
   if (m.hp > 0) {
     if (o.int) interrupt(c, m);
     else if (m.ch && m.ch.cast && rnd() < .4) interrupt(c, m); // 打中正在詠唱的怪
     for (const [k, [ch, secs]] of Object.entries(o.st || {})) if (rnd() < ch) applyM(c, p, m, k, secs);
-    if (crit && !mag && has(c, 'a_rend')) applyM(c, p, m, 'bleed', 6);
+    if (crit && !mag && has(c, 'a_rend') && rnd() < M(c, 'a_rend')) { applyM(c, p, m, 'bleed', 6); X(c, 'a_rend'); }
     // 魔毒：附魔的普攻暴擊，附加那個屬性的狀態
-    if (crit && infEl && has(c, 'x_as')) { const [k, t] = { fire: ['burn', 5], thunder: ['stun', 1], ice: ['slow', 5], dark: ['sunder', 8] }[infEl] || ['bleed', 6]; applyM(c, p, m, k, t); }
+    if (crit && infEl && has(c, 'x_as') && rnd() < M(c, 'x_as')) { const [k, t, w] = { fire: ['burn', 5, '燃燒'], thunder: ['stun', 1, '麻痺'], ice: ['slow', 5, '凍住'], dark: ['sunder', 8, '破甲'] }[infEl] || ['bleed', 6, '流血']; applyM(c, p, m, k, t); CB(c, 'x_as', `${m.n} ${w}了。`); }
+    // 爆炎刃：殘血時附魔普攻炸開
+    if (inf && o.basic && has(c, 'x_bs') && c.hp < p.maxhp * .5 && !o.boom) {
+      CB(c, 'x_bs', `劍上的${ELEM[infEl]}炸開了！`);
+      for (const x of [...c.mons]) if (x !== m) strike(c, p, x, .5 * M(c, 'x_bs'), '被爆炸波及', true, { mag: 1, el: infEl, noGain: 1, noAct: 1, boom: 1 });
+    }
   }
-  if (o.basic && has(c, 's_flow')) a.mp = Math.min(p.maxmp, a.mp + 1);
+  if (o.basic && !o.noGain && has(c, 's_flow')) { a.mp = Math.min(p.maxmp, a.mp + M(c, 's_flow')); X(c, 's_flow'); }
   if (o.drain) c.hp = Math.min(p.maxhp, c.hp + d * o.drain);
   if (reso && m.hp > 0 && c.mons.includes(m)) strike(c, p, m, .8, `劍上的${ELEM[infEl]}共鳴，追擊`, false, { mag: 1, el: infEl, noGain: 1, noAct: 1 });
   if (m.hp <= 0) {
-    if (o.spell && has(c, 's_echo')) a.mp = Math.min(p.maxmp, a.mp + (o.spellMp || 0) / 2);
+    if (o.spell && X(c, 's_echo')) a.mp = Math.min(p.maxmp, a.mp + (o.spellMp || 0) * .5 * M(c, 's_echo'));
     if (m.ext) BO().defeat(c, null); else E.kill(c, m);
   }
   return d;
@@ -223,15 +270,19 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
 function styleK(c, p, m, o) {
   const a = c.arts;
   let k = 1;
-  if (has(c, 'b_rage')) k *= 1 + .07 * Math.floor(clamp(1 - c.hp / p.maxhp, 0, 1) * 10);
-  if (has(c, 'a_exec') && m.hp / m.maxhp < .25) k *= 1.5;
-  if (o.art && has(c, 's_edge')) k *= 1 + F.stOf(c, 'mag') / 100 * .12;
-  if (o.mag && has(c, 'c_over') && a.mp >= p.maxmp * .7) k *= 1.4;
-  if (has(c, 'r_eye') && tagsOf(m).includes('swarm')) k *= 1.2;
-  if (has(c, 'r_prey') && (o.basic || o.single)) k *= 1.15;
-  if (has(c, 'r_hunt') && a.hunt && a.hunt.k === m.k) k *= 1 + .05 * Math.min(6, a.hunt.n);
-  if (madOn(c, p)) k *= 1.25;                                                // 狂化
-  if (o.mag && has(c, 'x_cr') && (on(m.st, 'stun') || on(m.st, 'slow'))) k *= 1.3; // 陣地
+  const act = !o.noAct && !o.noGain; // 自己出手的那一下才算熟練度
+  if (has(c, 'b_rage')) { const n = Math.floor(clamp(1 - c.hp / p.maxhp, 0, 1) * 10); if (n) { k *= 1 + .07 * n * M(c, 'b_rage'); if (act) X(c, 'b_rage'); } }
+  if (has(c, 'a_exec') && m.hp / m.maxhp < .25) { k *= 1 + .5 * M(c, 'a_exec'); if (act) X(c, 'a_exec'); }
+  if (o.art && has(c, 's_edge')) { k *= 1 + F.stOf(c, 'mag') / 100 * .12 * M(c, 's_edge'); X(c, 's_edge'); }
+  if (o.mag && has(c, 'c_over') && a.mp >= p.maxmp * .7) { k *= 1 + .4 * M(c, 'c_over'); if (o.spell) X(c, 'c_over'); }
+  if (has(c, 'r_eye') && tagsOf(m).includes('swarm')) { k *= 1 + .2 * M(c, 'r_eye'); if (act) X(c, 'r_eye'); }
+  if (has(c, 'r_prey') && (o.basic || o.single)) { k *= 1 + .15 * M(c, 'r_prey'); if (act) X(c, 'r_prey'); }
+  if (has(c, 'r_hunt') && a.hunt && a.hunt.k === m.k) k *= 1 + .05 * Math.min(6, a.hunt.n) * M(c, 'r_hunt');
+  if (madOn(c, p)) { k *= 1 + .25 * M(c, 'b_ks_mad'); if (act) X(c, 'b_ks_mad'); } // 狂化
+  if (o.mag && has(c, 'x_cr') && (on(m.st, 'stun') || on(m.st, 'slow'))) { k *= 1 + .3 * M(c, 'x_cr'); if (on(m.st, 'slow')) m.st.slow.t += 2; if (o.spell) CB(c, 'x_cr', `${m.n} 被控住了，魔法正中要害。`); } // 陣地
+  if (has(c, 'x_br') && (m.trapped || on(m.st, 'slow')) && act) { k *= 1 + .3 * M(c, 'x_br'); c.atb = Math.min(1.2, c.atb + .15 * M(c, 'x_br')); a.brN = (a.brN || 0) + 1; if (a.brN % 10 === 1) CB(c, 'x_br', `${m.n} 被困住了，你越打越快。`); else X(c, 'x_br'); } // 困獸（紀錄每 10 下寫一次）
+  if (on(a.st, 'shura')) k *= 1 + .05 * a.st.shura.n * M(c, 't_bab');      // 修羅道
+  if (o.gsCast) k *= 1 + .3 * M(c, 'x_gs');                                   // 魔力格擋
   if (o.flood) k *= o.flood;                                                 // 魔力傾注
   return k;
 }
@@ -320,7 +371,7 @@ function actName(x) {
 function playerAct(c, p) {
   const a = c.arts;
   a.actK = 1;
-  if (a.gr) { a.actK *= 1 + .15 * a.gr; a.gr = 0; }
+  if (a.gr) { a.actK *= 1 + .15 * a.gr * M(c, 'g_grudge'); X(c, 'g_grudge'); a.gr = 0; }
   if (on(a.st, 'roar')) { a.actK *= a.st.roar.k || 1.4; if (--a.st.roar.n <= 0) delete a.st.roar; }
   if (a.feast) { a.actK *= 1.3; a.feast = 0; }
   try {
@@ -328,7 +379,7 @@ function playerAct(c, p) {
     if (a.chant && has(c, 's_ks_chant')) {
       const tg = defTarget(c);
       if (tg) doAct(c, p, 'attack', tg);
-      if (a.chant) { a.chant.t -= 1; if (a.chant.t <= 0) { const ch = a.chant; a.chant = null; cast(c, p, ch.k, c.mons.find((m) => m.id === ch.tg) || defTarget(c)); } }
+      if (a.chant) { a.chant.t -= M(c, 's_ks_chant'); X(c, 's_ks_chant'); if (a.chant.t <= 0) { const ch = a.chant; a.chant = null; chantDone(c, p, ch); } }
       return;
     }
     // 手動按的：優先
@@ -354,12 +405,16 @@ function doAct(c, p, act, tg) {
   switch (act) {
     case 'attack': a.shu = 1; return attack(c, p, tg);
     case 'guard':
-      if (has(c, 'b_roar')) { const n = has(c, 'x_gb') ? 4 : 3; a.st.roar = { t: 30, n, k: 1.4 }; log(c, 'me', `你仰天怒吼！接下來 ${n} 次出手 +40%。`); }
-      else {
+      if (has(c, 'b_roar')) {
+        const n = has(c, 'x_gb') ? 4 : 3, pct = Math.round(40 * M(c, 'b_roar'));
+        a.st.roar = { t: 30, n, k: 1 + pct / 100 }; X(c, 'b_roar');
+        if (has(c, 'x_gb')) CBt(c, 'x_gb', `你仰天怒吼——接下來 ${n} 次出手 +${pct}%。`, 20); else log(c, 'me', `你仰天怒吼！接下來 ${n} 次出手 +${pct}%。`);
+      } else {
         a.st.guard = { t: guardT(c) };
-        if (has(c, 'x_gb')) { a.st.roar = { t: 30, n: 2, k: 1.3 }; log(c, 'me', '你架起武器低吼一聲（防禦姿態＋怒吼：接下來 2 次出手 +30%）。'); }
+        if (has(c, 'x_gb')) { const pct = Math.round(40 * M(c, 'x_gb')); a.st.roar = { t: 30, n: 2, k: 1 + pct / 100 }; CBt(c, 'x_gb', `你架起武器低吼一聲（防禦姿態＋怒吼：接下來 2 次出手 +${pct}%）。`, 20); }
         else log(c, 'me', '你擺出防禦姿態。');
       }
+      if (has(c, 't_grc')) { a.st.fortc = { t: Math.round(6 * M(c, 't_grc') * 10) / 10 }; CBt(c, 't_grc', '腳下展開了術陣：怪物的腳步慢了下來，隊友受到的傷害 −30%。', 20); }
       return;
     case 'potion': return drinkPotion(c, p);
     case 'flee': return flee(c, p);
@@ -373,34 +428,42 @@ function attack(c, p, tg) {
   const a = c.arts;
   a.bc = (a.bc || 0) + 1;
   if (has(c, 'b_storm') && a.bc % 4 === 0 && c.mons.length > 1) {
-    log(c, 'me hit', '你像暴風一樣把周圍掃了一圈！');
-    for (const m of [...c.mons]) strike(c, p, m, 1, '的暴風掃中目標', true, { basic: 1 });
+    log(c, 'me hit', '你像暴風一樣把周圍掃了一圈！'); X(c, 'b_storm');
+    for (const m of [...c.mons]) strike(c, p, m, M(c, 'b_storm'), '的暴風掃中目標', true, { basic: 1 });
   } else if (has(c, 'r_ks_volley') && c.mons.length > 1) {
     const L = [...c.mons]; // 箭雨：每隻 ×0.5，成長照一下普攻分
-    for (const m of L) strike(c, p, m, .5, '的連擊掃過', true, { basic: 1, gk: 1 / L.length });
+    X(c, 'r_ks_volley');
+    for (const m of L) strike(c, p, m, .5 * M(c, 'r_ks_volley'), '的連擊掃過', true, { basic: 1, gk: 1 / L.length });
   } else E.basicAttack(c, p, tg);
-  if (has(c, 'b_cleave') && rnd() < .3) {
+  if (has(c, 'b_cleave') && rnd() < .3 * M(c, 'b_cleave')) {
     const s = c.mons.find((m) => m !== tg);
-    if (s) strike(c, p, s, .5, '的豪砍波及到', true, { basic: 1, gk: .5 });
+    if (s) { X(c, 'b_cleave'); strike(c, p, s, .5, '的豪砍波及到', true, { basic: 1, gk: .5 }); }
   }
-  if (has(c, 's_rune') && a.spells[0] && rnd() < .2) {
+  if (has(c, 's_rune') && a.spells[0] && rnd() < .2 * M(c, 's_rune')) {
     const S = SPELLS[a.spells[0]], t2 = c.mons.includes(tg) ? tg : defTarget(c);
-    if (S.el && t2) strike(c, p, t2, .6, `劍上浮現${ELEM[S.el]}之符文，追擊`, false, { mag: 1, el: S.el });
+    if (S.el && t2) { X(c, 's_rune'); strike(c, p, t2, .6, `劍上浮現${ELEM[S.el]}之符文，追擊`, false, { mag: 1, el: S.el }); }
   }
-  if (has(c, 's_quick')) a.qb = Math.min(2.4, (a.qb || 0) + .6);
+  // 雙重詠唱：施放屬性魔法後的下一次普攻追擊；每普攻 3 次，下一個魔法不花精神力
+  if (has(c, 'x_sc')) {
+    const t2 = c.mons.includes(tg) ? tg : defTarget(c);
+    if (a.scF && t2) { const el = a.scF; a.scF = 0; CBt(c, 'x_sc', `${ELEM[el]}的餘韻跟著劍追了上去。`, 20); strike(c, p, t2, .6 * M(c, 'x_sc'), `劍後的${ELEM[el]}追擊`, false, { mag: 1, el, noGain: 1, noAct: 1 }); }
+    a.scN = (a.scN || 0) + 1; if (a.scN >= 3) { a.scN = 0; a.scFree = 1; }
+  }
+  if (has(c, 's_quick') && a.qb < 2.4 * M(c, 's_quick')) { a.qb = Math.min(2.4 * M(c, 's_quick'), (a.qb || 0) + .6 * M(c, 's_quick')); X(c, 's_quick'); }
   addMastery(c, p);
 }
 function drinkPotion(c, p) {
   const before = c.hp;
   let h = E.potHeal(p);
-  c.hp = Math.min(p.maxhp, c.hp + h); c.potions--;
+  c.hp = Math.min(p.maxhp, c.hp + h); c.potions--; X(c, 'r_herb', 20);
   cnt(c, 'pot');
   log(c, 'me', `喝藥 +${Math.round(c.hp - before)} HP（剩 ${c.potions}）`);
   E.afterPotion(c);
 }
 function flee(c, p) {
   const t = E.areaHere(c).t || '';
-  const ok = has(c, 'r_kite') || rnd() < clamp(.45 + ({ spring: .4, '': .3, mist: .2 }[t] ?? .1) + (p.spd - Math.max(...c.mons.map((m) => m.spd), 0)) / 120, .2, .95);
+  const kite = has(c, 'r_kite') && rnd() < M(c, 'r_kite'); if (kite) X(c, 'r_kite');
+  const ok = kite || rnd() < clamp(.45 + ({ spring: .4, '': .3, mist: .2 }[t] ?? .1) + (p.spd - Math.max(...c.mons.map((m) => m.spd), 0)) / 120, .2, .95);
   if (ok) {
     log(c, 'sys', c.potions > 0 ? '你甩開怪物，退到安全的角落休息。' : 'HP 太低又沒有藥水，你甩開怪物，退到安全的角落休息。');
     c.mons = []; c.state = 'rest'; c.atb = 0; c.arts.chant = null;
@@ -435,6 +498,7 @@ function runArt(c, p, k, tg) {
   c.arts.cd[k] = A.cd;
   if (c.arts.venge > 0) { c.arts.vgo = Math.round(c.arts.venge); c.arts.venge = 0; } // 復仇：這招的第一下帶上累積的傷害
   log(c, 'me art', `【${A.n}】！`);
+  if (A.node) X(c, A.node);
   AFX[k](c, p, tg || defTarget(c));
   c.arts.vgo = 0;
   addMastery(c, p);
@@ -443,9 +507,9 @@ function runArt(c, p, k, tg) {
 function shura(c, p) {
   const a = c.arts; if (!a.shu) return; a.shu = 0;
   if (!has(c, 'b_cap') || c.hp >= p.maxhp * .3 || c.state !== 'hunt') return;
-  const t = defTarget(c); if (t) strike(c, p, t, .6, '殺紅了眼，又補一刀', false, { gk: .5, noAct: 1 });
+  const t = defTarget(c); if (t) { X(c, 'b_cap'); strike(c, p, t, .6 * M(c, 'b_cap'), '殺紅了眼，又補一刀', false, { gk: .5, noAct: 1 }); }
 }
-const guardT = (c) => GUARD_T + (has(c, 'g_cover') && !PA().alive(c).length ? 1.5 : 0);
+const guardT = (c) => GUARD_T + (has(c, 'g_cover') && !PA().alive(c).length ? 1.5 * M(c, 'g_cover') : 0);
 const others = (c, tg) => c.mons.filter((m) => m !== tg);
 // 每招的效果
 const AFX = {
@@ -469,38 +533,49 @@ const AFX = {
   p_brace: (c) => { c.arts.st.brace = { t: 8 }; log(c, 'me', '你把槍尾抵住地面，槍尖對著前方（槍陣，8 秒）。'); },
   p_impale: (c, p, tg) => { for (const m of [tg, ...others(c, tg)].slice(0, 2)) strike(c, p, m, 1.2, '一槍貫穿', true, { art: 1, st: { bleed: [1, 6] } }); },
   p_star: (c, p) => { for (let i = 0; i < 5 && c.mons.length; i++) strike(c, p, c.mons[Math.floor(rnd() * c.mons.length)], .45, '的槍尖像流星一樣落下', false, { art: 1, gk: .25 }); },
-  g_bash: (c, p, tg) => strike(c, p, tg, .6, '用盾牌猛撞', false, { art: 1, single: 1, int: 1, st: { stun: [1, 2] } }),
+  g_bash: (c, p, tg) => strike(c, p, tg, .6, '用盾牌猛撞', false, { art: 1, single: 1, int: 1, st: { stun: [1, 2 * Math.max(.4, M(c, 'g_bash'))] } }),
 };
 
 // ---------------- 魔法 ----------------
 function startSpell(c, p, k, tg) {
   const S = SPELLS[k], a = c.arts;
-  let t = S.ch * (has(c, 'c_short') ? .75 : 1), ultra = false;
-  if (t > 0 && t <= 2 && has(c, 'c_ultra')) { t = 0; ultra = true; }           // 超短文
-  if (t > 0 && on(a.st, 'qcast')) { t = 0; delete a.st.qcast; log(c, 'me', '擋下的那股力道還在手上——魔法瞬間成形！'); } // 魔力格擋
+  let t = S.ch * (1 - .25 * M(c, 'c_short')), ultra = false;
+  if (S.ch > 0) X(c, 'c_short');
+  if (t > 0 && t <= 2 * M(c, 'c_ultra')) { t = 0; ultra = true; X(c, 'c_ultra'); }  // 超短文
+  if (t > 0 && on(a.st, 'holy')) t = 0;                                              // 聖戰：魔法瞬發
+  a.gsc = 0; a.sil = 0;
+  if (on(a.st, 'silent') && has(c, 'x_ac') && S.t !== 'heal') { t = 0; delete a.st.silent; a.sil = 1; CB(c, 'x_ac', '你從死角無聲地完成了詠唱——'); } // 無聲詠唱
+  else if (t > 0 && on(a.st, 'qcast')) { t = 0; delete a.st.qcast; a.gsc = 1; CB(c, 'x_gs', '擋下的那股力道還在手上——魔法瞬間成形！'); } // 魔力格擋
   if (t > 0 && a.qb) { t = Math.max(.5, t - a.qb); a.qb = 0; }
-  if (t > 0 && has(c, 'x_bc')) t *= 1 - .06 * Math.floor(clamp(1 - c.hp / p.maxhp, 0, 1) * 10); // 狂詠
-  if (t > 0 && has(c, 'x_cg')) { a.st.guard = { t: t + 1 }; }       // 聖壁
+  if (t > 0 && has(c, 'x_bc')) { const n = Math.floor(clamp(1 - c.hp / p.maxhp, 0, 1) * 10); if (n) { t *= 1 - .06 * n * M(c, 'x_bc'); CBt(c, 'x_bc', `傷越重，咒文唸得越快（詠唱 −${Math.round(6 * n * M(c, 'x_bc'))}%）。`, 30); } } // 狂詠
+  if (t > 0 && has(c, 'x_cg')) { a.st.guard = { t: t + 1 }; }       // 聖壁：詠唱中擺著防禦姿態
   if (t <= 0) {
     log(c, 'me spell', `「${S.chant}」`);
     cast(c, p, k, tg, false, ultra);
-    if (has(c, 's_double') && c.mons.length && a.md <= 0) E.basicAttack(c, p, defTarget(c), {});
+    if (has(c, 's_double') && c.mons.length && a.md <= 0 && rnd() < M(c, 's_double')) { X(c, 's_double'); E.basicAttack(c, p, defTarget(c), {}); }
     return;
   }
-  a.chant = { k, t, total: t, tg: tg ? tg.id : null };
+  a.chant = { k, t, total: t, tg: tg ? tg.id : null, cg: has(c, 'x_cg') ? 1 : 0 };
   log(c, 'me spell', `你開始詠唱「${S.n}」：「${S.chant}」`);
+}
+// 詠唱完成（聖壁：完成時回血）
+function chantDone(c, p, ch) {
+  cast(c, p, ch.k, c.mons.find((m) => m.id === ch.tg) || defTarget(c));
+  if (ch.cg && has(c, 'x_cg') && c.hp > 0) { const h = p.maxhp * .05 * M(c, 'x_cg'); c.hp = Math.min(p.maxhp, c.hp + h); CBt(c, 'x_cg', `詠唱完成，光包住了你（+${Math.round(h)} HP）。`, 20); }
 }
 function cast(c, p, k, tg, free, ultra) {
   const S = SPELLS[k], a = c.arts;
   if ((S.t === 'hit' || S.t === 'aoe') && !c.mons.length) { log(c, 'sys', `「${S.n}」沒有目標，魔力散掉了。`); return; }
   const endless = has(c, 'c_ks_free');
   let flood = 0;
-  if (!free && endless) a.cd[k] = Math.max(4, S.ch * 4 + S.mp * .75);   // 無盡詠唱：不花精神力，改冷卻
+  let scFree = false;
+  if (!free && endless) { a.cd[k] = Math.max(4, (S.ch * 4 + S.mp * .75) / M(c, 'c_ks_free')); X(c, 'c_ks_free'); }   // 無盡詠唱：不花精神力，改冷卻
+  else if (!free && a.scFree && has(c, 'x_sc')) { a.scFree = 0; scFree = true; CBt(c, 'x_sc', `劍招的節奏帶著咒文——「${S.n}」不花精神力。`, 20); }
   else if (!free) {
-    a.mp -= S.mp;
+    a.mp -= S.mp; X(c, 'c_well');
     if (has(c, 'c_ks_flood') && (S.t === 'hit' || S.t === 'aoe')) {    // 魔力傾注：保留量以上全部灌進去
       const extra = Math.max(0, a.mp - p.maxmp * (a.res || 0) / 100) / 2;
-      if (extra >= 1) { a.mp -= extra; flood = Math.min(2, Math.sqrt((S.mp + extra) / S.mp)); log(c, 'me spell', `你把 ${Math.round(extra)} 點精神力全部灌進「${S.n}」（威力 ×${flood.toFixed(2)}）。`); }
+      if (extra >= 1) { a.mp -= extra; X(c, 'c_ks_flood'); flood = Math.min(1 + M(c, 'c_ks_flood'), Math.sqrt((S.mp + extra) / S.mp)); log(c, 'me spell', `你把 ${Math.round(extra)} 點精神力全部灌進「${S.n}」（威力 ×${flood.toFixed(2)}）。`); }
     }
   }
   cnt(c, 'cast');
@@ -508,7 +583,8 @@ function cast(c, p, k, tg, free, ultra) {
   const ref = tg && c.mons.includes(tg) ? tg : c.mons[0];
   // （跟普攻的力量＋靈巧比起來少一點：魔力通常是新練的能力，遞減還沒開始，太多會讓能力總和長太快）
   E.gain(c, 'mag', .55 + S.ch * .3, ref ? powOf(ref) / E.pow(p) : .6);
-  const o = { mag: 1, el: S.el, spell: 1, spellMp: S.mp, int: S.int, st: S.st, drain: S.drain, ultra, flood };
+  const o = { mag: 1, el: S.el, spell: 1, spellMp: S.mp, int: S.int, st: S.st, drain: S.drain, ultra, flood, gsCast: !free && a.gsc, silent: !free && a.sil };
+  if (!free) { a.gsc = 0; a.sil = 0; }
   switch (S.t) {
     case 'hit': {
       const t = tg && c.mons.includes(tg) ? tg : defTarget(c);
@@ -525,11 +601,13 @@ function cast(c, p, k, tg, free, ultra) {
     case 'buff': a.st[S.buff[0]] = { t: S.buff[1] }; log(c, 'me', `「${S.n}」：${S.d}`); break;
     case 'shield': a.st.shield = { t: 20, v: p.maxhp * S.k }; log(c, 'me', `「${S.n}」：光之結界張開了（可以擋 ${Math.round(p.maxhp * S.k)} 點傷害）。`); break;
   }
-  if (S.el && S.t !== 'heal' && has(c, 's_infuse')) a.st.infuse = { t: 30, v: S.el, n: has(c, 's_arc') ? 5 : 3 };
-  if (S.ch >= 2 && (S.t === 'hit' || S.t === 'aoe') && has(c, 'c_cap') && c.mons.length) { a.st.circle = { t: 6, v: S.el }; log(c, 'me spell', '魔法的殘響在地上留下了法陣。'); }
+  if (S.el && S.t !== 'heal' && has(c, 's_infuse')) a.st.infuse = { t: 30, v: S.el, n: Math.max(1, Math.round(3 * M(c, 's_infuse'))) + (has(c, 's_arc') ? Math.max(1, Math.round(2 * M(c, 's_arc'))) : 0) };
+  if (S.el && S.t !== 'heal' && has(c, 'x_sc') && !free) a.scF = S.el;
+  if (S.ch >= 2 && (S.t === 'hit' || S.t === 'aoe') && has(c, 'c_cap') && c.mons.length) { a.st.circle = { t: Math.round(6 * M(c, 'c_cap') * 10) / 10, v: S.el }; X(c, 'c_cap'); log(c, 'me spell', '魔法的殘響在地上留下了法陣。'); }
   if (free) return;
-  if (!endless) mindCheck(c, p);
-  if (has(c, 'c_chain') && a.md <= 0 && rnd() < .25 && (c.mons.length || S.t === 'heal')) {
+  if (!endless && !scFree) mindCheck(c, p);
+  if (has(c, 'c_chain') && a.md <= 0 && rnd() < .25 * M(c, 'c_chain') && (c.mons.length || S.t === 'heal')) {
+    X(c, 'c_chain');
     log(c, 'me spell', '魔力在體內迴響——連鎖詠唱！');
     cast(c, p, k, defTarget(c), true);
   }
@@ -540,7 +618,8 @@ function mindCheck(c, p) {
   a.mp = Math.max(0, a.mp);
   if (a.mp > p.maxmp * .1) return;
   cnt(c, 'md');
-  if (has(c, 's_burn')) {
+  if (has(c, 's_burn') && rnd() < M(c, 's_burn')) {
+    X(c, 's_burn');
     c.hp = Math.max(1, c.hp - p.maxhp * .2);
     log(c, 'danger', '精神力見底了——你燒掉自己的體力撐住意識（−20% HP）。');
     return;
@@ -559,7 +638,7 @@ function monAct(c, m, p) {
     m.acts = (m.acts || 0) + 1;
     if (m.acts >= T.every) {
       m.acts = 0; m.ch = { ...T };
-      if (has(c, 'r_scout')) m.atb -= .3;
+      if (has(c, 'r_scout')) { m.atb -= .3 * M(c, 'r_scout'); X(c, 'r_scout'); }
       log(c, 'danger tele', `${m.n} ${T.cast ? '開始詠唱' : '開始'}「${T.n}」……（蓄力中${T.aoe ? '・全隊' : T.tg === 'weak' ? '・瞄準最虛弱的人' : ''}）`);
       return;
     }
@@ -569,12 +648,17 @@ function monAct(c, m, p) {
   if (rel && rel.aoe) { hitPlayer(c, m, p, rel); if (c.state === 'hunt' && !c.loc.town) PA().hitAllies(c, m, rel); return; }
   const tg = PA().target(c, m, rel);
   // 掩護：要打殘血的隊友時，你衝過去替他挨
-  if (tg && has(c, 'g_cover') && tg.hp < tg.s.maxhp * .5 && c.hp > p.maxhp * .25 && !on(c.arts.st, 'stun') && !(c.arts.md > 0)) {
+  if (tg && has(c, 'g_cover') && tg.hp < tg.s.maxhp * .5 * M(c, 'g_cover') && c.hp > p.maxhp * .25 && !on(c.arts.st, 'stun') && !(c.arts.md > 0)) {
     log(c, 'me', `你衝到 ${tg.n} 前面，替他擋下 ${m.n} 的${rel ? `「${rel.n}」` : '攻擊'}！`);
-    PA().addThreat(c, m, 'me', 20);
+    PA().addThreat(c, m, 'me', 20); X(c, 'g_cover');
     hitPlayer(c, m, p, rel); return;
   }
-  if (tg) { PA().hitAlly(c, m, tg, rel); return; }
+  if (tg) {
+    const h0 = tg.hp;
+    PA().hitAlly(c, m, tg, rel);
+    if (on(c.arts.st, 'fortc') && tg.hp > 0 && tg.hp < h0) tg.hp = Math.min(tg.s.maxhp, tg.hp + (h0 - tg.hp) * .3); // 要塞術陣：隊友受到的傷害 −30%
+    return;
+  }
   hitPlayer(c, m, p, rel);
 }
 // 怪物的一下打在玩家身上（rel：蓄力的那一下；樓層主也用這個）
@@ -582,17 +666,18 @@ function hitPlayer(c, m, p, rel) {
   const a = c.arts, b = MONB(m);
   const mag = !!(rel && rel.mag), r = powOf(m) / E.pow(p);
   const dance = has(c, 'a_ks_dance'), fort = has(c, 'g_ks_fort');
-  let ev = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + E.areaHere(c).mist * .8 + p.ev, .02, dance ? .75 : .5);
+  if (on(a.st, 'holy')) { log(c, 'me hit', `聖光擋下了 ${m.n} 的${rel ? `「${rel.n}」` : '攻擊'}。`); return; } // 聖戰：無敵
+  let ev = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + E.areaHere(c).mist * .8 + p.ev, .02, dance ? .5 + .25 * M(c, 'a_ks_dance') : .5);
   if (on(a.st, 'blur')) ev += .35;
-  if (a.chant && !has(c, 'c_parallel')) ev *= .5;
+  if (a.chant) ev *= .5 + .5 * M(c, 'c_parallel');
   if (on(a.st, 'slow')) ev *= .5;
   if (mag) ev *= .5;
   if (a.md > 0 || on(a.st, 'stun')) ev = 0;
   // 要塞：不閃，迴避率全部變成格擋率
   let blockP = p.block;
-  if (fort) { if (!mag) blockP = Math.min(.75, blockP + ev); ev = 0; }
+  if (fort) { if (!mag) blockP = Math.min(.75, blockP + ev * M(c, 'g_ks_fort')); ev = 0; }
   let vanish = false;
-  if (has(c, 'a_vanish') && c.hp / p.maxhp < .25 && !(a.cd._vanish > 0) && a.md <= 0) { vanish = true; a.cd._vanish = 30; }
+  if (has(c, 'a_vanish') && c.hp / p.maxhp < .25 && !(a.cd._vanish > 0) && a.md <= 0) { vanish = true; a.cd._vanish = 30 / M(c, 'a_vanish'); X(c, 'a_vanish'); }
   const what = rel ? `「${rel.n}」` : '攻擊';
   const hide = on(a.st, 'hide');
   if (vanish || hide || rnd() < ev) {
@@ -600,18 +685,20 @@ function hitPlayer(c, m, p, rel) {
     if (hide) return;
     E.gain(c, 'agi', 1, r); F.onEvade(c);
     if (E.gw(c).t === 'dagger') c.riposte = true;
-    if (dance) c.atb = Math.min(1.2, c.atb + .15);
-    if (has(c, 'a_slip')) strike(c, p, m, .5, '閃身反手一刀', false, { gk: .3, noAct: 1 });
+    X(c, 'a_shadow');
+    if (has(c, 'x_ac')) a.st.silent = { t: 10 };
+    if (dance) { c.atb = Math.min(1.2, c.atb + .15 * M(c, 'a_ks_dance')); X(c, 'a_ks_dance'); }
+    if (has(c, 'a_slip')) { X(c, 'a_slip'); strike(c, p, m, .5 * M(c, 'a_slip'), '閃身反手一刀', false, { gk: .3, noAct: 1 }); }
     return;
   }
   if (on(a.st, 'stance')) {
     delete a.st.stance;
     log(c, 'me hit', `你用架式卸開了 ${m.n} 的${what}——`);
-    if (has(c, 'x_gs')) a.st.qcast = { t: 10 };
+    if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 };
     strike(c, p, m, 1.3, '順勢反擊', false, { noAct: 1 });
     return;
   }
-  if (on(a.st, 'brace')) { if (has(c, 'x_gs')) a.st.qcast = { t: 10 }; strike(c, p, m, .6, '的槍陣先刺中迎上來的牠', false, { gk: .5, noAct: 1 }); if (!c.mons.includes(m)) return; }
+  if (on(a.st, 'brace')) { if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; strike(c, p, m, .6, '的槍陣先刺中迎上來的牠', false, { gk: .5, noAct: 1 }); if (!c.mons.includes(m)) return; }
   const guard = on(a.st, 'guard');
   const parry = !!(rel && guard && has(c, 'g_cap')); // 不落：姿態彈反蓄力
   const crit = !rel && rnd() < .05;
@@ -619,15 +706,16 @@ function hitPlayer(c, m, p, rel) {
   if (crit) d *= 1.5;
   if (E.gw(c).t === 'heavy' && !mag) d *= .85; // 重武器用劍身擋
   const blk = !mag && rnd() < blockP;
-  if (blk) { d *= fort ? .15 : .3; if (has(c, 'x_gs')) a.st.qcast = { t: 10 }; }
+  if (blk) { d *= fort ? .15 : .3; if (fort) X(c, 'g_ks_fort'); if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; }
   let k = 1 - p.dr;
-  if (guard) k *= has(c, 'g_wall') ? .2 : .4;
+  if (guard) { k *= has(c, 'g_wall') ? .4 - .2 * M(c, 'g_wall') : .4; X(c, 'g_wall'); }
   if (parry) k *= .2;
   if (on(a.st, 'wall')) k *= .5;
+  if (on(a.st, 'watch')) k *= .7;                        // 獵人之盾：打斷後的守勢
   if (dance) k *= 1.3;
   if (has(c, 'a_ks_toxin')) k *= 1.15;
-  if (rel && has(c, 'g_brace')) k *= .65;
-  if (a.chant && has(c, 'c_ward')) k *= .6;
+  if (rel && has(c, 'g_brace')) { k *= 1 - .35 * M(c, 'g_brace'); X(c, 'g_brace'); }
+  if (a.chant && has(c, 'c_ward')) { k *= 1 - .4 * M(c, 'c_ward'); X(c, 'c_ward'); }
   d = Math.max(1, d * k);
   const raw = d;
   let note = '';
@@ -635,27 +723,30 @@ function hitPlayer(c, m, p, rel) {
     const s = Math.min(d, a.st.shield.v); a.st.shield.v -= s; d -= s; note += `（護盾擋下 ${Math.round(s)}）`;
     if (a.st.shield.v <= 0) delete a.st.shield;
   }
-  if (has(c, 's_ward') && a.mp >= 1 && d > 0) { const s = Math.min(d / 2, a.mp * 3); a.mp -= s / 3; d -= s; note += `（魔力盾擋下 ${Math.round(s)}）`; }
-  if (a.chant && has(c, 'x_bc') && a.mp >= 1 && d > 0) { const s = Math.min(d * .25, a.mp * 2); a.mp -= s / 2; d -= s; }
-  if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .6, (a.venge || 0) + d * (guard ? 2 : 1));
-  if (has(c, 'g_stagger') && d > 0) { const s = d * .3; d -= s; const st = a.st.stagger || (a.st.stagger = { t: 4, v: 0 }); st.v += s; st.t = 4; }
+  if (has(c, 's_ward') && a.mp >= 1 && d > 0) { X(c, 's_ward'); const s = Math.min(d * .5 * M(c, 's_ward'), a.mp * 3); a.mp -= s / 3; d -= s; note += `（魔力盾擋下 ${Math.round(s)}）`; }
+  if (a.chant && has(c, 'x_bc') && a.mp >= 1 && d > 0) { const s = Math.min(d * .25 * M(c, 'x_bc'), a.mp * 2); a.mp -= s / 2; d -= s; }
+  if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .6 * M(c, 'g_ks_venge'), (a.venge || 0) + d * (guard ? 2 : 1));
+  if (has(c, 'g_stagger') && d > 0) { X(c, 'g_stagger'); const s = d * .3 * M(c, 'g_stagger'); d -= s; const st = a.st.stagger || (a.st.stagger = { t: 4, v: 0 }); st.v += s; st.t = 4; }
   d = Math.round(d);
   c.hp -= d; c.sess.taken += d; a.lastHit = m.n;
-  F.onHit(c);
+  F.onHit(c); X(c, 'b_thick');
+  if (on(a.st, 'shura') && d > 0) { a.st.shura.n = Math.floor(a.st.shura.n / 2); if (!a.st.shura.n) delete a.st.shura; } // 修羅道：被打中層數掉一半
   if (rel) log(c, 'danger', `${m.n} ${rel.verb}！`);
   log(c, 'enemy hit' + (crit ? ' crit' : ''), blk ? `你用盾擋下了 ${m.n} 的攻擊，只受到 ${fmt(d)} 點傷害。${note}`
     : `${rel ? '' : m.n + ' ' + ['撲了上來', '咬了過來', '狠狠一擊'][Math.floor(rnd() * 3)] + '，'}你受到 ${fmt(d)} 點傷害${crit ? '（暴擊！）' : ''}${guard ? '（防禦姿態）' : ''}${note}。`);
   E.gain(c, 'end', 1, r);
   // 反擊、反彈
   if (guard && has(c, 'g_wall') && c.mons.includes(m)) {
-    const rf = Math.min(m.hp, Math.round(raw / k * .3));
+    const rf = Math.min(m.hp, Math.round(raw / k * .3 * M(c, 'g_wall')));
     if (rf > 0) { m.hp -= rf; log(c, 'me hit', `姿態把 ${fmt(rf)} 點傷害彈回給 ${m.n}。`); if (m.hp <= 0) E.kill(c, m); }
   }
-  if (blk && has(c, 'g_block') && c.mons.includes(m)) strike(c, p, m, .6, '用盾頂回去', false, { gk: .5, int: 1, noAct: 1 });
+  if (blk && has(c, 'g_block') && c.mons.includes(m)) { X(c, 'g_block'); strike(c, p, m, .6 * M(c, 'g_block'), '用盾頂回去', false, { gk: .5, int: 1, noAct: 1 }); }
+  // 影盾：格擋成功 → 閃到背後刺一刀（3 秒一次）
+  if (blk && has(c, 'x_ga') && c.mons.includes(m) && m.hp > 0 && !(a.cd._xga > 0)) { a.cd._xga = 3; CBt(c, 'x_ga', `盾一放下，你已經在 ${m.n} 背後了——`, 15); strike(c, p, m, M(c, 'x_ga'), '從背後刺進去', false, { gk: .3, noAct: 1, autoCrit: 1 }); }
   if (parry && c.mons.includes(m) && m.hp > 0) {
-    log(c, 'me hit feat', `你用姿態彈開了「${rel.n}」！`);
-    strike(c, p, m, 1.5, '順勢反擊', false, { gk: .5, noAct: 1 });
-    if (c.mons.includes(m)) applyM(c, p, m, 'stun', 2);
+    log(c, 'me hit feat', `你用姿態彈開了「${rel.n}」！`); X(c, 'g_cap');
+    strike(c, p, m, 1.5 * M(c, 'g_cap'), '順勢反擊', false, { gk: .5, noAct: 1 });
+    if (c.mons.includes(m)) applyM(c, p, m, 'stun', 2 * M(c, 'g_cap'));
   }
   // 附加狀態
   for (const [sk, [ch, secs]] of Object.entries((rel && rel.st) || {})) if (rnd() < ch) applyP(c, m, sk, secs);
@@ -666,11 +757,14 @@ function hitPlayer(c, m, p, rel) {
   }
   // 詠唱被打斷
   if (a.chant && rel && rel.brk) breakChant(c, `${m.n} 的衝撞把你撞飛`);
-  else if (a.chant && !has(c, 'c_parallel') && !(has(c, 'x_cr') && on(m.st, 'slow')) && rnd() < (rel ? 1 : .5) * (has(c, 'c_focus') ? .5 : 1)) breakChant(c, `${m.n} 的攻擊打中你`);
-  if (has(c, 'b_frenzy')) c.atb = Math.min(1.2, c.atb + .2);
+  else if (a.chant && !(has(c, 'x_cr') && on(m.st, 'slow'))) {
+    if (has(c, 'c_parallel')) X(c, 'c_parallel'); if (has(c, 'c_focus')) X(c, 'c_focus');
+    if (rnd() < (rel ? 1 : .5) * (1 - .5 * M(c, 'c_focus')) * (1 - M(c, 'c_parallel'))) breakChant(c, `${m.n} 的攻擊打中你`);
+  }
+  if (has(c, 'b_frenzy')) { c.atb = Math.min(1.2, c.atb + .2 * M(c, 'b_frenzy')); X(c, 'b_frenzy'); }
   if (has(c, 'g_grudge')) a.gr = Math.min(5, (a.gr || 0) + 1);
-  if (has(c, 'g_auto') && c.hp > 0 && c.hp < p.maxhp * .35 && !(a.cd._auto > 0) && !guard) {
-    a.st.guard = { t: GUARD_T }; a.cd._auto = 20; log(c, 'me', '身體自己動了——你擺出防禦姿態。');
+  if (has(c, 'g_auto') && c.hp > 0 && c.hp < p.maxhp * .35 * M(c, 'g_auto') && !(a.cd._auto > 0) && !guard) {
+    a.st.guard = { t: GUARD_T }; a.cd._auto = 20 / M(c, 'g_auto'); X(c, 'g_auto'); log(c, 'me', '身體自己動了——你擺出防禦姿態。');
   }
   if (on(a.st, 'undying')) c.hp = Math.max(1, c.hp);
   if (c.hp <= 0 && !saveFromDeath(c, p)) E.faint(c, m);
@@ -678,12 +772,17 @@ function hitPlayer(c, m, p, rel) {
 function saveFromDeath(c, p) {
   const a = c.arts;
   if (has(c, 'g_last') && !(a.cd._last > 0)) {
-    c.hp = 1; a.st.shield = { t: 20, v: p.maxhp * .3 }; a.cd._last = 300;
+    c.hp = 1; a.st.shield = { t: 20, v: p.maxhp * .3 * M(c, 'g_last') }; a.cd._last = 300 / M(c, 'g_last'); X(c, 'g_last');
     log(c, 'feat', '最後防線！你咬牙撐住了，身上浮起一層護盾。');
     return true;
   }
+  if (has(c, 't_gbc') && !a.holyUsed) {   // 不滅聖戰
+    a.holyUsed = 1; c.hp = 1; const t = Math.round(5 * M(c, 't_gbc') * 10) / 10; a.st.holy = { t }; a.chant = null;
+    CB(c, 't_gbc', `你沒有倒下——聖戰 ${t} 秒：無敵、魔法瞬發！`);
+    return true;
+  }
   if (has(c, 'b_undying') && !(a.cd._undy > 0)) {
-    c.hp = 1; a.st.undying = { t: 5 }; a.cd._undy = has(c, 'b_cap') ? 90 : 180;
+    c.hp = 1; a.st.undying = { t: 5 }; a.cd._undy = (has(c, 'b_cap') ? 90 : 180) / M(c, 'b_undying'); X(c, 'b_undying');
     log(c, 'danger', '不死——倒下之前還有 5 秒。打倒一隻怪就能活下來！');
     return true;
   }
@@ -696,17 +795,21 @@ function fightTick(c, p) {
   for (const k of Object.keys(a.cd)) { a.cd[k] -= TICK; if (a.cd[k] <= 0) delete a.cd[k]; }
   if (a.md > 0) { a.md -= TICK; if (a.md <= 0) { a.md = 0; log(c, 'sys', '你搖搖晃晃地站了起來。'); } }
   const fight = c.mons.length > 0;
-  a.mp = Math.min(p.maxmp, a.mp + p.maxmp * (fight ? .006 : .03) * (has(c, 'c_well') ? 2 : 1) * TICK);
+  a.mp = Math.min(p.maxmp, a.mp + p.maxmp * (fight ? .006 : .03) * (1 + M(c, 'c_well')) * TICK);
   // 玩家身上的狀態
   let undyEnd = false;
   for (const [k, s] of Object.entries(a.st)) {
-    if (s.d && (k === 'bleed' || k === 'burn' || k === 'poison')) { const d = s.d * TICK * (has(c, 'b_numb') ? .5 : 1); c.hp -= d; c.sess.taken += d; }
+    if (s.d && (k === 'bleed' || k === 'burn' || k === 'poison')) { const d = s.d * TICK * (1 - .5 * M(c, 'b_numb')); c.hp -= d; c.sess.taken += d; }
     if (k === 'stagger') { const d = s.v * TICK / Math.max(TICK, s.t); s.v -= d; c.hp -= d; }
     s.t -= TICK;
-    if (s.t <= 0) { delete a.st[k]; if (k === 'undying') undyEnd = true; }
+    if (s.t <= 0) {
+      delete a.st[k]; if (k === 'undying') undyEnd = true;
+      if (k === 'holy') { c.hp = Math.max(c.hp, 1) + p.maxhp * .3; c.hp = Math.min(p.maxhp, c.hp); log(c, 'feat', '聖戰結束，殘留的光替你補回了 30% HP。'); }
+    }
   }
-  if (has(c, 'g_vigor') && (on(a.st, 'guard') || on(a.st, 'stance') || on(a.st, 'brace') || on(a.st, 'wall'))) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .02 * TICK);
-  if (on(a.st, 'undying')) c.hp = Math.max(1, c.hp);
+  if (has(c, 'g_vigor') && (on(a.st, 'guard') || on(a.st, 'stance') || on(a.st, 'brace') || on(a.st, 'wall'))) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .02 * M(c, 'g_vigor') * TICK); X(c, 'g_vigor', TICK); }
+  if (on(a.st, 'undying') || on(a.st, 'holy')) c.hp = Math.max(1, c.hp);
+  if (on(a.st, 'fortc')) for (const m of c.mons) if (!m.ext && m.st) m.st.slow = { t: Math.max(1, (m.st.slow && m.st.slow.t) || 0) }; // 要塞術陣：怪物緩速
   if (undyEnd || (c.hp <= 0 && !saveFromDeath(c, p))) {
     if (undyEnd) log(c, 'danger', '撐不住了……');
     E.faint(c, { n: a.lastHit || '傷勢', k: '', hp: 0, maxhp: 1 });
@@ -717,7 +820,7 @@ function fightTick(c, p) {
     a.chant.t -= TICK * speedK(c);
     if (a.chant.t <= 0) {
       const ch = a.chant; a.chant = null;
-      cast(c, p, ch.k, c.mons.find((m) => m.id === ch.tg) || defTarget(c));
+      chantDone(c, p, ch);
       if (c.state !== 'hunt') return;
     }
   }
@@ -726,14 +829,14 @@ function fightTick(c, p) {
     if (!m.ch || m.ch._rd) continue;
     m.ch._rd = 1;
     if (m.ch.noInt || a.cd._read > 0) continue;
-    a.cd._read = 15; log(c, 'me', `你早就看穿了 ${m.n} 的動作——`); interrupt(c, m);
+    a.cd._read = 15 / M(c, 'r_cap'); X(c, 'r_cap'); log(c, 'me', `你早就看穿了 ${m.n} 的動作——`); interrupt(c, m);
   }
   // 殘響法陣：每秒對全部的怪 魔法攻擊 ×0.3（吃弱點、抗性；樓層主也算）
   if (on(a.st, 'circle')) {
     const el = a.st.circle.v;
     for (const m of [...c.mons]) {
       if (!c.mons.includes(m) || m.hp <= 0) continue;
-      const ek = el && weakOf(m).includes(el) ? (has(c, 'c_amp') ? 2 : 1.5) : el && resOf(m).includes(el) ? .5 : 1;
+      const ek = el && weakOf(m).includes(el) ? (1.5 + .5 * M(c, 'c_amp')) : el && resOf(m).includes(el) ? .5 : 1;
       const d = Math.min(m.hp, p.matk * .3 * ek * TICK);
       m.hp -= d; c.sess.dealt += d; PA().onPlayerHit(c, m, d);
       if (m.hp <= 0) { log(c, 'me hit', `${m.n} 倒在法陣裡。`); if (m.ext) BO().defeat(c, null); else E.kill(c, m); if (c.state !== 'hunt') return; }
@@ -745,7 +848,7 @@ function fightTick(c, p) {
     const S = mst(m);
     if (m.sti > 0) m.sti -= TICK;
     let dot = 0;
-    if (on(S, 'bleed')) dot += S.bleed.d * S.bleed.n;
+    if (on(S, 'bleed')) dot += S.bleed.d * (S.bleed.w || S.bleed.n);
     if (on(S, 'burn')) dot += S.burn.d;
     if (dot) {
       const d = Math.min(m.hp, dot * TICK); m.hp -= d; c.sess.dealt += d;
@@ -760,10 +863,11 @@ function restTick(c, p) {
   for (const k of Object.keys(a.cd)) { a.cd[k] -= TICK; if (a.cd[k] <= 0) delete a.cd[k]; }
   for (const [k, s] of Object.entries(a.st)) { s.t -= TICK; if (s.t <= 0 || k === 'undying') delete a.st[k]; }
   a.md = Math.max(0, a.md - TICK); a.chant = null;
-  a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .03 * (has(c, 'c_well') ? 2 : 1) * TICK);
+  if (c.hp < p.maxhp) { X(c, 'r_herb', TICK); X(c, 'r_kite', TICK); } // 兩波之間回血：草藥學、游擊的熟練度
+  a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .03 * (1 + M(c, 'c_well')) * TICK);
 }
 const canAct = (c) => (!c.arts.chant || has(c, 's_ks_chant')) && !(c.arts.md > 0) && !on(c.arts.st, 'stun');
-const speedK = (c) => (on(c.arts.st, 'haste') ? 1.35 : 1) * (on(c.arts.st, 'slow') ? .7 : 1) * (madOn(c) ? 1.3 : 1) * (has(c, 'r_ks_snipe') ? .7 : 1);
+const speedK = (c) => (on(c.arts.st, 'haste') ? 1.35 : 1) * (on(c.arts.st, 'slow') ? .7 : 1) * (madOn(c) ? 1 + .3 * M(c, 'b_ks_mad') : 1) * (has(c, 'r_ks_snipe') ? .7 : 1) * (on(c.arts.st, 'shura') ? 1 + .03 * c.arts.st.shura.n : 1);
 const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : (on(m.st, 'slow') ? .6 : 1) * (zerk(m) ? 1.3 : 1);
 
 // ---------------- 新的怪出現 ----------------
@@ -780,19 +884,19 @@ function onSpawn(c, m) {
   if (m.ext || !c.mons.includes(m)) return;
   // 陷阱（連環陷阱：每隻都踩到，只緩速）
   const snare = has(c, 'r_snare');
-  if (snare || (has(c, 'r_trap') && rnd() < .3)) {
+  if (snare || (has(c, 'r_trap') && rnd() < .3 * M(c, 'r_trap'))) {
     const p = E.stats(c);
-    log(c, 'me', `${m.n} 踩到了你設的陷阱！`);
-    if (snare) applyM(c, p, m, 'slow', 5); else applyM(c, p, m, 'stun', 2);
-    if (has(c, 'x_ar')) { c.atb = Math.max(c.atb, 1); c.arts.nc = 1; }
+    log(c, 'me', `${m.n} 踩到了你設的陷阱！`); m.trapped = 1;
+    if (snare) { applyM(c, p, m, 'slow', 5 * M(c, 'r_snare')); X(c, 'r_snare'); } else { applyM(c, p, m, 'stun', 2); X(c, 'r_trap'); }
+    if (has(c, 'x_ar')) { c.atb = Math.max(c.atb, 1); c.arts.nc = 1; CBt(c, 'x_ar', `${m.n} 一踩進陷阱，你就撲了上去。`, 10); }
     const el = c.arts.spells.map((k) => SPELLS[k].el).find(Boolean);
-    if (has(c, 'x_sr') && el) strike(c, p, m, 1, `陷阱裡的${ELEM[el]}之力炸開，`, false, { mag: 1, el, noGain: 1, noAct: 1 });
+    if (has(c, 'x_sr') && el && c.mons.includes(m)) { CBt(c, 'x_sr', `陷阱裡的${ELEM[el]}之力炸開了！`, 10); strike(c, p, m, M(c, 'x_sr'), `陷阱裡的${ELEM[el]}之力炸開，`, false, { mag: 1, el, noGain: 1, noAct: 1 }); }
   }
-  if (has(c, 'a_ambush')) c.atb = Math.min(1, c.atb + .3);
+  if (has(c, 'a_ambush')) { c.atb = Math.min(1, c.atb + .3 * M(c, 'a_ambush')); X(c, 'a_ambush'); }
   // 衝鋒：一出現就衝上去先砍一下
   if (has(c, 'b_charge') && c.hp > 0 && c.mons.includes(m)) {
-    const p = E.stats(c);
-    strike(c, p, m, .8, '衝上去先砍', false, { gk: .5, noAct: 1, st: { stun: [.3, 1] } });
+    const p = E.stats(c); X(c, 'b_charge');
+    strike(c, p, m, .8 * M(c, 'b_charge'), '衝上去先砍', false, { gk: .5, noAct: 1, st: { stun: [.3 * M(c, 'b_charge'), 1] } });
   }
 }
 
@@ -825,14 +929,14 @@ const inStyle = (c, s) => inStyleOf(c.arts.sn, s);
 // 在 sn（已經學會的）之上，學 k 缺什麼；回傳原因（null＝可以）。不看剩幾點
 function nodeWhy(c, sn, k) {
   const N = NODE[k]; if (!N) return '沒有這個節點。';
+  if ((c.lv || 1) < N.lv) return `Lv.${N.lv} 才能學。`;
   if (N.s === 'combo') {
     const miss = Object.entries(N.need).filter(([s, n]) => inStyleOf(sn, s) < n);
-    if (miss.length) return `要在「${STYLES[N.a].n}」和「${STYLES[N.b].n}」各投入 ${AD.COMBO_NEED} 點（${miss.map(([s]) => `${STYLES[s].n}目前 ${inStyleOf(sn, s)} 點`).join('、')}）。`;
+    if (miss.length) return `要在${N.ss.map((s) => `「${STYLES[s].n}」`).join('、')}各投入 ${AD.COMBO_NEED} 點（${miss.map(([s]) => `${STYLES[s].n}目前 ${inStyleOf(sn, s)} 點`).join('、')}）。`;
     return null;
   }
   const need = AD.TIER_NEED[N.t] || 0, got = inStyleOf(sn, N.s) - (sn[k] ? 1 : 0);
   if (got < need) return `要先在「${STYLES[N.s].n}」投入 ${need} 點（目前 ${got} 點）。`;
-  if (N.cap && (c.lv || 1) < AD.CAP_LV) return `頂點節點要 Lv.${AD.CAP_LV} 才能學。`;
   if (N.req && !N.req.some((r) => sn[r])) return `要先學會${N.req.map((r) => `「${NODE[r].n}」`).join('或')}。`;
   if (N.x) { const o = Object.keys(sn).find((x) => x !== k && NODE[x] && NODE[x].x === N.x); if (o) return `跟「${NODE[o].n}」只能選一個（要換就得重置流派）。`; }
   return null;
@@ -844,7 +948,7 @@ function learnNode(c, k) {
   if (ptsAll(c) - ptsUsed(c) <= 0) return '沒有流派點數了（公會任務給，升級也會給 2 點）。';
   const why = nodeWhy(c, a.sn, k); if (why) return why;
   a.sn[k] = 1;
-  log(c, 'sys', `${N.s === 'combo' ? '組合' : '流派「' + STYLES[N.s].n + '」'}：學會了【${N.n}】——${N.d}`);
+  log(c, 'sys', `${N.s === 'combo' ? '組合' : '流派「' + STYLES[N.s].n + '」'}：學會了【${N.n}】（熟練度 ${AD.RANK_N[rankOf(c, k)]}）——${AD.fmtD(N.d, M(c, k))}`);
   const hp = E.stats(c).maxhp; if (c.hp > hp) c.hp = hp;
   return null;
 }
@@ -904,7 +1008,8 @@ const CATALOG = {
   order: AD.ART_ORDER,
   spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw }])),
   styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, nodes: S.nodes }])),
-  combos: AD.COMBOS, comboNeed: AD.COMBO_NEED, capLv: AD.CAP_LV,
+  combos: AD.COMBOS, comboNeed: AD.COMBO_NEED, tierLv: AD.TIER_LV, rankK: AD.RANK_K, rankAt: AD.RANK_AT, rankN: AD.RANK_N,
+  lv: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.lv])), mx: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.mx])), u: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.u])),
   tier: AD.TIER_NEED, gmin: AD.GAM_MIN, gmax: AD.GAM_MAX, smax: AD.SPELL_MAX, reset: AD.STYLE_RESET, md: AD.MIND_DOWN,
   wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])),
 };
@@ -927,6 +1032,7 @@ function view(c) {
       st: madOn(c, p) ? [...stList(a.st), { k: 'mad', n: '狂化', t: null, bad: false }] : stList(a.st), gam: a.gam, res: a.res, slots: slots(c), custom: !!a.custom, q: a.q,
       wt: t, mastery: Object.fromEntries(Object.entries(a.mastery).map(([k, v]) => [k, Math.floor(v)])),
       cd: Object.fromEntries(Object.entries(a.cd).filter(([k]) => k[0] !== '_').map(([k, v]) => [k, Math.ceil(v)])),
+      nr: Object.fromEntries(Object.keys(a.sn).map((k) => [k, rankOf(c, k)])), nx: Object.fromEntries(Object.keys(a.sn).map((k) => [k, Math.floor((a.nm && a.nm[k]) || 0)])), cc: a.cc || {}, lv: c.lv || 1,
       spells: a.spells, sn: Object.keys(a.sn), pts: ptsAll(c) - ptsUsed(c), used: ptsUsed(c), shield: !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield'),
       aw: Object.entries(SPELLS).filter(([k, S]) => S.aw && !a.spells.includes(k)).map(([k, S]) => ({ hint: S.aw.hint, pct: Math.min(99, Math.floor(((c.cnt || {})[S.aw.c] || 0) / S.aw.need * 100)) })),
     },
@@ -979,30 +1085,41 @@ function command(c, m) {
 
 // ---------------- 鉤子 ----------------
 H.on('init', init);
+// 升級：列出這一級解鎖的流派節點（先列你有投點的流派）
+H.on('levelUp', (c) => {
+  const a = c.arts; if (!a) return;
+  const L = Object.entries(NODE).filter(([, N]) => N.lv === c.lv);
+  if (!L.length) return;
+  const mine = L.filter(([, N]) => (N.s === 'combo' ? N.ss.every((s) => inStyle(c, s) > 0) : inStyle(c, N.s) > 0)).map(([, N]) => N.n);
+  const rest = L.length - mine.length;
+  log(c, 'feat', `✦ 新的流派節點解鎖了：${mine.length ? mine.slice(0, 10).join('、') + (mine.length > 10 ? ` 等 ${mine.length} 個` : '') + (rest ? `；其他流派還有 ${rest} 個` : '') : `${L.length} 個（Lv.${c.lv} 的節點）`}。到「戰技 › 流派」看看。`);
+});
 H.on('stats', (c, o) => {
   if (!c.arts) return;
   const add = (k, v) => { o[k] = (o[k] || 0) + v; };
-  if (has(c, 'g_block')) add('block', .04);
-  if (has(c, 'b_thick')) add('hpPct', .12);
-  if (has(c, 'a_shadow')) add('evade', .06);
-  if (has(c, 'r_herb')) { add('potionHeal', .25); add('idleK', 1); }
-  if (has(c, 'r_kite')) add('restK', 1);
-  if (has(c, 'c_well')) add('mpPct', .3);
+  if (has(c, 'g_block')) add('block', .04 * M(c, 'g_block'));
+  if (has(c, 'b_thick')) add('hpPct', .12 * M(c, 'b_thick'));
+  if (has(c, 'a_shadow')) add('evade', .06 * M(c, 'a_shadow'));
+  if (has(c, 'r_herb')) { add('potionHeal', .25 * M(c, 'r_herb')); add('idleK', M(c, 'r_herb')); }
+  if (has(c, 'r_kite')) add('restK', M(c, 'r_kite'));
+  if (has(c, 'c_well')) add('mpPct', .3 * M(c, 'c_well'));
 });
 H.on('kill', (c, m) => {
   const a = c.arts; if (!a) return;
   const p = E.stats(c);
-  if (has(c, 'a_chain')) c.atb = Math.max(c.atb, 1);
-  if (has(c, 'b_lust')) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .05);
-  if (has(c, 'a_cap') && c.state === 'hunt') a.st.hide = { t: 3 };
-  if (has(c, 'x_ab') && on(m.st, 'bleed')) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .08); a.feast = 1; }
-  if (on(a.st, 'undying')) { delete a.st.undying; c.hp = Math.max(c.hp, p.maxhp * .3); log(c, 'feat', '你在倒下前打倒了牠——活下來了！'); }
+  if (has(c, 'a_chain')) { c.atb = Math.min(1.2, Math.max(c.atb, c.atb + M(c, 'a_chain'))); X(c, 'a_chain'); }
+  if (has(c, 'b_lust')) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .05 * M(c, 'b_lust')); X(c, 'b_lust'); }
+  if (has(c, 'a_cap') && c.state === 'hunt') { a.st.hide = { t: Math.round(3 * M(c, 'a_cap') * 10) / 10 }; X(c, 'a_cap'); }
+  if (has(c, 'x_ab') && on(m.st, 'bleed')) { const h = p.maxhp * .08 * M(c, 'x_ab'); c.hp = Math.min(p.maxhp, c.hp + h); a.feast = 1; CBt(c, 'x_ab', `${m.n} 流乾了血，你吸回 ${Math.round(h)} HP，下一擊 +30%。`, 15); }
+  if (on(a.st, 'undying')) { delete a.st.undying; c.hp = Math.max(c.hp, p.maxhp * .3 * M(c, 'b_undying')); log(c, 'feat', '你在倒下前打倒了牠——活下來了！'); }
+  if (has(c, 'r_hunt') && a.hunt && a.hunt.k === m.k) X(c, 'r_hunt');
   a.hunt = a.hunt && a.hunt.k === m.k ? { k: m.k, n: a.hunt.n + 1 } : { k: m.k, n: 0 };
+  if (has(c, 't_bab') && c.state === 'hunt') { const s = a.st.shura || (a.st.shura = { t: 60, n: 0 }); s.n = Math.min(10, s.n + 1); s.t = 60; CBt(c, 't_bab', `修羅道 ${s.n} 層——殺意越來越濃。`, 20); }
   if ((m.elite || m.rare) && rnd() < .015) grimDrop(c);
 });
 // 回到地面、倒下：狀態清掉，精神力回滿
-const rest = (c) => { const a = c.arts; if (!a) return; a.st = {}; a.chant = null; a.md = 0; a.gr = 0; a.q = null; a.qb = 0; a.cd = {}; a.venge = 0; a.vgo = 0; a.nc = 0; a.feast = 0; };
-H.on('town', (c) => { rest(c); c.arts.mp = E.stats(c).maxmp; });
+const rest = (c) => { const a = c.arts; if (!a) return; a.st = {}; a.chant = null; a.md = 0; a.gr = 0; a.q = null; a.qb = 0; a.cd = {}; a.venge = 0; a.vgo = 0; a.nc = 0; a.feast = 0; a.gsc = 0; a.sil = 0; a.scF = 0; a.scN = 0; a.scFree = 0; a.brN = 0; };
+H.on('town', (c) => { rest(c); c.arts.holyUsed = 0; c.arts.mp = E.stats(c).maxmp; });
 H.on('faint', (c) => rest(c));
 // 更新恩惠：魔法覺醒（一次最多一個）
 H.on('update', (c) => {
