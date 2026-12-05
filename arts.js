@@ -232,7 +232,6 @@ function styleK(c, p, m, o) {
   if (has(c, 'r_hunt') && a.hunt && a.hunt.k === m.k) k *= 1 + .05 * Math.min(6, a.hunt.n);
   if (madOn(c, p)) k *= 1.25;                                                // 狂化
   if (o.mag && has(c, 'x_cr') && (on(m.st, 'stun') || on(m.st, 'slow'))) k *= 1.3; // 陣地
-  if (o.ultra) k *= .75;                                                     // 超短文
   if (o.flood) k *= o.flood;                                                 // 魔力傾注
   return k;
 }
@@ -355,7 +354,7 @@ function doAct(c, p, act, tg) {
   switch (act) {
     case 'attack': a.shu = 1; return attack(c, p, tg);
     case 'guard':
-      if (has(c, 'b_roar')) { a.st.roar = { t: 30, n: 3, k: 1.4 }; log(c, 'me', '你仰天怒吼！接下來 3 次出手 +40%。'); }
+      if (has(c, 'b_roar')) { const n = has(c, 'x_gb') ? 4 : 3; a.st.roar = { t: 30, n, k: 1.4 }; log(c, 'me', `你仰天怒吼！接下來 ${n} 次出手 +40%。`); }
       else {
         a.st.guard = { t: guardT(c) };
         if (has(c, 'x_gb')) { a.st.roar = { t: 30, n: 2, k: 1.3 }; log(c, 'me', '你架起武器低吼一聲（防禦姿態＋怒吼：接下來 2 次出手 +30%）。'); }
@@ -393,7 +392,7 @@ function attack(c, p, tg) {
 }
 function drinkPotion(c, p) {
   const before = c.hp;
-  let h = E.potHeal(p); if (has(c, 'b_rage')) h *= .5;
+  let h = E.potHeal(p);
   c.hp = Math.min(p.maxhp, c.hp + h); c.potions--;
   cnt(c, 'pot');
   log(c, 'me', `喝藥 +${Math.round(c.hp - before)} HP（剩 ${c.potions}）`);
@@ -481,7 +480,7 @@ function startSpell(c, p, k, tg) {
   if (t > 0 && on(a.st, 'qcast')) { t = 0; delete a.st.qcast; log(c, 'me', '擋下的那股力道還在手上——魔法瞬間成形！'); } // 魔力格擋
   if (t > 0 && a.qb) { t = Math.max(.5, t - a.qb); a.qb = 0; }
   if (t > 0 && has(c, 'x_bc')) t *= 1 - .06 * Math.floor(clamp(1 - c.hp / p.maxhp, 0, 1) * 10); // 狂詠
-  if (t > 0 && has(c, 'x_cg')) { t *= 1.2; a.st.guard = { t: t + 1 }; }       // 聖壁
+  if (t > 0 && has(c, 'x_cg')) { a.st.guard = { t: t + 1 }; }       // 聖壁
   if (t <= 0) {
     log(c, 'me spell', `「${S.chant}」`);
     cast(c, p, k, tg, false, ultra);
@@ -625,8 +624,6 @@ function hitPlayer(c, m, p, rel) {
   if (guard) k *= has(c, 'g_wall') ? .2 : .4;
   if (parry) k *= .2;
   if (on(a.st, 'wall')) k *= .5;
-  if (on(a.st, 'roar') && !has(c, 'x_gb')) k *= 1.2;
-  if (has(c, 'a_shadow')) k *= 1.1;
   if (dance) k *= 1.3;
   if (has(c, 'a_ks_toxin')) k *= 1.15;
   if (rel && has(c, 'g_brace')) k *= .65;
