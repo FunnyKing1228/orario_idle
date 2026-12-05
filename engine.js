@@ -1,0 +1,717 @@
+// 歐拉麗・文字掛機版：戰鬥引擎（純邏輯，不碰網路和檔案，伺服器和模擬器共用）
+'use strict';
+const D = require('./data');
+const I = require('./items');
+const Q = require('./quest');
+const R = () => rnd();          // 給 items.js 用的亂數
+const INV_MAX = 100;
+
+const TICK = 0.5;              // 每次推進 0.5 秒
+const GRACE = Number(process.env.GRACE_S || 120); // 斷線 2 分鐘內照打（測試可用環境變數縮短）
+const LOG_MAX = 200;
+const SEARCH = 1.5;
+const EXTRA = 2;               // 已經在打的時候，第二、三隻出現的間隔倍率            // 沒怪時找下一隻最多幾秒
+const MON_GAP = 1.6;           // 怪物出手間隔比玩家慢的倍率（同樣的速度值）
+const GAIN_K = 0.28;           // 成長係數：用 sim.js 校準
+const STAT_KEYS = ['str', 'end', 'dex', 'agi', 'mag'];
+
+let rnd = Math.random;
+function setRandom(f) { rnd = f; }
+// 世界廣播（伺服器接上；模擬器不用）
+let emit = () => {};
+function setEmit(f) { emit = f; }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+
+// ---------------- 角色 ----------------
+function newChar(id, name, weapon) {
+  const c = mkChar(id, name, weapon);
+  c.eq.weapon = fromGear(c.wt); c.eq.armor = fromGear('none');
+  c.hp = stats(c).maxhp;
+  return c;
+}
+function mkChar(id, name, weapon) {
+  return {
+    id, name, wt: D.WEAP[weapon] ? weapon : 'dagger', lv: 1,
+    eq: {}, inv: [], invVer: 1, filter: defFilter(), ws: {}, mats: {}, trip: null,
+    st: { str: 0, end: 0, dex: 0, agi: 0, mag: 0 },
+    pend: { str: 0, end: 0, dex: 0, agi: 0, mag: 0 },
+    hp: 0, money: 500, potions: 5, bag: {}, stones: 0, stoneN: 0,
+    loc: { town: true }, maxFloor: 1, floorKills: {}, explore: {},
+    hunt: true, tactic: { potAt: 45, fleeAt: 30, engageAt: 30, stopNoPot: false },
+    state: 'town',            // town / hunt / rest / away
+    mons: [], spawnIn: 2, atb: 0, combo: 0, riposte: false, nextId: 1,
+    online: false, lastSeen: 0,
+    log: [], logSeq: 0,
+    sess: null,               // 這趟下潛的統計
+    created: Date.now(),
+  };
+}
+
+// 能力值 → 戰鬥數值（公式沿用動作版 pStats 的 Lv.1 部分）＋九格裝備的屬性
+function stats(c) {
+  const t = D.WTYPE[gw(c).t], s = c.st, x = gearSum(c), g = (k) => x[k] || 0;
+  const maxhp = Math.round((40 + s.end * .12 + s.str * .03 + g('hp')) * (1 + g('hpPct')));
+  return {
+    maxhp,
+    // 出手越慢每下越重（乘上間隔倍率），各武器的基本每秒傷害一樣，差別在類型係數和特色
+    atk: (6 + s.str * .05) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * t.dmg * t.gap * (1 + g('atkPct')),
+    // 裝備的防禦 ×0.6 加上去（動作版的數字直接用會太硬）
+    def: (1 + s.end * .03 + g('def') * .6) * (1 + g('defPct')),
+    spd: (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')),
+    dex: 45 + s.dex + g('dex'),
+    crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)) + g('crit'),
+    critDmg: .5 + g('critDmg'), pen: Math.min(.8, g('armorPen')), aoe: g('aoeDmg'),
+    block: Math.min(.5, g('block')), dr: Math.min(.5, g('dmgTaken')), potK: g('potionHeal'),
+    gap: t.gap,
+    ev: g('evade'), regen: g('regenPct'), kheal: g('killHeal'),
+    travel: Math.min(.6, g('travel')), lure: Math.min(.5, g('lure')), val: g('val'),
+  };
+}
+// 目前的武器類型和名字（空手就用創角選的類型）
+function gw(c) { const w = c.eq && c.eq.weapon; return w ? { t: w.sub, n: w.n } : { t: c.wt || 'dagger', n: '拳頭' }; }
+// 九格裝備的屬性加總
+function gearSum(c) {
+  const o = {};
+  for (const sl of I.SLOTS) { const it = c.eq && c.eq[sl]; if (it) for (const [k, v] of Object.entries(I.itemStats(it))) o[k] = (o[k] || 0) + v; }
+  return Q.talentStats(c, o);
+}
+const gearFx = gearSum;
+const potHeal = (p) => Math.round((D.POTION.flat + p.maxhp * D.POTION.pct) * (1 + p.potK));
+const pow = (u) => u.atk * 1.5 + u.def * 2 + u.maxhp * .15 + u.spd * .05;
+
+// ---------------- 紀錄 ----------------
+function log(c, cls, s) {
+  c.log.push({ i: ++c.logSeq, t: Date.now(), c: cls, s });
+  if (c.log.length > LOG_MAX) c.log.splice(0, c.log.length - LOG_MAX);
+}
+
+// ---------------- 成長 ----------------
+// 跟動作版 gain() 同一個形狀：對手越強長越多，能力越高長越慢
+function gain(c, k, base, ratio) {
+  if (!c.sess) return;
+  const cur = c.st[k] + c.pend[k];
+  if (cur >= 999) return;
+  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100);
+  c.pend[k] = Math.min(999 - c.st[k], c.pend[k] + g);
+}
+
+// ---------------- 地下城 ----------------
+function spawn(c) {
+  const f = c.loc.f, z = areaHere(c), fk = D.floorK(f);
+  const k = z.rare && rnd() < z.rare[1] ? z.rare[0] : pick(z.mons), b = D.MON[k];
+  // 稀有怪不吃區域倍率（牠本身就是重點）
+  const hk = b.rare ? 1 : z.hpK, ak = b.rare ? 1 : z.atkK;
+  const hp = Math.round(b.hp * fk * hk);
+  const m = {
+    id: c.nextId++, k, n: b.n, hp, maxhp: hp, lv: b.lv + (b.rare ? 0 : z.lv), rare: !!b.rare,
+    atk: b.atk * fk * ak, def: b.def * fk, spd: b.spd, dex: b.dex * fk,
+    val: Math.max(1, Math.round(b.val * fk * z.valK * D.VAL_K * D.earlyK(f))),
+    atb: z.firstK ? .55 + rnd() * .4 : rnd() * .4, age: 0,
+  };
+  // 同名的怪加上編號，紀錄比較好認：用第一個沒人用的
+  const used = new Set(c.mons.filter((x) => x.k === k).map((x) => x.n));
+  m.n = ['', 'Ｂ', 'Ｃ', 'Ｄ', 'Ｅ'].map((s) => b.n + s).find((n) => !used.has(n)) || b.n;
+  c.mons.push(m);
+  if (m.rare) { log(c, 'rare', `稀有怪物 ${m.n} 出現了！`); emit(`${c.name} 在 B${f} 遇到了稀有怪物「${m.n}」。`); }
+  else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));
+  // 長槍：新的怪一出現就先刺一下
+  if (gw(c).t === 'spear' && c.hp > 0) strike(c, stats(c), m, .6, '搶先刺出');
+}
+
+function hitRoll(aDex, dDex, mist = 0) { return rnd() < clamp(.85 + (aDex - dDex) / 300 - mist, .3, .97); }
+
+// 對一隻怪出一下；回傳造成的傷害
+function strike(c, p, m, mul, verb, aoe) {
+  if (aoe) mul *= 1 + p.aoe;
+  const r = pow({ atk: m.atk, def: m.def, maxhp: m.maxhp, spd: m.spd }) / pow(p);
+  if (!hitRoll(p.dex, m.dex, areaHere(c).mist)) { log(c, 'me miss hit', `你${verb}，被 ${m.n} 躲開了。`); gain(c, 'dex', .15, r); return 0; }
+  let mult = mul;
+  if (c.riposte) { mult *= 1.5; c.riposte = false; }
+  const crit = rnd() < p.crit;
+  let d = Math.max(1, p.atk * mult * (.85 + rnd() * .3) - m.def * .5 * (1 - p.pen));
+  if (crit) d *= 1 + p.critDmg;
+  d = Math.round(Math.min(d, m.hp));
+  m.hp -= d;
+  c.sess.dealt += d;
+  log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${crit ? '（暴擊！）' : ''}。`);
+  // 出手慢的武器每下長得多，每秒的成長跟快武器一樣
+  gain(c, 'str', p.gap, r); gain(c, 'dex', .35 * p.gap, r);
+  if (m.hp <= 0) kill(c, m);
+  return d;
+}
+
+function kill(c, m) {
+  c.mons = c.mons.filter((x) => x !== m);
+  c.stones += m.val; c.stoneN++;
+  c.sess.kills++; c.sess.val += m.val;
+  c.book = c.book || {}; c.book[m.k] = (c.book[m.k] || 0) + 1;
+  { const p = stats(c); if (p.kheal) c.hp = Math.min(p.maxhp, c.hp + p.kheal); }
+  if (m.rare) emit(`${c.name} 在 B${c.loc.f} 打倒了稀有怪物「${m.n}」！`);
+  const f = c.loc.f;
+  c.floorKills[f] = (c.floorKills[f] || 0) + 1;
+  explore(c, f, D.EXPLORE_PER_KILL);
+  const got = [];
+  for (const [n, v, p] of D.DROPS[m.k] || []) if (rnd() < p) { c.bag[n] = (c.bag[n] || 0) + 1; c.sess.val += priceOf(n); got.push(n); }
+  log(c, m.rare ? 'rare' : 'loot', `擊倒 ${m.n}・魔石${got.length ? '、' + got.join('、') : ''}`);
+  const it = I.rollDrop(R, f, m.rare, 1 + (gearSum(c).dropK || 0));
+  if (it) pickUp(c, it);
+  if (Q.onKill(c, m.k, f)) questReady(c);
+}
+
+// 探索度：在最深的那層狩獵和擊倒怪物會累積，滿了就找到往下的樓梯
+function explore(c, f, pts) {
+  if (f !== c.maxFloor || f >= D.MAX_FLOOR) return;
+  c.explore = c.explore || {};
+  c.explore[f] = (c.explore[f] || 0) + pts;
+  if (c.explore[f] >= D.exploreNeed(f)) {
+    c.maxFloor = f + 1;
+    emit(`${c.name} 找到了往 B${f + 1} 的樓梯。`);
+    log(c, 'sys', `你找到了往 B${f + 1} 的樓梯。`);
+    if (Q.done(c) && Q.cur(c).g.t === 'reach') questReady(c);
+  }
+}
+// 目前所在的區域（舊存檔的 safe/danger 會落到該層第一個區域）
+function areaHere(c) { return D.areaOf(c.loc.f, c.loc.zone); }
+
+function playerAct(c) {
+  const p = stats(c), hpPct = c.hp / p.maxhp * 100;
+  // 戰術清單：依序檢查
+  if (hpPct < c.tactic.potAt && c.potions > 0) {
+    const h = potHeal(p), before = c.hp;
+    c.hp = Math.min(p.maxhp, c.hp + h); c.potions--;
+    log(c, 'me', `喝藥 +${c.hp - before} HP（剩 ${c.potions}）`); afterPotion(c);
+    return;
+  }
+  if (hpPct < c.tactic.fleeAt && c.potions <= 0) {
+    // 安全區的怪不太追，比較好跑
+    const ok = rnd() < clamp(.45 + ({ spring: .4, '': .3, mist: .2 }[areaHere(c).t || ''] ?? .1) + (p.spd - Math.max(...c.mons.map((m) => m.spd))) / 120, .2, .95);
+    if (ok) {
+      log(c, 'sys', 'HP 太低又沒有藥水，你甩開怪物，退到安全的角落休息。');
+      c.mons = []; c.state = 'rest'; c.atb = 0;
+    } else log(c, 'danger', '你想撤退，但被怪物擋住了去路！');
+    return;
+  }
+  const tg = c.mons[0];
+  if (!tg) return;
+  const t = gw(c).t, w = gw(c).n;
+  c.combo++;
+  const third = c.combo % 3 === 0;
+  if (t === 'heavy' && third && c.mons.length > 1) {
+    log(c, 'me hit', `你掄起${w}橫掃一圈！`);
+    for (const m of [...c.mons]) { strike(c, p, m, 1, '的橫掃掃中目標', true); m.atb = Math.max(0, m.atb - .5); }
+    return;
+  }
+  strike(c, p, tg, 1, pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]));
+  const second = c.mons.find((m) => m !== tg);
+  if (second && t === 'sword' && third) strike(c, p, second, .6, '順勢一掃', true);
+  if (second && t === 'spear') strike(c, p, second, .5, '的槍尖貫穿過去', true);
+  if (t === 'heavy' && third && tg.hp > 0) tg.atb = Math.max(0, tg.atb - .5);
+}
+
+function monAct(c, m) {
+  const p = stats(c), r = pow({ atk: m.atk, def: m.def, maxhp: m.maxhp, spd: m.spd }) / pow(p);
+  const ev = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + areaHere(c).mist * .8 + p.ev, .02, .5);
+  if (rnd() < ev) {
+    log(c, 'me hit', `你閃開了 ${m.n} 的攻擊。`);
+    gain(c, 'agi', 1, r);
+    if (gw(c).t === 'dagger') c.riposte = true;
+    return;
+  }
+  const crit = rnd() < .05;
+  let d = Math.max(1, m.atk * (.85 + rnd() * .3) - p.def * .5);
+  if (crit) d *= 1.5;
+  if (gw(c).t === 'heavy') d *= .85; // 重武器用劍身擋，受到的傷害少一點
+  const blk = rnd() < p.block;
+  if (blk) d *= .3;
+  d = Math.round(Math.max(1, d * (1 - p.dr)));
+  c.hp -= d; c.sess.taken += d;
+  log(c, 'enemy hit' + (crit ? ' crit' : ''), blk ? `你用盾擋下了 ${m.n} 的攻擊，只受到 ${fmt(d)} 點傷害。` : `${m.n} ${pick(['撲了上來', '咬了過來', '狠狠一擊'])}，你受到 ${fmt(d)} 點傷害${crit ? '（暴擊！）' : ''}。`);
+  gain(c, 'end', 1, r);
+  if (c.hp <= 0) faint(c, m);
+}
+
+function faint(c, m) {
+  emit(`${c.name} 在 B${c.loc.f}「${areaHere(c).n}」被「${m.n}」打倒了。`);
+  const lostV = c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0);
+  log(c, 'danger', `你被 ${m.n} 打倒了，眼前一黑……`);
+  log(c, 'danger', `醒來時已經在公會的醫務室。背包裡的魔石和素材都不見了（約 ${fmt(lostV)} 法利）。`);
+  c.sess.faints++; c.faintN = (c.faintN || 0) + 1;
+  c.stones = 0; c.stoneN = 0; c.bag = {};
+  toTown(c, true);
+}
+
+function priceOf(name) {
+  for (const k in D.DROPS) for (const [n, v] of D.DROPS[k]) if (n === name) return Math.max(1, Math.round(v * D.VAL_K));
+  return 0;
+}
+
+// ---------------- 每 0.5 秒 ----------------
+function tickChar(c, now) {
+  if (c.trip) { tickTrip(c); return; }
+  if (c.loc.town) return;
+  // 斷線太久：退到安全的角落，不再打怪也不再成長
+  if (!c.online && now - c.lastSeen > GRACE * 1000 && c.state !== 'away') {
+    log(c, 'sys', '你離開太久了，角色退到安全的角落坐下來休息。');
+    c.mons = []; c.state = 'away';
+  }
+  if (c.state === 'away') return;
+  const p = stats(c);
+  if (c.state === 'rest') {
+    c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .02 * areaHere(c).regen * TICK);
+    if (c.hp >= p.maxhp && c.hunt) { c.state = 'hunt'; log(c, 'sys', 'HP 回滿了，繼續狩獵。'); }
+    return;
+  }
+  if (!c.hunt && !c.mons.length) return;
+  c.sess.secs += TICK;
+  // 引怪
+  if (c.hunt) {
+    const z = areaHere(c);
+    // 身邊沒怪：很快就找到下一隻（SEARCH 秒內）
+    if (!c.mons.length) c.spawnIn = Math.min(c.spawnIn, SEARCH);
+    c.spawnIn -= TICK;
+    if (c.spawnIn <= 0) {
+      // 自動挑戰：HP 沒到設定的比例就先不引新的怪
+      if (c.mons.length < z.cap && c.hp / p.maxhp * 100 >= (c.tactic.engageAt || 0) - 1e-9) spawn(c);
+      // 已經在打了：第二、三隻要等比較久（EXTRA 倍）才會加進來
+      c.spawnIn = z.every * EXTRA * (.7 + rnd() * .6) * (1 - p.lure);
+    }
+  }
+  // 兩波怪之間喘口氣：每秒回 1.5% HP
+  explore(c, c.loc.f, TICK);
+  // 稀有怪：太久沒打倒就跑掉
+  for (const m of [...c.mons]) {
+    m.age = (m.age || 0) + TICK;
+    const fl = D.MON[m.k] && D.MON[m.k].flee;
+    if (fl && m.age >= fl) { c.mons = c.mons.filter((x) => x !== m); log(c, 'rare', `${m.n} 飛走了……`); }
+  }
+  if (!c.mons.length) { c.atb = Math.min(1, c.atb + p.spd / 100 * TICK); c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * TICK); return; }
+  if (p.regen) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * p.regen * TICK);
+  // 行動條
+  c.atb += p.spd / 100 * TICK / p.gap;
+  if (c.atb >= 1) { c.atb -= 1; playerAct(c); }
+  for (const m of [...c.mons]) {
+    if (c.state !== 'hunt' || c.loc.town) break;
+    if (!c.mons.includes(m)) continue;
+    m.atb += m.spd / 100 * TICK / MON_GAP;
+    if (m.atb >= 1) { m.atb -= 1; monAct(c, m); }
+  }
+}
+
+function tick(world, now = Date.now()) {
+  for (const c of Object.values(world.chars)) tickChar(c, now);
+}
+
+// ---------------- 玩家指令 ----------------
+function newSess() { return { start: Date.now(), secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 }; }
+
+// ---------------- 移動：回地面、下樓都要走（每層 TRAVEL_PER_FLOOR 秒）----------------
+function travelSecs(c, a, b) { return Math.abs(a - b) * D.TRAVEL_PER_FLOOR * (1 - stats(c).travel); }
+function startTrip(c, to, zone) {
+  const from = c.loc.town ? 0 : c.loc.f, secs = travelSecs(c, from, to);
+  c.trip = { from, to, zone, left: secs, total: secs };
+  c.loc = { trip: true }; c.mons = []; c.state = 'travel'; c.atb = 0;
+  log(c, 'sys', to === 0 ? `往地面走回去……（約 ${Math.round(secs)} 秒）` : `往 B${to} 移動……（約 ${Math.round(secs)} 秒）`);
+}
+function tickTrip(c) {
+  const p = stats(c);
+  c.trip.left -= TICK;
+  c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .01 * TICK); // 路上慢慢回一點血
+  if (c.trip.left > 0) return;
+  const t = c.trip; c.trip = null;
+  if (t.to === 0) arriveTown(c); else enterArea(c, t.to, t.zone);
+}
+function enterArea(c, f, zone) {
+  c.loc = { f, zone };
+  c.mons = []; c.atb = 0; c.combo = 0; c.spawnIn = 2;
+  c.state = 'hunt';
+  const a = D.areaOf(f, zone);
+  log(c, 'sys', `你來到 B${f}・${a.n}。${a.d ? a.d + '。' : ''}`);
+}
+function arriveTown(c, fainted) {
+  c.loc = { town: true }; c.mons = []; c.state = 'town'; c.trip = null;
+  // 素材收進倉庫（魔石留著拿去公會換）
+  c.mats = c.mats || {};
+  for (const [n, k] of Object.entries(c.bag)) c.mats[n] = (c.mats[n] || 0) + k;
+  c.bag = {};
+  if (!fainted) log(c, 'sys', '你回到了地面，素材收進了倉庫。');
+  c.hp = stats(c).maxhp;
+}
+
+function goDungeon(c, f, zone) {
+  f = Math.floor(Number(f));
+  if (c.trip) return '正在移動中。';
+  if (!(f >= 1 && f <= c.maxFloor)) return '還不能去那一層。';
+  if (!D.FLOORS[f].areas.some((a) => a.k === zone)) return '沒有這個區域。';
+  if (c.hp <= 0) c.hp = stats(c).maxhp;
+  if (c.loc.town || !c.sess) c.sess = newSess();
+  // 同一層換區域：直接走過去
+  if (!c.loc.town && c.loc.f === f) { enterArea(c, f, zone); return null; }
+  startTrip(c, f, zone);
+  return null;
+}
+
+function toTown(c, fainted) {
+  if (fainted) { arriveTown(c, true); return null; }
+  if (c.trip) return '正在移動中。';
+  if (c.loc.town) return '你已經在地面上了。';
+  startTrip(c, 0);
+  return null;
+}
+
+// 公會：what = 'stones' 換魔石、'mats' 賣倉庫全部素材、'all' 兩個都賣
+function sellAll(c, what = 'all') {
+  const k = 1 + stats(c).val;
+  let v = 0, n = 0;
+  if (what !== 'mats') {
+    v += c.stones * k; n += c.stoneN; c.stones = 0; c.stoneN = 0;
+    for (const [name, q] of Object.entries(c.bag)) { v += priceOf(name) * q * k; n += q; }
+    c.bag = {};
+  }
+  if (what !== 'stones') {
+    for (const [name, q] of Object.entries(c.mats || {})) { v += priceOf(name) * q * k; n += q; }
+    c.mats = {};
+  }
+  if (!n) return what === 'mats' ? '倉庫沒有素材。' : '沒有魔石。';
+  v = Math.round(v);
+  c.money += v;
+  log(c, 'loot', `你在公會換掉 ${n} 件${what === 'mats' ? '素材' : what === 'stones' ? '魔石' : '魔石和素材'}，拿到 ${fmt(v)} 法利。`);
+  return null;
+}
+// 只賣一種素材
+function sellMat(c, name) {
+  const q = (c.mats || {})[name]; if (!q) return '倉庫沒有這個素材。';
+  const v = Math.round(priceOf(name) * q * (1 + stats(c).val));
+  delete c.mats[name]; c.money += v;
+  log(c, 'loot', `賣掉 ${name} ×${q}，拿到 ${fmt(v)} 法利。`);
+  return null;
+}
+
+// ---------------- 裝備（SAO 式九格）：撿、穿、賣、鎖、篩選 ----------------
+// 商店／訂做的裝備：變成一件「正品」實體（商店的不能強化、不能用魔石，照 SAO）
+function fromGear(k) {
+  const g = D.GEAR[k]; if (!g) return null;
+  return { id: I.newId(), gk: k, slot: g.slot, sub: g.sub, band: g.b, q: 'plain', f: 0, n: g.n, fixed: { ...g.fixed },
+    lines: [], tries: 0, plus: 0, enh: {}, cost: g.cost, shop: g.src !== 'craft', isNew: false };
+}
+function defFilter() {
+  return { grid: Object.fromEntries(I.SLOTS.map((s) => [s, Object.fromEntries(I.QORDER.map((q) => [q, true]))])), minF: 0 };
+}
+function wants(c, it) {
+  const F = c.filter || defFilter();
+  if (F.grid[it.slot] && F.grid[it.slot][it.q] === false) return false;
+  return !(it.f < (F.minF || 0));
+}
+function pickUp(c, it) {
+  const qn = I.QUALITY[it.q].n;
+  if (!wants(c, it)) { log(c, 'loot skip', `（沒撿：${qn}・${it.n}）`); return; }
+  if (c.inv.length >= INV_MAX) { log(c, 'danger', `背包滿了，${qn}「${it.n}」撿不起來。`); return; }
+  c.inv.push(it); c.invVer++;
+  log(c, 'loot q-' + it.q, `撿到 ${qn}「${it.n}」${it.lines.length ? `（${it.lines.length} 條屬性）` : ''}！`);
+  if (it.q === 'named') emit(`${c.name} 在 B${it.f} 撿到了名品「${it.n}」！`);
+}
+// 找一件裝備：背包或身上
+function findItem(c, id) {
+  const i = c.inv.findIndex((x) => x.id === id);
+  if (i >= 0) return { it: c.inv[i], i };
+  for (const s of I.SLOTS) if (c.eq[s] && c.eq[s].id === id) return { it: c.eq[s], slot: s };
+  return null;
+}
+const inFight = (c) => c.mons.length && !c.loc.town;
+const twoHand = (it) => it && it.slot === 'weapon' && I.WEAPON_T[it.sub] && I.WEAPON_T[it.sub].twoHand;
+function equip(c, id) {
+  if (inFight(c)) return '戰鬥中不能換裝備。';
+  const r = findItem(c, id); if (!r || r.slot) return '背包裡沒有這件。';
+  const it = r.it;
+  if (it.slot === 'shield' && twoHand(c.eq.weapon)) return '拿著雙手武器，不能再拿盾。';
+  c.inv.splice(r.i, 1);
+  const old = c.eq[it.slot]; c.eq[it.slot] = it; it.isNew = false;
+  if (old) c.inv.push(old);
+  if (twoHand(it) && c.eq.shield) { c.inv.push(c.eq.shield); log(c, 'sys', `雙手武器拿不了盾，${c.eq.shield.n} 收回背包。`); delete c.eq.shield; }
+  c.invVer++;
+  const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
+  log(c, 'sys', `裝備了 ${itemName(it)}。`);
+  if (Q.onAct(c, 'equip')) questReady(c);
+  return null;
+}
+function unequip(c, slot) {
+  if (inFight(c)) return '戰鬥中不能換裝備。';
+  const it = c.eq[slot]; if (!it) return null;
+  if (c.inv.length >= INV_MAX) return '背包滿了。';
+  delete c.eq[slot]; c.inv.push(it); c.invVer++;
+  const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
+  log(c, 'sys', `卸下了 ${itemName(it)}。`);
+  return null;
+}
+const itemName = (it) => it.n + (it.plus ? ` +${it.plus}` : '');
+const sellPrice = (it) => Math.round((it.cost != null ? Math.floor(it.cost / 2) : I.priceOf(it)) * (1 + .15 * it.plus));
+function sellItem(c, id) {
+  const r = findItem(c, id); if (!r || r.slot) return '背包裡沒有這件（身上的要先卸下）。';
+  if (r.it.lock) return '這件鎖住了。';
+  const v = sellPrice(r.it);
+  c.inv.splice(r.i, 1); c.money += v; c.invVer++;
+  log(c, 'loot', `賣掉 ${itemName(r.it)}，拿到 ${fmt(v)} 法利。`);
+  return null;
+}
+// 一次賣掉背包裡沒鎖的某幾種品質
+function sellJunk(c, qs) {
+  qs = (Array.isArray(qs) ? qs : []).filter((q) => I.QUALITY[q]);
+  const out = c.inv.filter((it) => !it.lock && qs.includes(it.q));
+  if (!out.length) return '沒有可以賣的。';
+  const v = out.reduce((a, it) => a + sellPrice(it), 0);
+  c.inv = c.inv.filter((it) => !out.includes(it)); c.money += v; c.invVer++;
+  log(c, 'loot', `一次賣掉 ${out.length} 件裝備，拿到 ${fmt(v)} 法利。`);
+  return null;
+}
+function lockItem(c, id) {
+  const r = findItem(c, id); if (!r) return '找不到這件。';
+  r.it.lock = !r.it.lock; c.invVer++;
+  return null;
+}
+function seenAll(c) { let n = 0; for (const it of c.inv) if (it.isNew) { it.isNew = false; n++; } if (n) c.invVer++; return null; }
+// 掉落篩選：grid {欄位: {品質: bool}}、minF 不撿幾樓以前的、preset 快速設定
+function setFilter(c, o) {
+  const F = c.filter = c.filter || defFilter();
+  const P = { all: () => true, top: (s, q) => q === 'named' || q === 'set', noLow: (s, q) => q !== 'plain' && q !== 'fine', acc: (s) => I.ACC.has(s) };
+  if (o.preset && P[o.preset]) for (const s of I.SLOTS) for (const q of I.QORDER) F.grid[s][q] = P[o.preset](s, q);
+  if (o.grid) for (const s of I.SLOTS) for (const q of I.QORDER) if (o.grid[s] && typeof o.grid[s][q] === 'boolean') F.grid[s][q] = o.grid[s][q];
+  if (o.minF !== undefined) F.minF = clamp(Math.floor(Number(o.minF) || 0), 0, D.MAX_FLOOR);
+  c.invVer++;
+  return null;
+}
+
+// 商店、鐵匠：做出來直接放進背包
+function buyGear(c, k) {
+  const g = D.GEAR[k]; if (!g || g.src !== 'shop') return '沒有賣這個。';
+  if (c.money < g.cost) return '法利不夠。';
+  if (c.inv.length >= INV_MAX) return '背包滿了。';
+  c.money -= g.cost; c.inv.push(fromGear(k)); c.invVer++;
+  log(c, 'loot', `買了 ${g.n}（${fmt(g.cost)} 法利），放進背包了。`);
+  return null;
+}
+function craftGear(c, k) {
+  const g = D.GEAR[k]; if (!g || g.src !== 'craft') return '做不了這個。';
+  for (const [n, q] of Object.entries(g.need)) if (((c.mats || {})[n] || 0) < q) return `素材不夠：${n} 要 ${q} 個。`;
+  if (c.money < g.cost) return '工錢不夠。';
+  if (c.inv.length >= INV_MAX) return '背包滿了。';
+  for (const [n, q] of Object.entries(g.need)) { c.mats[n] -= q; if (!c.mats[n]) delete c.mats[n]; }
+  c.money -= g.cost; c.inv.push(fromGear(k)); c.invVer++;
+  log(c, 'loot', `鐵匠替你做好了 ${g.n}，放進背包了。`);
+  return null;
+}
+
+// ---------------- 工坊：強化、魔石（SAO 的規則）----------------
+function buyStone(c, k, n) {
+  const S = I.STONES[k]; if (!S) return '沒有這種石頭。';
+  n = clamp(Math.floor(Number(n)) || 1, 1, 999);
+  if (c.money < S.cost * n) return '法利不夠。';
+  c.money -= S.cost * n; c.ws[k] = (c.ws[k] || 0) + n; c.invVer++;
+  log(c, 'loot', `買了 ${S.n} ×${n}（${fmt(S.cost * n)} 法利）。`);
+  return null;
+}
+function enhance(c, id, dir, n) {
+  const r = findItem(c, id); if (!r) return '找不到這件。';
+  const it = r.it, lim = I.enhLimit(it);
+  if (!lim) return '這件不能強化（商店貨）。';
+  if (it.tries >= lim) return `已經強化 ${lim} 次了，不能再強化。`;
+  if (!I.dirsOf(it.slot).includes(dir)) return '這個方向不適用。';
+  n = clamp(Math.floor(Number(n)) || 1, 1, 10);
+  if ((c.ws.enh || 0) < n) return `強化石不夠（要 ${n} 顆）。`;
+  const cost = I.enhCost(it); if (c.money < cost) return '工錢不夠。';
+  const rate = I.enhRate(it, n), brk = I.breakRate(it);
+  c.ws.enh -= n; c.money -= cost; it.tries++; c.invVer++;
+  if (Q.onAct(c, 'enhance')) questReady(c);
+  if (rnd() < rate) {
+    it.plus++; it.enh[dir] = (it.enh[dir] || 0) + 1;
+    log(c, 'loot q-rare', `強化成功！${it.n} +${it.plus}（${I.ENH_DIR[dir].n}）`);
+    if (it.plus >= 7) emit(`${c.name} 把「${it.n}」強化到了 +${it.plus}！`);
+  } else if (rnd() < brk) {
+    if (r.slot) delete c.eq[r.slot]; else c.inv.splice(r.i, 1);
+    log(c, 'danger', `強化失敗……${itemName(it)} 碎掉了。`);
+    emit(`${c.name} 的「${itemName(it)}」在強化時碎掉了。`);
+    const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
+  } else log(c, 'danger', `強化失敗。${itemName(it)} 沒有變化（剩 ${lim - it.tries} 次）。`);
+  return null;
+}
+function useStone(c, id, k) {
+  const r = findItem(c, id); if (!r) return '找不到這件。';
+  const S = I.STONES[k]; if (!S || k === 'enh') return '沒有這種石頭。';
+  const no = I.stoneBlock(r.it); if (no) return no;
+  if (!(c.ws[k] > 0)) return `沒有${S.n}。`;
+  const out = I.applyStone(R, r.it, k);
+  if (out && out.err) return out.err;
+  c.ws[k]--; c.invVer++;
+  log(c, 'loot', `${S.n}：${r.it.n} ${out}`);
+  const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
+  return null;
+}
+
+// 給網頁的裝備資料（有變才送）
+function itemView(it, worn) {
+  const lim = I.enhLimit(it);
+  return { id: it.id, slot: it.slot, sub: it.sub, n: it.n, q: it.q, f: it.f, band: it.band, plus: it.plus, tries: it.tries, lim,
+    lock: !!it.lock, isNew: !!it.isNew, d: it.d || '', shop: !!it.shop, worn: !!worn, twoHand: !!twoHand(it),
+    fixed: Object.entries(it.fixed).map(([k, v]) => I.fmtStat(k, v)),
+    lines: it.lines.map((l) => ({ t: I.lineText(l), tier: l.tier })),
+    enh: Object.entries(it.enh || {}).map(([d, n]) => ({ d, n, t: I.fmtStat(I.ENH_DIR[d].s, I.ENH_DIR[d].v * n) })),
+    price: sellPrice(it), cost: lim > it.tries ? I.enhCost(it) : 0,
+    rate: lim > it.tries ? Math.round(I.enhRate(it, 1) * 100) : 0, brk: Math.round(I.breakRate(it) * 100),
+    dirs: I.dirsOf(it.slot), stone: I.stoneBlock(it) };
+}
+function gearView(c) {
+  return { eq: Object.fromEntries(I.SLOTS.map((s) => [s, c.eq[s] ? itemView(c.eq[s], true) : null])),
+    inv: c.inv.map((it) => itemView(it, false)), filter: c.filter, ws: c.ws, max: INV_MAX };
+}
+
+// 舊存檔：weapon/armor/acc/owned → 九格＋背包
+function migrate(c) {
+  // 2026-12-05：裝備不要負面詞條，舊的一律拿掉
+  const clean = (it) => { if (it) for (const k of Object.keys(it.fixed)) if (it.fixed[k] < 0) delete it.fixed[k]; };
+  for (const it of [...Object.values(c.eq || {}), ...(c.inv || [])]) clean(it);
+  if (c.eq) { c.inv = c.inv || []; c.ws = c.ws || {}; c.filter = c.filter || defFilter(); c.invVer = c.invVer || 1; return; }
+  c.wt = D.WEAP[c.weapon] ? c.weapon : (D.GEAR[c.weapon] && D.GEAR[c.weapon].sub) || 'dagger';
+  c.eq = {}; c.inv = []; c.ws = {}; c.filter = defFilter(); c.invVer = 1;
+  const owned = c.owned || { [c.weapon]: 1, none: 1 }, want = [c.weapon, c.armor || 'none', ...(c.acc || [])].filter(Boolean);
+  for (const [k, n] of Object.entries(owned)) for (let i = 0; i < n; i++) {
+    const it = fromGear(k); if (!it) continue;
+    const w = want.indexOf(k);
+    if (w >= 0 && !c.eq[it.slot]) { c.eq[it.slot] = it; want.splice(w, 1); } else c.inv.push(it);
+  }
+  delete c.weapon; delete c.armor; delete c.acc; delete c.owned;
+}
+
+// ---------------- 公會任務、天賦 ----------------
+function questReady(c) { const q = Q.cur(c); if (q) log(c, 'loot q-named', `任務「${q.n}」完成了！回公會領獎勵。`); }
+function claimQuest(c) {
+  const q = Q.cur(c); if (!q) return '任務都做完了。';
+  if (!Q.done(c)) return '任務還沒完成。';
+  if (q.g.t === 'collect') {
+    let need = q.g.n;
+    for (const box of [c.mats, c.bag]) { const k = Math.min(need, box[q.g.item] || 0); box[q.g.item] -= k; if (!box[q.g.item]) delete box[q.g.item]; need -= k; }
+  }
+  const r = q.r;
+  c.money += r.money || 0; c.potions += r.pot || 0; c.tp = (c.tp || 0) + (r.tp || 0);
+  for (const [k, n] of Object.entries(r.ws || {})) c.ws[k] = (c.ws[k] || 0) + n;
+  c.q = { i: c.q.i + 1, p: 0 }; c.invVer++;
+  log(c, 'loot', `完成任務「${q.n}」，拿到 ${Q.rewardText(r, I.STONES)}。`);
+  const nx = Q.cur(c); if (nx) { log(c, 'sys', `新任務：「${nx.n}」${nx.d}`); if (Q.done(c)) questReady(c); }
+  return null;
+}
+function learnTalent(c, k) {
+  const T = Q.TALENT[k]; if (!T) return '沒有這個天賦。';
+  c.tal = c.tal || {};
+  if ((c.tp || 0) - Q.tpUsed(c) <= 0) return '沒有天賦點了。';
+  if ((c.tal[k] || 0) >= T.max) return '已經點滿了。';
+  c.tal[k] = (c.tal[k] || 0) + 1;
+  log(c, 'sys', `天賦「${T.n}」升到 ${c.tal[k]} 級。`);
+  const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
+  return null;
+}
+function resetTalent(c) {
+  const used = Q.tpUsed(c); if (!used) return '還沒點任何天賦。';
+  const cost = used * Q.TALENT_RESET; if (c.money < cost) return `重置要 ₣${fmt(cost)}。`;
+  c.money -= cost; c.tal = {};
+  log(c, 'sys', `天賦重置了（₣${fmt(cost)}），${used} 點退回來了。`);
+  const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
+  return null;
+}
+
+function updateFalna(c) {
+  const parts = [];
+  for (const k of STAT_KEYS) {
+    const before = Math.floor(c.st[k]);
+    c.st[k] = Math.min(999, c.st[k] + c.pend[k]);
+    c.pend[k] = 0;
+    const up = Math.floor(c.st[k]) - before;
+    if (up > 0) parts.push(`${D.STATN[k]} +${up}`);
+  }
+  log(c, 'sys', parts.length ? `主神替你更新了恩惠：${parts.join('、')}。` : '主神看了看你的背：「這次沒什麼變化呢。」');
+  if (Q.onAct(c, 'update')) questReady(c);
+  c.hp = stats(c).maxhp;
+  return null;
+}
+
+function buyPotions(c, n) {
+  n = Math.max(1, Math.min(9999, Math.floor(Number(n)) || 1));
+  const cost = n * D.POTION.cost;
+  if (c.money < cost) return '法利不夠。';
+  c.money -= cost; c.potions += n;
+  log(c, 'loot', `買了 ${n} 瓶${D.POTION.n}（${fmt(cost)} 法利）。`);
+  return null;
+}
+
+// 生存設定（照 SAO）：喝藥門檻、撤退門檻、自動挑戰門檻、藥用光就停
+function setTactic(c, o) {
+  const n = (x, d, hi) => x === undefined ? d : clamp(Math.round(Number(x) || 0), 0, hi);
+  const t = c.tactic;
+  t.potAt = n(o.potAt, t.potAt, 90);
+  t.fleeAt = n(o.fleeAt, t.fleeAt, 90);
+  t.engageAt = n(o.engageAt, t.engageAt || 0, 100);
+  if (o.stopNoPot !== undefined) t.stopNoPot = !!o.stopNoPot;
+  return null;
+}
+function afterPotion(c) {
+  if (c.potions <= 0 && c.tactic.stopNoPot && c.hunt) { c.hunt = false; log(c, 'sys', '藥水用光了，停止自動狩獵。'); }
+}
+
+// 手動喝藥（不管戰術設定）
+function drink(c) {
+  if (c.loc.town) return '在地面不用喝藥。';
+  if (c.potions <= 0) return '沒有藥水了。';
+  const p = stats(c);
+  if (c.hp >= p.maxhp) return 'HP 是滿的。';
+  const h = potHeal(p), before = c.hp;
+  c.hp = Math.min(p.maxhp, c.hp + h); c.potions--;
+  log(c, 'me', `喝藥 +${Math.round(c.hp - before)} HP（剩 ${c.potions}）`); afterPotion(c);
+  return null;
+}
+
+function setHunt(c, on) {
+  c.hunt = !!on;
+  if (!c.loc.town) log(c, 'sys', on ? '你開始找怪物打。' : '你不再主動找怪，只打眼前的。');
+  return null;
+}
+
+// 送給網頁的畫面資料（不含完整紀錄）
+function view(c) {
+  const p = stats(c);
+  return {
+    name: c.name, lv: c.lv, weapon: gw(c).n, wtype: D.WTYPE[gw(c).t].n, invVer: c.invVer, invN: c.inv.length, invMax: INV_MAX,
+    hp: Math.max(0, Math.round(c.hp)), maxhp: p.maxhp,
+    atk: Math.round(p.atk * 10) / 10, def: Math.round(p.def * 10) / 10, spd: Math.round(p.spd),
+    st: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k])])),
+    pend: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k] + c.pend[k]) - Math.floor(c.st[k])])),
+    money: c.money, potions: c.potions, stoneN: c.stoneN,
+    bagN: Object.values(c.bag).reduce((a, b) => a + b, 0) + c.stoneN,
+    bagV: c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0),
+    loc: c.loc, maxFloor: c.maxFloor, state: c.state, hunt: c.hunt, tactic: c.tactic,
+    mons: c.mons.map((m) => ({ id: m.id, n: m.n, lv: m.lv || 1, rare: !!m.rare, hp: m.hp, maxhp: m.maxhp, atb: Math.min(1, m.atb) })),
+    stair: c.maxFloor < D.MAX_FLOOR ? { f: c.maxFloor, pct: Math.min(99, Math.floor((c.explore && c.explore[c.maxFloor] || 0) / D.exploreNeed(c.maxFloor) * 100)) } : null,
+    area: c.loc.town || c.trip ? null : (({ n, d, t }) => ({ n, d, t: t || '' }))(areaHere(c)),
+    trip: c.trip && { from: c.trip.from, to: c.trip.to, left: Math.ceil(c.trip.left), total: Math.round(c.trip.total) },
+    mats: c.mats || {},
+    floors: Array.from({ length: Math.min(D.MAX_FLOOR, c.maxFloor + 1) }, (_, i) => {
+      const f = i + 1;
+      return { f, n: D.FLOORS[f].n, open: f <= c.maxFloor, areas: D.FLOORS[f].areas.map((a) => {
+        const z = D.areaOf(f, a.k), lvs = a.mons.map((k) => D.MON[k].lv + z.lv);
+        return { k: a.k, n: a.n, s: D.TRAITS[a.t || ''].s, d: D.TRAITS[a.t || ''].d, lo: Math.min(...lvs), hi: Math.max(...lvs), rare: !!a.rare };
+      }) };
+    }),
+    book: Object.entries(D.MON).map(([k, m]) => ({ n: m.n, lv: m.lv, rare: !!m.rare, kills: (c.book && c.book[k]) || 0,
+      fl: Object.keys(D.FLOORS).filter((f) => D.FLOORS[f].areas.some((a) => a.mons.includes(k) || (a.rare && a.rare[0] === k))).map(Number),
+      drops: (D.DROPS[k] || []).map(([n]) => n) })),
+    incH: c.sess && c.sess.secs > 60 ? Math.round(c.sess.val / c.sess.secs * 3600) : 0,
+    potCost: D.POTION.cost,
+    quest: (() => { const q = Q.cur(c); if (!q) return null; const p = Q.progress(c);
+      return { i: c.q.i + 1, total: Q.QUESTS.length, n: q.n, d: q.d, goal: Q.goalText(q.g, D.MON), have: p.have, need: p.need, done: p.have >= p.need, reward: Q.rewardText(q.r, I.STONES) }; })(),
+    tal: c.tal || {}, tp: (c.tp || 0) - Q.tpUsed(c), tpUsed: Q.tpUsed(c),
+    atb: Math.min(1, c.atb), sess: c.sess,
+  };
+}
+
+module.exports = {
+  TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
+  buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
+  gearFx, gearView, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
+};

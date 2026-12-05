@@ -1,0 +1,9 @@
+{
+  "name": "orario-idle",
+  "version": "0.1.0",
+  "private": true,
+  "description": "歐拉麗・文字掛機版",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "sim": "node sim.js" },
+  "dependencies": { "ws": "^8.22.1" }
+}

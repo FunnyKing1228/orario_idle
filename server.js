@@ -1,0 +1,213 @@
+// 歐拉麗・文字掛機版：伺服器（一個伺服器就是一個世界）
+// node server.js [埠，預設 8740]
+// 給朋友連：HOST=$(tailscale ip -4) node server.js
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { execFile } = require('child_process');
+const { WebSocketServer } = require('ws');
+const E = require('./engine');
+const D = require('./data');
+
+const PORT = Number(process.argv[2] || process.env.PORT || 8740);
+const HOST = process.env.HOST || '127.0.0.1';
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'saves');
+const PUB = path.join(__dirname, 'public');
+fs.mkdirSync(DATA_DIR, { recursive: true });
+
+// ---------------- 存檔 ----------------
+const world = { chars: {}, chat: [], news: [] };  // 角色、聊天、廣播（聊天和廣播只放記憶體）
+let chatSeq = 0;
+const dirty = new Set();
+const fileOf = (key) => path.join(DATA_DIR, key.replace(/[^a-zA-Z0-9_-]/g, '_') + '.json');
+for (const f of fs.readdirSync(DATA_DIR)) {
+  if (!f.endsWith('.json')) continue;
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(DATA_DIR, f), 'utf8'));
+    c.online = false;
+    // 舊存檔：safe/danger 改成新的區域代號
+    if (c.loc.trip && !c.trip) c.loc = { town: true };
+    if (c.loc.f) c.loc.zone = D.areaOf(c.loc.f, c.loc.zone).k;
+    c.explore = c.explore || {};
+    // 舊存檔：補上裝備欄和倉庫
+    c.mats = c.mats || {};
+    E.migrate(c);
+    if (!c.tactic.v2) { if (!c.tactic.engageAt) c.tactic.engageAt = 30; c.tactic.v2 = true; } // 2026-12-05：自動挑戰預設 30%
+    if (!c.tactic.v3) { if (c.tactic.engageAt === 60) c.tactic.engageAt = 30; c.tactic.v3 = true; }
+    if (c.loc.trip && !c.trip) c.loc = { town: true };
+    world.chars[c.id] = c;
+  } catch (e) { console.error('讀不到存檔', f, e.message); }
+}
+function save(key) {
+  const c = world.chars[key]; if (!c) return;
+  const file = fileOf(key);
+  try {
+    if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak');
+    const out = { ...c, online: false, log: c.log.slice(-60) };
+    fs.writeFileSync(file + '.tmp', JSON.stringify(out));
+    fs.renameSync(file + '.tmp', file);
+  } catch (e) { console.error('存檔失敗', key, e.message); }
+}
+function saveAll() { for (const k of dirty) save(k); dirty.clear(); }
+setInterval(() => { for (const c of Object.values(world.chars)) if (!c.loc.town || c.online) dirty.add(c.id); saveAll(); }, 30000);
+
+// ---------------- 身分：Tailscale 查連進來的裝置；本機測試用瀏覽器的 token ----------------
+const TS = ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', 'tailscale'];
+function whois(ip, cb, i = 0) {
+  if (i >= TS.length || /^(127\.|::1$|::ffff:127\.)/.test(ip)) return cb(null);
+  execFile(TS[i], ['whois', '--json', ip], { timeout: 4000 }, (e, out) => {
+    if (e) return whois(ip, cb, i + 1);
+    try { cb('ts_' + JSON.parse(out).Node.StableID); } catch (_) { cb(null); }
+  });
+}
+
+// ---------------- 網頁 ----------------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(req.url.split('?')[0]);
+  if (p === '/') p = '/index.html';
+  const file = path.join(PUB, path.normalize(p));
+  if (!file.startsWith(PUB) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('not found'); }
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+  fs.createReadStream(file).pipe(res);
+});
+
+// ---------------- 連線 ----------------
+const wss = new WebSocketServer({ server, path: '/ws' });
+const socks = new Set();
+const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+// 聊天和廣播：存最後 60 句，新連線補給他
+function say(kind, from, s) {
+  const m = { i: ++chatSeq, k: kind, from, s, t: Date.now() };
+  world.chat.push(m); if (world.chat.length > 60) world.chat.shift();
+  for (const ws of socks) if (ws.key) send(ws, { t: 'chat', l: [m] });
+}
+E.setEmit((s) => say('news', '', s));
+// 裝備目錄和素材價格（不會變，連線時給一次）
+const I = require('./items');
+const CATALOG = { t: 'cat',
+  gear: Object.entries(D.GEAR).map(([k, g]) => ({ k, n: g.n, slot: g.slot, src: g.src, cost: g.cost, need: g.need || null, sub: g.sub,
+    line: [g.sub && D.WTYPE[g.sub] ? D.WTYPE[g.sub].n : '', ...Object.entries(g.fixed).map(([a, v]) => I.fmtStat(a, v))].filter(Boolean).join('・') })),
+  slots: I.SLOTS, slotN: I.SLOTN, quality: Object.fromEntries(I.QORDER.map((q) => [q, { n: I.QUALITY[q].n, enh: I.QUALITY[q].enh }])), qorder: I.QORDER,
+  dirs: Object.fromEntries(Object.entries(I.ENH_DIR).map(([k, d]) => [k, { n: d.n, t: I.fmtStat(d.s, d.v) }])),
+  stones: Object.fromEntries(Object.entries(I.STONES).map(([k, x]) => [k, { n: x.n, d: x.d, cost: x.cost }])),
+  talent: (() => { const Q = require('./quest'); return { list: Object.fromEntries(Object.entries(Q.TALENT).map(([k, t]) => [k, { n: t.n, d: t.d, max: t.max, per: I.fmtStat(t.s === 'dropK' ? 'lure' : t.s, t.v).replace(/^\S+ /, '') }])), reset: Q.TALENT_RESET }; })(),
+  wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])), maxFloor: D.MAX_FLOOR,
+  matPrice: Object.fromEntries(Object.values(D.DROPS).flat().map(([n, v]) => [n, Math.max(1, Math.round(v * D.VAL_K))])) };
+function setOnline(key) {
+  const c = world.chars[key]; if (!c) return;
+  const on = [...socks].some((s) => s.key === key);
+  if (c.online && !on) c.lastSeen = Date.now();
+  c.online = on;
+  if (on) { c.lastSeen = Date.now(); if (c.state === 'away') { c.state = 'rest'; E.log(c, 'sys', '你回來了，先在角落把 HP 補滿。'); } }
+}
+
+wss.on('connection', (ws, req) => {
+  const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  ws.key = null; ws.lastLog = 0;
+  const tsReady = new Promise((res) => whois(ip, res));
+  socks.add(ws);
+  ws.on('message', async (buf) => {
+    let m; try { m = JSON.parse(String(buf)); } catch (_) { return; }
+    if (m.t === 'hello') {
+      const ts = await tsReady;
+      const tok = String(m.token || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40);
+      if (!ts && !tok) return send(ws, { t: 'err', s: '沒有身分。' });
+      ws.key = ts || 'tok_' + tok;
+      setOnline(ws.key);
+      const c = world.chars[ws.key];
+      if (!c) return send(ws, { t: 'create', weapons: Object.entries(D.WEAP).map(([k, w]) => ({ k, n: w.n, type: D.WTYPE[w.t].n, d: D.WEAP_DESC[k] })) });
+      ws.lastLog = 0;
+      send(ws, { t: 'chat', l: world.chat, full: true });
+      send(ws, CATALOG);
+      return push(ws, true);
+    }
+    if (!ws.key) return;
+    if (m.t === 'create') {
+      if (world.chars[ws.key]) return push(ws, true);
+      const name = String(m.name || '').trim().replace(/[<>&"'\s]/g, '').slice(0, 12);
+      if (!name) return send(ws, { t: 'err', s: '名字不能是空的。' });
+      if (Object.values(world.chars).some((c) => c.name === name)) return send(ws, { t: 'err', s: '這個名字已經有人用了。' });
+      const c = E.newChar(ws.key, name, m.weapon);
+      c.online = true; c.lastSeen = Date.now();
+      E.log(c, 'sys', `${name}，歡迎來到迷宮都市歐拉麗。先去地下城的第 1 層看看吧。`);
+      world.chars[ws.key] = c; save(ws.key);
+      console.log('新角色', name, ws.key);
+      return push(ws, true);
+    }
+    if (m.t === 'say') {
+      const c = world.chars[ws.key]; if (!c) return;
+      const txt = String(m.s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120);
+      const now = Date.now();
+      if (!txt || now - (ws.lastSay || 0) < 800) return;
+      ws.lastSay = now;
+      return say('chat', c.name, txt);
+    }
+    if (m.t === 'cmd') {
+      const c = world.chars[ws.key]; if (!c) return;
+      const err = command(c, m);
+      if (err) send(ws, { t: 'err', s: err });
+      dirty.add(c.id);
+      for (const s of socks) if (s.key === ws.key) push(s);
+    }
+  });
+  ws.on('close', () => { socks.delete(ws); if (ws.key) { setOnline(ws.key); dirty.add(ws.key); } });
+});
+
+function command(c, m) {
+  const inTown = !!c.loc.town;
+  switch (m.a) {
+    case 'go': return E.goDungeon(c, m.f, m.zone);
+    case 'town': return E.toTown(c);
+    case 'sell': return inTown ? E.sellAll(c, ['stones', 'mats', 'all'].includes(m.what) ? m.what : 'all') : '要回到地面才能換錢。';
+    case 'sellmat': return inTown ? E.sellMat(c, String(m.n)) : '要回到地面才能賣素材。';
+    case 'buygear': return inTown ? E.buyGear(c, String(m.k)) : '要回到地面才能買東西。';
+    case 'craft': return inTown ? E.craftGear(c, String(m.k)) : '要回到地面才能找鐵匠。';
+    case 'sellitem': return inTown ? E.sellItem(c, String(m.id)) : '要回到地面才能賣裝備。';
+    case 'selljunk': return inTown ? E.sellJunk(c, m.qs) : '要回到地面才能賣裝備。';
+    case 'equip': return E.equip(c, String(m.id));
+    case 'unequip': return E.unequip(c, String(m.slot));
+    case 'lock': return E.lockItem(c, String(m.id));
+    case 'seen': return E.seenAll(c);
+    case 'filter': return E.setFilter(c, m);
+    case 'enhance': return inTown ? E.enhance(c, String(m.id), String(m.dir), m.n) : '要回到地面才能去工坊。';
+    case 'stone': return inTown ? E.useStone(c, String(m.id), String(m.k)) : '要回到地面才能去工坊。';
+    case 'quest': return inTown ? E.claimQuest(c) : '要回到地面才能去公會。';
+    case 'talent': return E.learnTalent(c, String(m.k));
+    case 'talreset': return inTown ? E.resetTalent(c) : '要回到地面才能重置天賦。';
+    case 'buystone': return inTown ? E.buyStone(c, String(m.k), m.n) : '要回到地面才能去工坊。';
+    case 'update': return inTown ? E.updateFalna(c) : '要回到地面找主神更新恩惠。';
+    case 'buy': return inTown ? E.buyPotions(c, m.n) : '要回到地面才能買東西。';
+    case 'tactic': return E.setTactic(c, m);
+    case 'hunt': return E.setHunt(c, m.on);
+    case 'drink': return E.drink(c);
+  }
+  return '不知道要做什麼。';
+}
+
+function push(ws, full) {
+  const c = world.chars[ws.key]; if (!c) return;
+  const log = c.log.filter((l) => l.i > ws.lastLog);
+  if (log.length) ws.lastLog = log[log.length - 1].i;
+  const all = Object.values(world.chars);
+  const here = all.filter((o) => o.online && o !== c && (c.loc.town ? o.loc.town : o.loc.f === c.loc.f && o.loc.zone === c.loc.zone))
+    .map((o) => ({ n: o.name, st: o.state }));
+  const w = { online: all.filter((o) => o.online).length, hunting: all.filter((o) => o.online && !o.loc.town).length,
+    total: all.length, deepest: Math.max(1, ...all.map((o) => o.maxFloor || 1)) };
+  const g = full || ws.invVer !== c.invVer ? E.gearView(c) : undefined;
+  ws.invVer = c.invVer;
+  send(ws, { t: 's', v: E.view(c), g, log, full: !!full, here, w, now: Date.now() });
+}
+
+// ---------------- 世界時間 ----------------
+setInterval(() => {
+  const now = Date.now();
+  for (const c of Object.values(world.chars)) if (c.online) c.lastSeen = now;
+  E.tick(world, now);
+  for (const ws of socks) if (ws.key) push(ws);
+}, E.TICK * 1000);
+
+server.listen(PORT, HOST, () => console.log(`歐拉麗・文字掛機版：http://${HOST}:${PORT}/  （存檔：${DATA_DIR}）`));
+const bye = () => { for (const c of Object.values(world.chars)) dirty.add(c.id); saveAll(); process.exit(0); };
+process.on('SIGINT', bye); process.on('SIGTERM', bye);

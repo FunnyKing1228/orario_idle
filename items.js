@@ -1,0 +1,244 @@
+// 歐拉麗・文字掛機版：裝備系統（照 SAO 的做法：9 格、五種品質、額外屬性、強化、魔石）
+// 純資料＋純函式；隨機數由呼叫的人傳進來（引擎和模擬器共用）
+'use strict';
+
+// ---------------- 欄位 ----------------
+const SLOTS = ['weapon', 'shield', 'armor', 'head', 'hands', 'feet', 'neck', 'ear', 'ring'];
+const SLOTN = { weapon: '武器', shield: '盾牌', armor: '鎧甲', head: '頭盔', hands: '手套', feet: '鞋子', neck: '項鍊', ear: '耳環', ring: '戒指' };
+const ACC = new Set(['neck', 'ear', 'ring']);
+
+// ---------------- 品質（SAO：正品／上品／極品／名品／珍品）----------------
+// lines：額外屬性條數範圍；enh：最多強化幾次；price：賣價倍率；color：介面顏色
+const QUALITY = {
+  plain: { n: '正品', lines: [0, 0], enh: 4, price: 1, color: 'plain' },
+  fine:  { n: '上品', lines: [1, 2], enh: 6, price: 2, color: 'fine' },
+  rare:  { n: '極品', lines: [3, 4], enh: 8, price: 5, color: 'rare' },
+  named: { n: '名品', lines: [0, 0], enh: 10, price: 20, color: 'named' },
+  set:   { n: '珍品', lines: [2, 3], enh: 8, price: 8, color: 'set' },
+};
+const QORDER = ['plain', 'fine', 'rare', 'named', 'set'];
+const MAX_LINES = { fine: 3, rare: 5, set: 4 }; // 添石最多加到幾條
+
+// ---------------- 樓層帶：B1–2 第 1 帶 … B11–12 第 6 帶 ----------------
+const bandOf = (f) => Math.min(6, Math.max(1, Math.ceil(f / 2)));
+const BAND_PRE = ['', '粗製', '鐵', '鋼', '精鋼', '黑鐵', '秘銀'];
+const ACC_PRE = ['', '銅', '銀', '金', '白金', '魔晶', '秘銀'];
+
+// ---------------- 底材（正品的固定屬性，照帶數成長）----------------
+// 武器四型沿用原本的戰鬥特色；重武器是雙手，不能拿盾
+const WEAPON_T = {
+  dagger: { noun: '短刀', atk: .8, spd: .05, crit: .02 },
+  sword:  { noun: '單手劍', atk: 1 },
+  heavy:  { noun: '大劍', atk: 1.6, spd: -.08, twoHand: true },
+  spear:  { noun: '長槍', atk: 1.1, dex: 20 },
+};
+const W_ATK = [0, 4, 7, 11, 16, 22, 30];
+const ARMOR_T = {
+  heavy: { noun: '板甲', def: 1, spd: -.06 },
+  mid:   { noun: '鎖子甲', def: .7 },
+  light: { noun: '皮甲', def: .45, evade: .02 },
+};
+const A_DEF = [0, 2, 4, 7, 10, 14, 18];
+function baseStats(slot, sub, b) {
+  const o = rawBase(slot, sub, b);
+  for (const k of Object.keys(o)) if (o[k] < 0) delete o[k]; // 不要負面詞條
+  return o;
+}
+function rawBase(slot, sub, b) {
+  switch (slot) {
+    case 'weapon': { const t = WEAPON_T[sub]; return { atk: Math.round(W_ATK[b] * t.atk), ...(t.spd ? { speedPct: t.spd } : {}), ...(t.crit ? { crit: t.crit } : {}), ...(t.dex ? { dex: t.dex } : {}) }; }
+    case 'shield': return { def: Math.round(A_DEF[b] * .5 * 10) / 10, block: .04 + .01 * b, speedPct: -.06 };
+    case 'armor': { const t = ARMOR_T[sub]; return { def: Math.round(A_DEF[b] * t.def * 10) / 10, ...(t.spd ? { speedPct: t.spd } : {}), ...(t.evade ? { evade: t.evade } : {}) }; }
+    case 'head': return { def: Math.round(A_DEF[b] * .3 * 10) / 10, hp: 4 * b };
+    case 'hands': return { atk: Math.max(1, Math.round(W_ATK[b] * .15)) };
+    case 'feet': return { def: Math.round(A_DEF[b] * .2 * 10) / 10, speedPct: .02 };
+    case 'neck': return { hp: 6 * b };
+    case 'ear': return { regenPct: .001 * b };
+    case 'ring': return { crit: .01 + .004 * b };
+  }
+  return {};
+}
+function baseName(slot, sub, b) {
+  if (slot === 'weapon') return BAND_PRE[b] + WEAPON_T[sub].noun;
+  if (slot === 'armor') return BAND_PRE[b] + ARMOR_T[sub].noun;
+  const noun = { shield: '盾', head: '頭盔', hands: '手套', feet: '靴', neck: '項鍊', ear: '耳環', ring: '戒指' }[slot];
+  return (ACC.has(slot) ? ACC_PRE[b] : BAND_PRE[b]) + noun;
+}
+const subsOf = (slot) => slot === 'weapon' ? Object.keys(WEAPON_T) : slot === 'armor' ? Object.keys(ARMOR_T) : [''];
+
+// ---------------- 額外屬性（從 SAO 的屬性表挑掛機用得到的）----------------
+// cat：SAO 的分類；slots：能出現在哪些欄位；v：第 1 階～第 5 階的上限（第 1 階最強），會再乘帶數係數
+const AFFIX = {
+  atk:       { n: '攻擊力',     cat: 'attack',  unit: 'flat', v: [8, 6, 4.5, 3, 2],          scale: 1, slots: ['weapon', 'hands', 'ring'] },
+  atkPct:    { n: '攻擊',       cat: 'attack',  unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['weapon', 'hands', 'neck', 'ring'] },
+  armorPen:  { n: '無視防禦',   cat: 'attack',  unit: 'pct',  v: [.3, .22, .15, .1, .05],     slots: ['weapon', 'hands'] },
+  aoeDmg:    { n: '範圍傷害',   cat: 'attack',  unit: 'pct',  v: [.4, .3, .2, .12, .06],      slots: ['weapon', 'hands', 'neck'] },
+  crit:      { n: '暴擊率',     cat: 'crit',    unit: 'pct',  v: [.06, .045, .03, .02, .01],  slots: ['weapon', 'hands', 'head', 'ring', 'ear'] },
+  critDmg:   { n: '暴擊傷害',   cat: 'crit',    unit: 'pct',  v: [.4, .3, .2, .12, .06],      slots: ['weapon', 'hands', 'neck', 'ring'] },
+  speedPct:  { n: '攻速',       cat: 'speed',   unit: 'pct',  v: [.1, .075, .05, .03, .015],  slots: ['weapon', 'hands', 'feet', 'ring', 'ear'] },
+  def:       { n: '防禦',       cat: 'defense', unit: 'flat', v: [5, 4, 3, 2, 1],             scale: 1, slots: ['shield', 'armor', 'head', 'feet'] },
+  defPct:    { n: '防禦',       cat: 'defense', unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['shield', 'armor', 'head', 'feet', 'neck'] },
+  evade:     { n: '迴避',       cat: 'defense', unit: 'pct',  v: [.05, .04, .03, .02, .01],   slots: ['armor', 'feet', 'head', 'ear'] },
+  block:     { n: '格擋率',     cat: 'defense', unit: 'pct',  v: [.1, .08, .06, .04, .02],    slots: ['shield'] },
+  dmgTaken:  { n: '減傷',       cat: 'defense', unit: 'pct',  v: [.08, .06, .045, .03, .015], slots: ['shield', 'armor', 'neck'] },
+  hp:        { n: 'HP',         cat: 'life',    unit: 'flat', v: [30, 22, 15, 10, 5],         scale: 1, slots: ['armor', 'head', 'feet', 'neck', 'ear', 'shield'] },
+  hpPct:     { n: 'HP',         cat: 'life',    unit: 'pct',  v: [.12, .09, .06, .04, .02],   slots: ['armor', 'head', 'neck', 'ear'] },
+  regenPct:  { n: '自然回復',   cat: 'life',    unit: 'pct',  v: [.006, .0045, .003, .002, .001], slots: ['armor', 'neck', 'ear', 'head'] },
+  killHeal:  { n: '擊殺回復',   cat: 'life',    unit: 'flat', v: [8, 6, 4, 3, 2],             scale: 1, slots: ['weapon', 'ring', 'neck', 'hands'] },
+  potionHeal:{ n: '藥水回復量', cat: 'utility', unit: 'pct',  v: [.3, .22, .15, .1, .05],     slots: ['neck', 'ear', 'ring', 'armor'] },
+  travel:    { n: '移動速度',   cat: 'utility', unit: 'pct',  v: [.2, .15, .1, .07, .04],     slots: ['feet', 'ear'] },
+  lure:      { n: '引怪',       cat: 'utility', unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['neck', 'ear', 'ring'] },
+  val:       { n: '賣價',       cat: 'utility', unit: 'pct',  v: [.1, .08, .06, .04, .02],    slots: ['ring', 'neck', 'ear'] },
+};
+const CATN = { attack: '攻擊', crit: '暴擊', speed: '速度', defense: '防禦', life: '生命', resist: '抗性', utility: '輔助' };
+// 階級機率：第 5 階最常見
+const TIER_W = [4, 10, 22, 30, 34];
+// 平的數值照帶數放大，百分比不放大
+const flatK = (b) => .6 + .4 * b;
+
+function pickW(rnd, ws) { let r = rnd() * ws.reduce((a, b) => a + b, 0); for (let i = 0; i < ws.length; i++) { r -= ws[i]; if (r <= 0) return i; } return ws.length - 1; }
+function pick(rnd, a) { return a[Math.floor(rnd() * a.length)]; }
+
+function rollValue(rnd, s, tier, b) {
+  const A = AFFIX[s], hi = A.v[tier - 1], lo = tier < 5 ? A.v[tier] : hi * .5;
+  let v = lo + (hi - lo) * rnd();
+  if (A.unit === 'flat') v = Math.max(1, Math.round(v * flatK(b)));
+  else v = Math.round(v * 1000) / 1000;
+  return v;
+}
+function rollLine(rnd, slot, b, exclude = [], cat = null) {
+  const pool = Object.keys(AFFIX).filter((k) => AFFIX[k].slots.includes(slot) && !exclude.includes(k) && (!cat || AFFIX[k].cat === cat));
+  if (!pool.length) return null;
+  const s = pick(rnd, pool), tier = pickW(rnd, TIER_W) + 1;
+  return { s, tier, v: rollValue(rnd, s, tier, b) };
+}
+function rollLines(rnd, slot, b, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) { const l = rollLine(rnd, slot, b, out.map((x) => x.s)); if (l) out.push(l); }
+  return out;
+}
+
+// ---------------- 名品：每層一件，固定的屬性（像 SAO 的每層名品）----------------
+const NAMED = [
+  { f: 1, slot: 'weapon', sub: 'dagger', n: '哥布林王的牙刃', d: '用特別大的哥布林牙磨成的短刀。', fixed: { atkPct: .12, killHeal: 4 } },
+  { f: 2, slot: 'feet', n: '苔光步靴', d: '踩過發光苔蘚的靴子，走起來特別輕。', fixed: { travel: .2, evade: .03 } },
+  { f: 3, slot: 'neck', n: '蜥蜴之心', d: '洞窟蜥蜴的魔石做成的墜飾，摸起來溫溫的。', fixed: { regenPct: .005, hpPct: .08 } },
+  { f: 4, slot: 'shield', n: '大廳的守門盾', d: '不知道是誰留在大廳的舊盾，傷痕累累但很可靠。', fixed: { block: .1, dmgTaken: .05 } },
+  { f: 5, slot: 'hands', n: '暗道獵手', d: '在漆黑中也能抓穩武器的手套。', fixed: { crit: .05, critDmg: .25 } },
+  { f: 6, slot: 'weapon', sub: 'sword', n: '影斬', d: '戰爭陰影的指刃打成的劍，刀身幾乎不反光。', fixed: { crit: .06, armorPen: .2 } },
+  { f: 7, slot: 'ear', n: '藍蝶的耳墜', d: '藍蝶鱗粉凝成的耳墜，掛著就會吸引怪物。', fixed: { lure: .15, val: .08 } },
+  { f: 8, slot: 'armor', sub: 'heavy', n: '硬甲獸的背殼', d: '整片硬甲獸的背殼直接當成鎧甲。', fixed: { defPct: .15, hp: 25 } },
+  { f: 9, slot: 'ring', n: '大廳之王的戒指', d: '大廳深處撿到的戒指，戴上就不想退。', fixed: { atkPct: .1, speedPct: .06 } },
+  { f: 10, slot: 'weapon', sub: 'heavy', n: '霧之森的巨木', d: '半獸人拿來當棍子的樹幹，被削成了大劍的形狀。', fixed: { atkPct: .15, aoeDmg: .4 } },
+  { f: 11, slot: 'head', n: '銀背的頭冠', d: '銀背猩猩的鬃毛編成的頭冠。', fixed: { hpPct: .12, regenPct: .004 } },
+  { f: 12, slot: 'weapon', sub: 'spear', n: '幼龍的逆鱗槍', d: '槍尖是一片幼龍的逆鱗。', fixed: { atkPct: .18, crit: .05, critDmg: .3 } },
+];
+
+// ---------------- 產生一件裝備 ----------------
+let seq = 0;
+const newId = () => Date.now().toString(36) + (seq++).toString(36);
+function priceOf(it) {
+  const b = it.band;
+  return Math.round(120 * b * b * QUALITY[it.q].price);
+}
+function makeItem(rnd, { slot, sub, band, q, f }) {
+  slot = slot || pick(rnd, SLOTS);
+  sub = sub ?? pick(rnd, subsOf(slot));
+  const it = { id: newId(), slot, sub, band, q, f, n: baseName(slot, sub, band), fixed: baseStats(slot, sub, band), lines: [], tries: 0, plus: 0, enh: {}, isNew: true };
+  const L = QUALITY[q].lines;
+  if (L[1]) it.lines = rollLines(rnd, slot, band, L[0] + Math.floor(rnd() * (L[1] - L[0] + 1)));
+  return it;
+}
+function makeNamed(rnd, f) {
+  const N = NAMED.find((x) => x.f === f); if (!N) return null;
+  const band = bandOf(f), sub = N.sub ?? pick(rnd, subsOf(N.slot));
+  const fixed = { ...baseStats(N.slot, sub, band) };
+  for (const [k, v] of Object.entries(N.fixed)) fixed[k] = (fixed[k] || 0) + v;
+  return { id: newId(), slot: N.slot, sub, band, q: 'named', f, n: N.n, d: N.d, fixed, lines: [], tries: 0, plus: 0, enh: {}, isNew: true };
+}
+// 怪物掉裝備：一般怪 3%、稀有怪一定掉（而且至少上品）；名品 0.15%
+const DROP = { chance: .03, rareMon: 1, named: .0015, q: { plain: 62, fine: 30, rare: 8 }, qRare: { fine: 60, rare: 40 } };
+function rollDrop(rnd, f, rareMon, k = 1) {
+  if (rnd() < DROP.named * (rareMon ? 20 : 1)) return makeNamed(rnd, f);
+  if (!(rareMon || rnd() < DROP.chance * k)) return null;
+  const Q = rareMon ? DROP.qRare : DROP.q, ks = Object.keys(Q);
+  const q = ks[pickW(rnd, ks.map((k) => Q[k]))];
+  return makeItem(rnd, { band: bandOf(f), q, f });
+}
+
+// ---------------- 強化（SAO 的公式）----------------
+// 方向：武器 鋒利／快速／準確；防具 堅固／厚實／輕盈；飾品 活力／迅捷／致命
+const ENH_DIR = {
+  sharp: { n: '鋒利', s: 'atkPct', v: .04 }, quick: { n: '快速', s: 'speedPct', v: .02 }, acc: { n: '準確', s: 'crit', v: .01 },
+  hard: { n: '堅固', s: 'defPct', v: .04 }, thick: { n: '厚實', s: 'hpPct', v: .025 }, light: { n: '輕盈', s: 'evade', v: .008 },
+  vital: { n: '活力', s: 'hpPct', v: .02 }, swift: { n: '迅捷', s: 'speedPct', v: .015 }, fatal: { n: '致命', s: 'critDmg', v: .05 },
+};
+const dirsOf = (slot) => slot === 'weapon' ? ['sharp', 'quick', 'acc'] : ACC.has(slot) ? ['vital', 'swift', 'fatal'] : ['hard', 'thick', 'light'];
+const enhLimit = (it) => it.shop ? 0 : QUALITY[it.q].enh;
+// 成功率：max(.3, .92 − .07×+數 − 品質懲罰)，多放強化石會加，最多到 max(.6, .97 − .045×+數)
+const qPen = (it) => it.q === 'rare' || it.q === 'named' || it.q === 'set' ? .24 : it.q === 'fine' ? .12 : 0;
+const capRate = (plus) => Math.max(.6, .97 - .045 * plus);
+const stoneBonus = (n) => .4 * (1 - Math.pow(.8, Math.max(1, n) - 1));
+function enhRate(it, stones = 1) { return Math.min(capRate(it.plus), Math.max(.3, .92 - .07 * it.plus - qPen(it)) + stoneBonus(stones)); }
+function enhCost(it) { const base = { plain: 80, fine: 120, rare: 240, set: 400, named: 800 }[it.q]; return Math.round(base * it.band * 3 * (1 + it.plus * .5)); }
+// 失敗時 +5 以上會有機率碎掉
+const breakRate = (it) => it.plus >= 5 ? .08 + .03 * (it.plus - 5) : 0;
+
+// ---------------- 魔石（SAO 的工坊石頭，挑掛機用得到的五種）----------------
+const STONES = {
+  reroll: { n: '賭石', d: '額外屬性全部重洗，條數不變。', cost: 800 },
+  add:    { n: '添石', d: '隨機加一條額外屬性。', cost: 1500 },
+  remove: { n: '走石', d: '隨機刪掉一條額外屬性。', cost: 1200 },
+  tier:   { n: '翻石', d: '額外屬性的階級全部重擲，種類不變。', cost: 2000 },
+  value:  { n: '毛石', d: '階級不變，數值在那一階裡重擲。', cost: 1000 },
+  enh:    { n: '強化石', d: '強化時要用一顆；多放幾顆成功率會提高。', cost: 400 },
+};
+// 能不能用魔石：正品、名品、強化過的不行（照 SAO）
+function stoneBlock(it) {
+  if (it.q === 'plain') return '正品的裝備不能用魔石。';
+  if (it.q === 'named') return '名品不能用魔石。';
+  if (it.tries > 0) return '強化過了，不能再用魔石。';
+  if (it.shop) return '商店的東西不能用魔石。';
+  return null;
+}
+function applyStone(rnd, it, k) {
+  const L = it.lines;
+  switch (k) {
+    case 'reroll': it.lines = rollLines(rnd, it.slot, it.band, L.length); return `額外屬性重洗了（${L.length} 條）。`;
+    case 'add': {
+      if (L.length >= (MAX_LINES[it.q] || 0)) return { err: '已經是最多條了。' };
+      const l = rollLine(rnd, it.slot, it.band, L.map((x) => x.s)); if (!l) return { err: '沒有能加的屬性了。' };
+      L.push(l); return `加上了「${lineText(l)}」。`;
+    }
+    case 'remove': {
+      if (!L.length) return { err: '沒有額外屬性可以刪。' };
+      const [x] = L.splice(Math.floor(rnd() * L.length), 1); return `刪掉了「${lineText(x)}」。`;
+    }
+    case 'tier': for (const l of L) { l.tier = pickW(rnd, TIER_W) + 1; l.v = rollValue(rnd, l.s, l.tier, it.band); } return '階級重擲了。';
+    case 'value': for (const l of L) l.v = rollValue(rnd, l.s, l.tier, it.band); return '數值重擲了。';
+  }
+  return { err: '不知道這是什麼石頭。' };
+}
+
+// ---------------- 數值 ----------------
+function fmtStat(s, v) {
+  const A = AFFIX[s];
+  const n = A ? A.n : { dex: '命中', def: '防禦', block: '格擋率' }[s] || s;
+  const unit = A ? A.unit : (s === 'dex' || s === 'def' || s === 'atk' || s === 'hp' ? 'flat' : 'pct');
+  if (unit === 'flat') return `${n} ${v >= 0 ? '+' : ''}${Math.round(v * 10) / 10}`;
+  return `${n} ${v >= 0 ? '+' : ''}${Math.round(v * 1000) / 10}%`;
+}
+const lineText = (l) => fmtStat(l.s, l.v);
+// 一件裝備的全部屬性（固定＋額外＋強化）
+function itemStats(it) {
+  const o = { ...it.fixed };
+  for (const l of it.lines) o[l.s] = (o[l.s] || 0) + l.v;
+  for (const [d, n] of Object.entries(it.enh || {})) { const D = ENH_DIR[d]; o[D.s] = (o[D.s] || 0) + D.v * n; }
+  return o;
+}
+
+module.exports = {
+  SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, ARMOR_T, AFFIX, CATN, NAMED,
+  makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, breakRate,
+  STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId,
+};

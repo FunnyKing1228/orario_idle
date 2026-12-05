@@ -1,0 +1,223 @@
+// 歐拉麗・文字掛機版：遊戲資料（純資料，伺服器和模擬器共用）
+'use strict';
+
+// 怪物基本值：B1–4 沿用動作版（index.html 的 MON），B5 以下照原作上層的怪物新增
+// lv 只是顯示用的強弱標記；實際強度 = 基本值 × 樓層倍率 × 區域倍率
+// rare：稀有怪；flee：幾秒內沒打倒就跑掉
+const MON = {
+  goblin:  { n: '哥布林',     lv: 1, hp: 18,  atk: 6,  def: 0,  spd: 34, dex: 18,  val: 12 },
+  kobold:  { n: '狗頭人',     lv: 1, hp: 22,  atk: 7,  def: 1,  spd: 48, dex: 40,  val: 16 },
+  moth:    { n: '苔蛾',       lv: 2, hp: 14,  atk: 5,  def: 0,  spd: 68, dex: 70,  val: 14 },
+  frog:    { n: '青蛙射手',   lv: 2, hp: 20,  atk: 8,  def: 1,  spd: 40, dex: 60,  val: 18 },
+  lizard:  { n: '洞窟蜥蜴',   lv: 3, hp: 34,  atk: 9,  def: 3,  spd: 30, dex: 55,  val: 26 },
+  rabbit:  { n: '針兔',       lv: 3, hp: 26,  atk: 10, def: 1,  spd: 70, dex: 80,  val: 24 },
+  shadow:  { n: '戰爭陰影',   lv: 4, hp: 40,  atk: 14, def: 3,  spd: 60, dex: 90,  val: 40 },
+  ant:     { n: '殺人蟻',     lv: 4, hp: 55,  atk: 12, def: 8,  spd: 40, dex: 60,  val: 40 },
+  pmoth:   { n: '紫蛾',       lv: 4, hp: 30,  atk: 10, def: 1,  spd: 70, dex: 100, val: 34 },
+  armored: { n: '硬甲獸',     lv: 5, hp: 60,  atk: 11, def: 14, spd: 28, dex: 50,  val: 50 },
+  orc:     { n: '半獸人',     lv: 5, hp: 90,  atk: 18, def: 5,  spd: 30, dex: 60,  val: 60 },
+  imp:     { n: '小惡魔',     lv: 5, hp: 36,  atk: 13, def: 2,  spd: 80, dex: 120, val: 44 },
+  bat:     { n: '壞蝙蝠',     lv: 5, hp: 28,  atk: 11, def: 1,  spd: 90, dex: 130, val: 36 },
+  silver:  { n: '銀背猩猩',   lv: 6, hp: 120, atk: 22, def: 6,  spd: 45, dex: 80,  val: 90 },
+  papilio: { n: '藍蝶',       lv: 3, hp: 30,  atk: 2,  def: 0,  spd: 100, dex: 150, val: 60, rare: 1, flee: 12 },
+  dragon:  { n: '幼龍',       lv: 8, hp: 320, atk: 30, def: 10, spd: 40, dex: 90,  val: 400, rare: 1 },
+};
+
+// [名稱, 售價, 掉落率]（B1–4 是動作版的 DROPS，去掉重量）
+const DROPS = {
+  goblin:  [['哥布林的牙', 6, .4], ['哥布林的耳朵', 3, .25]],
+  kobold:  [['狗頭人的爪子', 8, .35], ['狗頭人的毛皮', 14, .2]],
+  moth:    [['苔蛾的鱗粉', 10, .3], ['苔蛾的翅膀', 12, .15]],
+  frog:    [['青蛙射手的舌頭', 12, .3]],
+  lizard:  [['蜥蜴的鱗片', 20, .35], ['洞窟蜥蜴的尾巴', 36, .12]],
+  rabbit:  [['針兔的角', 22, .3]],
+  shadow:  [['戰爭陰影的指刃', 45, .2]],
+  ant:     [['殺人蟻的甲殼', 40, .3]],
+  pmoth:   [['紫蛾的翅膀', 30, .25]],
+  armored: [['硬甲獸的甲片', 55, .3]],
+  orc:     [['半獸人的皮', 50, .25], ['半獸人的牙', 70, .1]],
+  imp:     [['小惡魔的角', 45, .25]],
+  bat:     [['壞蝙蝠的翼膜', 35, .3]],
+  silver:  [['銀背猩猩的毛', 110, .25]],
+  papilio: [['藍蝶的翅膀', 600, .9]],
+  dragon:  [['幼龍的鱗片', 900, .8], ['幼龍的角', 2400, .25]],
+};
+
+// 區域特性
+const TRAITS = {
+  '':     { s: '', d: '' },
+  spring: { s: '怪少・休息快', d: '有泉水，怪少，休息快', cap: 1, every: 1.6, valK: .8, regen: 2 },
+  narrow: { s: '單隻・較強', d: '一次只來一隻，但比較強', cap: 1, hpK: 1.35, atkK: 1.3, valK: 1.5, lv: 1 },
+  hall:   { s: '怪多', d: '空間大，怪一次來很多', cap: 3, every: .75, valK: 1.1 },
+  dark:   { s: '怪先手', d: '一片漆黑，怪會搶先出手', firstK: 1, valK: 1.2, lv: 1 },
+  nest:   { s: '湧出不停', d: '巢穴，怪不斷湧出', cap: 3, every: .5, valK: 1, lv: 1 },
+  mist:   { s: '命中低', d: '濃霧，雙方都比較難命中', mist: .15, valK: 1.15 },
+  wood:   { s: '怪攻擊高', d: '地城樹林，怪物拿樹幹當武器', atkK: 1.25, valK: 1.25, lv: 1 },
+};
+
+// 樓層：每層 1–3 個區域。mons 是出怪的抽籤袋；rare 是稀有怪和每次出怪的機率
+const FLOORS = {
+  1:  { n: '起始通道', areas: [
+    { k: 'main', n: '通道', mons: ['goblin', 'goblin', 'kobold'] }] },
+  2:  { n: '起始通道', areas: [
+    { k: 'main', n: '通道', mons: ['goblin', 'kobold', 'moth', 'frog'] },
+    { k: 'spring', n: '泉水邊', t: 'spring', mons: ['goblin', 'kobold'] }] },
+  3:  { n: '苔光岩洞', areas: [
+    { k: 'main', n: '岩洞', mons: ['kobold', 'moth', 'lizard', 'goblin', 'frog'] },
+    { k: 'narrow', n: '岩縫', t: 'narrow', mons: ['lizard', 'frog'] }] },
+  4:  { n: '苔光岩洞', areas: [
+    { k: 'main', n: '岩洞', mons: ['kobold', 'lizard', 'moth', 'frog'] },
+    { k: 'hall', n: '大廳', t: 'hall', mons: ['kobold', 'lizard', 'moth', 'frog', 'goblin'] }] },
+  5:  { n: '上層・第五層', areas: [
+    { k: 'main', n: '通道', mons: ['kobold', 'lizard', 'frog', 'rabbit'] },
+    { k: 'dark', n: '暗道', t: 'dark', mons: ['lizard', 'rabbit', 'rabbit'] }] },
+  6:  { n: '陰影迴廊', areas: [
+    { k: 'main', n: '迴廊', mons: ['rabbit', 'shadow', 'lizard', 'frog'], rare: ['papilio', .01] },
+    { k: 'dark', n: '無光區', t: 'dark', mons: ['shadow', 'shadow', 'rabbit'] }] },
+  7:  { n: '蟻之層', areas: [
+    { k: 'main', n: '通道', mons: ['ant', 'pmoth', 'rabbit', 'shadow'], rare: ['papilio', .02] },
+    { k: 'nest', n: '殺人蟻巢', t: 'nest', mons: ['ant', 'ant', 'ant', 'pmoth'] },
+    { k: 'spring', n: '泉水邊', t: 'spring', mons: ['pmoth', 'rabbit'], rare: ['papilio', .025] }] },
+  8:  { n: '上層・第八層', areas: [
+    { k: 'main', n: '通道', mons: ['ant', 'pmoth', 'shadow', 'armored'] },
+    { k: 'narrow', n: '窄道', t: 'narrow', mons: ['armored', 'shadow'] }] },
+  9:  { n: '上層・第九層', areas: [
+    { k: 'main', n: '通道', mons: ['ant', 'armored', 'pmoth', 'shadow'] },
+    { k: 'hall', n: '大廳', t: 'hall', mons: ['ant', 'armored', 'pmoth', 'shadow', 'rabbit'] }] },
+  10: { n: '霧之森', areas: [
+    { k: 'mist', n: '霧原', t: 'mist', mons: ['orc', 'imp', 'bat', 'armored'] },
+    { k: 'wood', n: '樹林', t: 'wood', mons: ['orc', 'orc', 'imp'] }] },
+  11: { n: '霧之森', areas: [
+    { k: 'mist', n: '霧原', t: 'mist', mons: ['orc', 'imp', 'bat', 'silver'], rare: ['dragon', .008] },
+    { k: 'narrow', n: '岩縫', t: 'narrow', mons: ['silver', 'orc'] }] },
+  12: { n: '霧之森', areas: [
+    { k: 'mist', n: '霧原', t: 'mist', mons: ['orc', 'silver', 'imp', 'bat'], rare: ['dragon', .012] },
+    { k: 'wood', n: '樹林', t: 'wood', mons: ['orc', 'silver', 'orc'], rare: ['dragon', .008] },
+    { k: 'hall', n: '大廳', t: 'hall', mons: ['orc', 'imp', 'bat', 'bat'] }] },
+};
+const MAX_FLOOR = 12;
+const BASE_AREA = { cap: 3, every: 4.5, hpK: 1, atkK: 1, valK: 1, lv: 0, regen: 1, mist: 0 };
+// 區域的實際數值：一般值蓋上特性
+function areaOf(f, k) {
+  const F = FLOORS[f]; if (!F) return null;
+  const a = F.areas.find((x) => x.k === k) || F.areas[0];
+  const t = TRAITS[a.t || ''];
+  // every 在特性裡是倍率
+  return { ...BASE_AREA, ...t, ...a, every: BASE_AREA.every * (t.every || 1), f, floorN: F.n };
+}
+// 樓層倍率：B1–4 跟動作版一樣每層 +15%；B5 以下怪物本身就比較強，倍率長得慢一點
+const floorK = (f) => f <= 4 ? 1 + .15 * (f - 1) : 1.45 + .05 * (f - 4);
+// 找樓梯：在這層狩獵的秒數 + 每隻 2 點；B1 大約 20 分鐘（含戰鬥間的空檔），越深越久
+const EXPLORE_PER_KILL = 2;
+const exploreNeed = (f) => Math.round(1600 * (1 + .25 * (f - 1)));
+
+// 武器類型：dmg 傷害係數（動作版的類型平衡）、gap 出手間隔倍率
+const WTYPE = {
+  dagger: { n: '短刀',   dmg: 1.10, gap: .78 },
+  sword:  { n: '劍',     dmg: 1.12, gap: 1 },
+  heavy:  { n: '重武器', dmg: .95,  gap: 1.35 },
+  spear:  { n: '長槍',   dmg: 1.08, gap: 1.08 },
+};
+// 第一階段只有起始武器，創角時選
+const WEAP = {
+  dagger: { n: '新手短刀',   t: 'dagger', atk: 3, spd: .05, crit: .03 },
+  sword:  { n: '練習用短劍', t: 'sword',  atk: 4 },
+  heavy:  { n: '練習用大劍', t: 'heavy',  atk: 8 },
+  spear:  { n: '練習用長槍', t: 'spear',  atk: 5, dex: 25 },
+};
+const WEAP_DESC = {
+  dagger: '出手快、單體傷害最高；閃開攻擊後的下一刀特別重。',
+  sword: '攻守平均；每第三下順勢掃到第二隻怪。',
+  heavy: '又慢又重，能用劍身擋下一些傷害；每第三下橫掃所有怪，還會打亂牠們的節奏。',
+  spear: '新的怪一出現就先刺一下；攻擊會貫穿到第二隻。',
+};
+
+// ---------------- 裝備（沿用動作版 index.html 的 WEAP / ARMOR / ACC，杖和法袍先不做）----------------
+// slot：w 武器、a 防具、x 飾品（兩格）。src：start 起始、shop 商店買、craft 拿素材找鐵匠訂做（cost 是工錢）
+// 武器：atk 攻擊、spd 速度%、crit 暴擊、dex 命中；防具：def 防禦、spd、dex；飾品的效果見 GEAR_FX
+const GEAR = {
+  // 起始武器（創角選）
+  dagger:      { slot: 'w', n: '新手短刀',   t: 'dagger', atk: 3, spd: .05, crit: .03, cost: 0, src: 'start' },
+  sword:       { slot: 'w', n: '練習用短劍', t: 'sword',  atk: 4, cost: 0, src: 'start' },
+  heavy:       { slot: 'w', n: '練習用大劍', t: 'heavy',  atk: 8, cost: 0, src: 'start' },
+  spear:       { slot: 'w', n: '練習用長槍', t: 'spear',  atk: 5, dex: 25, cost: 0, src: 'start' },
+  // 商店武器
+  steeldagger: { slot: 'w', n: '鋼製短刀', t: 'dagger', atk: 5, spd: .08, crit: .06, cost: 2300, src: 'shop' },
+  shortsword:  { slot: 'w', n: '短劍',     t: 'sword',  atk: 6, cost: 3800, src: 'shop' },
+  broad:       { slot: 'w', n: '闊劍',     t: 'sword',  atk: 9, spd: -.04, cost: 7500, src: 'shop' },
+  ironspear:   { slot: 'w', n: '長槍',     t: 'spear',  atk: 8, dex: 25, cost: 8000, src: 'shop' },
+  axe:         { slot: 'w', n: '戰斧',     t: 'heavy',  atk: 15, spd: -.18, crit: .05, cost: 12000, src: 'shop' },
+  long:        { slot: 'w', n: '長劍',     t: 'heavy',  atk: 12, spd: -.1, cost: 13000, src: 'shop' },
+  // 訂做武器
+  fangknife:   { slot: 'w', n: '哥布林牙短刀', t: 'dagger', atk: 7, spd: .08, crit: .08, cost: 1500, src: 'craft', need: { '哥布林的牙': 6 } },
+  clawblade:   { slot: 'w', n: '狗爪短劍',     t: 'sword',  atk: 10, dex: 20, cost: 3000, src: 'craft', need: { '狗頭人的爪子': 5, '哥布林的牙': 4 } },
+  scalespear:  { slot: 'w', n: '鱗紋槍',       t: 'spear',  atk: 12, dex: 45, cost: 5500, src: 'craft', need: { '蜥蜴的鱗片': 4, '狗頭人的爪子': 3 } },
+  tailblade:   { slot: 'w', n: '蜥尾大劍',     t: 'heavy',  atk: 18, spd: -.08, cost: 6000, src: 'craft', need: { '洞窟蜥蜴的尾巴': 3, '蜥蜴的鱗片': 3 } },
+  hornspear:   { slot: 'w', n: '針兔角槍',     t: 'spear',  atk: 16, dex: 60, cost: 24000, src: 'craft', need: { '針兔的角': 8 } },
+  shadowknife: { slot: 'w', n: '戰影短刀',     t: 'dagger', atk: 12, spd: .1, crit: .1, cost: 20000, src: 'craft', need: { '戰爭陰影的指刃': 5 } },
+  antsword:    { slot: 'w', n: '蟻殼劍',       t: 'sword',  atk: 15, dex: 20, cost: 26000, src: 'craft', need: { '殺人蟻的甲殼': 6 } },
+  armorhammer: { slot: 'w', n: '硬甲戰鎚',     t: 'heavy',  atk: 26, spd: -.1, cost: 30000, src: 'craft', need: { '硬甲獸的甲片': 6 } },
+  orcblade:    { slot: 'w', n: '半獸人大刀',   t: 'heavy',  atk: 32, spd: -.12, crit: .04, cost: 60000, src: 'craft', need: { '半獸人的牙': 4, '半獸人的皮': 4 } },
+  impspear:    { slot: 'w', n: '惡魔角槍',     t: 'spear',  atk: 20, dex: 80, cost: 55000, src: 'craft', need: { '小惡魔的角': 8, '半獸人的牙': 2 } },
+  silversword: { slot: 'w', n: '銀鬃劍',       t: 'sword',  atk: 21, dex: 30, crit: .04, cost: 70000, src: 'craft', need: { '銀背猩猩的毛': 2, '小惡魔的角': 4 } },
+  dragonknife: { slot: 'w', n: '幼龍牙短刀',   t: 'dagger', atk: 18, spd: .12, crit: .12, cost: 120000, src: 'craft', need: { '幼龍的角': 1, '幼龍的鱗片': 2 } },
+  // 防具
+  none:      { slot: 'a', n: '布衣',       def: 0, cost: 0, src: 'start' },
+  coat:      { slot: 'a', n: '冒險者外套', def: 1, dex: 5, cost: 400, src: 'shop' },
+  leather:   { slot: 'a', n: '皮甲',       def: 3, cost: 1200, src: 'shop' },
+  light:     { slot: 'a', n: '輕鎧',       def: 6, spd: -.04, dex: -5, cost: 9500, src: 'shop' },
+  plate:     { slot: 'a', n: '鐵板甲',     def: 11, spd: -.18, dex: -40, cost: 16300, src: 'shop' },
+  furcoat:   { slot: 'a', n: '毛皮外套',   def: 4, dex: 5, cost: 1800, src: 'craft', need: { '狗頭人的毛皮': 4 } },
+  scalemail: { slot: 'a', n: '鱗甲',       def: 9, spd: -.08, dex: -15, cost: 6300, src: 'craft', need: { '蜥蜴的鱗片': 6, '狗頭人的毛皮': 2 } },
+  antmail:   { slot: 'a', n: '蟻殼甲',     def: 12, spd: -.05, cost: 30000, src: 'craft', need: { '殺人蟻的甲殼': 8 } },
+  armormail: { slot: 'a', n: '硬甲鎧',     def: 16, spd: -.12, dex: -20, cost: 45000, src: 'craft', need: { '硬甲獸的甲片': 8 } },
+  silvercoat:{ slot: 'a', n: '銀背皮甲',   def: 14, dex: 10, hpP: .08, cost: 80000, src: 'craft', need: { '銀背猩猩的毛': 3, '半獸人的皮': 3 } },
+  // 飾品（兩格）
+  charm:      { slot: 'x', n: '旅人的護身符', travel: .25, cost: 4000, src: 'shop' },
+  whistle:    { slot: 'x', n: '獵人的哨子',   lure: .15, cost: 12000, src: 'shop' },
+  fangneck:   { slot: 'x', n: '牙項鍊',       kheal: .03, cost: 1200, src: 'craft', need: { '哥布林的牙': 8 } },
+  clawring:   { slot: 'x', n: '狗爪手環',     ev: .03, cost: 2000, src: 'craft', need: { '狗頭人的爪子': 6 } },
+  mossdrop:   { slot: 'x', n: '苔光墜飾',     regen: .004, cost: 2500, src: 'craft', need: { '苔蛾的鱗粉': 5, '苔蛾的翅膀': 2 } },
+  tailcharm:  { slot: 'x', n: '蜥尾護符',     regen: .007, cost: 3000, src: 'craft', need: { '洞窟蜥蜴的尾巴': 2 } },
+  antguard:   { slot: 'x', n: '蟻殼護腕',     defP: .06, cost: 40000, src: 'craft', need: { '殺人蟻的甲殼': 6 } },
+  papiliodrop:{ slot: 'x', n: '藍蝶鱗墜',     val: .1, cost: 50000, src: 'craft', need: { '藍蝶的翅膀': 2 } },
+  shadowring: { slot: 'x', n: '戰影指環',     crit: .05, cost: 90000, src: 'craft', need: { '戰爭陰影的指刃': 5 } },
+  silverbelt: { slot: 'x', n: '銀背腰帶',     hpP: .1, cost: 120000, src: 'craft', need: { '銀背猩猩的毛': 1, '半獸人的皮': 2 } },
+  batcloak:   { slot: 'x', n: '蝙蝠翼斗篷',   ev: .05, cost: 150000, src: 'craft', need: { '壞蝙蝠的翼膜': 6 } },
+};
+// 舊表 → 新的九格裝備（SAO 式）：商店和訂做的都是「正品」，飾品分到項鍊／耳環／戒指等欄位
+const OLD_SLOT = { charm: 'ear', whistle: 'neck', fangneck: 'neck', clawring: 'ring', mossdrop: 'neck', tailcharm: 'ear', antguard: 'hands', papiliodrop: 'ear', shadowring: 'ring', silverbelt: 'neck', batcloak: 'armor' };
+const KEYMAP = { atk: 'atk', def: 'def', spd: 'speedPct', dex: 'dex', crit: 'crit', hpP: 'hpPct', defP: 'defPct', ev: 'evade', regen: 'regenPct', kheal: 'killHeal', travel: 'travel', lure: 'lure', val: 'val' };
+const bandOfCost = (c) => c < 3000 ? 1 : c < 8000 ? 2 : c < 20000 ? 3 : c < 40000 ? 4 : c < 80000 ? 5 : 6;
+for (const [k, g] of Object.entries(GEAR)) {
+  const fixed = {};
+  for (const [a, b] of Object.entries(KEYMAP)) if (g[a] > 0) fixed[b] = a === 'kheal' ? Math.round(g[a] * 100) : g[a];
+  GEAR[k] = { k, slot: g.slot === 'w' ? 'weapon' : g.slot === 'a' ? 'armor' : OLD_SLOT[k], sub: g.t || '', n: g.n, fixed, cost: g.cost, src: g.src, need: g.need || null, b: bandOfCost(g.cost) };
+}
+// 新欄位的商店基本款
+Object.assign(GEAR, {
+  buckler:    { slot: 'shield', n: '木製圓盾', fixed: { def: 1, block: .05 }, cost: 400, src: 'shop' },
+  ironshield: { slot: 'shield', n: '鐵盾',     fixed: { def: 3, block: .07 }, cost: 7000, src: 'shop' },
+  leathercap: { slot: 'head',   n: '皮帽',     fixed: { def: .6, hp: 4 }, cost: 300, src: 'shop' },
+  ironhelm:   { slot: 'head',   n: '鐵盔',     fixed: { def: 2, hp: 12 }, cost: 6000, src: 'shop' },
+  gloves:     { slot: 'hands',  n: '皮手套',   fixed: { atk: 1 }, cost: 300, src: 'shop' },
+  gauntlet:   { slot: 'hands',  n: '鐵護手',   fixed: { atk: 2, def: 1 }, cost: 6000, src: 'shop' },
+  boots:      { slot: 'feet',   n: '皮靴',     fixed: { def: .4, speedPct: .02 }, cost: 300, src: 'shop' },
+  ironboots:  { slot: 'feet',   n: '鐵靴',     fixed: { def: 1.5, speedPct: .02 }, cost: 6000, src: 'shop' },
+});
+for (const [k, g] of Object.entries(GEAR)) { g.k = k; g.sub = g.sub || ''; g.b = g.b || bandOfCost(g.cost); g.need = g.need || null; }
+// 移動：每層要走幾秒（回地面、下樓都要走）
+const TRAVEL_PER_FLOOR = 15;
+
+const POTION = { n: "回復藥水", cost: 40, flat: 30, pct: .35 };
+// 魔石與素材的價格倍率：掛機打得到的怪比動作版多，單價要壓低（用 sim.js 對照動作版的每小時收入 incH）
+const VAL_K = .35;
+// 上層前幾層魔石加價：B1 ×3，每層少 0.4，B6 以後 ×1（新手才買得起藥和第一批裝備）
+const earlyK = (f) => Math.max(1, 3 - .4 * (f - 1));
+
+// 能力值等級（顯示用）
+const RANKS = ['I', 'H', 'G', 'F', 'E', 'D', 'C', 'B', 'A', 'S'];
+const rankOf = (v) => RANKS[Math.min(9, Math.floor(Math.max(0, v) / 100))];
+const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag: '魔力' };
+
+module.exports = { VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };

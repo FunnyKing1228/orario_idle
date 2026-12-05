@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>歐拉麗・掛機</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="conn" class="conn">連線中…</div>
+
+<!-- 創角 -->
+<section id="create" class="create" hidden>
+  <h1>Orario Idle</h1>
+  <input id="cName" maxlength="12" autocomplete="off" placeholder="冒險者名字">
+  <div id="cWeapons" class="weapons"></div>
+  <button id="cGo" class="btn primary">登錄成為冒險者</button>
+  <div id="cErr" class="err"></div>
+</section>
+
+<!-- 遊戲 -->
+<div id="game" class="game" hidden>
+  <header class="topbar">
+    <b class="brand">Orario Idle</b>
+    <div class="ticker" id="ticker"></div>
+    <div class="wstat" id="wstat"></div>
+  </header>
+
+  <div class="cols">
+    <!-- 左：角色、隊伍、恩惠 -->
+    <aside class="col left">
+      <section class="card me">
+        <div class="line"><b class="u" id="name"></b><span class="title" id="wtype"></span><span class="dim">Lv<span id="lv"></span></span><span class="sp"></span><span class="dim" id="hpPct"></span></div>
+        <div class="hpbar" id="hpWrap"><i id="hpBar"></i></div>
+        <div class="line small"><span class="sp"></span><span id="hpTxt"></span></div>
+        <div class="expbar"><i id="expBar"></i></div>
+        <div class="line small dim"><span id="expTxt"></span></div>
+        <div class="line small green" id="incH"></div>
+        <div class="line big"><span>₣ <b id="money"></b></span><span class="sp"></span><span>藥 <b id="potions"></b></span></div>
+        <div class="line small dim"><span id="bag"></span></div>
+      </section>
+
+      <section class="card">
+        <div class="cardh">隊伍 <span class="dim">1/4</span></div>
+        <div class="member">
+          <div class="line"><b id="mName"></b></div>
+          <div class="line small dim"><span id="mSub"></span></div>
+          <div class="hpbar thin"><i id="mHp"></i></div>
+          <div class="line small"><span class="sp"></span><span id="mHpTxt"></span></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="cardh">恩惠 <span class="dim small" id="pendSum"></span></div>
+        <div class="stats" id="stats"></div>
+        <div class="combat" id="combat"></div>
+      </section>
+    </aside>
+
+    <!-- 中：分頁 -->
+    <main class="col center card">
+      <nav class="tabs" id="tabs">
+        <button data-tab="act" class="active">行動</button>
+        <button data-tab="gear">裝備</button>
+        <button data-tab="forge">工坊</button>
+        <button data-tab="shop">商店</button>
+        <button data-tab="quest">任務</button>
+        <button data-tab="tactic">設定</button>
+        <button data-tab="sess">本趟</button>
+        <button data-tab="book">手冊</button>
+      </nav>
+
+      <div id="tab-act" class="tabpage">
+        <div class="lochead"><span class="loc" id="where"></span><span class="sp"></span><span class="dim small" id="danger"></span></div>
+        <div class="dim" id="trait"></div>
+        <div>狀態：<b id="state"></b></div>
+
+        <section id="town" class="tiles" hidden></section>
+        <section id="trip" class="trip" hidden><div id="tripTxt"></div><div class="tripbar"><i id="tripBar"></i></div></section>
+        <section id="mons" class="mons"></section>
+
+        <div class="atk"><span class="dim small">普攻</span><div class="atbbar"><i id="atbBar"></i></div></div>
+        <div class="actions">
+          <button class="btn" id="drinkBtn" title="快捷鍵 W">♥ 恢復 <b id="drinkN"></b><sup>W</sup></button>
+          <button class="btn" id="townBtn">⌂ 回地面</button>
+          <button class="btn" id="gearBtn" title="生存設定">⚙</button>
+          <span class="sp"></span>
+          <button class="btn" id="huntBtn"></button>
+        </div>
+
+        <div class="split">
+          <div class="route">
+            <div class="cardh">路線</div>
+            <div id="route"></div>
+          </div>
+          <div class="people">
+            <div class="cardh">這裡的人 <span class="dim" id="hereN"></span></div>
+            <div id="here"></div>
+          </div>
+        </div>
+      </div>
+      <div id="tab-gear" class="tabpage" hidden></div>
+      <div id="tab-shop" class="tabpage" hidden></div>
+      <div id="tab-forge" class="tabpage" hidden></div>
+      <div id="tab-quest" class="tabpage" hidden></div>
+      <div id="tab-tactic" class="tabpage" hidden></div>
+      <div id="tab-sess" class="tabpage" hidden></div>
+      <div id="tab-book" class="tabpage" hidden></div>
+    </main>
+
+    <!-- 右：聊天、戰鬥紀錄 -->
+    <aside class="col right">
+      <section class="card chatbox">
+        <div class="subtabs"><span class="on">綜合</span></div>
+        <div class="feed" id="chat"></div>
+        <form class="say" id="sayForm"><input id="sayIn" maxlength="120" placeholder="說點什麼" autocomplete="off"><button class="btn">送出</button></form>
+      </section>
+      <section class="card logcard">
+        <div class="subtabs" id="logTabs">
+          <b>戰鬥</b>
+          <button data-f="me">我方</button>
+          <button data-f="enemy">敵方</button>
+          <button data-f="loot">戰利品</button>
+          <button data-f="sys">系統</button>
+        </div>
+        <div class="feed" id="log"></div>
+      </section>
+    </aside>
+  </div>
+  <div id="toast" class="toast" hidden></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
