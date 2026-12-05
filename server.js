@@ -9,6 +9,7 @@ const { execFile } = require('child_process');
 const { WebSocketServer } = require('ws');
 const E = require('./engine');
 const D = require('./data');
+const H = E.H;
 
 const PORT = Number(process.argv[2] || process.env.PORT || 8742); // fun 分支用 8742，跟原版 8740 分開
 const HOST = process.env.HOST || '127.0.0.1';
@@ -49,7 +50,7 @@ function save(key) {
     fs.renameSync(file + '.tmp', file);
   } catch (e) { console.error('存檔失敗', key, e.message); }
 }
-function saveAll() { for (const k of dirty) save(k); dirty.clear(); }
+function saveAll() { for (const k of dirty) save(k); dirty.clear(); H.run('worldSave', DATA_DIR, world); }
 setInterval(() => { for (const c of Object.values(world.chars)) if (!c.loc.town || c.online) dirty.add(c.id); saveAll(); }, 30000);
 
 // ---------------- 身分：Tailscale 查連進來的裝置；本機測試用瀏覽器的 token ----------------
@@ -84,6 +85,8 @@ function say(kind, from, s) {
   for (const ws of socks) if (ws.key) send(ws, { t: 'chat', l: [m] });
 }
 E.setEmit((s) => say('news', '', s));
+H.api.say = say; // 外掛模組可以發聊天／廣播：say('news', '', 文字) 或 say('chat', 名字, 文字)
+H.run('worldLoad', DATA_DIR, world);
 // 裝備目錄和素材價格（不會變，連線時給一次）
 const I = require('./items');
 const CATALOG = { t: 'cat',
@@ -157,6 +160,7 @@ wss.on('connection', (ws, req) => {
 
 function command(c, m) {
   const inTown = !!c.loc.town;
+  { const r = E.command(c, m); if (r !== undefined) return r; } // 外掛模組先處理（回 null 成功、字串是錯誤）
   switch (m.a) {
     case 'go': return E.goDungeon(c, m.f, m.zone);
     case 'town': return E.toTown(c);
@@ -194,7 +198,8 @@ function push(ws, full) {
   if (log.length) ws.lastLog = log[log.length - 1].i;
   const all = Object.values(world.chars);
   const here = all.filter((o) => o.online && o !== c && (c.loc.town ? o.loc.town : o.loc.f === c.loc.f && o.loc.zone === c.loc.zone))
-    .map((o) => ({ n: o.name, st: o.state }));
+    .map((o) => ({ n: o.name, st: o.state }))
+    .concat(H.run('here', c, world) || []); // NPC 冒險者等：[{ n, st, sub? }]
   const w = { online: all.filter((o) => o.online).length, hunting: all.filter((o) => o.online && !o.loc.town).length,
     total: all.length, deepest: Math.max(1, ...all.map((o) => o.maxFloor || 1)) };
   const g = full || ws.invVer !== c.invVer ? E.gearView(c) : undefined;
@@ -207,6 +212,7 @@ setInterval(() => {
   const now = Date.now();
   for (const c of Object.values(world.chars)) if (c.online) c.lastSeen = now;
   E.tick(world, now);
+  H.run('worldTick', world, now);
   for (const ws of socks) if (ws.key) push(ws);
 }, E.TICK * 1000);
 

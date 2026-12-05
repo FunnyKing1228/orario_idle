@@ -4,6 +4,7 @@ const D = require('./data');
 const I = require('./items');
 const Q = require('./quest');
 const F = require('./fun');
+const H = require('./hooks');
 const R = () => rnd();          // 給 items.js 用的亂數
 const INV_MAX = 100;
 
@@ -28,6 +29,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 // ---------------- 角色 ----------------
 function newChar(id, name, weapon) {
   const c = F.init(mkChar(id, name, weapon));
+  H.run('init', c);
   c.eq.weapon = fromGear(c.wt); c.eq.armor = fromGear('none');
   c.hp = stats(c).maxhp;
   return c;
@@ -78,7 +80,9 @@ function gw(c) { const w = c.eq && c.eq.weapon; return w ? { t: w.sub, n: w.n } 
 function gearSum(c) {
   const o = {};
   for (const sl of I.SLOTS) { const it = c.eq && c.eq[sl]; if (it) for (const [k, v] of Object.entries(I.itemStats(it))) o[k] = (o[k] || 0) + v; }
-  return F.bonus(c, Q.talentStats(c, o));
+  const r = F.bonus(c, Q.talentStats(c, o));
+  H.run('stats', c, r); // 外掛模組加屬性（直接改 r）
+  return r;
 }
 const gearFx = gearSum;
 const potHeal = (p) => Math.round((D.POTION.flat + p.maxhp * D.POTION.pct) * (1 + p.potK));
@@ -164,6 +168,7 @@ function kill(c, m) {
   if (it) pickUp(c, it);
   if (Q.onKill(c, m.k, f)) questReady(c);
   F.onKill(c, m);
+  H.run('kill', c, m);
 }
 
 // 探索度：在最深的那層狩獵和擊倒怪物會累積，滿了就找到往下的樓梯
@@ -256,6 +261,7 @@ function faint(c, m) {
   c.sess.faints++; c.faintN = (c.faintN || 0) + 1;
   c.stones = 0; c.stoneN = 0; c.bag = {};
   F.clear(c);
+  H.run('faint', c, m);
   toTown(c, true);
 }
 
@@ -297,6 +303,8 @@ function tickChar(c, now) {
   }
   // 異常事態
   if (c.hunt || c.ev.ask || c.ev.cur) { F.tick(c, p); if (c.state !== 'hunt') return; }
+  H.run('dungeonTick', c, p);
+  if (c.state !== 'hunt' || c.loc.town || c.trip) return;
   // 兩波怪之間喘口氣：每秒回 1.5% HP
   explore(c, c.loc.f, TICK);
   // 稀有怪：太久沒打倒就跑掉
@@ -356,6 +364,7 @@ function arriveTown(c, fainted) {
   c.bag = {};
   if (!fainted) log(c, 'sys', '你回到了地面，素材收進了倉庫。');
   F.onTown(c);
+  H.run('town', c, !!fainted);
   c.hp = stats(c).maxhp;
 }
 
@@ -386,11 +395,11 @@ function sellAll(c, what = 'all') {
   let v = 0, n = 0;
   if (what !== 'mats') {
     v += c.stones * k; n += c.stoneN; c.stones = 0; c.stoneN = 0;
-    for (const [name, q] of Object.entries(c.bag)) { v += priceOf(name) * q * k; n += q; }
+    for (const [name, q] of Object.entries(c.bag)) { v += priceOf(name) * q * k * H.mul('priceK', c, name); n += q; }
     c.bag = {};
   }
   if (what !== 'stones') {
-    for (const [name, q] of Object.entries(c.mats || {})) { v += priceOf(name) * q * k; n += q; }
+    for (const [name, q] of Object.entries(c.mats || {})) { v += priceOf(name) * q * k * H.mul('priceK', c, name); n += q; }
     c.mats = {};
   }
   if (!n) return what === 'mats' ? '倉庫沒有素材。' : '沒有魔石。';
@@ -402,7 +411,7 @@ function sellAll(c, what = 'all') {
 // 只賣一種素材
 function sellMat(c, name) {
   const q = (c.mats || {})[name]; if (!q) return '倉庫沒有這個素材。';
-  const v = Math.round(priceOf(name) * q * (1 + stats(c).val));
+  const v = Math.round(priceOf(name) * q * (1 + stats(c).val) * H.mul('priceK', c, name));
   delete c.mats[name]; c.money += v;
   log(c, 'loot', `賣掉 ${name} ×${q}，拿到 ${fmt(v)} 法利。`);
   return null;
@@ -587,6 +596,7 @@ function gearView(c) {
 // 舊存檔：weapon/armor/acc/owned → 九格＋背包
 function migrate(c) {
   F.init(c);
+  H.run('init', c);
   // 2026-12-05：裝備不要負面詞條，舊的一律拿掉
   const clean = (it) => { if (it) for (const k of Object.keys(it.fixed)) if (it.fixed[k] < 0) delete it.fixed[k]; };
   for (const it of [...Object.values(c.eq || {}), ...(c.inv || [])]) clean(it);
@@ -650,6 +660,7 @@ function updateFalna(c) {
   log(c, 'sys', parts.length ? `主神替你更新了恩惠：${parts.join('、')}。` : '主神看了看你的背：「這次沒什麼變化呢。」');
   if (Q.onAct(c, 'update')) questReady(c);
   F.onUpdate(c);
+  H.run('update', c);
   c.hp = stats(c).maxhp;
   return null;
 }
@@ -731,15 +742,23 @@ function view(c) {
     tal: c.tal || {}, tp: (c.tp || 0) - Q.tpUsed(c), tpUsed: Q.tpUsed(c),
     atb: Math.min(1, c.atb), sess: c.sess,
     ...F.view(c),
+    ...H.merge('view', c),
   };
 }
 
 module.exports = {
   TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
-  answer: F.answer, pickDev: F.pickDev,
+  answer: F.answer, pickDev: F.pickDev, H,
+  command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   gearFx, gearView, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
 };
 
 F.bind({ log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
   onAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
+// 給外掛模組用的引擎工具（ARCH.md 第 3 節）
+Object.assign(H.api, { log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
+  addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
+  questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
+// 載入外掛模組（各自用 H.on 註冊）
+for (const m of ['./world', './arts']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

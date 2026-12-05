@@ -218,9 +218,10 @@ function render(m) {
   once('route', [v.loc, v.floors, v.stair && v.stair.pct], () => renderRoute(v));
   once('here', m.here, () => {
     $('hereN').textContent = m.here.length;
-    $('here').innerHTML = m.here.length ? m.here.map((p) => `<div class="person"><span>${esc(p.n)}</span><span class="sp"></span><span class="dim">${STATE[p.st] || ''}</span></div>`).join('') : '<div class="dim small">沒有其他人。</div>';
+    $('here').innerHTML = m.here.length ? m.here.map((p) => `<div class="person"><span>${esc(p.n)}</span><span class="sp"></span><span class="dim">${esc(p.sub || STATE[p.st] || '')}</span></div>`).join('') : '<div class="dim small">沒有其他人。</div>';
   });
   renderTab(v);
+  for (const f of EXT.always) try { f(v, m); } catch (e) { console.error(e); }
 }
 
 // 異常事態的橫幅：牛頭人要選迎戰／逃跑
@@ -396,6 +397,7 @@ function gearRow(g, right) {
   return `<div class="grow"><div><b>${esc(g.n)}</b><div class="dim small">${esc(g.line || '')}</div></div><div class="gact">${right}</div></div>`;
 }
 function renderTab(v) {
+  if (EXT.tabs[tab]) { try { EXT.tabs[tab].fn(v, $('tab-' + tab)); } catch (e) { console.error(e); } return; }
   if (tab === 'gear') renderGearTab(v);
   else if (tab === 'forge') renderForge(v);
   else if (tab === 'shop' && CAT) once('shop', [v.money, v.mats, !!v.loc.town, G && G.inv.length], () => {
@@ -476,6 +478,7 @@ $('tabs').onclick = (e) => {
   for (const x of $('tabs').children) x.classList.toggle('active', x === b);
   for (const p of document.querySelectorAll('.tabpage')) p.hidden = p.id !== 'tab-' + tab;
   for (const k of ['tactic', 'sess', 'book', 'gear', 'shop', 'forge', 'quest']) delete keys[k];
+  for (const k in keys) if (k.startsWith('x_')) delete keys[k];
   if (V) renderTab(V);
 };
 document.body.addEventListener('click', (e) => {
@@ -523,7 +526,28 @@ document.addEventListener('keydown', (e) => {
 });
 $('huntBtn').onclick = () => V && cmd('hunt', { on: !V.hunt });
 
+// ---------------- 外掛介面（world_ui.js、arts_ui.js 用；見 ARCH.md 第 4 節）----------------
+// OI.tab(k, 名稱, fn(v, el))：加一個分頁；OI.always(fn(v, m))：每次更新都呼叫（橫幅、彈窗）
+// once 的 key 請用 'x_' 開頭，換分頁時會清掉
+const EXT = { tabs: {}, always: [] };
+window.OI = {
+  $, esc, fmt, cmd, once, keys, RANKS, STATN, STATE, toast: (s) => toast(s), float,
+  get V() { return V; }, get CAT() { return CAT; }, get G() { return G; }, get tab() { return tab; },
+  tab(k, n, fn, before) {
+    EXT.tabs[k] = { n, fn };
+    const b = document.createElement('button'); b.dataset.tab = k; b.textContent = n;
+    const nav = $('tabs'), ref = before && nav.querySelector(`[data-tab=${before}]`);
+    nav.insertBefore(b, ref || null);
+    const pg = document.createElement('div'); pg.id = 'tab-' + k; pg.className = 'tabpage'; pg.hidden = true;
+    $('tab-act').parentNode.appendChild(pg);
+    return pg;
+  },
+  always(fn) { EXT.always.push(fn); },
+  rerender() { if (V) renderTab(V); },
+};
+
 let toastT = 0;
 function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2500); }
 
-connect();
+// 外掛腳本載入完才連線
+window.addEventListener('load', connect);

@@ -269,6 +269,7 @@ function levelUp(c) {
   X.log(c, 'feat', '能力值歸零重新累積，但之前的努力全部都還在身體裡（攻擊、防禦、HP 再 ×1.2）。選一個發展能力吧。');
   X.emit(`${c.name} 升到了 Lv.${c.lv}！`);
   if (X.onAct) X.onAct(c, 'levelup');
+  require('./hooks').run('levelUp', c);
 }
 function pickDev(c, k) {
   if (!c.devPick) return '現在不能選發展能力。';
