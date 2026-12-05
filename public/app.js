@@ -477,9 +477,10 @@ function itemCard(it, acts) {
   return h + (acts ? `<div class="row iacts">${acts}</div>` : '') + '</div>';
 }
 function attrBlock(it) {
-  let h = `<div class="ist">${it.fixed.map((t) => `<div>${esc(t)}</div>`).join('')}</div>`;
-  if (it.lines.length) h += `<div class="ist lines">${it.lines.map((l) => `<div>${esc(l.t)} <span class="tier t${l.tier}">T${l.tier}</span></div>`).join('')}</div>`;
-  if (it.enh.length) h += `<div class="ist enh">${it.enh.map((e) => `<div>${esc(CAT.dirs[e.d].n)} ×${e.n}：${esc(e.t)}</div>`).join('')}</div>`;
+  const hd = (t, n) => `<div class="isth">${t}${n ? `<span class="dim">${n}</span>` : ''}</div>`;
+  let h = it.fixed.length ? `<div class="ist">${hd(it.q === 'named' ? '名品固定屬性' : '基本屬性', '')}${it.fixed.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
+  if (it.lines.length) h += `<div class="ist lines">${hd('附加詞條', `${it.lines.length} 條・T1 最好、T5 最差`)}${it.lines.map((l) => `<div>${esc(l.t)} <span class="tier t${l.tier}">T${l.tier}</span></div>`).join('')}</div>`;
+  if (it.enh.length) h += `<div class="ist enh">${hd('強化', '')}${it.enh.map((e) => `<div>${esc(CAT.dirs[e.d].n)} ×${e.n}：${esc(e.t)}</div>`).join('')}</div>`;
   return h;
 }
 // 詳細卡的按鈕：主要動作在最前面，一步到位

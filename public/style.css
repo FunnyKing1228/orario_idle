@@ -343,6 +343,8 @@ details.gsec:not([open]) { gap: 0; }
 .idesc { color: var(--dim); font-style: italic; margin: 4px 0; font-size: var(--fs-s); }
 .ist { margin: 6px 0; font-size: var(--fs-s); }
 .ist.lines { color: var(--cyan); } .ist.enh { color: var(--gold); }
+.ist + .ist { border-top: 1px dashed var(--line2, #333); padding-top: 6px; }
+.isth { font-size: var(--fs-xs, 11px); color: var(--dim, #888); letter-spacing: .05em; margin-bottom: 2px; display: flex; gap: 8px; }
 .tier { font-size: var(--fs-xs); color: var(--dim); }
 .tier.t1 { color: var(--orange); } .tier.t2 { color: var(--purple); } .tier.t3 { color: var(--blue); }
 .iacts { flex-wrap: wrap; margin-top: 6px; }
