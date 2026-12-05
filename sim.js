@@ -104,7 +104,7 @@ function mkBot(idx, weapon, world, now, bots) {
   let trips = 0, hourMark = 3600, earned = 0, lastEarned = 0, lastKills = 0;
   const rows = [];
   // 機器人像一般玩家：這趟倒下就退一級（危險→安全→上一層），順利又有剩藥就往下一級
-  const ladder = () => { const L = [], mf = Math.min(...bots.filter((o) => !c.coop || o.c.coop).map((o) => o.c.maxFloor)); for (let f = 1; f <= mf; f++) for (const a of D.FLOORS[f].areas) L.push([f, a.k]); return L; };
+  const ladder = () => { const L = [], mf = Math.min(...bots.filter((o) => !c.coop || o.c.coop).map((o) => o.c.maxFloor)); for (let f = 1; f <= mf; f++) for (const a of D.FLOORS[f].areas) if (a.t !== 'den') L.push([f, a.k]); return L; };
   let step = 0, lastFaints = 0;
   const plan = () => {
     const L = ladder(), fainted = (c.faintN || 0) > lastFaints;

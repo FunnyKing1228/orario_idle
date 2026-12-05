@@ -42,7 +42,7 @@
         for (const id of ids) {
           const n = R.find((r) => r.id === id);
           h += `<div class="member ally wait"><div class="line"><b>${esc(n ? n.n : id)}</b><span class="sp"></span><span class="role r-${n ? n.role : ''}">${n ? esc(n.rn) : ''}</span></div>
-            <div class="line small dim"><span>${n ? `Lv${n.lv} ・ ${esc(n.wtN)}` : ''}</span><span class="sp"></span><span title="下地下城時會一起出發">待命中</span></div></div>`;
+            <div class="line small dim"><span>${n ? `${OI.lvb(n.lv, n.tier || 0)} ・ ${esc(n.wtN)}` : ''}</span><span class="sp"></span><span title="下地下城時會一起出發">待命中</span></div></div>`;
         }
         if (!ids.length) h += '<div class="dim small pempty">一個人。按「編組」找眷族的夥伴一起下地下城。</div>';
       } else {
@@ -102,7 +102,7 @@
       const on = pick.includes(n.id), full = !on && pick.length >= max, dis = n.down > 0;
       return `<button class="prow${on ? ' on' : ''}" data-pk="${esc(n.id)}" ${dis || full ? `disabled title="${dis ? '養傷中' : `最多 ${max} 人`}"` : ''}>
         <span class="pck">${on ? '✓' : ''}</span>
-        <span class="pn"><b>${esc(n.n)}</b>${n.alias ? `<small>「${esc(n.alias)}」</small>` : ''}<small class="dim">Lv${n.lv} ・ ${esc(n.fam || '無所屬')} ・ ${esc(n.wtN)}</small></span>
+        <span class="pn"><b>${esc(n.n)}</b>${n.alias ? `<small>「${esc(n.alias)}」</small>` : ''}<small class="dim">${OI.lvb(n.lv, n.tier || 0)} ・ ${esc(n.fam || '無所屬')} ・ ${esc(n.wtN)}</small></span>
         <span class="role r-${n.role}">${esc(n.rn)}</span>
         <span class="pst small">HP ${fmt(n.hp)}　攻 ${n.atk}　防 ${n.def}　速 ${n.spd}</span>
         <span class="pq small dim">${dis ? `養傷中（還要 ${dur(n.down)}）` : esc(n.line || n.pers || '')}</span></button>`;
@@ -278,7 +278,7 @@
       else {
         for (const x of co.mem) {
           h += `<div class="member human${x.with ? '' : ' away'}" data-cid="${esc(x.id)}"><div class="line"><b>${x.lead ? '<span class="lead" title="隊長">★</span>' : ''}${esc(x.n)}${x.me ? ' <span class="dim small">（你）</span>' : ''}</b>
-            <span class="sp"></span><span class="small dim">Lv${x.lv} ・ ${esc(x.where)}${x.npc ? ` ・ NPC×${x.npc}` : ''}</span>${x.on ? '' : '<span class="off small" title="離線（離線超過 2 分鐘會自動離隊）">離線</span>'}</div>
+            <span class="sp"></span><span class="small dim">${OI.lvb(x.lv, x.tier || 0)} ・ ${esc(x.where)}${x.npc ? ` ・ NPC×${x.npc}` : ''}</span>${x.on ? '' : '<span class="off small" title="離線（離線超過 2 分鐘會自動離隊）">離線</span>'}</div>
             <div class="hpbar thin"><i class="chp"></i></div><div class="atbbar thin"><i class="catb"></i></div>
             <div class="line small"><span class="cst dim"></span><span class="sp"></span><span class="chpt"></span>${co.me && !x.me ? `<button class="btn small" data-co="c_lead" data-id="${esc(x.id)}" title="把隊長交給他">交隊長</button><button class="btn small" data-co="c_kick" data-id="${esc(x.id)}" title="請他離開隊伍">×</button>` : ''}</div></div>`;
         }
@@ -307,9 +307,9 @@
     const L = (v.px && v.px.coOnline) || [];
     if (!changed('copick', L)) return;
     coModal.innerHTML = `<div class="mbox pform"><div class="ph1">邀請冒險者</div>
-      <div class="dim small">只能邀請在線上的人；對方要在地面按「接受」。</div>
+      <div class="dim small">只能邀請在線上、跟你在同一層（或都在地面）的人。</div>
       <form class="coname" data-co="byname"><input name="n" maxlength="12" placeholder="輸入名字" autocomplete="off"><button class="btn small">邀請</button></form>
-      <div class="prows">${L.map((x) => `<div class="corow"><b>${esc(x.n)}</b><span class="small dim">Lv${x.lv} ・ ${x.here ? '地面' : '地城裡'}${x.busy ? ' ・ 已在隊伍' : ''}</span><span class="sp"></span><button class="btn small" data-co="c_inv" data-n="${esc(x.n)}" ${x.busy ? 'disabled' : ''}>邀請</button></div>`).join('') || '<div class="dim">現在沒有其他人在線上。</div>'}</div>
+      <div class="prows">${L.map((x) => `<div class="corow"><b>${esc(x.n)}</b><span class="small dim">Lv${x.lv} ・ ${esc(x.at || '')}${x.busy ? ' ・ 已在隊伍' : ''}</span><span class="sp"></span><button class="btn small" data-co="c_inv" data-n="${esc(x.n)}" ${x.busy || !x.here ? `disabled title="${x.busy ? '已經在別的隊伍' : '要在同一層（或都在地面）才能邀請'}"` : ''}>邀請</button></div>`).join('') || '<div class="dim">現在沒有其他人在線上。</div>'}</div>
       <div class="pbtns"><button class="btn" data-co="close">關閉</button></div></div>`;
   }
   function coClick(e) {

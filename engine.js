@@ -14,7 +14,8 @@ const LOG_MAX = 200;
 const SEARCH = 1.5;
 const EXTRA = 2;               // 已經在打的時候，第二、三隻出現的間隔倍率            // 沒怪時找下一隻最多幾秒
 const MON_GAP = 1.6;           // 怪物出手間隔比玩家慢的倍率（同樣的速度值）
-const GAIN_K = 0.27;           // 成長係數：用 sim.js 校準（系統 B 2026-12-05：武技多段、反擊、施法讓每秒出手變多，.31 → .27，8 小時能力總和約 735–742）
+const GAIN_K = Number(process.env.GAIN_K || 0.26); // 2026-12-06：加了全身鍛鍊（SPILL）後 .27 → .26，8h Σ 約 755
+const SPILL = Number(process.env.SPILL || .05); // 全身鍛鍊（見 gain）           // 成長係數：用 sim.js 校準（系統 B 2026-12-05：武技多段、反擊、施法讓每秒出手變多，.31 → .27，8 小時能力總和約 735–742）
 const STAT_KEYS = ['str', 'end', 'dex', 'agi', 'mag'];
 
 let rnd = Math.random;
@@ -111,9 +112,20 @@ function gain(c, k, base, ratio) {
   if (!c.sess) return;
   const cur = c.st[k] + c.pend[k];
   if (cur >= 999) return;
-  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100) * PY().gainK(c, k);
+  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1);
   c.pend[k] = Math.min(999 - c.st[k], c.pend[k] + g);
+  // 全身鍛鍊：身體能力（力、耐、靈、敏）的成長，有一部分會分給落後太多的身體能力（不到最高的 40%）。
+  // 落後越多分得越多；總量從係數扣回來（GAIN_K 跟著調），所以不會比較快，只是比較平均。
+  if (k !== 'mag' && SPILL > 0) {
+    const tot = (x) => c.st[x] + c.pend[x];
+    const best = Math.max(...BODY.map(tot));
+    const low = BODY.filter((x) => x !== k && tot(x) < best * .4 && tot(x) < 999);
+    if (low.length) { const w = low.map((x) => 1 - tot(x) / (best * .4)), sw = w.reduce((a, b2) => a + b2, 0); low.forEach((x, i) => { c.pend[x] = Math.min(999 - c.st[x], c.pend[x] + g * SPILL * w[i] / Math.max(1, sw)); }); }
+  }
 }
+const BODY = ['str', 'end', 'dex', 'agi'];
+// 凶地：怪一直來、一直在打，每秒的出手和挨打是一般區域的 3 倍多；成長打折，讓凶地只多「錢和掉落」，不會練得更快
+const DEN_GK = Number(process.env.DEN_GK || .18);
 
 // ---------------- 地下城 ----------------
 function spawn(c, forceK) {
@@ -132,6 +144,7 @@ function spawn(c, forceK) {
   // 同名的怪加上編號，紀錄比較好認：用第一個沒人用的
   const used = new Set(c.mons.filter((x) => x.k === k).map((x) => x.n));
   m.n = ['', 'Ｂ', 'Ｃ', 'Ｄ', 'Ｅ'].map((s) => b.n + s).find((n) => !used.has(n)) || b.n;
+  if (z.den) { m.ghk = z.hpK; m.gak = z.atkK; } // 凶地：怪強是為了難掛機，成長照一般區域算
   c.mons.push(m);
   { const co = PY().CO().coOf(c); if (co) m.co = co; } // 真人組隊：整隊共用的怪
   F.decorate(c, m);
@@ -172,8 +185,10 @@ function reward(c, m) {
   const got = [];
   for (const [n, v, p] of D.DROPS[m.k] || []) if (rnd() < p) { c.bag[n] = (c.bag[n] || 0) + 1; c.sess.val += priceOf(n); got.push(n); }
   log(c, m.rare ? 'rare' : 'loot', `擊倒 ${m.n}・魔石${got.length ? '、' + got.join('、') : ''}`);
-  const it = I.rollDrop(R, f, m.rare, 1 + (gearSum(c).dropK || 0));
+  const az = areaHere(c) || {};
+  const it = I.rollDrop(R, f, m.rare, (1 + (gearSum(c).dropK || 0)) * (az.dropK || 1));
   if (it) pickUp(c, it);
+  if (az.den && rnd() < .04) { c.ws.enh = (c.ws.enh || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 的殘骸裡滾出一顆強化石！`); } // 凶地的稀有掉落
   if (Q.onKill(c, m.k, f)) questReady(c);
   F.onKill(c, m);
   H.run('kill', c, m);
@@ -340,6 +355,11 @@ function tickTrip(c) {
   c.trip.left -= TICK;
   c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .01 * TICK); // 路上慢慢回一點血
   PY().regen(c, .01);
+  // 逐層：每經過一層呼叫 tripFloor（travel.js：樓層播報、路上的小事件）
+  { const T = c.trip, fr = 1 - Math.max(0, T.left) / Math.max(1, T.total), cur = Math.round(T.from + (T.to - T.from) * fr);
+    if (T.at == null) T.at = T.from;
+    while (T.at !== cur && c.trip) { T.at += Math.sign(cur - T.at); if (T.at !== T.to && T.at > 0) H.run('tripFloor', c, T.at, Math.sign(T.to - T.from)); } }
+  if (!c.trip) return;
   if (c.trip.left > 0) return;
   const t = c.trip; c.trip = null;
   // 走到一半歌利亞重生了：被擋在 B17
@@ -738,10 +758,10 @@ function view(c) {
     bagN: Object.values(c.bag).reduce((a, b) => a + b, 0) + c.stoneN,
     bagV: c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0),
     loc: c.loc, maxFloor: c.maxFloor, state: c.state, hunt: c.hunt, tactic: c.tactic,
-    mons: c.mons.map((m) => ({ id: m.id, n: m.n, lv: m.lv || 1, rare: !!m.rare, elite: !!m.elite, boss: m.k === 'mino' || !!m.boss, ext: !!m.ext, hp: Math.ceil(m.hp), maxhp: m.maxhp, atb: Math.min(1, m.atb) })),
+    mons: c.mons.map((m) => ({ id: m.id, n: m.n, lv: m.lv || 1, alv: m.alv || 0, tier: m.tier || 0, rare: !!m.rare, elite: !!m.elite, boss: m.k === 'mino' || !!m.boss, ext: !!m.ext, hp: Math.ceil(m.hp), maxhp: m.maxhp, atb: Math.min(1, m.atb) })),
     stair: c.maxFloor < D.MAX_FLOOR ? { f: c.maxFloor, lock: F.stairLocked(c, c.maxFloor), pct: Math.min(99, Math.floor((c.explore && c.explore[c.maxFloor] || 0) / D.exploreNeed(c.maxFloor) * 100)) } : null,
     area: c.loc.town || c.trip ? null : (({ n, d, t }) => ({ n, d, t: t || '' }))(areaHere(c)),
-    trip: c.trip && { from: c.trip.from, to: c.trip.to, left: Math.ceil(c.trip.left), total: Math.round(c.trip.total) },
+    trip: c.trip && { from: c.trip.from, to: c.trip.to, at: c.trip.at == null ? c.trip.from : c.trip.at, left: Math.ceil(c.trip.left), total: Math.round(c.trip.total), ev: c.trip.ev || '' },
     mats: c.mats || {},
     floors: Array.from({ length: Math.min(D.MAX_FLOOR, c.maxFloor + 1) }, (_, i) => {
       const f = i + 1;
@@ -783,4 +803,4 @@ Object.assign(H.api, { log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, ar
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./world', './arts', './party', './market']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./world', './arts', './party', './market', './travel']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

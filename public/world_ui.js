@@ -221,7 +221,7 @@
     for (const n of L) {
       const hurt = n.stK === 'hurt';
       h += `<div class="wfm ${hurt ? 'hurt' : ''} ${n.inp ? 'inp' : ''}">
-        <div class="wch"><b class="wfn" data-wnpc="${n.id}">${esc(n.n)}</b><span class="wrole ${ROLE_CLS[n.role] || ''}">${esc(n.rn)}</span><span class="sp"></span><span class="small">Lv.<b>${n.lv}</b></span></div>
+        <div class="wch"><b class="wfn" data-wnpc="${n.id}">${esc(n.n)}</b><span class="wrole ${ROLE_CLS[n.role] || ''}">${esc(n.rn)}</span><span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}</div>
         ${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}
         <div class="dim small">${esc(n.wt)}・${esc(n.pers)}・<span class="${hurt ? 'red' : n.inp ? 'cyan' : n.trap ? 'orange' : ''}">${esc(n.st)}</span></div>
         <div class="small wfst" title="力/耐/靈/敏/魔 ${n.st6.str}/${n.st6.end}/${n.st6.dex}/${n.st6.agi}/${n.st6.mag}">能力 Σ${fmt(n.pw)} ${n.nlv != null ? `<span class="dim">偉業</span>${pbar(n.nlv, 'g')}` : ''}</div>
@@ -320,7 +320,7 @@
         const sel = selNpc && WH.roster.find((n) => n.id === selNpc && n.known);
         if (sel) h += npcCard(sel, town);
         h += `<div class="wroster">${L.map((n) => n.known
-          ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> <span class="dim small">Lv.${n.lv}</span></div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
+          ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
           : `<div class="wnpc ${n.dead ? 'dead' : ''}"><div><b class="dim">？？？</b></div><div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.dead ? '・' + esc(n.st) : ''}</div></div>`).join('')}</div>`;
         return h + '<div class="dim small">在地下城遇到、在酒館聽傳聞，就會認識更多人。</div>';
       }
@@ -368,7 +368,7 @@
     return '';
   }
   function npcCard(n, town, tav) {
-    return `<div class="wncard ${n.dead ? 'dead' : ''}"><div class="wch"><b>${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}<span class="sp"></span><span class="dim small">Lv.${n.lv}</span></div>
+    return `<div class="wncard ${n.dead ? 'dead' : ''}"><div class="wch"><b>${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}</div>
       <div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}</div>
       <div class="small">${esc(n.style)}</div><div class="wq">「${esc(n.intro)}」</div>
       <div class="small">好感度 ${bar(n.aff)} <b class="${n.aff < 0 ? 'red' : n.aff >= 60 ? 'green' : ''}">${n.aff}</b> ${affTxt(n.aff)}${n.mine ? ' <span class="green">家人</span>' : ''}</div>

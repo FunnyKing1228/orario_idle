@@ -54,7 +54,7 @@ const weakOf = (m) => MONB(m).weak || [];
 const resOf = (m) => MONB(m).resist || [];
 const isStrong = (m) => !!(m.rare || m.elite || m.k === 'mino' || m.boss);
 const mst = (m) => m.st || (m.st = {});
-const powOf = (m) => E.pow({ atk: m.atk, def: m.def, maxhp: m.maxhp / (m.pk || 1), spd: m.spd }); // pk：組隊時加的 HP 不算進成長
+const powOf = (m) => E.pow({ atk: m.atk / (m.gak || 1), def: m.def, maxhp: m.maxhp / (m.pk || 1) / (m.ghk || 1), spd: m.spd }); // pk：組隊時加的 HP、ghk/gak：凶地加的 HP 和攻擊，都不算進成長
 const slots = (c) => clamp(AD.GAM_MIN + (c.lv || 1) - 1, AD.GAM_MIN, AD.GAM_MAX);
 const cnt = (c, k, n = 1) => { c.cnt = c.cnt || {}; c.cnt[k] = (c.cnt[k] || 0) + n; };
 

@@ -89,6 +89,8 @@ const TRAITS = {
   nest:   { s: '湧出不停', d: '巢穴，怪不斷湧出', cap: 3, every: .5, valK: 1, lv: 1 },
   mist:   { s: '命中低', d: '濃霧，雙方都比較難命中', mist: .15, valK: 1.15 },
   wood:   { s: '怪攻擊高', d: '地城樹林，怪物拿樹幹當武器', atkK: 1.25, valK: 1.25, lv: 1 },
+  // 凶地：每 4 層一個。很難掛機（怪又硬又痛、一次來一群），但魔石 ×3.5、裝備掉落 ×2.5、偶爾掉強化石。成長照一般區域算（不會因為怪強就長更快）
+  den:    { s: '凶地・獎勵肥', d: '凶暴的怪物盤據的巢穴。很難掛機，但魔石和掉落都很豐厚', cap: 3, every: .8, hpK: 1.8, atkK: 1.6, valK: 3.5, lv: 3, den: 1, dropK: 2.5 },
   // 組隊模組：樓層主的房間（不會自己出怪，異常事態不會發生）、安全樓層（沒有怪物）
   boss:   { s: '樓層主', d: '樓層主的房間。牆壁不會生出一般的怪物', noSpawn: 1, noEv: 1, cap: 0 },
   safe:   { s: '安全樓層', d: '冒險者自己蓋的地下城市，沒有怪物', noSpawn: 1, noEv: 1, safe: 1, cap: 0, regen: 3 },
@@ -158,6 +160,11 @@ const FLOORS = {
 };
 const MAX_FLOOR = 18;
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
+// 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）
+for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座']]) {
+  const F = FLOORS[f]; if (!F || F.areas.some((a) => a.t === 'den')) continue;
+  F.areas.push({ k: 'den', n, t: 'den', mons: [...new Set(F.areas.flatMap((a) => a.mons || []))] });
+}
 const BASE_AREA = { cap: 3, every: 4.5, hpK: 1, atkK: 1, valK: 1, lv: 0, regen: 1, mist: 0 };
 // 區域的實際數值：一般值蓋上特性
 function areaOf(f, k) {

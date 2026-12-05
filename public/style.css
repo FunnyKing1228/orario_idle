@@ -434,3 +434,8 @@ details.gsec:not([open]) { gap: 0; }
   .col.right { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
   .wstat { display: block; }
 }
+
+/* 等級徽章：Lv.N ＋ 同一級裡的成熟度 */
+.lvb { display: inline-flex; align-items: baseline; gap: .25em; font-weight: 700; padding: 0 .35em; border-radius: 4px; border: 1px solid currentColor; font-size: .85em; line-height: 1.4; white-space: nowrap; }
+.lvb i { font-style: normal; font-size: .75em; letter-spacing: -1px; }
+.lvb.t0 { color: #e8e8e8; } .lvb.t1 { color: var(--green); } .lvb.t2 { color: var(--blue); } .lvb.t3 { color: var(--purple); } .lvb.t4 { color: var(--gold); }

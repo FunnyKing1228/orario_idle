@@ -12,7 +12,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // ================= 升級（原作：偉業＋能力夠高，主神才能讓你升級）=================
 // LV_NEED：從這一級升到下一級要的偉業；LV_STAT：至少一項能力要到 D（500）
-const LV_NEED = { 1: 10, 2: 40, 3: 70, 4: 100 };
+const LV_NEED = { 1: 25, 2: 60, 3: 100, 4: 140 }; // 2026-12-06：玩家回饋偉業太容易（原本 10/40/70/100）
 const LV_STAT = 500;
 const LV_K = .2;          // 每多一級，攻擊、防禦、HP 再 ×1.2
 const MAX_LV = 5;
@@ -86,6 +86,9 @@ function addExc(c, n, why) {
   X.log(c, 'feat', `★ 偉業 +${n}：${why}（${c.exc}/${need(c) === Infinity ? '—' : need(c)}）`);
   if (canLevel(c) && !c.lvHinted) { c.lvHinted = true; X.log(c, 'feat', '你感覺得到——回去找主神更新恩惠，也許會發生什麼。'); }
 }
+// 同一級裡的成熟度（0–4）：剛升級是白色，越練越往綠、藍、紫、金走（升級後重新從白色開始）
+const tierOf = (x) => (x < .15 ? 0 : x < .35 ? 1 : x < .6 ? 2 : x < .85 ? 3 : 4);
+function tier(c) { const v = ['str', 'end', 'dex', 'agi', 'mag'].map((k) => (c.st && c.st[k]) || 0).sort((a, b) => b - a); return tierOf((v[0] + v[1] + v[2]) / 3 / 550); }
 const canLevel = (c) => c.lv < MAX_LV && c.exc >= need(c) && bestStat(c) >= LV_STAT;
 
 // ---------------- 狩獵中每 0.5 秒 ----------------
@@ -312,9 +315,9 @@ function view(c) {
     devPick: c.devPick ? Object.entries(DEV).filter(([k]) => !c.dev.includes(k)).map(([k, d]) => ({ k, n: d.n, d: d.d })) : null,
     ev: e.ask ? { ask: true, n: EV[e.ask.k].n, d: EV[e.ask.k].d, t: Math.ceil(e.ask.t), def: c.tactic.mino }
       : e.cur ? { n: EV[e.cur.k].n, d: EV[e.cur.k].d, t: e.cur.k === 'party' ? Math.max(0, Math.ceil(e.cur.t)) : null, kills: e.cur.kills } : null,
-    favor: c.favor.length,
+    favor: c.favor.length, tier: tier(c),
   };
 }
 
 module.exports = { bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
-  onTown, onUpdate, pickDev, answer, view, stairLocked, canLevel, addExc, SKILLS, DEV, EV, LV_NEED, MID_LV };
+  onTown, onUpdate, pickDev, answer, view, stairLocked, canLevel, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };

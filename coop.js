@@ -235,6 +235,9 @@ function dissolve(g, msg) {
   }
   G.delete(g.id);
 }
+// 可以組隊的位置：都在地面，或在同一層（區域不同沒關係，加入時會走過去）
+const floorOf = (x) => (x.trip ? null : inTown(x) ? 0 : x.loc && x.loc.f);
+const nearBy = (a, b) => floorOf(a) != null && floorOf(a) === floorOf(b);
 const sameSpot = (x, L) => (inTown(x) && inTown(L)) || (!!locKey(x) && locKey(x) === locKey(L));
 const onlineish = (x) => x.online || Date.now() - (x.lastSeen || 0) < E.GRACE * 1000;
 function invite(c, name) {
@@ -243,6 +246,7 @@ function invite(c, name) {
   if (!t) return `找不到叫「${name}」的冒險者。`;
   if (t === c) return '不能邀請自己。';
   if (!t.online) return `${t.name} 現在不在線上。`;
+  if (!nearBy(c, t)) return `${t.name} 不在你這一層（${where(t)}）。要在同一層（或都在地面）才能邀請。`;
   let g = grp(c);
   if (g && String(g.lead) !== String(c.id)) return '只有隊長能邀請。';
   if (grp(t)) return `${t.name} 已經在別的隊伍裡了。`;
@@ -254,14 +258,15 @@ function invite(c, name) {
   if (g.inv[t.id]) return `已經邀請過 ${t.name} 了，等他回覆。`;
   g.inv[t.id] = Date.now();
   log(c, 'sys', `你邀請了 ${t.name} 加入隊伍（5 分鐘內有效）。`);
-  log(t, 'sys', `${c.name} 邀請你加入隊伍。到隊伍卡上按「接受」。`);
+  log(t, 'sys', `${c.name} 邀請你加入隊伍。到隊伍卡上按「接受」（要跟他在同一層）。`);
   return null;
 }
 function accept(c, gid) {
   const g = G.get(Number(gid));
   if (!g || !g.inv[c.id]) return '這個邀請已經失效了。';
   if (grp(c)) return '你已經在隊伍裡了，先離開。';
-  if (!inTown(c)) return '要回到地面才能加入隊伍。';
+  const L0 = lead(g);
+  if (L0 && !nearBy(c, L0)) return `要跟隊長 ${L0.name} 在同一層（或都在地面）才能加入。隊長現在在${where(L0)}。`;
   delete g.inv[c.id];
   if (g.mem.length >= HUMAN_MAX) return `隊伍已經滿了（真人最多 ${HUMAN_MAX} 位）。`;
   if (bodies(g) + 1 + npcN(c) > TOTAL_MAX) return `加上你（和你的 NPC 隊友）會超過 ${TOTAL_MAX} 人。先減少 NPC 隊友。`;
@@ -269,7 +274,7 @@ function accept(c, gid) {
   const L = lead(g);
   tell(g, `${c.name} 加入了隊伍。（隊長：${L ? L.name : '?'}）`);
   say(`${c.name} 加入了 ${L ? L.name : ''} 的隊伍。`);
-  if (L && !inTown(L)) log(c, 'sys', `隊長在${L.trip ? '路上' : ` B${L.loc.f}`}。按「歸隊」去找他。`);
+  if (L && !sameSpot(c, L) && locKey(L)) { const e = E.goDungeon(c, L.loc.f, L.loc.zone); if (!e) log(c, 'sys', `走到隊長身邊（B${L.loc.f}）。`); }
   return null;
 }
 function follow(c) {
@@ -354,7 +359,7 @@ function view(c) {
   if (g) {
     const L = lead(g);
     out.co = { id: g.id, lead: L ? L.name : '', me: String(g.lead) === String(c.id), with: !!(L && sameSpot(c, L)),
-      mem: mems(g).map((x) => { const p = E.stats(x); return { id: x.id, n: x.name, lv: x.lv, hp: Math.max(0, Math.round(x.hp)), maxhp: p.maxhp, atb: Math.min(1, x.atb || 0), st: x.state, where: where(x), on: !!x.online, npc: npcN(x), lead: String(x.id) === String(g.lead), me: x === c, with: !!(L && sameSpot(x, L)) }; }),
+      mem: mems(g).map((x) => { const p = E.stats(x); return { id: x.id, n: x.name, lv: x.lv, tier: require('./fun').tier(x), hp: Math.max(0, Math.round(x.hp)), maxhp: p.maxhp, atb: Math.min(1, x.atb || 0), st: x.state, where: where(x), on: !!x.online, npc: npcN(x), lead: String(x.id) === String(g.lead), me: x === c, with: !!(L && sameSpot(x, L)) }; }),
       inv: Object.keys(g.inv).map((id) => (byId(id) || {}).name).filter(Boolean), max: HUMAN_MAX, total: TOTAL_MAX, bodies: bodies(g) };
   }
   const inv = [];
@@ -364,7 +369,7 @@ function view(c) {
   const r = c.wd && c.wd.co;
   if (r && r.runs) out.coRec = { runs: r.runs, min: Math.round(r.secs / 60), kills: r.kills, big: r.big, top: Object.entries(r.with).sort((a, b) => b[1].secs - a[1].secs).slice(0, 3).map(([n, w]) => ({ n, min: Math.round(w.secs / 60), runs: w.runs })) };
   if (c._coList && Date.now() - c._coList < 60000) {
-    out.coOnline = P().chars().filter((x) => x !== c && x.online && x.name).slice(0, 60).map((x) => ({ n: x.name, lv: x.lv, busy: !!grp(x), here: inTown(x) }));
+    out.coOnline = P().chars().filter((x) => x !== c && x.online && x.name).slice(0, 60).map((x) => ({ n: x.name, lv: x.lv, busy: !!grp(x), here: nearBy(c, x), at: where(x) }));
   }
   return out;
 }

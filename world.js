@@ -15,6 +15,7 @@ const DAY = 1800, HOUR = 75;      // 1 世界日 = 現實 30 分鐘；1 世界�
 const TICK = 0.5;
 const NPC_MIN = 46;               // 活著的 NPC 少於這個數，公會就會登錄新人
 const NPC_NEED = { 1: 200, 2: 420, 3: 800, 4: 1500, 5: 3000, 6: Infinity };
+const npcTier = (n) => require('./fun').tierOf(Math.min(1, (n.exc || 0) / Math.min(NPC_NEED[n.lv] || 3000, 3000)));
 const NPC_RANGE = { 1: [1, 7], 2: [5, 15], 3: [12, 25], 4: [20, 38], 5: [30, 50], 6: [40, 58], 7: [50, 65] };
 const BIG = new Set(Object.keys(WD.FAMS).filter((k) => WD.FAMS[k].big));
 const FACIL = ['storage', 'pharmacy', 'forge', 'training', 'guest', 'kitchen'];
@@ -716,7 +717,7 @@ function warFoes(a, n, baseLv, mult) {
   for (let i = 0; i < n; i++) {
     const cap = i === n - 1;
     const src = cap ? ms[ms.length - 1] : i < ms.length - 1 ? ms[i] : null;
-    list.push({ n: src ? src.n : `${famN(a)}的團員`, lv: src ? Math.min(src.lv, baseLv + 1) : baseLv, cap, mult, id: src && src.id });
+    list.push({ n: src ? src.n : `${famN(a)}的團員`, lv: src ? Math.min(src.lv, baseLv + 1) : baseLv, cap, mult, id: src && src.id, tier: src ? (src.lv > baseLv + 1 ? 4 : npcTier(src)) : 1 });
   }
   return list;
 }
@@ -1133,7 +1134,7 @@ function answerOffer(c, yes) {
     A.spawnK(c, 'w_foe');
     const m = c.mons[c.mons.length - 1];
     if (!m || m.k !== 'w_foe') return null;
-    scaleFoe(c, m, { n: n.n, lv: n.lv, mult: 1, cap: false });
+    scaleFoe(c, m, { n: n.n, lv: n.lv, mult: 1, cap: false, tier: npcTier(n) });
     m.duel = n.id; x.duel = { id: n.id, mid: m.id };
     A.log(c, 'danger ev', `你拔出武器。${n.n} 擺好了架式——決鬥開始！（HP 掉到 30% 以下就算輸）`);
   }
@@ -1156,6 +1157,7 @@ function scaleFoe(c, m, e) {
   m.lv = Math.max(1, t + (e.lv || 1) - 1 + (e.cap ? 2 : 0));
   m.n = e.n + (e.cap ? '（團長）' : '');
   m.wsc = true;
+  m.alv = e.lv || 1; m.tier = e.tier != null ? e.tier : e.cap ? 4 : clamp(Math.round(((e.mult || 1) - .8) * 5), 0, 4); // 對手是冒險者：顯示冒險者等級＋星級
 }
 
 // ---------------- 地面的特殊區域（怪物祭、鬥技場）----------------
@@ -1389,7 +1391,7 @@ function partyLine(n) {
   return L[Math.floor(hashK(n.id + ':' + clock().day) * L.length)];
 }
 function rosterOf(n, src) {
-  return { id: n.id, n: n.n, lv: n.lv, fam: famN(n.fam), famK: n.fam, wt: WT_PARTY[n.wt] || 'sword', wtN: WD.WEAPN[n.wt] || '',
+  return { id: n.id, n: n.n, lv: n.lv, tier: npcTier(n), fam: famN(n.fam), famK: n.fam, wt: WT_PARTY[n.wt] || 'sword', wtN: WD.WEAPN[n.wt] || '',
     role: n.role || roleOf(n), st: npcStats(n), pers: n.pers, persN: (WD.PERS[n.pers] || {}).n || '', line: partyLine(n), alias: n.alias || '', src };
 }
 function partyRoster(c) {
@@ -1917,7 +1919,7 @@ function npcView(c, n) {
   const st = { dun: n.trap ? `B${n.f}（被困在里維拉）` : gath ? `B${n.f} 採集中` : `B${n.f}`, tav: WD.TAVERN.n, town: '街上', hurt: '養傷中', exp: '遠征中', dead: `殉職（第 ${n.died} 天・B${n.dieF}）`,
     work: `在${(WD.WORKPLACE[n.pers] || ['城裡'])[Math.floor(hashK(n.id) * (WD.WORKPLACE[n.pers] || ['']).length)]}打工`, guard: '駐守本部', train: '在訓練場特訓', party: '跟冒險者同行' }[n.st] || '';
   if (!known) return { id: n.id, known: false, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), lv: null, st: n.st === 'dead' ? st : '', dead: n.st === 'dead', wt: WD.WEAPN[n.wt] };
-  return { id: n.id, known: true, n: n.n, alias: n.alias, ruby: n.ruby, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), famK: n.fam, lv: n.lv, wt: WD.WEAPN[n.wt], pers: WD.PERS[n.pers].n, style: n.style, intro: n.intro,
+  return { id: n.id, known: true, n: n.n, alias: n.alias, ruby: n.ruby, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), famK: n.fam, lv: n.lv, tier: npcTier(n), wt: WD.WEAPN[n.wt], pers: WD.PERS[n.pers].n, style: n.style, intro: n.intro,
     st, stK: n.st, dead: n.st === 'dead', aff: Math.round(affOf(c, n)), best: n.best, mine: n.fam === d.god, rn: WD.ROLEN[n.role] || '', role: n.role };
 }
 H.on('view', (c) => {

@@ -129,7 +129,7 @@ function renderMons(v) {
       e = { el: document.createElement('div'), hp: m.hp };
       e.el.className = 'mon' + (m.boss ? ' boss' : m.elite ? ' elite' : m.rare ? ' rare' : '');
       e.el.dataset.id = m.id;
-      e.el.innerHTML = `<div class="top"><b>${esc(m.n)}</b><span class="lv">Lv${m.lv}</span><span class="hpn"></span></div><div class="hpbar"><i></i></div><div class="tb"><i></i></div><div class="mch"></div><div class="mst"></div><div class="mtg small"></div>`;
+      e.el.innerHTML = `<div class="top"><b>${esc(m.n)}</b>${m.alv ? lvb(m.alv, m.tier) : `<span class="lv" title="怪物的強度等級（跟冒險者的 Lv 是不同的刻度）">危險度 ${m.lv}</span>`}<span class="hpn"></span></div><div class="hpbar"><i></i></div><div class="tb"><i></i></div><div class="mch"></div><div class="mst"></div><div class="mtg small"></div>`;
       monEls.set(m.id, e); box.appendChild(e.el);
     }
     if (m.hp < e.hp) float(e.el, '-' + (e.hp - m.hp));
@@ -200,7 +200,7 @@ function render(m) {
     $('excBar').style.width = (Math.min(a, b) * 100) + '%';
     $('excBar').parentNode.classList.toggle('ready', v.canLv);
     $('excTxt').innerHTML = v.canLv ? '<span class="gold">★ 可以升級了！回地面找主神更新恩惠</span>'
-      : `<b>Lv.${v.lv}</b> <span class="dim">升 Lv.${v.lv + 1} 要：</span><span class="${a >= 1 ? 'gold' : 'dim'}">偉業 ${v.exc}/${v.excNeed}</span> ・ <span class="${b >= 1 ? 'gold' : 'dim'}">最高能力 ${v.best}/${v.lvStat}（D）</span>`;
+      : `${lvb(v.lv, v.tier || 0)} <span class="dim">升 Lv.${v.lv + 1} 要：</span><span class="${a >= 1 ? 'gold' : 'dim'}">偉業 ${v.exc}/${v.excNeed}</span> ・ <span class="${b >= 1 ? 'gold' : 'dim'}">最高能力 ${v.best}/${v.lvStat}（D）</span>`;
   } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
   $('money').textContent = fmt(v.money); $('potions').textContent = v.potions;
   $('bag').textContent = v.bagN ? `背包 ${v.bagN} 件 ≈ ₣${fmt(v.bagV)}` : '背包是空的';
@@ -240,7 +240,7 @@ function render(m) {
   const fn = (f) => f ? `B${f}` : '地面';
   $('where').innerHTML = trip ? `<span class="fl">移動中</span> ・ <span class="an">${fn(trip.from)} → ${fn(trip.to)}</span>`
     : town ? '<span class="fl">地面</span> ・ <span class="an">巴別塔廣場</span>' : `<span class="fl">${v.loc.f === 0 ? '地面' : `第 ${v.loc.f} 層`}</span> ・ <span class="an">${esc(v.area.n)}</span>`;
-  $('trait').textContent = trip ? (trip.to ? '沿著樓梯往下走。' : '背著戰利品往地面走。') : town ? '迷宮都市歐拉麗的中心。公會、主神、商店都在這裡。' : (v.area.d || '一般的地下城通道。');
+  $('trait').textContent = trip ? `${trip.at > 0 && trip.at !== trip.from ? `正經過 B${trip.at}。` : ''}${trip.ev ? trip.ev : trip.to > trip.from ? '沿著樓梯往下走。' : '背著戰利品往上走。'}` : town ? '迷宮都市歐拉麗的中心。公會、主神、商店都在這裡。' : (v.area.d || '一般的地下城通道。');
   const at = !town && !trip ? v.area.t : null, safe = at === 'safe';
   $('danger').textContent = trip ? '' : town ? '安全' : at === 'safe' ? '安全樓層' : at === 'boss' ? (v.bx && !v.bx.alive ? '樓層主（已討伐）' : '樓層主') : at === 'spring' ? '較安全' : at ? '危險' : '一般';
   $('danger').className = 'dtag small ' + (trip ? '' : town || safe || at === 'spring' ? 'safe' : at === 'boss' || (at && at !== 'spring') ? 'risk' : '');
@@ -336,7 +336,7 @@ function renderRoute(v) {
     for (const a of F.areas) {
       const here = !v.loc.town && v.loc.f === F.f && v.loc.zone === a.k;
       // 安全樓層沒有怪，不寫 Lv；樓層主的房間標出牠現在的狀態
-      const lv = a.safe ? '' : `<span class="lvr">Lv${a.lo === a.hi ? a.lo : a.lo + '–' + a.hi}</span>`;
+      const lv = a.safe ? '' : `<span class="lvr" title="怪物的危險度（跟冒險者的 Lv 是不同的刻度）">危險度 ${a.lo === a.hi ? a.lo : a.lo + '–' + a.hi}</span>`;
       const tag = a.safe ? '<span class="tr safe">安全樓層・沒有怪物</span>' : a.boss ? `<span class="tr risk">樓層主${v.bx ? v.bx.alive ? `・${esc(v.bx.n)}` : '（已討伐）' : ''}</span>` : a.s ? `<span class="tr">${esc(a.s)}</span>` : '';
       h += `<div class="rt ${here ? 'here' : ''} ${a.rare ? 'rare' : ''}" data-go="${F.f}:${a.k}" title="${esc(a.d || '')}" tabindex="0" role="button"><span class="mk">${here ? '⌂' : a.rare ? '✧' : '·'}</span><span class="an">${esc(a.n)}</span>${lv}${tag}${here ? '<span class="cur">← 目前位置</span>' : ''}</div>`;
     }
@@ -346,6 +346,9 @@ function renderRoute(v) {
 
 // ---------------- 裝備（SAO 式九格）、背包、比較、角色數值 ----------------
 let G = null, sel = null, invSlot = 'all', enhN = 1, invSort = store('oi_isort', 'q'), cmpOff = false, statOpen = null;
+// 等級徽章：Lv.N ＋ 同一級裡的成熟度（0 白 → 1 綠 → 2 藍 → 3 紫 → 4 金，星星 1–5）
+const TIERN = ['剛升上這一級', '開始站穩', '這一級的中堅', '這一級的好手', '這一級的頂尖'];
+const lvb = (lv, t = 0) => `<span class="lvb t${t}" title="Lv.${lv}・${TIERN[t] || ''}">Lv.${lv}<i>${'★'.repeat(t + 1)}</i></span>`;
 const QN = (q) => (CAT && CAT.quality[q] ? CAT.quality[q].n : q);
 const SN = (s) => (CAT ? CAT.slotN[s] : s);
 const iname = (it) => esc(it.n) + (it.plus ? ` <span class="plus">+${it.plus}</span>` : '');
@@ -828,7 +831,7 @@ function renderTab(v) {
     const seen = v.book.filter((b) => b.kills).length, fl = (b) => `B${b.fl[0]}${b.fl.length > 1 ? '–' + b.fl.at(-1) : ''}`;
     $('tab-book').innerHTML = `<section class="gsec"><div class="sech"><b>怪物手冊</b><span class="dim small">見過 ${seen}/${v.book.length} 種</span></div>
       <div class="dim small">打倒過的怪才會寫上名字和素材。打倒 5 隻以上，戰鬥中就看得到牠的弱點和抗性。</div>
-      <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">Lv</th><th>出沒</th><th class="n">擊倒</th><th>素材</th></tr></thead><tbody>` +
+      <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">危險度</th><th>出沒</th><th class="n">擊倒</th><th>素材</th></tr></thead><tbody>` +
       v.book.map((b) => b.kills
         ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">${fmt(b.kills)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
         : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td>？？？</td></tr>`).join('') + `</tbody></table></div></section>`;
@@ -925,7 +928,7 @@ $('huntBtn').onclick = () => V && cmd('hunt', { on: !V.hunt });
 // once 的 key 請用 'x_' 開頭，換分頁時會清掉
 const EXT = { tabs: {}, always: [] };
 window.OI = {
-  $, esc, fmt, dis, cmd, once, keys, RANKS, STATN, STATE, toast: (s) => toast(s), float,
+  lvb, $, esc, fmt, dis, cmd, once, keys, RANKS, STATN, STATE, toast: (s) => toast(s), float,
   get V() { return V; }, get CAT() { return CAT; }, get G() { return G; }, get curTab() { return tab; },
   tab(k, n, fn, before) {
     setTimeout(tabFade);
