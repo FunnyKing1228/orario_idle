@@ -33,15 +33,21 @@ input[type=checkbox], input[type=range] { accent-color: var(--purple); }
 ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: #3a3a3a; } ::-webkit-scrollbar-track { background: transparent; }
 
 /* 創角 */
-.create { max-width: 460px; margin: 60px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; }
-.create h1 { margin: 0 0 8px; font-weight: 700; letter-spacing: 2px; }
-.create input { background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 10px; font: inherit; outline: none; }
+.create { max-width: 480px; margin: 56px auto; padding: 0 16px; display: flex; flex-direction: column; gap: var(--s4); }
+.create h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: 3px; display: flex; align-items: baseline; gap: var(--s5); flex-wrap: wrap; }
+.create h1 small { font-size: var(--fs-s); color: var(--dim); font-weight: 400; letter-spacing: 1px; }
+.create p { margin: 0 0 var(--s4); }
+.flab { font-size: var(--fs-s); margin-top: var(--s4); }
+.create input { background: var(--panel); color: var(--text); border: 1px solid var(--line); padding: 10px; font: inherit; font-size: 16px; outline: none; }
 .create input:focus { border-color: var(--frame); }
-.weapons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.weapons .btn { text-align: left; padding: 8px 10px; }
-.weapons .btn small { display: block; font-size: 11px; color: var(--dim); }
-.weapons .btn.sel { border-color: var(--orange); color: var(--orange); }
-.err { color: var(--red); min-height: 1.4em; font-size: 12px; }
+.create #cGo { margin-top: var(--s4); padding: 10px; }
+.weapons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+.weapons .btn { text-align: left; padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4); }
+.weapons .btn small { flex-basis: 100%; font-size: var(--fs-xs); color: var(--dim); line-height: 1.5; margin-top: 2px; }
+.weapons .btn.sel { border-color: var(--frame); background: var(--sel-bg); box-shadow: inset 0 2px 0 var(--gold); }
+.weapons .btn.sel b { color: var(--gold); }
+@media (max-width: 420px) { .weapons { grid-template-columns: minmax(0, 1fr); } .create { margin-top: 28px; } }
+.err { color: var(--red); min-height: 1.4em; font-size: var(--fs-s); }
 
 /* 外框 */
 .game { height: 100%; display: flex; flex-direction: column; border: 1px solid var(--frame); }
@@ -169,7 +175,7 @@ select { background: var(--panel); color: var(--text); border: 1px solid var(--l
 .slider { display: grid; grid-template-columns: minmax(16em, auto) 1fr; align-items: center; gap: 18px; font-size: 15px; }
 .slider input { accent-color: var(--purple); max-width: 340px; }
 @media (max-width: 600px) { .slider { grid-template-columns: minmax(0, 1fr); gap: var(--s2); font-size: var(--fs-m); } .slider input, .slider select { width: 100%; max-width: none; } .fgrid { font-size: var(--fs-s); } .fgrid th, .fgrid td { padding: 2px 4px; } }
-#drinkBtn sup { font-size: 9px; color: var(--dim); margin-left: 2px; }
+#drinkBtn sup { font-size: var(--fs-xs); color: var(--dim); margin-left: 2px; }
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 18px; }
 .kv span:nth-child(odd) { color: var(--dim); }
 table.book { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -337,7 +343,7 @@ details.gsec:not([open]) { gap: 0; }
 .idesc { color: var(--dim); font-style: italic; margin: 4px 0; font-size: var(--fs-s); }
 .ist { margin: 6px 0; font-size: var(--fs-s); }
 .ist.lines { color: var(--cyan); } .ist.enh { color: var(--gold); }
-.tier { font-size: 10px; color: var(--dim); }
+.tier { font-size: var(--fs-xs); color: var(--dim); }
 .tier.t1 { color: var(--orange); } .tier.t2 { color: var(--purple); } .tier.t3 { color: var(--blue); }
 .iacts { flex-wrap: wrap; margin-top: 6px; }
 .gsplit { display: grid; grid-template-columns: 1fr; gap: var(--s5); }
@@ -363,3 +369,66 @@ details.gsec:not([open]) { gap: 0; }
 
 /* 左邊角色卡：偉業那行是一整句，不要被 flex 拆成好幾塊各自換行 */
 #excTxt { display: block; line-height: 1.45; }
+
+/* 商店：一列＝名稱＋屬性（＋訂做素材）｜戰力變化｜買 */
+.srow2 { align-items: center; }
+.srow2 .in2 { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4); }
+.srow2 .in2 b { font-weight: 600; }
+.srow2 .need { flex-basis: 100%; }
+.need .ok { color: var(--text); }
+.srow2 .gact .btn { min-width: 7.5em; }
+.qn { color: var(--q); }
+
+/* ---------- 打磨（V）：共用的小元件 ---------- */
+.actbar { display: flex; flex-direction: column; gap: var(--s4); }
+.dtag.safe { color: var(--green); } .dtag.risk { color: var(--red); }
+.rt .tr.safe { color: var(--green); } .rt .tr.risk { color: var(--red); }
+.rt:focus-visible { outline-offset: 0; }
+.rt.lock .mk { color: var(--line); }
+.ticker:empty::before { content: '（目前沒有新的廣播）'; color: var(--same); }
+#chat:empty::before { content: '還沒有人說話。'; color: var(--same); font-size: var(--fs-s); }
+.tile.hot { border-color: var(--gold); } .tile.hot small { color: var(--gold); }
+.mon .mtg:empty { display: none; }
+/* 戰鬥紀錄的篩選：七顆按鈕在 330px 的右欄放不下一列 → 換行，每顆不拆字 */
+#logTabs { flex-wrap: wrap; gap: var(--s2) var(--s5); }
+.subtabs button { white-space: nowrap; }
+/* 彈窗裡置中的按鈕列、區塊上方的間隔（取代 inline style） */
+.row.mrow { justify-content: center; margin-top: var(--s5); }
+.mt { margin-top: var(--s4); }
+/* 任務進度條 */
+.qprog { display: flex; align-items: baseline; gap: var(--s4); margin-top: var(--s3); }
+.qbar { position: relative; height: 4px; background: #262626; margin: var(--s2) 0 var(--s4); } .qbar i { position: absolute; inset: 0 auto 0 0; background: var(--gold); }
+.kv.num > span:nth-child(even) { font-variant-numeric: tabular-nums; }
+.kv i { font-style: normal; color: var(--dim); font-size: var(--fs-s); margin-left: var(--s4); }
+.ninp { width: 4.5em; background: transparent; color: var(--text); border: 1px solid var(--line); padding: 2px 6px; font: inherit; outline: none; margin: 0 var(--s2); }
+.ninp:focus { border-color: var(--frame); }
+.fwrap { overflow-x: auto; max-width: 100%; }
+.book th.n, .book td.n { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .fgrid input[type=checkbox] { width: 20px; height: 20px; } .book .dim { min-width: 8em; } }
+/* 手機：所有可以點的東西至少 30px 高（UI_GUIDE 0.5） */
+@media (max-width: 600px) {
+  .rt { min-height: 32px; align-items: center; flex-wrap: wrap; }
+  #logTabs button, .subtabs button { min-height: 30px; }
+  select, .sort select, .tile .row input, .winp, .ninp { min-height: 32px; }
+  input[type=range] { min-height: 30px; }
+  .wjb { min-height: 32px; }
+  .wlink { min-height: 30px; padding: 0 4px; }
+}
+.wsubs sup, #drinkBtn sup { font-size: var(--fs-xs); }
+#mons .mon .mst span { font-size: var(--fs-xs); } /* arts.css 給 10px，低於規範的 11px */
+.tiles { grid-auto-flow: row dense; align-items: start; }
+.tiles > .tile { align-self: stretch; }
+@media (max-width: 600px) { .ticker:empty { display: none; } }
+.person { flex-wrap: wrap; gap: 0 var(--s4); align-items: baseline; }
+.person > span:first-child { white-space: nowrap; }
+.person > span:last-child { margin-left: auto; text-align: right; font-size: var(--fs-s); }
+.actbar.safe .atk, .actbar.safe #drinkBtn, .actbar.safe #huntBtn, .actbar.safe #gearBtn { display: none; }
+/* 平板、窄筆電（761～1100px）：兩欄＝左角色｜右分頁（聊天、紀錄接在分頁下面）。一欄到底太浪費寬度 */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .cols { display: grid; grid-template-columns: 260px minmax(0, 1fr); align-items: start; }
+  .col.left { display: flex; grid-row: 1 / span 2; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+  .col.left > *, .col.left > .me { order: 0; }
+  .center { grid-column: 2; min-height: 70vh; }
+  .col.right { grid-column: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+  .wstat { display: block; }
+}

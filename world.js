@@ -1842,7 +1842,7 @@ function heavyView(c) {
         return { k, n: Hm.n, lv, lvN: k === 'hall' ? Hm.lvN[lv] : `Lv.${lv}`, d: Hm.d(lv), nd: lv < Hm.max ? Hm.d(lv + 1) : '', cost: lv < Hm.max ? Hm.cost[lv] : null, can: lv < max, lock: lv < Hm.max && lv >= max }; }),
       pcs: pcMembers(g).map((o2) => ({ n: o2.name, lv: o2.lv || 1, alias: o2.wd.alias, me: o2 === c, on: !!o2.online })),
       npcs: npcMembers(g).map((n) => ({ ...npcView(c, n), job: jobOf(n), role: n.role, rn: WD.ROLEN[n.role], pw: Object.values(npcStats(n)).reduce((a2, b2) => a2 + b2, 0),
-        st6: npcStats(n), pwhy: partyWhy(c, n), inp: inParty(n.id) || n.st === 'party', trap: !!n.trap, nlv: NPC_NEED[n.lv] === Infinity ? null : Math.round(Math.min(1, n.exc / NPC_NEED[n.lv]) * 100) })),
+        st6: npcStats(n), pwhy: partyWhy(c, n), inp: partyHas(c, n.id), inpO: !partyHas(c, n.id) && (inParty(n.id) || n.st === 'party'), trap: !!n.trap, nlv: NPC_NEED[n.lv] === Infinity ? null : Math.round(Math.min(1, n.exc / NPC_NEED[n.lv]) * 100) })),
       mng: !F.big, jobs: WD.JOBS, roleN: WD.ROLEN, ledger: s.ledger.slice().reverse(), today: { dun: Math.round(s.today.dun), work: Math.round(s.today.work), mats: s.today.mats },
       store: Object.entries(s.store).filter(([, q]) => q > 0).map(([m2, q]) => ({ m: m2, q, p: Math.round((MAT_BASE[m2] || 1) * q) })), storeCap: WD.STORE_CAP[clamp(s.home.storage || 0, 0, 3)],
       apps: s.apps.map((a2) => ({ id: a2.id, n: a2.n, lv: a2.lv, wt: WD.WEAPN[a2.wt], pers: WD.PERS[a2.pers].n, rn: WD.ROLEN[a2.role], role: a2.role, intro: a2.intro, style: a2.style,

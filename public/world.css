@@ -61,7 +61,7 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 
 /* 城市分頁 */
 .wsubs { position: sticky; top: -14px; background: var(--panel); z-index: 1; padding: 4px 0; }
-.wsubs sup { font-size: 9px; margin-left: 2px; }
+.wsubs sup { font-size: var(--fs-xs); margin-left: 2px; }
 .wcal .wday { font-size: 20px; font-weight: 700; }
 .wnews { font-size: 13px; padding: 3px 0; border-bottom: 1px dashed #222; }
 .wnews.me { color: var(--gold); }

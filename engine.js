@@ -256,6 +256,7 @@ function tickChar(c, now) {
     return;
   }
   if (!c.hunt && !c.mons.length) return;
+  if (!c.sess) c.sess = newSess(); // 舊存檔或手寫存檔可能沒有 sess
   c.sess.secs += TICK;
   // 引怪
   const z0 = areaHere(c);
@@ -455,8 +456,9 @@ function equip(c, id) {
   return null;
 }
 // 換裝預覽：假裝換上背包裡的某件（off 是裝到副手），回傳換之前和之後的戰鬥數值，不改角色
-function previewEquip(c, id, off) {
-  const r = findItem(c, id); if (!r) return { err: '找不到這件。' };
+// item：不在角色身上的裝備（商店的商品），用 id 當名字回傳
+function previewEquip(c, id, off, item) {
+  const r = item ? { it: item } : findItem(c, id); if (!r) return { id, off: !!off, err: '找不到這件。' };
   const it = r.it, before = stats(c), eq0 = c.eq, hp0 = c.hp;
   const eq = { ...eq0 };
   if (r.slot) delete eq[r.slot];                       // 身上的：看「卸下」之後
@@ -608,7 +610,8 @@ function itemView(it, worn, at) {
     enh: Object.entries(it.enh || {}).map(([d, n]) => ({ d, n, t: I.fmtStat(I.ENH_DIR[d].s, I.ENH_DIR[d].v * n) })),
     price: sellPrice(it), cost: lim > it.tries ? I.enhCost(it) : 0,
     rate: lim > it.tries ? Math.round(I.enhRate(it, 1) * 100) : 0, brk: Math.round(I.breakRate(it) * 100),
-    dirs: I.dirsOf(it.slot), stone: I.stoneBlock(it) };
+    dirs: I.dirsOf(it.slot), stone: I.stoneBlock(it),
+    st: I.itemStats(it) }; // 原始數值（屬性 key → 數字），給網頁逐條比較用；名稱和單位看目錄的 aff
 }
 function gearView(c) {
   return { eq: Object.fromEntries(I.SLOTS.map((s) => [s, c.eq[s] ? itemView(c.eq[s], true, s) : null])),

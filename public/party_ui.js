@@ -5,7 +5,6 @@
   const { $, esc, fmt, cmd } = OI;
   OI.ownsParty = true;
   const store = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (_) { return d; } };
-  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* 無痕模式 */ } };
   const pct = (a, b) => Math.max(0, Math.min(100, b ? a / b * 100 : 0));
   const mmss = (s) => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const dur = (s) => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.ceil((s % 3600) / 60); return h ? `${h} 小時 ${m} 分` : `${m} 分`; };
@@ -25,22 +24,7 @@
   const modal = el('div', 'modal pmodal', 'partyModal'); modal.hidden = true; document.body.appendChild(modal);
   const resModal = el('div', 'modal pmodal pres', 'bossRes'); resModal.hidden = true; document.body.appendChild(resModal);
 
-  // ---------------- 戰鬥紀錄：隊友篩選 ----------------
-  const logF = { ally: store('oi_logally', '1') === '1', ab: store('oi_logab', '0') === '1' };
-  const tabs = $('logTabs'), log = $('log');
-  const bA = el('button'); bA.dataset.pf = 'ally'; bA.textContent = '隊友'; bA.title = '隊友的行動、台詞';
-  const bB = el('button'); bB.dataset.pf = 'ab'; bB.textContent = '隊友普攻'; bB.title = '隊友的每一下普通攻擊（預設隱藏）';
-  tabs.appendChild(bA); tabs.appendChild(bB);
-  function setF() {
-    bA.classList.toggle('on', logF.ally); bB.classList.toggle('on', logF.ab);
-    log.classList.toggle('no-ally', !logF.ally); log.classList.toggle('show-ab', logF.ab);
-  }
-  tabs.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-pf]'); if (!b) return;
-    const k = b.dataset.pf; logF[k] = !logF[k]; keep(k === 'ally' ? 'oi_logally' : 'oi_logab', logF[k] ? '1' : '0'); setF();
-    log.scrollTop = log.scrollHeight;
-  });
-  setF();
+  // 戰鬥紀錄的「隊友」「隊友普攻」篩選：index.html 的按鈕，app.js 處理（log 的 no-ally／show-ab）
 
   // ---------------- 隊伍卡 ----------------
   const card = $('partyCard');
@@ -58,9 +42,9 @@
         for (const id of ids) {
           const n = R.find((r) => r.id === id);
           h += `<div class="member ally wait"><div class="line"><b>${esc(n ? n.n : id)}</b><span class="sp"></span><span class="role r-${n ? n.role : ''}">${n ? esc(n.rn) : ''}</span></div>
-            <div class="line small dim">${n ? `Lv${n.lv} ・ ${esc(n.fam || '')} ・ ${esc(n.wtN)}` : ''}<span class="sp"></span>出發時會跟上</div></div>`;
+            <div class="line small dim"><span>${n ? `Lv${n.lv} ・ ${esc(n.wtN)}` : ''}</span><span class="sp"></span><span title="下地下城時會一起出發">待命中</span></div></div>`;
         }
-        if (!ids.length) h += '<div class="dim small pempty">一個人。按「編組」找派系的夥伴一起下地下城。</div>';
+        if (!ids.length) h += '<div class="dim small pempty">一個人。按「編組」找眷族的夥伴一起下地下城。</div>';
       } else {
         for (const a of mem) {
           h += `<div class="member ally${a.ko ? ' ko' : ''}" data-mid="${esc(a.id)}"><div class="line"><b>${esc(a.n)}</b><span class="sp"></span><span class="role r-${a.role}">${esc(a.rn)}</span></div>
@@ -116,16 +100,16 @@
     if (!changed('form', [R, pick])) return;
     const rows = R.map((n) => {
       const on = pick.includes(n.id), full = !on && pick.length >= max, dis = n.down > 0;
-      return `<button class="prow${on ? ' on' : ''}" data-pk="${esc(n.id)}" ${dis || full ? 'disabled' : ''}>
+      return `<button class="prow${on ? ' on' : ''}" data-pk="${esc(n.id)}" ${dis || full ? `disabled title="${dis ? '養傷中' : `最多 ${max} 人`}"` : ''}>
         <span class="pck">${on ? '✓' : ''}</span>
-        <span class="pn"><b>${esc(n.n)}</b>${n.alias ? `<small>「${esc(n.alias)}」</small>` : ''}<small class="dim">Lv${n.lv} ・ ${esc(n.fam || '無派系')} ・ ${esc(n.wtN)}</small></span>
+        <span class="pn"><b>${esc(n.n)}</b>${n.alias ? `<small>「${esc(n.alias)}」</small>` : ''}<small class="dim">Lv${n.lv} ・ ${esc(n.fam || '無所屬')} ・ ${esc(n.wtN)}</small></span>
         <span class="role r-${n.role}">${esc(n.rn)}</span>
         <span class="pst small">HP ${fmt(n.hp)}　攻 ${n.atk}　防 ${n.def}　速 ${n.spd}</span>
         <span class="pq small dim">${dis ? `養傷中（還要 ${dur(n.down)}）` : esc(n.line || n.pers || '')}</span></button>`;
     }).join('');
     modal.innerHTML = `<div class="mbox pform"><div class="ph1">編組隊伍</div>
       <div class="dim small">最多帶 ${max} 人。坦（前排）會吸引怪物的注意，輸出（後排）專心打，治療會補血、解毒。隊友打倒的怪不會讓你的能力成長——成長只來自你自己的戰鬥。</div>
-      <div class="prows">${rows || '<div class="dim">現在沒有能一起下去的冒險者。<br>同派系的團員（還有約會對象）才會跟你組隊；遠征中、養傷中、等級比你高太多的人不會來。</div>'}</div>
+      <div class="prows">${rows || '<div class="dim">現在沒有能一起下去的冒險者。<br>同眷族的家人（還有約好一起下地城的人）才會跟你組隊；遠征中、養傷中、等級比你高太多的人不會來。</div>'}</div>
       <div class="pbtns"><button class="btn" data-pf2="cancel">取消</button><button class="btn" data-pf2="solo">單獨行動</button><button class="btn primary" data-pf2="ok">確定（${pick.length}/${max}）</button></div></div>`;
   }
   modal.addEventListener('click', (e) => {
@@ -237,23 +221,22 @@
   // ---------------- 里維拉 ----------------
   function renderRv(v) {
     const r = v.rv;
-    rvBox.hidden = !r; mons.classList.toggle('rv-hide', !!r);
+    rvBox.hidden = !r; // 怪物區和「歇腳中」的狀態由 app.js 依 area.t === 'safe' 處理
     if (!r) { SIG.rv = null; return; }
-    const stEl = $('state'); if (stEl && v.state === 'hunt' && stEl.textContent !== '在里維拉歇腳') stEl.textContent = '在里維拉歇腳';
     if (!changed('rv', [r, v.money, v.hp, v.maxhp])) return;
     const shop = r.shop.map((it) => `<div class="rvi"><div><b>${esc(it.n)}</b> <span class="small dim">${esc(it.d)}</span>${it.ground ? `<div class="small dim">地面價 ₣${fmt(it.ground)}</div>` : ''}</div>
-      <button class="btn small" data-rv="rv_buy" data-k="${esc(it.k)}" ${v.money < it.price ? 'disabled' : ''}>₣${fmt(it.price)}</button></div>`).join('');
+      <button class="btn small" data-rv="rv_buy" data-k="${esc(it.k)}" ${v.money < it.price ? 'disabled title="法利不夠"' : ''}>買 ₣${fmt(it.price)}</button></div>`).join('');
     const d = r.deal, b = r.boss || {};
-    rvBox.innerHTML = `<div class="rvh"><b>${esc(r.n)}</b><span class="sp"></span><span class="small dim">安全樓層 ・ 不會有怪物出現</span></div>
+    rvBox.innerHTML = `<div class="rvh"><b>${esc(r.n)}</b><span class="sp"></span><span class="small dim">不會有怪物出現</span></div>
       <div class="small dim rvd">${esc(r.d)}</div>
       <div class="rvg">
         <div class="rvc"><div class="rvt">${esc(r.shops[0] || '道具屋')}</div>${shop}</div>
         <div class="rvc"><div class="rvt">${esc(r.shops[2] || '收購站')}</div>
-          <div class="rvi"><div>背包 ${r.sellN} 件 <span class="small dim">（只給地面的六成${r.kept && r.kept.length ? '；歌利亞的戰利品留著' : ''}）</span></div><button class="btn small" data-rv="rv_sell" ${r.sellN ? '' : 'disabled'}>全賣 ₣${fmt(r.sellV)}</button></div>
+          <div class="rvi"><div>背包 ${r.sellN} 件 <span class="small dim">（只給地面的六成${r.kept && r.kept.length ? '；歌利亞的戰利品留著' : ''}）</span></div><button class="btn small" data-rv="rv_sell" ${r.sellN ? '' : 'disabled title="沒有可以賣的"'}>全賣 ₣${fmt(r.sellV)}</button></div>
           <div class="rvt">布告欄的委託</div>
-          <div class="rvi"><div>交出「${esc(d.m)}」×${d.n} <span class="small dim">（有 ${d.have}，地面的 ${d.k} 倍）</span></div><button class="btn small gold" data-rv="rv_deal" ${d.done || d.have < d.n ? 'disabled' : ''}>${d.done ? '今天做完了' : `₣${fmt(d.v)}`}</button></div>
+          <div class="rvi"><div>交出「${esc(d.m)}」×${d.n} <span class="small dim">（有 ${d.have}，地面的 ${d.k} 倍）</span></div><button class="btn small gold" data-rv="rv_deal" ${d.done || d.have < d.n ? `disabled title="${d.done ? '明天會有新的委託' : '素材不夠'}"` : ''}>${d.done ? '今天做完了' : `交出 ₣${fmt(d.v)}`}</button></div>
           <div class="rvt">${esc(r.inn.n)}</div>
-          <div class="rvi"><div class="small dim">${esc(r.inn.d)}</div><button class="btn small" data-rv="rv_inn" ${v.money < r.inn.price ? 'disabled' : ''}>₣${fmt(r.inn.price)}</button></div>
+          <div class="rvi"><div class="small dim">${esc(r.inn.d)}</div><button class="btn small" data-rv="rv_inn" ${v.money < r.inn.price ? 'disabled title="法利不夠"' : ''}>住一晚 ₣${fmt(r.inn.price)}</button></div>
         </div>
       </div>
       <div class="rvt">酒館裡聽到的</div>
@@ -269,46 +252,17 @@
     const [f, z] = b.dataset.go.split(':'), v = OI.V;
     if (+f !== 17 || z !== 'hall' || !v.bx || !v.bx.alive) return;
     if (v.loc && v.loc.f === 17 && v.loc.zone === 'hall') return;
-    const n = (v.px && v.px.mem || []).filter((a) => !a.ko).length;
-    const msg = `嘆息大廳裡是樓層主「${v.bx.n}」（HP ${v.bx.hp}%${v.bx.fighting ? `，現在有 ${v.bx.fighting} 人在打` : ''}）。\n` +
-      `${n ? `你帶著 ${n} 位隊友。` : '你只有一個人。'}牠的重擊會打中所有人，看到「⚠」時記得防禦或打斷。\n打不贏就撤退（逃跑）。要進去嗎？`;
+    // 在地面時隊友還沒跟上（mem 是空的），看編好的名單
+    const n = v.loc && v.loc.town ? ((v.px && v.px.ids) || []).length : (v.px && v.px.mem || []).filter((a) => !a.ko).length;
+    const msg = `進入嘆息大廳，挑戰樓層主「${v.bx.n}」？\n牠的 HP 還有 ${v.bx.hp}%${v.bx.fighting ? `，現在有 ${v.bx.fighting} 人在打` : ''}；${n ? `你帶著 ${n} 位隊友` : '你只有一個人'}。\n` +
+      `重擊會打中所有人，看到「⚠」時記得防禦或打斷。打不贏就撤退。`;
     if (!confirm(msg)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 
-  // ---------------- 路線：安全樓層、樓層主的標籤 ----------------
-  function patchRoute(v) {
-    // 安全樓層、樓層主房間：app.js 只認得 spring，其他都寫「危險」
-    const dg = $('danger'), t = v.area && !v.trip && !(v.loc && v.loc.town) ? v.area.t : null;
-    const ds = t === 'safe' ? '安全樓層' : t === 'boss' ? (v.bx && v.bx.alive ? '樓層主' : '樓層主（已討伐）') : null;
-    if (dg && ds && dg.textContent !== ds) dg.textContent = ds;
-    // 里維拉的「Lv0」藏起來（後面已經有「安全樓層」）；大廳在歌利亞倒下時標「已討伐」
-    const a = document.querySelector('.rt[data-go="18:rivira"] .lvr'); if (a && !a.hidden) a.hidden = true;
-    const h = document.querySelector('.rt[data-go="17:hall"] .lvr');
-    if (h && v.bx) {
-      if (!h.dataset.lv) h.dataset.lv = h.textContent;
-      const s = v.bx.alive ? h.dataset.lv : `${h.dataset.lv}（已討伐）`; if (h.textContent !== s) h.textContent = s;
-    }
-  }
-
-  // ---------------- 怪物卡：牠在打誰 ----------------
-  function patchMons(v) {
-    const mx = v.mx || {}, els = [...mons.querySelectorAll('.mon')];
-    const used = new Set();
-    for (const m of v.mons || []) {
-      // 用名字＋血量對上卡片（app.js 的卡片沒有 data-id）
-      const e = els.find((x) => !used.has(x) && x.querySelector('.top b') && x.querySelector('.top b').textContent === m.n && x.querySelector('.hpn') && x.querySelector('.hpn').textContent === `${m.hp}/${m.maxhp}`);
-      if (!e) continue; used.add(e);
-      if (m.ext) { e.classList.add('ext-hide'); continue; }
-      const x = mx[m.id] || {};
-      let t = e.querySelector('.mtg'); if (!t) { t = el('div', 'mtg small'); e.appendChild(t); }
-      const s = x.tg && x.tg !== '你' ? `→ ${x.tg}` : (x.tg === '你' && (v.px && v.px.mem || []).length ? '→ 你' : '');
-      if (t.textContent !== s) t.textContent = s;
-      e.classList.toggle('zerk', !!x.zerk);
-    }
-  }
+  // 路線的安全樓層／樓層主標籤、地點的危險度、怪物卡的「→ 目標」：app.js 原生處理（怪物卡有 data-id）
 
   OI.always((v) => {
     try { renderCard(v); } catch (e) { console.error(e); }
-    renderForm(v); renderBoss(v); renderTown(v); renderRes(v); renderRv(v); patchRoute(v); patchMons(v);
+    renderForm(v); renderBoss(v); renderTown(v); renderRes(v); renderRv(v);
   });
 })();

@@ -10,7 +10,10 @@
   const bar = (x, lo = -100, hi = 100) => { const p = (x - lo) / (hi - lo) * 100; return `<span class="wbar ${x < 0 ? 'neg' : ''}"><i style="left:${x < 0 ? p : 50}%;width:${Math.abs(x) / (hi - lo) * 100}%"></i></span>`; };
   const affTxt = (a) => a >= 60 ? '信賴' : a >= 30 ? '友好' : a >= 10 ? '點頭之交' : a > -10 ? '普通' : a > -40 ? '不爽' : '敵視';
   const repTxt = (a) => a >= 60 ? '崇敬' : a >= 30 ? '友好' : a >= 10 ? '好感' : a > -10 ? '中立' : a > -40 ? '冷淡' : '敵對';
-  const mins = (m) => m >= 60 ? `${Math.floor(m / 60)} 小時 ${m % 60} 分` : `${m} 分`;
+  // 停用的按鈕一定要說原因（UI_GUIDE 4.2）：dis(不能按, 原因)
+  const dis = (bad, why) => bad ? `disabled title="${esc(why)}"` : '';
+  const NT = 'disabled title="要在地面才能做"';
+  const mins = (m) => { m = Math.max(0, Math.round(m)); return m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分鐘`; };
   // 重畫時保留輸入框的內容和焦點
   function keepInputs(el, fn) {
     const vals = {}, foc = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : null;
@@ -68,7 +71,7 @@
           ${t.godLine ? `<div class="small">${esc(t.god)}：「${esc(t.godLine)}」</div>` : ''}
           <div class="wtitle">『${esc(t.title)}』</div><div class="wruby">${esc(t.ruby)}</div>
           <div class="dim small">${esc(t.react)}</div>
-          <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-wa="w_seen" data-wk="title">……收下了</button></div></div>`;
+          <div class="row mrow"><button class="btn primary" data-wa="w_seen" data-wk="title">……收下了</button></div></div>`;
       });
       return;
     }
@@ -82,7 +85,7 @@
           <div class="small">賭注：<b class="gold">₣${fmt(x.prize)}</b>。贏了對方付錢、可能有人改宗過來；輸了要賠，還可能被帶走一位家人。</div>
           <div class="small">接受的話：半天後開戰，到時候在地面點「出陣」，在鬥技場連打 5 場（最後一場是團長）。倒下就輸。</div>
           <div class="dim small">拒絕要付一半的賠款。不回應的話，<span class="wleft"></span>後神會會強行通過。</div>
-          <div class="row" style="justify-content:center;margin-top:12px"><button class="btn danger-b" data-wa="w_war" data-wk="accept">接受挑戰</button><button class="btn" data-wa="w_war" data-wk="refuse">拒絕（賠款）</button><button class="btn" data-wa="hide">之後再說</button></div></div>`;
+          <div class="row mrow"><button class="btn danger-b" data-wa="w_war" data-wk="accept">接受挑戰</button><button class="btn" data-wa="w_war" data-wk="refuse">拒絕（賠款）</button><button class="btn" data-wa="hide">之後再說</button></div></div>`;
       });
       const l = modal.querySelector('.wleft'); if (l) l.textContent = mins(Math.ceil(w.war.left / 60));
       if (hidden.war === w.war.id) modal.hidden = true;
@@ -91,6 +94,7 @@
     modal.hidden = true; mine.modal = '';
   }
   const hidden = {};
+  const famName = (k) => { const f = WH && WH.fams.find((x) => x.k === k); return f ? f.n : '這個眷族'; };
   // 目前的分頁（OI.tab 這個名字被「加分頁」的函式蓋掉了，所以自己看按鈕）
   const curTab = () => { const b = document.querySelector('#tabs .active'); return b ? b.dataset.tab : ''; };
 
@@ -169,7 +173,7 @@
           <div class="wst"><span class="dim small">本部</span><b>${my.big ? esc(my.loc) : esc(my.home[0].lvN)}</b><span class="dim small">${my.big ? '' : esc(my.loc)}</span></div>
         </div>
         <div class="row"><input id="wDon" type="number" min="100" step="100" placeholder="金額" class="winp"><button class="btn small" data-wa="donate">捐給眷族資金</button><span class="dim small">本部擴建和招募從資金扣，同眷族的冒險者一起出錢。</span></div>`;
-      if (my.exp) h += `<div class="wtile hot"><b>【遠征】${esc(my.n)}明天出發，目標第 ${my.exp.target} 層</b>${my.exp.done ? '<span class="green small">已登記後援</span>' : `<button class="btn small" data-wa="w_exp" ${my.exp.ok && town ? '' : 'disabled'}>出 10 瓶藥水當後援</button>`}<span class="dim small">Lv.2 以上・回來分戰利品</span></div>`;
+      if (my.exp) h += `<div class="wtile hot"><b>【遠征】${esc(my.n)}明天出發，目標第 ${my.exp.target} 層</b>${my.exp.done ? '<span class="green small">已登記後援</span>' : `<button class="btn small" data-wa="w_exp" ${dis(!my.exp.ok || !town, !town ? '要在地面才能做' : '要 Lv.2 以上，身上有 10 瓶藥水')}>出 10 瓶藥水當後援</button>`}<span class="dim small">Lv.2 以上・回來分戰利品</span></div>`;
       h += membersHtml(v, my, town);
       if (!my.big) h += recruitHtml(my, v);
       h += ledgerHtml(my, town);
@@ -177,7 +181,7 @@
       for (const x of my.home) {
         const short = !x.can || x.cost == null ? 0 : Math.max(0, x.cost - my.fund);
         h += `<div class="whrow"><div><b>${esc(x.n)}</b> <span class="dim small">${esc(x.lvN)}</span><div class="small">${esc(x.d)}</div>${x.nd ? `<div class="dim small">下一級：<span class="green">${esc(x.nd)}</span></div>` : ''}</div>
-          <div class="gact">${x.cost != null ? `<button class="btn small" data-wa="w_home" data-wk="${x.k}" ${x.can && my.fund >= x.cost && !my.big ? '' : 'disabled'}>${x.lock ? '要先擴建本部' : `擴建 ₣${fmt(x.cost)}`}</button>${short && !my.big && !x.lock ? `<div class="dim small">還差 ₣${fmt(short)}</div>` : ''}` : '<span class="dim small">最高級</span>'}</div></div>`;
+          <div class="gact">${x.cost != null ? `<button class="btn small" data-wa="w_home" data-wk="${x.k}" ${dis(!x.can || my.fund < x.cost || my.big, my.big ? '大眷族的本部不用你蓋' : x.lock ? '要先擴建本部' : !x.can ? '已經是現在能蓋的最高級' : '眷族資金不夠')}>${x.lock ? '要先擴建本部' : `擴建 ₣${fmt(x.cost)}`}</button>${short && !my.big && !x.lock ? `<div class="dim small">還差 ₣${fmt(short)}</div>` : ''}` : '<span class="dim small">最高級</span>'}</div></div>`;
       }
       h += '</div>';
     }
@@ -186,8 +190,8 @@
     for (const f of WH.fams) {
       const me = my && f.k === my.k;
       const act = me ? '<span class="green small">你的眷族</span>'
-        : f.why == null ? `<button class="btn small" data-wa="w_convert" data-wk="${f.k}" ${town ? '' : 'disabled'}>改宗</button>`
-        : f.trial && !f.passed && f.why === '要先通過入團考驗' ? `<button class="btn small danger-b" data-wa="w_trial" data-wk="${f.k}" ${town ? '' : 'disabled'}>入團考驗</button>`
+        : f.why == null ? `<button class="btn small" data-wa="w_convert" data-wk="${f.k}" ${town ? '' : NT}>改宗</button>`
+        : f.trial && !f.passed && f.why === '要先通過入團考驗' ? `<button class="btn small danger-b" data-wa="w_trial" data-wk="${f.k}" ${town ? '' : NT}>入團考驗</button>`
         : `<span class="dim small">${esc(f.why)}</span>`;
       h += `<div class="wrrow ${me ? 'me' : ''}"><div class="wrn"><b>${esc(f.n)}</b> <span class="wrank">${f.rank}</span><div class="dim small">${esc(f.god)}・${esc(f.dom)}・${esc(f.spec)}・${f.size} 人${f.exp === 'away' ? '・遠征中' : ''}</div></div>
         <div class="wrv">${bar(f.rep)}<span class="small ${f.rep < 0 ? 'red' : f.rep >= 30 ? 'green' : ''}">${f.rep} ${repTxt(f.rep)}</span>${f.rel <= -30 ? '<span class="red small">（主神交惡）</span>' : f.rel >= 30 ? '<span class="green small">（主神交好）</span>' : ''}</div>
@@ -230,13 +234,13 @@
   function recruitHtml(my, v) {
     const full = my.npcs.length >= my.cap;
     let h = `<div class="cardh">招募 <span class="dim small">在公會貼告示，半天內會有人來應徵（一天內決定）</span></div>`;
-    h += `<div class="row">${my.rec ? `<span class="small">告示已經貼出去了（${esc(my.rec.by)}），大約 <b>${mins(my.rec.left)}</b> 後會有人來。</span>`
-      : `<button class="btn small" data-wa="w_recruit" data-wk="${my.recCost}" ${full || my.fund + v.money < my.recCost ? 'disabled' : ''}>貼招募告示 ₣${fmt(my.recCost)}</button><span class="dim small">${full ? '本部住不下了：擴建本部或客房' : '先從眷族資金扣，不夠的自己出'}</span>`}</div>`;
+    h += `<div class="row">${my.rec ? `<span class="small">告示已經貼出去了（${esc(my.rec.by)}），大約 <b>${mins(my.rec.left)}</b>後會有人來。</span>`
+      : `<button class="btn small" data-wa="w_recruit" data-wk="${my.recCost}" ${dis(full || my.fund + v.money < my.recCost, full ? '本部住不下了' : '眷族資金加你的錢都不夠')}>貼招募告示 ₣${fmt(my.recCost)}</button><span class="dim small">${full ? '本部住不下了：擴建本部或客房' : '先從眷族資金扣，不夠的自己出'}</span>`}</div>`;
     if (my.apps.length) {
       h += '<div class="wfam">';
       for (const a of my.apps) h += `<div class="wfm app"><div class="wch"><b>${esc(a.n)}</b><span class="wrole ${ROLE_CLS[a.role] || ''}">${esc(a.rn)}</span><span class="sp"></span><span class="small">Lv.<b>${a.lv}</b></span></div>
         <div class="dim small">${esc(a.wt)}・${esc(a.pers)}・能力 Σ${fmt(a.pw)}</div><div class="wq">「${esc(a.intro)}」</div><div class="dim small">${esc(a.style)}</div>
-        <div class="row"><button class="btn small" data-wa="w_hire" data-wid="${a.id}" ${full ? 'disabled' : ''}>收下</button><button class="btn small" data-wa="w_reject" data-wid="${a.id}">婉拒</button><span class="dim small">剩 ${mins(a.left)}</span></div></div>`;
+        <div class="row"><button class="btn small" data-wa="w_hire" data-wid="${a.id}" ${dis(full, '本部住不下了：擴建本部或客房')}>收下</button><button class="btn small" data-wa="w_reject" data-wid="${a.id}">婉拒</button><span class="dim small">剩 ${mins(a.left)}</span></div></div>`;
       h += '</div>';
     }
     return h;
@@ -254,7 +258,7 @@
       h += '</div>';
     }
     const tot = my.store.reduce((a, x) => a + x.q, 0);
-    h += `<div class="cardh">眷族倉庫 <span class="dim small">${tot}/${my.storeCap}・家人帶回來的素材</span>${tot ? `<span class="sp"></span><button class="btn small" data-wa="w_store" ${town ? '' : 'disabled'}>全部搬回去</button>` : ''}</div>`;
+    h += `<div class="cardh">眷族倉庫 <span class="dim small">${tot}/${my.storeCap}・家人帶回來的素材</span>${tot ? `<span class="sp"></span><button class="btn small" data-wa="w_store" ${town ? '' : NT}>全部搬回去</button>` : ''}</div>`;
     h += tot ? `<div class="wstore small">${my.store.map((x) => `<span>${esc(x.m)} ×${x.q}</span>`).join('')}</div><div class="dim small">搬回自己的倉庫之後，可以賣掉或交懸賞。${town ? '' : '（要在地面才能搬）'}</div>`
       : '<div class="dim small">空的。指派家人去「採集」或「狩獵」，他們會把素材帶回來。</div>';
     return h;
@@ -274,40 +278,40 @@
     const town = !!v.loc.town, C = WH.cal;
     switch (citySub) {
       case 'cal': {
-        let h = `<div class="wcal"><div class="wday">第 ${C.day} 天<span class="dim">・${esc(C.part)} ${C.h} 時</span></div><div class="dim small">一個世界日 = 現實 ${C.dayMin} 分鐘。伺服器關著的時候，世界的時間也停著。</div></div>`;
-        h += `<div class="kv"><span>神會</span><span>第 ${C.den} 天中午（約 ${mins(C.denIn)} 後）・升級的冒險者會拿到二つ名</span>
-          <span>怪物祭</span><span>第 ${C.philia} 天（約 ${mins(C.philiaIn)} 後）・甘尼許眷族主辦，中午怪物會逃到街上</span>`;
+        let h = `<div class="wcal"><div class="wday">第 ${C.day} 天<span class="dim">・${esc(C.part)} ${String(C.h).padStart(2, '0')}時</span></div><div class="dim small">一個世界日 = 現實 ${C.dayMin} 分鐘。伺服器關著的時候，世界的時間也停著。</div></div>`;
+        h += `<div class="kv"><span>神會</span><span>第 ${C.den} 天中午（約 ${mins(C.denIn)}後）・升級的冒險者會拿到二つ名</span>
+          <span>怪物祭</span><span>第 ${C.philia} 天（約 ${mins(C.philiaIn)}後）・甘尼許眷族主辦，中午怪物會逃到街上</span>`;
         for (const e of C.exps) h += `<span>${esc(e.n)}</span><span>${e.st === 'idle' ? `下次遠征：第 ${e.at} 天左右${e.last ? `（上次抵達第 ${e.last.reached} 層）` : ''}` : e.st === 'gather' ? `募集後援中・明天出發（目標第 ${e.target} 層）` : `遠征中（${e.n2} 人，目標第 ${e.target} 層，第 ${e.at} 天左右回來）`}${e.sup ? ' <span class="green">你有出補給</span>' : ''}</span>`;
         if (C.gol) h += `<span>樓層主</span><span>${esc(C.gol.n || '歌利亞')}（B17）：${C.gol.alive ? '<span class="red">活著，B18 以下過不去</span>' : `已被${C.gol.by ? esc(C.gol.by) : '某人'}打倒${C.gol.day ? `，第 ${C.gol.day} 天左右重生` : ''}`}${C.gol.trap ? `・<span class="orange">${C.gol.trap} 人被困在 B18 以下</span>` : ''}</span>`;
         if (C.anom) h += `<span>地城現象</span><span class="${C.anom.st === 'on' ? 'gold' : 'dim'}">${esc(C.anom.n)}：${esc(C.anom.d)}${C.anom.st === 'on' ? '（進行中）' : '（赫爾墨斯的情報：快來了）'}</span>`;
         h += `</div>`;
         if (WH.tension.length) h += `<div class="cardh">眷族之間的緊張</div>` + WH.tension.map((t) => `<div class="wtens"><span>${esc(t.a)} × ${esc(t.b)}</span>${bar(Math.min(100, t.t), 0, 100)}<span class="dim small">${t.t >= 80 ? '一觸即發' : t.t >= 50 ? '火藥味很重' : '有摩擦'}</span></div>`).join('');
-        h += `<div class="dim small" style="margin-top:8px">這個世界到現在：${C.stat.lvups} 次升級・${C.stat.deaths} 人殉職・公會登錄了 ${C.stat.rookies} 位新人。</div>`;
+        h += `<div class="dim small mt">這個世界到現在：${C.stat.lvups} 次升級・${C.stat.deaths} 人殉職・公會登錄了 ${C.stat.rookies} 位新人。</div>`;
         return h;
       }
       case 'news': {
         let h = '';
         if (WH.inbox.length) h += `<div class="cardh">給你的消息 <button class="btn small" data-wa="w_seen" data-wk="inbox">清除</button></div>` + WH.inbox.map((n) => `<div class="wnews me"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
-        h += `<div class="cardh">歐拉麗新聞</div>` + WH.news.map((n) => `<div class="wnews k-${n.k}"><span class="dim small">${n.d}日 ${n.h}時</span> ${esc(n.s)}</div>`).join('');
+        h += `<div class="cardh">歐拉麗新聞</div>` + WH.news.map((n) => `<div class="wnews k-${n.k}"><span class="dim small">第 ${n.d} 天 ${String(n.h).padStart(2, '0')}時</span> ${esc(n.s)}</div>`).join('');
         return h;
       }
       case 'bounty': {
         let h = '<div class="dim small">公會的懸賞板。NPC 冒險者也在搶，先完成的拿獎金。打怪型的完成時自動登記，回到地面領錢；素材型的在地面交。</div>';
-        for (const b of WH.bounties) {
+        for (const b of [...WH.bounties].sort((a, b2) => !!a.done - !!b2.done)) {
           h += `<div class="wbnt ${b.done ? 'done' : ''}"><div class="wch"><b>${esc(b.goal)}</b><span class="sp"></span><b class="gold">₣${fmt(b.rew)}</b></div><div class="dim small">${esc(b.txt)}</div>
             <div class="row small">${b.done ? `<span class="dim">${esc(b.done)}</span>` : `<span>你的進度 <b>${b.have}/${b.n}</b></span><span class="dim">・剩約 ${mins(b.left)}</span>${b.rival ? `<span class="red">・${esc(b.rival.n)} 也在追（${b.rival.pct}%）</span>` : ''}
-            ${b.kind === 'mat' ? `<span class="sp"></span><button class="btn small" data-wa="w_bclaim" data-wid="${b.id}" ${town && b.have >= b.n ? '' : 'disabled'}>交出</button>` : ''}`}</div></div>`;
+            ${b.kind === 'mat' ? `<span class="sp"></span><button class="btn small" data-wa="w_bclaim" data-wid="${b.id}" ${dis(!town || b.have < b.n, !town ? '要在地面才能交' : '素材還不夠')}>交出</button>` : ''}`}</div></div>`;
         }
-        if (WH.passed.length) h += `<div class="cardh">可以檢舉的怪物轉嫁</div>` + WH.passed.map((p) => `<div class="row small"><span>${esc(p.n)} 在 B${p.f} 把怪物引到你身上</span><button class="btn small" data-wa="w_report" data-wid="${p.id}" ${town ? '' : 'disabled'}>向公會檢舉</button></div>`).join('');
+        if (WH.passed.length) h += `<div class="cardh">可以檢舉的怪物轉嫁</div>` + WH.passed.map((p) => `<div class="row small"><span>${esc(p.n)} 在 B${p.f} 把怪物引到你身上</span><button class="btn small" data-wa="w_report" data-wid="${p.id}" ${town ? '' : NT}>向公會檢舉</button></div>`).join('');
         return h;
       }
       case 'market': {
-        let h = '<div class="dim small">素材的收購價每個世界小時都在變：NPC 大量獵某一層就跌，遠征回來會崩，有人大量收購就漲。倍率 0.6～1.6，已含你的加成和公會評價。</div><table class="book wmk"><tr><th>素材</th><th>層</th><th>行情</th><th>單價</th><th>倉庫</th></tr>';
+        let h = '<div class="dim small">素材的收購價每個世界小時都在變：NPC 大量獵某一層就跌，遠征回來會崩，有人大量收購就漲。倍率 0.6～1.6，已含你的加成和公會評價。</div><div class="fwrap"><table class="book wmk"><tr><th>素材</th><th>層</th><th class="n">行情</th><th class="n">收購價</th><th class="n">倉庫</th></tr>';
         for (const r of WH.market) {
           const pct = Math.round((r.k - 1) * 100);
-          h += `<tr><td>${esc(r.m)}</td><td class="dim">${r.f ? 'B' + r.f : '稀有'}</td><td class="${pct > 4 ? 'green' : pct < -4 ? 'red' : 'dim'}">${pct > 0 ? '▲' : pct < 0 ? '▼' : '－'}${Math.abs(pct)}%</td><td>₣${fmt(r.p)}<span class="dim small"> /${r.base}</span></td><td>${r.have || ''}</td></tr>`;
+          h += `<tr><td>${esc(r.m)}</td><td class="dim">${r.f ? 'B' + r.f : '稀有'}</td><td class="n ${pct > 4 ? 'green' : pct < -4 ? 'red' : 'dim'}">${pct > 0 ? '▲' : pct < 0 ? '▼' : '－'}${Math.abs(pct)}%</td><td class="n">₣${fmt(r.p)} <span class="dim small">原 ₣${fmt(r.base)}</span></td><td class="n">${r.have ? fmt(r.have) : '<span class="same">—</span>'}</td></tr>`;
         }
-        return h + '</table>';
+        return h + '</table></div>';
       }
       case 'roster': {
         const L = WH.roster.filter((n) => rosterF === 'all' ? true : rosterF === 'known' ? n.known && !n.dead : rosterF === 'dead' ? n.dead : n.known && n.famK === (WH.my || {}).k);
@@ -324,7 +328,7 @@
         const T = WH.tavN;
         let h = `<div class="wtav"><b>☕ ${esc(T.n)}</b><div class="dim small">${esc(T.d)}</div></div>`;
         if (!town) return h + '<div class="warn">要在地面才能去酒館。</div>';
-        h += `<div class="row"><button class="btn" data-wa="w_rumor" ${v.money >= 30 ? '' : 'disabled'}>點一杯麥酒、聽聽傳聞（₣30）</button></div>`;
+        h += `<div class="row"><button class="btn" data-wa="w_rumor" ${dis(v.money < 30, '法利不夠')}>點一杯麥酒、聽聽傳聞（₣30）</button></div>`;
         if (WH.rumor) h += `<div class="wq">「${esc(WH.rumor.s)}」</div>`;
         if (WH.date) h += `<div class="small green">已經跟 ${esc(WH.date)} 約好下次一起下地城。</div>`;
         h += `<div class="cardh">現在在店裡的人 <span class="dim small">${WH.tavern.length}</span></div>`;
@@ -340,7 +344,7 @@
           if (w.phase === 'done') h += `<div class="small">結果：<b class="gold">${esc(w.win)}</b> 獲勝</div>`;
           else if (w.pc) h += `<div class="small red">${w.mine ? '你的眷族的戰爭！' : '牽涉到冒險者的戰爭遊戲'}・${{ ask: '等待回應', prep: '準備中', fight: '開戰中' }[w.phase]}・剩 ${mins(w.left)}・賭注 ₣${fmt(w.prize)}</div>`;
           else {
-            h += `<div class="small">賠率：${esc(w.aN)} <b>${w.odds.a}</b> ／ ${esc(w.bN)} <b>${w.odds.b}</b>${w.pa != null ? `<span class="gold">（赫爾墨斯的內幕：${esc(w.aN)} 勝率 ${w.pa}%）</span>` : ''}・剩 ${mins(w.left)} 開打</div>`;
+            h += `<div class="small">賠率：${esc(w.aN)} <b>${w.odds.a}</b> ／ ${esc(w.bN)} <b>${w.odds.b}</b>${w.pa != null ? `<span class="gold">（赫爾墨斯的內幕：${esc(w.aN)} 勝率 ${w.pa}%）</span>` : ''}・${mins(w.left)}後開打</div>`;
             if (w.bet) h += `<div class="small green">你押了 ${esc(w.bet.side === 'a' ? w.aN : w.bN)} ₣${fmt(w.bet.n)}（賠率 ${w.bet.odds}）</div>`;
             else h += `<div class="row"><input id="wBet${w.id}" type="number" min="100" max="10000" step="100" placeholder="₣" class="winp"><button class="btn small" data-wa="bet" data-wid="${w.id}" data-wk="a">押 ${esc(w.aN)}</button><button class="btn small" data-wa="bet" data-wid="${w.id}" data-wk="b">押 ${esc(w.bN)}</button></div>`;
           }
@@ -352,10 +356,10 @@
         const S = WH.shop;
         let h = town ? '' : '<div class="warn">要在地面才能去店家。</div>';
         h += `<div class="cardh">料理 <span class="dim small">吃了之後，下一趟下地城有效（回到地面就消化掉了）</span></div>`;
-        h += WH.meals.map((m) => `<div class="grow"><div><b>${esc(m.n)}</b><div class="dim small">${esc(m.d)}${m.fam ? '・限德米特眷族' : ''}</div></div><div class="gact"><button class="btn small" data-wa="w_meal" data-wk="${m.k}" ${town && m.ok && v.money >= m.cost ? '' : 'disabled'}>₣${m.cost}</button></div></div>`).join('');
-        h += `<div class="cardh">米亞赫藥草堂</div>` + (S.pot ? `<div class="grow"><div><b>回復藥水</b> <span class="dim small">₣${S.pot}（一般店 ₣40）</span></div><div class="gact"><input id="wPotN" type="number" min="1" value="10" class="winp"><button class="btn small" data-wa="pot" ${town ? '' : 'disabled'}>買</button></div></div>` : '<div class="dim small">只賣給米亞赫眷族的成員和聲望 40 以上的熟客。</div>');
-        h += `<div class="cardh">迪安凱特治療院</div>` + (S.hipot ? `<div class="grow"><div><b>高等回復藥</b> <span class="dim small">₣${S.hipot}・HP 25% 以下自動喝、回 60%・最多帶 10 瓶</span></div><div class="gact"><button class="btn small" data-wa="w_hipot" data-wk="1" ${town ? '' : 'disabled'}>1 瓶</button><button class="btn small" data-wa="w_hipot" data-wk="3" ${town ? '' : 'disabled'}>3 瓶</button></div></div>` : '<div class="dim small">高等回復藥只賣給迪安凱特眷族的成員和聲望 40 以上的熟客。</div>');
-        const forge = (src, k, q, base) => k ? `<div class="dim small">${q}・第 ${S.band} 帶・每件 ₣${fmt(base * S.band * k * (1 - S.disc))}${S.disc ? `（本部鍛冶場折扣 ${S.disc * 100}%）` : ''}${src === 'heph' ? '・8% 機率打出名品' : ''}</div><div class="wforge">${S.slots.map((s) => `<button class="btn small" data-wa="w_forge" data-wk="${s}" data-wid="${src}" ${town ? '' : 'disabled'}>${esc(S.slotN[s])}</button>`).join('')}</div>` : '';
+        h += WH.meals.map((m) => `<div class="grow"><div><b>${esc(m.n)}</b><div class="dim small">${esc(m.d)}${m.fam ? '・限德米特眷族' : ''}</div></div><div class="gact"><button class="btn small" data-wa="w_meal" data-wk="${m.k}" ${dis(!town || !m.ok || v.money < m.cost, !town ? '要在地面才能吃' : !m.ok ? '只有德米特眷族的成員能點' : '法利不夠')}>吃 ₣${fmt(m.cost)}</button></div></div>`).join('');
+        h += `<div class="cardh">米亞赫藥草堂</div>` + (S.pot ? `<div class="grow"><div><b>回復藥水</b> <span class="dim small">₣${S.pot}（一般店 ₣40）</span></div><div class="gact"><input id="wPotN" type="number" min="1" value="10" class="winp"><button class="btn small" data-wa="pot" ${town ? '' : NT}>買</button></div></div>` : '<div class="dim small">只賣給米亞赫眷族的成員和聲望 40 以上的熟客。</div>');
+        h += `<div class="cardh">迪安凱特治療院</div>` + (S.hipot ? `<div class="grow"><div><b>高等回復藥</b> <span class="dim small">₣${S.hipot}・HP 25% 以下自動喝、回 60%・最多帶 10 瓶</span></div><div class="gact"><button class="btn small" data-wa="w_hipot" data-wk="1" ${town ? '' : 'disabled title="要在地面才能買"'}>買 1 瓶 ₣${fmt(S.hipot)}</button><button class="btn small" data-wa="w_hipot" data-wk="3" ${town ? '' : 'disabled title="要在地面才能買"'}>3 瓶 ₣${fmt(S.hipot * 3)}</button></div></div>` : '<div class="dim small">高等回復藥只賣給迪安凱特眷族的成員和聲望 40 以上的熟客。</div>');
+        const forge = (src, k, q, base) => k ? `<div class="dim small">${q}・第 ${S.band} 帶・每件 ₣${fmt(base * S.band * k * (1 - S.disc))}${S.disc ? `（本部鍛冶場折扣 ${S.disc * 100}%）` : ''}${src === 'heph' ? '・8% 機率打出名品' : ''}</div><div class="wforge">${S.slots.map((s) => `<button class="btn small" data-wa="w_forge" data-wk="${s}" data-wid="${src}" data-wl="${esc(`${S.slotN[s]}（${q}）・₣${fmt(base * S.band * k * (1 - S.disc))}`)}" ${dis(!town || v.money < base * S.band * k * (1 - S.disc), !town ? '要在地面才能訂做' : '法利不夠')}>${esc(S.slotN[s])}</button>`).join('')}</div>` : '';
         h += `<div class="cardh">赫菲斯托斯眷族的工房</div>` + (S.heph ? forge('heph', S.heph, '訂做極品', 3000) : '<div class="dim small">只替成員和聲望 50 以上的人打造（外人價格加倍）。</div>');
         h += `<div class="cardh">戈布紐眷族的老工房</div>` + (S.goib ? forge('goib', S.goib, '訂做上品', 1200) : '<div class="dim small">只替成員和聲望 30 以上的人打造。</div>');
         return h;
@@ -368,8 +372,8 @@
       <div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}</div>
       <div class="small">${esc(n.style)}</div><div class="wq">「${esc(n.intro)}」</div>
       <div class="small">好感度 ${bar(n.aff)} <b class="${n.aff < 0 ? 'red' : n.aff >= 60 ? 'green' : ''}">${n.aff}</b> ${affTxt(n.aff)}${n.mine ? ' <span class="green">家人</span>' : ''}</div>
-      ${n.dead ? '' : `<div class="row">${tav ? `<button class="btn small" data-wa="w_treat" data-wid="${n.id}">請喝一杯（₣80）</button><button class="btn small" data-wa="w_treat" data-wid="${n.id}" data-wk="gift">送禮（₣600）</button><button class="btn small" data-wa="w_invite" data-wid="${n.id}" ${n.aff >= 60 && !n.mine ? '' : 'disabled'}>邀請入團</button>` : ''}
-        <button class="btn small" data-wa="w_date" data-wid="${n.id}" ${n.aff >= 30 && n.stK !== 'hurt' && n.stK !== 'exp' ? '' : 'disabled'}>約一起下地城</button></div>`}</div>`;
+      ${n.dead ? '' : `<div class="row">${tav ? `<button class="btn small" data-wa="w_treat" data-wid="${n.id}">請喝一杯（₣80）</button><button class="btn small" data-wa="w_treat" data-wid="${n.id}" data-wk="gift">送禮（₣600）</button><button class="btn small" data-wa="w_invite" data-wid="${n.id}" ${dis(n.aff < 60 || n.mine, n.mine ? '已經是家人了' : '好感度 60 以上才能邀請')}>邀請入團</button>` : ''}
+        <button class="btn small" data-wa="w_date" data-wid="${n.id}" ${dis(n.aff < 30 || n.stK === 'hurt' || n.stK === 'exp', n.aff < 30 ? '好感度 30 以上才約得到' : n.stK === 'hurt' ? '他在養傷' : '他在遠征')}>約一起下地城</button></div>`}</div>`;
   }
 
   // ---------------- 按鈕 ----------------
@@ -389,23 +393,23 @@
     switch (a) {
       case 'hide': if (OI.V && OI.V.world.war) hidden.war = OI.V.world.war.id; modal.hidden = true; mine.town = ''; return;
       case 'unhide': hidden.war = null; mine.modal = ''; return;
-      case 'donate': { const n = +($('wDon') || {}).value || 0; if (n > 0 && confirm(`捐 ₣${fmt(n)} 給眷族資金？（拿不回來）`)) cmd('w_donate', { n }); return; }
+      case 'donate': { const n = +($('wDon') || {}).value || 0; if (n > 0 && confirm(`捐 ₣${fmt(n)} 給眷族資金？\n捐了就拿不回來。`)) cmd('w_donate', { n }); return; }
       case 'pot': return cmd('w_pot', { n: +($('wPotN') || {}).value || 1 });
       case 'bet': { const n = +(document.getElementById('wBet' + d.wid) || {}).value || 0; if (n >= 100) cmd('w_bet', { war: d.wid, side: d.wk, n }); else OI.toast('至少押 ₣100。'); return; }
-      case 'w_pick': if (confirm('確定要加入這個眷族嗎？')) cmd('w_pick', { fam: d.wk }); return;
-      case 'w_convert': if (confirm('改宗之後，原本的主神會很難過（對原眷族聲望 −20），3 個世界日內不能再改。確定？')) cmd('w_convert', { fam: d.wk }); return;
-      case 'w_trial': if (confirm('入團考驗：在鬥技場連戰 3 場，對手是那個眷族的成員。倒下就失敗（會被抬回去）。開始？')) cmd('w_trial', { fam: d.wk }); return;
+      case 'w_pick': { const f = ((OI.V && OI.V.world && OI.V.world.pick) || []).find((x) => x.k === d.wk); if (confirm(`加入${f ? f.n : '這個眷族'}，接受${f ? f.god : '主神'}的恩惠？\n之後可以改宗，但改宗會讓原本的主神難過（聲望下降）。`)) cmd('w_pick', { fam: d.wk }); return; }
+      case 'w_convert': if (confirm(`改宗到${famName(d.wk)}？\n原本的主神會很難過（對原眷族聲望 −20），3 個世界日內不能再改。`)) cmd('w_convert', { fam: d.wk }); return;
+      case 'w_trial': if (confirm(`挑戰${famName(d.wk)}的入團考驗？\n在鬥技場連戰 3 場，對手是他們的成員。倒下就失敗（會被抬回去）。`)) cmd('w_trial', { fam: d.wk }); return;
       case 'w_home': return cmd('w_home', { k: d.wk });
       case 'w_job': return cmd('w_job', { id: d.wid, job: d.wk });
       case 'w_hire': case 'w_reject': return cmd(a, { id: d.wid });
-      case 'w_dismiss': if (confirm(`要請 ${d.wk} 離開眷族嗎？他會改宗到別的小眷族，好感度會下降。`)) cmd('w_dismiss', { id: d.wid }); return;
-      case 'w_recruit': if (confirm(`在公會貼招募告示要 ₣${fmt(+d.wk)}（先從眷族資金扣）。確定？`)) cmd('w_recruit'); return;
-      case 'w_war': if (d.wk === 'refuse' && !confirm('拒絕要付一半的賠款。確定？')) return; return cmd('w_war', { ans: d.wk });
-      case 'w_wargo': if (confirm('出陣！在鬥技場連打 5 場，倒下或離開就算輸。準備好了嗎？')) cmd('w_wargo'); return;
+      case 'w_dismiss': if (confirm(`請 ${d.wk} 離開眷族？\n他會改宗到別的小眷族，對你的好感度會下降。`)) cmd('w_dismiss', { id: d.wid }); return;
+      case 'w_recruit': if (confirm(`花 ₣${fmt(+d.wk)} 在公會貼招募告示？\n先從眷族資金扣，不夠的自己出。半天內會有人來應徵。`)) cmd('w_recruit'); return;
+      case 'w_war': if (d.wk === 'refuse' && !confirm(`拒絕戰爭遊戲，賠 ₣${fmt(Math.round(((OI.V && OI.V.world.war) || {}).prize / 2 || 0))}？\n拒絕要付一半的賭注當賠款。`)) return; return cmd('w_war', { ans: d.wk });
+      case 'w_wargo': if (confirm('出陣？\n在鬥技場連打 5 場（最後一場是團長），倒下或離開就算輸。')) cmd('w_wargo'); return;
       case 'w_offer': return cmd('w_offer', { yes: d.wk === '1' });
       case 'w_seen': return cmd('w_seen', { k: d.wk });
       case 'w_meal': case 'w_hipot': return cmd(a, { k: d.wk, n: +d.wk || 1 });
-      case 'w_forge': if (confirm('訂做一件裝備？')) cmd('w_forge', { slot: d.wk, src: d.wid }); return;
+      case 'w_forge': if (confirm(`訂做${d.wl || '一件裝備'}？`)) cmd('w_forge', { slot: d.wk, src: d.wid }); return;
       case 'w_treat': return cmd('w_treat', { id: d.wid, gift: d.wk === 'gift' });
       case 'w_invite': case 'w_date': case 'w_report': return cmd(a, { id: d.wid });
       case 'w_bclaim': return cmd('w_bclaim', { id: d.wid });

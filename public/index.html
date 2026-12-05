@@ -14,18 +14,21 @@
 
 <!-- 創角 -->
 <section id="create" class="create" hidden>
-  <h1>Orario Idle</h1>
-  <input id="cName" maxlength="12" autocomplete="off" placeholder="冒險者名字">
-  <div id="cWeapons" class="weapons"></div>
+  <h1>歐拉麗・掛機<small>Orario Idle</small></h1>
+  <p class="dim small">迷宮都市歐拉麗。在公會登錄成為冒險者，從地下城第 1 層開始。</p>
+  <label class="flab" for="cName">冒險者名字 <span class="dim">（最多 12 字，不能有空白）</span></label>
+  <input id="cName" maxlength="12" autocomplete="off" placeholder="例如：阿爾" enterkeyhint="done">
+  <div class="flab">第一把武器 <span class="dim">（之後打到別種武器也能換）</span></div>
+  <div id="cWeapons" class="weapons" role="radiogroup" aria-label="第一把武器"></div>
   <button id="cGo" class="btn primary">登錄成為冒險者</button>
-  <div id="cErr" class="err"></div>
+  <div id="cErr" class="err" role="alert"></div>
 </section>
 
 <!-- 遊戲 -->
 <div id="game" class="game" hidden>
   <header class="topbar">
-    <b class="brand">Orario Idle</b>
-    <div class="ticker" id="ticker"></div>
+    <b class="brand">歐拉麗・掛機</b>
+    <div class="ticker" id="ticker" aria-live="polite"></div>
     <div class="wstat" id="wstat"></div>
   </header>
 
@@ -90,13 +93,15 @@
         <section id="trip" class="trip" hidden><div id="tripTxt"></div><div class="tripbar"><i id="tripBar"></i></div></section>
         <section id="mons" class="mons"></section>
 
+        <div id="actBar" class="actbar">
         <div class="atk"><span class="dim small">普攻</span><div class="atbbar"><i id="atbBar"></i></div></div>
         <div class="actions">
           <button class="btn" id="drinkBtn" title="快捷鍵 W">♥ 恢復 <b id="drinkN"></b><sup>W</sup></button>
           <button class="btn" id="townBtn">⌂ 回地面</button>
-          <button class="btn" id="gearBtn" title="生存設定">⚙</button>
+          <button class="btn" id="gearBtn" title="設定：生存、掉落篩選" aria-label="設定">⚙</button>
           <span class="sp"></span>
           <button class="btn" id="huntBtn"></button>
+        </div>
         </div>
 
         <div class="split">
@@ -123,7 +128,7 @@
     <aside class="col right">
       <section class="card chatbox">
         <div class="subtabs"><span class="on">綜合</span></div>
-        <div class="feed" id="chat"></div>
+        <div class="feed" id="chat" aria-live="polite"></div>
         <form class="say" id="sayForm"><input id="sayIn" maxlength="120" placeholder="說點什麼" autocomplete="off"><button class="btn">送出</button></form>
       </section>
       <section class="card logcard">
@@ -133,6 +138,8 @@
           <button data-f="enemy">敵方</button>
           <button data-f="loot">戰利品</button>
           <button data-f="sys">系統</button>
+          <button data-f="ally" title="隊友的武技、魔法、治療、台詞">隊友</button>
+          <button data-f="ab" title="隊友的每一下普通攻擊（預設收起來，不然會洗版）">隊友普攻</button>
         </div>
         <div class="feed" id="log"></div>
       </section>

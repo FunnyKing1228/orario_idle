@@ -62,7 +62,6 @@
 .bbr .bar i { display: block; height: 100%; background: var(--dim); }
 .bbr.mine .nm { color: var(--gold); } .bbr.mine .bar i { background: var(--gold); }
 .bbr .pc { text-align: right; color: var(--dim); }
-.mon.ext-hide { display: none; }
 .mon .mtg { color: var(--gold); margin-top: 2px; }
 .mon.zerk { border-color: var(--red); }
 

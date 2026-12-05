@@ -23,7 +23,8 @@ let chatSeq = 0;
 const dirty = new Set();
 const fileOf = (key) => path.join(DATA_DIR, key.replace(/[^a-zA-Z0-9_-]/g, '_') + '.json');
 for (const f of fs.readdirSync(DATA_DIR)) {
-  if (!f.endsWith('.json') || f === 'world.json') continue; // world.json 是世界狀態，不是角色
+  // 只讀角色存檔：檔名一定是 tok_xxx.json（瀏覽器 token）或 ts_xxx.json（Tailscale），world.json 之類的世界狀態不是角色
+  if (!/^(tok|ts)_[a-zA-Z0-9_-]+\.json$/.test(f)) continue;
   try {
     const c = JSON.parse(fs.readFileSync(path.join(DATA_DIR, f), 'utf8'));
     c.online = false;
@@ -90,10 +91,12 @@ H.run('worldLoad', DATA_DIR, world);
 // 裝備目錄和素材價格（不會變，連線時給一次）
 const I = require('./items');
 const CATALOG = { t: 'cat',
-  gear: Object.entries(D.GEAR).map(([k, g]) => ({ k, n: g.n, slot: g.slot, src: g.src, cost: g.cost, need: g.need || null, sub: g.sub,
+  gear: Object.entries(D.GEAR).map(([k, g]) => ({ k, n: g.n, slot: g.slot, src: g.src, cost: g.cost, need: g.need || null, sub: g.sub, st: { ...g.fixed }, twoHand: !!(g.slot === 'weapon' && I.WEAPON_T[g.sub] && I.WEAPON_T[g.sub].twoHand),
     line: [g.sub && D.WTYPE[g.sub] ? D.WTYPE[g.sub].n : '', ...Object.entries(g.fixed).map(([a, v]) => I.fmtStat(a, v))].filter(Boolean).join('・') })),
   slots: I.SLOTS, slotN: I.SLOTN, quality: Object.fromEntries(I.QORDER.map((q) => [q, { n: I.QUALITY[q].n, enh: I.QUALITY[q].enh }])), qorder: I.QORDER,
   dirs: Object.fromEntries(Object.entries(I.ENH_DIR).map(([k, d]) => [k, { n: d.n, t: I.fmtStat(d.s, d.v) }])),
+  // 裝備屬性的名稱和單位（itemView 的 st 是原始數字）：pct 的要 ×100 顯示成 %
+  aff: Object.fromEntries([...Object.keys(I.AFFIX), 'atk', 'def', 'dex', 'hp', 'block'].map((k) => { const t = I.fmtStat(k, 1); return [k, { n: t.replace(/ [+-][\d.]+%?$/, ''), pct: t.endsWith('%') }]; })),
   stones: Object.fromEntries(Object.entries(I.STONES).map(([k, x]) => [k, { n: x.n, d: x.d, cost: x.cost }])),
   talent: (() => { const Q = require('./quest'); return { list: Object.fromEntries(Object.entries(Q.TALENT).map(([k, t]) => [k, { n: t.n, d: t.d, max: t.max, per: I.fmtStat(t.s === 'dropK' ? 'lure' : t.s, t.v).replace(/^\S+ /, '') }])), reset: Q.TALENT_RESET }; })(),
   wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])), maxFloor: D.MAX_FLOOR,
@@ -137,6 +140,8 @@ wss.on('connection', (ws, req) => {
       E.log(c, 'sys', `${name}，歡迎來到迷宮都市歐拉麗。先去地下城的第 1 層看看吧。`);
       world.chars[ws.key] = c; save(ws.key);
       console.log('新角色', name, ws.key);
+      send(ws, { t: 'chat', l: world.chat, full: true });
+      send(ws, CATALOG); // 剛創好的角色也要有裝備目錄，不然裝備、工坊、商店分頁會一直「讀取中」
       return push(ws, true);
     }
     if (m.t === 'say') {
@@ -150,6 +155,15 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'cmd') {
       const c = world.chars[ws.key]; if (!c) return;
       if (m.a === 'preview') return send(ws, { t: 'preview', ...E.previewEquip(c, String(m.id), !!m.off) }); // 換裝預覽（給裝備頁比較用）
+      if (m.a === 'previewAll') { // 一次算完身上和背包每一件的換裝預覽（off 另外要求的也一起算）
+        const ids = [...Object.values(c.eq).filter(Boolean), ...c.inv].map((it) => [it.id, false]);
+        const offs = Array.isArray(m.off) ? m.off.slice(0, 200).map(String) : [];
+        for (const id of offs) ids.push([id, true]);
+        const list = ids.map(([id, off]) => E.previewEquip(c, id, off)).filter((p) => !p.err);
+        // shop: true → 商店和訂做的每一件也算（id 是「g:目錄 key」）
+        if (m.shop) for (const [k, g] of Object.entries(D.GEAR)) if (g.src === 'shop' || g.src === 'craft') list.push(E.previewEquip(c, 'g:' + k, false, E.fromGear(k)));
+        return send(ws, { t: 'previewAll', list, shop: !!m.shop });
+      }
       const err = command(c, m);
       if (err) send(ws, { t: 'err', s: err });
       dirty.add(c.id);

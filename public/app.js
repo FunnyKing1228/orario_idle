@@ -4,6 +4,8 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
+// 停用的按鈕一定要說原因（UI_GUIDE 4.2）：`<button ${dis(不能按, '原因')}>`
+const dis = (bad, why) => (bad ? `disabled title="${esc(why)}"` : '');
 const RANKS = ['I', 'H', 'G', 'F', 'E', 'D', 'C', 'B', 'A', 'S'];
 const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag: '魔力' };
 const STATE = { town: '在地面', hunt: '自動狩獵中', rest: '休息中', away: '離開太久，停止', travel: '移動中' };
@@ -29,9 +31,10 @@ const cmd = (a, o = {}) => ws && ws.readyState === 1 && ws.send(JSON.stringify({
 function onMsg(m) {
   $('conn').hidden = true;
   if (m.t === 'create') return showCreate(m.weapons);
-  if (m.t === 'err') return toast(m.s);
+  if (m.t === 'err') { if (!$('create').hidden) { $('cErr').textContent = m.s; $('cGo').disabled = false; return; } return toast(m.s); }
   if (m.t === 'chat') return addChat(m.l, m.full);
   if (m.t === 'preview') return onPreview(m);
+  if (m.t === 'previewAll') return onPreviewAll(m);
   if (m.t === 'cat') { CAT = m; CAT.byK = Object.fromEntries(m.gear.map((g) => [g.k, g])); for (const k of ['gear', 'shop', 'forge', 'tactic']) delete keys[k]; return; }
   if (m.t === 's') {
     $('create').hidden = true; $('game').hidden = false;
@@ -46,21 +49,22 @@ const once = (k, val, fn) => { const s = typeof val === 'string' ? val : JSON.st
 // ---------------- 創角 ----------------
 function showCreate(weapons) {
   $('game').hidden = true; $('create').hidden = false;
-  $('cWeapons').innerHTML = weapons.map((w) => `<button class="btn" data-w="${w.k}">${esc(w.type)}<small>${esc(w.d)}</small></button>`).join('');
-  $('cWeapons').onclick = (e) => {
-    const b = e.target.closest('[data-w]'); if (!b) return;
-    weapon = b.dataset.w;
-    for (const x of $('cWeapons').children) x.classList.toggle('sel', x === b);
-  };
-  $('cGo').onclick = () => {
+  $('cWeapons').innerHTML = weapons.map((w) => `<button class="btn" data-w="${w.k}" role="radio" aria-checked="${weapon === w.k}"><b>${esc(w.type)}</b><span class="dim small">${esc(w.n)}</span><small>${esc(w.d)}</small></button>`).join('');
+  const pickW = (b) => { weapon = b.dataset.w; for (const x of $('cWeapons').children) { x.classList.toggle('sel', x === b); x.setAttribute('aria-checked', x === b); } $('cErr').textContent = ''; };
+  $('cWeapons').onclick = (e) => { const b = e.target.closest('[data-w]'); if (b) pickW(b); };
+  const go = () => {
     const name = $('cName').value.trim();
-    if (!name) return ($('cErr').textContent = '先取個名字。');
+    if (!name) { $('cName').focus(); return ($('cErr').textContent = '先取個名字。'); }
+    if (/\s|[<>&"']/.test(name)) { $('cName').focus(); return ($('cErr').textContent = '名字不能有空白和 < > & " \' 這些符號。'); }
     if (!weapon) return ($('cErr').textContent = '選一種武器。');
-    $('cErr').textContent = '';
+    $('cErr').textContent = ''; $('cGo').disabled = true; setTimeout(() => { $('cGo').disabled = false; }, 1500);
     ws.send(JSON.stringify({ t: 'create', name, weapon }));
   };
+  $('cGo').onclick = go;
+  $('cName').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+  $('cName').oninput = () => { $('cErr').textContent = ''; };
+  setTimeout(() => $('cName').focus());
 }
-
 // ---------------- 聊天與廣播 ----------------
 function addChat(list, full) {
   const box = $('chat');
@@ -68,7 +72,7 @@ function addChat(list, full) {
   const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   for (const m of list) {
     const d = document.createElement('div');
-    if (m.k === 'news') { d.className = 'news'; d.textContent = '【廣播】' + m.s; $('ticker').textContent = '【廣播】' + m.s; }
+    if (m.k === 'news') { d.className = 'news'; d.textContent = '【廣播】' + m.s; $('ticker').textContent = '【廣播】' + m.s; $('ticker').title = m.s; }
     else { d.className = 'chat'; d.innerHTML = `<span class="who">${esc(m.from)}</span>：${esc(m.s)}`; }
     box.appendChild(d);
   }
@@ -82,10 +86,12 @@ $('sayForm').onsubmit = (e) => {
 };
 
 // ---------------- 戰鬥紀錄（篩選照 SAO：我方／敵方／戰利品／系統）----------------
-const logF = JSON.parse(store('oi_logf', '{"me":false,"enemy":false,"loot":true,"sys":true}'));
+// 隊友（ally）預設顯示；隊友普攻（ab）預設收起來，不然會洗版
+const logF = { me: false, enemy: false, loot: true, sys: true, ally: store('oi_logally', '1') === '1', ab: store('oi_logab', '0') === '1', ...JSON.parse(store('oi_logf', '{}')) };
 function setLogF() {
-  for (const b of $('logTabs').querySelectorAll('[data-f]')) b.classList.toggle('on', !!logF[b.dataset.f]);
-  for (const k of ['me', 'enemy', 'loot', 'sys']) $('log').classList.toggle('no-' + k, !logF[k]);
+  for (const b of $('logTabs').querySelectorAll('[data-f]')) { b.classList.toggle('on', !!logF[b.dataset.f]); b.setAttribute('aria-pressed', !!logF[b.dataset.f]); }
+  for (const k of ['me', 'enemy', 'loot', 'sys', 'ally']) $('log').classList.toggle('no-' + k, !logF[k]);
+  $('log').classList.toggle('show-ab', !!logF.ab);
 }
 $('logTabs').onclick = (e) => {
   const b = e.target.closest('[data-f]'); if (!b) return;
@@ -114,13 +120,16 @@ function float(el, text, cls = '') {
 const monEls = new Map();
 function renderMons(v) {
   const box = $('mons'), alive = new Set();
+  const party = !!(v.px && v.px.mem && v.px.mem.length);
   for (const m of v.mons) {
+    if (m.ext && v.bf) continue; // 樓層主（全伺服器共用）畫在怪物區上面的大血條（party_ui.js），不畫小卡
     alive.add(m.id);
     let e = monEls.get(m.id);
     if (!e) {
       e = { el: document.createElement('div'), hp: m.hp };
       e.el.className = 'mon' + (m.boss ? ' boss' : m.elite ? ' elite' : m.rare ? ' rare' : '');
-      e.el.innerHTML = `<div class="top"><b>${esc(m.n)}</b><span class="lv">Lv${m.lv}</span><span class="hpn"></span></div><div class="hpbar"><i></i></div><div class="tb"><i></i></div><div class="mch"></div><div class="mst"></div>`;
+      e.el.dataset.id = m.id;
+      e.el.innerHTML = `<div class="top"><b>${esc(m.n)}</b><span class="lv">Lv${m.lv}</span><span class="hpn"></span></div><div class="hpbar"><i></i></div><div class="tb"><i></i></div><div class="mch"></div><div class="mst"></div><div class="mtg small"></div>`;
       monEls.set(m.id, e); box.appendChild(e.el);
     }
     if (m.hp < e.hp) float(e.el, '-' + (e.hp - m.hp));
@@ -136,6 +145,10 @@ function renderMons(v) {
       const st = [...x.st.map((s) => `<span class="ms">${esc(s.n)} ${s.t}</span>`), ...x.tags.map((t) => `<span class="mt">${esc(t)}</span>`),
         x.weak.length ? `<span class="mw">弱${esc(x.weak.join(''))}</span>` : '', x.res.length ? `<span class="mr">抗${esc(x.res.join(''))}</span>` : ''].join('');
       if (e.st !== st) { e.st = st; e.el.querySelector('.mst').innerHTML = st; }
+      // 組隊時：牠在打誰（單人時一定是你，不用寫）
+      const tg = x.tg && (x.tg !== '你' || party) ? `→ ${x.tg}` : '';
+      if (e.tg !== tg) { e.tg = tg; e.el.querySelector('.mtg').textContent = tg; }
+      e.el.classList.toggle('zerk', !!x.zerk);
     }
   }
   for (const [id, e] of monEls) if (!alive.has(id)) {
@@ -145,7 +158,8 @@ function renderMons(v) {
     e.el.classList.add('dead'); setTimeout(() => e.el.remove(), 450);
   }
   let none = box.querySelector('.none');
-  const msg = v.mons.length ? '' : v.state === 'rest' ? '在角落休息，HP 回滿就繼續。' : v.state === 'away' ? '你離開太久，角色停下來了。' : v.hunt ? '尋找怪物中…' : '沒有在狩獵。';
+  const bossGone = v.area && v.area.t === 'boss' && v.bx && !v.bx.alive;
+  const msg = v.mons.length ? '' : bossGone ? `${v.bx.n}已經被討伐了，大廳裡空蕩蕩的。往第 18 層的路是通的。` : v.state === 'rest' ? '在角落休息，HP 回滿就繼續。' : v.state === 'away' ? '你離開太久，角色停下來了。' : v.hunt ? '尋找怪物中…' : '沒有在狩獵。';
   if (msg && !none) { none = document.createElement('div'); none.className = 'none'; box.appendChild(none); }
   if (none) { if (msg) none.textContent = msg; else none.remove(); }
 }
@@ -227,20 +241,26 @@ function render(m) {
   $('where').innerHTML = trip ? `<span class="fl">移動中</span> ・ <span class="an">${fn(trip.from)} → ${fn(trip.to)}</span>`
     : town ? '<span class="fl">地面</span> ・ <span class="an">巴別塔廣場</span>' : `<span class="fl">${v.loc.f === 0 ? '地面' : `第 ${v.loc.f} 層`}</span> ・ <span class="an">${esc(v.area.n)}</span>`;
   $('trait').textContent = trip ? (trip.to ? '沿著樓梯往下走。' : '背著戰利品往地面走。') : town ? '迷宮都市歐拉麗的中心。公會、主神、商店都在這裡。' : (v.area.d || '一般的地下城通道。');
-  $('danger').textContent = trip ? '' : town ? '安全' : (v.area.t ? v.area.t === 'spring' ? '較安全' : '危險' : '一般');
+  const at = !town && !trip ? v.area.t : null, safe = at === 'safe';
+  $('danger').textContent = trip ? '' : town ? '安全' : at === 'safe' ? '安全樓層' : at === 'boss' ? (v.bx && !v.bx.alive ? '樓層主（已討伐）' : '樓層主') : at === 'spring' ? '較安全' : at ? '危險' : '一般';
+  $('danger').className = 'dtag small ' + (trip ? '' : town || safe || at === 'spring' ? 'safe' : at === 'boss' || (at && at !== 'spring') ? 'risk' : '');
   $('trip').hidden = !trip;
-  if (trip) { $('tripTxt').textContent = `還要 ${trip.left} 秒`; $('tripBar').style.width = ((1 - trip.left / Math.max(1, trip.total)) * 100) + '%'; }
-  $('state').textContent = STATE[v.state] || v.state;
-  $('mons').hidden = town || !!trip; $('town').hidden = !town;
-  if (town) renderTown(v); else if (!trip) renderMons(v);
+  if (trip) { $('tripTxt').textContent = `還要 ${trip.left >= 60 ? `${Math.floor(trip.left / 60)} 分 ${String(Math.round(trip.left % 60)).padStart(2, '0')} 秒` : `${Math.round(trip.left)} 秒`}`; $('tripBar').style.width = ((1 - trip.left / Math.max(1, trip.total)) * 100) + '%'; }
+  $('state').textContent = safe && v.state === 'hunt' ? `在${v.area.n}歇腳` : STATE[v.state] || v.state;
+  // 樓層主戰只有牠一隻時：大血條（party_ui.js）就夠了，怪物區不要留一塊空白
+  $('mons').hidden = town || !!trip || safe || !!(v.bf && !v.mons.some((m) => !m.ext) && !monEls.size); $('town').hidden = !town;
+  if (town) renderTown(v); else if (!trip && !safe) renderMons(v);
   $('atbBar').style.width = (v.atb * 100) + '%';
   $('drinkN').textContent = v.potions;
+  $('actBar').hidden = town || !!trip; // 地面、移動中沒有戰鬥：普攻條和戰鬥按鈕整列藏起來
+  // 安全樓層（里維拉）沒有怪：只留「回地面」
+  $('actBar').classList.toggle('safe', !!safe);
   $('drinkBtn').disabled = town || !!trip || !v.potions || v.hp >= v.maxhp;
   $('townBtn').disabled = town || !!trip;
   $('huntBtn').hidden = town || !!trip;
   $('huntBtn').textContent = v.hunt ? '▶ 自動狩獵中' : '▷ 自動狩獵：關';
   $('huntBtn').classList.toggle('on', v.hunt);
-  once('route', [v.loc, v.floors, v.stair && v.stair.pct], () => renderRoute(v));
+  once('route', [v.loc, v.floors, v.stair && v.stair.pct, v.bx ? v.bx.alive : null], () => renderRoute(v));
   once('here', m.here, () => {
     $('hereN').textContent = m.here.length;
     $('here').innerHTML = m.here.length ? m.here.map((p) => `<div class="person"><span>${esc(p.n)}</span><span class="sp"></span><span class="dim">${esc(p.sub || STATE[p.st] || '')}</span></div>`).join('') : '<div class="dim small">沒有其他人。</div>';
@@ -269,8 +289,11 @@ function renderDev(v) {
   $('devModal').hidden = !v.devPick;
   if (!v.devPick) { keys.dev = ''; return; }
   once('dev', v.devPick, () => {
-    $('devModal').innerHTML = `<div class="mbox"><div class="lvbig">Lv.${v.lv}</div><div>主神：「恭喜你，升級了。新的發展能力可以選一個。」</div>
+    const god = (v.world && v.world.godN) || '主神';
+    $('devModal').innerHTML = `<div class="mbox devbox" role="dialog" aria-label="升級：選一個發展能力"><div class="dim small">恩惠更新・升級</div><div class="lvbig">Lv.${v.lv}</div>
+      <div>${esc(god)}：「恭喜你，升級了！新的發展能力，選一個吧。」</div><div class="dim small">選了就不能改。</div>
       <div class="devs">${v.devPick.map((d) => `<button class="btn" data-act="dev" data-k="${d.k}"><b>${esc(d.n)}</b><small>${esc(d.d)}</small></button>`).join('')}</div></div>`;
+    setTimeout(() => { const b = $('devModal').querySelector('button'); if (b) b.focus(); });
   });
 }
 
@@ -281,12 +304,12 @@ function renderTown(v) {
   once('town', [v.money, v.bagN, v.bagV, pendN, v.mats, !!CAT, v.quest], () => {
     const focused = document.activeElement && document.activeElement.id === 'potN';
     $('town').innerHTML = `
-      <div class="tile"><span class="ic">⚖</span><b>公會</b><small>魔石 ${v.stoneN} 個・倉庫素材 ${matN} 個</small>
-        <div class="row"><button class="btn" data-sell="stones" ${v.stoneN ? '' : 'disabled'}>換魔石 ₣${fmt(v.bagV)}</button><button class="btn" data-sell="mats" ${matN ? '' : 'disabled'}>賣素材 ₣${fmt(matV)}</button></div>
+      <div class="tile shop guild"><span class="ic">⚖</span><b>公會</b><small>魔石 ${v.stoneN} 個・倉庫素材 ${matN} 個</small>
+        <div class="row"><button class="btn" data-sell="stones" ${v.stoneN ? '' : 'disabled title="身上沒有魔石"'}>換魔石 ₣${fmt(v.bagV)}</button><button class="btn" data-sell="mats" ${matN ? '' : 'disabled title="倉庫沒有素材"'}>賣素材 ₣${fmt(matV)}</button></div>
         ${v.quest ? `<div class="row"><small>任務「${esc(v.quest.n)}」${v.quest.have}/${v.quest.need}</small>${v.quest.done ? '<button class="btn" data-act="quest">領獎勵</button>' : ''}</div>` : ''}</div>
       <button class="tile" data-tabgo="shop"><span class="ic">⚒</span><b>商店</b><small>九格裝備・訂做</small></button>
       <button class="tile" data-tabgo="forge"><span class="ic">✧</span><b>工坊</b><small>強化・魔石</small></button>
-      <button class="tile" data-a="update" ${pendN ? '' : 'disabled'}><span class="ic">✦</span><b>主神</b><small>${pendN ? `更新恩惠 +${pendN}` : '沒有可以更新的'}</small></button>
+      <button class="tile ${pendN || v.canLv ? 'hot' : ''}" data-a="update" ${pendN ? '' : 'disabled title="打怪累積能力之後，回來找主神更新"'}><span class="ic">✦</span><b>主神</b><small>${pendN ? `更新恩惠 +${pendN}` : '沒有待更新的能力'}</small></button>
       <div class="tile shop"><span class="ic">⚗</span><b>藥舖</b><small>回復藥水 ₣${c}・最多買得起 ${Math.floor(v.money / c)} 瓶</small>
         <form class="row" id="buyForm"><input type="number" id="potN" min="1" max="9999" value="${potQty}"><button class="btn">買</button><button type="button" class="btn" id="potMax">最多</button></form>
         <small id="potCost"></small></div>
@@ -306,13 +329,16 @@ function renderRoute(v) {
   // 深的在上面（未解鎖的下一層在最上面），跟 SAO 一樣目前位置附近一眼看得到
   for (const F of [...v.floors].reverse()) {
     if (!F.open) {
-      h += `<div class="rt lock"><span class="mk">⌂</span><span class="an">B${F.f} ${esc(F.n)}</span><span class="cur">（未解鎖・B${F.f - 1} 探索 ${v.stair ? v.stair.pct : 0}%）</span></div>`;
+      h += `<div class="rt lock"><span class="mk">×</span><span class="an">B${F.f} ${esc(F.n)}</span><span class="cur">未解鎖：B${F.f - 1} 探索 ${v.stair ? v.stair.pct : 0}%${v.stair && v.stair.lock ? '・中層要 Lv.2' : ''}</span></div>`;
       continue;
     }
     h += `<div class="rfloor">B${F.f}<small>${esc(F.n)}</small></div>`;
     for (const a of F.areas) {
       const here = !v.loc.town && v.loc.f === F.f && v.loc.zone === a.k;
-      h += `<div class="rt ${here ? 'here' : ''} ${a.rare ? 'rare' : ''}" data-go="${F.f}:${a.k}" title="${esc(a.d)}"><span class="mk">${here ? '⌂' : a.rare ? '✧' : '·'}</span><span class="an">${esc(a.n)}</span><span class="lvr">Lv${a.lo === a.hi ? a.lo : a.lo + '-' + a.hi}</span>${a.s ? `<span class="tr">${esc(a.s)}</span>` : ''}${here ? '<span class="cur">← 目前位置</span>' : ''}</div>`;
+      // 安全樓層沒有怪，不寫 Lv；樓層主的房間標出牠現在的狀態
+      const lv = a.safe ? '' : `<span class="lvr">Lv${a.lo === a.hi ? a.lo : a.lo + '–' + a.hi}</span>`;
+      const tag = a.safe ? '<span class="tr safe">安全樓層・沒有怪物</span>' : a.boss ? `<span class="tr risk">樓層主${v.bx ? v.bx.alive ? `・${esc(v.bx.n)}` : '（已討伐）' : ''}</span>` : a.s ? `<span class="tr">${esc(a.s)}</span>` : '';
+      h += `<div class="rt ${here ? 'here' : ''} ${a.rare ? 'rare' : ''}" data-go="${F.f}:${a.k}" title="${esc(a.d || '')}" tabindex="0" role="button"><span class="mk">${here ? '⌂' : a.rare ? '✧' : '·'}</span><span class="an">${esc(a.n)}</span>${lv}${tag}${here ? '<span class="cur">← 目前位置</span>' : ''}</div>`;
     }
   }
   $('route').innerHTML = h;
@@ -363,20 +389,30 @@ const PV = new Map(), PVP = new Map(); // 結果、還在等的（key → 送出
 let pvSig = '', pvInv = -1, pvAt = 0, pvLive = 0;
 const pvKey = (id, off) => id + (off ? '|o' : '');
 function pvSync(v) {
-  if (tab !== 'gear' || !G || !ws || ws.readyState !== 1) return;
+  if ((tab !== 'gear' && tab !== 'shop') || !G || !CAT || !ws || ws.readyState !== 1) return;
+  shopPv = tab === 'shop';
   const now = Date.now(), sig = JSON.stringify([v.invVer, v.st, v.lv, v.maxhp, Math.round(v.def), v.spd, v.ax && v.ax.sn]);
   // 換裝備立刻重算；只有能力值、buff 變了，最快 4 秒一次
   if (sig !== pvSig && (v.invVer !== pvInv || now - pvAt > 4000)) { pvSig = sig; pvInv = v.invVer; pvAt = now; }
   const want = [...Object.values(G.eq).filter(Boolean).map((it) => [it.id, false]), ...G.inv.map((it) => [it.id, false])];
-  const s = sel && findIt(sel); if (s && !s.worn && s.offOk) want.push([s.id, true]);
-  for (const [id, off] of want) {
-    const k = pvKey(id, off), have = PV.get(k);
-    if ((have && have.sig === pvSig) || PVP.get(k) === pvSig) continue;
-    PVP.set(k, pvSig); cmd('preview', { id, off });
-  }
+  const s = sel && findIt(sel), offs = s && !s.worn && s.offOk ? [s.id] : [];
+  for (const id of offs) want.push([id, true]);
+  if (shopPv) for (const g of CAT.gear) if (g.src === 'shop' || g.src === 'craft') want.push(['g:' + g.k, false]);
+  // 有任何一件還沒算（或是舊的）→ 一次要全部（previewAll），同一個版本只要一次
+  if (!want.some(([id, off]) => { const h = PV.get(pvKey(id, off)); return !h || h.sig !== pvSig; })) return;
+  const req = JSON.stringify([pvSig, offs, shopPv]);
+  if (pvReq === req && now - pvReqAt < 6000) return;
+  pvReq = req; pvReqAt = now; pvReqSig = pvSig;
+  cmd('previewAll', { off: offs, shop: shopPv });
+}
+let pvReq = '', pvReqAt = 0, pvReqSig = '', shopPv = false;
+function onPreviewAll(m) {
+  for (const p of m.list || []) if (p.id && !p.err) PV.set(pvKey(p.id, p.off), { before: derive(p.before), after: derive(p.after), unequip: p.unequip, sig: pvReqSig });
+  pvReq = '';
+  if (!pvLive) pvLive = requestAnimationFrame(() => { pvLive = 0; if (!V) return; if (tab === 'gear') gearLive(V, true); else if (tab === 'shop') shopLive(); });
 }
 function onPreview(m) {
-  if (!m.id) return;
+  if (!m.id || m.err) return;
   const k = pvKey(m.id, m.off);
   PV.set(k, { before: derive(m.before), after: derive(m.after), unequip: m.unequip, sig: PVP.get(k) || '' });
   PVP.delete(k);
@@ -401,15 +437,14 @@ function gearSrc(k) {
   return L.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
 }
 
-// ---- 裝備本身的屬性：把文字「攻擊力 +11」「攻速 +5%」拆回數字，才能逐條比較 ----
+// ---- 裝備本身的屬性：伺服器給原始數字 it.st（key → 值），名稱和單位看目錄的 CAT.aff ----
 function attrsOf(it, k0 = 1) {
   const o = new Map();
-  if (!it) return o;
-  const texts = [...it.fixed, ...it.lines.map((l) => l.t), ...it.enh.map((e) => e.t)];
-  for (const t of texts) {
-    const m = /^(.+?) ([+-]?\d+(?:\.\d+)?)(%?)$/.exec(t); if (!m) continue;
-    const key = m[1] + (m[3] ? '%' : ''), x = o.get(key) || { n: m[1], pct: !!m[3], v: 0 };
-    x.v += +m[2] * k0; o.set(key, x);
+  if (!it || !it.st) return o;
+  for (const [k, val] of Object.entries(it.st)) {
+    const a = (CAT.aff || {})[k] || { n: k, pct: false };
+    const key = a.n + (a.pct ? '%' : ''), x = o.get(key) || { n: a.n, pct: a.pct, v: 0 };
+    x.v += (a.pct ? val * 100 : val) * k0; o.set(key, x);
   }
   return o;
 }
@@ -454,7 +489,7 @@ function itemActs(it, town) {
   if (it.worn) a += `<button class="btn small" data-act="unequip" data-slot="${it.at || it.slot}">卸下</button>`;
   else {
     const bad = equipNotes(it, false).some(([t]) => t === 'bad');
-    a += `<button class="btn small ${it.offOk && cmpOff ? '' : 'primary'}" data-act="equip" data-id="${it.id}" ${bad ? 'disabled' : ''}>${it.offOk ? '裝到主手' : '裝備'}</button>`;
+    a += `<button class="btn small ${it.offOk && cmpOff ? '' : 'primary'}" data-act="equip" data-id="${it.id}" ${dis(bad, (equipNotes(it, false).find(([t]) => t === 'bad') || [, ''])[1])}>${it.offOk ? '裝到主手' : '裝備'}</button>`;
     if (it.offOk) a += `<button class="btn small ${cmpOff ? 'primary' : ''}" data-act="equipoff" data-id="${it.id}" ${G.eq.weapon && G.eq.weapon.offOk ? '' : 'disabled title="主手要是短刀或單手劍"'}>裝到副手</button>`;
   }
   a += '<span class="acts2">';
@@ -467,7 +502,7 @@ function itemActs(it, town) {
 function gearDetail(it, town) {
   const t = cmpTarget(it, cmpOff && it.offOk && !it.worn);
   let h = `<div class="gdet q-${it.q}">
-    <div class="ihead"><b>${iname(it)}</b><span class="qtag">${QN(it.q)}</span><span class="sp"></span><button class="x" data-act="desel" title="收起（Esc）">×</button></div>
+    <div class="ihead"><b>${iname(it)}</b><span class="qtag">${QN(it.q)}</span><span class="sp"></span><button class="x" data-act="desel" title="收起（Esc）" aria-label="收起">×</button></div>
     <div class="dim small">${esc(subN(it))}・${srcN(it)}${it.lim ? `・強化 ${it.tries}/${it.lim}` : '・不能強化'}${it.lock ? '・<span class="gold">已鎖</span>' : ''}${it.worn ? '・裝備中' : ''}</div>
     <div class="row iacts">${itemActs(it, town)}</div>${town ? '' : '<div class="note fighthint">在地下城裡也能換裝備，但怪物在眼前的時候不行。</div>'}`;
   if (it.offOk && !it.worn) h += `<div class="seg" role="tablist"><span class="dim small">比較：</span>
@@ -566,8 +601,8 @@ function renderGearTab(v) {
       : `<div class="empty-s">${G.inv.length ? `背包裡沒有${esc(SN(invSlot))}。<button class="btn small" data-islot="all">看全部</button>` : '背包是空的。打怪會掉裝備，商店也買得到。'}</div>`;
     const j1 = junkInfo(['plain']), j2 = junkInfo(['plain', 'fine']);
     h += `</div><div class="row junk"><span class="dim small">一次賣掉沒上鎖的：</span>
-      <button class="btn small" data-act="junk" data-qs="plain" ${town && j1.n ? '' : 'disabled'}>正品 ${j1.n} 件 ₣${fmt(j1.v)}</button>
-      <button class="btn small" data-act="junk" data-qs="plain,fine" ${town && j2.n ? '' : 'disabled'}>正品＋上品 ${j2.n} 件 ₣${fmt(j2.v)}</button>
+      <button class="btn small" data-act="junk" data-qs="plain" ${dis(!town || !j1.n, !town ? '要回到地面才能賣' : '背包裡沒有沒上鎖的正品')}>正品 ${j1.n} 件 ₣${fmt(j1.v)}</button>
+      <button class="btn small" data-act="junk" data-qs="plain,fine" ${dis(!town || !j2.n, !town ? '要回到地面才能賣' : '背包裡沒有沒上鎖的正品、上品')}>正品＋上品 ${j2.n} 件 ₣${fmt(j2.v)}</button>
       ${town ? '' : '<span class="dim small">（要回到地面才能賣）</span>'}</div></section>`;
     // 倉庫的素材（收合）
     const mats = Object.entries(v.mats), matN = mats.reduce((a, [, q]) => a + q, 0);
@@ -649,114 +684,153 @@ function renderForge(v) {
     h += cand.length ? cand.map((x) => irow(x) + (it && it.id === x.id ? forgeDetail(x, v, town, ws) : '')).join('') : '<div class="empty-s">商店貨不能強化；訂做和打怪掉的才行。</div>';
     h += `</div></section><section class="gsec"><div class="sech"><b>買石頭</b></div>`;
     h += Object.entries(CAT.stones).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div></div><div class="gact">` +
-      [1, 5].map((n) => `<button class="btn small" data-act="buystone" data-k="${k}" data-n="${n}" ${town && v.money >= s.cost * n ? '' : 'disabled'}>${n} 顆 ₣${fmt(s.cost * n)}</button>`).join('') + `</div></div>`).join('');
+      [1, 5].map((n) => `<button class="btn small" data-act="buystone" data-k="${k}" data-n="${n}" ${dis(!town || v.money < s.cost * n, !town ? '要回到地面才能買' : '法利不夠')}>${n} 顆 ₣${fmt(s.cost * n)}</button>`).join('') + `</div></div>`).join('');
     h += '</section>';
     const page = $('tab-forge'), top = page.scrollTop;
     page.innerHTML = h; page.scrollTop = top;
   });
 }
 function forgeDetail(it, v, town, ws) {
-  let h = `<div class="gdet q-${it.q}"><div class="ihead"><b>${iname(it)}</b><span class="qtag">${QN(it.q)}</span><span class="sp"></span><button class="x" data-act="desel" title="收起（Esc）">×</button></div>
+  let h = `<div class="gdet q-${it.q}"><div class="ihead"><b>${iname(it)}</b><span class="qtag">${QN(it.q)}</span><span class="sp"></span><button class="x" data-act="desel" title="收起（Esc）" aria-label="收起">×</button></div>
     <div class="dim small">${esc(subN(it))}・${srcN(it)}${it.worn ? '・裝備中' : ''}</div>${attrBlock(it)}`;
   if (it.lim > it.tries) {
     const r = Math.round(enhRateC(it, enhN) * 100), okN = (ws.enh || 0) >= enhN, okM = v.money >= it.cost;
     h += `<div class="cmph">強化 <span class="dim">第 ${it.tries + 1}/${it.lim} 次・工錢 ₣${fmt(it.cost)}</span></div>
-      <div class="row"><span class="small">放幾顆強化石</span><button class="btn small" data-enhn="-1" ${enhN <= 1 ? 'disabled' : ''}>−</button><b>${enhN}</b><button class="btn small" data-enhn="1" ${enhN >= 10 ? 'disabled' : ''}>＋</button><span class="dim small">有 ${ws.enh || 0}</span><span class="sp"></span><span>成功率 <b class="${r >= 80 ? 'up' : r < 50 ? 'down' : ''}">${r}%</b></span></div>
+      <div class="row"><span class="small">放幾顆強化石</span><button class="btn small" data-enhn="-1" ${dis(enhN <= 1, '最少 1 顆')}>−</button><b>${enhN}</b><button class="btn small" data-enhn="1" ${dis(enhN >= 10, '最多 10 顆')}>＋</button><span class="dim small">有 ${ws.enh || 0}</span><span class="sp"></span><span>成功率 <b class="${r >= 80 ? 'up' : r < 50 ? 'down' : ''}">${r}%</b></span></div>
       ${it.brk ? `<div class="note bad">失敗時有 ${it.brk}% 機率碎掉。</div>` : ''}
       ${!okN ? '<div class="note warn">強化石不夠（下面可以買）。</div>' : !okM ? '<div class="note warn">工錢不夠。</div>' : ''}
-      <div class="dirs">${it.dirs.map((d) => `<button class="btn" data-act="enhance" data-id="${it.id}" data-dir="${d}" ${town && okN && okM ? '' : 'disabled'}><b>${esc(CAT.dirs[d].n)}</b><small>${esc(CAT.dirs[d].t)}</small></button>`).join('')}</div>`;
+      <div class="dirs">${it.dirs.map((d) => `<button class="btn" data-act="enhance" data-id="${it.id}" data-dir="${d}" ${dis(!town || !okN || !okM, !town ? '要回到地面才能強化' : !okN ? '強化石不夠' : '工錢不夠')}><b>${esc(CAT.dirs[d].n)}</b><small>${esc(CAT.dirs[d].t)}</small></button>`).join('')}</div>`;
   } else h += '<div class="dim small">強化次數用完了。</div>';
   h += '<div class="cmph">魔石</div>';
   if (it.stone) h += `<div class="dim small">${esc(it.stone)}</div>`;
-  else h += Object.entries(CAT.stones).filter(([k]) => k !== 'enh').map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div></div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${town && ws[k] > 0 ? '' : 'disabled'}>用</button></div></div>`).join('');
+  else h += Object.entries(CAT.stones).filter(([k]) => k !== 'enh').map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div></div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${dis(!town || !(ws[k] > 0), !town ? '要回到地面才能用' : `沒有${s.n}（下面可以買）`)}>用</button></div></div>`).join('');
   return h + '</div>';
 }
 function filterHtml() {
   if (!G || !CAT) return '';
   const F = G.filter;
-  return `<div class="pill" style="margin-top:14px">⚙ 掉落篩選</div>
+  return `<section class="gsec"><div class="sech"><b>掉落篩選</b><span class="dim small">沒勾的不會撿</span></div>
     <div class="row">${[['all', '全部撿'], ['top', '只撿名品、珍品'], ['noLow', '不撿正品、上品'], ['acc', '只撿飾品']].map(([k, n]) => `<button class="btn small" data-act="fpreset" data-k="${k}">${n}</button>`).join('')}</div>
-    <table class="fgrid"><tr><th></th>${CAT.qorder.map((q) => `<th class="q-${q}">${QN(q)}</th>`).join('')}</tr>` +
-    CAT.slots.map((s) => `<tr><td>${esc(SN(s))}</td>${CAT.qorder.map((q) => `<td><input type="checkbox" data-fs="${s}" data-fq="${q}" ${F.grid[s][q] !== false ? 'checked' : ''}></td>`).join('')}</tr>`).join('') +
-    `</table><div class="row small">不撿 B<input type="number" id="fMin" min="0" max="${CAT.maxFloor}" value="${F.minF || 0}" style="width:4em"> 以前樓層掉的裝備（0 = 都撿）</div>
-    <div class="dim small">沒勾的不會撿起來（紀錄會寫「沒撿」）。背包最多 ${G.max} 件，滿了就撿不起來。</div>`;
+    <div class="fwrap"><table class="fgrid"><tr><th></th>${CAT.qorder.map((q) => `<th class="q-${q}">${QN(q)}</th>`).join('')}</tr>` +
+    CAT.slots.map((s) => `<tr><td>${esc(SN(s))}</td>${CAT.qorder.map((q) => `<td><input type="checkbox" data-fs="${s}" data-fq="${q}" aria-label="${esc(SN(s))}・${QN(q)}" ${F.grid[s][q] !== false ? 'checked' : ''}></td>`).join('')}</tr>`).join('') +
+    `</table></div><label class="row small">不撿 B<input type="number" id="fMin" class="ninp" min="0" max="${CAT.maxFloor}" value="${F.minF || 0}"> 以前樓層掉的裝備（0＝都撿）</label>
+    <div class="dim small">沒撿的會在戰鬥紀錄寫「沒撿」。背包最多 ${G.max} 件，滿了就撿不起來。</div></section>`;
 }
 function gearRow(g, right) {
   return `<div class="grow"><div><b>${esc(g.n)}</b><div class="dim small">${esc(g.line || '')}</div></div><div class="gact">${right}</div></div>`;
+}
+// ---------------- 商店：跟身上的比較（跟裝備頁同一套比較表；戰鬥數值由 previewAll 的 shop 一起算）----------------
+let shopSel = null, shopSlot = store('oi_sslot', 'all');
+const OFF_OK_C = ['dagger', 'sword'];
+const shopIt = (g) => ({ id: 'g:' + g.k, n: g.n, slot: g.slot, sub: g.sub, st: g.st, worn: false, twoHand: g.twoHand, offOk: g.slot === 'weapon' && OFF_OK_C.includes(g.sub), q: 'plain' });
+function shopRow(g, v, town) {
+  const it = shopIt(g), on = shopSel === g.k;
+  let act, need = '';
+  if (g.src === 'shop') {
+    const why = !town ? '要回到地面才能買' : v.money < g.cost ? `法利不夠（還差 ₣${fmt(g.cost - v.money)}）` : G && G.inv.length >= G.max ? '背包滿了' : '';
+    act = `<button class="btn small" data-buygear="${g.k}" ${why ? `disabled title="${why}"` : ''}>買 ₣${fmt(g.cost)}</button>`;
+  } else {
+    const needs = Object.entries(g.need), ok = needs.every(([n, q]) => (v.mats[n] || 0) >= q);
+    need = `<div class="need small">訂做素材：${needs.map(([n, q]) => `<span class="${(v.mats[n] || 0) >= q ? 'ok' : 'lack'}">${esc(n)} ${v.mats[n] || 0}/${q}</span>`).join('、')}</div>`;
+    const why = !town ? '要回到地面才能找鐵匠' : !ok ? '素材不夠' : v.money < g.cost ? `法利不夠（還差 ₣${fmt(g.cost - v.money)}）` : G && G.inv.length >= G.max ? '背包滿了' : '';
+    act = `<button class="btn small" data-craft="${g.k}" ${why ? `disabled title="${why}"` : ''}>訂做 ₣${fmt(g.cost)}</button>`;
+  }
+  let h = `<div class="srow2 irow ${on ? 'sel' : ''}" data-sg="${g.k}" tabindex="0"><div class="in2"><b>${esc(g.n)}</b><span class="dim small">${esc(g.line || '')}</span>${need}</div>` +
+    `<span class="pvm" data-pvm="${it.id}"></span><span class="gact">${act}</span></div>`;
+  if (on) {
+    const t = cmpTarget(it, false);
+    h += `<div class="gdet q-plain"><div class="ihead"><b>${esc(g.n)}</b><span class="qtag">正品</span><span class="sp"></span><button class="x" data-sg="${g.k}" title="收起（Esc）" aria-label="收起">×</button></div>
+      <div class="dim small">${esc(subN(it))}・${g.src === 'shop' ? '商店貨（不能強化）' : '訂做（可以強化）'}</div>`;
+    for (const [k, s2] of equipNotes(it, false)) h += `<div class="note ${k}">${esc(s2)}</div>`;
+    h += `<div class="gcmp"><div class="cmpsec"><div class="cmph">${t.cur ? `屬性 <span class="dim">vs 身上的${esc(SN(t.slot))}「${esc(t.cur.n)}」</span>` : `屬性 <span class="dim">（${esc(SN(t.slot))}目前是空的）</span>`}</div>${attrCmp(it, t)}</div>
+      <div class="cmpsec"><div class="cmph">換上後的戰鬥數值</div><div class="fcmp" data-pvid="${it.id}"><div class="dim small">計算中…</div></div></div></div></div>`;
+  }
+  return h;
+}
+function renderShop(v) {
+  const town = !!v.loc.town;
+  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, !!CAT, !!G], () => {
+    if (!CAT || !G) { $('tab-shop').innerHTML = '<div class="empty-s">讀取商品中…</div>'; return; }
+    const L = CAT.gear.filter((x) => x.src === 'shop' || x.src === 'craft');
+    const cnt = (s) => L.filter((x) => s === 'all' || x.slot === s).length;
+    let h = town ? '' : '<div class="note warn">要回到地面才能買東西和訂做。可以先在這裡比較。</div>';
+    h += `<div class="dim small">商店和鐵匠做的都是「正品」。商店貨不能強化；訂做的可以拿去工坊強化。打怪會掉更好的。右邊的 ▲▼ 是換上之後戰力的變化，點一列看逐條比較。</div>`;
+    h += `<div class="chips">${['all', ...CAT.slots].map((s) => `<button class="chip ${shopSlot === s ? 'on' : ''}" data-sslot="${s}">${s === 'all' ? '全部' : esc(SN(s))}<i>${cnt(s)}</i></button>`).join('')}</div>`;
+    for (const slot of CAT.slots) {
+      if (shopSlot !== 'all' && shopSlot !== slot) continue;
+      const S = L.filter((x) => x.slot === slot); if (!S.length) continue;
+      const cur = G.eq[slot];
+      h += `<section class="gsec"><div class="sech"><b>${esc(SN(slot))}</b><span class="dim small">身上：${cur ? `<span class="q-${cur.q} qn">${iname(cur)}</span>` : '（空）'}</span></div><div class="ilist">`;
+      h += S.map((g) => shopRow(g, v, town)).join('') + '</div></section>';
+    }
+    const page = $('tab-shop'), top = page.scrollTop;
+    page.innerHTML = h; page.scrollTop = top;
+    shopLive(true);
+  });
+}
+function shopLive() {
+  const page = $('tab-shop'); if (!page || page.hidden) return;
+  for (const e of page.querySelectorAll('[data-pvm]')) { const p = pvGet(e.dataset.pvm); const h = p ? pvMark({ id: e.dataset.pvm }) : ''; if (e.innerHTML !== h) e.innerHTML = h; }
+  const fc = page.querySelector('.fcmp'); if (fc) fc.innerHTML = finalCmp(pvGet(fc.dataset.pvid));
 }
 function renderTab(v) {
   if (EXT.tabs[tab]) { try { EXT.tabs[tab].fn(v, $('tab-' + tab)); } catch (e) { console.error(e); } return; }
   if (tab === 'gear') { renderGearTab(v); pvSync(v); }
   else if (tab === 'forge') renderForge(v);
-  else if (tab === 'shop' && CAT) once('shop', [v.money, v.mats, !!v.loc.town, G && G.inv.length], () => {
-    const town = !!v.loc.town;
-    let h = town ? '' : '<div class="warn">要回到地面才能買東西和訂做。</div>';
-    h += '<div class="dim small">商店和鐵匠做的都是「正品」。商店貨不能強化；訂做的可以拿去工坊強化。打怪會掉更好的。</div>';
-    for (const slot of CAT.slots) {
-      const L = CAT.gear.filter((x) => x.slot === slot && x.src !== 'start');
-      if (!L.length) continue;
-      h += `<div class="cardh" style="margin-top:8px">${esc(SN(slot))}</div>`;
-      for (const g of L) {
-        if (g.src === 'shop') h += gearRow(g, `<button class="btn small" data-buygear="${g.k}" ${town && v.money >= g.cost ? '' : 'disabled'}>買 ₣${fmt(g.cost)}</button>`);
-        else {
-          const needs = Object.entries(g.need), ok = needs.every(([n, q]) => (v.mats[n] || 0) >= q);
-          const need = needs.map(([n, q]) => `<span class="${(v.mats[n] || 0) >= q ? '' : 'lack'}">${esc(n)} ${v.mats[n] || 0}/${q}</span>`).join('、');
-          h += gearRow(g, `<button class="btn small" data-craft="${g.k}" ${town && ok && v.money >= g.cost ? '' : 'disabled'}>訂做 ₣${fmt(g.cost)}</button>`).replace('</div></div><div class="gact">', `</div><div class="need small">訂做：${need}</div></div><div class="gact">`);
-        }
-      }
-    }
-    $('tab-shop').innerHTML = h;
-  });
+  else if (tab === 'shop') { renderShop(v); pvSync(v); }
   if (tab === 'tactic') once('tactic', [v.tactic, v.potCost, G && G.filter], () => {
-    const t = v.tactic;
-    $('tab-tactic').innerHTML = `<div class="subtabs"><b>戰鬥</b></div>
-      <div class="pill">⚙ 生存設定</div>
+    const t = v.tactic, page = $('tab-tactic'), top = page.scrollTop;
+    page.innerHTML = `<section class="gsec"><div class="sech"><b>生存設定</b></div>
       <label class="check"><input type="checkbox" id="tStop" ${t.stopNoPot ? 'checked' : ''}><span></span>藥水用光時停止自動狩獵</label>
-      <div class="slider"><span>自動挑戰：HP <b id="tEngV">${t.engageAt || 0}%</b> 以上才進攻</span><input type="range" min="0" max="100" step="5" id="tEng" value="${t.engageAt || 0}"></div>
-      <div class="slider"><span>遇到牛頭人（異常事態）來不及決定時</span><select id="tMino"><option value="flee" ${t.mino !== 'fight' ? 'selected' : ''}>逃跑</option><option value="fight" ${t.mino === 'fight' ? 'selected' : ''}>迎戰</option></select></div>
-      <div class="dim small">「自動挑戰」是 HP 不夠時先不引新的怪，等兩波之間自然回血。</div>
-      <div class="pill">⚔ 戰術清單</div>
-      <div class="small">每次輪到你出手要做什麼（喝藥、撤退、武技、魔法…）改成在「戰術清單」裡排：從上往下檢查，第一條成立的就做。</div>
-      <div><button class="btn" data-tabgo="arts">到「戰技」分頁編輯戰術清單</button></div>` + filterHtml();
-    for (const x of document.querySelectorAll('[data-fs]')) x.onchange = () => cmd('filter', { grid: { [x.dataset.fs]: { [x.dataset.fq]: x.checked } } });
-    if ($('fMin')) $('fMin').onchange = () => cmd('filter', { minF: +$('fMin').value });
+      <div class="slider"><label for="tEng">自動挑戰：HP <b id="tEngV">${t.engageAt || 0}%</b> 以上才引新的怪</label><input type="range" min="0" max="100" step="5" id="tEng" value="${t.engageAt || 0}"></div>
+      <div class="dim small">HP 不夠時先不引新的怪，等兩波之間自然回血。設 0% 就是一直打。</div>
+      <div class="slider"><label for="tMino">遇到牛頭人（異常事態）來不及決定時</label><select id="tMino"><option value="flee" ${t.mino !== 'fight' ? 'selected' : ''}>逃跑</option><option value="fight" ${t.mino === 'fight' ? 'selected' : ''}>迎戰</option></select></div></section>
+      <section class="gsec"><div class="sech"><b>戰術清單</b></div>
+      <div class="small">每次輪到你出手要做什麼（喝藥、撤退、武技、魔法…）在「戰術清單」裡排：從上往下檢查，第一條成立的就做。</div>
+      <div><button class="btn" data-tabgo="arts">編輯戰術清單 ›</button></div></section>` + filterHtml();
+    page.scrollTop = top;
+    for (const x of page.querySelectorAll('[data-fs]')) x.onchange = () => cmd('filter', { grid: { [x.dataset.fs]: { [x.dataset.fq]: x.checked } } });
+    if ($('fMin')) $('fMin').onchange = () => cmd('filter', { minF: Math.max(0, Math.min(CAT.maxFloor, Math.floor(+$('fMin').value || 0))) });
     const upd = () => { $('tEngV').textContent = $('tEng').value + '%'; };
     const commit = () => cmd('tactic', { engageAt: +$('tEng').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
     $('tMino').onchange = commit;
-    for (const id of ['tEng']) { $(id).oninput = upd; $(id).onchange = commit; }
+    $('tEng').oninput = upd; $('tEng').onchange = commit;
     $('tStop').onchange = commit;
   });
   else if (tab === 'quest' && CAT) once('quest', [v.quest, v.tp, v.tpUsed, !!v.loc.town], () => {
     const q = v.quest, town = !!v.loc.town;
-    let h = '<div class="cardh">公會任務</div>';
-    h += q ? `<div class="icard q-${q.done ? 'named' : 'plain'}"><div class="ihead"><b>${esc(q.n)}</b><span class="sp"></span><span class="dim small">${q.i}/${q.total}</span></div>
-      <div class="idesc">${esc(q.d)}</div><div>${esc(q.goal)}：<b>${q.have}/${q.need}</b></div><div class="dim small">獎勵：${esc(q.reward)}</div>
-      <div class="row"><button class="btn" data-act="quest" ${q.done && town ? '' : 'disabled'}>${q.done ? (town ? '領獎勵' : '回地面領獎勵') : '進行中'}</button></div></div>`
-      : '<div class="dim">任務都做完了。</div>';
-    // 天賦改成流派樹（戰技分頁）
-    h += `<div class="cardh" style="margin-top:14px">流派點數 <span class="dim small">剩 <b class="${v.tp > 0 ? 'gold' : ''}">${v.tp}</b> 點・已用 ${v.tpUsed} 點</span></div>
+    let h = `<section class="gsec"><div class="sech"><b>公會任務</b>${q ? `<span class="dim small">第 ${q.i}/${q.total} 個</span>` : ''}</div>`;
+    h += q ? `<div class="icard q-${q.done ? 'named' : 'plain'}"><div class="ihead"><b>${esc(q.n)}</b><span class="sp"></span>${q.done ? '<span class="gold small">完成了！</span>' : ''}</div>
+      <div class="idesc">${esc(q.d)}</div>
+      <div class="qprog"><span>${esc(q.goal)}</span><span class="sp"></span><b class="${q.done ? 'gold' : ''}">${fmt(Math.min(q.have, q.need))}/${fmt(q.need)}</b></div><div class="qbar"><i style="width:${Math.min(100, q.have / Math.max(1, q.need) * 100)}%"></i></div>
+      <div class="small">獎勵：<span class="gold">${esc(q.reward)}</span></div>
+      <div class="row"><button class="btn ${q.done && town ? 'gold' : ''}" data-act="quest" ${q.done && town ? '' : `disabled title="${q.done ? '要回到地面才能領' : '還沒完成'}"`}>${q.done ? (town ? '領獎勵' : '回地面才能領獎勵') : '進行中'}</button></div></div>`
+      : '<div class="empty-s">公會的任務都做完了。城市分頁的懸賞板每天都有新的委託。</div>';
+    h += `</section><section class="gsec"><div class="sech"><b>流派點數</b><span class="dim small">剩 <b class="${v.tp > 0 ? 'gold' : ''}">${v.tp}</b> 點・已用 ${v.tpUsed} 點</span></div>
       <div class="small">任務給的點數和每次升級的 2 點，拿去點「流派樹」：盾衛、刺客、狂戰士、魔法劍士、詠唱者、遊俠。節點會改變打法，不只是加數字。</div>
-      <div><button class="btn" data-tabgo="arts">到「戰技」分頁點流派</button></div>`;
+      <div><button class="btn ${v.tp > 0 ? 'gold' : ''}" data-tabgo="arts">點流派 ›</button></div></section>`;
     $('tab-quest').innerHTML = h;
   });
-  else if (tab === 'sess') once('sess', Math.floor(Date.now() / 2000), () => {
+  else if (tab === 'sess') once('sess', [Math.floor(Date.now() / 2000), !!v.sess], () => {
     const s = v.sess;
-    if (!s) { $('tab-sess').innerHTML = '<div class="dim">還沒下過地下城。</div>'; return; }
+    if (!s) { $('tab-sess').innerHTML = '<div class="empty-s">還沒下過地下城。下去一趟之後，這裡會統計這趟的戰鬥時間、擊倒數和收入。</div>'; return; }
     const h = Math.max(1 / 60, s.secs / 3600);
-    $('tab-sess').innerHTML = `<div class="cardh">這趟下潛</div><div class="kv">
+    $('tab-sess').innerHTML = `<section class="gsec"><div class="sech"><b>這趟下潛</b><span class="dim small">每小時是用這趟的速度估的</span></div><div class="kv num">
       <span>戰鬥時間</span><span>${Math.floor(s.secs / 60)} 分 ${Math.floor(s.secs % 60)} 秒</span>
-      <span>擊倒</span><span>${s.kills}（每小時 ${fmt(s.kills / h)}）</span>
-      <span>撿到的價值</span><span>₣${fmt(s.val)}（每小時 ₣${fmt(s.val / h)}）</span>
-      <span>造成傷害</span><span>${fmt(s.dealt)}（每秒 ${(s.dealt / Math.max(1, s.secs)).toFixed(1)}）</span>
-      <span>受到傷害</span><span>${fmt(s.taken)}（每秒 ${(s.taken / Math.max(1, s.secs)).toFixed(1)}）</span>
-      <span>倒下</span><span>${s.faints} 次</span></div>`;
+      <span>擊倒</span><span>${fmt(s.kills)} 隻<i>每小時 ${fmt(s.kills / h)}</i></span>
+      <span>撿到的價值</span><span>₣${fmt(s.val)}<i>每小時 ₣${fmt(s.val / h)}</i></span>
+      <span>造成傷害</span><span>${fmt(s.dealt)}<i>每秒 ${(s.dealt / Math.max(1, s.secs)).toFixed(1)}</i></span>
+      <span>受到傷害</span><span>${fmt(s.taken)}<i>每秒 ${(s.taken / Math.max(1, s.secs)).toFixed(1)}</i></span>
+      <span>倒下</span><span class="${s.faints ? 'down' : ''}">${s.faints} 次</span></div></section>`;
   });
   else if (tab === 'book') once('book', v.book, () => {
-    const seen = v.book.filter((b) => b.kills).length;
-    $('tab-book').innerHTML = `<div class="cardh">怪物手冊 <span class="dim">${seen}/${v.book.length}</span></div><table class="book"><tr><th>怪物</th><th>Lv</th><th>出沒</th><th>擊倒</th><th>素材</th></tr>` +
+    const seen = v.book.filter((b) => b.kills).length, fl = (b) => `B${b.fl[0]}${b.fl.length > 1 ? '–' + b.fl.at(-1) : ''}`;
+    $('tab-book').innerHTML = `<section class="gsec"><div class="sech"><b>怪物手冊</b><span class="dim small">見過 ${seen}/${v.book.length} 種</span></div>
+      <div class="dim small">打倒過的怪才會寫上名字和素材。打倒 5 隻以上，戰鬥中就看得到牠的弱點和抗性。</div>
+      <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">Lv</th><th>出沒</th><th class="n">擊倒</th><th>素材</th></tr></thead><tbody>` +
       v.book.map((b) => b.kills
-        ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td>${b.lv}</td><td>B${b.fl[0]}${b.fl.length > 1 ? '–' + b.fl.at(-1) : ''}</td><td>${fmt(b.kills)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
-        : `<tr class="unk"><td>？？？</td><td>${b.lv}</td><td>B${b.fl[0]}${b.fl.length > 1 ? '–' + b.fl.at(-1) : ''}</td><td>0</td><td>？？？</td></tr>`).join('') + `</table>`;
+        ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">${fmt(b.kills)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
+        : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td>？？？</td></tr>`).join('') + `</tbody></table></div></section>`;
   });
 }
 
@@ -780,6 +854,8 @@ document.body.addEventListener('click', (e) => {
   const es = e.target.closest('[data-eqslot]');
   if (es) { const id = es.dataset.item || null; invSlot = sel === id && invSlot === es.dataset.eqslot ? 'all' : es.dataset.eqslot; sel = sel === id ? null : id; cmpOff = false; if (V) renderTab(V); return; }
   const ii = e.target.closest('[data-item]'); if (ii && !e.target.closest('button')) { pickItem(ii.dataset.item); return; }
+  const ss = e.target.closest('[data-sslot]'); if (ss) { shopSlot = ss.dataset.sslot; keep('oi_sslot', shopSlot); shopSel = null; if (V) renderTab(V); return; }
+  const sg = e.target.closest('[data-sg]'); if (sg && (!e.target.closest('button') || e.target.closest('.x'))) { shopSel = shopSel === sg.dataset.sg ? null : sg.dataset.sg; if (V) renderTab(V); return; }
   const ch = e.target.closest('[data-islot]'); if (ch) { invSlot = ch.dataset.islot; if (V) renderTab(V); return; }
   const co = e.target.closest('[data-cmpoff]'); if (co) { cmpOff = co.dataset.cmpoff === '1'; if (V) renderTab(V); return; }
   const sr = e.target.closest('[data-stat]'); if (sr) { statOpen = statOpen === sr.dataset.stat ? null : sr.dataset.stat; if (V) gearLive(V, true); return; }
@@ -806,7 +882,7 @@ document.body.addEventListener('click', (e) => {
       case 'talent': return cmd('talent', { k: d.k });
       case 'talreset': if (confirm('重置天賦？')) cmd('talreset'); return;
       case 'evans': return cmd('evans', { ans: d.ans });
-      case 'dev': return cmd('dev', { k: d.k });
+      case 'dev': { const n = ac.querySelector('b'); if (confirm(`選「${n ? n.textContent : d.k}」當新的發展能力？\n選了就不能改。`)) cmd('dev', { k: d.k }); return; }
     }
   }
   const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat]'); if (!b || b.disabled || !V) return;
@@ -836,7 +912,8 @@ document.addEventListener('change', (e) => {
 document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.keep; if (k) keep(k, e.target.open ? '1' : '0'); }, true);
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && sel && (tab === 'gear' || tab === 'forge')) { sel = null; if (V) renderTab(V); return; }
-  if (e.key === 'Enter' && e.target.matches('[data-item],[data-eqslot]')) { e.target.click(); return; }
+  if (e.key === 'Escape' && shopSel && tab === 'shop') { shopSel = null; if (V) renderTab(V); return; }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-item],[data-eqslot],[data-sg],.rt[data-go]')) { e.preventDefault(); e.target.click(); return; }
   if (e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'w' || e.key === 'W') cmd('drink');
 });
@@ -847,7 +924,7 @@ $('huntBtn').onclick = () => V && cmd('hunt', { on: !V.hunt });
 // once 的 key 請用 'x_' 開頭，換分頁時會清掉
 const EXT = { tabs: {}, always: [] };
 window.OI = {
-  $, esc, fmt, cmd, once, keys, RANKS, STATN, STATE, toast: (s) => toast(s), float,
+  $, esc, fmt, dis, cmd, once, keys, RANKS, STATN, STATE, toast: (s) => toast(s), float,
   get V() { return V; }, get CAT() { return CAT; }, get G() { return G; }, get curTab() { return tab; },
   tab(k, n, fn, before) {
     setTimeout(tabFade);

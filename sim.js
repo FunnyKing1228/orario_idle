@@ -23,10 +23,23 @@ function fakeRoster(c) {
 } // 法師機器人：買魔導書、點詠唱者、魔法優先 // 倒下時印最後幾行紀錄 // 錢夠就買便宜的魔導書（火花）
 // 系統 B：每種武器挑一個流派，照順序點
 const STYLE_PLAN = {
-  dagger: ['a_slip', 'a_rend', 'a_exec', 'a_ambush', 'a_shadow', 'a_mark', 'a_chain', 'a_venom', 'a_vanish'],
-  sword:  ['g_block', 'g_brace', 'g_auto', 'g_vigor', 'g_wall', 'g_last', 'g_grudge', 'g_bash', 'g_stagger'],
-  heavy:  ['b_thick', 'b_frenzy', 'b_lust', 'b_cleave', 'b_rage', 'b_storm', 'b_numb', 'b_undying', 'b_roar'],
-  spear:  ['r_herb', 'r_trap', 'r_pin', 'r_eye', 'r_kite', 'r_tempo', 'r_prey', 'r_hunt', 'r_scout'],
+  dagger: ['a_slip', 'a_rend', 'a_exec', 'a_ambush', 'a_shadow', 'a_mark', 'a_chain', 'a_venom', 'a_vanish', 'a_ks_dance', 'a_cap'],
+  sword:  ['g_block', 'g_brace', 'g_auto', 'g_vigor', 'g_wall', 'g_last', 'g_grudge', 'g_bash', 'g_stagger', 'g_ks_fort', 'g_cap'],
+  heavy:  ['b_thick', 'b_frenzy', 'b_lust', 'b_cleave', 'b_rage', 'b_charge', 'b_storm', 'b_numb', 'b_undying', 'b_ks_mad', 'b_cap'],
+  spear:  ['r_herb', 'r_trap', 'r_pin', 'r_eye', 'r_kite', 'r_tempo', 'r_prey', 'r_hunt', 'r_scout', 'r_ks_volley', 'r_cap'],
+};
+// --build 名字：比較兇的組合（看紅線用）。--tp N：多給 N 點（模擬任務做得比機器人多的玩家）
+const BUILDS = {
+  dance:  ['a_ambush', 'a_slip', 'a_feint', 'a_shadow', 'a_chain', 'a_vanish', 'a_ks_dance', 'a_rend', 'a_cap', 'a_venom', 'a_mark'],
+  toxin:  ['a_rend', 'a_ambush', 'a_venom', 'a_exec', 'a_mark', 'a_chain', 'a_ks_toxin', 'a_slip', 'a_cap', 'a_shadow', 'a_vanish'],
+  volley: ['r_trap', 'r_scout', 'r_snare', 'r_eye', 'r_prey', 'r_tempo', 'r_ks_volley', 'r_herb', 'r_cap', 'r_kite', 'r_hunt'],
+  snipe:  ['r_trap', 'r_scout', 'r_pin', 'r_eye', 'r_prey', 'r_tempo', 'r_ks_snipe', 'r_herb', 'r_cap', 'r_kite', 'r_hunt'],
+  thirst: ['b_thick', 'b_frenzy', 'b_lust', 'b_rage', 'b_undying', 'b_numb', 'b_ks_thirst', 'b_cleave', 'b_cap', 'b_charge', 'b_storm'],
+  mad:    ['b_thick', 'b_frenzy', 'b_cleave', 'b_rage', 'b_charge', 'b_storm', 'b_ks_mad', 'b_lust', 'b_cap', 'b_numb', 'b_undying'],
+  fort:   ['g_wall', 'g_brace', 'g_block', 'g_vigor', 'g_auto', 'g_stagger', 'g_ks_fort', 'g_bash', 'g_cap', 'g_grudge', 'g_last'],
+  venge:  ['g_wall', 'g_brace', 'g_block', 'g_vigor', 'g_bash', 'g_grudge', 'g_ks_venge', 'g_auto', 'g_cap', 'g_stagger', 'g_last'],
+  hunter: ['r_trap', 'r_snare', 'a_ambush', 'a_slip', 'a_rend', 'r_scout', 'x_ar', 'a_feint', 'a_chain', 'r_eye', 'a_shadow', 'r_tempo'],
+  shield: ['g_wall', 'g_block', 'g_brace', 'b_thick', 'b_frenzy', 'b_cleave', 'x_gb', 'g_vigor', 'b_lust', 'g_bash', 'b_rage', 'g_grudge'],
 };
 const AOE = { sword: 's_whirl', heavy: 'h_quake', spear: 'p_sweep' };
 // 機器人的戰術清單：喝藥、撤退、打斷蓄力、（治療魔法）、範圍、最強的武技／魔法、普攻
@@ -61,6 +74,7 @@ function run(weapon, seed) {
   PY.setClock(() => t);
   if (arg('mino', 'flee') === 'fight') c.tactic.mino = 'fight';
   const lvAt = {};
+  c.tp = (c.tp || 0) + Number(arg('tp', 0));
   c.log = []; c.online = true;
   const world = { chars: { bot: c } };
   let downs = 0;
@@ -83,7 +97,7 @@ function run(weapon, seed) {
     if (c.devPick) E.pickDev(c, ['hunter', 'abnorm', 'swift', 'heal', 'luck'].find((k) => !c.dev.includes(k)));
     if (!lvAt[c.lv]) lvAt[c.lv] = (t / 3600).toFixed(1);
     while (!E.claimQuest(c));
-    for (const k of arg('nodes', '') ? arg('nodes').split(',') : CASTER ? ['c_focus', 'c_short', 'c_parallel', 'c_amp', 'c_well', 'c_over', 'c_chain', 'c_crit', 'c_ward'] : STYLE_PLAN[arg('style', c.wt)]) E.learnTalent(c, k);
+    for (const k of arg('nodes', '') ? arg('nodes').split(',') : arg('build', '') ? BUILDS[arg('build')] : CASTER ? ['c_focus', 'c_short', 'c_parallel', 'c_amp', 'c_well', 'c_over', 'c_chain', 'c_crit', 'c_ward', 'c_ks_free', 'c_cap'] : STYLE_PLAN[arg('style', c.wt)]) E.learnTalent(c, k);
     if (CASTER) for (const k of ['spark', 'lance', 'blaze']) if (!c.arts.spells.includes(k) && c.arts.spells.length < 3 && c.money > AD.SPELLS[k].grim + 2000) E.command(c, { a: 'grim', k });
     if (MAGIC && !c.arts.spells.includes('spark') && c.arts.spells.length < 3 && c.money > 12000) E.command(c, { a: 'grim', k: 'spark' });
     botGam(c);
