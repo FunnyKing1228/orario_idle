@@ -147,3 +147,13 @@
 .coname input { flex: 1; min-width: 0; background: transparent; color: var(--text); border: 1px solid var(--line); padding: 4px 8px; font: inherit; }
 #coopCard .member .line { flex-wrap: wrap; row-gap: 2px; }
 #coopCard .member .line > .small { min-width: 0; overflow-wrap: anywhere; }
+
+/* 寄賣所（market_ui.js） */
+.mkrow { display: flex; gap: .6em; align-items: center; padding: .45em 0; border-bottom: 1px solid var(--line, #2a2f3a); }
+.mkrow.mine { opacity: .85; }
+.mkm { flex: 1; min-width: 0; }
+.mkst { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mkp { display: flex; gap: .4em; align-items: center; flex-shrink: 0; }
+.qn { color: var(--q, var(--text)); }
+.mkform { flex-wrap: wrap; gap: .5em; align-items: center; }
+.mkform select { max-width: 22em; }
