@@ -149,6 +149,7 @@ wss.on('connection', (ws, req) => {
     }
     if (m.t === 'cmd') {
       const c = world.chars[ws.key]; if (!c) return;
+      if (m.a === 'preview') return send(ws, { t: 'preview', ...E.previewEquip(c, String(m.id), !!m.off) }); // 換裝預覽（給裝備頁比較用）
       const err = command(c, m);
       if (err) send(ws, { t: 'err', s: err });
       dirty.add(c.id);

@@ -434,6 +434,21 @@ function equip(c, id) {
   if (Q.onAct(c, 'equip')) questReady(c);
   return null;
 }
+// 換裝預覽：假裝換上背包裡的某件（off 是裝到副手），回傳換之前和之後的戰鬥數值，不改角色
+function previewEquip(c, id, off) {
+  const r = findItem(c, id); if (!r) return { err: '找不到這件。' };
+  const it = r.it, before = stats(c), eq0 = c.eq, hp0 = c.hp;
+  const eq = { ...eq0 };
+  if (r.slot) delete eq[r.slot];                       // 身上的：看「卸下」之後
+  else if (off) eq.shield = it;
+  else {
+    eq[it.slot] = it;
+    if (twoHand(it)) delete eq.shield;
+    if (it.slot === 'weapon' && !OFF_OK.includes(it.sub) && eq.shield && eq.shield.slot === 'weapon') delete eq.shield;
+  }
+  c.eq = eq; let after; try { after = stats(c); } finally { c.eq = eq0; c.hp = hp0; }
+  return { id, off: !!off, unequip: !!r.slot, before, after };
+}
 // 把一把單手武器裝到副手（雙持）
 function equipOff(c, id) {
   if (inFight(c)) return '戰鬥中不能換裝備。';
@@ -719,7 +734,7 @@ function view(c) {
 module.exports = {
   TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
-  answer: F.answer, pickDev: F.pickDev, H, equipOff,
+  answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   gearFx, gearView, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
