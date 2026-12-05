@@ -1,18 +1,10 @@
 // 歐拉麗・文字掛機版：公會任務（一條主線）＋天賦（照 SAO：任務給天賦點，點在天賦上）
 'use strict';
 
-// ---------------- 天賦：每點 1 天賦點；s 是加到哪個屬性、v 每級加多少、max 最多幾級 ----------------
-const TALENT = {
-  might:  { n: '鍛鍊', d: '攻擊', s: 'atkPct', v: .02, max: 5 },
-  tough:  { n: '強韌', d: '最大 HP', s: 'hpPct', v: .03, max: 5 },
-  guard:  { n: '架式', d: '防禦', s: 'defPct', v: .03, max: 5 },
-  nimble: { n: '身手', d: '迴避', s: 'evade', v: .01, max: 5 },
-  eye:    { n: '眼力', d: '暴擊率', s: 'crit', v: .01, max: 5 },
-  herb:   { n: '藥師', d: '藥水回復量', s: 'potionHeal', v: .06, max: 5 },
-  walk:   { n: '行腳', d: '移動速度', s: 'travel', v: .05, max: 4 },
-  trade:  { n: '商才', d: '魔石和素材賣價', s: 'val', v: .03, max: 5 },
-  luck:   { n: '鑑定眼', d: '裝備掉落率', s: 'dropK', v: .1, max: 5 },
-};
+// ---------------- 天賦：2026-12-05 起改成「流派樹」（artsdata.js 的 STYLES，邏輯在 arts.js）----------------
+// 任務給的天賦點（c.tp）＋每升一級 2 點，拿去點流派樹的節點。舊存檔點過的天賦在 arts.js 的 init 退回。
+// TALENT 留著空的，給還在讀它的地方（伺服器的目錄）用。
+const TALENT = {};
 const TALENT_RESET = 1000; // 每點重置要的法利
 
 // ---------------- 任務：照順序一個接一個 ----------------
@@ -70,7 +62,7 @@ function rewardText(r, STONES) {
   if (r.money) p.push(`₣${r.money.toLocaleString('en-US')}`);
   if (r.pot) p.push(`藥水 ×${r.pot}`);
   for (const [k, n] of Object.entries(r.ws || {})) p.push(`${STONES[k].n} ×${n}`);
-  if (r.tp) p.push(`天賦點 ×${r.tp}`);
+  if (r.tp) p.push(`流派點數 ×${r.tp}`);
   return p.join('、');
 }
 function goalText(g, MON) {
@@ -84,11 +76,11 @@ function goalText(g, MON) {
   return '';
 }
 
-// 天賦加到裝備屬性加總裡
-function talentStats(c, o) {
-  for (const [k, lv] of Object.entries(c.tal || {})) { const T = TALENT[k]; if (T && lv) o[T.s] = (o[T.s] || 0) + T.v * lv; }
-  return o;
-}
-const tpUsed = (c) => Object.values(c.tal || {}).reduce((a, b) => a + b, 0);
+// 舊的天賦不再加屬性（流派節點的屬性由 arts.js 的 stats 鉤子加）
+function talentStats(c, o) { return o; }
+// 已經用掉的點數：流派樹的節點數
+const tpUsed = (c) => Object.keys((c.arts && c.arts.sn) || {}).length;
+// 全部的點數：任務給的＋每升一級 2 點
+const tpAll = (c) => (c.tp || 0) + 2 * ((c.lv || 1) - 1);
 
-module.exports = { TALENT, TALENT_RESET, QUESTS, cur, progress, done, onKill, onAct, rewardText, goalText, talentStats, tpUsed };
+module.exports = { TALENT, TALENT_RESET, QUESTS, cur, progress, done, onKill, onAct, rewardText, goalText, talentStats, tpUsed, tpAll };

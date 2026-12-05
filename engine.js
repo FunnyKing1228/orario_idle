@@ -14,7 +14,7 @@ const LOG_MAX = 200;
 const SEARCH = 1.5;
 const EXTRA = 2;               // 已經在打的時候，第二、三隻出現的間隔倍率            // 沒怪時找下一隻最多幾秒
 const MON_GAP = 1.6;           // 怪物出手間隔比玩家慢的倍率（同樣的速度值）
-const GAIN_K = 0.31;           // 成長係數：用 sim.js 校準（fun 分支：異常事態會多花時間在送藥、逃跑、回城，調回跟原版一樣的 8 小時能力總和）
+const GAIN_K = 0.27;           // 成長係數：用 sim.js 校準（系統 B 2026-12-05：武技多段、反擊、施法讓每秒出手變多，.31 → .27，8 小時能力總和約 735–742）
 const STAT_KEYS = ['str', 'end', 'dex', 'agi', 'mag'];
 
 let rnd = Math.random;
@@ -67,6 +67,10 @@ function stats(c) {
     spd: (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')),
     dex: 45 + s.dex + g('dex'),
     crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)) + g('crit'),
+    // 魔法攻擊：魔力＋武器的攻擊力（一部分）；精神力上限跟魔力掛鉤（系統 B）
+    matk: (5 + s.mag * .06) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * (1 + g('magPct')) * L,
+    maxmp: Math.round((20 + s.mag * .3) * (1 + g('mpPct'))),
+    restK: g('restK'), idleK: g('idleK'), masteryK: g('masteryK'),
     critDmg: .5 + g('critDmg'), pen: Math.min(.8, g('armorPen')), aoe: g('aoeDmg'),
     block: Math.min(.5, g('block')), dr: Math.min(.5, g('dmgTaken')), potK: g('potionHeal'),
     gap: t.gap,
@@ -125,31 +129,18 @@ function spawn(c, forceK) {
   if (m.elite || m.k === 'mino') {} // 強化種、牛頭人在 fun.js 另外寫紀錄
   else if (m.rare) { log(c, 'rare', `稀有怪物 ${m.n} 出現了！`); emit(`${c.name} 在 B${f} 遇到了稀有怪物「${m.n}」。`); }
   else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));
+  AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
   // 長槍：新的怪一出現就先刺一下
-  if (gw(c).t === 'spear' && c.hp > 0) strike(c, stats(c), m, .6, '搶先刺出');
+  if (gw(c).t === 'spear' && c.hp > 0 && c.mons.includes(m)) strike(c, stats(c), m, .6, '搶先刺出');
 }
 
 function hitRoll(aDex, dDex, mist = 0) { return rnd() < clamp(.85 + (aDex - dDex) / 300 - mist, .3, .97); }
 
-// 對一隻怪出一下；回傳造成的傷害
-function strike(c, p, m, mul, verb, aoe) {
-  if (aoe) mul *= 1 + p.aoe;
-  const r = pow({ atk: m.atk, def: m.def, maxhp: m.maxhp, spd: m.spd }) / pow(p);
-  if (!hitRoll(p.dex, m.dex, areaHere(c).mist)) { log(c, 'me miss hit', `你${verb}，被 ${m.n} 躲開了。`); gain(c, 'dex', .15, r); return 0; }
-  let mult = mul;
-  if (c.riposte) { mult *= 1.5; c.riposte = false; }
-  const crit = rnd() < p.crit;
-  let d = Math.max(1, p.atk * mult * (.85 + rnd() * .3) - m.def * .5 * (1 - p.pen));
-  if (crit) d *= 1 + p.critDmg;
-  d = Math.round(Math.min(d, m.hp));
-  m.hp -= d;
-  c.sess.dealt += d;
-  log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${crit ? '（暴擊！）' : ''}。`);
-  // 出手慢的武器每下長得多，每秒的成長跟快武器一樣
-  gain(c, 'str', p.gap, r); gain(c, 'dex', .35 * p.gap, r);
-  if (m.hp <= 0) kill(c, m);
-  return d;
-}
+// 戰鬥的核心（出手、被打、戰術清單、武技、魔法、狀態）在 arts.js（系統 B）
+// 這裡留著原本的名字給其他模組用：strike(c, p, m, mul, verb, aoe, o) 回傳造成的傷害
+let A = null;
+const AR = () => A || (A = require('./arts'));
+function strike(c, p, m, mul, verb, aoe, o) { return AR().strike(c, p, m, mul, verb, aoe, o); }
 
 function kill(c, m) {
   c.mons = c.mons.filter((x) => x !== m);
@@ -191,67 +182,29 @@ function explore(c, f, pts) {
 // 目前所在的區域（舊存檔的 safe/danger 會落到該層第一個區域）
 function areaHere(c) { return D.areaOf(c.loc.f, c.loc.zone); }
 
-function playerAct(c) {
-  const p = stats(c), hpPct = c.hp / p.maxhp * 100;
-  // 戰術清單：依序檢查
-  if (hpPct < c.tactic.potAt && c.potions > 0) {
-    const h = potHeal(p), before = c.hp;
-    c.hp = Math.min(p.maxhp, c.hp + h); c.potions--;
-    log(c, 'me', `喝藥 +${c.hp - before} HP（剩 ${c.potions}）`); afterPotion(c);
-    return;
-  }
-  if (hpPct < c.tactic.fleeAt && c.potions <= 0) {
-    // 安全區的怪不太追，比較好跑
-    const ok = rnd() < clamp(.45 + ({ spring: .4, '': .3, mist: .2 }[areaHere(c).t || ''] ?? .1) + (p.spd - Math.max(...c.mons.map((m) => m.spd))) / 120, .2, .95);
-    if (ok) {
-      log(c, 'sys', 'HP 太低又沒有藥水，你甩開怪物，退到安全的角落休息。');
-      c.mons = []; c.state = 'rest'; c.atb = 0;
-    } else log(c, 'danger', '你想撤退，但被怪物擋住了去路！');
-    return;
-  }
-  const tg = c.mons[0];
-  if (!tg) return;
+// 輪到玩家：照戰術清單決定要做什麼（arts.js）
+function playerAct(c) { AR().playerAct(c, stats(c)); }
+
+// 普攻（含四種武器原本的特色）：短刀閃避後的下一刀、劍每第三下順勢一掃、重武器每第三下橫掃、長槍貫穿
+function basicAttack(c, p, tg, o = {}) {
   const t = gw(c).t, w = gw(c).n;
+  o = { basic: 1, ...o };
   c.combo++;
   const third = c.combo % 3 === 0;
   if (t === 'heavy' && third && c.mons.length > 1) {
     log(c, 'me hit', `你掄起${w}橫掃一圈！`);
-    for (const m of [...c.mons]) { strike(c, p, m, 1, '的橫掃掃中目標', true); m.atb = Math.max(0, m.atb - .5); }
+    for (const m of [...c.mons]) { strike(c, p, m, 1, '的橫掃掃中目標', true, o); m.atb = Math.max(0, m.atb - .5); }
     return;
   }
-  strike(c, p, tg, 1, pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]));
+  strike(c, p, tg, 1, pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]), false, o);
   const second = c.mons.find((m) => m !== tg);
-  if (second && t === 'sword' && third) strike(c, p, second, .6, '順勢一掃', true);
-  if (second && t === 'spear') strike(c, p, second, .5, '的槍尖貫穿過去', true);
+  if (second && t === 'sword' && third) strike(c, p, second, .6, '順勢一掃', true, o);
+  if (second && t === 'spear') strike(c, p, second, .5, '的槍尖貫穿過去', true, o);
   if (t === 'heavy' && third && tg.hp > 0) tg.atb = Math.max(0, tg.atb - .5);
 }
 
-function monAct(c, m) {
-  const p = stats(c), r = pow({ atk: m.atk, def: m.def, maxhp: m.maxhp, spd: m.spd }) / pow(p);
-  const ev = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + areaHere(c).mist * .8 + p.ev, .02, .5);
-  if (rnd() < ev) {
-    log(c, 'me hit', `你閃開了 ${m.n} 的攻擊。`);
-    gain(c, 'agi', 1, r); F.onEvade(c);
-    if (gw(c).t === 'dagger') c.riposte = true;
-    return;
-  }
-  const crit = rnd() < .05, b = D.MON[m.k] || {};
-  // 怪物的特技：每幾下來一次重的
-  m.acts = (m.acts || 0) + 1;
-  const sp = b.sp && m.acts % b.sp.every === 0 ? b.sp : null;
-  let d = Math.max(1, m.atk * (sp ? sp.k : 1) * (.85 + rnd() * .3) - p.def * .5);
-  if (crit) d *= 1.5;
-  if (gw(c).t === 'heavy') d *= .85; // 重武器用劍身擋，受到的傷害少一點
-  const blk = rnd() < p.block;
-  if (blk) d *= .3;
-  d = Math.round(Math.max(1, d * (1 - p.dr)));
-  c.hp -= d; c.sess.taken += d;
-  F.onHit(c);
-  if (sp) log(c, 'danger', `${m.n} ${sp.verb}！`);
-  log(c, 'enemy hit' + (crit ? ' crit' : ''), blk ? `你用盾擋下了 ${m.n} 的攻擊，只受到 ${fmt(d)} 點傷害。` : `${m.n} ${pick(['撲了上來', '咬了過來', '狠狠一擊'])}，你受到 ${fmt(d)} 點傷害${crit ? '（暴擊！）' : ''}。`);
-  gain(c, 'end', 1, r);
-  if (c.hp <= 0) faint(c, m);
-}
+// 怪物出手（蓄力、狀態、架式反擊等都在 arts.js）
+function monAct(c, m) { AR().monAct(c, m, stats(c)); }
 
 function faint(c, m) {
   emit(`${c.name} 在 B${c.loc.f}「${areaHere(c).n}」被「${m.n}」打倒了。`);
@@ -282,7 +235,8 @@ function tickChar(c, now) {
   if (c.state === 'away') return;
   const p = stats(c);
   if (c.state === 'rest') {
-    c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .02 * areaHere(c).regen * TICK);
+    c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .02 * areaHere(c).regen * (1 + p.restK) * TICK);
+    AR().restTick(c, p); // 精神力、冷卻、狀態慢慢退掉
     if (c.hp >= p.maxhp && c.hunt) { c.state = 'hunt'; log(c, 'sys', 'HP 回滿了，繼續狩獵。'); }
     return;
   }
@@ -313,15 +267,21 @@ function tickChar(c, now) {
     const fl = D.MON[m.k] && D.MON[m.k].flee;
     if (fl && m.age >= fl) { c.mons = c.mons.filter((x) => x !== m); log(c, 'rare', `${m.n} 飛走了……`); }
   }
-  if (!c.mons.length) { c.atb = Math.min(1, c.atb + p.spd / 100 * TICK); c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * TICK); return; }
+  // 系統 B：狀態、持續傷害、詠唱、精神力、冷卻（可能讓人倒下或打倒怪）
+  AR().fightTick(c, p);
+  if (c.state !== 'hunt' || c.loc.town || c.trip) return;
+  if (!c.mons.length) { if (AR().canAct(c)) c.atb = Math.min(1, c.atb + p.spd / 100 * TICK); c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * (1 + p.idleK) * TICK); return; }
   if (p.regen) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * p.regen * TICK);
-  // 行動條
-  c.atb += p.spd / 100 * TICK / p.gap;
-  if (c.atb >= 1) { c.atb -= 1; playerAct(c); }
+  // 行動條（詠唱中、暈眩、Mind Down 時不會動）
+  if (AR().canAct(c)) {
+    c.atb += p.spd / 100 * TICK / p.gap * AR().speedK(c);
+    if (c.atb >= 1) { c.atb -= 1; playerAct(c); }
+  }
   for (const m of [...c.mons]) {
     if (c.state !== 'hunt' || c.loc.town) break;
     if (!c.mons.includes(m)) continue;
-    m.atb += m.spd / 100 * TICK / MON_GAP;
+    const k = AR().monSpeedK(c, m); if (!k) continue; // 暈眩
+    m.atb += m.spd / 100 * TICK / MON_GAP * k;
     if (m.atb >= 1) { m.atb -= 1; monAct(c, m); }
   }
 }
@@ -629,24 +589,9 @@ function claimQuest(c) {
   const nx = Q.cur(c); if (nx) { log(c, 'sys', `新任務：「${nx.n}」${nx.d}`); if (Q.done(c)) questReady(c); }
   return null;
 }
-function learnTalent(c, k) {
-  const T = Q.TALENT[k]; if (!T) return '沒有這個天賦。';
-  c.tal = c.tal || {};
-  if ((c.tp || 0) - Q.tpUsed(c) <= 0) return '沒有天賦點了。';
-  if ((c.tal[k] || 0) >= T.max) return '已經點滿了。';
-  c.tal[k] = (c.tal[k] || 0) + 1;
-  log(c, 'sys', `天賦「${T.n}」升到 ${c.tal[k]} 級。`);
-  const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
-  return null;
-}
-function resetTalent(c) {
-  const used = Q.tpUsed(c); if (!used) return '還沒點任何天賦。';
-  const cost = used * Q.TALENT_RESET; if (c.money < cost) return `重置要 ₣${fmt(cost)}。`;
-  c.money -= cost; c.tal = {};
-  log(c, 'sys', `天賦重置了（₣${fmt(cost)}），${used} 點退回來了。`);
-  const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
-  return null;
-}
+// 天賦改成流派樹（arts.js）：learnTalent 學一個節點、resetTalent 付錢重置
+function learnTalent(c, k) { return AR().learnNode(c, k); }
+function resetTalent(c) { return AR().resetStyle(c); }
 
 function updateFalna(c) {
   const parts = [];
@@ -695,9 +640,7 @@ function drink(c) {
   if (c.potions <= 0) return '沒有藥水了。';
   const p = stats(c);
   if (c.hp >= p.maxhp) return 'HP 是滿的。';
-  const h = potHeal(p), before = c.hp;
-  c.hp = Math.min(p.maxhp, c.hp + h); c.potions--;
-  log(c, 'me', `喝藥 +${Math.round(c.hp - before)} HP（剩 ${c.potions}）`); afterPotion(c);
+  AR().drinkPotion(c, p, true);
   return null;
 }
 
@@ -720,7 +663,7 @@ function view(c) {
     bagN: Object.values(c.bag).reduce((a, b) => a + b, 0) + c.stoneN,
     bagV: c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0),
     loc: c.loc, maxFloor: c.maxFloor, state: c.state, hunt: c.hunt, tactic: c.tactic,
-    mons: c.mons.map((m) => ({ id: m.id, n: m.n, lv: m.lv || 1, rare: !!m.rare, elite: !!m.elite, boss: m.k === 'mino', hp: m.hp, maxhp: m.maxhp, atb: Math.min(1, m.atb) })),
+    mons: c.mons.map((m) => ({ id: m.id, n: m.n, lv: m.lv || 1, rare: !!m.rare, elite: !!m.elite, boss: m.k === 'mino', hp: Math.ceil(m.hp), maxhp: m.maxhp, atb: Math.min(1, m.atb) })),
     stair: c.maxFloor < D.MAX_FLOOR ? { f: c.maxFloor, lock: F.stairLocked(c, c.maxFloor), pct: Math.min(99, Math.floor((c.explore && c.explore[c.maxFloor] || 0) / D.exploreNeed(c.maxFloor) * 100)) } : null,
     area: c.loc.town || c.trip ? null : (({ n, d, t }) => ({ n, d, t: t || '' }))(areaHere(c)),
     trip: c.trip && { from: c.trip.from, to: c.trip.to, left: Math.ceil(c.trip.left), total: Math.round(c.trip.total) },
@@ -732,14 +675,14 @@ function view(c) {
         return { k: a.k, n: a.n, s: D.TRAITS[a.t || ''].s, d: D.TRAITS[a.t || ''].d, lo: Math.min(...lvs), hi: Math.max(...lvs), rare: !!a.rare };
       }) };
     }),
-    book: Object.entries(D.MON).map(([k, m]) => ({ n: m.n, lv: m.lv, rare: !!m.rare, kills: (c.book && c.book[k]) || 0,
+    book: Object.entries(D.MON).filter(([k, m]) => !k.startsWith('w_') && !m.hidden).map(([k, m]) => ({ n: m.n, lv: m.lv, rare: !!m.rare, kills: (c.book && c.book[k]) || 0,
       fl: Object.keys(D.FLOORS).filter((f) => D.FLOORS[f].areas.some((a) => a.mons.includes(k) || (a.rare && a.rare[0] === k))).map(Number),
       drops: (D.DROPS[k] || []).map(([n]) => n) })),
     incH: c.sess && c.sess.secs > 60 ? Math.round(c.sess.val / c.sess.secs * 3600) : 0,
     potCost: D.POTION.cost,
     quest: (() => { const q = Q.cur(c); if (!q) return null; const p = Q.progress(c);
       return { i: c.q.i + 1, total: Q.QUESTS.length, n: q.n, d: q.d, goal: Q.goalText(q.g, D.MON), have: p.have, need: p.need, done: p.have >= p.need, reward: Q.rewardText(q.r, I.STONES) }; })(),
-    tal: c.tal || {}, tp: (c.tp || 0) - Q.tpUsed(c), tpUsed: Q.tpUsed(c),
+    tal: c.tal || {}, tp: Q.tpAll(c) - Q.tpUsed(c), tpUsed: Q.tpUsed(c),
     atb: Math.min(1, c.atb), sess: c.sess,
     ...F.view(c),
     ...H.merge('view', c),
@@ -752,6 +695,8 @@ module.exports = {
   answer: F.answer, pickDev: F.pickDev, H,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   gearFx, gearView, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
+  // 系統 B 用的戰鬥工具
+  strike, playerAct, monAct, basicAttack, kill, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, MON_GAP,
 };
 
 F.bind({ log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,

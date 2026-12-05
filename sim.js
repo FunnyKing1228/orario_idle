@@ -3,12 +3,46 @@
 'use strict';
 const E = require('./engine');
 const D = require('./data');
+const AD = require('./artsdata');
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const HOURS = Number(arg('hours', 3)), RUNS = Number(arg('runs', 3));
 const WEAPONS = arg('weapon', 'dagger,sword,heavy,spear').split(',');
 const POT_STOCK = Number(arg('pots', 8));
 const GEAR = arg('gear', '1') === '1';
+const MAGIC = arg('magic', '1') === '1';
+const DBG = Number(arg('dbg', 0));
+const CASTER = arg('caster', '0') === '1'; // 法師機器人：買魔導書、點詠唱者、魔法優先 // 倒下時印最後幾行紀錄 // 錢夠就買便宜的魔導書（火花）
+// 系統 B：每種武器挑一個流派，照順序點
+const STYLE_PLAN = {
+  dagger: ['a_slip', 'a_rend', 'a_exec', 'a_ambush', 'a_shadow', 'a_mark', 'a_chain', 'a_venom', 'a_vanish'],
+  sword:  ['g_block', 'g_brace', 'g_auto', 'g_vigor', 'g_wall', 'g_last', 'g_grudge', 'g_bash', 'g_stagger'],
+  heavy:  ['b_thick', 'b_frenzy', 'b_lust', 'b_cleave', 'b_rage', 'b_storm', 'b_numb', 'b_undying', 'b_roar'],
+  spear:  ['r_herb', 'r_trap', 'r_pin', 'r_eye', 'r_kite', 'r_tempo', 'r_prey', 'r_hunt', 'r_scout'],
+};
+const AOE = { sword: 's_whirl', heavy: 'h_quake', spear: 'p_sweep' };
+// 機器人的戰術清單：喝藥、撤退、打斷蓄力、（治療魔法）、範圍、最強的武技／魔法、普攻
+function botGam(c) {
+  const t = c.wt, a = c.arts, n = E.H.api && require('./arts').slots(c);
+  const got = AD.ART_ORDER[t].filter((k) => (a.mastery[t] || 0) >= AD.ARTS[k].m);
+  const intArt = got.find((k) => AD.ARTS[k].int);
+  const L = [{ c: 'hpLt', x: 45, a: 'potion' }, { c: 'hpLt', x: 30, a: 'flee' }];
+  if (a.spells.includes('heal')) L.splice(0, 0, { c: 'hpLt', x: 55, a: 'spell:heal' });
+  L.push(intArt ? { c: 'tgCharge', a: 'art:' + intArt } : { c: 'tgCharge', a: 'guard' });
+  const aoe = AOE[t] && got.includes(AOE[t]) && AOE[t] !== intArt ? AOE[t] : null;
+  // 攻擊魔法：魔法攻擊比普攻弱太多就不用（像玩家看傷害數字決定）
+  const p = E.stats(c);
+  for (const k of a.spells) if (k !== 'heal' && ['hit', 'aoe'].includes(AD.SPELLS[k].t) && CASTER) L.splice(CASTER ? 3 : L.length, 0, { c: 'mpGt', x: 25, a: 'spell:' + k });
+  for (const k of a.spells) if (!CASTER && k !== 'heal' && ['hit', 'aoe'].includes(AD.SPELLS[k].t) && p.matk * AD.SPELLS[k].k * (AD.SPELLS[k].t === 'aoe' ? 2 : 1) >= p.atk * (1 + AD.SPELLS[k].ch / 2.5) * .8)
+    L.push({ c: 'mpGt', x: 40, a: 'spell:' + k });
+  if (aoe) L.push({ c: 'foes', x: 2, a: 'art:' + aoe });
+  for (const k of [...got].reverse()) if (k !== intArt && k !== aoe && !['s_stance', 'p_brace', 'h_wall', 'd_blur'].includes(k)) L.push({ c: 'always', a: 'art:' + k });
+  if (intArt) L.push({ c: 'always', a: 'art:' + intArt });
+  L.push({ c: 'always', a: 'attack' });
+  // 前面幾格最重要：格數不夠時保留喝藥、撤退、打斷，再來是傷害
+  const err = E.command(c, { a: 'gam', list: L.slice(0, Math.max(n, 4)) });
+  if (err) throw new Error(err);
+}
 
 const score = (p) => Math.sqrt(p.atk * (1 + p.crit * p.critDmg) * p.spd / p.gap * (1 + p.aoe * .3)) * Math.sqrt(p.maxhp * (1 + p.def * .15) / (1 - p.ev) / (1 - p.dr) / (1 - p.block * .7));
 function run(weapon, seed) {
@@ -38,7 +72,10 @@ function run(weapon, seed) {
     if (c.devPick) E.pickDev(c, ['hunter', 'abnorm', 'swift', 'heal', 'luck'].find((k) => !c.dev.includes(k)));
     if (!lvAt[c.lv]) lvAt[c.lv] = (t / 3600).toFixed(1);
     while (!E.claimQuest(c));
-    for (const k of ['might', 'tough', 'herb', 'guard', 'eye', 'nimble', 'luck', 'trade', 'walk']) while (!E.learnTalent(c, k));
+    for (const k of arg('nodes', '') ? arg('nodes').split(',') : CASTER ? ['c_focus', 'c_short', 'c_parallel', 'c_amp', 'c_well', 'c_over', 'c_chain', 'c_crit', 'c_ward'] : STYLE_PLAN[arg('style', c.wt)]) E.learnTalent(c, k);
+    if (CASTER) for (const k of ['spark', 'lance', 'blaze']) if (!c.arts.spells.includes(k) && c.arts.spells.length < 3 && c.money > AD.SPELLS[k].grim + 2000) E.command(c, { a: 'grim', k });
+    if (MAGIC && !c.arts.spells.includes('spark') && c.arts.spells.length < 3 && c.money > 12000) E.command(c, { a: 'grim', k: 'spark' });
+    botGam(c);
     // 像玩家一樣換裝：撿到的裝備比身上好就換，剩下的賣掉；錢夠（留 1000 買藥）就買商店的同類型武器和基本防具
     if (GEAR) {
       for (const [k, g] of Object.entries(D.GEAR)) if (g.src === 'shop' && (g.slot !== 'weapon' || g.sub === c.wt) && c.money - g.cost > 1000 && !(g.slot === 'shield' && c.wt === 'heavy')) {
@@ -63,7 +100,10 @@ function run(weapon, seed) {
   restock();
   while (t < HOURS * 3600) {
     t += E.TICK;
+    const fBefore = c.faintN || 0;
     E.tickChar(c, 0);
+    if (DBG && (c.faintN || 0) > fBefore) console.log(`--- 倒下 ${(t / 3600).toFixed(2)}h B${c.lastF} 藥${c.potions} 剩錢${c.money}\n` + c.log.slice(-DBG).map((l) => '  ' + l.s).join('\n'));
+    if (c.loc.f) c.lastF = c.loc.f + (c.loc.zone || '');
     // 回城條件：被打回城、或藥喝光又退去休息、或掛了 40 分鐘
     if (c.loc.town) restock();
     else if (!c.trip && ((c.state === 'rest' && c.potions === 0) || (c.sess && c.sess.secs > 2400))) E.toTown(c);
@@ -83,6 +123,6 @@ for (const w of WEAPONS) {
   for (let r = 0; r < RUNS; r++) {
     const { rows, c, lvAt } = run(w, 1000 + r * 7919);
     const faints = c.faintN || 0;
-    console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q} L${x.lv}偉${x.exc}技${x.sk}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）升級時間 ${JSON.stringify(lvAt)} 技能 ${c.skills.join(',')} 計數 ${JSON.stringify(c.cnt)}`);
+    console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q} L${x.lv}偉${x.exc}技${x.sk}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）升級時間 ${JSON.stringify(lvAt)} 技能 ${c.skills.join(',')} 計數 ${JSON.stringify(c.cnt)} 流派 ${Object.keys(c.arts.sn).join(',')} 魔法 ${c.arts.spells.join(',')} 熟練 ${Math.floor(c.arts.mastery[c.wt])}`);
   }
 }

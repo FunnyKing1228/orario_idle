@@ -1,1 +1,77 @@
-/* 由 arts 模組填寫 */
+/* 戰鬥流派（系統 B）：左邊角色卡的精神力／詠唱／狀態、怪物卡的蓄力和狀態、戰技分頁 */
+
+/* 左邊角色卡 */
+.mpbar { position: relative; height: 6px; margin-top: 4px; background: #262626; }
+.mpbar i { position: absolute; inset: 0 auto 0 0; background: var(--blue); transition: width .3s; }
+.mpbar .mpline { position: absolute; top: -2px; bottom: -2px; left: 10%; width: 1px; background: var(--red); opacity: .7; }
+.mpbar.low i { background: var(--purple); }
+.mpt { color: var(--blue); } .danger-t { color: var(--red); font-weight: 600; }
+.chantbar { position: relative; height: 16px; margin-top: 4px; border: 1px solid var(--purple); background: #1c1626; font-size: 11px; line-height: 14px; }
+.chantbar i { position: absolute; inset: 0 auto 0 0; background: rgba(176, 140, 232, .35); transition: width .45s linear; }
+.chantbar span { position: relative; padding-left: 6px; color: var(--purple); white-space: nowrap; }
+.pst { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-height: 0; }
+.pst span { font-size: 11px; border: 1px solid var(--line); padding: 0 5px; }
+.pst .bad { color: var(--red); border-color: #6a2c2c; } .pst .buff { color: var(--cyan); border-color: #2b5555; }
+
+/* 怪物卡 */
+.mon .mch { font-size: 11px; color: var(--red); font-weight: 600; min-height: 0; }
+.mon .mch:empty, .mon .mst:empty { display: none; }
+.mon.charging { border-color: var(--red); border-style: solid; animation: fadein .25s, axcharge .8s infinite alternate; }
+@keyframes axcharge { from { box-shadow: 0 0 0 rgba(224, 90, 90, 0); } to { box-shadow: 0 0 10px rgba(224, 90, 90, .5); } }
+.mon .mst { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.mon .mst span { font-size: 10px; padding: 0 4px; border: 1px solid var(--line); color: var(--dim); }
+.mon .mst .ms { color: var(--orange); border-color: #6a4a20; }
+.mon .mst .mw { color: var(--green); } .mon .mst .mr { color: var(--dim); }
+
+/* 戰技分頁 */
+.ax-subs { display: flex; gap: 6px; flex-wrap: wrap; }
+.ax-body { display: flex; flex-direction: column; gap: 8px; }
+.gam { display: flex; flex-direction: column; gap: 4px; }
+.gam-row { display: grid; grid-template-columns: 1.6em minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; border: 1px solid var(--line); padding: 4px 6px; }
+.gam-row .gi { color: var(--dim); text-align: right; }
+.gam-row .gc, .gam-row .ga { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.gam-row select { min-width: 0; max-width: 100%; flex: 1 1 auto; }
+.gam-row .garr { color: var(--dim); }
+.gam-row .gb { display: flex; gap: 2px; }
+.gam-row .gb .btn { padding: 1px 7px; }
+.gam-row.over { opacity: .45; border-style: dashed; }
+.gam-row.dis { opacity: .55; } .gam-row.dis select { text-decoration: line-through; }
+.gam-row .gover { grid-column: 2 / -1; }
+.mast { display: flex; flex-direction: column; gap: 3px; }
+.mrow { display: grid; grid-template-columns: 4.5em 1fr 9em; gap: 8px; align-items: center; color: var(--dim); }
+.mrow.cur { color: var(--text); }
+.mbar { position: relative; height: 5px; background: #262626; } .mbar i { position: absolute; inset: 0 auto 0 0; background: var(--orange); }
+.mrow.cur .mbar i { background: var(--gold); }
+.arts, .spells { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.art, .spell { border: 1px solid var(--line); padding: 6px 8px; }
+.art.lock { border-style: dashed; }
+.art .ah, .spell .ah { display: flex; gap: 6px; align-items: baseline; }
+.art.got .ah b { color: var(--gold); } .spell .ah b { color: var(--purple); }
+.art .tag { font-size: 10px; border: 1px solid var(--red); color: var(--red); padding: 0 4px; }
+.cdn { color: var(--orange); }
+.spell.empty { border-style: dashed; text-align: center; padding: 14px; }
+.el { font-size: 11px; border: 1px solid var(--line); padding: 0 4px; color: var(--cyan); }
+.sty-pick { display: flex; flex-wrap: wrap; gap: 4px; }
+.sty-d { margin: 2px 0; }
+.sty-grid { display: grid; grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr) 18px minmax(0, 1fr); gap: 6px; align-items: stretch; }
+.sty-grid .sc { display: flex; flex-direction: column; gap: 6px; }
+.sty-grid .sarr { display: flex; align-items: center; justify-content: center; color: var(--dim); }
+.sty-grid .sarr::before { content: '→'; }
+.tierh { text-align: center; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+.snode { display: flex; flex-direction: column; gap: 2px; text-align: left; background: transparent; color: var(--text); border: 1px solid var(--line); padding: 6px 8px; font: inherit; cursor: pointer; }
+.snode small { font-size: 11px; color: var(--dim); line-height: 1.4; }
+.snode.got { border-color: var(--gold); } .snode.got b { color: var(--gold); }
+.snode.can { border-color: var(--text); } .snode.can:hover { background: #1d1d1d; }
+.snode.open { opacity: .75; cursor: default; }
+.snode.lock { opacity: .35; border-style: dashed; cursor: default; }
+.snode:disabled { cursor: default; }
+
+@media (max-width: 700px) {
+  .gam-row { grid-template-columns: 1.4em minmax(0, 1fr); }
+  .gam-row .gc, .gam-row .ga, .gam-row .gb, .gam-row .gover { grid-column: 2; }
+  .gam-row .gb { justify-content: flex-end; }
+  .sty-grid { grid-template-columns: minmax(0, 1fr); }
+  .sty-grid .sarr::before { content: '↓'; }
+  .mrow { grid-template-columns: 4.5em 1fr 7.5em; }
+  .arts, .spells { grid-template-columns: 1fr; }
+}

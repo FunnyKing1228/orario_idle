@@ -118,7 +118,7 @@ function renderMons(v) {
     if (!e) {
       e = { el: document.createElement('div'), hp: m.hp };
       e.el.className = 'mon' + (m.boss ? ' boss' : m.elite ? ' elite' : m.rare ? ' rare' : '');
-      e.el.innerHTML = `<div class="top"><b>${esc(m.n)}</b><span class="lv">Lv${m.lv}</span><span class="hpn"></span></div><div class="hpbar"><i></i></div><div class="tb"><i></i></div>`;
+      e.el.innerHTML = `<div class="top"><b>${esc(m.n)}</b><span class="lv">Lv${m.lv}</span><span class="hpn"></span></div><div class="hpbar"><i></i></div><div class="tb"><i></i></div><div class="mch"></div><div class="mst"></div>`;
       monEls.set(m.id, e); box.appendChild(e.el);
     }
     if (m.hp < e.hp) float(e.el, '-' + (e.hp - m.hp));
@@ -126,6 +126,15 @@ function renderMons(v) {
     e.el.querySelector('.hpn').textContent = `${m.hp}/${m.maxhp}`;
     e.el.querySelector('.hpbar i').style.width = (m.hp / m.maxhp * 100) + '%';
     e.el.querySelector('.tb i').style.width = (m.atb * 100) + '%';
+    // 系統 B：蓄力、狀態、特性與弱點（看過 5 隻以上或學了偵查才看得到）
+    const x = (v.mx || {})[m.id];
+    if (x) {
+      const ch = x.ch ? `${x.cast ? '詠唱中' : '蓄力中'}：${x.ch}` : '';
+      if (e.ch !== ch) { e.ch = ch; e.el.querySelector('.mch').textContent = ch; e.el.classList.toggle('charging', !!ch); }
+      const st = [...x.st.map((s) => `<span class="ms">${esc(s.n)} ${s.t}</span>`), ...x.tags.map((t) => `<span class="mt">${esc(t)}</span>`),
+        x.weak.length ? `<span class="mw">弱${esc(x.weak.join(''))}</span>` : '', x.res.length ? `<span class="mr">抗${esc(x.res.join(''))}</span>` : ''].join('');
+      if (e.st !== st) { e.st = st; e.el.querySelector('.mst').innerHTML = st; }
+    }
   }
   for (const [id, e] of monEls) if (!alive.has(id)) {
     monEls.delete(id);
@@ -154,6 +163,17 @@ function render(m) {
   $('hpTxt').textContent = `${fmt(v.hp)}/${fmt(v.maxhp)}`;
   if (prevHp != null && v.hp !== prevHp && !town) float($('hpWrap'), (v.hp > prevHp ? '+' : '-') + Math.abs(v.hp - prevHp), v.hp > prevHp ? 'heal' : 'hurt');
   prevHp = v.hp;
+  // 精神力、詠唱、狀態（系統 B）
+  const ax = v.ax;
+  if (ax) {
+    $('mpBar').style.width = (ax.mp / Math.max(1, ax.maxmp) * 100) + '%';
+    $('mpWrap').classList.toggle('low', ax.mp <= ax.maxmp * .1);
+    $('mpTxt').textContent = `MP ${ax.mp}/${ax.maxmp}`;
+    $('mdTxt').textContent = ax.md ? `Mind Down ${ax.md} 秒` : '';
+    $('chantWrap').hidden = !ax.chant;
+    if (ax.chant) { $('chantBar').style.width = (ax.chant.pct * 100) + '%'; $('chantTxt').textContent = `詠唱「${ax.chant.n}」 ${ax.chant.left}s`; }
+    once('pst', ax.st, () => { $('pSt').innerHTML = ax.st.map((s) => `<span class="${s.bad ? 'bad' : 'buff'}">${esc(s.n)}${s.t != null ? ' ' + s.t : ''}</span>`).join(''); });
+  }
   const st = v.stair;
   $('expBar').style.width = (st ? st.pct : 100) + '%';
   $('expTxt').textContent = st ? (st.lock && st.pct >= 99 ? `B${st.f} 的樓梯找到了（中層要 Lv.2）` : `B${st.f} 探索 ${st.pct}%`) : '全部探索完畢';
@@ -200,7 +220,7 @@ function render(m) {
   // 中：行動頁
   const fn = (f) => f ? `B${f}` : '地面';
   $('where').innerHTML = trip ? `<span class="fl">移動中</span> ・ <span class="an">${fn(trip.from)} → ${fn(trip.to)}</span>`
-    : town ? '<span class="fl">地面</span> ・ <span class="an">巴別塔廣場</span>' : `<span class="fl">第 ${v.loc.f} 層</span> ・ <span class="an">${esc(v.area.n)}</span>`;
+    : town ? '<span class="fl">地面</span> ・ <span class="an">巴別塔廣場</span>' : `<span class="fl">${v.loc.f === 0 ? '地面' : `第 ${v.loc.f} 層`}</span> ・ <span class="an">${esc(v.area.n)}</span>`;
   $('trait').textContent = trip ? (trip.to ? '沿著樓梯往下走。' : '背著戰利品往地面走。') : town ? '迷宮都市歐拉麗的中心。公會、主神、商店都在這裡。' : (v.area.d || '一般的地下城通道。');
   $('danger').textContent = trip ? '' : town ? '安全' : (v.area.t ? v.area.t === 'spring' ? '較安全' : '危險' : '一般');
   $('trip').hidden = !trip;
@@ -424,31 +444,31 @@ function renderTab(v) {
     $('tab-tactic').innerHTML = `<div class="subtabs"><b>戰鬥</b></div>
       <div class="pill">⚙ 生存設定</div>
       <label class="check"><input type="checkbox" id="tStop" ${t.stopNoPot ? 'checked' : ''}><span></span>藥水用光時停止自動狩獵</label>
-      <div class="slider"><span>自動喝藥：HP <b id="tPotV">${t.potAt}%</b> 以下</span><input type="range" min="0" max="90" step="5" id="tPot" value="${t.potAt}"></div>
       <div class="slider"><span>自動挑戰：HP <b id="tEngV">${t.engageAt || 0}%</b> 以上才進攻</span><input type="range" min="0" max="100" step="5" id="tEng" value="${t.engageAt || 0}"></div>
-      <div class="slider"><span>撤退：沒藥且 HP <b id="tFleeV">${t.fleeAt}%</b> 以下</span><input type="range" min="0" max="90" step="5" id="tFlee" value="${t.fleeAt}"></div>
       <div class="slider"><span>遇到牛頭人（異常事態）來不及決定時</span><select id="tMino"><option value="flee" ${t.mino !== 'fight' ? 'selected' : ''}>逃跑</option><option value="fight" ${t.mino === 'fight' ? 'selected' : ''}>迎戰</option></select></div>
-      <div class="dim small">每次輪到你出手，照順序檢查：喝藥 → 撤退 → 攻擊最早出現的怪。「自動挑戰」是 HP 不夠時先不引新的怪，等兩波之間自然回血。</div>` + filterHtml();
+      <div class="dim small">「自動挑戰」是 HP 不夠時先不引新的怪，等兩波之間自然回血。</div>
+      <div class="pill">⚔ 戰術清單</div>
+      <div class="small">每次輪到你出手要做什麼（喝藥、撤退、武技、魔法…）改成在「戰術清單」裡排：從上往下檢查，第一條成立的就做。</div>
+      <div><button class="btn" data-tabgo="arts">到「戰技」分頁編輯戰術清單</button></div>` + filterHtml();
     for (const x of document.querySelectorAll('[data-fs]')) x.onchange = () => cmd('filter', { grid: { [x.dataset.fs]: { [x.dataset.fq]: x.checked } } });
     if ($('fMin')) $('fMin').onchange = () => cmd('filter', { minF: +$('fMin').value });
-    const upd = () => { $('tPotV').textContent = $('tPot').value + '%'; $('tEngV').textContent = $('tEng').value + '%'; $('tFleeV').textContent = $('tFlee').value + '%'; };
-    const commit = () => cmd('tactic', { potAt: +$('tPot').value, fleeAt: +$('tFlee').value, engageAt: +$('tEng').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
+    const upd = () => { $('tEngV').textContent = $('tEng').value + '%'; };
+    const commit = () => cmd('tactic', { engageAt: +$('tEng').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
     $('tMino').onchange = commit;
-    for (const id of ['tPot', 'tEng', 'tFlee']) { $(id).oninput = upd; $(id).onchange = commit; }
+    for (const id of ['tEng']) { $(id).oninput = upd; $(id).onchange = commit; }
     $('tStop').onchange = commit;
   });
-  else if (tab === 'quest' && CAT) once('quest', [v.quest, v.tal, v.tp, v.money, !!v.loc.town], () => {
-    const q = v.quest, town = !!v.loc.town, T = CAT.talent;
+  else if (tab === 'quest' && CAT) once('quest', [v.quest, v.tp, v.tpUsed, !!v.loc.town], () => {
+    const q = v.quest, town = !!v.loc.town;
     let h = '<div class="cardh">公會任務</div>';
     h += q ? `<div class="icard q-${q.done ? 'named' : 'plain'}"><div class="ihead"><b>${esc(q.n)}</b><span class="sp"></span><span class="dim small">${q.i}/${q.total}</span></div>
       <div class="idesc">${esc(q.d)}</div><div>${esc(q.goal)}：<b>${q.have}/${q.need}</b></div><div class="dim small">獎勵：${esc(q.reward)}</div>
       <div class="row"><button class="btn" data-act="quest" ${q.done && town ? '' : 'disabled'}>${q.done ? (town ? '領獎勵' : '回地面領獎勵') : '進行中'}</button></div></div>`
       : '<div class="dim">任務都做完了。</div>';
-    h += `<div class="cardh" style="margin-top:14px">天賦 <span class="dim small">剩 ${v.tp} 點・已用 ${v.tpUsed} 點</span><span class="sp"></span><button class="btn small" data-act="talreset" ${town && v.tpUsed ? '' : 'disabled'}>重置 ₣${fmt(v.tpUsed * T.reset)}</button></div>`;
-    h += '<div class="talgrid">' + Object.entries(T.list).map(([k, t]) => { const lv = v.tal[k] || 0;
-      return `<div class="tal ${lv ? 'on' : ''}"><div><b>${esc(t.n)}</b> <span class="dim small">${lv}/${t.max}</span></div><div class="dim small">${esc(t.d)} 每級 ${esc(t.per)}</div>
-        <div class="pips">${'■'.repeat(lv)}${'□'.repeat(t.max - lv)}</div><button class="btn small" data-act="talent" data-k="${k}" ${v.tp > 0 && lv < t.max ? '' : 'disabled'}>＋</button></div>`; }).join('') + '</div>';
-    h += '<div class="dim small">天賦點從公會任務拿。重置在地面，每點 ₣' + fmt(T.reset) + '。</div>';
+    // 天賦改成流派樹（戰技分頁）
+    h += `<div class="cardh" style="margin-top:14px">流派點數 <span class="dim small">剩 <b class="${v.tp > 0 ? 'gold' : ''}">${v.tp}</b> 點・已用 ${v.tpUsed} 點</span></div>
+      <div class="small">任務給的點數和每次升級的 2 點，拿去點「流派樹」：盾衛、刺客、狂戰士、魔法劍士、詠唱者、遊俠。節點會改變打法，不只是加數字。</div>
+      <div><button class="btn" data-tabgo="arts">到「戰技」分頁點流派</button></div>`;
     $('tab-quest').innerHTML = h;
   });
   else if (tab === 'sess') once('sess', Math.floor(Date.now() / 2000), () => {
@@ -532,7 +552,7 @@ $('huntBtn').onclick = () => V && cmd('hunt', { on: !V.hunt });
 const EXT = { tabs: {}, always: [] };
 window.OI = {
   $, esc, fmt, cmd, once, keys, RANKS, STATN, STATE, toast: (s) => toast(s), float,
-  get V() { return V; }, get CAT() { return CAT; }, get G() { return G; }, get tab() { return tab; },
+  get V() { return V; }, get CAT() { return CAT; }, get G() { return G; }, get curTab() { return tab; },
   tab(k, n, fn, before) {
     EXT.tabs[k] = { n, fn };
     const b = document.createElement('button'); b.dataset.tab = k; b.textContent = n;

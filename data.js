@@ -4,30 +4,35 @@
 // 怪物基本值：B1–4 沿用動作版（index.html 的 MON），B5 以下照原作上層的怪物新增
 // lv 只是顯示用的強弱標記；實際強度 = 基本值 × 樓層倍率 × 區域倍率
 // rare：稀有怪；flee：幾秒內沒打倒就跑掉
+// 戰鬥機制（系統 B，見 arts.js）：
+//   tele：{ every, k, n, verb, st, el, mag, cast } 每 every 次行動先「蓄力」一回合（n 是蓄力的樣子），下一下 ×k；
+//         可以被打斷或暈眩取消。mag：魔法傷害（無視防禦和盾）；cast：詠唱，打中牠有機會打斷。st：附加狀態 { 名稱: [機率, 秒] }
+//   weak／resist：屬性弱點（×1.5）和抗性（×0.5）；tags：armored flying swarm caster regen（見 artsdata.js 的 TAGS）
+//   hit：普通攻擊打中時的附加狀態 { bleed／poison／burn／slow／stun: [機率, 秒] }，drain: [機率, 精神力]
 const MON = {
   goblin:  { n: '哥布林',     lv: 1, hp: 18,  atk: 6,  def: 0,  spd: 34, dex: 18,  val: 12 },
   kobold:  { n: '狗頭人',     lv: 1, hp: 22,  atk: 7,  def: 1,  spd: 48, dex: 40,  val: 16 },
-  moth:    { n: '苔蛾',       lv: 2, hp: 14,  atk: 5,  def: 0,  spd: 68, dex: 70,  val: 14 },
-  frog:    { n: '青蛙射手',   lv: 2, hp: 20,  atk: 8,  def: 1,  spd: 40, dex: 60,  val: 18 },
-  lizard:  { n: '洞窟蜥蜴',   lv: 3, hp: 34,  atk: 9,  def: 3,  spd: 30, dex: 55,  val: 26 },
-  rabbit:  { n: '針兔',       lv: 3, hp: 26,  atk: 10, def: 1,  spd: 70, dex: 80,  val: 24 },
-  shadow:  { n: '戰爭陰影',   lv: 4, hp: 40,  atk: 14, def: 3,  spd: 60, dex: 90,  val: 40 },
-  ant:     { n: '殺人蟻',     lv: 4, hp: 55,  atk: 12, def: 8,  spd: 40, dex: 60,  val: 40 },
-  pmoth:   { n: '紫蛾',       lv: 4, hp: 30,  atk: 10, def: 1,  spd: 70, dex: 100, val: 34 },
-  armored: { n: '硬甲獸',     lv: 5, hp: 60,  atk: 11, def: 14, spd: 28, dex: 50,  val: 50 },
-  orc:     { n: '半獸人',     lv: 5, hp: 90,  atk: 18, def: 5,  spd: 30, dex: 60,  val: 60 },
-  imp:     { n: '小惡魔',     lv: 5, hp: 36,  atk: 13, def: 2,  spd: 80, dex: 120, val: 44 },
-  bat:     { n: '壞蝙蝠',     lv: 5, hp: 28,  atk: 11, def: 1,  spd: 90, dex: 130, val: 36 },
-  silver:  { n: '銀背猩猩',   lv: 6, hp: 120, atk: 22, def: 6,  spd: 45, dex: 80,  val: 90 },
-  papilio: { n: '藍蝶',       lv: 3, hp: 30,  atk: 2,  def: 0,  spd: 100, dex: 150, val: 60, rare: 1, flee: 12 },
-  dragon:  { n: '幼龍',       lv: 8, hp: 320, atk: 30, def: 10, spd: 40, dex: 90,  val: 400, rare: 1 },
-  // 異常事態：跑到上層的牛頭人（fixed：不吃樓層倍率；sp：每幾下來一次重的）
-  mino:    { n: '牛頭人',     lv: 10, hp: 700, atk: 50, def: 12, spd: 50, dex: 110, val: 600, rare: 1, fixed: 1, sp: { every: 3, k: 1.6, verb: '掄起拳頭狠狠砸下' } },
+  moth:    { n: '苔蛾',       lv: 2, hp: 14,  atk: 5,  def: 0,  spd: 68, dex: 70,  val: 14, tags: ['flying'], weak: ['fire'] },
+  frog:    { n: '青蛙射手',   lv: 2, hp: 20,  atk: 8,  def: 1,  spd: 40, dex: 60,  val: 18, weak: ['ice'] },
+  lizard:  { n: '洞窟蜥蜴',   lv: 3, hp: 34,  atk: 9,  def: 3,  spd: 30, dex: 55,  val: 26, weak: ['ice'], resist: ['fire'], tele: { every: 5, k: 1.8, n: '甩尾', verb: '把尾巴狠狠甩了過來' } },
+  rabbit:  { n: '針兔',       lv: 3, hp: 26,  atk: 10, def: 1,  spd: 70, dex: 80,  val: 24, hit: { bleed: [.25, 5] } },
+  shadow:  { n: '戰爭陰影',   lv: 4, hp: 40,  atk: 14, def: 3,  spd: 60, dex: 90,  val: 40, weak: ['light'], resist: ['dark'], hit: { bleed: [.25, 6] }, tele: { every: 4, k: 2, n: '指刃', verb: '十根指刃一起劃了過來' } },
+  ant:     { n: '殺人蟻',     lv: 4, hp: 55,  atk: 12, def: 8,  spd: 40, dex: 60,  val: 40, tags: ['swarm'], weak: ['fire'] },
+  pmoth:   { n: '紫蛾',       lv: 4, hp: 30,  atk: 10, def: 1,  spd: 70, dex: 100, val: 34, tags: ['flying'], weak: ['fire'], hit: { poison: [.35, 6] } },
+  armored: { n: '硬甲獸',     lv: 5, hp: 60,  atk: 11, def: 10, spd: 28, dex: 50,  val: 50, tags: ['armored'], weak: ['thunder'], tele: { every: 4, k: 2.2, n: '縮成一團', verb: '整個滾過來撞上你' } },
+  orc:     { n: '半獸人',     lv: 5, hp: 90,  atk: 18, def: 5,  spd: 30, dex: 60,  val: 60, weak: ['fire'], tele: { every: 3, k: 2, n: '高舉棍棒', verb: '一棍砸了下來', st: { stun: [.5, 1.5] } } },
+  imp:     { n: '小惡魔',     lv: 5, hp: 36,  atk: 13, def: 2,  spd: 80, dex: 120, val: 44, tags: ['caster', 'flying'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 1.8, n: '詠唱火球', verb: '放出了火球', el: 'fire', mag: 1, cast: 1, st: { burn: [.5, 5] } } },
+  bat:     { n: '壞蝙蝠',     lv: 5, hp: 28,  atk: 11, def: 1,  spd: 90, dex: 130, val: 36, tags: ['flying', 'swarm'], weak: ['wind'], hit: { drain: [1, 3] } },
+  silver:  { n: '銀背猩猩',   lv: 6, hp: 120, atk: 22, def: 6,  spd: 45, dex: 80,  val: 90, tags: ['regen'], weak: ['fire'], tele: { every: 3, k: 2.4, n: '捶胸', verb: '整個身體衝撞過來', st: { stun: [.6, 1.5] } } },
+  papilio: { n: '藍蝶',       lv: 3, hp: 30,  atk: 2,  def: 0,  spd: 100, dex: 150, val: 60, rare: 1, flee: 12, tags: ['flying'] },
+  dragon:  { n: '幼龍',       lv: 8, hp: 320, atk: 30, def: 8,  spd: 40, dex: 90,  val: 400, rare: 1, tags: ['armored'], weak: ['ice'], resist: ['fire'], tele: { every: 3, k: 2.5, n: '深吸一口氣', verb: '噴出了火焰吐息', el: 'fire', mag: 1, st: { burn: [1, 6] } } },
+  // 異常事態：跑到上層的牛頭人（fixed：不吃樓層倍率）
+  mino:    { n: '牛頭人',     lv: 10, hp: 700, atk: 50, def: 12, spd: 50, dex: 110, val: 600, rare: 1, fixed: 1, tele: { every: 3, k: 2, n: '掄起拳頭', verb: '狠狠砸了下來', st: { stun: [.5, 1.5] } } },
   // 中層（B13 起，Lv.2 才能進）
-  almiraj: { n: '一角兔',     lv: 9,  hp: 70,  atk: 20, def: 3,  spd: 95, dex: 150, val: 70 },
-  hound:   { n: '地獄犬',     lv: 10, hp: 100, atk: 22, def: 6,  spd: 60, dex: 110, val: 100, sp: { every: 4, k: 2, verb: '張開嘴噴出火焰' } },
-  lizman:  { n: '蜥蜴人',     lv: 11, hp: 140, atk: 26, def: 12, spd: 45, dex: 110, val: 120 },
-  minotaur:{ n: '牛頭人',     lv: 12, hp: 260, atk: 34, def: 14, spd: 45, dex: 110, val: 200, sp: { every: 3, k: 1.6, verb: '掄起拳頭狠狠砸下' } },
+  almiraj: { n: '一角兔',     lv: 9,  hp: 70,  atk: 20, def: 3,  spd: 95, dex: 150, val: 70, tags: ['swarm'], hit: { bleed: [.2, 4] } },
+  hound:   { n: '地獄犬',     lv: 10, hp: 100, atk: 22, def: 6,  spd: 60, dex: 110, val: 100, weak: ['ice'], resist: ['fire'], tele: { every: 4, k: 2.2, n: '吸氣', verb: '張開嘴噴出火焰', el: 'fire', mag: 1, st: { burn: [1, 5] } } },
+  lizman:  { n: '蜥蜴人',     lv: 11, hp: 140, atk: 26, def: 9,  spd: 45, dex: 110, val: 120, tags: ['armored', 'regen'], weak: ['thunder'], tele: { every: 4, k: 2, n: '舉起石斧', verb: '一斧劈了下來' } },
+  minotaur:{ n: '牛頭人',     lv: 12, hp: 260, atk: 34, def: 14, spd: 45, dex: 110, val: 200, tele: { every: 3, k: 2, n: '掄起拳頭', verb: '狠狠砸了下來', st: { stun: [.5, 1.5] } } },
 };
 
 // [名稱, 售價, 掉落率]（B1–4 是動作版的 DROPS，去掉重量）

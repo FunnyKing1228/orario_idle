@@ -23,7 +23,7 @@ let chatSeq = 0;
 const dirty = new Set();
 const fileOf = (key) => path.join(DATA_DIR, key.replace(/[^a-zA-Z0-9_-]/g, '_') + '.json');
 for (const f of fs.readdirSync(DATA_DIR)) {
-  if (!f.endsWith('.json')) continue;
+  if (!f.endsWith('.json') || f === 'world.json') continue; // world.json 是世界狀態，不是角色
   try {
     const c = JSON.parse(fs.readFileSync(path.join(DATA_DIR, f), 'utf8'));
     c.online = false;
