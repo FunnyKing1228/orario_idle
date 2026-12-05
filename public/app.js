@@ -189,10 +189,13 @@ function render(m) {
   $('money').textContent = fmt(v.money); $('potions').textContent = v.potions;
   $('bag').textContent = v.bagN ? `背包 ${v.bagN} 件 ≈ ₣${fmt(v.bagV)}` : '背包是空的';
   // 隊伍（現在只有自己）
+  // 隊伍卡：組隊模組（party_ui.js）設了 OI.ownsParty 就交給它畫
+  if (!window.OI || !OI.ownsParty) {
   $('mName').textContent = v.name;
   $('mSub').textContent = `Lv${v.lv} ・ ${STATE[v.state] || v.state}`;
   $('mHp').style.width = (pct * 100) + '%';
   $('mHpTxt').textContent = `HP ${fmt(v.hp)} / ${fmt(v.maxhp)}`;
+  }
   // 恩惠
   once('st', [v.st, v.pend, v.atk, v.def, v.spd], () => {
     let h = '', sum = 0;
