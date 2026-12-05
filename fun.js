@@ -89,9 +89,14 @@ function addExc(c, n, why) {
 const canLevel = (c) => c.lv < MAX_LV && c.exc >= need(c) && bestStat(c) >= LV_STAT;
 
 // ---------------- 狩獵中每 0.5 秒 ----------------
+// 真人組隊：同場的人都看得到（不在隊伍裡就是自己）
+const crew = (c) => (X.crew ? X.crew(c) : [c]);
+const tell = (c, cls, s) => { for (const x of crew(c)) X.log(x, cls, s); };
 function tick(c, p) {
   const e = c.ev;
   if (e.near > 0) e.near -= TICK;
+  // 真人組隊：隊員不自己觸發，跟著隊長的（自己的倒數停著，離隊後接著算）
+  if (X.follower && X.follower(c)) { e.cur = null; e.ask = null; return; }
   if (e.ask) {
     e.ask.t -= TICK;
     if (e.ask.t <= 0) answer(c, c.tactic.mino || 'flee', true);
@@ -127,21 +132,14 @@ function fire(c, p) {
   switch (k) {
     case 'party':
       c.ev.cur = { k, t: 30, kills: 0 };
-      X.log(c, 'danger ev', '【異常事態】怪物宴會！牆壁接連裂開，怪物一隻接一隻湧了出來！');
+      tell(c, 'danger ev', '【異常事態】怪物宴會！牆壁接連裂開，怪物一隻接一隻湧了出來！');
       c.spawnIn = 0;
       break;
     case 'elite':
       c.ev.cur = { k, t: 60, spawned: false };
-      X.log(c, 'rare ev', '【異常事態】空氣變得沉重……附近有吃了同類魔石的「強化種」。');
+      tell(c, 'rare ev', '【異常事態】空氣變得沉重……附近有吃了同類魔石的「強化種」。');
       break;
-    case 'bag': {
-      cnt(c, 'bag');
-      const r2 = X.rnd();
-      if (r2 < .4) { const n = 1 + Math.floor(X.rnd() * 3); c.potions += n; X.log(c, 'loot ev', `【發現】岩縫裡有個被丟下的背包，裡面有 ${n} 瓶回復藥水。`); }
-      else if (r2 < .75) { const v = Math.round(f * 40 * fk * (1 + X.rnd())); c.money += v; X.log(c, 'loot ev', `【發現】一個沾滿灰塵的錢袋，裡面有 ₣${fmt(v)}。`); }
-      else { const sk = X.rnd() < .8 ? 'enh' : 'reroll'; c.ws[sk] = (c.ws[sk] || 0) + 1; c.invVer++; X.log(c, 'loot ev', `【發現】被丟下的背包裡有一顆${I.STONES[sk].n}。`); }
-      break;
-    }
+    case 'bag': for (const x of crew(c)) bag(x, f, fk); break; // 組隊：每個人各撿到一份
     case 'hurt':
       if (c.potions >= 3) {
         c.potions--; cnt(c, 'help');
@@ -150,19 +148,31 @@ function fire(c, p) {
         X.log(c, 'sys ev', `【相遇】${fam}的冒險者受了傷靠在牆邊。你分了一瓶藥水給他。「謝了……回到地面一定答謝你。」`);
       } else X.log(c, 'sys ev', '【相遇】一個受傷的冒險者靠在牆邊。你沒有多的藥水，只能告訴他往上的路。');
       break;
-    case 'spring': {
-      const before = c.hp; c.hp = p.maxhp;
-      X.log(c, 'loot ev', `【發現】岩壁後面藏著一小池泉水，喝了之後全身都輕了（+${Math.round(c.hp - before)} HP）。`);
+    case 'spring':
+      for (const x of crew(c)) {
+        if (x.hp <= 0) continue;
+        const mx = X.stats(x).maxhp, before = x.hp; x.hp = mx;
+        X.log(x, 'loot ev', `【發現】岩壁後面藏著一小池泉水，${x === c ? '' : '大家輪流'}喝了之後全身都輕了（+${Math.round(x.hp - before)} HP）。`);
+      }
       break;
-    }
     case 'mino':
       c.cnt.minoSeen = (c.cnt.minoSeen || 0) + 1;
       c.ev.ask = { k, t: 20 };
-      X.log(c, 'danger ev', '【異常事態】地面在震動……一頭牛頭人出現在通道的另一頭！牠是中層的怪物，不該在這裡。');
+      tell(c, 'danger ev', '【異常事態】地面在震動……一頭牛頭人出現在通道的另一頭！牠是中層的怪物，不該在這裡。');
       X.log(c, 'danger ev', `要迎戰還是逃跑？（20 秒後照設定自動：${c.tactic.mino === 'fight' ? '迎戰' : '逃跑'}）`);
+      for (const x of crew(c)) if (x !== c) X.log(x, 'danger ev', `隊長 ${c.name} 正在決定要迎戰還是逃跑……`);
       X.emit(`${c.name} 在 B${f} 遇到了不該出現在上層的牛頭人！`);
       break;
   }
+}
+
+// 遺落的背包（組隊時每個人各一份）
+function bag(c, f, fk) {
+  cnt(c, 'bag');
+  const r2 = X.rnd();
+  if (r2 < .4) { const n = 1 + Math.floor(X.rnd() * 3); c.potions += n; X.log(c, 'loot ev', `【發現】岩縫裡有個被丟下的背包，裡面有 ${n} 瓶回復藥水。`); }
+  else if (r2 < .75) { const v = Math.round(f * 40 * fk * (1 + X.rnd())); c.money += v; X.log(c, 'loot ev', `【發現】一個沾滿灰塵的錢袋，裡面有 ₣${fmt(v)}。`); }
+  else { const sk = X.rnd() < .8 ? 'enh' : 'reroll'; c.ws[sk] = (c.ws[sk] || 0) + 1; c.invVer++; X.log(c, 'loot ev', `【發現】被丟下的背包裡有一顆${I.STONES[sk].n}。`); }
 }
 
 // 牛頭人：迎戰或逃跑
@@ -172,13 +182,15 @@ function answer(c, a, auto) {
   const p = X.stats(c);
   if (a !== 'fight') {
     const ok = X.rnd() < clamp(.45 + (p.spd - 50) / 150, .25, .9);
+    const cr = crew(c), team = cr.length > 1;
     if (ok) {
-      X.log(c, 'sys ev', `${auto ? '（自動）' : ''}你轉身拚命地跑，牛頭人的咆哮在身後越來越遠……逃掉了。`);
-      c.mons = []; c.state = 'rest';
+      tell(c, 'sys ev', `${auto ? '（自動）' : ''}${team ? `隊長 ${c.name} 喊了一聲「撤！」，大家` : '你'}轉身拚命地跑，牛頭人的咆哮在身後越來越遠……逃掉了。`);
+      for (const m of c.mons) if (m) m.gone = 1; // 組隊：共用的怪一起甩掉
+      for (const x of cr) { x.mons = []; x.state = 'rest'; }
       return null;
     }
-    X.log(c, 'danger ev', '你想逃，但牛頭人比你快——退路被擋住了！只能打了！');
-  } else X.log(c, 'danger ev', `${auto ? '（自動）' : ''}你握緊武器，朝牛頭人衝了過去。`);
+    tell(c, 'danger ev', team ? `${c.name} 想帶大家逃，但牛頭人比你們快——退路被擋住了！只能打了！` : '你想逃，但牛頭人比你快——退路被擋住了！只能打了！');
+  } else tell(c, 'danger ev', `${auto ? '（自動）' : ''}${crew(c).length > 1 ? `隊長 ${c.name} 決定迎戰！大家握緊武器，` : '你握緊武器，'}朝牛頭人衝了過去。`);
   e.cur = { k: 'mino', t: 999 };
   X.spawnK(c, 'mino');
   return null;
@@ -187,14 +199,20 @@ function answer(c, a, auto) {
 function endParty(c) {
   const e = c.ev, k = e.cur.kills, f = c.loc.f;
   e.cur = null;
-  cnt(c, 'party');
-  X.log(c, 'loot ev', `怪物宴會結束了。你在宴會中打倒了 ${k} 隻怪物。`);
-  if (k >= 6) addExc(c, 1, '從怪物宴會中生還');
-  const v = Math.round(f * 30 * D.floorK(f) * (1 + k / 6));
-  c.money += v;
-  X.log(c, 'loot ev', `在怪物留下的殘骸裡找到 ₣${fmt(v)}。`);
-  const it = I.rollDrop(X.R, f, true, 1);
-  if (it) X.pickUp(c, it);
+  const cr = crew(c), team = cr.length > 1;
+  // 組隊時怪比較多比較硬：照人數換算成「一個人打倒的量」來判斷生還偉業和獎勵
+  const kk = team ? k / cr.length * 1.5 : k;
+  for (const x of cr) {
+    if (x.hp <= 0) continue;
+    cnt(x, 'party');
+    X.log(x, 'loot ev', team ? `怪物宴會結束了。隊伍在宴會中打倒了 ${k} 隻怪物。` : `怪物宴會結束了。你在宴會中打倒了 ${k} 隻怪物。`);
+    if (kk >= 6) addExc(x, 1, '從怪物宴會中生還');
+    const v = Math.round(f * 30 * D.floorK(f) * (1 + kk / 6));
+    x.money += v;
+    X.log(x, 'loot ev', `在怪物留下的殘骸裡找到 ₣${fmt(v)}。`);
+    const it = I.rollDrop(X.R, f, true, 1);
+    if (it) X.pickUp(x, it);
+  }
 }
 
 // 新的怪出現時：如果正在等強化種，就把這隻變成強化種
@@ -206,13 +224,13 @@ function decorate(c, m) {
   m.hp = m.maxhp = Math.round(m.maxhp * 3);
   m.atk *= 1.4; m.def *= 1.3; m.dex *= 1.1; m.val *= 5; m.lv += 2;
   m.n = '強化種・' + m.n;
-  X.log(c, 'rare ev', `${m.n} 出現了！眼睛泛著紅光，體型比同類大了一圈。`);
+  tell(c, 'rare ev', `${m.n} 出現了！眼睛泛著紅光，體型比同類大了一圈。`);
 }
 
 function onKill(c, m) {
   const e = c.ev, f = c.loc.f;
   cnt(c, 'kill');
-  if (e.cur && e.cur.k === 'party') e.cur.kills++;
+  if (e.cur && e.cur.k === 'party' && !m._cok) e.cur.kills++; // 組隊的怪由 coop.kill 算在隊長身上（一隻只算一次）
   if (m.elite) {
     cnt(c, 'elite');
     addExc(c, 1, `打倒強化種（${m.n.replace('強化種・', '')}）`);

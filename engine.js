@@ -776,6 +776,7 @@ module.exports = {
 };
 
 F.bind({ log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
+  crew: (c) => PY().CO().crew(c), follower: (c) => PY().CO().follower(c), // 真人組隊：突發事件由隊長觸發、全隊共享
   onAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 給外掛模組用的引擎工具（ARCH.md 第 3 節）
 Object.assign(H.api, { log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,

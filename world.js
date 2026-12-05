@@ -1451,6 +1451,39 @@ function partyEvent(c, id, type, data) {
   d.ver++; W.ver++;
 }
 H.on('partyEvent', (c, id, type, data) => { ensure(); try { partyEvent(c, id, type, data); } catch (e) { console.error('partyEvent', type, e.message); } });
+// 真人組隊的紀錄（coop.js 發）：合作紀錄、眷族聲望、計數
+function coopRec(c) { const d = wdOf(c); return d.co || (d.co = { runs: 0, secs: 0, kills: 0, big: 0, falls: 0, seen: 0, with: {} }); }
+function coopEvent(c, type, data) {
+  data = data || {};
+  const d = wdOf(c), r = coopRec(c);
+  switch (type) {
+    case 'end': { // 一段一起狩獵結束（回到地面、離隊、解散）
+      r.runs++; r.secs += data.secs || 0; r.kills += data.kills || 0; r.big += data.big || 0;
+      for (const n of data.with || []) {
+        const w = r.with[n] || (r.with[n] = { runs: 0, secs: 0, kills: 0 });
+        w.runs++; w.secs += data.secs || 0; w.kills += data.kills || 0; w.last = clock().day;
+      }
+      const ks = Object.keys(r.with);
+      if (ks.length > 30) { ks.sort((a, b) => r.with[a].secs - r.with[b].secs); for (const k of ks.slice(0, ks.length - 30)) delete r.with[k]; }
+      // 跟別的眷族的人一起出生入死：對方眷族的聲望上升（每 20 分鐘 +1，每天每個眷族最多 +3）
+      const day = clock().day;
+      for (const g of data.gods || []) {
+        if (!WD.FAMS[g] || g === d.god) continue;
+        r.rd = r.rd && r.rd.day === day ? r.rd : { day, v: {} };
+        const got = r.rd.v[g] || 0, add = Math.min(3 - got, Math.floor((data.secs || 0) / 1200));
+        if (add > 0) { r.rd.v[g] = got + add; addRep(c, g, add); A.log(c, 'sys', `跟${famN(g)}的人一起出生入死：${famN(g)}對你的評價上升了（+${add}）。`); }
+      }
+      A.log(c, 'sys', `【合作紀錄】跟 ${(data.with || []).join('、') || '隊友'} 一起狩獵了 ${Math.max(1, Math.round((data.secs || 0) / 60))} 分鐘，隊伍打倒 ${data.kills || 0} 隻${data.big ? `（強敵 ${data.big} 隻）` : ''}。`);
+      break;
+    }
+    case 'kill': if (data.with && data.with.length) addGuild(c, .2); break; // 合力打倒強敵：公會評價小幅上升
+    case 'down': r.seen++; break; // 隊友倒下時你在場
+    case 'fall': r.falls++; break;
+    default: return;
+  }
+  d.ver++; W.ver++;
+}
+H.on('coopEvent', (c, type, data) => { ensure(); try { coopEvent(c, type, data); } catch (e) { console.error('coopEvent', type, e.message); } });
 // 世界時間和新聞（ARCH2.md 1.2）。模擬器裡世界是懶惰建立的，時間跟著地城的 tick 走
 A.worldTime = () => { ensure(); const k = clock(); return { sec: W.sec, day: k.day, h: k.h, part: k.part, live: LIVE }; };
 A.news = (s, k) => { ensure(); addNews(String(s), typeof k === 'string' ? k : 'w', true); };

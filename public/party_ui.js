@@ -266,8 +266,8 @@
   card.parentNode.insertBefore(coBox, card.nextSibling);
   const coModal = el('div', 'modal pmodal', 'coopModal'); coModal.hidden = true; document.body.appendChild(coModal);
   function renderCo(v) {
-    const px = v.px || {}, co = px.co, inv = px.coInv || [];
-    const sig = [co && [co.id, co.lead, co.me, co.with, co.inv, co.bodies, co.mem.map((x) => [x.id, x.lead, x.on, x.where, x.st, x.with, x.npc])], inv];
+    const px = v.px || {}, co = px.co, inv = px.coInv || [], rec = px.coRec;
+    const sig = [co && [co.id, co.lead, co.me, co.with, co.inv, co.bodies, co.mem.map((x) => [x.id, x.lead, x.on, x.where, x.st, x.with, x.npc])], inv, rec && [rec.runs, rec.min]];
     if (changed('co', sig)) {
       let h = `<div class="cardh">真人隊伍${co ? ` <span class="dim">${co.mem.length}/${co.max} ・ 戰鬥 ${co.bodies}/${co.total} 人</span>` : ''}<span class="sp"></span>`;
       if (!co || co.me) h += '<button class="btn small" data-co="pick">邀請</button>';
@@ -285,6 +285,7 @@
         if (co.inv.length) h += `<div class="dim small">邀請中：${co.inv.map(esc).join('、')}</div>`;
         if (!co.me) h += `<div class="dim small conote">隊長（${esc(co.lead)}）決定去哪裡、要不要狩獵。${co.with ? '' : ' <button class="btn small gold" data-co="c_follow">歸隊</button>'}</div>`;
       }
+      if (rec) h += `<div class="dim small corec" title="${rec.top.map((t) => `${esc(t.n)}：${t.runs} 次、${t.min} 分鐘`).join('\n')}">合作紀錄：${rec.runs} 次・${rec.min} 分鐘・打倒 ${fmt(rec.kills)} 隻${rec.big ? `（強敵 ${rec.big}）` : ''}${rec.top.length ? `・最常一起：${rec.top.map((t) => esc(t.n)).join('、')}` : ''}</div>`;
       coBox.innerHTML = h;
     }
     if (co) for (const x of co.mem) {

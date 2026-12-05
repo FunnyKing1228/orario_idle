@@ -20,6 +20,9 @@ const G = new Map();
 let seq = 0, TK = 0;
 const log = (c, cls, s) => E.log(c, cls, s);
 const say = (s) => { try { if (H.api.say) H.api.say('news', '', s); } catch (_) { /* */ } };
+const news = (s, k = 'w') => { try { if (H.api.news) H.api.news(s, k); } catch (_) { /* */ } };
+const ev = (c, type, data) => { try { H.run('coopEvent', c, type, data || {}); } catch (e) { console.error('coopEvent', type, e && e.message); } };
+const TICK = 0.5;
 const byId = (id) => P().chars().find((x) => String(x.id) === String(id)) || null;
 const grp = (c) => (c && c.coop && G.get(c.coop.g)) || null;
 const lead = (g) => byId(g.lead);
@@ -66,6 +69,27 @@ function begin() {
   for (const g of [...G.values()]) {
     for (const [id, at] of Object.entries(g.inv)) if (t - at > INV_TTL) delete g.inv[id];
     fixLead(g);
+    // 合作紀錄：同場至少兩個真人、有人在狩獵，才算一起狩獵的時間
+    const I = G.has(g.id) ? inst(g) : [];
+    if (I.length >= 2 && I.some((x) => x.state === 'hunt')) for (const x of I) {
+      const r = rec(g, x); r.secs += TICK; r.f = Math.max(r.f, x.loc.f || 0);
+      for (const o of I) if (o !== x) r.w[o.name] = 1;
+    }
+  }
+}
+// ---------------- 合作紀錄（world.js 的 coopEvent 寫進存檔：跟誰、多久、打倒幾隻、聲望）----------------
+function rec(g, x) { g.st = g.st || {}; return g.st[x.id] || (g.st[x.id] = { secs: 0, kills: 0, big: 0, f: 0, w: {}, gods: {} }); }
+function flush(x, g) {
+  const r = g && g.st && g.st[x.id]; if (!r) return;
+  delete g.st[x.id];
+  if (r.secs < 60) return;
+  for (const n of Object.keys(r.w)) { const o = P().chars().find((y) => y.name === n); if (o && o.wd && o.wd.god) r.gods[o.wd.god] = 1; }
+  ev(x, 'end', { secs: r.secs, kills: r.kills, big: r.big, f: r.f, with: Object.keys(r.w), gods: Object.keys(r.gods) });
+  // 一起狩獵夠久：上新聞（同一批人 10 分鐘內只發一次）
+  if (r.secs >= 30 * 60 && Object.keys(r.w).length) {
+    const ns = [x.name, ...Object.keys(r.w)], key = ns.slice().sort().join('|');
+    g.said = g.said || {};
+    if (!g.said[key] || Date.now() - g.said[key] > 10 * 60 * 1000) { g.said[key] = Date.now(); news(`${ns.join('、')} 組隊在地城待了 ${Math.round(r.secs / 60)} 分鐘（最深 B${r.f}），打倒了 ${r.kills} 隻怪物。`, 'w'); }
   }
 }
 function pre(c) {
@@ -75,7 +99,7 @@ function pre(c) {
   if (c.state === 'away') { leave(c, `${c.name} 離線太久，離開了隊伍。`); return; }
   c._co = null;
   // 不在共同戰鬥裡（被留在原地、剛離開）：身上不該留著隊伍的怪
-  if (!inInst(c)) { if (c.mons.some((m) => m && m.co)) c.mons = c.mons.filter((m) => !m.co); return; }
+  if (!inInst(c)) { if (inTown(c)) flush(c, g); if (c.mons.some((m) => m && m.co)) c.mons = c.mons.filter((m) => !m.co); return; }
   place(g);
   if (c.mons !== g.mons) { for (const m of c.mons) if (m && m.hp > 0 && !g.mons.includes(m)) { tag(g, m); g.mons.push(m); } }
   c.mons = g.mons; c._co = g.key;
@@ -132,6 +156,17 @@ function target(c, m, rel, rnd, RAND_TG) {
   return u.a;
 }
 function tgName(c, m) { const u = top(c, m); return !u ? null : u.a ? u.a.n : u.c === c ? '你' : u.c.name; }
+// 給隊友看的紀錄（怪打中誰、誰倒下）
+function echo(c, cls, s) { if (!G.size || !inInst(c)) return; for (const x of inst(grp(c))) if (x !== c) log(x, cls, s); }
+// 同場的真人（突發事件全隊共享）；follower：在隊長身邊、但不是隊長
+const crew = (c) => (G.size && inInst(c) ? inst(grp(c)) : [c]);
+const follower = (c) => !!(G.size && inInst(c) && String(grp(c).lead) !== String(c.id));
+H.on('faint', (c, m) => {
+  if (!G.size || !inInst(c)) return;
+  echo(c, 'ally danger', `${c.name} 被 ${m ? m.n : '怪物'} 打倒了，被送回地面！`);
+  for (const x of inst(grp(c))) if (x !== c) ev(x, 'down', { n: c.name });
+  ev(c, 'fall', { with: inst(grp(c)).filter((x) => x !== c).map((x) => x.name) });
+});
 // 範圍攻擊、蓄力的提示：同場在打的每個人
 const aoeOf = (c, m) => (m && m.co && G.size && inInst(c) ? inst(grp(c)).filter(fighting) : [c]);
 
@@ -139,10 +174,19 @@ const aoeOf = (c, m) => (m && m.co && G.size && inInst(c) ? inst(grp(c)).filter(
 function kill(c, m) {
   const g = grp(c); if (!g || !inInst(c)) return false;
   const L = inst(g), hn = L.length; if (hn < 2) return false;
-  m.hp = Math.min(m.hp, 0);
+  m.hp = Math.min(m.hp, 0); m._cok = 1;
+  for (const x of L) if (x.ev && x.ev.cur && x.ev.cur.k === 'party') x.ev.cur.kills++; // 怪物宴會的計數（在隊長身上）
   const f = Math.min(1, (m.pk || 1) / hn), dm = m.dm || {};
-  for (const x of L) {
-    if (x !== c && !(dm[x.id] > 0)) continue;
+  const big = !!(m.elite || m.rare || m.k === 'mino'); // 強化種、稀有怪、牛頭人：有出手的人各拿一整份（偉業、圖鑑、懸賞才不會漏）
+  const who = L.filter((x) => x === c || dm[x.id] > 0);
+  for (const x of who) { const r = rec(g, x); r.kills++; if (big) r.big++; }
+  if (big) {
+    for (const x of who) E.reward(x, m);
+    for (const x of who) ev(x, 'kill', { k: m.k, n: m.n, f: c.loc.f, with: who.filter((y) => y !== x).map((y) => y.name) });
+    if (who.length >= 2) news(`${who.map((x) => x.name).join('、')} 的隊伍在 B${c.loc.f} 合力打倒了${m.k === 'mino' ? '不該出現在上層的牛頭人' : `「${m.n}」`}！`, m.k === 'mino' ? 'boss' : 'w');
+    return true;
+  }
+  for (const x of who) {
     x.coK = (x.coK || 0) + f;
     if (x.coK >= 1 - 1e-9) { x.coK -= 1; E.reward(x, m); }
     else log(x, 'loot', `${m.n} 倒下了。（隊伍分配：這隻的魔石和掉落歸隊友）`);
@@ -173,6 +217,7 @@ function detach(c, g) {
 }
 function leave(c, msg) {
   const g = grp(c); if (!g) { delete c.coop; return; }
+  flush(c, g);
   g.mem = g.mem.filter((id) => String(id) !== String(c.id));
   detach(c, g);
   log(c, 'sys', msg || '你離開了隊伍。');
@@ -182,6 +227,7 @@ function leave(c, msg) {
 }
 function dissolve(g, msg) {
   for (const x of mems(g)) {
+    flush(x, g);
     if (x.mons === g.mons) x.mons = g.mons.slice();
     for (const m of x.mons) if (m.co) { m.co = 0; m.ag = null; m.dm = null; }
     delete x.coop; x._co = null;
@@ -314,6 +360,9 @@ function view(c) {
   const inv = [];
   for (const x of G.values()) if (x.inv[c.id]) { const L = lead(x); inv.push({ g: x.id, from: L ? L.name : '?', n: x.mem.length }); }
   if (inv.length) out.coInv = inv;
+  // 合作紀錄（world.js 存在 c.wd.co）：總計＋最常一起的三個人
+  const r = c.wd && c.wd.co;
+  if (r && r.runs) out.coRec = { runs: r.runs, min: Math.round(r.secs / 60), kills: r.kills, big: r.big, top: Object.entries(r.with).sort((a, b) => b[1].secs - a[1].secs).slice(0, 3).map(([n, w]) => ({ n, min: Math.round(w.secs / 60), runs: w.runs })) };
   if (c._coList && Date.now() - c._coList < 60000) {
     out.coOnline = P().chars().filter((x) => x !== c && x.online && x.name).slice(0, 60).map((x) => ({ n: x.name, lv: x.lv, busy: !!grp(x), here: inTown(x) }));
   }
@@ -324,4 +373,4 @@ function init(c) {
   if (c) { delete c._co; delete c._coList; if (Array.isArray(c.mons)) for (const m of c.mons) if (m && m.co) { m.co = 0; m.ag = null; m.dm = null; } }
 }
 const _reset = () => { G.clear(); };
-module.exports = { G, tk, begin, pre, post, endTick, others, humans, coOf, canSpawn, ready, target, tgName, top, aoeOf, kill, credit, command, npcCap, view, init, inInst, grp, leave, dissolve, units, _reset, HUMAN_MAX, TOTAL_MAX };
+module.exports = { echo, crew, follower, flush, G, tk, begin, pre, post, endTick, others, humans, coOf, canSpawn, ready, target, tgName, top, aoeOf, kill, credit, command, npcCap, view, init, inInst, grp, leave, dissolve, units, _reset, HUMAN_MAX, TOTAL_MAX };

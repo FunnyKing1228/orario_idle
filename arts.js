@@ -738,6 +738,7 @@ function hitPlayer(c, m, p, rel) {
   if (rel) log(c, 'danger', `${m.n} ${rel.verb}！`);
   log(c, 'enemy hit' + (crit ? ' crit' : ''), blk ? `你用盾擋下了 ${m.n} 的攻擊，只受到 ${fmt(d)} 點傷害。${note}`
     : `${rel ? '' : m.n + ' ' + ['撲了上來', '咬了過來', '狠狠一擊'][Math.floor(rnd() * 3)] + '，'}你受到 ${fmt(d)} 點傷害${crit ? '（暴擊！）' : ''}${guard ? '（防禦姿態）' : ''}${note}。`);
+  if (m.co) PA().CO().echo(c, 'ally ah', `${m.n}${rel ? `的「${rel.n}」` : ''} 打中 ${c.name}${blk ? '（盾擋）' : ''}，${fmt(d)} 點傷害${crit ? '（暴擊）' : ''}。（HP ${fmt(Math.max(0, c.hp))}/${fmt(p.maxhp)}）`); // 真人組隊：隊友看得到
   E.gain(c, 'end', 1, r);
   // 反擊、反彈
   if (guard && has(c, 'g_wall') && c.mons.includes(m)) {
