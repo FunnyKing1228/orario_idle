@@ -133,7 +133,7 @@ function mkBot(idx, weapon, world, now, bots) {
         if (!E.buyGear(c, k)) bestGear();
       }
       bestGear(); dualGear();
-      E.sellJunk(c, ['plain', 'fine', 'rare', 'set', 'named']);
+      E.sellJunk(c, ['plain', 'fine', 'rare', 'set', 'named', 'myth']);
     }
     const need = Math.max(0, POT_STOCK - c.potions);
     if (need) E.buyPotions(c, Math.min(need, Math.floor(c.money / D.POTION.cost)) || 1);

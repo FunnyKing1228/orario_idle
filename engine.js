@@ -14,7 +14,7 @@ const LOG_MAX = 200;
 const SEARCH = 1.5;
 const EXTRA = 2;               // 已經在打的時候，第二、三隻出現的間隔倍率            // 沒怪時找下一隻最多幾秒
 const MON_GAP = 1.6;           // 怪物出手間隔比玩家慢的倍率（同樣的速度值）
-const GAIN_K = Number(process.env.GAIN_K || 0.27); // 2026-12-06 難度重做後（6 次 sim 平均校準） // 2026-12-06：加了全身鍛鍊（SPILL）後 .27 → .26，8h Σ 約 755
+const GAIN_K = Number(process.env.GAIN_K || 0.285); // 2026-12-06 難度重做＋品階放大後（sim 校準） // 2026-12-06：加了全身鍛鍊（SPILL）後 .27 → .26，8h Σ 約 755
 const SPILL = Number(process.env.SPILL || .05); // 全身鍛鍊（見 gain）           // 成長係數：用 sim.js 校準（系統 B 2026-12-05：武技多段、反擊、施法讓每秒出手變多，.31 → .27，8 小時能力總和約 735–742）
 const STAT_KEYS = ['str', 'end', 'dex', 'agi', 'mag'];
 
@@ -62,10 +62,10 @@ function stats(c) {
   return {
     maxhp,
     // 出手越慢每下越重（乘上間隔倍率），各武器的基本每秒傷害一樣，差別在類型係數和特色
-    atk: (6 + s.str * .05) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * t.dmg * t.gap * (1 + g('atkPct')) * L * F.lowHpK(c, maxhp),
+    atk: (6 + s.str * .05) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * t.dmg * t.gap * (1 + g('atkPct')) * L * F.lowHpK(c, maxhp) * (PAS(c, 'king') ? 1 + .015 * ((c.arts && c.arts.king) || 0) : 1), // 不退之王
     // 裝備的防禦 ×0.6 加上去（動作版的數字直接用會太硬）
     def: (1 + s.end * .03 + g('def') * .6) * (1 + g('defPct')) * L,
-    spd: (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')),
+    spd: (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')) * (PAS(c, 'shell') ? .85 : 1) * (PAS(c, 'rage') && c.hp < maxhp * .5 ? 1.4 : 1), // 硬殼、狂暴
     dex: 45 + s.dex + g('dex'),
     crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)) + g('crit'),
     // 魔法攻擊：魔力＋武器的攻擊力（一部分）；精神力上限跟魔力掛鉤（系統 B）
@@ -80,6 +80,8 @@ function stats(c) {
   };
 }
 // 目前的武器類型和名字（空手就用創角選的類型）
+// 神匠被動：身上有沒有帶這個被動的裝備
+const PAS = (c, k) => !!(c.eq && Object.values(c.eq).some((it) => it && it.pas === k));
 function gw(c) { const w = c.eq && c.eq.weapon; return w ? { t: w.sub, n: w.n } : { t: c.wt || 'dagger', n: '拳頭' }; }
 // 九格裝備的屬性加總
 // 副手：盾牌，或第二把單手武器（短刀、劍）。副手武器屬性算一半，普攻後有機率用副手追擊（追擊不長能力）
@@ -143,7 +145,7 @@ const DEN_GK = Number(process.env.DEN_GK || .18);
 // ---------------- 地下城 ----------------
 function spawn(c, forceK) {
   const f = c.loc.f, z = areaHere(c);
-  const k = forceK || (z.rare && rnd() < z.rare[1] ? z.rare[0] : pick(z.mons)), b = D.MON[k], fk = b.fixed ? 1 : D.floorK(f);
+  const k = forceK || (z.rare && rnd() < z.rare[1] * (PAS(c, 'lure') ? 3 : 1) ? z.rare[0] : pick(z.mons)), b = D.MON[k], fk = b.fixed ? 1 : D.floorK(f);
   // 稀有怪不吃區域倍率（牠本身就是重點）
   const hk = b.rare ? 1 : z.hpK, ak = b.rare ? 1 : z.atkK;
   const pk = PY().hpK(c); // 組隊：人多，怪也比較耐打（成長照原本的強度算，見 arts 的 powOf）
@@ -246,6 +248,7 @@ function basicAttack(c, p, tg, o = {}) {
     log(c, 'me hit', `你掄起${w}橫掃一圈！`);
     strike(c, p, tg, 1.15, '的橫掃掃中目標', false, o); tg.atb = Math.max(0, tg.atb - .5);
     for (const m of others) { strike(c, p, m, .9, '的橫掃掃中目標', true, side); m.atb = Math.max(0, m.atb - .5); }
+    if (PAS(c, 'quake')) { for (const m of [...c.mons]) AR().applyM(c, p, m, 'stun', 1.5, null, 1); if (c.mons.length) log(c, 'me hit', '地面被震裂了，怪物們站不穩（震地）！', 1); }
     return;
   }
   // 短刀：只有一隻的時候專心刺（×1.25）
@@ -259,6 +262,8 @@ function basicAttack(c, p, tg, o = {}) {
   if (t === 'sword' && others.length) { if (third) for (const m of others) strike(c, p, m, .6, '順勢一掃', true, side); else strike(c, p, others[0], .5, '順勢帶到', true, side); }
   // 大劍：每下的餘勁波及其他全部（×0.4）
   if (t === 'heavy' && others.length) for (const m of others) strike(c, p, m, .4, '的餘勁波及', true, side);
+  // 影分身：每第三下，影子在另一隻（沒有就同一隻）身上重複一次
+  if (third && PAS(c, 'shadow') && c.mons.length) { const L = c.mons.filter((m) => m !== tg), m = L.length ? pick(L) : c.mons[0]; strike(c, p, m, .8, '的影子跟著斬了過去', true, side); }
 }
 
 // 怪物出手（蓄力、狀態、架式反擊等都在 arts.js）
@@ -306,7 +311,7 @@ function tickChar(c, now) {
   // 引怪
   const z0 = areaHere(c);
   if (c.hunt && !F.paused(c) && !z0.noSpawn && PY().CO().canSpawn(c)) { // 真人組隊：只有隊長叫怪
-    const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c, z); // 組隊：每多一位隊友上限 +1
+    const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c, z) + (PAS(c, 'lure') ? 1 : 0); // 組隊：每多一位隊友上限 +1
     // 身邊沒怪：很快就找到下一隻（SEARCH 秒內）
     if (!c.mons.length) c.spawnIn = Math.min(c.spawnIn, SEARCH);
     c.spawnIn -= TICK;
@@ -426,6 +431,7 @@ function goDungeon(c, f, zone) {
 }
 
 function toTown(c, fainted) {
+  if (c.arts) c.arts.king = 0; // 不退之王：回地面歸零
   if (fainted) { arriveTown(c, true); return null; }
   if (c.trip) return '正在移動中。';
   if (c.loc.town) return '你已經在地面上了。';
@@ -490,7 +496,7 @@ function pickUp(c, it) {
   if (c.inv.length >= INV_MAX) { log(c, 'danger', `背包滿了，${qn}「${it.n}」撿不起來。`); return; }
   c.inv.push(it); c.invVer++;
   log(c, 'loot q-' + it.q, `撿到 ${qn}「${it.n}」${it.lines.length ? `（${it.lines.length} 條屬性）` : ''}！`);
-  if (it.q === 'named') emit(`${c.name} 在 B${it.f} 撿到了名品「${it.n}」！`);
+  if (it.q === 'myth') emit(`${c.name} 在 B${it.f} 撿到了神匠的傳說裝備「${it.n}」！`); else if (it.q === 'named') emit(`${c.name} 在 B${it.f} 撿到了名品「${it.n}」！`);
 }
 // 找一件裝備：背包或身上
 function findItem(c, id) {
@@ -588,7 +594,7 @@ function seenAll(c) { let n = 0; for (const it of c.inv) if (it.isNew) { it.isNe
 // 掉落篩選：grid {欄位: {品質: bool}}、minF 不撿幾樓以前的、preset 快速設定
 function setFilter(c, o) {
   const F = c.filter = c.filter || defFilter();
-  const P = { all: () => true, top: (s, q) => q === 'named' || q === 'set', noLow: (s, q) => q !== 'plain' && q !== 'fine', acc: (s) => I.ACC.has(s) };
+  const P = { all: () => true, top: (s, q) => q === 'named' || q === 'set' || q === 'myth', noLow: (s, q) => q !== 'plain' && q !== 'fine', acc: (s) => I.ACC.has(s) };
   if (o.preset && P[o.preset]) for (const s of I.SLOTS) for (const q of I.QORDER) F.grid[s][q] = P[o.preset](s, q);
   if (o.grid) for (const s of I.SLOTS) for (const q of I.QORDER) if (o.grid[s] && typeof o.grid[s][q] === 'boolean') F.grid[s][q] = o.grid[s][q];
   if (o.minF !== undefined) F.minF = clamp(Math.floor(Number(o.minF) || 0), 0, D.MAX_FLOOR);
@@ -626,7 +632,7 @@ function craftGear(c, k, q = 'plain') {
     it.q = q; it.f = Math.max(1, (c.maxFloor || 1));
     const L = { fine: [1, 2], rare: [3, 4], named: [4, 4] }[q];
     it.lines = I.rollLines(R, it.slot, it.band, L[0] + Math.floor(rnd() * (L[1] - L[0] + 1)));
-    if (q === 'named') { for (const a in it.fixed) it.fixed[a] = Math.round(it.fixed[a] * 1.2 * 100) / 100; it.n = '名匠・' + it.n; it.d = '鐵匠拿出壓箱的金核，花了好幾天打出來的作品。'; }
+    if (q === 'named') { it.n = '名匠・' + it.n; it.d = '鐵匠拿出壓箱的金核，花了好幾天打出來的作品。'; }
   }
   c.money -= cost; c.inv.push(it); c.invVer++;
   log(c, q === 'plain' ? 'loot' : `loot rare q-${q}`, `鐵匠替你做好了 ${it.n}（${D.CRAFT_Q[q].n}），放進背包了。`);
@@ -684,7 +690,7 @@ function itemView(it, worn, at) {
   const lim = I.enhLimit(it);
   return { id: it.id, slot: it.slot, at: at || it.slot, offOk: it.slot === 'weapon' && OFF_OK.includes(it.sub), sub: it.sub, n: it.n, q: it.q, f: it.f, band: it.band, plus: it.plus, tries: it.tries, lim,
     lock: !!it.lock, isNew: !!it.isNew, d: it.d || '', shop: !!it.shop, worn: !!worn, twoHand: !!twoHand(it),
-    fixed: Object.entries(it.fixed).map(([k, v]) => I.fmtStat(k, v)),
+    fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null,
     lines: it.lines.map((l) => ({ t: I.lineText(l), tier: l.tier })),
     enh: Object.entries(it.enh || {}).map(([d, n]) => ({ d, n, t: I.fmtStat(I.ENH_DIR[d].s, I.ENH_DIR[d].v * n) })),
     price: sellPrice(it), cost: lim > it.tries ? I.enhCost(it) : 0,
@@ -841,7 +847,7 @@ module.exports = {
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   gearFx, gearView, itemView, explore, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
-  strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, MON_GAP,
+  PAS, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, PAS, spawn, MON_GAP,
 };
 
 F.bind({ log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,

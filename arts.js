@@ -221,6 +221,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (has(c, 'a_mark') && (on(S, 'stun') || on(S, 'slow')) && rnd() < M(c, 'a_mark')) { critP = 1; X(c, 'a_mark'); }
   if (has(c, 'a_feint') && !m.acted && !m.ext && rnd() < M(c, 'a_feint')) { critP = 1; X(c, 'a_feint'); } // 虛招：還沒出過手的怪
   if (o.silent) critP = 1;                                           // 無聲詠唱
+  if (!m.acted && !m.ext && E.PAS(c, 'ambush')) { critP = 1; mult *= 2; tag += '（暗殺）'; } // 神匠：暗殺
   if (!o.noAct) {
     if (on(a.st, 'hide')) { mult *= 1 + .8 * M(c, 'a_cap'); critP = 1; delete a.st.hide; tag += '（從暗處）'; if (has(c, 'x_ac')) a.st.silent = { t: 10 }; } // 無影
     if (a.nc) { critP = 1; mult *= 1 + .3 * M(c, 'x_ar'); a.nc = 0; }  // 伏擊：踩到陷阱後的下一擊
@@ -236,9 +237,11 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
     else if (rnd() < M(c, 't_arb')) { d = m.hp; CB(c, 't_arb', `陷阱、弱點、暴擊——${m.n} 被一擊處決！`); }
   }
   if (weakHit) m.wk = 1;
+  if (o.basic && !aoe && a.rev > 0 && E.gw(c).t === 'spear' && E.PAS(c, 'scale')) { d += a.rev * 2; tag += `（逆鱗 +${fmt(a.rev * 2)}）`; a.rev = 0; } // 神匠：逆鱗
   if (o.art && a.vgo) { X(c, 'g_ks_venge'); d += a.vgo; tag += `（復仇 +${fmt(a.vgo)}）`; a.vgo = 0; } // 復仇：累積的傷害一口氣打出去
   d = Math.round(Math.min(d, m.hp));
   m.hp -= d;
+  if (m.hp > 0 && m.hp < m.maxhp * .2 && !m.ext && !m.boss && E.PAS(c, 'exec')) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑
   c.sess.dealt += d;
   PA().onPlayerHit(c, m, d); // 仇恨、樓層主的傷害紀錄
   log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
@@ -456,7 +459,7 @@ function attack(c, p, tg) {
 }
 function drinkPotion(c, p) {
   const before = c.hp;
-  let h = E.potHeal(p);
+  let h = E.potHeal(p) * (E.PAS(c, 'rage') ? .5 : 1); // 狂暴：藥只回一半
   c.hp = Math.min(p.maxhp, c.hp + h); c.potions--; X(c, 'r_herb', 20);
   cnt(c, 'pot');
   log(c, 'me', `喝藥 +${Math.round(c.hp - before)} HP（剩 ${c.potions}）`);
@@ -712,7 +715,7 @@ function hitPlayer(c, m, p, rel) {
   let d = Math.max(1, m.atk * (rel ? rel.k : 1) * monAtkK(m) * (.85 + rnd() * .3) - (mag ? 0 : p.def * .5));
   if (crit) d *= 1.5;
   if (E.gw(c).t === 'heavy' && !mag) d *= .85; // 重武器用劍身擋
-  const blk = !mag && rnd() < blockP;
+  const blk = !mag && rnd() < blockP, pre = d;
   if (blk) { d *= fort ? .15 : .3; if (fort) X(c, 'g_ks_fort'); if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; }
   let k = 1 - p.dr;
   if (guard) { k *= has(c, 'g_wall') ? .4 - .2 * M(c, 'g_wall') : .4; X(c, 'g_wall'); }
@@ -734,7 +737,11 @@ function hitPlayer(c, m, p, rel) {
   if (a.chant && has(c, 'x_bc') && a.mp >= 1 && d > 0) { const s = Math.min(d * .25 * M(c, 'x_bc'), a.mp * 2); a.mp -= s / 2; d -= s; }
   if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .6 * M(c, 'g_ks_venge'), (a.venge || 0) + d * (guard ? 2 : 1));
   if (has(c, 'g_stagger') && d > 0) { X(c, 'g_stagger'); const s = d * .3 * M(c, 'g_stagger'); d -= s; const st = a.st.stagger || (a.st.stagger = { t: 4, v: 0 }); st.v += s; st.t = 4; }
+  if (E.PAS(c, 'shell')) d = Math.min(d, p.maxhp * .12); // 神匠：硬殼
   d = Math.round(d);
+  if (E.PAS(c, 'scale') && d > 0) a.rev = Math.min(p.maxhp * 1.5, (a.rev || 0) + d); // 神匠：逆鱗（存起來）
+  if (E.PAS(c, 'king') && d >= p.maxhp * .1 && a.king) { a.king = Math.max(0, a.king - 5); log(c, 'danger', `被重擊打亂了氣勢（不退之王剩 ${a.king} 層）。`, 1); }
+  if (blk && E.PAS(c, 'guard') && c.mons.includes(m)) { const rf = Math.round((pre - pre * (fort ? .15 : .3)) * 2); m.hp -= rf; log(c, 'me hit', `守門盾把 ${fmt(rf)} 點傷害撞了回去！`); applyM(c, p, m, 'stun', 1, null, 1); if (m.hp <= 0) { if (m.ext) BO().defeat(c, null); else E.kill(c, m); } }
   c.hp -= d; c.sess.taken += d; a.lastHit = m.n;
   F.onHit(c); X(c, 'b_thick');
   if (on(a.st, 'shura') && d > 0) { a.st.shura.n = Math.floor(a.st.shura.n / 2); if (!a.st.shura.n) delete a.st.shura; } // 修羅道：被打中層數掉一半
@@ -779,6 +786,7 @@ function hitPlayer(c, m, p, rel) {
 }
 function saveFromDeath(c, p) {
   const a = c.arts;
+  if (E.PAS(c, 'tail') && !(a.cd._tail > 0)) { c.hp = Math.round(p.maxhp * .4); a.cd._tail = 180; log(c, 'feat', '斷尾！蜥蜴之心一陣發燙，你在倒下前硬是撐了回來（HP 40%）。'); return true; } // 神匠：斷尾
   if (has(c, 'g_last') && !(a.cd._last > 0)) {
     c.hp = 1; a.st.shield = { t: 20, v: p.maxhp * .3 * M(c, 'g_last') }; a.cd._last = 300 / M(c, 'g_last'); X(c, 'g_last');
     log(c, 'feat', '最後防線！你咬牙撐住了，身上浮起一層護盾。');
@@ -883,6 +891,7 @@ const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : (on(m.st, 'slow') ? .6 : 1) *
 let spawning = false;
 function onSpawn(c, m) {
   m.st = {};
+  if (E.PAS(c, 'first')) { c.atb = Math.max(c.atb, 1); m.atb = Math.min(m.atb, .2); } // 神匠：踏光
   if (m.elite && !teleOf(m) && c.loc.f >= 3) m.tele = { every: 4, k: 2.2, n: '低吼蓄力', verb: '全力撲了上來', st: { stun: [.4, 1.5] } };
   const z = E.areaHere(c);
   if (!spawning && tagsOf(m).includes('swarm') && c.mons.length < z.cap + F.capAdd(c) && rnd() < .35) {
@@ -1117,6 +1126,8 @@ H.on('stats', (c, o) => {
 });
 H.on('kill', (c, m) => {
   const a = c.arts; if (!a) return;
+  if (E.PAS(c, 'exec')) c.atb = Math.max(c.atb, 1); // 處刑：收掉之後下一刀立刻出手
+  if (E.PAS(c, 'king')) a.king = Math.min(20, (a.king || 0) + 1);
   const p = E.stats(c);
   if (has(c, 'a_chain')) { c.atb = Math.min(1.2, Math.max(c.atb, c.atb + M(c, 'a_chain'))); X(c, 'a_chain'); }
   if (has(c, 'b_lust')) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .05 * M(c, 'b_lust')); X(c, 'b_lust'); }

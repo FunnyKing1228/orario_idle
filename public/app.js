@@ -481,7 +481,8 @@ function itemCard(it, acts) {
 }
 function attrBlock(it) {
   const hd = (t, n) => `<div class="isth">${t}${n ? `<span class="dim">${n}</span>` : ''}</div>`;
-  let h = it.fixed.length ? `<div class="ist">${hd(it.q === 'named' ? '名品固定屬性' : '基本屬性', '')}${it.fixed.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
+  let h = it.fixed.length ? `<div class="ist">${hd(it.q === 'myth' ? '神匠固定屬性' : `基本屬性${CAT && CAT.qbase && CAT.qbase[it.q] > 1 ? `（${esc(CAT.quality[it.q].n)} ×${CAT.qbase[it.q]}）` : ''}`, '')}${it.fixed.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
+  if (it.pas) h += `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b></div><div>${esc(it.pas.d)}</div></div>`;
   if (it.lines.length) h += `<div class="ist lines">${hd('附加詞條', `${it.lines.length} 條・T1 最好、T5 最差`)}${it.lines.map((l) => `<div>${esc(l.t)} <span class="tier t${l.tier}">T${l.tier}</span></div>`).join('')}</div>`;
   if (it.enh.length) h += `<div class="ist enh">${hd('強化', '')}${it.enh.map((e) => `<div>${esc(CAT.dirs[e.d].n)} ×${e.n}：${esc(e.t)}</div>`).join('')}</div>`;
   return h;
@@ -674,7 +675,7 @@ function srcText(k, B) {
 }
 // 強化成功率（跟 items.js 同一條公式）
 function enhRateC(it, n) {
-  const pen = ['rare', 'named', 'set'].includes(it.q) ? .24 : it.q === 'fine' ? .12 : 0, p = it.plus;
+  const pen = ['rare', 'named', 'set', 'myth'].includes(it.q) ? .24 : it.q === 'fine' ? .12 : 0, p = it.plus;
   return Math.min(Math.max(.6, .97 - .045 * p), Math.max(.3, .92 - .07 * p - pen) + .4 * (1 - Math.pow(.8, Math.max(1, n) - 1)));
 }
 function renderForge(v) {

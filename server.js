@@ -38,6 +38,8 @@ for (const f of fs.readdirSync(DATA_DIR)) {
     if (!c.tactic.v2) { if (!c.tactic.engageAt) c.tactic.engageAt = 30; c.tactic.v2 = true; } // 2026-12-05：自動挑戰預設 30%
     if (!c.tactic.v3) { if (c.tactic.engageAt === 60) c.tactic.engageAt = 30; c.tactic.v3 = true; }
     if (c.loc.trip && !c.trip) c.loc = { town: true };
+    // 2026-12-06：每層一件的名品升為「神匠」（紅），帶被動
+    for (const it of [...(c.inv || []), ...Object.values(c.eq || {})]) { if (!it || it.q !== 'named') continue; const N = require('./items').NAMED.find((x) => x.n === it.n); if (N) { it.q = 'myth'; it.pas = N.pas; } }
     world.chars[c.id] = c;
   } catch (e) { console.error('讀不到存檔', f, e.message); }
 }
@@ -102,7 +104,7 @@ const I = require('./items');
 const CATALOG = { t: 'cat',
   gear: Object.entries(D.GEAR).map(([k, g]) => ({ k, n: g.n, slot: g.slot, src: g.src, cost: g.cost, need: g.need || null, sub: g.sub, st: { ...g.fixed }, twoHand: !!(g.slot === 'weapon' && I.WEAPON_T[g.sub] && I.WEAPON_T[g.sub].twoHand),
     line: [g.sub && D.WTYPE[g.sub] ? D.WTYPE[g.sub].n : '', ...Object.entries(g.fixed).map(([a, v]) => I.fmtStat(a, v))].filter(Boolean).join('・') })),
-  slots: I.SLOTS, slotN: I.SLOTN, quality: Object.fromEntries(I.QORDER.map((q) => [q, { n: I.QUALITY[q].n, enh: I.QUALITY[q].enh }])), qorder: I.QORDER,
+  slots: I.SLOTS, slotN: I.SLOTN, quality: Object.fromEntries(I.QORDER.map((q) => [q, { n: I.QUALITY[q].n, enh: I.QUALITY[q].enh }])), qorder: I.QORDER, qbase: Object.fromEntries(I.QORDER.map((q) => [q, I.QUALITY[q].base])),
   dirs: Object.fromEntries(Object.entries(I.ENH_DIR).map(([k, d]) => [k, { n: d.n, t: I.fmtStat(d.s, d.v) }])),
   // 裝備屬性的名稱和單位（itemView 的 st 是原始數字）：pct 的要 ×100 顯示成 %
   aff: Object.fromEntries([...Object.keys(I.AFFIX), 'atk', 'def', 'dex', 'hp', 'block'].map((k) => { const t = I.fmtStat(k, 1); return [k, { n: t.replace(/ [+-][\d.]+%?$/, ''), pct: t.endsWith('%') }]; })),

@@ -1585,8 +1585,7 @@ function cmd(c, m) {
       if (c.money < cost) return `要 ₣${fmt(cost)}。`;
       c.money -= cost;
       let it = null;
-      if (src === 'hephaestus' && rnd() < .08) it = I.makeNamed(A.R, c.maxFloor || 1);
-      if (!it) it = I.makeItem(A.R, { slot, sub: slot === 'weapon' ? (c.wt || 'dagger') : undefined, band, q: src === 'hephaestus' ? 'rare' : 'fine', f: 0 });
+      it = I.makeItem(A.R, { slot, sub: slot === 'weapon' ? (c.wt || 'dagger') : undefined, band, q: src === 'hephaestus' ? (rnd() < .08 ? 'named' : 'rare') : 'fine', f: 0 }); // 8% 打出金色名品（神匠只能在地下城撿）
       it.d = it.d || (src === 'hephaestus' ? '赫菲斯托斯眷族的鍛冶師為你打的一件。刻著小小的鍛冶師印記。' : '戈布紐眷族的老工匠打的。樸素、耐用。');
       c.inv.push(it); c.invVer = (c.invVer || 0) + 1;
       addRep(c, src, 2);

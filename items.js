@@ -10,14 +10,16 @@ const ACC = new Set(['neck', 'ear', 'ring']);
 // ---------------- 品質（SAO：正品／上品／極品／名品／珍品）----------------
 // lines：額外屬性條數範圍；enh：最多強化幾次；price：賣價倍率；color：介面顏色
 const QUALITY = {
-  plain: { n: '正品', lines: [0, 0], enh: 4, price: 1, color: 'plain' },
-  fine:  { n: '上品', lines: [1, 2], enh: 6, price: 2, color: 'fine' },
-  rare:  { n: '極品', lines: [3, 4], enh: 8, price: 5, color: 'rare' },
-  named: { n: '名品', lines: [0, 0], enh: 10, price: 20, color: 'named' },
-  set:   { n: '珍品', lines: [2, 3], enh: 8, price: 8, color: 'set' },
+  // base：基本屬性（底材的攻擊、防禦…）的倍率，顏色越高越強（2026-12-06）
+  plain: { n: '正品', lines: [0, 0], enh: 4, price: 1, color: 'plain', base: 1 },
+  fine:  { n: '上品', lines: [1, 2], enh: 6, price: 2, color: 'fine', base: 1.1 },
+  rare:  { n: '極品', lines: [3, 4], enh: 8, price: 5, color: 'rare', base: 1.25 },
+  set:   { n: '珍品', lines: [2, 3], enh: 8, price: 8, color: 'set', base: 1.3 },
+  named: { n: '名品', lines: [4, 4], enh: 10, price: 20, color: 'named', base: 1.4 },  // 金色：4 條，可以用魔石
+  myth:  { n: '神匠', lines: [0, 0], enh: 10, price: 50, color: 'myth', base: 1.5 },   // 紅色：每層一件的傳說裝備，帶改變玩法的被動，不能用魔石
 };
-const QORDER = ['plain', 'fine', 'rare', 'named', 'set'];
-const MAX_LINES = { fine: 3, rare: 5, set: 4 }; // 添石最多加到幾條
+const QORDER = ['plain', 'fine', 'rare', 'set', 'named', 'myth'];
+const MAX_LINES = { fine: 3, rare: 5, set: 4, named: 6 }; // 添石最多加到幾條
 
 // ---------------- 樓層帶：B1–2 第 1 帶 … B11–12 第 6 帶 ----------------
 const bandOf = (f) => Math.min(8, Math.max(1, Math.ceil(f / 2)));
@@ -118,20 +120,37 @@ function rollLines(rnd, slot, b, n) {
   return out;
 }
 
+// ---------------- 神匠：每層一件的傳說裝備，固定屬性＋一個改變打法的被動（PASSIVE）----------------
+// 被動的效果寫在 arts.js／engine.js（搜尋 PAS(c, 'xxx')）
+const PASSIVE = {
+  exec:   { n: '處刑', d: '打中 HP 不到 20% 的怪直接收掉（樓層主、強敵除外）；每收掉一隻，下一刀立刻出手。適合一路連殺。' },
+  first:  { n: '踏光', d: '每有新的怪出現，你一定先出手。暗道的怪也搶不到先手。' },
+  tail:   { n: '斷尾', d: '受到致命傷時，留下 1 HP 並在 5 秒內回復 40% HP（每 3 分鐘一次）。可以把喝藥的門檻設低一點了。' },
+  guard:  { n: '守門', d: '格擋時把擋下的傷害 ×2 打回去，並讓那隻怪暈眩 1 秒。格擋越多越強。' },
+  ambush: { n: '暗殺', d: '對還沒出手過的怪，攻擊必定暴擊而且傷害 ×2。搶先手的配備會變得很重要。' },
+  shadow: { n: '影分身', d: '每第三下普攻，影子會在另一隻怪身上重複一次（×0.8）。只有一隻時影子打同一隻。' },
+  lure:   { n: '誘蝶', d: '稀有怪出現的機率 ×3，每次同時出現的怪 +1。更危險，但掉落和稀有素材更多。' },
+  shell:  { n: '硬殼', d: '每一下最多只會打掉你 12% 的最大 HP，但出手速度 −15%。不怕重擊，怕被圍著慢慢磨。' },
+  king:   { n: '不退之王', d: '每打倒一隻怪攻擊 +1.5%（最多 +30%）；一下被打掉 10% 以上的 HP 會掉 5 層，回地面歸零。越打越強，前提是別被打中。' },
+  quake:  { n: '震地', d: '大劍第三下的橫掃會讓所有怪暈眩 1.5 秒。被圍住反而是機會。' },
+  rage:   { n: '狂暴', d: 'HP 低於一半時出手速度 +40%，但喝藥只回一半。殘血才是你最強的時候。' },
+  scale:  { n: '逆鱗', d: '被打中的傷害會存起來，下一次長槍刺中時把存的 ×2 一起打出去（最多存最大 HP 的 1.5 倍）。' },
+};
+
 // ---------------- 名品：每層一件，固定的屬性（像 SAO 的每層名品）----------------
 const NAMED = [
-  { f: 1, slot: 'weapon', sub: 'dagger', n: '哥布林王的牙刃', d: '用特別大的哥布林牙磨成的短刀。', fixed: { atkPct: .12, killHeal: 4 } },
-  { f: 2, slot: 'feet', n: '苔光步靴', d: '踩過發光苔蘚的靴子，走起來特別輕。', fixed: { travel: .2, evade: .03 } },
-  { f: 3, slot: 'neck', n: '蜥蜴之心', d: '洞窟蜥蜴的魔石做成的墜飾，摸起來溫溫的。', fixed: { regenPct: .005, hpPct: .08 } },
-  { f: 4, slot: 'shield', n: '大廳的守門盾', d: '不知道是誰留在大廳的舊盾，傷痕累累但很可靠。', fixed: { block: .1, dmgTaken: .05 } },
-  { f: 5, slot: 'hands', n: '暗道獵手', d: '在漆黑中也能抓穩武器的手套。', fixed: { crit: .05, critDmg: .25 } },
-  { f: 6, slot: 'weapon', sub: 'sword', n: '影斬', d: '戰爭陰影的指刃打成的劍，刀身幾乎不反光。', fixed: { crit: .06, armorPen: .2 } },
-  { f: 7, slot: 'ear', n: '藍蝶的耳墜', d: '藍蝶鱗粉凝成的耳墜，掛著就會吸引怪物。', fixed: { lure: .15, val: .08 } },
-  { f: 8, slot: 'armor', sub: 'heavy', n: '硬甲獸的背殼', d: '整片硬甲獸的背殼直接當成鎧甲。', fixed: { defPct: .15, hp: 25 } },
-  { f: 9, slot: 'ring', n: '大廳之王的戒指', d: '大廳深處撿到的戒指，戴上就不想退。', fixed: { atkPct: .1, speedPct: .06 } },
-  { f: 10, slot: 'weapon', sub: 'heavy', n: '霧之森的巨木', d: '半獸人拿來當棍子的樹幹，被削成了大劍的形狀。', fixed: { atkPct: .15, aoeDmg: .4 } },
-  { f: 11, slot: 'head', n: '銀背的頭冠', d: '銀背猩猩的鬃毛編成的頭冠。', fixed: { hpPct: .12, regenPct: .004 } },
-  { f: 12, slot: 'weapon', sub: 'spear', n: '幼龍的逆鱗槍', d: '槍尖是一片幼龍的逆鱗。', fixed: { atkPct: .18, crit: .05, critDmg: .3 } },
+  { f: 1, slot: 'weapon', sub: 'dagger', n: '哥布林王的牙刃', pas: 'exec', d: '用特別大的哥布林牙磨成的短刀。', fixed: { atkPct: .12, killHeal: 4 } },
+  { f: 2, slot: 'feet', n: '苔光步靴', pas: 'first', d: '踩過發光苔蘚的靴子，走起來特別輕。', fixed: { travel: .2, evade: .03 } },
+  { f: 3, slot: 'neck', n: '蜥蜴之心', pas: 'tail', d: '洞窟蜥蜴的魔石做成的墜飾，摸起來溫溫的。', fixed: { regenPct: .005, hpPct: .08 } },
+  { f: 4, slot: 'shield', n: '大廳的守門盾', pas: 'guard', d: '不知道是誰留在大廳的舊盾，傷痕累累但很可靠。', fixed: { block: .1, dmgTaken: .05 } },
+  { f: 5, slot: 'hands', n: '暗道獵手', pas: 'ambush', d: '在漆黑中也能抓穩武器的手套。', fixed: { crit: .05, critDmg: .25 } },
+  { f: 6, slot: 'weapon', sub: 'sword', n: '影斬', pas: 'shadow', d: '戰爭陰影的指刃打成的劍，刀身幾乎不反光。', fixed: { crit: .06, armorPen: .2 } },
+  { f: 7, slot: 'ear', n: '藍蝶的耳墜', pas: 'lure', d: '藍蝶鱗粉凝成的耳墜，掛著就會吸引怪物。', fixed: { lure: .15, val: .08 } },
+  { f: 8, slot: 'armor', sub: 'heavy', n: '硬甲獸的背殼', pas: 'shell', d: '整片硬甲獸的背殼直接當成鎧甲。', fixed: { defPct: .15, hp: 25 } },
+  { f: 9, slot: 'ring', n: '大廳之王的戒指', pas: 'king', d: '大廳深處撿到的戒指，戴上就不想退。', fixed: { atkPct: .1, speedPct: .06 } },
+  { f: 10, slot: 'weapon', sub: 'heavy', n: '霧之森的巨木', pas: 'quake', d: '半獸人拿來當棍子的樹幹，被削成了大劍的形狀。', fixed: { atkPct: .15, aoeDmg: .4 } },
+  { f: 11, slot: 'head', n: '銀背的頭冠', pas: 'rage', d: '銀背猩猩的鬃毛編成的頭冠。', fixed: { hpPct: .12, regenPct: .004 } },
+  { f: 12, slot: 'weapon', sub: 'spear', n: '幼龍的逆鱗槍', pas: 'scale', d: '槍尖是一片幼龍的逆鱗。', fixed: { atkPct: .18, crit: .05, critDmg: .3 } },
 ];
 
 // ---------------- 產生一件裝備 ----------------
@@ -154,12 +173,12 @@ function makeNamed(rnd, f) {
   const band = bandOf(f), sub = N.sub ?? pick(rnd, subsOf(N.slot));
   const fixed = { ...baseStats(N.slot, sub, band) };
   for (const [k, v] of Object.entries(N.fixed)) fixed[k] = (fixed[k] || 0) + v;
-  return { id: newId(), slot: N.slot, sub, band, q: 'named', f, n: N.n, d: N.d, fixed, lines: [], tries: 0, plus: 0, enh: {}, isNew: true };
+  return { id: newId(), slot: N.slot, sub, band, q: 'myth', pas: N.pas, f, n: N.n, d: N.d, fixed, lines: [], tries: 0, plus: 0, enh: {}, isNew: true };
 }
 // 怪物掉裝備：一般怪 3%、稀有怪一定掉（而且至少上品）；名品 0.15%
-const DROP = { chance: .03, rareMon: 1, named: .0015, q: { plain: 62, fine: 30, rare: 8 }, qRare: { fine: 60, rare: 40 } };
+const DROP = { chance: .03, rareMon: 1, named: .0004, namedRare: 5, q: { plain: 62, fine: 30, rare: 8, named: .5 }, qRare: { fine: 57, rare: 40, named: 3 } }; // named（金）偶爾掉；神匠走 makeNamed（.15%）
 function rollDrop(rnd, f, rareMon, k = 1) {
-  if (rnd() < DROP.named * (rareMon ? 20 : 1)) return makeNamed(rnd, f);
+  if (rnd() < DROP.named * (rareMon ? DROP.namedRare : 1)) return makeNamed(rnd, f); // 神匠：一般怪 .04%、稀有怪 .2%（原本 .15%／3% 太常見）
   if (!(rareMon || rnd() < DROP.chance * k)) return null;
   const Q = rareMon ? DROP.qRare : DROP.q, ks = Object.keys(Q);
   const q = ks[pickW(rnd, ks.map((k) => Q[k]))];
@@ -176,7 +195,7 @@ const ENH_DIR = {
 const dirsOf = (slot) => slot === 'weapon' ? ['sharp', 'quick', 'acc'] : ACC.has(slot) ? ['vital', 'swift', 'fatal'] : ['hard', 'thick', 'light'];
 const enhLimit = (it) => it.shop ? 0 : QUALITY[it.q].enh;
 // 成功率：max(.3, .92 − .07×+數 − 品質懲罰)，多放強化石會加，最多到 max(.6, .97 − .045×+數)
-const qPen = (it) => it.q === 'rare' || it.q === 'named' || it.q === 'set' ? .24 : it.q === 'fine' ? .12 : 0;
+const qPen = (it) => ['rare', 'named', 'set', 'myth'].includes(it.q) ? .24 : it.q === 'fine' ? .12 : 0;
 const capRate = (plus) => Math.max(.6, .97 - .045 * plus);
 const stoneBonus = (n) => .4 * (1 - Math.pow(.8, Math.max(1, n) - 1));
 function enhRate(it, stones = 1) { return Math.min(capRate(it.plus), Math.max(.3, .92 - .07 * it.plus - qPen(it)) + stoneBonus(stones)); }
@@ -196,7 +215,7 @@ const STONES = {
 // 能不能用魔石：正品、名品、強化過的不行（照 SAO）
 function stoneBlock(it) {
   if (it.q === 'plain') return '正品的裝備不能用魔石。';
-  if (it.q === 'named') return '名品不能用魔石。';
+  if (it.q === 'myth') return '神匠的裝備不能用魔石。';
   if (it.tries > 0) return '強化過了，不能再用魔石。';
   if (it.shop) return '商店的東西不能用魔石。';
   return null;
@@ -230,8 +249,10 @@ function fmtStat(s, v) {
 }
 const lineText = (l) => fmtStat(l.s, l.v);
 // 一件裝備的全部屬性（固定＋額外＋強化）
+// 基本屬性照品質放大（存檔裡的 fixed 是正品的值，顯示和計算都經過這裡）
+const fixedOf = (it) => { const k = (QUALITY[it.q] || QUALITY.plain).base || 1; const o = {}; for (const [a, v] of Object.entries(it.fixed)) o[a] = v * k; return o; };
 function itemStats(it) {
-  const o = { ...it.fixed };
+  const o = fixedOf(it);
   for (const l of it.lines) o[l.s] = (o[l.s] || 0) + l.v;
   for (const [d, n] of Object.entries(it.enh || {})) { const D = ENH_DIR[d]; o[D.s] = (o[D.s] || 0) + D.v * n; }
   return o;
@@ -240,5 +261,5 @@ function itemStats(it) {
 module.exports = {
   SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, ARMOR_T, AFFIX, CATN, NAMED,
   makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, breakRate,
-  STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines,
+  STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE,
 };
