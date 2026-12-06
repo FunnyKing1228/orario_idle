@@ -331,7 +331,12 @@ function tickChar(c, now) {
     if (c.hp >= p.maxhp && c.hunt && PY().restDone(c)) { c.state = 'hunt'; log(c, 'sys', PY().alive(c).length ? '大家的 HP 都回滿了，繼續狩獵。' : 'HP 回滿了，繼續狩獵。'); }
     return;
   }
-  if (!c.hunt && !c.mons.length) return;
+  // 沒在狩獵、身邊也沒怪：站著喘口氣；異常事態照樣走完（不然宴會的倒數會卡在 0）
+  if (!c.hunt && !c.mons.length) {
+    if (c.ev && (c.ev.cur || c.ev.ask)) F.tick(c, p);
+    if (!c.mons.length) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * TICK);
+    return;
+  }
   if (!c.sess) c.sess = newSess(); // 舊存檔或手寫存檔可能沒有 sess
   c.sess.secs += TICK;
   // 引怪
