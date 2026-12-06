@@ -42,6 +42,14 @@ const MON = {
   fungus:  { n: '暗黑菌菇',   lv: 12, hp: 150, atk: 24, def: 6,  spd: 45, dex: 80,  val: 160, tags: ['caster'], weak: ['fire'], resist: ['dark'], tele: { every: 3, k: 1.3, n: '鼓起菌傘', verb: '噴出一大片毒孢子', aoe: 1, mag: 1, cast: 1, st: { poison: [1, 8] } } },
   lizknight:{ n: '蜥蜴人戰士', lv: 14, hp: 320, atk: 38, def: 18, spd: 45, dex: 120, val: 260, tags: ['armored', 'guardian'], weak: ['thunder'], tele: { every: 4, k: 2.2, n: '舉起骨盾', verb: '用骨盾把人撞飛', st: { stun: [.6, 2] } } },
   mantis:  { n: '水晶螳螂',   lv: 14, hp: 220, atk: 40, def: 10, spd: 75, dex: 170, val: 240, hit: { bleed: [.2, 5] }, weak: ['thunder'], resist: ['ice'], tele: { every: 3, k: 1.6, n: '雙鐮交叉', verb: '鐮刀橫掃整個隊伍', aoe: 1 } },
+  // 大樹迷宮 B19–24（DEEP_PLAN A2，Lv.3 起）
+  vermis:  { n: '毒妖蛆',     lv: 15, hp: 260, atk: 30, def: 10, spd: 40, dex: 110, val: 280, tags: ['swarm', 'regen'], weak: ['fire'], hit: { poison: [.4, 8] }, tele: { every: 4, k: 1.4, n: '鼓起身體', verb: '吐出一大口腐蝕液', aoe: 1, st: { poison: [.8, 8] } } },
+  libellula:{ n: '槍蜻蜓',    lv: 16, hp: 200, atk: 42, def: 8,  spd: 95, dex: 190, val: 300, tags: ['flying'], weak: ['wind'], tele: { every: 3, k: 2.2, n: '尾針對準', verb: '尾巴的長針像槍一樣射了出來', tg: 'weak', st: { bleed: [.5, 6] } } },
+  beetle:  { n: '瘋狂甲蟲',   lv: 16, hp: 380, atk: 36, def: 22, spd: 40, dex: 110, val: 320, tags: ['armored'], weak: ['fire'], resist: ['ice'], tele: { every: 4, k: 2.4, n: '張開鞘翅', verb: '全身撞了過來', brk: 1, st: { stun: [.6, 1.5] } } },
+  mandrake:{ n: '曼陀羅草',   lv: 17, hp: 240, atk: 30, def: 8,  spd: 50, dex: 120, val: 340, tags: ['caster'], weak: ['fire'], resist: ['dark'], tele: { every: 3, k: 1.3, n: '從土裡探出頭', verb: '發出刺耳的尖叫', aoe: 1, mag: 1, cast: 1, st: { stun: [.5, 1.5] } } },
+  treant:  { n: '樹精',       lv: 18, hp: 520, atk: 40, def: 20, spd: 30, dex: 100, val: 380, tags: ['armored', 'regen', 'guardian'], weak: ['fire'], resist: ['ice', 'thunder'], tele: { every: 4, k: 2.5, n: '舉起粗枝', verb: '整根樹枝橫掃過來', aoe: 1 } },
+  viola:   { n: '食人花',     lv: 19, hp: 420, atk: 48, def: 12, spd: 70, dex: 160, val: 420, tags: ['berserk'], weak: ['ice'], resist: ['fire'], hit: { drain: [.5, 6] }, tele: { every: 3, k: 2, n: '花瓣張開', verb: '觸手纏上最虛弱的人', tg: 'weak', st: { slow: [.7, 4] } } },
+  kbeetle: { n: '金甲蟲王',   lv: 20, hp: 900, atk: 40, def: 30, spd: 40, dex: 120, val: 4000, rare: 1, tags: ['armored'], weak: ['fire'], tele: { every: 3, k: 2.5, n: '金色的鞘翅張開', verb: '整隻撞了過來', st: { stun: [.6, 2] } } },
   // 樓層主（boss.js 自己生成，不會從牆壁裡出來；hidden：手冊另外列）
   goliath: { n: '歌利亞',     lv: 22, hp: 1, atk: 1, def: 1, spd: 1, dex: 1, val: 0, fixed: 1, hidden: 1 },
 };
@@ -75,6 +83,13 @@ const DROPS = {
   fungus:  [['暗黑菌菇的孢子', 200, .3]],
   lizknight:[['蜥蜴人的鱗皮', 180, .3], ['蜥蜴人戰士的骨盾', 420, .12]],
   mantis:  [['水晶螳螂的鐮刀', 400, .2]],
+  vermis:  [['毒妖蛆的毒囊', 380, .3]],
+  libellula:[['槍蜻蜓的尾針', 420, .25], ['槍蜻蜓的翅膀', 300, .2]],
+  beetle:  [['瘋狂甲蟲的鞘翅', 460, .3]],
+  mandrake:[['曼陀羅草的根', 520, .28]],
+  treant:  [['樹精的心材', 600, .25]],
+  viola:   [['食人花的花瓣', 650, .3], ['食人花的魔石', 1800, .05]],
+  kbeetle: [['金甲蟲王的鞘翅', 6000, .9]],
   // 歌利亞：不從擊殺掉落（機率 0），討伐的結算另外發。放在這裡是為了 priceOf 查得到價格
   goliath: [['歌利亞的牙', 24000, 0], ['歌利亞的皮', 12000, 0], ['歌利亞的魔石碎片', 4000, 0]],
 };
@@ -91,6 +106,8 @@ const TRAITS = {
   wood:   { s: '怪攻擊高', d: '地城樹林，怪物拿樹幹當武器', atkK: 1.25, valK: 1.25, lv: 1 },
   // 凶地：每 4 層一個。很難掛機（怪又硬又痛、一次來一群），但魔石 ×3.5、裝備掉落 ×2.5、偶爾掉強化石。成長照一般區域算（不會因為怪強就長更快）
   den:    { s: '凶地・獎勵肥', d: '凶暴的怪物盤據的巢穴。很難掛機，但魔石和掉落都很豐厚', cap: 3, every: .8, hpK: 1.8, atkK: 1.6, valK: 3.5, lv: 3, den: 1, dropK: 2.5 },
+  // 食料庫（B24）：怪物圍著石英柱進食，一開始慢半拍；打倒其中一隻，其他的就停下來撲向你（攻擊 ×1.3）。掉落很肥
+  pantry: { s: '食料庫・掉落肥', d: '怪物圍著石英柱進食。打擾牠們，整群都會撲上來', cap: 4, every: .6, valK: 1.3, dropK: 1.6, lv: 2, frenzy: 1 },
   // 組隊模組：樓層主的房間（不會自己出怪，異常事態不會發生）、安全樓層（沒有怪物）
   boss:   { s: '樓層主', d: '樓層主的房間。牆壁不會生出一般的怪物', noSpawn: 1, noEv: 1, cap: 0 },
   safe:   { s: '安全樓層', d: '冒險者自己蓋的地下城市，沒有怪物', noSpawn: 1, noEv: 1, safe: 1, cap: 0, regen: 3 },
@@ -153,15 +170,34 @@ const FLOORS = {
     { k: 'main', n: '大裂谷', mons: ['lizknight', 'bugbear', 'liger', 'mantis'] },
     { k: 'narrow', n: '壁前窄道', t: 'narrow', mons: ['lizknight', 'mantis'] },
     { k: 'hall', n: '嘆息大廳', t: 'boss', mons: [], lvShow: 22 }] },
-  // 安全樓層：冒險者的地下城市。往下（B19 以後）這一輪還沒開放
+  // 安全樓層：冒險者的地下城市
   18: { n: '安全樓層・迷宮的樂園', areas: [
     { k: 'rivira', n: '里維拉', t: 'safe', mons: [] },
     { k: 'forest', n: '中央樹林', t: 'spring', mons: ['boar', 'mantis', 'fungus'] }] },
+  // 大樹迷宮（Lv.3）：巨樹的根和枝幹長成的迷宮。B24 是怪物進食的食料庫
+  19: { n: '大樹迷宮・根之迴廊', areas: [
+    { k: 'main', n: '根之迴廊', mons: ['vermis', 'beetle', 'bugbear', 'liger'] },
+    { k: 'narrow', n: '根縫', t: 'narrow', mons: ['beetle', 'liger'] }] },
+  20: { n: '大樹迷宮・枝之階梯', areas: [
+    { k: 'main', n: '枝之階梯', mons: ['vermis', 'libellula', 'beetle'] },
+    { k: 'hall', n: '樹洞大廳', t: 'hall', mons: ['libellula', 'libellula', 'vermis'] }] },
+  21: { n: '大樹迷宮・苔之洞', areas: [
+    { k: 'main', n: '苔之洞', mons: ['libellula', 'mandrake', 'fungus', 'beetle'], rare: ['kbeetle', .006] },
+    { k: 'mist', n: '孢子霧', t: 'mist', mons: ['mandrake', 'fungus', 'vermis'] }] },
+  22: { n: '大樹迷宮・樹心', areas: [
+    { k: 'main', n: '樹心', mons: ['mandrake', 'treant', 'beetle'], rare: ['kbeetle', .008] },
+    { k: 'wood', n: '樹精林', t: 'wood', mons: ['treant', 'treant', 'mandrake'] }] },
+  23: { n: '大樹迷宮・深綠', areas: [
+    { k: 'main', n: '深綠', mons: ['treant', 'mandrake', 'libellula', 'vermis'] },
+    { k: 'dark', n: '不見天日的枝葉下', t: 'dark', mons: ['libellula', 'viola', 'vermis'] }] },
+  24: { n: '大樹迷宮・食料庫', areas: [
+    { k: 'main', n: '通往食料庫的路', mons: ['treant', 'viola', 'mandrake', 'beetle'], rare: ['kbeetle', .01] },
+    { k: 'pantry', n: '石英柱的食料庫', t: 'pantry', mons: ['viola', 'vermis', 'beetle', 'treant', 'libellula'] }] },
 };
 const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 2026-12-07：照 FLOORS 最深的一層（目標 B50，見 DEEP_PLAN.md）
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 // 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）
-for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座']]) {
+for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座'], [20, '毒妖蛆的溫床'], [24, '食人花的花圃']]) {
   const F = FLOORS[f]; if (!F || F.areas.some((a) => a.t === 'den')) continue;
   F.areas.push({ k: 'den', n, t: 'den', mons: [...new Set(F.areas.flatMap((a) => a.mons || []))] });
 }
@@ -327,7 +363,7 @@ function monK(f) {
   const mid = f >= 13 ? 1.08 : 1;
   // 最深三層（2026-12-07 專家評測三 R1）：原本照「Lv2 剛到」校，Lv3 帶什麼裝都穩掛。
   // 改成隨便搞的裝很快倒、頂裝（+7 名品）還能穩掛：攻擊多乘、HP 少乘
-  const deep = { 16: [2.2, 1.2], 17: [2.8, 1.35] }[f] || (f >= 18 ? [3.5, 1.5] : [1, 1]); // B19 以後接著 B18 的倍率
+  const deep = { 16: [2.2, 1.2], 17: [2.8, 1.35], 18: [3.5, 1.5] }[f] || (f >= 19 ? [3.5 * .55, 1.5] : [1, 1]); // B19 以後：攻擊從 B18 的倍率往回收一點（換了一段，牠們不再是頂峰）
   return (MONK[f] = { hp: MON_HP(f) / h * rh * mid * deep[1], atk: MON_ATK(f) / a * ra * deep[0] });
 }
 

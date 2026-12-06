@@ -177,7 +177,7 @@ function spawn(c, forceK) {
     id: c.nextId++, k, n: b.n, hp, maxhp: hp, pk, lv: b.lv + (b.rare ? 0 : z.lv), rare: !!b.rare,
     atk: b.atk * mk.atk * ak, def: b.def * fk, spd: b.spd, dex: b.dex * fk,
     val: Math.max(1, Math.round(b.val * fk * z.valK * D.VAL_K * D.earlyK(f))),
-    atb: z.firstK ? .55 + rnd() * .4 : rnd() * .4, age: 0,
+    atb: z.firstK ? .55 + rnd() * .4 : z.frenzy ? rnd() * .1 : rnd() * .4, age: 0, // 食料庫：還在吃，慢半拍
   };
   // 同名的怪加上編號，紀錄比較好認：用第一個沒人用的
   const used = new Set(c.mons.filter((x) => x.k === k).map((x) => x.n));
@@ -219,6 +219,7 @@ function reward(c, m) {
   c.book = c.book || {}; c.book[m.k] = (c.book[m.k] || 0) + 1;
   { const p = stats(c); if (p.kheal) c.hp = Math.min(p.maxhp, c.hp + p.kheal); }
   if (m.rare) emit(`${c.name} 在 B${c.loc.f} 打倒了稀有怪物「${m.n}」！`);
+  { const z = areaHere(c); if (z && z.frenzy) { const L = c.mons.filter((o) => o !== m && o.hp > 0 && !o.frenzy); for (const o of L) { o.frenzy = 1; o.atk *= 1.3; o.atb = Math.max(o.atb, .6); } if (L.length) log(c, 'enemy hit', '石英柱旁的怪物全都停下了進食，朝你撲了過來！'); } }
   const f = c.loc.f;
   c.floorKills[f] = (c.floorKills[f] || 0) + 1;
   explore(c, f, D.EXPLORE_PER_KILL);
