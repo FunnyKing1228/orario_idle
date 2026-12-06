@@ -119,21 +119,21 @@ const ART_ORDER = { dagger: ['d_twin', 'd_pin', 'd_back', 'd_rend', 'd_blur'], s
 // ---------------- 魔法（最多 3 格）----------------
 // t：hit 單體、aoe 範圍、heal 治療、buff 增益、shield 結界；k：威力（魔法攻擊的倍數）
 // ch：詠唱秒數（0 是超短文詠唱，瞬發）；mp：精神力；st：附加狀態；int：打斷蓄力
-// aw：覺醒條件（更新恩惠時看）；grim：魔導書價格（沒有就買不到）
+// aw：覺醒條件（更新恩惠時看）；grim：魔導書價格（沒有就買不到）。2026-12-06 全部 ×8：魔導書本來就該很貴，也是中後期花錢的地方
 const SPELLS = {
-  spark:   { n: '火花',     el: 'fire',    t: 'hit',    k: 1.0, ch: 0,   mp: 3,  st: { burn: [.3, 5] }, grim: 6000,
+  spark:   { n: '火花',     el: 'fire',    t: 'hit',    k: 1.0, ch: 0,   mp: 3,  st: { burn: [.3, 5] }, grim: 48000,
     d: '超短文詠唱。指尖彈出火花（×1.0），30% 燃燒。', chant: '燃。',
     aw: { c: 'kill', need: 3000, hint: '打倒成千的怪物，身體記住了火的溫度……' } },
-  lance:   { n: '焰槍',     el: 'fire',    t: 'hit',    k: 2.6, ch: 2.5, mp: 8,  st: { burn: [1, 6] }, grim: 22000,
+  lance:   { n: '焰槍',     el: 'fire',    t: 'hit',    k: 2.6, ch: 2.5, mp: 8,  st: { burn: [1, 6] }, grim: 176000,
     d: '火焰凝成長槍（×2.6），燃燒 6 秒。', chant: '紅蓮之芯，貫穿吧——' },
-  blaze:   { n: '爆炎陣',   el: 'fire',    t: 'aoe',    k: 1.6, ch: 4,   mp: 14, st: { burn: [.6, 5] }, grim: 70000,
+  blaze:   { n: '爆炎陣',   el: 'fire',    t: 'aoe',    k: 1.6, ch: 4,   mp: 14, st: { burn: [.6, 5] }, grim: 560000,
     d: '腳下展開火焰的陣（全體 ×1.6），可能燃燒。', chant: '灰燼之環、焦土之誓，此處化為熔爐——' },
   bolt:    { n: '雷矢',     el: 'thunder', t: 'hit',    k: .8,  ch: 0,   mp: 4,  int: 1, st: { stun: [1, 1] },
     d: '超短文詠唱。一道小小的雷（×0.8），暈 1 秒，可以打斷蓄力。', chant: '迸。',
     aw: { c: 'int', need: 150, hint: '一次又一次打斷怪物的蓄力……' } },
-  thunder: { n: '天雷',     el: 'thunder', t: 'aoe',    k: 1.4, ch: 4,   mp: 16, int: 1, st: { stun: [.7, 1.5] }, grim: 90000,
+  thunder: { n: '天雷',     el: 'thunder', t: 'aoe',    k: 1.4, ch: 4,   mp: 16, int: 1, st: { stun: [.7, 1.5] }, grim: 720000,
     d: '雷從天花板落下（全體 ×1.4），可能暈 1.5 秒。', chant: '雲在岩之上，雷在雲之上，落下吧——' },
-  spike:   { n: '冰棘',     el: 'ice',     t: 'hit',    k: 1.8, ch: 2,   mp: 7,  st: { slow: [1, 5] }, grim: 15000,
+  spike:   { n: '冰棘',     el: 'ice',     t: 'hit',    k: 1.8, ch: 2,   mp: 7,  st: { slow: [1, 5] }, grim: 120000,
     d: '地面竄出冰刺（×1.8），緩速 5 秒。', chant: '凍土啊，刺穿牠——' },
   frost:   { n: '霜環',     el: 'ice',     t: 'aoe',    k: 1.0, ch: 3,   mp: 11, st: { slow: [1, 6] },
     d: '冷氣擴散開來（全體 ×1.0），全部緩速 6 秒。', chant: '冬之吐息，停下牠們的腳——',
@@ -141,17 +141,17 @@ const SPELLS = {
   gale:    { n: '疾風',     el: 'wind',    t: 'buff',   k: 0,   ch: 1.5, mp: 8,  buff: ['haste', 20],
     d: '風纏在身上：20 秒內行動條 +35%。', chant: '風啊，借我腳步——',
     aw: { c: 'ev', need: 1500, hint: '閃過一千次攻擊，身體比風還輕……' } },
-  blade:   { n: '風刃',     el: 'wind',    t: 'hit',    k: 1.6, ch: 1.5, mp: 6,  grim: 25000,
+  blade:   { n: '風刃',     el: 'wind',    t: 'hit',    k: 1.6, ch: 1.5, mp: 6,  grim: 200000,
     d: '看不見的刀（×1.6），對飛行的怪 ×2。', chant: '割裂吧，無形之刃——' },
-  heal:    { n: '治癒之光', el: 'light',   t: 'heal',   k: .4,  ch: 3,   mp: 12, grim: 30000,
+  heal:    { n: '治癒之光', el: 'light',   t: 'heal',   k: .4,  ch: 3,   mp: 12, grim: 240000,
     d: '回復 40% HP，清除流血、燃燒、中毒。', chant: '溫柔的光，闔上這道傷口——',
     aw: { c: 'pot', need: 300, hint: '喝了數不清的藥水……身體想要自己痊癒。' } },
-  aegis:   { n: '聖盾',     el: 'light',   t: 'shield', k: .25, ch: 2.5, mp: 10, grim: 40000,
+  aegis:   { n: '聖盾',     el: 'light',   t: 'shield', k: .25, ch: 2.5, mp: 10, grim: 320000,
     d: '光之結界：擋下 25% 最大 HP 的傷害，20 秒。', chant: '白銀之壁，守護我——' },
   rot:     { n: '闇蝕',     el: 'dark',    t: 'hit',    k: 1.3, ch: 2.5, mp: 9,  st: { sunder: [1, 8] }, drain: .3,
     d: '黑暗啃蝕目標（×1.3），破甲 8 秒，吸取 30% 傷害回復 HP。', chant: '吞噬吧，黑之顎——',
     aw: { c: 'near', need: 5, hint: '一次次在瀕死邊緣活下來……' } },
-  bind:    { n: '影縛',     el: 'dark',    t: 'hit',    k: .5,  ch: 1.5, mp: 8,  int: 1, st: { stun: [1, 3] }, grim: 35000,
+  bind:    { n: '影縛',     el: 'dark',    t: 'hit',    k: .5,  ch: 1.5, mp: 8,  int: 1, st: { stun: [1, 3] }, grim: 280000,
     d: '影子纏住目標（×0.5），暈 3 秒，可以打斷蓄力。', chant: '影啊，纏住牠的腳——' },
 };
 const SPELL_MAX = 3;

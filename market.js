@@ -142,7 +142,7 @@ H.on('command', (c, m) => {
     case 'mk_list': return list(c, m);
     case 'mk_buy': return buy(c, m);
     case 'mk_cancel': return cancel(c, m);
-    case 'mk_open': c._mk = now(); return null; // 打開寄賣所分頁：之後幾分鐘送完整清單
+    case 'mk_open': c._mk = now(); c._mkV = null; return null; // 打開寄賣所分頁：之後幾分鐘送完整清單
   }
   return undefined;
 });

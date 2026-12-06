@@ -766,6 +766,7 @@ function renderShop(v) {
     const L = CAT.gear.filter((x) => x.src === 'shop' || x.src === 'craft');
     const cnt = (s) => L.filter((x) => s === 'all' || x.slot === s).length;
     let h = town ? '' : '<div class="note warn">要回到地面才能買東西和訂做。可以先在這裡比較。</div>';
+    h += '<div class="dim small">點任一列可以展開，跟身上的裝備逐條比較（右邊的 ▲▼ 是換上後的戰力變化）。</div>';
     h += `<div class="dim small">商店和鐵匠做的都是「正品」。商店貨不能強化；訂做的可以拿去工坊強化。打怪會掉更好的。右邊的 ▲▼ 是換上之後戰力的變化，點一列看逐條比較。</div>`;
     h += `<div class="chips">${['all', ...CAT.slots].map((s) => `<button class="chip ${shopSlot === s ? 'on' : ''}" data-sslot="${s}">${s === 'all' ? '全部' : esc(SN(s))}<i>${cnt(s)}</i></button>`).join('')}</div>`;
     for (const slot of CAT.slots) {
@@ -937,6 +938,8 @@ $('huntBtn').onclick = () => V && cmd('hunt', { on: !V.hunt });
 const EXT = { tabs: {}, always: [] };
 window.OI = {
   lvb, $, esc, fmt, dis, cmd, once, keys, RANKS, STATN, STATE, toast: (s) => toast(s), float,
+  // 給其他分頁用：一件裝備（itemView 的格式）跟身上同欄位的比較表
+  cmpBox(it) { if (!G || !CAT) return ''; const t = cmpTarget(it, false); return `<div class="gcmp"><div class="cmpsec"><div class="cmph">${t.cur ? `屬性 <span class="dim">vs 身上的${esc(SN(t.slot))}「${esc(t.cur.n)}」</span>` : `屬性 <span class="dim">（${esc(SN(t.slot))}目前是空的）</span>`}</div>${attrCmp(it, t)}</div></div>` + equipNotes(it, false).map(([k, s2]) => `<div class="note ${k}">${esc(s2)}</div>`).join(''); },
   get V() { return V; }, get CAT() { return CAT; }, get G() { return G; }, get curTab() { return tab; },
   tab(k, n, fn, before) {
     setTimeout(tabFade);

@@ -54,6 +54,6 @@ H.on('view', (c) => {
   c._btK = key;
   return { bt: { L: B.L.map((x) => ({ id: x.it.id, price: x.price, v: E().itemView(x.it, false) })), next: B.at + RESTOCK_MS, reroll: rerollCost(B) } };
 });
-H.on('command', (c, m) => { if (m.a === 'bt_open') { c._bt = Date.now(); return null; } return undefined; });
+H.on('command', (c, m) => { if (m.a === 'bt_open') { c._bt = Date.now(); c._btK = null; return null; } /* 清掉「送過了」：重新整理後要馬上送 */ return undefined; });
 
 module.exports = { stock, MUL };
