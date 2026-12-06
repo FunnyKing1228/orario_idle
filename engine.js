@@ -448,7 +448,9 @@ function sellAll(c, what = 'all') {
     for (const [name, q] of Object.entries(c.bag)) { if (D.RMAT[name]) continue; v += priceOf(name) * q * k * H.mul('priceK', c, name); n += q; delete c.bag[name]; }
   }
   if (what !== 'stones') {
-    for (const [name, q] of Object.entries(c.mats || {})) { if (D.RMAT[name]) continue; v += priceOf(name) * q * k * H.mul('priceK', c, name); n += q; delete c.mats[name]; } // 蒼晶、金核留著（要賣請單獨賣）
+    // 蒼晶、金核留著；訂做清單（到過的樓層做得出來的配方）要用的素材也留一份（PLAYTEST B5）。要賣請單獨賣
+    const keep = craftKeep(c);
+    for (const [name, q] of Object.entries(c.mats || {})) { if (D.RMAT[name]) continue; const s = Math.max(0, q - (keep[name] || 0)); if (!s) continue; v += priceOf(name) * s * k * H.mul('priceK', c, name); n += s; c.mats[name] -= s; if (!c.mats[name]) delete c.mats[name]; }
   }
   if (!n) return what === 'mats' ? '倉庫沒有素材。' : '沒有魔石。';
   v = Math.round(v);
@@ -465,6 +467,12 @@ function rareMat(c, m, f, az) {
     log(c, kind === 'gold' ? 'loot rare q-named' : 'loot rare q-rare', `${m.n} 留下了「${n}」！${kind === 'gold' ? '金色的光從殘骸裡透出來。' : ''}`);
     return;
   }
+}
+// 「全部賣」要留下的素材：到過的樓層做得出來的配方，每種素材留最多那一份（正品的量）
+function craftKeep(c) {
+  const bmax = I.bandOf(c.maxFloor || 1), keep = {};
+  for (const g of Object.values(D.GEAR)) if (g.src === 'craft' && g.need && g.b <= bmax) for (const [n, q] of Object.entries(g.need)) keep[n] = Math.max(keep[n] || 0, q);
+  return keep;
 }
 // 只賣一種素材
 function sellMat(c, name) {
@@ -529,6 +537,8 @@ function previewEquip(c, id, off, item) {
   const r = item ? { it: item } : findItem(c, id); if (!r) return { id, off: !!off, err: '找不到這件。' };
   const it = r.it, before = stats(c), eq0 = c.eq, hp0 = c.hp;
   const eq = { ...eq0 };
+  // 拿著雙手武器時盾牌穿不上：不要算出「會變強」（PLAYTEST D12）
+  if (!r.slot && !off && it.slot === 'shield' && eq0.weapon && twoHand(eq0.weapon)) return { id, off: false, err: '拿著雙手武器，不能再拿盾。', before, after: before };
   if (r.slot) delete eq[r.slot];                       // 身上的：看「卸下」之後
   else if (off) eq.shield = it;
   else {
@@ -830,7 +840,7 @@ function view(c) {
       fl: Object.keys(D.FLOORS).filter((f) => D.FLOORS[f].areas.some((a) => a.mons.includes(k) || (a.rare && a.rare[0] === k))).map(Number),
       drops: (D.DROPS[k] || []).map(([n]) => n) })),
     incH: c.sess && c.sess.secs > 60 ? Math.round(c.sess.val / c.sess.secs * 3600) : 0,
-    potCost: D.POTION.cost,
+    potCost: D.POTION.cost, matKeep: craftKeep(c),
     quest: (() => { const q = Q.cur(c); if (!q) return null; const p = Q.progress(c);
       return { i: c.q.i + 1, total: Q.QUESTS.length, n: q.n, d: q.d, goal: Q.goalText(q.g, D.MON), have: p.have, need: p.need, done: p.have >= p.need, reward: Q.rewardText(q.r, I.STONES) }; })(),
     tal: c.tal || {}, tp: Q.tpAll(c) - Q.tpUsed(c), tpUsed: Q.tpUsed(c),

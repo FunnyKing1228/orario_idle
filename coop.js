@@ -48,6 +48,13 @@ function others(c) {
   if (!G.size || !inInst(c)) return null;
   return inst(grp(c)).reduce((s, x) => s + 1 + P().alive(x).length, 0) - 1;
 }
+// 帶練係數：自己的戰力 ÷ 同場最強的人（1 = 差不多強）。組隊的成長補償照這個打折，被帶的人不會長得比單人快（PLAYTEST A2）
+function carryK(c) {
+  if (c._ckT && Date.now() - c._ckT < 5000) return c._ck;
+  let k = 1;
+  if (G.size && inInst(c)) { const L = inst(grp(c)); if (L.length > 1) { const pw = (x) => E.pow(E.stats(x)), me = pw(c), top = Math.max(...L.map(pw)); k = top > 0 ? Math.min(1, me / top) : 1; } }
+  c._ckT = Date.now(); c._ck = k; return k;
+}
 const humans = (c) => (G.size && inInst(c) ? inst(grp(c)).length : 1);
 const coOf = (c) => (G.size && inInst(c) ? grp(c).id : 0);
 const canSpawn = (c) => !(G.size && inInst(c) && grp(c).lead !== c.id);
@@ -186,8 +193,10 @@ function kill(c, m) {
     if (who.length >= 2) news(`${who.map((x) => x.name).join('、')} 的隊伍在 B${c.loc.f} 合力打倒了${m.k === 'mino' ? '不該出現在上層的牛頭人' : `「${m.n}」`}！`, m.k === 'mino' ? 'boss' : 'w');
     return true;
   }
+  // 照出手的傷害比例分（PLAYTEST A2：以前平分，被帶的人打一下就拿一整份）
+  const tot = who.reduce((s, x) => s + (dm[x.id] || 0), 0);
   for (const x of who) {
-    x.coK = (x.coK || 0) + f;
+    x.coK = (x.coK || 0) + (tot > 0 ? Math.min(1, (m.pk || 1) * (dm[x.id] || 0) / tot) : f);
     if (x.coK >= 1 - 1e-9) { x.coK -= 1; E.reward(x, m); }
     else { E.explore(x, x.loc.f, require('./data').EXPLORE_PER_KILL); } // 探索度每隻都算（不然隊伍會卡在淺層）
   }
@@ -378,4 +387,4 @@ function init(c) {
   if (c) { delete c._co; delete c._coList; if (Array.isArray(c.mons)) for (const m of c.mons) if (m && m.co) { m.co = 0; m.ag = null; m.dm = null; } }
 }
 const _reset = () => { G.clear(); };
-module.exports = { echo, crew, follower, flush, G, tk, begin, pre, post, endTick, others, humans, coOf, canSpawn, ready, target, tgName, top, aoeOf, kill, credit, command, npcCap, view, init, inInst, grp, leave, dissolve, units, _reset, HUMAN_MAX, TOTAL_MAX };
+module.exports = { carryK, echo, crew, follower, flush, G, tk, begin, pre, post, endTick, others, humans, coOf, canSpawn, ready, target, tgName, top, aoeOf, kill, credit, command, npcCap, view, init, inInst, grp, leave, dissolve, units, _reset, HUMAN_MAX, TOTAL_MAX };

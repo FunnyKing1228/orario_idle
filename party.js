@@ -208,11 +208,12 @@ const hpK = (c) => 1 + wOth(c, HP_N, HP_H);
 // 真人組隊：怪死得快、每個人分到的出手和挨打變少，全部能力再補一點（sim --humans 校準，不超過單人）
 const HALL = Number(process.env.HALL || .25);
 function gainK(c, k) {
-  const h = CO().humans(c), all = h > 1 ? 1 + HALL * Math.pow(h - 1, .6) : 1;
+  const h = CO().humans(c), ck = h > 1 && CO().carryK ? Math.pow(CO().carryK(c), 2) : 1; // 被帶的人：補償照戰力差打折
+  const all = h > 1 ? 1 + HALL * Math.pow(h - 1, .6) * ck : 1;
   if (k !== 'end' && k !== 'agi') return all;
   const n = c.party || h > 1 ? nOth(c) : 0; if (!n) return all;
   // 真人隊友搶的是同一份仇恨（平分），補得比 NPC 多
-  return all * (1 + SHARE_K * (n - (h - 1)) + (h > 1 ? HSHARE * Math.pow(h - 1, .45) : 0));
+  return all * (1 + SHARE_K * (n - (h - 1)) + (h > 1 ? HSHARE * Math.pow(h - 1, .45) * ck : 0));
 }
 
 // ---------------- 出怪：人多怪多，但每個人分到的不會變多（引擎呼叫）----------------

@@ -53,9 +53,9 @@
         const o = opts.find((x) => key(x) === sel);
         h += `<div class="row mkform"><select id="mkSel">${opts.map((x) => `<option value="${esc(key(x))}" ${key(x) === sel ? 'selected' : ''}>${esc(x.n)}${x.q && sk === 'gear' ? `（${esc(QN(x.q))}・${esc(SN(x.slot))}）` : ''}${x.have ? ` ×${x.have}` : ''}</option>`).join('')}</select>`;
         if (sk !== 'gear') h += `<label class="small">數量 <input id="mkQ" type="number" min="1" max="${o.have}" value="${o.have}" style="width:5em"></label>`;
-        h += `<label class="small">總價 ₣<input id="mkP" type="number" min="1" placeholder="${fmt(o.p * (sk === 'gear' ? 1 : o.have))}" style="width:8em"></label>
+        h += `<label class="small">總價 ₣<input id="mkP" type="number" min="${o.p * (sk === 'gear' ? 1 : o.have)}" value="${o.p * (sk === 'gear' ? 1 : o.have)}" style="width:8em"></label>
           <button class="btn small gold" data-mk="list" ${town ? '' : 'disabled title="要在地面才能寄賣"'}>上架</button></div>
-          <div class="dim small">最低價：${sk === 'gear' ? `₣${fmt(o.p)}` : `每個 ₣${fmt(o.p)}`}${sk === 'gear' ? '（就是賣給商店的價格）' : ''}</div>`;
+          <div class="dim small">已經先填好最低價：${sk === 'gear' ? `₣${fmt(o.p)}（就是賣給商店的價格）` : `每個 ₣${fmt(o.p)}，改數量時記得調總價`}。不能再低，可以往上加。</div>`;
       }
     }
     // 市場
@@ -76,7 +76,7 @@
 
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
-    if (b.dataset.mksk) { sk = b.dataset.mksk; sel = ''; return OI.rerender(); }
+    if (b.dataset.mksk) { sk = b.dataset.mksk; sel = ''; OI.rerender(); const p = $('mkP'); if (p) p.value = p.min; return; }
     if (b.dataset.mkk) { kind = b.dataset.mkk; slot = 'all'; return OI.rerender(); }
     if (b.dataset.mks) { slot = b.dataset.mks; return OI.rerender(); }
     const a = b.dataset.mk; if (!a) return;
@@ -91,12 +91,12 @@
       const o = { kind: sk, price };
       if (sk === 'gear') o.id = sel; else { o.name = sel; o.q = q; }
       cmd('mk_list', o);
-      const p = $('mkP'); if (p) p.value = '';
+      const p = $('mkP'); if (p) p.value = p.min;
     }
     lastOpen = 0; ping();
   });
   el.addEventListener('change', (e) => {
-    if (e.target.id === 'mkSel') { sel = e.target.value; OI.rerender(); }
+    if (e.target.id === 'mkSel') { sel = e.target.value; OI.rerender(); const p = $('mkP'); if (p) p.value = p.min; } // 換一件：總價改回這件的最低價
     if (e.target.id === 'mkSort') { sort = e.target.value; OI.rerender(); }
   });
 })();

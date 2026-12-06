@@ -584,7 +584,7 @@ function newBounty() {
   const f = bountyFloor(), r = rnd(), issuers = Object.keys(WD.FAMS).filter((k) => k !== 'thanatos' && k !== 'hestia');
   const fam = rnd() < .3 ? 'guild' : pick(issuers);
   const who = fam === 'guild' ? '公會' : famN(fam);
-  const b = { id: 'b' + (++W.seq), f, fam, n: 0, rew: 0, prog: {}, npc: null, done: null, until: W.sec + DAY * (2 + Math.floor(rnd() * 2)) };
+  const b = { id: 'b' + (++W.seq), f, fam, n: 0, rew: 0, prog: {}, npc: null, done: null, until: W.sec + DAY * (2 + Math.floor(rnd() * 2)), npcAt: W.sec + DAY * .6 }; // npcAt：貼出來之後 NPC 晚一點才開始搶（PLAYTEST E13）
   if (r < .55) {
     const ks = [...new Set(D.FLOORS[f].areas.flatMap((a) => a.mons))], k = pick(ks);
     b.kind = 'kill'; b.k = k; b.n = 15 + Math.floor(rnd() * 5) * 5;
@@ -615,6 +615,7 @@ function bountyHour() {
     if (!here.length) continue;
     if (!b.npc || (!here.some((n) => n.id === b.npc.id) && rnd() < .25)) b.npc = { id: pick(here).id, p: b.npc ? b.npc.p * .5 : 0 };
     const n = npcById(b.npc.id); if (!here.includes(n)) continue;
+    if (b.npcAt && W.sec < b.npcAt) continue;
     b.npc.p += b.kind === 'elite' ? (rnd() < .03 * n.lv ? 1 : 0) : b.n * (.04 + .03 * rnd());
     if (b.npc.p >= b.n) {
       b.done = { npc: n.id }; n.money += b.rew;

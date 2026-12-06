@@ -300,12 +300,12 @@ function renderDev(v) {
 let potQty = 10;
 function renderTown(v) {
   const pendN = Object.values(v.pend).reduce((a, b) => a + b, 0), c = v.potCost;
-  const matN = Object.values(v.mats).reduce((a, b) => a + b, 0), matV = CAT ? Object.entries(v.mats).reduce((a, [n, q]) => a + (CAT.matPrice[n] || 0) * q, 0) : 0;
+  const matN = Object.values(v.mats).reduce((a, b) => a + b, 0), matV = CAT ? Object.entries(v.mats).reduce((a, [n, q]) => a + (CAT.rmat && CAT.rmat[n] ? 0 : (CAT.matPrice[n] || 0) * Math.max(0, q - ((v.matKeep || {})[n] || 0))), 0) : 0;
   once('town', [v.money, v.bagN, v.bagV, pendN, v.mats, !!CAT, v.quest], () => {
     const focused = document.activeElement && document.activeElement.id === 'potN';
     $('town').innerHTML = `
       <div class="tile shop guild"><span class="ic">⚖</span><b>公會</b><small>魔石 ${v.stoneN} 個・倉庫素材 ${matN} 個</small>
-        <div class="row"><button class="btn" data-sell="stones" ${v.stoneN ? '' : 'disabled title="身上沒有魔石"'}>換魔石 ₣${fmt(v.bagV)}</button><button class="btn" data-sell="mats" ${matN ? '' : 'disabled title="倉庫沒有素材"'}>賣素材 ₣${fmt(matV)}</button></div>
+        <div class="row"><button class="btn" data-sell="stones" ${v.stoneN ? '' : 'disabled title="身上沒有魔石"'}>換魔石 ₣${fmt(v.bagV)}</button><button class="btn" data-sell="mats" ${matV ? 'title="會留下訂做清單要用的素材和蒼晶、金核"' : `disabled title="${matN ? '剩下的都是訂做要用的素材' : '倉庫沒有素材'}"`}>賣素材 ₣${fmt(matV)}</button></div>
         ${v.quest ? `<div class="row"><small>任務「${esc(v.quest.n)}」${v.quest.have}/${v.quest.need}</small>${v.quest.done ? '<button class="btn" data-act="quest">領獎勵</button>' : ''}</div>` : ''}</div>
       <button class="tile" data-tabgo="shop"><span class="ic">⚒</span><b>商店</b><small>九格裝備・訂做</small></button>
       <button class="tile" data-tabgo="forge"><span class="ic">✧</span><b>工坊</b><small>強化・魔石</small></button>
@@ -463,6 +463,9 @@ function equipNotes(it, off) {
   const n = [], main = G.eq.weapon, sh = G.eq.shield;
   if (off) { n.push(!main || !main.offOk ? ['bad', '主手要是短刀或單手劍，才能拿第二把武器。'] : ['info', `雙持：普攻後有機率用副手追擊（${it.sub === 'dagger' ? '短刀約一半' : '單手劍約三分之一'}的機會），追擊不算在「每秒傷害」裡。`]); return n; }
   if (it.slot === 'shield' && main && main.twoHand) n.push(['bad', `拿著雙手武器（${main.n}），不能再拿盾。`]);
+  // 換武器類型：熟練度、流派、戰術清單的武技都跟著武器走（PLAYTEST C6）
+  const curT = main ? main.sub : (V && V.wt);
+  if (it.slot === 'weapon' && curT && it.sub && it.sub !== curT) n.push(['bad', `這會從${CAT.wtype[curT] || curT}換成${CAT.wtype[it.sub] || it.sub}：流派樹和武技是照武器類型的，換過去要重新練。`]);
   if (it.slot === 'weapon' && sh) {
     if (it.twoHand) n.push(['warn', `雙手武器：副手的 ${sh.n} 會收回背包。`]);
     else if (!it.offOk && sh.slot === 'weapon') n.push(['warn', `${CAT.wtype[it.sub]}不能雙持：副手的 ${sh.n} 會收回背包。`]);
