@@ -7,7 +7,9 @@
   let citySub = 'cal', rosterF = 'all', selNpc = null;
   const mine = {};               // 這個模組自己的 once（彈窗、橫幅不受換分頁影響）
   const own = (k, val, fn) => { const s = JSON.stringify(val); if (mine[k] === s) return; mine[k] = s; fn(); };
-  const bar = (x, lo = -100, hi = 100) => { const p = (x - lo) / (hi - lo) * 100; return `<span class="wbar ${x < 0 ? 'neg' : ''}"><i style="left:${x < 0 ? p : 50}%;width:${Math.abs(x) / (hi - lo) * 100}%"></i></span>`; };
+  const bar = (x, lo = -100, hi = 100) => { // lo < 0：從中間往兩邊長（好感）；lo ≥ 0：從左邊長（緊張度）
+    if (lo >= 0) return `<span class="wbar"><i style="left:0;width:${Math.max(0, Math.min(100, (x - lo) / (hi - lo) * 100))}%"></i></span>`;
+    const p = (x - lo) / (hi - lo) * 100; return `<span class="wbar ${x < 0 ? 'neg' : ''}"><i style="left:${x < 0 ? p : 50}%;width:${Math.abs(x) / (hi - lo) * 100}%"></i></span>`; };
   const affTxt = (a) => a >= 60 ? '信賴' : a >= 30 ? '友好' : a >= 10 ? '點頭之交' : a > -10 ? '普通' : a > -40 ? '不爽' : '敵視';
   const repTxt = (a) => a >= 60 ? '崇敬' : a >= 30 ? '友好' : a >= 10 ? '好感' : a > -10 ? '中立' : a > -40 ? '冷淡' : '敵對';
   // 停用的按鈕一定要說原因（UI_GUIDE 4.2）：dis(不能按, 原因)
