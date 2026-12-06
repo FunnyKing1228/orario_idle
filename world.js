@@ -98,6 +98,7 @@ function normalize(w) {
     const s = w.fam[k] = w.fam[k] || {};
     s.fund = s.fund || 0; s.pts = s.pts ?? f.pts;
     s.home = Object.assign({ hall: 0, storage: 0, pharmacy: 0, forge: 0, training: 0, guest: 0, kitchen: 0 }, f.home, s.home || {});
+    if (f.big) s.home.hall = Math.max(s.home.hall, f.home.hall || 0); // 大眷族的本部跟著資料長大
     s.warCd = s.warCd || 0;
     // 第二輪：家人的工作、眷族倉庫、家計簿、招募
     s.store = s.store && typeof s.store === 'object' ? s.store : {};
@@ -244,7 +245,7 @@ function npcHour() {
     if (n.st === 'dun') {
       const gath = job === 'gather' && !n.trap;
       const [lo, hi] = rangeOf(n), x = clamp((n.f - lo) / Math.max(1, hi - lo), 0, 1.3);
-      const pDie = gath ? 0 : .000065 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1);
+      const pDie = gath ? 0 : .00004 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1);
       const pHurt = .006 * (.5 + 1.5 * x) * P.risk * (gath ? .3 : 1) * (mng ? 1 - .1 * (s.home.forge || 0) : 1);
       const r = rnd();
       if (r < pDie) { die(n, n.f, pick(['怪物群', '強化種', '突然崩落的通道', '來不及逃走的怪物宴會'])); continue; }
@@ -345,12 +346,14 @@ function die(n, f, why) {
   }
 }
 // 眷族的目標人數：照眷族的規模（pts）。大眷族十來人、小眷族三四人（2026-12-06：原本人口固定 46，眷族從不招人）
-const famTarget = (k) => clamp(Math.round(3 + Math.sqrt((WD.FAMS[k] || {}).pts || 0) / 26), 3, 12);
+// 2026-12-06：大眷族照本部規模再放大（S 級約 40 人、A 級約 25 人）
+const famTarget = (k) => { const p = (WD.FAMS[k] || {}).pts || 0; const base = clamp(Math.round(3 + Math.sqrt(p) / 26), 3, 12);
+  return Math.max(base, Math.min(Math.round(memberCap(k) * .35), p >= 50000 ? 42 : p >= 24000 ? 26 : 12)); };
 function famRecruitDaily() {
   for (const k of Object.keys(WD.FAMS)) {
     if (k === 'hestia' || k === 'thanatos' || pcMembers(k).length) continue; // 玩家在的眷族自己招；闇派閥不公開招人
     const have = W.npcs.filter((n) => alive(n) && n.fam === k).length;
-    if (have < famTarget(k) && rnd() < .5) registerRookie(k);
+    const lack = famTarget(k) - have; if (lack > 0 && rnd() < .5) for (let i = Math.ceil(lack / 12); i > 0; i--) registerRookie(k);
   }
 }
 function registerRookie(force) {
@@ -423,7 +426,7 @@ function famPts(k, n) { const s = famState(k); if (!s) return; const before = ra
   if (after !== before && n > 0) addNews(`公會把${famN(k)}的等級從 ${before} 調升到 ${after}。`, 'fam', true); }
 const npcMembers = (k) => ensure().npcs.filter((n) => isMember(n, k));
 const pcMembers = (k) => chars().filter((o) => o.wd && o.wd.god === k);
-const memberCap = (k) => { const h = famState(k).home; return WD.CAP[clamp(h.hall || 0, 0, 4)] + 2 * (h.guest || 0); };
+const memberCap = (k) => { const h = famState(k).home; return WD.CAP[clamp(h.hall || 0, 0, 7)] + 2 * (h.guest || 0); };
 function famPower(k) {
   let p = Math.sqrt(famState(k).pts) * 2;
   for (const n of npcMembers(k)) p += n.lv * n.lv * 10;
@@ -456,7 +459,7 @@ function joinWhy(c, k) {
 
 // ---------------- 家人：家計簿、被找麻煩、招募 ----------------
 const rankIdx = (pts) => Math.max(0, WD.FRANK.findIndex(([r]) => r === rankOf(pts)));
-const homeName = (k) => { const s = famState(k); return `${famN(k)}的${WD.HOME.hall.lvN[clamp(s.home.hall || 0, 0, 4)]}`; };
+const homeName = (k) => { const s = famState(k); return `${famN(k)}的${WD.HOME.hall.lvN[clamp(s.home.hall || 0, 0, 7)]}`; };
 const avail = (n) => alive(n) && n.st !== 'hurt' && n.st !== 'exp' && n.st !== 'party' && !inParty(n.id) && !n.trap;
 // 每個世界日 0 時：結算昨天（家計簿）、眷族點數、被找麻煩
 function familyDaily(k, day) {
@@ -819,7 +822,7 @@ function expReturn(k, e) {
   for (const id of e.who || []) {
     const n = npcById(id); if (!n || n.st === 'dead') continue;
     const r = rnd();
-    if (r < (n.lv >= 5 ? .006 : .018)) { dead.push(n); n.st = 'dead'; n.died = clock().day; n.dieF = reached; n.why = '遠征'; W.stat.deaths++; continue; }
+    if (r < (n.lv >= 5 ? .004 : .012)) { dead.push(n); n.st = 'dead'; n.died = clock().day; n.dieF = reached; n.why = '遠征'; W.stat.deaths++; continue; }
     if (r < .15) { hurt.push(n); n.st = 'hurt'; n.rest = 10 + Math.floor(rnd() * 20); } else n.st = 'town';
     n.exc += 60 + rnd() * 80; n.best = Math.max(n.best, reached); npcLevel(n);
   }
@@ -1569,6 +1572,7 @@ function cmd(c, m) {
       const s = famState(d.god), lv = s.home[k] || 0;
       const max = k === 'hall' ? Hm.max : Math.min(Hm.max, s.home.hall + 1);
       if (lv >= max) return k === 'hall' ? '本部已經是最高級了。' : '要先擴建本部才能再往上蓋。';
+      const nr = k === 'hall' && WD.HALL_RANK[lv + 1]; if (nr && rankIdx(s.pts) < rankIdx(WD.FRANK.find(([r]) => r === nr)[1])) return `公會不准等級 ${rankOf(s.pts)} 的眷族蓋這麼大的本部（要 ${nr} 級）。`;
       const cost = Hm.cost[lv]; if (s.fund < cost) return `眷族資金不夠（要 ₣${fmt(cost)}）。`;
       s.fund -= cost; s.home[k] = lv + 1; famPts(d.god, cost / 200);
       const nm = k === 'hall' ? Hm.lvN[lv + 1] : `${Hm.n} Lv.${lv + 1}`;
@@ -1903,8 +1907,8 @@ function heavyView(c) {
     const F = WD.FAMS[g], s = famState(g);
     o.my = { k: g, n: F.n, god: F.god, dom: F.dom, pers: F.pers, loc: F.loc, perk: F.perk, line: pick(F.lines), fund: s.fund, pts: Math.round(s.pts), rank: rankOf(s.pts), big: !!F.big,
       next: (WD.FRANK.find(([, v]) => v > s.pts) || [null, null])[1], cap: memberCap(g),
-      home: Object.entries(WD.HOME).map(([k, Hm]) => { const lv = s.home[k] || 0, max = k === 'hall' ? Hm.max : Math.min(Hm.max, s.home.hall + 1);
-        return { k, n: Hm.n, lv, lvN: k === 'hall' ? Hm.lvN[lv] : `Lv.${lv}`, d: Hm.d(lv), nd: lv < Hm.max ? Hm.d(lv + 1) : '', cost: lv < Hm.max ? Hm.cost[lv] : null, can: lv < max, lock: lv < Hm.max && lv >= max }; }),
+      home: Object.entries(WD.HOME).map(([k, Hm]) => { const lv = s.home[k] || 0, max = k === 'hall' ? Hm.max : Math.min(Hm.max, s.home.hall + 1), nr = k === 'hall' && WD.HALL_RANK[lv + 1], rk = nr && rankIdx(s.pts) < rankIdx(WD.FRANK.find(([r]) => r === nr)[1]) ? nr : null;
+        return { k, n: Hm.n, lv, rk, lvN: k === 'hall' ? Hm.lvN[lv] : `Lv.${lv}`, d: Hm.d(lv), nd: lv < Hm.max ? Hm.d(lv + 1) : '', cost: lv < Hm.max ? Hm.cost[lv] : null, can: lv < max && !rk, lock: lv < Hm.max && lv >= max }; }),
       pcs: pcMembers(g).map((o2) => ({ n: o2.name, lv: o2.lv || 1, alias: o2.wd.alias, me: o2 === c, on: !!o2.online })),
       npcs: npcMembers(g).map((n) => ({ ...npcView(c, n), job: jobOf(n), role: n.role, rn: WD.ROLEN[n.role], pw: Object.values(npcStats(n)).reduce((a2, b2) => a2 + b2, 0),
         st6: npcStats(n), pwhy: partyWhy(c, n), inp: partyHas(c, n.id), inpO: !partyHas(c, n.id) && (inParty(n.id) || n.st === 'party'), trap: !!n.trap, nlv: NPC_NEED[n.lv] === Infinity ? null : Math.round(Math.min(1, n.exc / NPC_NEED[n.lv]) * 100) })),

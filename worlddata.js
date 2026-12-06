@@ -31,7 +31,7 @@ const FAMS = {
   },
   loki: {
     n: '洛基眷族', god: '洛基', dom: '詭計與惡作劇', spec: '戰鬥・遠征', loc: '北大街・塔樓林立的大宅',
-    pts: 52000, big: true, home: { hall: 5, storage: 3, pharmacy: 3, forge: 2, training: 3, guest: 3 },
+    pts: 52000, big: true, home: { hall: 7, storage: 3, pharmacy: 3, forge: 2, training: 3, guest: 3 },
     pers: '說話帶著濃濃的鄉音、愛喝酒、愛捉弄人，但對自家孩子護短到不行。都市兩大最強眷族之一。',
     lines: [
       '喲～新人？先說好，咱們家門檻很高的喔。不過酒錢可以算你一份。',
@@ -48,7 +48,7 @@ const FAMS = {
   },
   freya: {
     n: '芙蕾雅眷族', god: '芙蕾雅', dom: '美與戰', spec: '戰鬥・菁英主義', loc: '北區・被高牆圍起來的宮殿',
-    pts: 56000, big: true, home: { hall: 5, storage: 3, pharmacy: 3, forge: 3, training: 3, guest: 2 },
+    pts: 56000, big: true, home: { hall: 7, storage: 3, pharmacy: 3, forge: 3, training: 3, guest: 2 },
     pers: '連神都會被迷住的美之女神。只對「靈魂閃閃發亮」的孩子有興趣，她的眷族每天都在庭院裡互砍到半死。',
     lines: [
       '你的靈魂……嗯，還是一塊原石呢。好好磨一磨，我會一直看著的。',
@@ -65,7 +65,7 @@ const FAMS = {
   },
   hephaestus: {
     n: '赫菲斯托斯眷族', god: '赫菲斯托斯', dom: '鍛冶與火', spec: '鍛冶・高級武具', loc: '北大街・巴別塔裡的工房',
-    pts: 25000, big: true, home: { hall: 4, storage: 3, pharmacy: 1, forge: 3, training: 1, guest: 2 },
+    pts: 25000, big: true, home: { hall: 6, storage: 3, pharmacy: 1, forge: 3, training: 1, guest: 2 },
     pers: '戴著眼罩的鍛冶女神，豪爽又嚴格。對「用心打造的東西」和「會珍惜武器的人」特別溫柔。',
     lines: [
       '武器是鍛冶師的孩子。讓它在你手上斷掉之前，先給我想想要怎麼回來。',
@@ -82,7 +82,7 @@ const FAMS = {
   },
   ganesha: {
     n: '甘尼許眷族', god: '甘尼許', dom: '群眾', spec: '治安・馴獸', loc: '東區・象頭造型的巨大本部',
-    pts: 27000, big: true, home: { hall: 5, storage: 2, pharmacy: 2, forge: 1, training: 3, guest: 3 },
+    pts: 27000, big: true, home: { hall: 6, storage: 2, pharmacy: 2, forge: 1, training: 3, guest: 3 },
     pers: '戴著象頭面具、聲音永遠是全場最大的神。負責都市的治安，每年舉辦怪物祭，人緣好到不可思議。',
     lines: [
       '好！！今天的我！！也是甘尼許！！！',
@@ -252,7 +252,7 @@ const FAMS = {
   },
   ishtar: {
     n: '伊絲塔眷族', god: '伊絲塔', dom: '愛與美（自稱）', spec: '歡樂街・戰鬥', loc: '南東區・歡樂街的宮殿',
-    pts: 24000, big: true, home: { hall: 5, storage: 2, pharmacy: 2, forge: 1, training: 3, guest: 3 },
+    pts: 24000, big: true, home: { hall: 6, storage: 2, pharmacy: 2, forge: 1, training: 3, guest: 3 },
     pers: '統治歡樂街的女神，對「美之女神」這個稱號只能讓芙蕾雅一個人拿走這件事恨之入骨。手下是一群剽悍的戰士。',
     lines: [
       '你也覺得芙蕾雅比較美？……說錯一個字，你就別想走出這條街。',
@@ -287,13 +287,15 @@ const FRANK = [['I', 0], ['H', 100], ['G', 300], ['F', 700], ['E', 1500], ['D', 
 // ======================================================================
 // 本部（眷族共用，玩家出錢從「眷族資金」擴建）——長期的錢坑，每一級都要感覺得到
 // lv 0 = 沒有。設施的等級上限 = min(3, 本部等級 + 1)
-// 成員上限 = CAP[本部] + 客房 ×2（最多 20 + 6 = 26 人）
+// 成員上限 = CAP[本部] + 客房 ×2（最多 120 + 6 人）
+// 本部 Lv.5 以上要公會升階才准蓋（HALL_RANK），2026-12-06 加：讓大眷族能真的變大
 // ======================================================================
-const CAP = [3, 6, 10, 15, 20];
+const CAP = [3, 6, 10, 15, 20, 35, 60, 120];
+const HALL_RANK = { 5: 'C', 6: 'B', 7: 'A' };
 const STORE_CAP = [30, 80, 200, 500];      // 眷族倉庫能放幾個素材（依倉庫等級）
 const HOME = {
-  hall: { n: '本部', max: 4, cost: [25000, 80000, 250000, 700000],
-    lvN: ['教堂地下室', '修好的小禮拜堂', '兩層樓的宅邸', '有庭院的大宅', '城館'],
+  hall: { n: '本部', max: 7, cost: [25000, 80000, 250000, 700000, 2500000, 7000000, 20000000],
+    lvN: ['教堂地下室', '修好的小禮拜堂', '兩層樓的宅邸', '有庭院的大宅', '城館', '帶塔樓的館邸', '圍牆裡的眷族區', '城中之城'],
     d: (lv) => `家人上限 ${CAP[lv]} 人・設施最高 Lv.${Math.min(3, lv + 1)}${lv >= 2 ? `・眷族點數每天 +${(lv - 1) * 10}` : ''}` },
   guest: { n: '客房', max: 3, cost: [8000, 40000, 150000],
     d: (lv) => lv ? `家人上限 +${lv * 2}・在地下城遇到熟人的頻率 +${lv * 10}%` : '沒有（家人擠在大通鋪）' },
@@ -693,4 +695,4 @@ const PARTY_L = {
   lazy: ['好啦好啦，走就走……打完可以睡午覺嗎？', '我負責……在後面加油？'],
 };
 
-module.exports = { CAP, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };
+module.exports = { CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };

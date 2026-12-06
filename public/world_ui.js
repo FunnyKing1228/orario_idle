@@ -183,7 +183,7 @@
       for (const x of my.home) {
         const short = !x.can || x.cost == null ? 0 : Math.max(0, x.cost - my.fund);
         h += `<div class="whrow"><div><b>${esc(x.n)}</b> <span class="dim small">${esc(x.lvN)}</span><div class="small">${esc(x.d)}</div>${x.nd ? `<div class="dim small">下一級：<span class="green">${esc(x.nd)}</span></div>` : ''}</div>
-          <div class="gact">${x.cost != null ? `<button class="btn small" data-wa="w_home" data-wk="${x.k}" ${dis(!x.can || my.fund < x.cost || my.big, my.big ? '大眷族的本部不用你蓋' : x.lock ? '要先擴建本部' : !x.can ? '已經是現在能蓋的最高級' : '眷族資金不夠')}>${x.lock ? '要先擴建本部' : `擴建 ₣${fmt(x.cost)}`}</button>${short && !my.big && !x.lock ? `<div class="dim small">還差 ₣${fmt(short)}</div>` : ''}` : '<span class="dim small">最高級</span>'}</div></div>`;
+          <div class="gact">${x.cost != null ? `<button class="btn small" data-wa="w_home" data-wk="${x.k}" ${dis(!x.can || my.fund < x.cost || my.big, my.big ? '大眷族的本部不用你蓋' : x.rk ? `公會要眷族升到 ${x.rk} 級才准蓋` : x.lock ? '要先擴建本部' : !x.can ? '已經是現在能蓋的最高級' : '眷族資金不夠')}>${x.lock ? '要先擴建本部' : x.rk ? `要 ${x.rk} 級眷族` : `擴建 ₣${fmt(x.cost)}`}</button>${short && !my.big && !x.lock && !x.rk ? `<div class="dim small">還差 ₣${fmt(short)}</div>` : ''}` : '<span class="dim small">最高級</span>'}</div></div>`;
       }
       h += '</div>';
     }
