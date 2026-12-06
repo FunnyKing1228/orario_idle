@@ -121,6 +121,14 @@ function log(c, cls, s, merge) {
   if (c.log.length > LOG_MAX) c.log.splice(0, c.log.length - LOG_MAX);
 }
 
+// 剛被打倒的怪：出生和死亡在同一個推送間隔裡的，畫面也要看得到（不存檔）
+const GONE = new Map();
+function goneAdd(c, m) {
+  const L = (GONE.get(c.id) || []).filter((g) => Date.now() - g.t < 1500);
+  L.push({ id: m.id, n: m.n, lv: m.lv || 1, alv: m.alv || 0, tier: m.tier || 0, rare: !!m.rare, elite: !!m.elite, boss: m.k === 'mino' || !!m.boss, maxhp: m.maxhp, t: Date.now() });
+  GONE.set(c.id, L.slice(-8));
+}
+const goneOf = (c) => (GONE.get(c.id) || []).filter((g) => Date.now() - g.t < 1500);
 // 一般怪的擊倒、掉落：攢 30 秒寫成一行（不存檔）
 const FOLD = new Map(), FOLD_MS = 30000;
 function foldKill(c, n, got) {
@@ -200,6 +208,7 @@ function strike(c, p, m, mul, verb, aoe, o) { return AR().strike(c, p, m, mul, v
 
 function kill(c, m) {
   c.mons = c.mons.filter((x) => x !== m);
+  goneAdd(c, m);
   if (m.co && PY().CO().kill(c, m)) return; // 真人組隊：有出手的人各自結算（coop.js）
   reward(c, m);
 }
@@ -842,6 +851,7 @@ function view(c) {
     bagN: Object.values(c.bag).reduce((a, b) => a + b, 0) + c.stoneN,
     bagV: c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0),
     loc: c.loc, maxFloor: c.maxFloor, state: c.state, hunt: c.hunt, tactic: c.tactic,
+    gone: goneOf(c),
     mons: c.mons.map((m) => ({ id: m.id, n: m.n, lv: m.lv || 1, alv: m.alv || 0, tier: m.tier || 0, rare: !!m.rare, elite: !!m.elite, boss: m.k === 'mino' || !!m.boss, ext: !!m.ext, hp: Math.ceil(m.hp), maxhp: m.maxhp, atb: Math.min(1, m.atb) })),
     stair: c.maxFloor < D.MAX_FLOOR ? { f: c.maxFloor, lock: F.stairLocked(c, c.maxFloor), pct: Math.min(99, Math.floor((c.explore && c.explore[c.maxFloor] || 0) / D.exploreNeed(c.maxFloor) * 100)) } : null,
     area: c.loc.town || c.trip ? null : (({ n, d, t }) => ({ n, d, t: t || '' }))(areaHere(c)),

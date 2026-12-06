@@ -118,6 +118,8 @@ input[type=checkbox], input[type=range] { accent-color: var(--purple); }
 .mon .hpbar { margin-top: 4px; height: 6px; clip-path: none; } .mon .hpbar i { background: var(--red); }
 .mon .tb { height: 2px; background: #262626; margin-top: 3px; position: relative; } .mon .tb i { position: absolute; inset: 0 auto 0 0; background: var(--dim); transition: width .45s linear; }
 .mon.rare { border: 1px solid var(--purple); background: #1c1626; } .mon.rare .top b { color: var(--purple); }
+.mon.dying .hpbar i { transition: width .35s ease-out; }
+.mon.dying { filter: grayscale(.6); }
 .mon.dead { opacity: 0; transition: opacity .4s; }
 .mon.elite { border: 1px solid var(--orange); background: #261a0e; } .mon.elite .top b { color: var(--orange); }
 .mon.boss { border: 2px solid var(--red); background: #2a1010; grid-column: 1 / -1; animation: fadein .25s, quake .4s 2; } .mon.boss .top b { color: var(--red); font-size: 16px; }

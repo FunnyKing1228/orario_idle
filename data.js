@@ -290,7 +290,7 @@ for (const [k, g] of Object.entries(GEAR)) { g.k = k; g.sub = g.sub || ''; g.b =
 // 移動：每層要走幾秒（回地面、下樓都要走）
 const TRAVEL_PER_FLOOR = 15;
 
-const POTION = { n: "回復藥水", cost: 40, flat: 30, pct: .35 };
+const POTION = { n: "回復藥水", cost: 40, flat: 12, pct: .22 }; // 原本 30＋35%：一瓶回三分之二條，太強（2026-12-06）
 // 魔石與素材的價格倍率：掛機打得到的怪比動作版多，單價要壓低（用 sim.js 對照動作版的每小時收入 incH）
 const VAL_K = .35;
 // 上層前幾層魔石加價：B1 ×3，每層少 0.4，B6 以後 ×1（新手才買得起藥和第一批裝備）
