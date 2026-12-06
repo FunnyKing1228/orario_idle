@@ -195,7 +195,7 @@
         : f.why == null ? `<button class="btn small" data-wa="w_convert" data-wk="${f.k}" ${town ? '' : NT}>改宗</button>`
         : f.trial && !f.passed && f.why === '要先通過入團考驗' ? `<button class="btn small danger-b" data-wa="w_trial" data-wk="${f.k}" ${town ? '' : NT}>入團考驗</button>`
         : `<span class="dim small">${esc(f.why)}</span>`;
-      h += `<div class="wrrow ${me ? 'me' : ''}"><div class="wrn"><b>${esc(f.n)}</b> <span class="wrank">${f.rank}</span><div class="dim small">${esc(f.god)}・${esc(f.dom)}・${esc(f.spec)}・${f.size} 人${f.exp === 'away' ? '・遠征中' : ''}</div></div>
+      h += `<div class="wrrow ${me ? 'me' : ''}"><div class="wrn"><b>${esc(f.n)}</b> <span class="wrank">${f.rank}</span><div class="dim small">${esc(f.god)}・${esc(f.dom)}・${esc(f.spec)}・${f.size} 人${f.exp === 'away' ? '・遠征中' : ''}</div>${f.pcs && f.pcs.length ? `<div class="small">${f.pcs.map((p) => `<b>${esc(p.n)}</b><span class="dim"> Lv.${p.lv}${p.on ? '・在線' : ''}</span>`).join('、')}</div>` : ''}</div>
         <div class="wrv">${bar(f.rep)}<span class="small ${f.rep < 0 ? 'red' : f.rep >= 30 ? 'green' : ''}">${f.rep} ${repTxt(f.rep)}</span>${f.rel <= -30 ? '<span class="red small">（主神交惡）</span>' : f.rel >= 30 ? '<span class="green small">（主神交好）</span>' : ''}</div>
         <div class="wra"><div class="dim small">條件：${esc(f.join)}</div>${act}</div>
         <details class="wdet"><summary class="dim small">加成與主神</summary><div class="small"><b>【${esc(f.perk.n)}】</b>${esc(f.perk.d)}</div><div class="dim small">${esc(f.pers)}</div><div class="dim small">本部：${esc(f.loc)}</div></details></div>`;
@@ -206,7 +206,7 @@
   // 家人：卡片＋工作切換（小型管理遊戲）
   function membersHtml(v, my, town) {
     let h = `<div class="cardh">家人 <span class="dim small">${my.npcs.length}${my.big ? '' : `/${my.cap}`} 人</span>${my.mng && my.npcs.length ? `<span class="sp"></span><button class="btn small" data-wa="w_jobauto" title="依個性和職責自動分配工作">交給${esc(my.god)}安排</button>` : ''}</div>`;
-    if (my.pcs.length > 1 || !my.npcs.length) h += `<div class="wmem">${my.pcs.map((p) => `<div class="wnpc known"><b>${esc(p.n)}</b>${p.alias ? ` <span class="walias">『${esc(p.alias)}』</span>` : ''}<span class="dim small"> Lv.${p.lv}${p.me ? '（你）' : p.on ? '・在線' : ''}</span></div>`).join('')}</div>`;
+    if (my.pcs.length > 1 || !my.npcs.length) h += `${my.npcs.length ? '<div class="dim small">冒險者</div>' : ''}<div class="wmem">${my.pcs.map((p) => `<div class="wnpc known"><b>${esc(p.n)}</b>${p.alias ? ` <span class="walias">『${esc(p.alias)}』</span>` : ''}<span class="dim small"> Lv.${p.lv}${p.me ? '（你）' : p.on ? '・在線' : ''}</span></div>`).join('')}</div>`;
     if (!my.npcs.length) {
       h += my.big ? '<div class="dim small">現在沒有其他成員在本部。</div>' : `<div class="wempty small">還沒有 NPC 家人。<br>・在公會貼<b>招募告示</b>（下面），半天內會有人來應徵。<br>・或在酒館跟好感度 60 以上的冒險者喝一杯，然後邀請他。</div>`;
       return h;

@@ -368,7 +368,7 @@ function seedBig() {
 }
 function famRecruitDaily() {
   for (const k of Object.keys(WD.FAMS)) {
-    if (k === 'hestia' || k === 'thanatos' || pcMembers(k).length) continue; // 玩家在的眷族自己招；闇派閥不公開招人
+    if (k === 'hestia' || k === 'thanatos' || (pcMembers(k).length && !BIG.has(k))) continue; // 玩家在的眷族自己招；闇派閥不公開招人
     const have = W.npcs.filter((n) => alive(n) && n.fam === k).length;
     const lack = famTarget(k) - have; if (lack > 0 && rnd() < .5) for (let i = Math.ceil(lack / 12); i > 0; i--) registerRookie(k);
   }
@@ -1906,7 +1906,8 @@ function lightView(c) {
 function famCard(c, k) {
   const F = WD.FAMS[k], s = famState(k);
   return { k, n: F.n, god: F.god, dom: F.dom, spec: F.spec, loc: F.loc, pers: F.pers, perk: F.perk, join: F.join.d, rank: rankOf(s.pts), pts: Math.round(s.pts),
-    size: npcMembers(k).length + pcMembers(k).length, big: !!F.big, line: pick(F.lines) };
+    size: npcMembers(k).length + pcMembers(k).length, big: !!F.big, line: pick(F.lines),
+    pcs: pcMembers(k).map((o) => ({ n: o.name, lv: o.lv || 1, on: !!o.online })) };
 }
 function heavyView(c) {
   const d = wdOf(c), { day, h, part } = clock(), g = d.god;
