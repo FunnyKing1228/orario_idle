@@ -244,7 +244,7 @@ function npcHour() {
     if (n.st === 'dun') {
       const gath = job === 'gather' && !n.trap;
       const [lo, hi] = rangeOf(n), x = clamp((n.f - lo) / Math.max(1, hi - lo), 0, 1.3);
-      const pDie = gath ? 0 : .00013 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1);
+      const pDie = gath ? 0 : .000065 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1);
       const pHurt = .006 * (.5 + 1.5 * x) * P.risk * (gath ? .3 : 1) * (mng ? 1 - .1 * (s.home.forge || 0) : 1);
       const r = rnd();
       if (r < pDie) { die(n, n.f, pick(['怪物群', '強化種', '突然崩落的通道', '來不及逃走的怪物宴會'])); continue; }
@@ -344,10 +344,20 @@ function die(n, f, why) {
     if (a >= 30 || mine) inbox(c, mine ? `【訃聞】眷族的家人 ${n.n} 在 B${f} 沒有回來……${godN(n.fam)}整晚都沒有睡。` : `【訃聞】你認識的 ${n.n} 在 B${f} 殉職了。（好感度 ${Math.round(a)}）`, 'danger ev');
   }
 }
-function registerRookie() {
+// 眷族的目標人數：照眷族的規模（pts）。大眷族十來人、小眷族三四人（2026-12-06：原本人口固定 46，眷族從不招人）
+const famTarget = (k) => clamp(Math.round(3 + Math.sqrt((WD.FAMS[k] || {}).pts || 0) / 26), 3, 12);
+function famRecruitDaily() {
+  for (const k of Object.keys(WD.FAMS)) {
+    if (k === 'hestia' || k === 'thanatos' || pcMembers(k).length) continue; // 玩家在的眷族自己招；闇派閥不公開招人
+    const have = W.npcs.filter((n) => alive(n) && n.fam === k).length;
+    if (have < famTarget(k) && rnd() < .5) registerRookie(k);
+  }
+}
+function registerRookie(force) {
   const smallW = { hestia: 0, loki: 2, freya: 0, hephaestus: 3, ganesha: 4, miach: 2, dian: 3, takemikazuchi: 3, hermes: 3, demeter: 4, soma: 4, apollo: 3, goibniu: 3, njord: 3, ishtar: 3, thanatos: 0 };
   const ks = Object.keys(smallW); let r = rnd() * ks.reduce((a, k) => a + smallW[k], 0), fam = 'ganesha';
   for (const k of ks) { r -= smallW[k]; if (r <= 0) { fam = k; break; } }
+  if (force) fam = force;
   const east = fam === 'takemikazuchi' || rnd() < .08;
   let name;
   for (let i = 0; i < 20; i++) {
@@ -809,7 +819,7 @@ function expReturn(k, e) {
   for (const id of e.who || []) {
     const n = npcById(id); if (!n || n.st === 'dead') continue;
     const r = rnd();
-    if (r < (n.lv >= 5 ? .012 : .035)) { dead.push(n); n.st = 'dead'; n.died = clock().day; n.dieF = reached; n.why = '遠征'; W.stat.deaths++; continue; }
+    if (r < (n.lv >= 5 ? .006 : .018)) { dead.push(n); n.st = 'dead'; n.died = clock().day; n.dieF = reached; n.why = '遠征'; W.stat.deaths++; continue; }
     if (r < .15) { hurt.push(n); n.st = 'hurt'; n.rest = 10 + Math.floor(rnd() * 20); } else n.st = 'town';
     n.exc += 60 + rnd() * 80; n.best = Math.max(n.best, reached); npcLevel(n);
   }
@@ -961,6 +971,7 @@ function daily(day) {
   // 葬禮
   for (const f of W.funerals || []) if (f.d <= day) { const n = npcById(f.id); if (n) addNews(fill(pick(WD.NEWS.funeral), { n: n.n, fam: famN(n.fam), god: godN(n.fam), loc: WD.FAMS[n.fam] ? WD.FAMS[n.fam].loc : '公墓' }), 'death'); }
   W.funerals = (W.funerals || []).filter((f) => f.d > day);
+  famRecruitDaily();
   expDaily();
   anomDaily();
   pcWarCheck();
