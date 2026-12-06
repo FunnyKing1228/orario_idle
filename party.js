@@ -315,8 +315,9 @@ function strike(c, a, m, mul, verb, o = {}) {
   const def = m.def * (on(m.st, 'sunder') ? .3 : 1), pen = o.mag ? .75 : (o.pen || 0);
   let d = Math.max(1, (o.mag ? s.matk : s.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen));
   if (crit) d *= 1.5;
+  if (o.mag && E.areaHere(c).crystal) d *= .7; // 晶石區
   d = Math.round(Math.min(d, m.hp));
-  m.hp -= d; a.dmg += d;
+  m.hp -= d; a.dmg += d; m.lastEl = o.el || null;
   addThreat(c, m, a.id, d * PD.ROLE[a.role].threat);
   if (m.ext) BO().credit(c, a, d);
   if (m.co) CO().credit(c, m, d);

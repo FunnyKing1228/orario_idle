@@ -183,6 +183,7 @@ function spawn(c, forceK) {
   const used = new Set(c.mons.filter((x) => x.k === k).map((x) => x.n));
   m.n = ['', 'Ｂ', 'Ｃ', 'Ｄ', 'Ｅ'].map((s) => b.n + s).find((n) => !used.has(n)) || b.n;
   // 凶地的加成、和 monK 比舊曲線（floorK）多出來的強度，都是為了難度，不算進成長（arts 的 powOf 會除掉）
+  if (z.bone && b.undead) m.rise = z.bone; // 骸骨區：亡者倒下一次會再站起來
   m.ghk = (z.den ? z.hpK : 1) * mk.hp / fk; m.gak = (z.den ? z.atkK : 1) * mk.atk / fk;
   c.mons.push(m);
   { const co = PY().CO().coOf(c); if (co) m.co = co; } // 真人組隊：整隊共用的怪
@@ -208,6 +209,10 @@ const PY = () => PM || (PM = require('./party'));
 function strike(c, p, m, mul, verb, aoe, o) { return AR().strike(c, p, m, mul, verb, aoe, o); }
 
 function kill(c, m) {
+  if (m.rise && !m.co && m.lastEl !== 'fire' && m.lastEl !== 'light') { // 骸骨區：火和光以外，骨頭會再拼起來
+    m.hp = Math.round(m.maxhp * m.rise); delete m.rise; m.atb = 0;
+    log(c, 'enemy', `${m.n} 散落的骨頭喀啦喀啦地拼了回去，又站了起來！`); return;
+  }
   c.mons = c.mons.filter((x) => x !== m);
   goneAdd(c, m);
   if (m.co && PY().CO().kill(c, m)) return; // 真人組隊：有出手的人各自結算（coop.js）

@@ -241,9 +241,12 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (weakHit) m.wk = 1;
   if (o.basic && !aoe && a.rev > 0 && E.gw(c).t === 'spear' && E.PAS(c, 'scale')) { d += a.rev * 2; tag += `（逆鱗 +${fmt(a.rev * 2)}）`; a.rev = 0; } // 神匠：逆鱗
   if (o.art && a.vgo) { X(c, 'g_ks_venge'); d += a.vgo; tag += `（復仇 +${fmt(a.vgo)}）`; a.vgo = 0; } // 復仇：累積的傷害一口氣打出去
+  const cz = mag ? E.areaHere(c).crystal : 0; // 晶石區：魔法被削弱，一部分彈回自己
+  if (cz) d *= .7;
   const sk = m.co ? PA().CO().syncK(c) : 1; // 壓等：跟比自己弱很多的人組隊時
   d = Math.round(Math.min(d * sk, m.hp));
-  m.hp -= d;
+  m.hp -= d; m.lastEl = el || null;
+  if (cz && d > 0) { const rb = Math.min(c.hp - 1, Math.round(d * cz)); if (rb > 0) { c.hp -= rb; tag += `（晶石彈回 ${fmt(rb)}）`; } }
   if (m.hp > 0 && m.hp < m.maxhp * .2 && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec')) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑
   c.sess.dealt += d;
   PA().onPlayerHit(c, m, d); // 仇恨、樓層主的傷害紀錄
@@ -873,7 +876,7 @@ function fightTick(c, p) {
     if (on(S, 'burn')) dot += S.burn.d;
     if (dot) {
       const d = Math.min(m.hp, dot * TICK); m.hp -= d; c.sess.dealt += d;
-      if (m.hp <= 0) { log(c, 'me hit', `${m.n} 撐不住${on(S, 'burn') ? '火焰' : '傷口'}倒下了。`); E.kill(c, m); continue; }
+      if (m.hp <= 0) { if (on(S, 'burn')) m.lastEl = 'fire'; log(c, 'me hit', `${m.n} 撐不住${on(S, 'burn') ? '火焰' : '傷口'}倒下了。`); E.kill(c, m); continue; }
     } else if (tagsOf(m).includes('regen') && m.hp < m.maxhp) m.hp = Math.min(m.maxhp, m.hp + m.maxhp * .015 * TICK);
     for (const k of Object.keys(S)) { S[k].t -= TICK; if (S[k].t <= 0) delete S[k]; }
   }

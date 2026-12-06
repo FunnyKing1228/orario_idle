@@ -57,6 +57,18 @@ const MON = {
   harpy:   { n: '水妖鳥',     lv: 22, hp: 260, atk: 36, def: 8,  spd: 90, dex: 190, val: 560, tags: ['flying', 'caster'], weak: ['thunder', 'wind'], tele: { every: 3, k: 1.3, n: '張嘴吸氣', verb: '唱出讓人手腳發軟的歌', aoe: 1, mag: 1, cast: 1, st: { slow: [.7, 4] } } },
   jelly:   { n: '浮游水母',   lv: 22, hp: 220, atk: 30, def: 4,  spd: 50, dex: 120, val: 500, tags: ['swarm', 'caster'], weak: ['thunder'], resist: ['fire'], hit: { poison: [.5, 8] }, tele: { every: 4, k: 1.4, n: '傘緣發光', verb: '放出一圈麻痺的電流', aoe: 1, mag: 1, st: { stun: [.4, 1.2] } } },
   pearl:   { n: '真珠大貝',   lv: 20, hp: 600, atk: 4,  def: 40, spd: 20, dex: 60,  val: 6500, rare: 1, flee: 20, tags: ['armored'], weak: ['thunder'] },
+  // 下層 B28–36（DEEP_PLAN C）：黑曜谷（硬）、晶石荒野（魔法會被晶石彈回）、骸骨迴廊（亡者倒下一次會再站起來，火和光能燒乾淨）
+  obsid:   { n: '黑曜石兵',   lv: 23, hp: 560, atk: 46, def: 34, spd: 40, dex: 120, val: 760, tags: ['armored', 'guardian'], weak: ['thunder'], resist: ['fire'], tele: { every: 4, k: 2.4, n: '舉起黑曜石的大刀', verb: '一刀劈了下來', brk: 1, st: { bleed: [.4, 6] } } },
+  salam:   { n: '火蜥蜴',     lv: 23, hp: 380, atk: 52, def: 14, spd: 70, dex: 160, val: 760, tags: ['berserk'], weak: ['ice'], resist: ['fire'], hit: { burn: [.3, 5] }, tele: { every: 3, k: 1.6, n: '喉嚨發紅', verb: '吐出一道火舌', aoe: 1, mag: 1, st: { burn: [.7, 6] } } },
+  garg:    { n: '石像鬼',     lv: 24, hp: 420, atk: 50, def: 24, spd: 85, dex: 190, val: 800, tags: ['flying', 'armored'], weak: ['thunder'], tele: { every: 3, k: 2.2, n: '從岩頂收起翅膀', verb: '俯衝撞向最虛弱的人', tg: 'weak', st: { stun: [.5, 1.5] } } },
+  cgolem:  { n: '晶石魔像',   lv: 25, hp: 720, atk: 48, def: 36, spd: 30, dex: 100, val: 880, tags: ['armored', 'guardian'], weak: ['thunder'], resist: ['ice', 'fire', 'wind'], tele: { every: 4, k: 2.6, n: '晶石拳頭開始發光', verb: '一拳砸在地上，碎晶四散', aoe: 1, st: { bleed: [.4, 6] } } },
+  cscorp:  { n: '晶蠍',       lv: 25, hp: 400, atk: 56, def: 22, spd: 75, dex: 180, val: 860, hit: { poison: [.5, 8] }, weak: ['ice'], resist: ['fire'], tele: { every: 3, k: 2, n: '翹起晶尾', verb: '晶尾刺進最虛弱的人', tg: 'weak', st: { poison: [1, 8] } } },
+  cwolf:   { n: '晶狼',       lv: 24, hp: 300, atk: 46, def: 16, spd: 95, dex: 190, val: 780, tags: ['swarm'], weak: ['thunder'], resist: ['ice'], tele: { every: 3, k: 1.8, n: '仰頭長嚎', verb: '整群撲了上來', aoe: 1, st: { bleed: [.4, 5] } } },
+  skel:    { n: '骸骨戰士',   lv: 26, hp: 460, atk: 54, def: 24, spd: 55, dex: 150, val: 900, undead: 1, tags: ['swarm'], weak: ['fire', 'light'], resist: ['ice', 'dark'], tele: { every: 3, k: 2.2, n: '骨劍拖地', verb: '骨劍橫掃過來', aoe: 1, st: { bleed: [.4, 6] } } },
+  ghoul:   { n: '屍食鬼',     lv: 26, hp: 520, atk: 58, def: 14, spd: 65, dex: 150, val: 920, undead: 1, tags: ['berserk'], weak: ['fire', 'light'], resist: ['dark'], hit: { drain: [.4, 6] }, tele: { every: 3, k: 2, n: '張大嘴巴', verb: '撲上來啃咬最虛弱的人', tg: 'weak', st: { poison: [.8, 8] } } },
+  wraith:  { n: '亡靈術士',   lv: 27, hp: 380, atk: 44, def: 10, spd: 60, dex: 160, val: 960, undead: 1, tags: ['caster'], weak: ['light', 'fire'], resist: ['dark', 'ice'], tele: { every: 3, k: 1.5, n: '舉起骨杖詠唱', verb: '降下一片冰冷的黑霧', aoe: 1, mag: 1, cast: 1, st: { slow: [.7, 4] } } },
+  gemtort: { n: '寶石龜',     lv: 24, hp: 900, atk: 6,  def: 50, spd: 20, dex: 60,  val: 9000, rare: 1, flee: 20, tags: ['armored'], weak: ['thunder'] },
+  boneking:{ n: '骸骨王',     lv: 28, hp: 1800, atk: 60, def: 30, spd: 55, dex: 160, val: 9000, rare: 1, undead: 1, tags: ['guardian'], weak: ['fire', 'light'], resist: ['dark', 'ice'], tele: { every: 3, k: 2.5, n: '舉起王冠下的骨杖', verb: '喚起一陣亡者的哀號', aoe: 1, mag: 1, st: { slow: [.6, 4] } } },
   // 深層的樓層主（個人戰，DEEP_PLAN）：在主房（lair）裡等你，打倒一次才找得到往下的樓梯；一段時間後會再出現
   amphis:  { n: '雙頭水蛇',   lv: 28, hp: 9000, atk: 62, def: 26, spd: 55, dex: 180, val: 30000, lord: 1, tags: ['regen', 'berserk'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 3, k: 2.2, n: '兩顆頭同時張開了嘴', verb: '一顆吐出高壓水砲、一顆噴出冰霧', aoe: 1, mag: 1, cast: 1, st: { slow: [.6, 4] } } },
   // 樓層主（boss.js 自己生成，不會從牆壁裡出來；hidden：手冊另外列）
@@ -105,6 +117,17 @@ const DROPS = {
   harpy:   [['水妖鳥的羽毛', 680, .28]],
   jelly:   [['浮游水母的傘膜', 600, .3]],
   pearl:   [['巨蒼真珠', 12000, .9]],
+  obsid:   [['黑曜石', 900, .3]],
+  salam:   [['火蜥蜴的鱗', 880, .3]],
+  garg:    [['石像鬼的翼石', 950, .28]],
+  cgolem:  [['魔像的晶核', 1100, .25]],
+  cscorp:  [['晶蠍的尾針', 1000, .28]],
+  cwolf:   [['晶狼的牙', 900, .3]],
+  skel:    [['亡者的骨片', 950, .3]],
+  ghoul:   [['屍食鬼的爪', 1000, .28]],
+  wraith:  [['亡靈的骨杖', 1150, .25]],
+  gemtort: [['寶石龜的甲', 18000, .9]],
+  boneking:[['骸骨王的王冠', 20000, .9]],
   amphis:  [['雙頭水蛇的毒牙', 30000, 1], ['雙頭水蛇的鱗', 16000, 1]],
   // 歌利亞：不從擊殺掉落（機率 0），討伐的結算另外發。放在這裡是為了 priceOf 查得到價格
   goliath: [['歌利亞的牙', 24000, 0], ['歌利亞的皮', 12000, 0], ['歌利亞的魔石碎片', 4000, 0]],
@@ -126,6 +149,10 @@ const TRAITS = {
   pantry: { s: '食料庫・掉落肥', d: '怪物圍著石英柱進食。打擾牠們，整群都會撲上來', cap: 4, every: .6, valK: 1.3, dropK: 1.6, lv: 2, frenzy: 1 },
   // 瀑布邊（B25–27）：腳下一滑就會被激流沖到下一層（每分鐘約 2%）
   falls:  { s: '激流', d: '瀑布邊。腳下一滑，就會被激流沖到下面一層', valK: 1.25, falls: .02, lv: 1 },
+  // 晶石區（B31–33）：魔法打在晶石上會減弱，還有一部分彈回施法的人
+  crystal:{ s: '晶石・魔法反彈', d: '四面都是晶石。魔法打出去會被削弱，還有一部分彈回自己身上', valK: 1.3, crystal: .25, lv: 1 },
+  // 骸骨區（B34–36）：亡者倒下一次會再站起來；最後一擊是火或光就站不起來
+  bone:   { s: '骸骨・亡者復生', d: '亡者的迴廊。倒下的骨頭會再拼起來，除非用火或光燒乾淨', valK: 1.3, bone: .5, lv: 1 },
   // 深層樓層主的巢：不會冒出一般的怪，主在的時候就在這裡等你
   lair:   { s: '樓層主', d: '樓層主的巢。打倒牠，才找得到往下的樓梯', noSpawn: 1, noEv: 1, cap: 1, lair: 1 },
   // 組隊模組：樓層主的房間（不會自己出怪，異常事態不會發生）、安全樓層（沒有怪物）
@@ -225,13 +252,43 @@ const FLOORS = {
     { k: 'main', n: '潭邊', mons: ['serpent', 'crab', 'jelly', 'harpy'], rare: ['pearl', .01] },
     { k: 'mist', n: '水霧', t: 'mist', mons: ['harpy', 'jelly', 'merman'] },
     { k: 'lair', n: '雙頭水蛇的深潭', t: 'lair', lord: 'amphis', mons: [] }] },
+  // 下層：黑曜谷、晶石荒野、骸骨迴廊
+  28: { n: '下層・黑曜谷', areas: [
+    { k: 'main', n: '黑曜谷', mons: ['obsid', 'salam', 'garg'] },
+    { k: 'narrow', n: '岩縫', t: 'narrow', mons: ['obsid', 'salam'] }] },
+  29: { n: '下層・熔岩裂谷', areas: [
+    { k: 'main', n: '熔岩裂谷', mons: ['salam', 'garg', 'obsid'] },
+    { k: 'dark', n: '黑曜石的陰影', t: 'dark', mons: ['garg', 'salam', 'serpent'] }] },
+  30: { n: '下層・石像鬼的懸崖', areas: [
+    { k: 'main', n: '懸崖', mons: ['garg', 'obsid', 'salam', 'cwolf'] },
+    { k: 'hall', n: '崩落的大廳', t: 'hall', mons: ['garg', 'garg', 'salam'] }] },
+  31: { n: '下層・晶石荒野', areas: [
+    { k: 'main', n: '晶石荒野', mons: ['cwolf', 'cscorp', 'cgolem'], rare: ['gemtort', .008] },
+    { k: 'crystal', n: '晶石林', t: 'crystal', mons: ['cgolem', 'cwolf', 'cscorp'] }] },
+  32: { n: '下層・晶石峽谷', areas: [
+    { k: 'main', n: '晶石峽谷', mons: ['cscorp', 'cgolem', 'garg', 'cwolf'], rare: ['gemtort', .008] },
+    { k: 'crystal', n: '晶石林', t: 'crystal', mons: ['cgolem', 'cscorp', 'cwolf'] }] },
+  33: { n: '下層・晶石之心', areas: [
+    { k: 'main', n: '晶石之心', mons: ['cgolem', 'cwolf', 'cscorp'], rare: ['gemtort', .01] },
+    { k: 'crystal', n: '晶洞', t: 'crystal', mons: ['cgolem', 'cgolem', 'cscorp'] },
+    { k: 'mist', n: '晶塵', t: 'mist', mons: ['cwolf', 'cscorp', 'wraith'] }] },
+  34: { n: '下層・骸骨迴廊', areas: [
+    { k: 'main', n: '骸骨迴廊', mons: ['skel', 'ghoul', 'cscorp'], rare: ['boneking', .006] },
+    { k: 'bone', n: '亡者的長廊', t: 'bone', mons: ['skel', 'skel', 'ghoul'] }] },
+  35: { n: '下層・亡者之井', areas: [
+    { k: 'main', n: '亡者之井', mons: ['skel', 'ghoul', 'wraith'], rare: ['boneking', .008] },
+    { k: 'bone', n: '井底', t: 'bone', mons: ['skel', 'wraith', 'ghoul'] },
+    { k: 'dark', n: '無光的迴廊', t: 'dark', mons: ['ghoul', 'wraith', 'skel'] }] },
+  36: { n: '下層・白宮前庭', areas: [
+    { k: 'main', n: '白宮前庭', mons: ['wraith', 'skel', 'ghoul', 'cgolem'], rare: ['boneking', .01] },
+    { k: 'bone', n: '骨堆', t: 'bone', mons: ['skel', 'ghoul', 'wraith'] }] },
 };
 // 深層的樓層主：打倒一次才找得到往下的樓梯；resp 是再出現的秒數（世界時間）
 const LORDS = { 27: { k: 'amphis', zone: 'lair', resp: 7200 } };
 const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 2026-12-07：照 FLOORS 最深的一層（目標 B50，見 DEEP_PLAN.md）
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 // 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）
-for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座'], [20, '毒妖蛆的溫床'], [24, '食人花的花圃']]) {
+for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座'], [20, '毒妖蛆的溫床'], [24, '食人花的花圃'], [28, '黑曜石兵的刑場'], [32, '晶蠍的晶窟'], [36, '亡者的大墓']]) {
   const F = FLOORS[f]; if (!F || F.areas.some((a) => a.t === 'den')) continue;
   F.areas.push({ k: 'den', n, t: 'den', mons: [...new Set(F.areas.flatMap((a) => a.mons || []))] });
 }
