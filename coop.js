@@ -48,12 +48,15 @@ function others(c) {
   if (!G.size || !inInst(c)) return null;
   return inst(grp(c)).reduce((s, x) => s + 1 + P().alive(x).length, 0) - 1;
 }
-// 帶練係數：自己的戰力 ÷ 同場最強的人（1 = 差不多強）。組隊的成長補償照這個打折，被帶的人不會長得比單人快（PLAYTEST A2）
-function carryK(c) {
-  if (c._ckT && Date.now() - c._ckT < 5000) return c._ck;
+// 壓等（PLAYTEST A2、專家評測 #2）：同一場戰鬥裡，輸出（攻擊 × 出手速度）超過最弱那個人 1.2 倍的，
+// 打共用的怪時傷害壓到 1.2 倍。老手才不會一刀清場、新人整場出不了手。能力和成長照真實的算（成長本來就用真實戰力）。
+const SYNC = Number(process.env.SYNC || 1.2);
+const dps = (x) => { const s = E.stats(x); return Math.max(s.atk, s.matk || 0) * s.spd; };
+function syncK(c) {
+  if (c._skT && Date.now() - c._skT < 5000) return c._sk;
   let k = 1;
-  if (G.size && inInst(c)) { const L = inst(grp(c)); if (L.length > 1) { const pw = (x) => E.pow(E.stats(x)), me = pw(c), top = Math.max(...L.map(pw)); k = top > 0 ? Math.min(1, me / top) : 1; } }
-  c._ckT = Date.now(); c._ck = k; return k;
+  if (G.size && inInst(c)) { const L = inst(grp(c)); if (L.length > 1) { const me = dps(c), lo = Math.min(...L.map(dps)); k = me > 0 ? Math.min(1, SYNC * lo / me) : 1; } }
+  c._skT = Date.now(); c._sk = k; return k;
 }
 const humans = (c) => (G.size && inInst(c) ? inst(grp(c)).length : 1);
 const coOf = (c) => (G.size && inInst(c) ? grp(c).id : 0);
@@ -387,4 +390,4 @@ function init(c) {
   if (c) { delete c._co; delete c._coList; if (Array.isArray(c.mons)) for (const m of c.mons) if (m && m.co) { m.co = 0; m.ag = null; m.dm = null; } }
 }
 const _reset = () => { G.clear(); };
-module.exports = { carryK, echo, crew, follower, flush, G, tk, begin, pre, post, endTick, others, humans, coOf, canSpawn, ready, target, tgName, top, aoeOf, kill, credit, command, npcCap, view, init, inInst, grp, leave, dissolve, units, _reset, HUMAN_MAX, TOTAL_MAX };
+module.exports = { syncK, echo, crew, follower, flush, G, tk, begin, pre, post, endTick, others, humans, coOf, canSpawn, ready, target, tgName, top, aoeOf, kill, credit, command, npcCap, view, init, inInst, grp, leave, dissolve, units, _reset, HUMAN_MAX, TOTAL_MAX };

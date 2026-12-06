@@ -239,9 +239,10 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (weakHit) m.wk = 1;
   if (o.basic && !aoe && a.rev > 0 && E.gw(c).t === 'spear' && E.PAS(c, 'scale')) { d += a.rev * 2; tag += `（逆鱗 +${fmt(a.rev * 2)}）`; a.rev = 0; } // 神匠：逆鱗
   if (o.art && a.vgo) { X(c, 'g_ks_venge'); d += a.vgo; tag += `（復仇 +${fmt(a.vgo)}）`; a.vgo = 0; } // 復仇：累積的傷害一口氣打出去
-  d = Math.round(Math.min(d, m.hp));
+  const sk = m.co ? PA().CO().syncK(c) : 1; // 壓等：跟比自己弱很多的人組隊時
+  d = Math.round(Math.min(d * sk, m.hp));
   m.hp -= d;
-  if (m.hp > 0 && m.hp < m.maxhp * .2 && !m.ext && !m.boss && E.PAS(c, 'exec')) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑
+  if (m.hp > 0 && m.hp < m.maxhp * .2 && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec')) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑
   c.sess.dealt += d;
   PA().onPlayerHit(c, m, d); // 仇恨、樓層主的傷害紀錄
   log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
