@@ -240,5 +240,5 @@ function itemStats(it) {
 module.exports = {
   SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, ARMOR_T, AFFIX, CATN, NAMED,
   makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, breakRate,
-  STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId,
+  STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines,
 };

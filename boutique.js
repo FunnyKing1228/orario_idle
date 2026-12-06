@@ -1,4 +1,4 @@
-// 歐拉麗・文字掛機版（fun 分支）：巴別塔精品櫃（花錢的地方，PLAYTEST B3／B4）
+// 歐拉麗・文字掛機版（fun 分支）：巴別塔二手攤（花錢的地方，PLAYTEST B3／B4）
 // 每位玩家自己的一櫃貨，照「最深到過的樓層」進貨：一把你現在用的武器類型、一件防具、一件飾品（上品）、一件極品。
 // 跟路上撿的一樣可以強化；價格是賣價的十幾倍，所以是中後期把錢換成裝備的地方，不碰能力成長。
 'use strict';
@@ -31,7 +31,7 @@ const rerollCost = (B) => Math.round(Math.max(...B.L.map((x) => x.price), 1000) 
 
 H.on('command', (c, m) => {
   if (m.a !== 'bt_buy' && m.a !== 'bt_reroll') return undefined;
-  if (!(c.loc && c.loc.town)) return '要在地面才能逛精品櫃。';
+  if (!(c.loc && c.loc.town)) return '要在地面才能逛二手攤。';
   const B = ensure(c);
   if (m.a === 'bt_reroll') {
     const v = rerollCost(B); if (c.money < v) return `換一批要 ₣${fmt(v)}。`;
@@ -42,12 +42,12 @@ H.on('command', (c, m) => {
   if (c.money < x.price) return '法利不夠。';
   if (c.inv.length >= 100) return '背包滿了。';
   c.money -= x.price; B.L.splice(i, 1); x.it.isNew = true; c.inv.push(x.it); c.invVer++;
-  H.api.log(c, 'loot', `在巴別塔精品櫃買了 ${x.it.n}（₣${fmt(x.price)}），放進背包了。`);
+  H.api.log(c, 'loot', `在巴別塔二手攤買了 ${x.it.n}（₣${fmt(x.price)}），放進背包了。`);
   return null;
 });
 
 H.on('view', (c) => {
-  if (!c._bt || Date.now() - c._bt > 5 * 60000) return {}; // 打開精品櫃分頁後幾分鐘才送
+  if (!c._bt || Date.now() - c._bt > 5 * 60000) return {}; // 打開二手攤分頁後幾分鐘才送
   const B = ensure(c), key = B.at + ':' + B.L.length + ':' + c.money;
   c._btN = (c._btN || 0) + 1;
   if (c._btK === key && c._btN % 6 !== 1) return {};

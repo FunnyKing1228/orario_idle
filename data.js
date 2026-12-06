@@ -300,4 +300,26 @@ const RANKS = ['I', 'H', 'G', 'F', 'E', 'D', 'C', 'B', 'A', 'S'];
 const rankOf = (v) => RANKS[Math.min(9, Math.floor(Math.max(0, v) / 100))];
 const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag: '魔力' };
 
-module.exports = { BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+// ---------------- 稀有素材（訂做高品質用）----------------
+// 蒼晶（藍）、金核（金）照樓層分級：B1–4 一級、B5–8 二級、B9–12 三級、B13–16 四級、B17 以後五級。
+// 訂做要用跟配方同一級的（配方等級 = ⌈帶數/2⌉）。不會被「全部賣掉」賣掉。
+const RTIER_N = ['', '一級', '二級', '三級', '四級', '五級'];
+const rtierOfF = (f) => Math.min(5, Math.max(1, Math.ceil(f / 4)));
+const rtierOfB = (b) => Math.min(5, Math.max(1, Math.ceil(b / 2)));
+const RMAT = {};
+for (let t = 1; t <= 5; t++) {
+  RMAT[`${RTIER_N[t]}蒼晶`] = { kind: 'blue', t, v: 150 * t, d: `B${t * 4 - 3}–${t * 4} 的稀有怪、強化種、凶地才會掉的藍色結晶。訂做極品要用。` };
+  RMAT[`${RTIER_N[t]}金核`] = { kind: 'gold', t, v: 1200 * t, d: `B${t * 4 - 3}–${t * 4} 的強化種、牛頭人、凶地偶爾留下的金色魔核。訂做名匠品要用。` };
+}
+const rmatName = (kind, t) => `${RTIER_N[t]}${kind === 'blue' ? '蒼晶' : '金核'}`;
+// 掉率：[稀有怪, 強化種, 牛頭人／樓層主, 凶地的怪]
+const RDROP = { blue: [.08, .5, .6, .012], gold: [.005, .08, .35, .0012] };
+// 訂做品質：素材倍數、工錢倍數、要幾個蒼晶／金核
+const CRAFT_Q = {
+  plain: { n: '正品', mk: 1, ck: 1, blue: 0, gold: 0 },
+  fine:  { n: '上品', mk: 1.5, ck: 2, blue: 0, gold: 0 },
+  rare:  { n: '極品', mk: 2, ck: 4, blue: 2, gold: 0 },
+  named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
+};
+
+module.exports = { RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };

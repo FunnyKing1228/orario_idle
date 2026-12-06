@@ -1,4 +1,4 @@
-// 巴別塔精品櫃：boutique.js 的介面。分頁打開時每 2 分鐘跟伺服器說一次「我在看」。
+// 巴別塔二手攤：boutique.js 的介面。分頁打開時每 2 分鐘跟伺服器說一次「我在看」。
 'use strict';
 (() => {
   const { esc, fmt, cmd } = OI;
@@ -6,7 +6,7 @@
   const QN = (q) => (OI.CAT && OI.CAT.quality[q] ? OI.CAT.quality[q].n : q || '');
   const SN = (s) => (OI.CAT && OI.CAT.slotN[s]) || s;
   const ping = () => { if (Date.now() - last > 120000 && cmd('bt_open')) last = Date.now(); }; // 連線還沒好就下次再送
-  const el = OI.tab('bt', '精品櫃', (v, root) => {
+  const el = OI.tab('bt', '二手攤', (v, root) => {
     ping();
     if (v.bt) F = v.bt;
     if (!F) { root.innerHTML = '<div class="dim">讀取中…</div>'; return; }
@@ -15,7 +15,7 @@
   }, 'mk');
   function html(v, town) {
     const hrs = Math.max(0, (F.next - Date.now()) / 3600e3);
-    let h = `<div class="dim small">巴別塔的高級店面。照你到過最深的樓層進貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品。跟路上撿的一樣可以強化。大約 ${hrs >= 1 ? Math.round(hrs) + ' 小時' : Math.max(1, Math.round(hrs * 60)) + ' 分鐘'}後換一批。</div>`;
+    let h = `<div class="dim small">冒險者從地下城帶回來、整理過的裝備。照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品。跟路上撿的一樣可以強化。大約 ${hrs >= 1 ? Math.round(hrs) + ' 小時' : Math.max(1, Math.round(hrs * 60)) + ' 分鐘'}後換一批。</div>`;
     if (!F.L.length) h += '<div class="dim small pempty">這一批都被你買光了。</div>';
     for (const x of F.L) {
       const it = x.v, why = !town ? '要在地面才能買' : v.money < x.price ? '法利不夠' : '';

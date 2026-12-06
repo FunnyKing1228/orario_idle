@@ -201,6 +201,7 @@ function reward(c, m) {
   const az = areaHere(c) || {};
   const it = I.rollDrop(R, f, m.rare, (1 + (gearSum(c).dropK || 0)) * (az.dropK || 1));
   if (it) pickUp(c, it);
+  rareMat(c, m, f, az);
   if (az.den && rnd() < .04) { c.ws.enh = (c.ws.enh || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 的殘骸裡滾出一顆強化石！`); } // 凶地的稀有掉落
   if (Q.onKill(c, m.k, f)) questReady(c);
   F.onKill(c, m);
@@ -267,6 +268,7 @@ function faint(c, m) {
 }
 
 function priceOf(name) {
+  if (D.RMAT[name]) return D.RMAT[name].v;
   for (const k in D.DROPS) for (const [n, v] of D.DROPS[k]) if (n === name) return Math.max(1, Math.round(v * D.VAL_K));
   return 0;
 }
@@ -428,18 +430,26 @@ function sellAll(c, what = 'all') {
   let v = 0, n = 0;
   if (what !== 'mats') {
     v += c.stones * k; n += c.stoneN; c.stones = 0; c.stoneN = 0;
-    for (const [name, q] of Object.entries(c.bag)) { v += priceOf(name) * q * k * H.mul('priceK', c, name); n += q; }
-    c.bag = {};
+    for (const [name, q] of Object.entries(c.bag)) { if (D.RMAT[name]) continue; v += priceOf(name) * q * k * H.mul('priceK', c, name); n += q; delete c.bag[name]; }
   }
   if (what !== 'stones') {
-    for (const [name, q] of Object.entries(c.mats || {})) { v += priceOf(name) * q * k * H.mul('priceK', c, name); n += q; }
-    c.mats = {};
+    for (const [name, q] of Object.entries(c.mats || {})) { if (D.RMAT[name]) continue; v += priceOf(name) * q * k * H.mul('priceK', c, name); n += q; delete c.mats[name]; } // 蒼晶、金核留著（要賣請單獨賣）
   }
   if (!n) return what === 'mats' ? '倉庫沒有素材。' : '沒有魔石。';
   v = Math.round(v);
   c.money += v;
   log(c, 'loot', `你在公會換掉 ${n} 件${what === 'mats' ? '素材' : what === 'stones' ? '魔石' : '魔石和素材'}，拿到 ${fmt(v)} 法利。`);
   return null;
+}
+// 稀有素材：蒼晶／金核（見 data.js RDROP）
+function rareMat(c, m, f, az) {
+  const t = D.rtierOfF(f), i = m.k === 'mino' || m.boss ? 2 : m.elite ? 1 : m.rare ? 0 : az.den ? 3 : -1;
+  if (i < 0) return;
+  for (const kind of ['gold', 'blue']) if (rnd() < D.RDROP[kind][i]) {
+    const n = D.rmatName(kind, t); c.bag[n] = (c.bag[n] || 0) + 1;
+    log(c, kind === 'gold' ? 'loot rare q-named' : 'loot rare q-rare', `${m.n} 留下了「${n}」！${kind === 'gold' ? '金色的光從殘骸裡透出來。' : ''}`);
+    return;
+  }
 }
 // 只賣一種素材
 function sellMat(c, name) {
@@ -586,14 +596,31 @@ function buyGear(c, k) {
   log(c, 'loot', `買了 ${g.n}（${fmt(g.cost)} 法利），放進背包了。`);
   return null;
 }
-function craftGear(c, k) {
+// 訂做的品質：q = plain／fine／rare／named（見 data.js CRAFT_Q）。越高級素材越多，還要同一級的蒼晶、金核
+function craftNeed(g, q) {
+  const Q = D.CRAFT_Q[q] || D.CRAFT_Q.plain, t = D.rtierOfB(g.b), need = {};
+  for (const [n, x] of Object.entries(g.need)) need[n] = Math.ceil(x * Q.mk);
+  if (Q.blue) need[D.rmatName('blue', t)] = Q.blue;
+  if (Q.gold) need[D.rmatName('gold', t)] = Q.gold;
+  return { need, cost: Math.round(g.cost * Q.ck) };
+}
+function craftGear(c, k, q = 'plain') {
   const g = D.GEAR[k]; if (!g || g.src !== 'craft') return '做不了這個。';
-  for (const [n, q] of Object.entries(g.need)) if (((c.mats || {})[n] || 0) < q) return `素材不夠：${n} 要 ${q} 個。`;
-  if (c.money < g.cost) return '工錢不夠。';
+  if (!D.CRAFT_Q[q]) q = 'plain';
+  const { need, cost } = craftNeed(g, q);
+  for (const [n, x] of Object.entries(need)) if (((c.mats || {})[n] || 0) < x) return `素材不夠：${n} 要 ${x} 個。`;
+  if (c.money < cost) return '工錢不夠。';
   if (c.inv.length >= INV_MAX) return '背包滿了。';
-  for (const [n, q] of Object.entries(g.need)) { c.mats[n] -= q; if (!c.mats[n]) delete c.mats[n]; }
-  c.money -= g.cost; c.inv.push(fromGear(k)); c.invVer++;
-  log(c, 'loot', `鐵匠替你做好了 ${g.n}，放進背包了。`);
+  for (const [n, x] of Object.entries(need)) { c.mats[n] -= x; if (!c.mats[n]) delete c.mats[n]; }
+  const it = fromGear(k);
+  if (q !== 'plain') {
+    it.q = q; it.f = Math.max(1, (c.maxFloor || 1));
+    const L = { fine: [1, 2], rare: [3, 4], named: [4, 4] }[q];
+    it.lines = I.rollLines(R, it.slot, it.band, L[0] + Math.floor(rnd() * (L[1] - L[0] + 1)));
+    if (q === 'named') { for (const a in it.fixed) it.fixed[a] = Math.round(it.fixed[a] * 1.2 * 100) / 100; it.n = '名匠・' + it.n; it.d = '鐵匠拿出壓箱的金核，花了好幾天打出來的作品。'; }
+  }
+  c.money -= cost; c.inv.push(it); c.invVer++;
+  log(c, q === 'plain' ? 'loot' : `loot rare q-${q}`, `鐵匠替你做好了 ${it.n}（${D.CRAFT_Q[q].n}），放進背包了。`);
   return null;
 }
 
@@ -800,7 +827,7 @@ function view(c) {
 
 module.exports = {
   TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
-  buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
+  buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   gearFx, gearView, itemView, explore, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,

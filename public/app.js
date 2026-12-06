@@ -725,6 +725,12 @@ function gearRow(g, right) {
 }
 // ---------------- 商店：跟身上的比較（跟裝備頁同一套比較表；戰鬥數值由 previewAll 的 shop 一起算）----------------
 let shopSel = null, shopSlot = store('oi_sslot', 'all');
+const craftQ = {}; // 每件配方選的品質
+document.addEventListener('click', (e) => { // 訂做的品質切換（capture：不要順便展開那一列）
+  const b = e.target.closest && e.target.closest('[data-cq]'); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const [k, q] = b.dataset.cq.split(':'); craftQ[k] = q; if (V) renderTab(V);
+}, true);
 const OFF_OK_C = ['dagger', 'sword'];
 const shopIt = (g) => ({ id: 'g:' + g.k, n: g.n, slot: g.slot, sub: g.sub, st: g.st, worn: false, twoHand: g.twoHand, offOk: g.slot === 'weapon' && OFF_OK_C.includes(g.sub), q: 'plain' });
 function shopRow(g, v, town) {
@@ -734,10 +740,12 @@ function shopRow(g, v, town) {
     const why = !town ? '要回到地面才能買' : v.money < g.cost ? `法利不夠（還差 ₣${fmt(g.cost - v.money)}）` : G && G.inv.length >= G.max ? '背包滿了' : '';
     act = `<button class="btn small" data-buygear="${g.k}" ${why ? `disabled title="${why}"` : ''}>買 ₣${fmt(g.cost)}</button>`;
   } else {
-    const needs = Object.entries(g.need), ok = needs.every(([n, q]) => (v.mats[n] || 0) >= q);
-    need = `<div class="need small">訂做素材：${needs.map(([n, q]) => `<span class="${(v.mats[n] || 0) >= q ? 'ok' : 'lack'}">${esc(n)} ${v.mats[n] || 0}/${q}</span>`).join('、')}</div>`;
-    const why = !town ? '要回到地面才能找鐵匠' : !ok ? '素材不夠' : v.money < g.cost ? `法利不夠（還差 ₣${fmt(g.cost - v.money)}）` : G && G.inv.length >= G.max ? '背包滿了' : '';
-    act = `<button class="btn small" data-craft="${g.k}" ${why ? `disabled title="${why}"` : ''}>訂做 ₣${fmt(g.cost)}</button>`;
+    const cq = craftQ[g.k] || 'plain', CN = (CAT.craftNeed && CAT.craftNeed[g.k] && CAT.craftNeed[g.k][cq]) || { need: g.need, cost: g.cost };
+    const needs = Object.entries(CN.need), ok = needs.every(([n, q]) => (v.mats[n] || 0) >= q), cost = CN.cost;
+    const qs = CAT.craftQ ? Object.entries(CAT.craftQ).map(([q, n]) => `<button class="chip q-${q} qn ${cq === q ? 'on' : ''}" data-cq="${g.k}:${q}">${n}</button>`).join('') : '';
+    need = `<div class="need small">${qs ? `<span class="chips cqs">${qs}</span>` : ''}訂做素材：${needs.map(([n, q]) => `<span class="${(v.mats[n] || 0) >= q ? 'ok' : 'lack'}${CAT.rmat && CAT.rmat[n] ? ` q-${CAT.rmat[n].kind === 'gold' ? 'named' : 'rare'} qn` : ''}" ${CAT.rmat && CAT.rmat[n] ? `title="${esc(CAT.rmat[n].d)}"` : ''}>${esc(n)} ${v.mats[n] || 0}/${q}</span>`).join('、')}</div>`;
+    const why = !town ? '要回到地面才能找鐵匠' : !ok ? '素材不夠' : v.money < cost ? `法利不夠（還差 ₣${fmt(cost - v.money)}）` : G && G.inv.length >= G.max ? '背包滿了' : '';
+    act = `<button class="btn small" data-craft="${g.k}" data-cq2="${cq}" ${why ? `disabled title="${why}"` : ''}>訂做 ₣${fmt(cost)}</button>`;
   }
   let h = `<div class="srow2 irow ${on ? 'sel' : ''}" data-sg="${g.k}" tabindex="0"><div class="in2"><b>${esc(g.n)}</b><span class="dim small">${esc(g.line || '')}</span>${need}</div>` +
     `<span class="pvm" data-pvm="${it.id}"></span><span class="gact">${act}</span></div>`;
@@ -753,7 +761,7 @@ function shopRow(g, v, town) {
 }
 function renderShop(v) {
   const town = !!v.loc.town;
-  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, !!CAT, !!G], () => {
+  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, !!CAT, !!G, JSON.stringify(craftQ)], () => {
     if (!CAT || !G) { $('tab-shop').innerHTML = '<div class="empty-s">讀取商品中…</div>'; return; }
     const L = CAT.gear.filter((x) => x.src === 'shop' || x.src === 'craft');
     const cnt = (s) => L.filter((x) => s === 'all' || x.slot === s).length;
@@ -892,7 +900,7 @@ document.body.addEventListener('click', (e) => {
   const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat]'); if (!b || b.disabled || !V) return;
   if (b.dataset.sell) return cmd('sell', { what: b.dataset.sell });
   if (b.dataset.buygear) return cmd('buygear', { k: b.dataset.buygear });
-  if (b.dataset.craft) return cmd('craft', { k: b.dataset.craft });
+  if (b.dataset.craft) return cmd('craft', { k: b.dataset.craft, q: b.dataset.cq2 || 'plain' });
   if (b.dataset.sellmat) return cmd('sellmat', { n: b.dataset.sellmat });
   if (b.dataset.go) { const [f, zone] = b.dataset.go.split(':'); cmd('go', { f: +f, zone }); }
   else if (b.dataset.buy) cmd('buy', { n: +b.dataset.buy });
