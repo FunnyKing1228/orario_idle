@@ -121,6 +121,20 @@ function log(c, cls, s, merge) {
   if (c.log.length > LOG_MAX) c.log.splice(0, c.log.length - LOG_MAX);
 }
 
+// 一般怪的擊倒、掉落：攢 30 秒寫成一行（不存檔）
+const FOLD = new Map(), FOLD_MS = 30000;
+function foldKill(c, n, got) {
+  let f = FOLD.get(c.id); if (!f) FOLD.set(c.id, (f = { t: Date.now(), n: 0, kill: {}, got: {} }));
+  f.n++; f.kill[n] = (f.kill[n] || 0) + 1; for (const g of got) f.got[g] = (f.got[g] || 0) + 1;
+}
+function foldFlush(c, force) {
+  const f = FOLD.get(c.id); if (!f || (!force && Date.now() - f.t < FOLD_MS)) return;
+  FOLD.delete(c.id);
+  const L = (o) => Object.entries(o).map(([k, q]) => (q > 1 ? `${k} ×${q}` : k)).join('、');
+  const g = L(f.got);
+  log(c, 'loot', `擊倒 ${L(f.kill)}・魔石 ×${f.n}${g ? '・' + g : ''}`);
+}
+
 // ---------------- 成長 ----------------
 // 跟動作版 gain() 同一個形狀：對手越強長越多，能力越高長越慢
 function gain(c, k, base, ratio) {
@@ -201,7 +215,8 @@ function reward(c, m) {
   explore(c, f, D.EXPLORE_PER_KILL);
   const got = [];
   for (const [n, v, p] of D.DROPS[m.k] || []) if (rnd() < p) { c.bag[n] = (c.bag[n] || 0) + 1; c.sess.val += priceOf(n); got.push(n); }
-  log(c, m.rare ? 'rare' : 'loot', `擊倒 ${m.n}・魔石${got.length ? '、' + got.join('、') : ''}`);
+  if (m.rare) log(c, 'rare', `擊倒 ${m.n}・魔石${got.length ? '、' + got.join('、') : ''}`);
+  else foldKill(c, m.n, got); // 一般怪：30 秒一行摘要（專家評測 #4：紀錄洗版）
   const az = areaHere(c) || {};
   const it = I.rollDrop(R, f, m.rare, (1 + (gearSum(c).dropK || 0)) * (az.dropK || 1));
   if (it) pickUp(c, it);
@@ -289,6 +304,7 @@ function priceOf(name) {
 
 // ---------------- 每 0.5 秒 ----------------
 function tickChar(c, now) {
+  foldFlush(c);
   if (c.trip) { tickTrip(c); return; }
   if (c.loc.town) return;
   // 斷線太久：退到安全的角落，不再打怪也不再成長
@@ -431,6 +447,7 @@ function goDungeon(c, f, zone) {
 }
 
 function toTown(c, fainted) {
+  foldFlush(c, true);
   if (c.arts) c.arts.king = 0; // 不退之王：回地面歸零
   if (fainted) { arriveTown(c, true); return null; }
   if (c.trip) return '正在移動中。';
