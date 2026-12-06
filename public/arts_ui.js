@@ -27,7 +27,7 @@
   };
   // 現在能排進清單的行動
   function actList(ax) {
-    const L = Object.keys(CAT.acts);
+    const L = Object.keys(CAT.acts).filter((k) => k !== 'potion');
     for (const k of CAT.order[ax.wt] || []) if (artOk(ax, k)) L.push('art:' + k);
     if (ax.sn.includes('g_bash')) L.push('art:g_bash');
     for (const k of ax.spells) L.push('spell:' + k);

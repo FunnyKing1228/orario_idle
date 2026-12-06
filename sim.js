@@ -49,7 +49,7 @@ function botGam(c) {
   const t = c.wt, a = c.arts, n = E.H.api && require('./arts').slots(c);
   const got = AD.ART_ORDER[t].filter((k) => (a.mastery[t] || 0) >= AD.ARTS[k].m);
   const intArt = got.find((k) => AD.ARTS[k].int);
-  const L = [{ c: 'hpLt', x: 45, a: 'potion' }, { c: 'hpLt', x: 30, a: 'flee' }];
+  const L = [{ c: 'hpLt', x: 30, a: 'flee' }];
   if (a.spells.includes('heal')) L.splice(0, 0, { c: 'hpLt', x: 55, a: 'spell:heal' });
   L.push(intArt ? { c: 'tgCharge', a: 'art:' + intArt } : { c: 'tgCharge', a: 'guard' });
   const aoe = AOE[t] && got.includes(AOE[t]) && AOE[t] !== intArt ? AOE[t] : null;

@@ -63,7 +63,6 @@ const cnt = (c, k, n = 1) => { c.cnt = c.cnt || {}; c.cnt[k] = (c.cnt[k] || 0) +
 function defGam(c) {
   const t = c.tactic || {};
   return [
-    { c: 'hpLt', x: t.potAt == null ? 45 : t.potAt, a: 'potion' },
     { c: 'hpLt', x: t.fleeAt == null ? 30 : t.fleeAt, a: 'flee' },
     { c: 'always', x: null, a: 'attack' },
   ];
@@ -84,6 +83,9 @@ function init(c) {
   const lost = pruneNodes(c);
   if (lost.length && c.log) log(c, 'sys', `流派樹改版了：${lost.length} 個節點現在要更高的等級或前置條件（${lost.map((k) => (NODE[k] || { n: k }).n).join('、')}），點數退回來了，到「戰技 › 流派」重新分配吧。`);
   if (!Array.isArray(a.gam)) a.gam = defGam(c);
+  // 2026-12-06：喝藥不再佔戰術清單的格子，改成生存設定的門檻；舊清單裡的喝藥搬過去
+  const pg = a.gam.find((g) => g && g.a === 'potion');
+  if (pg) { if (pg.c === 'hpLt' && c.tactic && !pg.off) c.tactic.potAt = pg.x; a.gam = a.gam.filter((g) => g && g.a !== 'potion'); }
   a.gam = a.gam.filter((g) => g && AD.CONDS[g.c] && validAct(g.a)).slice(0, AD.GAM_MAX);
   a.q = null;
   if (typeof a.res !== 'number') a.res = 15; // 施法後至少留幾 % 精神力（0 就是全力施放，可能 Mind Down）
@@ -297,6 +299,7 @@ const madOn = (c, p) => has(c, 'b_ks_mad') && c.hp < (p || E.stats(c)).maxhp * .
 // ---------------- 戰術清單 ----------------
 function validAct(x) {
   if (typeof x !== 'string') return false;
+  if (x === 'potion') return false; // 喝藥在生存設定
   if (AD.ACTS[x]) return true;
   const [t, k] = x.split(':');
   return (t === 'art' && !!ARTS[k]) || (t === 'spell' && !!SPELLS[k]);
@@ -394,6 +397,9 @@ function playerAct(c, p) {
       if (usable(c, p, q, null)) { doAct(c, p, q, defTarget(c)); return; }
       log(c, 'sys', `（「${actName(q)}」現在用不了。）`);
     }
+    // 生存設定：HP 低於門檻就喝藥（不佔戰術清單）
+    const pa = c.tactic && c.tactic.potAt != null ? c.tactic.potAt : 45;
+    if (pa > 0 && c.hp < p.maxhp * pa / 100 && usable(c, p, 'potion', null)) { doAct(c, p, 'potion', null); return; }
     const n = Math.min(slots(c), a.gam.length);
     for (let i = 0; i < n; i++) {
       const g = a.gam[i]; if (!g || g.off) continue;

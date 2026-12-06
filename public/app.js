@@ -491,6 +491,9 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['懸賞與收購價', 'NPC 冒險者也在搶懸賞，先完成的拿獎金。打怪型的完成時自動登記，回到地面領錢；素材型的在地面交。素材收購價每個世界小時都在變：某一層被大量獵就跌、遠征回來會崩、有人大量收購就漲，倍率 0.6～1.6。'],
   ['戰爭遊戲', '眷族之間的緊張升高到極限時就會開打。全城開放下注（最多 ₣10,000），結果由雙方實力加運氣決定。'],
   ['寄賣所、二手攤', '寄賣所：自己定價，別人用法利買，成交收一點手續費，錢在你回到地面時入帳（離線也能成交）。掛太久沒賣掉會退回；定價不能低於賣給商店的價格。二手攤照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品，定時換一批。'],
+  ['強化與鍛造的境界', '強化到 +3、+6、+9 時，整件裝備會「磨合」「共鳴」「鍛透」：固定數值各 +8%，另外依部位多一條特別加成（裝備詳細裡看得到）。'],
+  ['蒼晶與金核', '稀有怪、強化種、凶地的怪會留下蒼晶，強化種和牛頭人偶爾留下金核。越深的層一次掉越多顆；訂做極品、名匠品要用，越深的配方要越多顆。'],
+  ['喝藥', 'HP 低於生存設定的門檻就會在出手時喝藥，不佔戰術清單的格子。'],
   ['藥水', '腰包一開始塞得下 10 瓶，藥舖賣更大的腰包，眷族本部的藥房也能讓你多帶幾瓶。多買的放在家裡，每次回到地面會自動補滿腰包。B4、B8、B12、B16 的角落有冒險者擺攤，藥價是地面的三倍；腰包快空、身邊沒有怪的時候會自己去買。'],
   ['料理、時間', '料理吃了之後，下一趟下地城有效，回到地面就消化掉。世界的一天比現實快得多；伺服器關著的時候，世界的時間也停著。'],
 ].map(([t, d]) => `<details><summary>${t}</summary><div class="small">${d}</div></details>`).join('') + '</section>';
@@ -834,20 +837,22 @@ function renderTab(v) {
   if (tab === 'tactic') once('tactic', [v.tactic, v.potCost, G && G.filter], () => {
     const t = v.tactic, page = $('tab-tactic'), top = page.scrollTop;
     page.innerHTML = `<section class="gsec"><div class="sech"><b>生存設定</b></div>
+      <div class="slider"><label for="tPot">HP 低於 <b id="tPotV">${t.potAt ?? 45}%</b> 就喝藥</label><input type="range" min="0" max="90" step="5" id="tPot" value="${t.potAt ?? 45}"></div>
       <label class="check"><input type="checkbox" id="tStop" ${t.stopNoPot ? 'checked' : ''}><span></span>藥水用光時停止自動狩獵</label>
       <div class="slider"><label for="tEng">自動挑戰：HP <b id="tEngV">${t.engageAt || 0}%</b> 以上才引新的怪</label><input type="range" min="0" max="100" step="5" id="tEng" value="${t.engageAt || 0}"></div>
       <div class="dim small">血不夠就先喘口氣，不急著引下一波。</div>
       <div class="slider"><label for="tMino">遇到牛頭人（異常事態）來不及決定時</label><select id="tMino"><option value="flee" ${t.mino !== 'fight' ? 'selected' : ''}>逃跑</option><option value="fight" ${t.mino === 'fight' ? 'selected' : ''}>迎戰</option></select></div></section>
       <section class="gsec"><div class="sech"><b>戰術清單</b></div>
-      <div class="small">每次輪到你出手要做什麼（喝藥、撤退、武技、魔法…）在「戰術清單」裡排：從上往下檢查，第一條成立的就做。</div>
+      <div class="small">每次輪到你出手要做什麼（撤退、武技、魔法…）在「戰術清單」裡排：從上往下檢查，第一條成立的就做。</div>
       <div><button class="btn" data-tabgo="arts">編輯戰術清單 ›</button></div></section>` + filterHtml();
     page.scrollTop = top;
     for (const x of page.querySelectorAll('[data-fs]')) x.onchange = () => cmd('filter', { grid: { [x.dataset.fs]: { [x.dataset.fq]: x.checked } } });
     if ($('fMin')) $('fMin').onchange = () => cmd('filter', { minF: Math.max(0, Math.min(CAT.maxFloor, Math.floor(+$('fMin').value || 0))) });
     const upd = () => { $('tEngV').textContent = $('tEng').value + '%'; };
-    const commit = () => cmd('tactic', { engageAt: +$('tEng').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
+    const commit = () => cmd('tactic', { potAt: +$('tPot').value, engageAt: +$('tEng').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
     $('tMino').onchange = commit;
     $('tEng').oninput = upd; $('tEng').onchange = commit;
+    $('tPot').oninput = () => { $('tPotV').textContent = $('tPot').value + '%'; }; $('tPot').onchange = commit;
     $('tStop').onchange = commit;
   });
   else if (tab === 'quest' && CAT) once('quest', [v.quest, v.tp, v.tpUsed, !!v.loc.town], () => {
