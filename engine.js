@@ -797,15 +797,17 @@ function learnTalent(c, k) { return AR().learnNode(c, k); }
 function resetTalent(c) { return AR().resetStyle(c); }
 
 function updateFalna(c) {
-  const parts = [];
+  const parts = [], olds = [], st0 = { ...c.st };
   for (const k of STAT_KEYS) {
     const before = Math.floor(c.st[k]);
     c.st[k] = Math.min(999, c.st[k] + c.pend[k]);
     c.pend[k] = 0;
     const up = Math.floor(c.st[k]) - before;
     if (up > 0) parts.push(`${D.STATN[k]} +${up}`);
+    const old = F.spillOld(c, k, c.st[k] - st0[k]); if (old >= 1) olds.push(`${D.STATN[k]} +${Math.floor(old)}`);
   }
   log(c, 'sys', parts.length ? `主神替你更新了恩惠：${parts.join('、')}。` : '主神看了看你的背：「這次沒什麼變化呢。」');
+  if (olds.length) log(c, 'sys', `恩惠深處，過去刻下的能力也被往上推了一點：${olds.join('、')}。`);
   if (Q.onAct(c, 'update')) questReady(c);
   F.onUpdate(c);
   H.run('update', c);

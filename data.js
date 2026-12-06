@@ -321,7 +321,9 @@ function monK(f) {
   const h = ks.reduce((s, k) => s + MON[k].hp * monAge(k, f), 0) / ks.length, a = ks.reduce((s, k) => s + MON[k].atk * monAge(k, f), 0) / ks.length;
   // 新手緩衝：B1–3 的人剛創角，還沒有裝備和流派，打得慢，所以前三層放軟一點
   const rh = [.45, .62, .82][f - 1] || 1, ra = [.6, .75, .9][f - 1] || 1;
-  return (MONK[f] = { hp: MON_HP(f) / h * rh, atk: MON_ATK(f) / a * ra });
+  // 中層（B13 起，要 Lv.2）：舊能力會跟著長（fun.js spillOld），sim 量到剛到 B13–16 時輸出多約 8%，怪的 HP 跟著 ×1.08（2026-12-07）
+  const mid = f >= 13 ? 1.08 : 1;
+  return (MONK[f] = { hp: MON_HP(f) / h * rh * mid, atk: MON_ATK(f) / a * ra });
 }
 
 // ---------------- 稀有素材（訂做高品質用）----------------

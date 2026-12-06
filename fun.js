@@ -56,6 +56,11 @@ const FAMILIA = ['米亞赫眷族', '戈布紐眷族', '迪安凱特眷族', '�
 function init(c) {
   c.lv = c.lv || 1;
   c.base = c.base || { str: 0, end: 0, dex: 0, agi: 0, mag: 0 };
+  // 各級的舊能力分開存（2026-12-07）：之後練的時候，舊的那幾級也會按比例跟著長
+  if (!c.baseL) {
+    c.baseL = {}; const n = (c.lv || 1) - 1;
+    for (let l = 1; l <= n; l++) c.baseL[l] = Object.fromEntries(Object.entries(c.base).map(([k, v]) => [k, v / n]));
+  }
   c.exc = c.exc || 0;
   c.cnt = c.cnt || {};
   c.skills = c.skills || [];
@@ -67,6 +72,19 @@ function init(c) {
 }
 const cnt = (c, k, n = 1) => { c.cnt[k] = (c.cnt[k] || 0) + n; };
 const stOf = (c, k) => c.st[k] + (c.base ? c.base[k] : 0);
+// 舊能力跟著長：現在 Lv.N，往回第 d 級拿這次成長的 25%×d（Lv.2 → Lv.1 拿 25%；Lv.3 → Lv.2 25%、Lv.1 50%），每一級每項最多 999
+const SPILL_OLD = .25;
+function spillOld(c, k, up) {
+  if (!(up > 0) || (c.lv || 1) < 2) return 0;
+  let got = 0;
+  for (let l = 1; l < c.lv; l++) {
+    const b = c.baseL[l] = c.baseL[l] || { str: 0, end: 0, dex: 0, agi: 0, mag: 0 };
+    const add = Math.min(999 - (b[k] || 0), up * SPILL_OLD * (c.lv - l));
+    if (add > 0) { b[k] = (b[k] || 0) + add; got += add; }
+  }
+  c.base[k] += got;
+  return got;
+}
 const lvK = (c) => 1 + LV_K * ((c.lv || 1) - 1);
 const bestStat = (c) => Math.max(...['str', 'end', 'dex', 'agi', 'mag'].map((k) => c.st[k]));
 const need = (c) => LV_NEED[c.lv] || Infinity;
@@ -285,7 +303,8 @@ function onUpdate(c) {
   return out;
 }
 function levelUp(c) {
-  for (const k of Object.keys(c.base)) { c.base[k] += c.st[k]; c.st[k] = 0; c.pend[k] = 0; }
+  c.baseL[c.lv] = {};
+  for (const k of Object.keys(c.base)) { c.base[k] += c.st[k]; c.baseL[c.lv][k] = c.st[k]; c.st[k] = 0; c.pend[k] = 0; }
   c.exc = 0; c.lv++; c.lvHinted = false;
   c.devPick = true;
   X.log(c, 'feat lvup', `✦✦ 主神的手停了下來。「……恭喜你。升級了——Lv.${c.lv}。」`);
@@ -322,4 +341,4 @@ function view(c) {
 }
 
 module.exports = { bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
-  onTown, onUpdate, pickDev, answer, view, stairLocked, canLevel, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };
+  onTown, onUpdate, pickDev, spillOld, answer, view, stairLocked, canLevel, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };
