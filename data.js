@@ -69,7 +69,14 @@ const MON = {
   wraith:  { n: '亡靈術士',   lv: 27, hp: 380, atk: 44, def: 10, spd: 60, dex: 160, val: 960, undead: 1, tags: ['caster'], weak: ['light', 'fire'], resist: ['dark', 'ice'], tele: { every: 3, k: 1.5, n: '舉起骨杖詠唱', verb: '降下一片冰冷的黑霧', aoe: 1, mag: 1, cast: 1, st: { slow: [.7, 4] } } },
   gemtort: { n: '寶石龜',     lv: 24, hp: 900, atk: 6,  def: 50, spd: 20, dex: 60,  val: 9000, rare: 1, flee: 20, tags: ['armored'], weak: ['thunder'] },
   boneking:{ n: '骸骨王',     lv: 28, hp: 1800, atk: 60, def: 30, spd: 55, dex: 160, val: 9000, rare: 1, undead: 1, tags: ['guardian'], weak: ['fire', 'light'], resist: ['dark', 'ice'], tele: { every: 3, k: 2.5, n: '舉起王冠下的骨杖', verb: '喚起一陣亡者的哀號', aoe: 1, mag: 1, st: { slow: [.6, 4] } } },
+  // 白宮 B37（DEEP_PLAN D，Lv.4 起）：白色的大迷宮，競技場裡的怪殺不完
+  spartoi: { n: '斯巴達骷髏兵', lv: 30, hp: 560, atk: 60, def: 28, spd: 60, dex: 170, val: 1300, undead: 1, tags: ['swarm', 'guardian'], weak: ['fire', 'light'], resist: ['ice', 'dark'], tele: { every: 3, k: 2.3, n: '骨槍並排對準', verb: '一整排骨槍刺了過來', aoe: 1, st: { bleed: [.5, 6] } } },
+  lizelite:{ n: '蜥蜴人精英', lv: 30, hp: 620, atk: 64, def: 26, spd: 75, dex: 190, val: 1350, tags: ['berserk'], weak: ['ice'], resist: ['fire'], tele: { every: 3, k: 2.4, n: '雙刀交錯', verb: '雙刀連斬最虛弱的人', tg: 'weak', st: { bleed: [.6, 6] } } },
+  ogre:    { n: '白宮巨人',   lv: 31, hp: 900, atk: 70, def: 30, spd: 35, dex: 120, val: 1450, tags: ['armored'], weak: ['thunder'], resist: ['ice'], tele: { every: 4, k: 2.8, n: '把石柱扛上肩', verb: '整根石柱砸了下來', aoe: 1, brk: 1, st: { stun: [.6, 2] } } },
+  pwisp:   { n: '白焰鬼火',   lv: 30, hp: 360, atk: 50, def: 6,  spd: 80, dex: 200, val: 1250, tags: ['flying', 'caster'], weak: ['ice', 'wind'], resist: ['fire', 'light'], tele: { every: 3, k: 1.5, n: '火光轉白', verb: '炸開一團白色的火焰', aoe: 1, mag: 1, cast: 1, st: { burn: [.8, 6] } } },
+  pgolem:  { n: '白宮的守門像', lv: 32, hp: 2400, atk: 64, def: 40, spd: 35, dex: 130, val: 14000, rare: 1, tags: ['armored', 'guardian'], weak: ['thunder'], tele: { every: 4, k: 2.6, n: '石像的眼睛亮了', verb: '石戟橫掃整個大廳', aoe: 1, st: { stun: [.6, 2] } } },
   // 深層的樓層主（個人戰，DEEP_PLAN）：在主房（lair）裡等你，打倒一次才找得到往下的樓梯；一段時間後會再出現
+  udaeus:  { n: '黑骸骨巨人', lv: 36, hp: 30000, atk: 88, def: 36, spd: 45, dex: 180, val: 60000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'ice'], tele: { every: 3, k: 2.6, n: '從地面拔出一把漆黑的大劍', verb: '黑劍掃過整個白宮', aoe: 1, brk: 1, cast: 1, st: { bleed: [.8, 8] } } },
   amphis:  { n: '雙頭水蛇',   lv: 28, hp: 9000, atk: 62, def: 26, spd: 55, dex: 180, val: 30000, lord: 1, tags: ['regen', 'berserk'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 3, k: 2.2, n: '兩顆頭同時張開了嘴', verb: '一顆吐出高壓水砲、一顆噴出冰霧', aoe: 1, mag: 1, cast: 1, st: { slow: [.6, 4] } } },
   // 樓層主（boss.js 自己生成，不會從牆壁裡出來；hidden：手冊另外列）
   goliath: { n: '歌利亞',     lv: 22, hp: 1, atk: 1, def: 1, spd: 1, dex: 1, val: 0, fixed: 1, hidden: 1 },
@@ -128,6 +135,12 @@ const DROPS = {
   wraith:  [['亡靈的骨杖', 1150, .25]],
   gemtort: [['寶石龜的甲', 18000, .9]],
   boneking:[['骸骨王的王冠', 20000, .9]],
+  spartoi: [['斯巴達的骨槍', 1500, .28]],
+  lizelite:[['精英的雙刀', 1600, .25]],
+  ogre:    [['白宮巨人的角', 1800, .25]],
+  pwisp:   [['白焰的燈芯', 1500, .28]],
+  pgolem:  [['白宮的石戟', 30000, .9]],
+  udaeus:  [['黑骸骨巨人的黑劍', 80000, 1], ['黑骸骨巨人的骨', 40000, 1]],
   amphis:  [['雙頭水蛇的毒牙', 30000, 1], ['雙頭水蛇的鱗', 16000, 1]],
   // 歌利亞：不從擊殺掉落（機率 0），討伐的結算另外發。放在這裡是為了 priceOf 查得到價格
   goliath: [['歌利亞的牙', 24000, 0], ['歌利亞的皮', 12000, 0], ['歌利亞的魔石碎片', 4000, 0]],
@@ -153,6 +166,8 @@ const TRAITS = {
   crystal:{ s: '晶石・魔法反彈', d: '四面都是晶石。魔法打出去會被削弱，還有一部分彈回自己身上', valK: 1.3, crystal: .25, lv: 1 },
   // 骸骨區（B34–36）：亡者倒下一次會再站起來；最後一擊是火或光就站不起來
   bone:   { s: '骸骨・亡者復生', d: '亡者的迴廊。倒下的骨頭會再拼起來，除非用火或光燒乾淨', valK: 1.3, bone: .5, lv: 1 },
+  // 競技場（B37）：怪物無限湧出，連殺越多魔石和掉落越好；一旦開打就停不下來（血量不夠也照樣湧上來、喘口氣的時間很短）
+  arena:  { s: '競技場・連殺', d: '怪物從四面八方不停湧出。連殺越多，收穫越好；但一開打就停不下來', cap: 4, every: .45, regen: .3, lv: 2, arena: 1 },
   // 深層樓層主的巢：不會冒出一般的怪，主在的時候就在這裡等你
   lair:   { s: '樓層主', d: '樓層主的巢。打倒牠，才找得到往下的樓梯', noSpawn: 1, noEv: 1, cap: 1, lair: 1 },
   // 組隊模組：樓層主的房間（不會自己出怪，異常事態不會發生）、安全樓層（沒有怪物）
@@ -282,9 +297,15 @@ const FLOORS = {
   36: { n: '下層・白宮前庭', areas: [
     { k: 'main', n: '白宮前庭', mons: ['wraith', 'skel', 'ghoul', 'cgolem'], rare: ['boneking', .01] },
     { k: 'bone', n: '骨堆', t: 'bone', mons: ['skel', 'ghoul', 'wraith'] }] },
+  // 白宮：Lv.4 才下得來。競技場、黑骸骨巨人
+  37: { n: '白宮', areas: [
+    { k: 'main', n: '白色的迴廊', mons: ['spartoi', 'lizelite', 'pwisp', 'ogre'], rare: ['pgolem', .008] },
+    { k: 'hall', n: '白柱大廳', t: 'hall', mons: ['spartoi', 'pwisp', 'lizelite'] },
+    { k: 'arena', n: '競技場', t: 'arena', mons: ['spartoi', 'lizelite', 'ogre', 'pwisp'] },
+    { k: 'lair', n: '白宮深處的王座', t: 'lair', lord: 'udaeus', mons: [] }] },
 };
 // 深層的樓層主：打倒一次才找得到往下的樓梯；resp 是再出現的秒數（世界時間）
-const LORDS = { 27: { k: 'amphis', zone: 'lair', resp: 7200 } };
+const LORDS = { 27: { k: 'amphis', zone: 'lair', resp: 7200, wake: '水面……不，整個深潭都在動。' }, 37: { k: 'udaeus', zone: 'lair', resp: 10800, wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。' } };
 const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 2026-12-07：照 FLOORS 最深的一層（目標 B50，見 DEEP_PLAN.md）
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 // 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）

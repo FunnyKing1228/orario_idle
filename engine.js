@@ -183,6 +183,7 @@ function spawn(c, forceK) {
   const used = new Set(c.mons.filter((x) => x.k === k).map((x) => x.n));
   m.n = ['', 'Ｂ', 'Ｃ', 'Ｄ', 'Ｅ'].map((s) => b.n + s).find((n) => !used.has(n)) || b.n;
   // 凶地的加成、和 monK 比舊曲線（floorK）多出來的強度，都是為了難度，不算進成長（arts 的 powOf 會除掉）
+  if (z.arena) { const n = c.arenaN || 0; m.val = Math.round(m.val * (1 + Math.min(1, n * .01))); } // 競技場：連殺越多魔石越大
   if (z.bone && b.undead) m.rise = z.bone; // 骸骨區：亡者倒下一次會再站起來
   m.ghk = (z.den ? z.hpK : 1) * mk.hp / fk; m.gak = (z.den ? z.atkK : 1) * mk.atk / fk;
   c.mons.push(m);
@@ -236,7 +237,9 @@ function reward(c, m) {
   else foldKill(c, m.n, got); // 一般怪：30 秒一行摘要（專家評測 #4：紀錄洗版）
   const az = areaHere(c) || {};
   if ((m.rare || m.elite || m.boss) && rnd() < (m.boss ? .04 : m.elite ? .01 : .005)) { c.ws.star = (c.ws.star || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 倒下的地方，有一顆透著星光的石頭——天石。`); }
-  const it = I.rollDrop(R, f, m.rare, (1 + (gearSum(c).dropK || 0)) * (az.dropK || 1));
+  const ak = az.arena ? 1 + Math.min(1, (c.arenaN || 0) * .01) : 1; // 競技場：連殺加成
+  if (az.arena) { c.arenaN = (c.arenaN || 0) + 1; if (c.arenaN % 25 === 0) log(c, 'feat', `競技場的連殺到了 ${c.arenaN}。看台上沒有人，但湧出來的怪更多了。`); }
+  const it = I.rollDrop(R, f, m.rare, (1 + (gearSum(c).dropK || 0)) * (az.dropK || 1) * ak);
   if (it) pickUp(c, it);
   rareMat(c, m, f, az);
   if (az.den && rnd() < .04) { c.ws.enh = (c.ws.enh || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 的殘骸裡滾出一顆強化石！`); } // 凶地的稀有掉落
@@ -333,6 +336,7 @@ function basicAttack(c, p, tg, o = {}) {
 function monAct(c, m) { AR().monAct(c, m, stats(c)); }
 
 function faint(c, m) {
+  c.arenaN = 0;
   emit(`${c.name} 在 B${c.loc.f}「${areaHere(c).n}」被「${m.n}」打倒了。`);
   const lostV = c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0);
   log(c, 'danger', `你被 ${m.n} 打倒了，眼前一黑……`);
@@ -382,7 +386,7 @@ function tickChar(c, now) {
   const z0 = areaHere(c);
   // 樓層主的巢：主在的話，走進來就會遇上
   if (z0.lair && c.hunt && !F.paused(c) && !c.mons.length && lordReady(c, c.loc.f)) {
-    const m = spawn(c, z0.lord); if (m) { m.lord = c.loc.f; log(c, 'danger', `水面……不，整個巢都在動。樓層主「${m.n}」抬起了頭。`); emit(`${c.name} 在 B${c.loc.f} 挑戰樓層主「${m.n}」。`); }
+    const m = spawn(c, z0.lord); if (m) { m.lord = c.loc.f; log(c, 'danger', `${(D.LORDS[c.loc.f] || {}).wake || '整個巢都在動。'}樓層主「${m.n}」抬起了頭。`); emit(`${c.name} 在 B${c.loc.f} 挑戰樓層主「${m.n}」。`); }
   }
   // 激流（瀑布邊）：每分鐘有機會被沖到下一層
   if (z0.falls && c.state === 'hunt' && rnd() < z0.falls * TICK / 60) { const e = swept(c); if (e) return; }
@@ -394,7 +398,7 @@ function tickChar(c, now) {
     if (c.spawnIn <= 0) {
       // 自動挑戰：HP 沒到設定的比例就先不引新的怪（隊友也要）
       const eg = c.tactic.engageAt || 0;
-      if (c.mons.length < cap && (F.capAdd(c) || (c.hp / p.maxhp * 100 >= eg - 1e-9 && PY().ready(c, eg)))) spawn(c);
+      if (c.mons.length < cap && (F.capAdd(c) || z.arena || (c.hp / p.maxhp * 100 >= eg - 1e-9 && PY().ready(c, eg)))) spawn(c);
       // 已經在打了：第二、三隻要等比較久（EXTRA 倍）才會加進來；組隊時人多，怪也來得快
       c.spawnIn = z.every * EXTRA * (.7 + rnd() * .6) * (1 - p.lure) * F.rateK(c) * PY().rateK(c);
     }
@@ -472,6 +476,7 @@ function tickTrip(c) {
   if (t.to === 0) arriveTown(c); else enterArea(c, t.to, t.zone);
 }
 function enterArea(c, f, zone) {
+  c.arenaN = 0;
   c.loc = { f, zone };
   c.mons = []; c.atb = 0; c.combo = 0; c.spawnIn = 2;
   c.state = 'hunt';
