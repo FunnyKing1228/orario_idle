@@ -299,7 +299,7 @@ function onUpdate(c) {
     X.emit(`${c.name} 覺醒了技能「${s.n}」。`);
     out.push(k);
   }
-  if (canLevel(c)) levelUp(c);
+  if (canLevel(c) && !(c.tactic && c.tactic.lvHold)) levelUp(c); // 暫緩升級：留在這一級多練（2026-12-07）
   return out;
 }
 function levelUp(c) {
@@ -341,4 +341,4 @@ function view(c) {
 }
 
 module.exports = { bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
-  onTown, onUpdate, pickDev, spillOld, answer, view, stairLocked, canLevel, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };
+  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, canLevel, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };

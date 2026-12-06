@@ -228,7 +228,7 @@ function render(m) {
     $('excBar').style.width = (Math.min(a, b) * 100) + '%';
     $('excBar').parentNode.classList.toggle('ready', v.canLv);
     const p = Math.min(a, b);
-    $('excTxt').innerHTML = v.canLv ? '<span class="gold">★ 背上的恩惠在發燙，該回去讓主神看看了。</span>'
+    $('excTxt').innerHTML = v.canLv ? (v.tactic && v.tactic.lvHold ? '<span class="gold">★ 恩惠已經可以升級了。你請主神再等等。</span>' : '<span class="gold">★ 背上的恩惠在發燙，該回去讓主神看看了。</span>')
       : `${lvb(v.lv, v.tier || 0)} <span class="dim">${p < .3 ? '恩惠上的光還很淡。' : p < .75 ? '背上的神聖文字偶爾會發熱。' : '離下一次升級不遠了。'}</span>`;
     $('excTxt').title = `偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}（D）`;
   } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
@@ -331,7 +331,7 @@ let potQty = 10;
 function renderTown(v) {
   const pendN = Object.values(v.pend).reduce((a, b) => a + b, 0), c = v.potCost;
   const matN = Object.values(v.mats).reduce((a, b) => a + b, 0), matV = CAT ? Object.entries(v.mats).reduce((a, [n, q]) => a + (CAT.rmat && CAT.rmat[n] ? 0 : (CAT.matPrice[n] || 0) * Math.max(0, q - ((v.matKeep || {})[n] || 0))), 0) : 0;
-  once('town', [v.money, v.bagN, v.bagV, pendN, v.mats, !!CAT, v.quest], () => {
+  once('town', [v.money, v.bagN, v.bagV, pendN, v.mats, !!CAT, v.quest, v.canLv, !!(v.tactic && v.tactic.lvHold)], () => {
     const focused = document.activeElement && document.activeElement.id === 'potN';
     $('town').innerHTML = `
       <div class="tile shop guild"><span class="ic">⚖</span><b>公會</b><small>魔石 ${v.stoneN} 個・倉庫素材 ${matN} 個</small>
@@ -339,7 +339,7 @@ function renderTown(v) {
         ${v.quest ? `<div class="row"><small>任務「${esc(v.quest.n)}」${v.quest.have}/${v.quest.need}</small>${v.quest.done ? '<button class="btn" data-act="quest">領獎勵</button>' : ''}</div>` : ''}</div>
       <button class="tile" data-tabgo="shop"><span class="ic">⚒</span><b>商店</b><small>九格裝備・訂做</small></button>
       <button class="tile" data-tabgo="forge"><span class="ic">✧</span><b>工坊</b><small>強化・魔石</small></button>
-      <button class="tile ${pendN || v.canLv ? 'hot' : ''}" data-a="update" ${pendN ? '' : 'disabled'}><span class="ic">✦</span><b>主神</b><small>${pendN ? `更新恩惠 +${pendN}` : '沒有待更新的能力'}</small></button>
+      <button class="tile ${pendN || v.canLv ? 'hot' : ''}" data-a="update" ${pendN ? '' : 'disabled'}><span class="ic">✦</span><b>主神</b><small>${pendN ? `更新恩惠 +${pendN}` : '沒有待更新的能力'}</small></button>${v.canLv && v.tactic && v.tactic.lvHold ? `<button class="tile hot" data-a="lvup"><span class="ic">★</span><b>升級</b><small>請主神現在替你升到 Lv.${v.lv + 1}</small></button>` : ''}
       <div class="tile shop"><span class="ic">⚗</span><b>藥舖</b><small>回復藥水 ₣${c}</small>
         <form class="row" id="buyForm"><input type="number" id="potN" min="1" max="9999" value="${potQty}"><button class="btn">買</button><button type="button" class="btn" id="potMax">最多</button></form>
         <small id="potCost"></small>${v.pouch ? `<div class="row"><small>${esc(v.pouch.n)}，能多塞五瓶。</small><button type="button" class="btn" data-a="pouch">₣${fmt(v.pouch.cost)}</button></div>` : ''}</div>
@@ -491,7 +491,7 @@ function cmpTarget(it, off) {
 // 換上這件時會連帶被卸下的東西、不能換的原因
 // 手冊的「冒險者須知」：畫面上只寫敘述，規則細節都收在這裡
 const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知</b></div>' + [
-  ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。升級要兩個條件：偉業夠多、至少一項能力到 D。側欄的升級描述把滑鼠移上去可以看到精確數字。升級後能力從頭累積，之前的會留在身上；之後每次更新恩惠，過去每一級也會跟著長：往回第一級拿這次成長的 25%，第二級 50%，以此類推（每一級每項最多 999）。'],
+  ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。升級要兩個條件：偉業夠多、至少一項能力到 D。側欄的升級描述把滑鼠移上去可以看到精確數字。升級後能力從頭累積，之前的會留在身上；之後每次更新恩惠，過去每一級也會跟著長：往回第一級拿這次成長的 25%，第二級 50%，以此類推（每一級每項最多 999）。在「設定」勾「暫緩升級」，就能留在這一級多練，想升的時候再到主神那裡升。'],
   ['戰術清單', '條件由上往下檢查，第一個成立的就執行。「目標正在蓄力／詠唱」可以接能打斷的武技或「防禦姿態」；「敵人數 ≥ 2」適合範圍武技；「自己 HP &lt; 45%」適合喝藥。目標類的條件會讓行動打向符合條件的那隻怪。「手動使用」會插隊成為下一次出手。'],
   ['武技熟練度', '用某種武器出手一次，那種武器的熟練度 +1，到了門檻就學會新招。換武器類型，招式和流派都要重練。'],
   ['魔法', '精神力上限跟「魔力」掛鉤，施法會讓魔力成長。詠唱中被打中可能斷掉（損失一半精神力）。施放後精神力剩不到 10% 會 Mind Down：昏倒幾秒，什麼都不能做。「保留」設 0% 就是全力施放；留得夠多就不會因為自己施法倒下。魔導書讀了直接學會，佔一格魔法欄；強化種和稀有怪偶爾也會掉。有些魔法要靠經歷覺醒：條件達成後，下次更新恩惠時出現。'],
@@ -854,6 +854,9 @@ function renderTab(v) {
       <div class="slider"><label for="tEng">自動挑戰：HP <b id="tEngV">${t.engageAt || 0}%</b> 以上才引新的怪</label><input type="range" min="0" max="100" step="5" id="tEng" value="${t.engageAt || 0}"></div>
       <div class="dim small">血不夠就先喘口氣，不急著引下一波。</div>
       <div class="slider"><label for="tMino">遇到牛頭人（異常事態）來不及決定時</label><select id="tMino"><option value="flee" ${t.mino !== 'fight' ? 'selected' : ''}>逃跑</option><option value="fight" ${t.mino === 'fight' ? 'selected' : ''}>迎戰</option></select></div></section>
+      <section class="gsec"><div class="sech"><b>恩惠</b></div>
+      <label class="check"><input type="checkbox" id="tHold" ${t.lvHold ? 'checked' : ''}><span></span>暫緩升級</label>
+      <div class="dim small">更新恩惠時只加能力、不升級。想升的時候再到主神那裡說一聲。</div></section>
       <section class="gsec"><div class="sech"><b>戰術清單</b></div>
       <div class="small">每次輪到你出手要做什麼（撤退、武技、魔法…）在「戰術清單」裡排：從上往下檢查，第一條成立的就做。</div>
       <div><button class="btn" data-tabgo="arts">編輯戰術清單 ›</button></div></section>` + filterHtml();
@@ -863,6 +866,7 @@ function renderTab(v) {
     const upd = () => { $('tEngV').textContent = $('tEng').value + '%'; };
     const commit = () => cmd('tactic', { potAt: +$('tPot').value, engageAt: +$('tEng').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
     $('tMino').onchange = commit;
+    $('tHold').onchange = () => cmd('tactic', { lvHold: $('tHold').checked });
     $('tEng').oninput = upd; $('tEng').onchange = commit;
     $('tPot').oninput = () => { $('tPotV').textContent = $('tPot').value + '%'; }; $('tPot').onchange = commit;
     $('tStop').onchange = commit;

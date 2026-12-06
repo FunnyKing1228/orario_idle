@@ -864,6 +864,11 @@ function buyPotions(c, n) {
 }
 
 // 生存設定（照 SAO）：喝藥門檻、撤退門檻、自動挑戰門檻、藥用光就停
+// 暫緩升級時，自己決定什麼時候升
+function levelNow(c) {
+  if (!F.canLevel(c)) return '恩惠還沒到能升級的時候。';
+  F.levelUp(c); c.hp = stats(c).maxhp; return null;
+}
 function setTactic(c, o) {
   const n = (x, d, hi) => x === undefined ? d : clamp(Math.round(Number(x) || 0), 0, hi);
   const t = c.tactic;
@@ -872,6 +877,7 @@ function setTactic(c, o) {
   t.engageAt = n(o.engageAt, t.engageAt || 0, 100);
   if (o.stopNoPot !== undefined) t.stopNoPot = !!o.stopNoPot;
   if (o.mino === 'fight' || o.mino === 'flee') t.mino = o.mino;
+  if (o.lvHold !== undefined) t.lvHold = !!o.lvHold;
   return null;
 }
 function afterPotion(c) {
@@ -941,6 +947,7 @@ module.exports = { addPot, potRefill, POT_CAP, potCap, buyPouch,
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
+  levelNow,
   gearFx, gearView, itemView, explore, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
   PAS, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, PAS, spawn, MON_GAP,
