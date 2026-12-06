@@ -245,7 +245,7 @@ function npcHour() {
     if (n.st === 'dun') {
       const gath = job === 'gather' && !n.trap;
       const [lo, hi] = rangeOf(n), x = clamp((n.f - lo) / Math.max(1, hi - lo), 0, 1.3);
-      const pDie = gath ? 0 : .00004 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1);
+      const pDie = gath ? 0 : .000017 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1);
       const pHurt = .006 * (.5 + 1.5 * x) * P.risk * (gath ? .3 : 1) * (mng ? 1 - .1 * (s.home.forge || 0) : 1);
       const r = rnd();
       if (r < pDie) { die(n, n.f, pick(['怪物群', '強化種', '突然崩落的通道', '來不及逃走的怪物宴會'])); continue; }
@@ -346,9 +346,26 @@ function die(n, f, why) {
   }
 }
 // 眷族的目標人數：照眷族的規模（pts）。大眷族十來人、小眷族三四人（2026-12-06：原本人口固定 46，眷族從不招人）
-// 2026-12-06：大眷族照本部規模再放大（S 級約 40 人、A 級約 25 人）
-const famTarget = (k) => { const p = (WD.FAMS[k] || {}).pts || 0; const base = clamp(Math.round(3 + Math.sqrt(p) / 26), 3, 12);
-  return Math.max(base, Math.min(Math.round(memberCap(k) * .35), p >= 50000 ? 42 : p >= 24000 ? 26 : 12)); };
+// 2026-12-06：大眷族要真的大（洛基、芙蕾雅 60 人，甘尼許 45……），其他照規模 3～12 人
+const BIG_N = { loki: 60, freya: 60, ganesha: 45, ishtar: 35, hephaestus: 30 };
+const famTarget = (k) => BIG_N[k] || clamp(Math.round(3 + Math.sqrt((WD.FAMS[k] || {}).pts || 0) / 26), 3, 12);
+// 大眷族的老成員：世界載入時補到八成，等級多半 Lv.2～3（不發新聞，他們本來就在）
+const VET_INTRO = ['在眷族裡待了好幾年的老成員。', '團裡的中堅，負責帶新人下去。', '話不多，但遠征名單上總有他的名字。', '後勤出身，後來自己也拿起了武器。', '團長點名過的有望之人。'];
+const VET_STYLE = { dagger: '刀路乾淨，不多一步', sword: '劍架穩，守得住也砍得進', heavy: '一擊就把怪壓進地面', spear: '槍尖始終對著怪的喉嚨', bow: '箭從不浪費', staff: '詠唱又快又穩', fist: '拳腳跟著呼吸走' };
+function seedBig() {
+  for (const [k, N] of Object.entries(BIG_N)) {
+    const S = WD.FAMS[k].pts >= 50000, have = W.npcs.filter((n) => alive(n) && n.fam === k).length;
+    for (let i = have; i < Math.round(N * .8); i++) {
+      const r = rnd(), lv = S ? (r < .25 ? 1 : r < .65 ? 2 : r < .9 ? 3 : 4) : (r < .35 ? 1 : r < .75 ? 2 : r < .95 ? 3 : 4);
+      const east = rnd() < .08; let name;
+      for (let j = 0; j < 20; j++) { name = east ? (([a, b]) => `${a} ${b}`)(pick(WD.EAST)) : `${pick(WD.GIVEN)}・${pick(WD.FAMILY)}`; if (!W.npcs.some((n) => n.n === name)) break; }
+      const wt = pick(Object.keys(WD.WEAPN));
+      const n = mkNpc([`v${++W.seq}`, name, k, lv, wt, pick(Object.keys(WD.PERS)), VET_STYLE[wt] || '動作俐落', pick(VET_INTRO), null, null]);
+      if (rnd() < .45) { n.st = 'dun'; n.f = chooseFloor(n); n.left = 2 + Math.floor(rnd() * 6); }
+      W.npcs.push(n);
+    }
+  }
+}
 function famRecruitDaily() {
   for (const k of Object.keys(WD.FAMS)) {
     if (k === 'hestia' || k === 'thanatos' || pcMembers(k).length) continue; // 玩家在的眷族自己招；闇派閥不公開招人
@@ -822,7 +839,7 @@ function expReturn(k, e) {
   for (const id of e.who || []) {
     const n = npcById(id); if (!n || n.st === 'dead') continue;
     const r = rnd();
-    if (r < (n.lv >= 5 ? .004 : .012)) { dead.push(n); n.st = 'dead'; n.died = clock().day; n.dieF = reached; n.why = '遠征'; W.stat.deaths++; continue; }
+    if (r < (n.lv >= 5 ? .002 : .006)) { dead.push(n); n.st = 'dead'; n.died = clock().day; n.dieF = reached; n.why = '遠征'; W.stat.deaths++; continue; }
     if (r < .15) { hurt.push(n); n.st = 'hurt'; n.rest = 10 + Math.floor(rnd() * 20); } else n.st = 'town';
     n.exc += 60 + rnd() * 80; n.best = Math.max(n.best, reached); npcLevel(n);
   }
@@ -1382,6 +1399,7 @@ H.on('worldLoad', (dir, world) => {
   const file = path.join(dir, 'world.json');
   try { if (fs.existsSync(file)) { W = JSON.parse(fs.readFileSync(file, 'utf8')); normalize(W); } } catch (e) { console.error('world.json 讀不到，重新建立世界', e.message); W = null; }
   if (!W) freshWorld();
+  seedBig();
   applyAnom();
   if (!W.bounties.filter((b) => !b.done).length) for (let i = 0; i < 4; i++) newBounty();
   for (const c of Object.values(world.chars)) initChar(c);

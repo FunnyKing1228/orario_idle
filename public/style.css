@@ -149,7 +149,7 @@ select { background: var(--panel); color: var(--text); border: 1px solid var(--l
 @keyframes up { to { transform: translateY(-14px); opacity: 0; } }
 
 .atk { display: flex; align-items: center; gap: 10px; }
-.atbbar { flex: 1; height: 4px; } .atbbar i { position: absolute; inset: 0 auto 0 0; background: #9a9a9a; transition: width .45s linear; }
+.atbbar { flex: 0 0 160px; height: 4px; } /* 2026-12-06 縮短：長條會被怪物卡擋到，右邊留給別的東西 */ .atbbar i { position: absolute; inset: 0 auto 0 0; background: #9a9a9a; transition: width .45s linear; }
 .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 #huntBtn.on { border-color: var(--text); }
 
@@ -384,7 +384,7 @@ details.gsec:not([open]) { gap: 0; }
 .qn { color: var(--q); }
 
 /* ---------- 打磨（V）：共用的小元件 ---------- */
-.actbar { display: flex; flex-direction: column; gap: var(--s4); }
+.actbar { display: flex; flex-direction: column; gap: var(--s4); margin-top: 6px; }
 .dtag.safe { color: var(--green); } .dtag.risk { color: var(--red); }
 .rt .tr.safe { color: var(--green); } .rt .tr.risk { color: var(--red); }
 .rt:focus-visible { outline-offset: 0; }

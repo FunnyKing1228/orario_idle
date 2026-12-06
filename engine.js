@@ -894,6 +894,7 @@ function view(c) {
     st: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k])])),
     pend: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k] + c.pend[k]) - Math.floor(c.st[k])])),
     money: c.money, potions: c.potions, potStash: c.potStash || 0, potCap: potCap(c), pouch: POUCH[c.pouch || 0] || null, stoneN: c.stoneN,
+    bagL: c.bag,
     bagN: Object.values(c.bag).reduce((a, b) => a + b, 0) + c.stoneN,
     bagV: c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0),
     loc: c.loc, maxFloor: c.maxFloor, state: c.state, hunt: c.hunt, tactic: c.tactic,

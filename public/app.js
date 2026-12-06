@@ -18,6 +18,8 @@ const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
 let token = store('oi_token', '');
 if (!token) { token = Math.random().toString(36).slice(2) + Date.now().toString(36); keep('oi_token', token); }
 
+let bagOpen = false;
+document.addEventListener('click', (e) => { if (e.target.id === 'bag') { bagOpen = !bagOpen; if (V) renderBag(V); } });
 let ws = null, V = null, tab = 'act', weapon = null, retry = 0, prevHp = null;
 const keys = {}; // 各區塊上次畫的內容，沒變就不重畫
 function connect() {
@@ -184,6 +186,12 @@ function renderMons(v) {
 }
 
 // ---------------- 畫面 ----------------
+function renderBag(v) {
+  $('bag').textContent = v.bagN ? `背包 ${v.bagN} 件 ≈ ₣${fmt(v.bagV)} ${bagOpen ? '▴' : '▾'}` : '背包是空的';
+  { const L = Object.entries(v.bagL || {}).filter(([, q]) => q > 0), el = $('bagL'); el.hidden = !bagOpen || !v.bagN;
+    const h = (v.stoneN ? `魔石 ×${v.stoneN}` : '') + (L.length ? (v.stoneN ? '・' : '') + L.map(([n, q]) => `${esc(n)} ×${q}`).join('・') : '');
+    if (el.innerHTML !== h) el.innerHTML = h; }
+}
 function render(m) {
   const v = V, town = !!v.loc.town, trip = v.trip;
   // 頂端
@@ -225,7 +233,7 @@ function render(m) {
     $('excTxt').title = `偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}（D）`;
   } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
   $('money').textContent = fmt(v.money); $('potions').textContent = v.potions; $('potions').title = v.potStash ? `家裡還有 ${v.potStash} 瓶` : '';
-  $('bag').textContent = v.bagN ? `背包 ${v.bagN} 件 ≈ ₣${fmt(v.bagV)}` : '背包是空的';
+  renderBag(v);
   // 隊伍（現在只有自己）
   // 隊伍卡：組隊模組（party_ui.js）設了 OI.ownsParty 就交給它畫
   if (!window.OI || !OI.ownsParty) {
