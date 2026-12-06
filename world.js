@@ -92,7 +92,7 @@ function freshWorld() {
 }
 // 舊的或不完整的 world.json：補齊欄位
 function normalize(w) {
-  w.fam = w.fam || {}; w.mkt = w.mkt || {}; w.wars = w.wars || []; w.tension = w.tension || {}; w.bounties = w.bounties || []; w.denQ = w.denQ || [];
+  w.fam = w.fam || {}; w.mkt = w.mkt || {}; w.wars = w.wars || []; w.tension = w.tension || {}; w.bounties = w.bounties || []; for (const b of w.bounties) if (!b.done && !b.v2) bountyRew(b); w.denQ = w.denQ || [];
   w.news = w.news || []; w.npcs = w.npcs || []; w.exp = w.exp || {}; w.stat = w.stat || { deaths: 0, rookies: 0, lvups: 0 }; w.warSeq = w.warSeq || 0;
   for (const [k, f] of Object.entries(WD.FAMS)) {
     const s = w.fam[k] = w.fam[k] || {};
@@ -575,6 +575,18 @@ function monVal(k, f) {
   const b = D.MON[k]; if (!b) return 10;
   return b.val * D.floorK(f) * D.VAL_K * D.earlyK(f) + (D.DROPS[k] || []).reduce((a, [, v, p]) => a + Math.max(1, Math.round(v * D.VAL_K)) * p, 0);
 }
+// 這層打一小時大概能賺多少（每小時約 600 隻 × 平均價值，含掉落）：懸賞照這個開價，才不會被平常的收入淹掉
+function floorHourV(f) {
+  const ks = [...new Set(D.FLOORS[f].areas.flatMap((a) => a.mons))];
+  return 600 * ks.reduce((a, k) => a + monVal(k, f), 0) / ks.length;
+}
+// 獎金：打怪 25 隻 ≈ 這層 24 分鐘的收入；素材照數量；強化種一隻 ≈ 36 分鐘，另外附強化石
+function bountyRew(b) {
+  const h = floorHourV(b.f);
+  b.rew = Math.round((b.kind === 'kill' ? h * .4 * b.n / 25 : b.kind === 'mat' ? h * (.25 + b.n * .03) + (MAT_BASE[b.m] || 0) * b.n * 4 : h * .6 * b.n) / 10) * 10;
+  if (b.kind === 'elite') b.stone = b.n;
+  b.v2 = 1;
+}
 function bountyFloor() {
   const fs_ = chars().map((o) => o.maxFloor || 1);
   if (fs_.length && rnd() < .8) { const m = pick(fs_); return clamp(m - Math.floor(rnd() * 3), 1, D.MAX_FLOOR); }
@@ -588,27 +600,29 @@ function newBounty() {
   if (r < .55) {
     const ks = [...new Set(D.FLOORS[f].areas.flatMap((a) => a.mons))], k = pick(ks);
     b.kind = 'kill'; b.k = k; b.n = 15 + Math.floor(rnd() * 5) * 5;
-    b.rew = Math.round(b.n * monVal(k, f) * 3 / 10) * 10;
+    
     b.txt = fill(pick(WD.BOUNTY_TXT.kill), { fam: who, m: D.MON[k].n, f });
     b.goal = `在 B${f} 打倒 ${D.MON[k].n} ${b.n} 隻`;
   } else if (r < .88) {
     const m = pick(F_MATS[f]);
     b.kind = 'mat'; b.m = m; b.n = 3 + Math.floor(rnd() * 6);
-    b.rew = Math.round(MAT_BASE[m] * b.n * 4 / 10) * 10 + 200;
+    
     b.txt = fill(pick(WD.BOUNTY_TXT.mat), { fam: who, m });
     b.goal = `交出「${m}」${b.n} 個`;
   } else {
     b.kind = 'elite'; b.n = 1 + (rnd() < .3 ? 1 : 0);
-    b.rew = Math.round((1000 + f * 400) * b.n / 10) * 10;
+    
     b.txt = fill(pick(WD.BOUNTY_TXT.elite), { fam: who, f });
     b.goal = `在 B${f} 以下打倒強化種 ${b.n} 隻`;
   }
   b.who = who;
+  bountyRew(b);
   W.bounties.push(b);
 }
 function bountyHour() {
   for (const b of W.bounties) {
     if (b.done) continue;
+    if (!b.v2) bountyRew(b); // 舊的懸賞照新的價碼重開
     if (W.sec > b.until) { b.done = { exp: true }; continue; }
     // NPC 也在搶：同一層附近的 NPC 裡有一個「對手」在累積進度
     const here = W.npcs.filter((n) => n.st === 'dun' && Math.abs(n.f - b.f) <= 1 && !(b.kind === 'elite' && n.f < b.f));
@@ -630,6 +644,7 @@ function bountyDone(c, b) {
   const g = wdOf(c).god, k = g === 'ganesha' ? 1.3 : 1, v = Math.round(b.rew * k);
   b.done = { cid: c.id, name: c.name }; b.doneAt = W.sec;
   addNews(`${c.name} 完成了懸賞「${b.goal}」！`, 'bounty');
+  if (b.stone) { c.ws.enh = (c.ws.enh || 0) + b.stone; c.invVer++; A.log(c, 'loot q-named', `委託人另外塞了 ${b.stone} 顆強化石給你。`); }
   if (b.fam !== 'guild') addRep(c, b.fam, 5);
   addGuild(c, 3);
   if (g) famPts(g, 30);
@@ -1890,7 +1905,7 @@ function heavyView(c) {
       exp: W.exp[g] && W.exp[g].st === 'gather' ? { ok: (c.lv || 1) >= 2 && d.exp !== W.exp[g].id, done: d.exp === W.exp[g].id, target: W.exp[g].target } : null };
   }
   o.titles = d.titles;
-  o.bounties = W.bounties.map((b) => ({ id: b.id, kind: b.kind, txt: b.txt, goal: b.goal, rew: Math.round(b.rew * (g === 'ganesha' ? 1.3 : 1)), have: b.kind === 'mat' ? Math.min(b.n, (c.mats || {})[b.m] || 0) : Math.min(b.n, b.prog[c.id] || 0), n: b.n, f: b.f,
+  o.bounties = W.bounties.map((b) => ({ id: b.id, kind: b.kind, txt: b.txt, goal: b.goal, rew: Math.round(b.rew * (g === 'ganesha' ? 1.3 : 1)), stone: b.stone || 0, have: b.kind === 'mat' ? Math.min(b.n, (c.mats || {})[b.m] || 0) : Math.min(b.n, b.prog[c.id] || 0), n: b.n, f: b.f,
     left: Math.max(0, Math.round((b.until - W.sec) / 60)), done: b.done ? (b.done.exp ? '過期了' : b.done.cid ? `${b.done.name} 完成` : b.done.npc ? `${(npcById(b.done.npc) || {}).n || 'NPC'} 搶先完成` : '結束') : null,
     rival: b.npc && !b.done ? { n: d.met[b.npc.id] ? (npcById(b.npc.id) || {}).n : '某個冒險者', pct: Math.min(99, Math.round(b.npc.p / b.n * 100)) } : null }));
   o.market = Object.keys(W.mkt).filter((m) => MAT_BASE[m]).map((m) => ({ m, f: MAT_F[m], base: MAT_BASE[m], k: W.mkt[m], p: Math.round(MAT_BASE[m] * priceKPreview(c, m)), have: ((c.mats || {})[m] || 0) }))
