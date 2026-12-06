@@ -422,6 +422,7 @@ function famPower(k) {
 }
 const homeOf = (c) => { const g = wdOf(c).god; return g ? famState(g).home : null; };
 const homeLv = (c, k) => { const h = homeOf(c); return h ? h[k] || 0 : 0; };
+H.on('potCapAdd', (c) => 2 * clamp(homeLv(c, 'pharmacy'), 0, 3)); // 眷族藥房：每級腰包 +2
 
 // 加入條件：null 可以；字串是原因
 function joinWhy(c, k) {

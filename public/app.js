@@ -330,7 +330,7 @@ function renderTown(v) {
       <button class="tile ${pendN || v.canLv ? 'hot' : ''}" data-a="update" ${pendN ? '' : 'disabled'}><span class="ic">✦</span><b>主神</b><small>${pendN ? `更新恩惠 +${pendN}` : '沒有待更新的能力'}</small></button>
       <div class="tile shop"><span class="ic">⚗</span><b>藥舖</b><small>回復藥水 ₣${c}</small>
         <form class="row" id="buyForm"><input type="number" id="potN" min="1" max="9999" value="${potQty}"><button class="btn">買</button><button type="button" class="btn" id="potMax">最多</button></form>
-        <small id="potCost"></small></div>
+        <small id="potCost"></small>${v.pouch ? `<div class="row"><small>${esc(v.pouch.n)}，能多塞兩瓶。</small><button type="button" class="btn" data-a="pouch">₣${fmt(v.pouch.cost)}</button></div>` : ''}</div>
       <button class="tile" data-go="${v.maxFloor}:${v.floors[v.maxFloor - 1].areas[0].k}"><span class="ic">⇣</span><b>下地下城</b><small>直接去 B${v.maxFloor}</small></button>`;
     const inp = $('potN');
     const cost = () => { const n = Math.max(0, Math.floor(+inp.value || 0)); potQty = n || potQty; $('potCost').textContent = n ? `共 ₣${fmt(n * c)}${n * c > V.money ? '（不夠）' : ''}` : ''; };
@@ -491,7 +491,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['懸賞與收購價', 'NPC 冒險者也在搶懸賞，先完成的拿獎金。打怪型的完成時自動登記，回到地面領錢；素材型的在地面交。素材收購價每個世界小時都在變：某一層被大量獵就跌、遠征回來會崩、有人大量收購就漲，倍率 0.6～1.6。'],
   ['戰爭遊戲', '眷族之間的緊張升高到極限時就會開打。全城開放下注（最多 ₣10,000），結果由雙方實力加運氣決定。'],
   ['寄賣所、二手攤', '寄賣所：自己定價，別人用法利買，成交收一點手續費，錢在你回到地面時入帳（離線也能成交）。掛太久沒賣掉會退回；定價不能低於賣給商店的價格。二手攤照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品，定時換一批。'],
-  ['藥水', '腰包最多塞 10 瓶，多買的放在家裡，每次回到地面會自動補滿腰包。B4、B8、B12、B16 的角落有冒險者擺攤，藥價是地面的三倍；腰包快空、身邊沒有怪的時候會自己去買。'],
+  ['藥水', '腰包一開始塞得下 10 瓶，藥舖賣更大的腰包，眷族本部的藥房也能讓你多帶幾瓶。多買的放在家裡，每次回到地面會自動補滿腰包。B4、B8、B12、B16 的角落有冒險者擺攤，藥價是地面的三倍；腰包快空、身邊沒有怪的時候會自己去買。'],
   ['料理、時間', '料理吃了之後，下一趟下地城有效，回到地面就消化掉。世界的一天比現實快得多；伺服器關著的時候，世界的時間也停著。'],
 ].map(([t, d]) => `<details><summary>${t}</summary><div class="small">${d}</div></details>`).join('') + '</section>';
 function equipNotes(it, off) {
@@ -524,6 +524,7 @@ function attrBlock(it) {
   let h = it.fixed.length ? `<div class="ist">${hd(it.q === 'myth' ? '神匠固定屬性' : `基本屬性${CAT && CAT.qbase && CAT.qbase[it.q] > 1 ? `（${esc(CAT.quality[it.q].n)} ×${CAT.qbase[it.q]}）` : ''}`, '')}${it.fixed.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
   h += pasBox(it);
   if (it.lines.length) h += `<div class="ist lines">${hd('附加詞條', `${it.lines.length} 條・T1 最好、T5 最差`)}${it.lines.map((l) => `<div>${esc(l.t)} <span class="tier t${l.tier}">T${l.tier}</span></div>`).join('')}</div>`;
+  if (it.mile && it.mile.length) h += `<div class="ist enh">${hd('鍛造的境界', '')}${it.mile.map((m) => `<div class="${m.on ? 'q-rare' : 'dim'}">+${m.at}【${esc(m.n)}】${esc(m.t)}</div>`).join('')}</div>`;
   if (it.enh.length) h += `<div class="ist enh">${hd('強化', '')}${it.enh.map((e) => `<div>${esc(CAT.dirs[e.d].n)} ×${e.n}：${esc(e.t)}</div>`).join('')}</div>`;
   return h;
 }

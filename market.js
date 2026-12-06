@@ -162,6 +162,10 @@ H.on('worldLoad', (dir) => {
   const file = path.join(dir, 'market.json');
   try { if (fs.existsSync(file)) M = Object.assign(fresh(), JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (e) { console.error('market.json 讀不到，寄賣所重新開始', e.message); M = null; }
   ensure();
+  // 蒼晶、金核不再分級：舊的掛單和待領的素材換成顆數
+  const D = require('./data');
+  for (const l of M.list) { const o = l.kind === 'mat' && D.rmatOld(l.name); if (o) { l.name = o[0]; l.q *= o[1]; } }
+  for (const p of Object.values(M.pay)) D.rmatFix(p.mats);
 });
 H.on('worldSave', (dir) => {
   if (!M) return;

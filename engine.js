@@ -495,8 +495,8 @@ function rareMat(c, m, f, az) {
   const t = D.rtierOfF(f), i = m.k === 'mino' || m.boss ? 2 : m.elite ? 1 : m.rare ? 0 : az.den ? 3 : -1;
   if (i < 0) return;
   for (const kind of ['gold', 'blue']) if (rnd() < D.RDROP[kind][i]) {
-    const n = D.rmatName(kind, t); c.bag[n] = (c.bag[n] || 0) + 1;
-    log(c, kind === 'gold' ? 'loot rare q-named' : 'loot rare q-rare', `${m.n} 留下了「${n}」！${kind === 'gold' ? '金色的光從殘骸裡透出來。' : ''}`);
+    const n = D.rmatName(kind); c.bag[n] = (c.bag[n] || 0) + t;
+    log(c, kind === 'gold' ? 'loot rare q-named' : 'loot rare q-rare', `${m.n} 留下了${t > 1 ? ` ${t} 顆` : ''}「${n}」！${kind === 'gold' ? '金色的光從殘骸裡透出來。' : ''}`);
     return;
   }
 }
@@ -535,7 +535,7 @@ function wants(c, it) {
 function pickUp(c, it) {
   // 神匠每層一件：已經有同名的，就化成同一級的金核（專家評測二 B5）
   if (it.q === 'myth' && [...c.inv, ...Object.values(c.eq || {})].some((x) => x && x.n === it.n)) {
-    const n = D.rmatName('gold', D.rtierOfF(it.f || 1)); c.bag[n] = (c.bag[n] || 0) + 1;
+    const n = D.rmatName('gold'); c.bag[n] = (c.bag[n] || 0) + D.rtierOfF(it.f || 1);
     log(c, 'loot rare q-named', `殘骸裡有件眼熟的東西——「${it.n}」。你已經有一件了，它在手裡碎成了「${n}」。`);
     return;
   }
@@ -665,8 +665,8 @@ function buyGear(c, k) {
 function craftNeed(g, q) {
   const Q = D.CRAFT_Q[q] || D.CRAFT_Q.plain, t = D.rtierOfB(g.b), need = {};
   for (const [n, x] of Object.entries(g.need)) need[n] = Math.ceil(x * Q.mk);
-  if (Q.blue) need[D.rmatName('blue', t)] = Q.blue;
-  if (Q.gold) need[D.rmatName('gold', t)] = Q.gold;
+  if (Q.blue) need[D.rmatName('blue')] = Q.blue * t; // 深層的配方要更多顆
+  if (Q.gold) need[D.rmatName('gold')] = Q.gold * t;
   return { need, cost: Math.round(g.cost * Q.ck) };
 }
 function craftGear(c, k, q = 'plain') {
@@ -713,6 +713,8 @@ function enhance(c, id, dir, n) {
   if (rnd() < rate) {
     it.plus++; it.enh[dir] = (it.enh[dir] || 0) + 1;
     log(c, 'loot q-rare', `強化成功！${it.n} +${it.plus}（${I.ENH_DIR[dir].n}）`);
+    const ms = I.MILE.indexOf(it.plus);
+    if (ms >= 0) log(c, 'loot q-named', [`鐵匠放下錘子，盯著${it.n}看了很久。「……這把東西開始聽你的話了。」`, `${it.n}在爐火裡發出低沉的嗡鳴。鍛造的紋路連成了一整片。`, `${it.n}被鍛透了。拿在手上，輕得像身體的一部分。`][ms]);
     if (it.plus >= 7) emit(`${c.name} 把「${it.n}」強化到了 +${it.plus}！`);
   } else if (rnd() < brk) {
     if (r.slot) delete c.eq[r.slot]; else c.inv.splice(r.i, 1);
@@ -740,7 +742,7 @@ function itemView(it, worn, at) {
   const lim = I.enhLimit(it);
   return { id: it.id, slot: it.slot, at: at || it.slot, offOk: it.slot === 'weapon' && OFF_OK.includes(it.sub), sub: it.sub, n: it.n, q: it.q, f: it.f, band: it.band, plus: it.plus, tries: it.tries, lim,
     lock: !!it.lock, isNew: !!it.isNew, d: it.d || '', shop: !!it.shop, worn: !!worn, twoHand: !!twoHand(it),
-    fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null,
+    fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null, mile: lim >= 3 ? I.mileView(it).filter((m) => m.at <= lim) : [],
     lines: it.lines.map((l) => ({ t: I.lineText(l), tier: l.tier })),
     enh: Object.entries(it.enh || {}).map(([d, n]) => ({ d, n, t: I.fmtStat(I.ENH_DIR[d].s, I.ENH_DIR[d].v * n) })),
     price: sellPrice(it), cost: lim > it.tries ? I.enhCost(it) : 0,
@@ -756,6 +758,7 @@ function gearView(c) {
 // 舊存檔：weapon/armor/acc/owned → 九格＋背包
 function migrate(c) {
   F.init(c);
+  D.rmatFix(c.mats); D.rmatFix(c.bag); // 蒼晶、金核不再分級
   H.run('init', c);
   // 2026-12-05：裝備不要負面詞條，舊的一律拿掉
   const clean = (it) => { if (it) for (const k of Object.keys(it.fixed)) if (it.fixed[k] < 0) delete it.fixed[k]; };
@@ -812,20 +815,31 @@ function updateFalna(c) {
 
 // ---------------- 藥水：腰包最多 POT_CAP 瓶，多的放在家裡，回地面自動補（專家評測二 D2）----------------
 const POT_CAP = Number(process.env.POT_CAP || 10);
+// 腰包：藥舖賣的大腰包（兩階，各 +2）＋眷族藥房（每級 +2，世界模組用 potCapAdd 加）
+const POUCH = [{ n: '皮革腰包', cost: 6000 }, { n: '冒險者的大腰包', cost: 40000 }];
+const potCap = (c) => POT_CAP + 2 * (c.pouch || 0) + (H.first('potCapAdd', c) || 0);
+function buyPouch(c) {
+  const P = POUCH[c.pouch || 0]; if (!P) return '腰包已經是最大的了。';
+  if (c.money < P.cost) return '法利不夠。';
+  c.money -= P.cost; c.pouch = (c.pouch || 0) + 1; potRefill(c);
+  log(c, 'loot', `換上了${P.n}。腰包能多塞兩瓶藥了。`);
+  return null;
+}
 function addPot(c, n) {
-  const take = Math.max(0, Math.min(n, POT_CAP - c.potions));
+  const take = Math.max(0, Math.min(n, potCap(c) - c.potions));
   c.potions += take; c.potStash = (c.potStash || 0) + (n - take);
   return take;
 }
 function potRefill(c) {
-  if (c.potions > POT_CAP) { c.potStash = (c.potStash || 0) + c.potions - POT_CAP; c.potions = POT_CAP; } // 舊存檔：身上一百多瓶
-  const n = Math.min(c.potStash || 0, POT_CAP - c.potions); if (n > 0) { c.potions += n; c.potStash -= n; }
+  const cap = potCap(c);
+  if (c.potions > cap) { c.potStash = (c.potStash || 0) + c.potions - cap; c.potions = cap; } // 舊存檔：身上一百多瓶
+  const n = Math.min(c.potStash || 0, cap - c.potions); if (n > 0) { c.potions += n; c.potStash -= n; }
 }
 // 補給商人：B4、B8、B12、B16 的角落有人擺攤，藥價三倍；腰包快空了、身邊沒有怪時會去補
 const SUPPLY = { 4: 1, 8: 1, 12: 1, 16: 1 };
 function supply(c) {
   if (!c.loc || c.loc.town || !SUPPLY[c.loc.f] || c.potions > 1 || c.mons.length || !c.hunt) return;
-  const price = D.POTION.cost * 3, n = Math.min(POT_CAP - c.potions, Math.floor(c.money / price));
+  const price = D.POTION.cost * 3, n = Math.min(potCap(c) - c.potions, Math.floor(c.money / price));
   if (n <= 0) return;
   c.money -= n * price; c.potions += n;
   log(c, 'loot', pick([`岩壁的凹處有個冒險者擺著攤子。你咬著牙用 ${fmt(n * price)} 法利買了 ${n} 瓶藥。`, `「地面的三倍價，不買拉倒。」攤販晃著藥瓶。你付了 ${fmt(n * price)} 法利，補了 ${n} 瓶。`]));
@@ -879,7 +893,7 @@ function view(c) {
     atk: Math.round(p.atk * 10) / 10, def: Math.round(p.def * 10) / 10, spd: Math.round(p.spd),
     st: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k])])),
     pend: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k] + c.pend[k]) - Math.floor(c.st[k])])),
-    money: c.money, potions: c.potions, potStash: c.potStash || 0, potCap: POT_CAP, stoneN: c.stoneN,
+    money: c.money, potions: c.potions, potStash: c.potStash || 0, potCap: potCap(c), pouch: POUCH[c.pouch || 0] || null, stoneN: c.stoneN,
     bagN: Object.values(c.bag).reduce((a, b) => a + b, 0) + c.stoneN,
     bagV: c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0),
     loc: c.loc, maxFloor: c.maxFloor, state: c.state, hunt: c.hunt, tactic: c.tactic,
@@ -911,7 +925,7 @@ function view(c) {
   };
 }
 
-module.exports = { addPot, potRefill, POT_CAP,
+module.exports = { addPot, potRefill, POT_CAP, potCap, buyPouch,
   TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,

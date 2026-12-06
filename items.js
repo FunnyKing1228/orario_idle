@@ -250,16 +250,32 @@ function fmtStat(s, v) {
 const lineText = (l) => fmtStat(l.s, l.v);
 // 一件裝備的全部屬性（固定＋額外＋強化）
 // 基本屬性照品質放大（存檔裡的 fixed 是正品的值，顯示和計算都經過這裡）
-const fixedOf = (it) => { const k = (QUALITY[it.q] || QUALITY.plain).base || 1; const o = {}; for (const [a, v] of Object.entries(it.fixed)) o[a] = v * k; return o; };
+// 強化里程碑：+3／+6／+9 時整件「鍛透」，固定數值各 +8%，再加一條看部位的特別加成
+const MILE = [3, 6, 9];
+const MILE_SP = {
+  weapon: [['critDmg', .12], ['atkPct', .05], ['crit', .03]],
+  armor: [['hpPct', .04], ['defPct', .06], ['evade', .015]],
+  acc: [['speedPct', .02], ['crit', .02], ['critDmg', .15]],
+};
+const MILE_N = ['磨合', '共鳴', '鍛透'];
+const mileOf = (it) => MILE.filter((m) => (it.plus || 0) >= m).length;
+function mileView(it) {
+  const k = it.slot === 'weapon' ? 'weapon' : ACC.has(it.slot) ? 'acc' : 'armor', n = mileOf(it), out = [];
+  for (let i = 0; i < MILE.length; i++) out.push({ at: MILE[i], n: MILE_N[i], on: i < n, t: `固定數值 +8%、${fmtStat(MILE_SP[k][i][0], MILE_SP[k][i][1])}` });
+  return out;
+}
+const fixedOf = (it) => { const k = ((QUALITY[it.q] || QUALITY.plain).base || 1) * (1 + .08 * mileOf(it)); const o = {}; for (const [a, v] of Object.entries(it.fixed)) o[a] = v * k; return o; };
 function itemStats(it) {
   const o = fixedOf(it);
   for (const l of it.lines) o[l.s] = (o[l.s] || 0) + l.v;
   for (const [d, n] of Object.entries(it.enh || {})) { const D = ENH_DIR[d]; o[D.s] = (o[D.s] || 0) + D.v * n; }
+  const sp = MILE_SP[it.slot === 'weapon' ? 'weapon' : ACC.has(it.slot) ? 'acc' : 'armor'];
+  for (let i = 0; i < mileOf(it); i++) o[sp[i][0]] = (o[sp[i][0]] || 0) + sp[i][1];
   return o;
 }
 
 module.exports = {
   SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, ARMOR_T, AFFIX, CATN, NAMED,
   makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, breakRate,
-  STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE,
+  STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE, mileOf, mileView, MILE,
 };

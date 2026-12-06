@@ -330,12 +330,23 @@ function monK(f) {
 const RTIER_N = ['', '一級', '二級', '三級', '四級', '五級'];
 const rtierOfF = (f) => Math.min(5, Math.max(1, Math.ceil(f / 4)));
 const rtierOfB = (b) => Math.min(5, Math.max(1, Math.ceil(b / 2)));
-const RMAT = {};
-for (let t = 1; t <= 5; t++) {
-  RMAT[`${RTIER_N[t]}蒼晶`] = { kind: 'blue', t, v: 150 * t, d: `B${t * 4 - 3}–${t * 4} 的稀有怪、強化種、凶地才會掉的藍色結晶。訂做極品要用。` };
-  RMAT[`${RTIER_N[t]}金核`] = { kind: 'gold', t, v: 1200 * t, d: `B${t * 4 - 3}–${t * 4} 的強化種、牛頭人、凶地偶爾留下的金色魔核。訂做名匠品要用。` };
+// 2026-12-06：不再分級（玩家搞不清楚幾級在哪裡打）。越深的層一次掉越多顆，越深的配方也要越多顆。
+const RMAT = {
+  蒼晶: { kind: 'blue', t: 1, v: 150, d: '稀有怪、強化種、凶地才會掉的藍色結晶，越深的層一次掉越多。訂做極品要用。' },
+  金核: { kind: 'gold', t: 1, v: 1200, d: '強化種、牛頭人、凶地偶爾留下的金色魔核，越深的層一次掉越多。訂做名匠品要用。' },
+};
+const rmatName = (kind) => (kind === 'blue' ? '蒼晶' : '金核');
+// 舊的分級名稱 → 換成顆數（三級蒼晶 1 顆 = 蒼晶 3 顆）
+function rmatFix(box) {
+  if (!box) return box;
+  for (let t = 1; t <= 5; t++) for (const kind of ['blue', 'gold']) {
+    const o = RTIER_N[t] + rmatName(kind), q = box[o];
+    if (q) { box[rmatName(kind)] = (box[rmatName(kind)] || 0) + q * t; }
+    if (o in box) delete box[o];
+  }
+  return box;
 }
-const rmatName = (kind, t) => `${RTIER_N[t]}${kind === 'blue' ? '蒼晶' : '金核'}`;
+const rmatOld = (name) => { for (let t = 1; t <= 5; t++) for (const kind of ['blue', 'gold']) if (name === RTIER_N[t] + rmatName(kind)) return [rmatName(kind), t]; return null; };
 // 掉率：[稀有怪, 強化種, 牛頭人／樓層主, 凶地的怪]
 const RDROP = { blue: [.08, .5, .6, .012], gold: [.005, .08, .35, .0012] };
 // 訂做品質：素材倍數、工錢倍數、要幾個蒼晶／金核
@@ -346,4 +357,4 @@ const CRAFT_Q = {
   named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
 };
 
-module.exports = { monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };

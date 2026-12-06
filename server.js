@@ -216,6 +216,7 @@ function command(c, m) {
     case 'talreset': return inTown ? E.resetTalent(c) : '要回到地面才能重置天賦。';
     case 'buystone': return inTown ? E.buyStone(c, String(m.k), m.n) : '要回到地面才能去工坊。';
     case 'update': return inTown ? E.updateFalna(c) : '要回到地面找主神更新恩惠。';
+    case 'pouch': return inTown ? E.buyPouch(c) : '要回到地面才能買東西。';
     case 'buy': return inTown ? E.buyPotions(c, m.n) : '要回到地面才能買東西。';
     case 'tactic': return E.setTactic(c, m);
     case 'hunt': return E.setHunt(c, m.on);
