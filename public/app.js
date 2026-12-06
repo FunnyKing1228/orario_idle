@@ -204,6 +204,7 @@ function render(m) {
   } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
   $('money').textContent = fmt(v.money); $('potions').textContent = v.potions;
   $('bag').textContent = v.bagN ? `背包 ${v.bagN} 件 ≈ ₣${fmt(v.bagV)}` : '背包是空的';
+  { const n = nextHint(v); $('nextTxt').hidden = !n; if (n) $('nextTxt').innerHTML = `<b>下一步</b> ${esc(n)}`; }
   // 隊伍（現在只有自己）
   // 隊伍卡：組隊模組（party_ui.js）設了 OI.ownsParty 就交給它畫
   if (!window.OI || !OI.ownsParty) {
@@ -507,6 +508,19 @@ function itemActs(it, town) {
   if (!it.worn) a += `<button class="btn small" data-act="sellitem" data-id="${it.id}" ${town && !it.lock ? '' : 'disabled'} title="${it.lock ? '上鎖的不能賣' : town ? '' : '要回到地面才能賣'}">賣 ₣${fmt(it.price)}</button>`;
   if (it.lim > it.tries || !it.stone) a += `<button class="btn small" data-act="toshop" data-id="${it.id}">強化 ›</button>`;
   return a + '</span>';
+}
+// 常駐的「下一步」提示（專家評測 #6）：一次只給一件最該做的事
+function nextHint(v) {
+  const town = !!(v.loc && v.loc.town), q = v.quest, st = v.stair;
+  const pend = Object.values(v.pend || {}).reduce((a, b) => a + b, 0);
+  if (v.canLv) return '';
+  if (q && q.done) return town ? `到「任務」分頁領「${q.n}」的獎勵。` : `任務「${q.n}」完成了，回地面領獎勵。`;
+  if (v.invN >= v.invMax) return '裝備背包滿了，回地面賣掉或分解用不到的裝備。';
+  if (pend >= 40) return town ? `找主神更新恩惠，${pend} 點能力等著加上去。` : `有 ${pend} 點能力還沒更新，回地面找主神。`;
+  if (q) return `任務「${q.n}」：${q.goal}（${q.have}/${q.need}）`;
+  if (st && st.lock && st.pct >= 99) return `B${st.f + 1} 以下是中層，要先升到 Lv.2。`;
+  if (st) return `把 B${st.f} 探索到 100%，就能往 B${st.f + 1} 走。`;
+  return '';
 }
 // 選中的裝備：詳細＋比較（比較的數字由 gearLive 另外填，按鈕不會被換掉）
 function gearDetail(it, town) {
