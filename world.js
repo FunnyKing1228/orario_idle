@@ -978,7 +978,7 @@ function dailyClaim(c) {
   const h = famState(d.god).home, got = [];
   const ph = h.pharmacy || 0, gath = ph ? npcMembers(d.god).filter((n) => jobOf(n) === 'gather').length : 0;
   const pot = ([0, 3, 6, 10][ph] || 0) + Math.min(ph * 4, gath * ph);
-  if (pot) { c.potions += pot; got.push(`回復藥水 ×${pot}${gath ? `（採集的家人帶回藥草，多 ${Math.min(ph * 4, gath * ph)} 瓶）` : ''}`); }
+  if (pot) { A.addPot(c, pot); got.push(`回復藥水 ×${pot}${gath ? `（採集的家人帶回藥草，多 ${Math.min(ph * 4, gath * ph)} 瓶）` : ''}`); }
   const st = clamp(h.forge || 0, 0, 3); if (st) { c.ws = c.ws || {}; c.ws.enh = (c.ws.enh || 0) + st; c.invVer = (c.invVer || 0) + 1; got.push(`強化石 ×${st}`); }
   if (d.god === 'soma' && day - d.soma >= 3) { d.soma = day; const v = 300 * (c.lv || 1); c.money += v; got.push(`失敗作神酒的分紅 ₣${fmt(v)}`); }
   if (got.length) A.log(c, 'loot', `【${famN(d.god)}】今天的配給：${got.join('、')}。`);
@@ -1320,7 +1320,7 @@ H.on('update', (c) => {
   const d = wdOf(c), g = d.god && WD.FAMS[d.god];
   if (!g) return;
   if (rnd() < .45) A.log(c, 'sys npc', `${g.god}：「${pick(g.up)}」`);
-  if (d.god === 'hestia' && rnd() < .3) { c.potions++; A.log(c, 'loot', '赫斯緹雅塞給你一袋炸馬鈴薯球和一瓶藥水：「打工的地方多給的！」'); }
+  if (d.god === 'hestia' && rnd() < .3) { A.addPot(c, 1); A.log(c, 'loot', '赫斯緹雅塞給你一袋炸馬鈴薯球和一瓶藥水：「打工的地方多給的！」'); }
 });
 
 H.on('levelUp', (c) => {
@@ -1555,7 +1555,7 @@ function cmd(c, m) {
       const e = inTownOnly(c); if (e) return e;
       const price = d.god === 'miach' ? 28 : repOf(c, 'miach') >= 40 ? 34 : 0; if (!price) return '米亞赫的藥舖只賣給成員和熟客（聲望 40）。';
       const q = num(m.n, 1, 9999); if (c.money < q * price) return '法利不夠。';
-      c.money -= q * price; c.potions += q; addRep(c, 'miach', Math.min(2, q / 50));
+      c.money -= q * price; A.addPot(c, q); addRep(c, 'miach', Math.min(2, q / 50));
       A.log(c, 'loot', `米亞赫藥草堂：買了 ${q} 瓶回復藥水（₣${fmt(q * price)}）。「謝謝惠顧……真的很謝謝。」`);
       return null;
     }
@@ -1708,8 +1708,8 @@ function cmd(c, m) {
       const ex = d.god && W.exp[d.god]; if (!ex || ex.st !== 'gather') return '你的眷族現在沒有在募集遠征的後援。';
       if ((c.lv || 1) < 2) return '遠征的後援要 Lv.2 以上。';
       if (d.exp === ex.id) return '你已經登記了。';
-      if (c.potions < 10) return '要出 10 瓶藥水當補給。';
-      c.potions -= 10; d.exp = ex.id; ex.sup.push(c.id);
+      if (c.potions + (c.potStash || 0) < 10) return '要出 10 瓶藥水當補給。';
+      { const fromS = Math.min(10, c.potStash || 0); c.potStash = (c.potStash || 0) - fromS; c.potions -= 10 - fromS; } d.exp = ex.id; ex.sup.push(c.id);
       A.log(c, 'sys ev', `你把 10 瓶藥水交給遠征隊。「辛苦了！回來分你一份！」`);
       return null;
     }

@@ -314,6 +314,7 @@ function priceOf(name) {
 // ---------------- 每 0.5 秒 ----------------
 function tickChar(c, now) {
   foldFlush(c);
+  if (c.loc && c.loc.town) potRefill(c); else supply(c);
   if (c.trip) { tickTrip(c); return; }
   if (c.loc.town) return;
   // 斷線太久：退到安全的角落，不再打怪也不再成長
@@ -776,7 +777,7 @@ function claimQuest(c) {
     for (const box of [c.mats, c.bag]) { const k = Math.min(need, box[q.g.item] || 0); box[q.g.item] -= k; if (!box[q.g.item]) delete box[q.g.item]; need -= k; }
   }
   const r = q.r;
-  c.money += r.money || 0; c.potions += r.pot || 0; c.tp = (c.tp || 0) + (r.tp || 0);
+  c.money += r.money || 0; addPot(c, r.pot || 0); c.tp = (c.tp || 0) + (r.tp || 0);
   for (const [k, n] of Object.entries(r.ws || {})) c.ws[k] = (c.ws[k] || 0) + n;
   c.q = { i: c.q.i + 1, p: 0 }; c.invVer++;
   log(c, 'loot', `完成任務「${q.n}」，拿到 ${Q.rewardText(r, I.STONES)}。`);
@@ -804,12 +805,32 @@ function updateFalna(c) {
   return null;
 }
 
+// ---------------- 藥水：腰包最多 POT_CAP 瓶，多的放在家裡，回地面自動補（專家評測二 D2）----------------
+const POT_CAP = Number(process.env.POT_CAP || 10);
+function addPot(c, n) {
+  const take = Math.max(0, Math.min(n, POT_CAP - c.potions));
+  c.potions += take; c.potStash = (c.potStash || 0) + (n - take);
+  return take;
+}
+function potRefill(c) {
+  if (c.potions > POT_CAP) { c.potStash = (c.potStash || 0) + c.potions - POT_CAP; c.potions = POT_CAP; } // 舊存檔：身上一百多瓶
+  const n = Math.min(c.potStash || 0, POT_CAP - c.potions); if (n > 0) { c.potions += n; c.potStash -= n; }
+}
+// 補給商人：B4、B8、B12、B16 的角落有人擺攤，藥價三倍；腰包快空了、身邊沒有怪時會去補
+const SUPPLY = { 4: 1, 8: 1, 12: 1, 16: 1 };
+function supply(c) {
+  if (!c.loc || c.loc.town || !SUPPLY[c.loc.f] || c.potions > 1 || c.mons.length || !c.hunt) return;
+  const price = D.POTION.cost * 3, n = Math.min(POT_CAP - c.potions, Math.floor(c.money / price));
+  if (n <= 0) return;
+  c.money -= n * price; c.potions += n;
+  log(c, 'loot', pick([`岩壁的凹處有個冒險者擺著攤子。你咬著牙用 ${fmt(n * price)} 法利買了 ${n} 瓶藥。`, `「地面的三倍價，不買拉倒。」攤販晃著藥瓶。你付了 ${fmt(n * price)} 法利，補了 ${n} 瓶。`]));
+}
 function buyPotions(c, n) {
   n = Math.max(1, Math.min(9999, Math.floor(Number(n)) || 1));
   const cost = n * D.POTION.cost;
   if (c.money < cost) return '法利不夠。';
-  c.money -= cost; c.potions += n;
-  log(c, 'loot', `買了 ${n} 瓶${D.POTION.n}（${fmt(cost)} 法利）。`);
+  c.money -= cost; addPot(c, n); potRefill(c);
+  log(c, 'loot', `買了 ${n} 瓶${D.POTION.n}（${fmt(cost)} 法利）。${c.potStash ? '腰包塞不下的放回家裡了。' : ''}`);
   return null;
 }
 
@@ -853,7 +874,7 @@ function view(c) {
     atk: Math.round(p.atk * 10) / 10, def: Math.round(p.def * 10) / 10, spd: Math.round(p.spd),
     st: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k])])),
     pend: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k] + c.pend[k]) - Math.floor(c.st[k])])),
-    money: c.money, potions: c.potions, stoneN: c.stoneN,
+    money: c.money, potions: c.potions, potStash: c.potStash || 0, potCap: POT_CAP, stoneN: c.stoneN,
     bagN: Object.values(c.bag).reduce((a, b) => a + b, 0) + c.stoneN,
     bagV: c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0),
     loc: c.loc, maxFloor: c.maxFloor, state: c.state, hunt: c.hunt, tactic: c.tactic,
@@ -885,7 +906,7 @@ function view(c) {
   };
 }
 
-module.exports = {
+module.exports = { addPot, potRefill, POT_CAP,
   TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
@@ -895,11 +916,11 @@ module.exports = {
   PAS, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, PAS, spawn, MON_GAP,
 };
 
-F.bind({ log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
+F.bind({ addPot: (c, n) => addPot(c, n), log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
   crew: (c) => PY().CO().crew(c), follower: (c) => PY().CO().follower(c), // 真人組隊：突發事件由隊長觸發、全隊共享
   onAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 給外掛模組用的引擎工具（ARCH.md 第 3 節）
-Object.assign(H.api, { log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
+Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）

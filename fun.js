@@ -175,7 +175,7 @@ function fire(c, p) {
 function bag(c, f, fk) {
   cnt(c, 'bag');
   const r2 = X.rnd();
-  if (r2 < .4) { const n = 1 + Math.floor(X.rnd() * 3); c.potions += n; X.log(c, 'loot ev', `【發現】岩縫裡有個被丟下的背包，裡面有 ${n} 瓶回復藥水。`); }
+  if (r2 < .4) { const n = 1 + Math.floor(X.rnd() * 3); const got = X.addPot(c, n); X.log(c, 'loot ev', `【發現】岩縫裡有個被丟下的背包，裡面有 ${n} 瓶回復藥水。${got < n ? '腰包塞不下，你只拿了幾瓶。' : ''}`); }
   else if (r2 < .75) { const v = Math.round(f * 40 * fk * (1 + X.rnd())); c.money += v; X.log(c, 'loot ev', `【發現】一個沾滿灰塵的錢袋，裡面有 ₣${fmt(v)}。`); }
   else { const sk = X.rnd() < .8 ? 'enh' : 'reroll'; c.ws[sk] = (c.ws[sk] || 0) + 1; c.invVer++; X.log(c, 'loot ev', `【發現】被丟下的背包裡有一顆${I.STONES[sk].n}。`); }
 }

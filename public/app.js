@@ -220,7 +220,7 @@ function render(m) {
       : `${lvb(v.lv, v.tier || 0)} <span class="dim">${p < .3 ? '恩惠上的光還很淡。' : p < .75 ? '背上的神聖文字偶爾會發熱。' : '離下一次升級不遠了。'}</span>`;
     $('excTxt').title = `偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}（D）`;
   } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
-  $('money').textContent = fmt(v.money); $('potions').textContent = v.potions;
+  $('money').textContent = fmt(v.money); $('potions').textContent = v.potions; $('potions').title = v.potStash ? `家裡還有 ${v.potStash} 瓶` : '';
   $('bag').textContent = v.bagN ? `背包 ${v.bagN} 件 ≈ ₣${fmt(v.bagV)}` : '背包是空的';
   // 隊伍（現在只有自己）
   // 隊伍卡：組隊模組（party_ui.js）設了 OI.ownsParty 就交給它畫
@@ -491,6 +491,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['懸賞與收購價', 'NPC 冒險者也在搶懸賞，先完成的拿獎金。打怪型的完成時自動登記，回到地面領錢；素材型的在地面交。素材收購價每個世界小時都在變：某一層被大量獵就跌、遠征回來會崩、有人大量收購就漲，倍率 0.6～1.6。'],
   ['戰爭遊戲', '眷族之間的緊張升高到極限時就會開打。全城開放下注（最多 ₣10,000），結果由雙方實力加運氣決定。'],
   ['寄賣所、二手攤', '寄賣所：自己定價，別人用法利買，成交收一點手續費，錢在你回到地面時入帳（離線也能成交）。掛太久沒賣掉會退回；定價不能低於賣給商店的價格。二手攤照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品，定時換一批。'],
+  ['藥水', '腰包最多塞 10 瓶，多買的放在家裡，每次回到地面會自動補滿腰包。B4、B8、B12、B16 的角落有冒險者擺攤，藥價是地面的三倍；腰包快空、身邊沒有怪的時候會自己去買。'],
   ['料理、時間', '料理吃了之後，下一趟下地城有效，回到地面就消化掉。世界的一天比現實快得多；伺服器關著的時候，世界的時間也停著。'],
 ].map(([t, d]) => `<details><summary>${t}</summary><div class="small">${d}</div></details>`).join('') + '</section>';
 function equipNotes(it, off) {

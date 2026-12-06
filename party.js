@@ -489,7 +489,7 @@ function rivira(c, m) {
       const it = R.shop.find((x) => x.k === String(m.k)); if (!it) return '沒有賣這個。';
       const v = rvPrice(it); if (c.money < v) return `法利不夠（₣${fmt(v)}）。`;
       c.money -= v;
-      if (it.base === 'potion') { c.potions += it.qty || 1; log(c, 'loot', `在里維拉買了${it.n}（₣${fmt(v)}）。老闆：「地面的價錢？這裡是第 18 層啊。」`); }
+      if (it.base === 'potion') { E.addPot(c, it.qty || 1); log(c, 'loot', `在里維拉買了${it.n}（₣${fmt(v)}）。老闆：「地面的價錢？這裡是第 18 層啊。」`); }
       else if (it.base === 'stone') { c.ws.enh = (c.ws.enh || 0) + 1; c.invVer++; log(c, 'loot', `在里維拉買了一顆強化石（₣${fmt(v)}）。`); }
       else if (it.k === 'mind') { c.arts.mp = p.maxmp; c.arts.md = 0; log(c, 'loot', `你一口氣喝乾了精神藥（₣${fmt(v)}），腦袋清楚多了。`); }
       else if (it.k === 'meal') { c.hp = p.maxhp; c.arts.st.might = { t: 120 }; log(c, 'loot', `迷宮特製燉肉（₣${fmt(v)}）：不知道是什麼肉，但很好吃（HP 回滿，戰意 2 分鐘）。`); }
