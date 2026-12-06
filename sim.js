@@ -161,6 +161,7 @@ function mkBot(idx, weapon, world, now, bots) {
   function tickBot() {
     T();
     if (c.loc.f) c.lastF = c.loc.f + (c.loc.zone || '');
+    if (arg('arrive', '0') === '1' && c.maxFloor > (c._arrF || 1)) { c._arrF = c.maxFloor; const p = E.stats(c); console.log('ARRIVE', c.wt, c.maxFloor, (t / 3600).toFixed(1), JSON.stringify({ hp: p.maxhp, atk: +p.atk.toFixed(1), def: +p.def.toFixed(1), spd: Math.round(p.spd), dex: Math.round(p.dex), crit: +p.crit.toFixed(2), ev: +p.ev.toFixed(3), gap: p.gap, S: Math.round(E.STAT_KEYS.reduce((a, k) => a + c.st[k], 0)) })); } // 到新樓層時的戰力（難度校準用）
     if (c.party) downs = Math.max(downs, 0) + c.party.mem.filter((a) => a.ko && !a._cnt && (a._cnt = 1)).length;
     if (c.coop && !lead()) {
       // 隊員：在地面就補給；隊長在地城就歸隊；藥喝光又在休息就自己回去

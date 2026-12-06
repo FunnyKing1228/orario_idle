@@ -674,6 +674,7 @@ function hitPlayer(c, m, p, rel) {
   const dance = has(c, 'a_ks_dance'), fort = has(c, 'g_ks_fort');
   if (on(a.st, 'holy')) { log(c, 'me hit', `聖光擋下了 ${m.n} 的${rel ? `「${rel.n}」` : '攻擊'}。`); return; } // 聖戰：無敵
   let ev = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + E.areaHere(c).mist * .8 + p.ev, .02, dance ? .5 + .25 * M(c, 'a_ks_dance') : .5);
+  if (E.gw(c).t === 'dagger' && c.mons.length >= 3) ev *= .5; // 短刀被圍住就閃不開
   if (on(a.st, 'blur')) ev += .35;
   if (a.chant) ev *= .5 + .5 * M(c, 'c_parallel');
   if (on(a.st, 'slow')) ev *= .5;

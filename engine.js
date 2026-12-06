@@ -14,7 +14,7 @@ const LOG_MAX = 200;
 const SEARCH = 1.5;
 const EXTRA = 2;               // 已經在打的時候，第二、三隻出現的間隔倍率            // 沒怪時找下一隻最多幾秒
 const MON_GAP = 1.6;           // 怪物出手間隔比玩家慢的倍率（同樣的速度值）
-const GAIN_K = Number(process.env.GAIN_K || 0.26); // 2026-12-06：加了全身鍛鍊（SPILL）後 .27 → .26，8h Σ 約 755
+const GAIN_K = Number(process.env.GAIN_K || 0.27); // 2026-12-06 難度重做後（6 次 sim 平均校準） // 2026-12-06：加了全身鍛鍊（SPILL）後 .27 → .26，8h Σ 約 755
 const SPILL = Number(process.env.SPILL || .05); // 全身鍛鍊（見 gain）           // 成長係數：用 sim.js 校準（系統 B 2026-12-05：武技多段、反擊、施法讓每秒出手變多，.31 → .27，8 小時能力總和約 735–742）
 const STAT_KEYS = ['str', 'end', 'dex', 'agi', 'mag'];
 
@@ -58,7 +58,7 @@ function stats(c) {
   // 能力值＝這一級的＋升級前累積的（原作：升級後能力歸零，但身體的強度都還在）
   const s = Object.fromEntries(STAT_KEYS.map((k) => [k, F.stOf(c, k)]));
   const t = D.WTYPE[gw(c).t], x = gearSum(c), g = (k) => x[k] || 0, L = F.lvK(c);
-  const maxhp = Math.round((40 + s.end * .12 + s.str * .03 + g('hp')) * (1 + g('hpPct')) * L);
+  const maxhp = Math.round((40 + s.end * .12 + s.str * .03 + g('hp')) * (1 + g('hpPct')) * (t.hpK || 1) * L); // 大劍的人比較耐打（t.hpK）
   return {
     maxhp,
     // 出手越慢每下越重（乘上間隔倍率），各武器的基本每秒傷害一樣，差別在類型係數和特色
@@ -73,7 +73,7 @@ function stats(c) {
     maxmp: Math.round((20 + s.mag * .3) * (1 + g('mpPct'))),
     restK: g('restK'), idleK: g('idleK'), masteryK: g('masteryK'),
     critDmg: .5 + g('critDmg'), pen: Math.min(.8, g('armorPen')), aoe: g('aoeDmg'),
-    block: Math.min(.5, g('block')), dr: Math.min(.5, g('dmgTaken')), potK: g('potionHeal'),
+    block: Math.min(.5, g('block') + (t.block || 0)), dr: Math.min(.5, g('dmgTaken')), potK: g('potionHeal'),
     gap: t.gap,
     ev: g('evade'), regen: g('regenPct'), kheal: g('killHeal'),
     travel: Math.min(.6, g('travel')), lure: Math.min(.5, g('lure')), val: g('val'),
@@ -125,7 +125,7 @@ function gain(c, k, base, ratio) {
   if (!c.sess) return;
   const cur = c.st[k] + c.pend[k];
   if (cur >= 999) return;
-  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1);
+  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1) * (D.WTYPE[gw(c).t].gk || 1); // gk：四種武器 8 小時的成長拉平（sim 校準）
   c.pend[k] = Math.min(999 - c.st[k], c.pend[k] + g);
   // 全身鍛鍊：身體能力（力、耐、靈、敏）的成長，有一部分會分給落後太多的身體能力（不到最高的 40%）。
   // 落後越多分得越多；總量從係數扣回來（GAIN_K 跟著調），所以不會比較快，只是比較平均。
@@ -147,17 +147,19 @@ function spawn(c, forceK) {
   // 稀有怪不吃區域倍率（牠本身就是重點）
   const hk = b.rare ? 1 : z.hpK, ak = b.rare ? 1 : z.atkK;
   const pk = PY().hpK(c); // 組隊：人多，怪也比較耐打（成長照原本的強度算，見 arts 的 powOf）
-  const hp = Math.round(b.hp * fk * hk * pk);
+  const mk = b.fixed ? { hp: 1, atk: 1 } : D.monK(f); // 戰鬥強度照樓層目標（data.js monK）
+  const hp = Math.round(b.hp * mk.hp * hk * pk);
   const m = {
     id: c.nextId++, k, n: b.n, hp, maxhp: hp, pk, lv: b.lv + (b.rare ? 0 : z.lv), rare: !!b.rare,
-    atk: b.atk * fk * ak, def: b.def * fk, spd: b.spd, dex: b.dex * fk,
+    atk: b.atk * mk.atk * ak, def: b.def * fk, spd: b.spd, dex: b.dex * fk,
     val: Math.max(1, Math.round(b.val * fk * z.valK * D.VAL_K * D.earlyK(f))),
     atb: z.firstK ? .55 + rnd() * .4 : rnd() * .4, age: 0,
   };
   // 同名的怪加上編號，紀錄比較好認：用第一個沒人用的
   const used = new Set(c.mons.filter((x) => x.k === k).map((x) => x.n));
   m.n = ['', 'Ｂ', 'Ｃ', 'Ｄ', 'Ｅ'].map((s) => b.n + s).find((n) => !used.has(n)) || b.n;
-  if (z.den) { m.ghk = z.hpK; m.gak = z.atkK; } // 凶地：怪強是為了難掛機，成長照一般區域算
+  // 凶地的加成、和 monK 比舊曲線（floorK）多出來的強度，都是為了難度，不算進成長（arts 的 powOf 會除掉）
+  m.ghk = (z.den ? z.hpK : 1) * mk.hp / fk; m.gak = (z.den ? z.atkK : 1) * mk.atk / fk;
   c.mons.push(m);
   { const co = PY().CO().coOf(c); if (co) m.co = co; } // 真人組隊：整隊共用的怪
   F.decorate(c, m);
@@ -238,18 +240,25 @@ function basicAttack(c, p, tg, o = {}) {
   o = { basic: 1, ...o };
   c.combo++;
   const third = c.combo % 3 === 0;
-  if (t === 'heavy' && third && c.mons.length > 1) {
+  // 波及別隻的傷害不算成長（noGain）：每秒的成長只看主要那一下，四種武器一樣快
+  const others = c.mons.filter((m) => m !== tg), side = { ...o, noGain: 1, noAct: 1 };
+  if (t === 'heavy' && third && others.length) {
     log(c, 'me hit', `你掄起${w}橫掃一圈！`);
-    for (const m of [...c.mons]) { strike(c, p, m, 1, '的橫掃掃中目標', true, o); m.atb = Math.max(0, m.atb - .5); }
+    strike(c, p, tg, 1.15, '的橫掃掃中目標', false, o); tg.atb = Math.max(0, tg.atb - .5);
+    for (const m of others) { strike(c, p, m, .9, '的橫掃掃中目標', true, side); m.atb = Math.max(0, m.atb - .5); }
     return;
   }
-  strike(c, p, tg, 1, pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]), false, o);
+  // 短刀：只有一隻的時候專心刺（×1.25）
+  const solo = t === 'dagger' && !others.length;
+  strike(c, p, tg, solo ? 1.25 : 1, pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]), false, o);
   const ow = offWeapon(c);
   if (ow && tg.hp > 0 && c.mons.includes(tg) && rnd() < (OFF_HIT[ow.sub] || 0)) strike(c, p, tg, OFF_MUL, `反手用${ow.n}追擊`, false, { ...o, noGain: 1 });
-  const second = c.mons.find((m) => m !== tg);
-  if (second && t === 'sword' && third) strike(c, p, second, .6, '順勢一掃', true, o);
-  if (second && t === 'spear') strike(c, p, second, .5, '的槍尖貫穿過去', true, o);
-  if (t === 'heavy' && third && tg.hp > 0) tg.atb = Math.max(0, tg.atb - .5);
+  // 長槍：刺中就把怪往後推（行動條倒退；強敵減半）
+  if (t === 'spear' && tg.hp > 0 && c.mons.includes(tg)) tg.atb = Math.max(0, tg.atb - (tg.ext || tg.boss ? .08 : .15));
+  // 劍：每下帶到旁邊一隻（×0.45），第三下掃到全部（×0.6）
+  if (t === 'sword' && others.length) { if (third) for (const m of others) strike(c, p, m, .6, '順勢一掃', true, side); else strike(c, p, others[0], .5, '順勢帶到', true, side); }
+  // 大劍：每下的餘勁波及其他全部（×0.4）
+  if (t === 'heavy' && others.length) for (const m of others) strike(c, p, m, .4, '的餘勁波及', true, side);
 }
 
 // 怪物出手（蓄力、狀態、架式反擊等都在 arts.js）

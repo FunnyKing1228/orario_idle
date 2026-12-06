@@ -182,10 +182,11 @@ const exploreNeed = (f) => Math.round(1600 * (1 + .25 * (f - 1)));
 
 // 武器類型：dmg 傷害係數（動作版的類型平衡）、gap 出手間隔倍率
 const WTYPE = {
-  dagger: { n: '短刀',   dmg: 1.10, gap: .78 },
-  sword:  { n: '劍',     dmg: 1.12, gap: 1 },
-  heavy:  { n: '重武器', dmg: .95,  gap: 1.35 },
-  spear:  { n: '長槍',   dmg: 1.08, gap: 1.08 },
+  // 2026-12-06 職業重做：短刀單挑強、怕被圍；劍每下帶到旁邊一隻；大劍每下波及全部但慢；長槍打退怪的行動條
+  dagger: { n: '短刀',   dmg: 1.10, gap: .78, gk: .78 },
+  sword:  { n: '劍',     dmg: 1.05, gap: 1, gk: .99, block: .1 }, // block：劍可以架開攻擊
+  heavy:  { n: '重武器', dmg: 1.12, gap: 1.4, hpK: 1.15, gk: 1.5 },
+  spear:  { n: '長槍',   dmg: 1.0,  gap: 1.08, gk: .8 },
 };
 // 第一階段只有起始武器，創角時選
 const WEAP = {
@@ -195,10 +196,10 @@ const WEAP = {
   spear:  { n: '練習用長槍', t: 'spear',  atk: 5, dex: 25 },
 };
 const WEAP_DESC = {
-  dagger: '出手快、單體傷害最高；閃開攻擊後的下一刀特別重。',
-  sword: '攻守平均；每第三下順勢掃到第二隻怪。',
-  heavy: '又慢又重，能用劍身擋下一些傷害；每第三下橫掃所有怪，還會打亂牠們的節奏。',
-  spear: '新的怪一出現就先刺一下；攻擊會貫穿到第二隻。',
+  dagger: '單挑最強：只剩一隻怪時傷害 ×1.25，閃開攻擊後的下一刀特別重。怕被圍：三隻以上時閃避減半。',
+  sword: '範圍型：每一下都會順勢帶到旁邊一隻，第三下掃到全部；能架開一部分攻擊。單挑普通。',
+  heavy: '又慢又重，人也比較耐打（HP +15%）：每一下的餘勁波及所有怪，第三下橫掃全場並打亂牠們的節奏。',
+  spear: '控場型：刺中就把怪往後推（牠的行動條倒退），新的怪一出現就先刺一下。單挑普通、沒有範圍。',
 };
 
 // ---------------- 裝備（沿用動作版 index.html 的 WEAP / ARMOR / ACC，杖和法袍先不做）----------------
@@ -300,6 +301,23 @@ const RANKS = ['I', 'H', 'G', 'F', 'E', 'D', 'C', 'B', 'A', 'S'];
 const rankOf = (v) => RANKS[Math.min(9, Math.floor(Math.max(0, v) / 100))];
 const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag: '魔力' };
 
+// ---------------- 怪物的戰鬥強度（2026-12-06 重做）----------------
+// 照「剛到這層時玩家該有的戰力」對齊（sim --arrive 1 量的：每深一層玩家輸出約 ×1.3、HP 約 ×1.22、防禦約 +2.6）。
+// 目標：剛到新樓層時，一隻普通怪要打 5 秒多，每下打掉你大約 9% HP（要喝藥、要調戰術）；在這層練一陣子就會變輕鬆。
+// 每層的倍率 = 目標 ÷ 這層普通怪的平均基礎值（不同怪之間的強弱照舊）。魔石價值還是照 floorK。
+const MON_HP = (f) => 34 * Math.pow(1.3, f - 1); // 實際輸出（暴擊、武技、流派、副手）大約是公式估的 2 倍
+const MON_ATK = (f) => .075 * 48 * Math.pow(1.22, f - 1) + (3 + 2.6 * (f - 1)) / 2;
+const MONK = {};
+function monK(f) {
+  if (MONK[f]) return MONK[f];
+  const fl = FLOORS[f], ks = fl ? [...new Set(fl.areas.filter((a) => !TRAITS[a.t || ''] || (!TRAITS[a.t || ''].den && !TRAITS[a.t || ''].noSpawn)).flatMap((a) => a.mons || []))].filter((k) => MON[k] && !MON[k].rare && !MON[k].fixed) : [];
+  if (!ks.length) return (MONK[f] = { hp: floorK(f), atk: floorK(f) });
+  const h = ks.reduce((s, k) => s + MON[k].hp, 0) / ks.length, a = ks.reduce((s, k) => s + MON[k].atk, 0) / ks.length;
+  // 新手緩衝：B1–3 的人剛創角，還沒有裝備和流派，打得慢，所以前三層放軟一點
+  const rh = [.45, .62, .82][f - 1] || 1, ra = [.6, .75, .9][f - 1] || 1;
+  return (MONK[f] = { hp: MON_HP(f) / h * rh, atk: MON_ATK(f) / a * ra });
+}
+
 // ---------------- 稀有素材（訂做高品質用）----------------
 // 蒼晶（藍）、金核（金）照樓層分級：B1–4 一級、B5–8 二級、B9–12 三級、B13–16 四級、B17 以後五級。
 // 訂做要用跟配方同一級的（配方等級 = ⌈帶數/2⌉）。不會被「全部賣掉」賣掉。
@@ -322,4 +340,4 @@ const CRAFT_Q = {
   named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
 };
 
-module.exports = { RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
