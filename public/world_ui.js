@@ -52,7 +52,7 @@
       modal.hidden = false;
       own('modal', ['pick', w.pick.map((f) => f.k)], () => {
         modal.innerHTML = `<div class="mbox wbox"><div class="wh1">選擇你的主神</div>
-          <div class="dim small">在歐拉麗，沒有神的恩惠就不能成為冒險者。現在願意收你的，都是小眷族——大眷族要等你有名氣之後再說。（之後可以改宗）</div>
+          <div class="dim small">在歐拉麗，沒有神的恩惠就當不了冒險者。現在肯收你的，只有小眷族。</div>
           <div class="wpick">${w.pick.map((f) => `<button class="wcard" data-wa="w_pick" data-wk="${f.k}">
             <div class="wch"><b>${esc(f.god)}</b><span class="dim small">${esc(f.dom)}</span><span class="sp"></span><span class="wrank">${f.rank}</span></div>
             <div class="small">${esc(f.n)}・${esc(f.loc)}</div>
@@ -132,7 +132,7 @@
     const war = w.war && w.war.phase === 'fight', prep = w.war && w.war.phase === 'prep';
     own('town', [w.god, w.philia && w.philia.on, war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id], () => {
       let h = '';
-      if (w.philia && w.philia.on) h += `<div class="wtile hot"><b class="gold">【怪物祭】怪物逃到東大街了！</b><span class="dim small">制伏的怪物越多獎金越多（甘尼許眷族 ×1.5）</span><button class="btn" data-wa="w_philia">參戰</button></div>`;
+      if (w.philia && w.philia.on) h += `<div class="wtile hot"><b class="gold">【怪物祭】怪物逃到東大街了！</b><span class="dim small">甘尼許眷族在街上吆喝，懸賞每一隻逃出來的怪物。</span><button class="btn" data-wa="w_philia">參戰</button></div>`;
       if (war) h += `<div class="wtile hot"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">${esc(w.war.rule)}・剩 <span class="wl"></span></span><button class="btn danger-b" data-wa="w_wargo">出陣</button></div>`;
       if (prep) h += `<div class="wtile"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">準備中・<span class="wl"></span>後開戰</span></div>`;
       if (w.war && w.war.phase === 'ask' && hidden.war === w.war.id) h += `<div class="wtile hot"><b class="red">【宣戰】${esc(w.war.god)}的戰爭遊戲</b><button class="btn" data-wa="unhide">回應</button></div>`;
@@ -174,12 +174,12 @@
           <div class="wst"><span class="dim small">家人</span><b>${my.npcs.length}${my.big ? '' : `<span class="dim">/${my.cap}</span>`}</b><span class="dim small">${my.pcs.length} 位冒險者${my.big ? '' : `・駐守 ${my.guards}`}</span></div>
           <div class="wst"><span class="dim small">本部</span><b>${my.big ? esc(my.loc) : esc(my.home[0].lvN)}</b><span class="dim small">${my.big ? '' : esc(my.loc)}</span></div>
         </div>
-        <div class="row"><input id="wDon" type="number" min="100" step="100" placeholder="金額" class="winp"><button class="btn small" data-wa="donate">捐給眷族資金</button><span class="dim small">本部擴建和招募從資金扣，同眷族的冒險者一起出錢。</span></div>`;
+        <div class="row"><input id="wDon" type="number" min="100" step="100" placeholder="金額" class="winp"><button class="btn small" data-wa="donate">捐給眷族資金</button><span class="dim small">眷族的錢，大家一起出。</span></div>`;
       if (my.exp) h += `<div class="wtile hot"><b>【遠征】${esc(my.n)}明天出發，目標第 ${my.exp.target} 層</b>${my.exp.done ? '<span class="green small">已登記後援</span>' : `<button class="btn small" data-wa="w_exp" ${dis(!my.exp.ok || !town, !town ? '要在地面才能做' : '要 Lv.2 以上，身上有 10 瓶藥水')}>出 10 瓶藥水當後援</button>`}<span class="dim small">Lv.2 以上・回來分戰利品</span></div>`;
       h += membersHtml(v, my, town);
       if (!my.big) h += recruitHtml(my, v);
       h += ledgerHtml(my, town);
-      h += `<div class="cardh">本部 ${my.big ? '<span class="dim small">（大眷族的本部早就蓋好了，你只能捐錢）</span>' : '<span class="dim small">長期的錢坑。設施最高等級 = 本部等級 +1</span>'}</div><div class="whome">`;
+      h += `<div class="cardh">本部 ${my.big ? '<span class="dim small">（大眷族的本部早就蓋好了，你只能捐錢）</span>' : '<span class="dim small">本部越大，塞得下的設施就越多。</span>'}</div><div class="whome">`;
       for (const x of my.home) {
         const short = !x.can || x.cost == null ? 0 : Math.max(0, x.cost - my.fund);
         h += `<div class="whrow"><div><b>${esc(x.n)}</b> <span class="dim small">${esc(x.lvN)}</span><div class="small">${esc(x.d)}</div>${x.nd ? `<div class="dim small">下一級：<span class="green">${esc(x.nd)}</span></div>` : ''}</div>
@@ -200,7 +200,7 @@
         <div class="wra"><div class="dim small">條件：${esc(f.join)}</div>${act}</div>
         <details class="wdet"><summary class="dim small">加成與主神</summary><div class="small"><b>【${esc(f.perk.n)}】</b>${esc(f.perk.d)}</div><div class="dim small">${esc(f.pers)}</div><div class="dim small">本部：${esc(f.loc)}</div></details></div>`;
     }
-    h += '</div><div class="dim small">聲望靠懸賞、救人、怪物祭、交易累積；被你檢舉或在戰爭遊戲打敗的眷族會記恨。和某個眷族變好，他們的盟友也會對你有好感，仇家則相反。改宗後 3 個世界日內不能再改。</div>';
+    h += '</div><div class="dim small">人情和恩怨，這座城市都記得。</div>';
     return h;
   }
   // 家人：卡片＋工作切換（小型管理遊戲）
@@ -235,7 +235,7 @@
   }
   function recruitHtml(my, v) {
     const full = my.npcs.length >= my.cap;
-    let h = `<div class="cardh">招募 <span class="dim small">在公會貼告示，半天內會有人來應徵（一天內決定）</span></div>`;
+    let h = `<div class="cardh">招募 <span class="dim small">在公會貼張告示，過不久就會有人上門。</span></div>`;
     h += `<div class="row">${my.rec ? `<span class="small">告示已經貼出去了（${esc(my.rec.by)}），大約 <b>${mins(my.rec.left)}</b>後會有人來。</span>`
       : `<button class="btn small" data-wa="w_recruit" data-wk="${my.recCost}" ${dis(full || my.fund + v.money < my.recCost, full ? '本部住不下了' : '眷族資金加你的錢都不夠')}>貼招募告示 ₣${fmt(my.recCost)}</button><span class="dim small">${full ? '本部住不下了：擴建本部或客房' : '先從眷族資金扣，不夠的自己出'}</span>`}</div>`;
     if (my.apps.length) {
@@ -261,8 +261,8 @@
     }
     const tot = my.store.reduce((a, x) => a + x.q, 0);
     h += `<div class="cardh">眷族倉庫 <span class="dim small">${tot}/${my.storeCap}・家人帶回來的素材</span>${tot ? `<span class="sp"></span><button class="btn small" data-wa="w_store" ${town ? '' : NT}>全部搬回去</button>` : ''}</div>`;
-    h += tot ? `<div class="wstore small">${my.store.map((x) => `<span>${esc(x.m)} ×${x.q}</span>`).join('')}</div><div class="dim small">搬回自己的倉庫之後，可以賣掉或交懸賞。${town ? '' : '（要在地面才能搬）'}</div>`
-      : '<div class="dim small">空的。指派家人去「採集」或「狩獵」，他們會把素材帶回來。</div>';
+    h += tot ? `<div class="wstore small">${my.store.map((x) => `<span>${esc(x.m)} ×${x.q}</span>`).join('')}</div><div class="dim small">家人帶回來的東西堆在本部。${town ? '' : '（人在地下城，搬不了）'}</div>`
+      : '<div class="dim small">空的。</div>';
     return h;
   }
 
@@ -280,7 +280,7 @@
     const town = !!v.loc.town, C = WH.cal;
     switch (citySub) {
       case 'cal': {
-        let h = `<div class="wcal"><div class="wday">第 ${C.day} 天<span class="dim">・${esc(C.part)} ${String(C.h).padStart(2, '0')}時</span></div><div class="dim small">一個世界日 = 現實 ${C.dayMin} 分鐘。伺服器關著的時候，世界的時間也停著。</div></div>`;
+        let h = `<div class="wcal"><div class="wday">第 ${C.day} 天<span class="dim">・${esc(C.part)} ${String(C.h).padStart(2, '0')}時</span></div></div>`;
         h += `<div class="kv"><span>神會</span><span>第 ${C.den} 天中午（約 ${mins(C.denIn)}後）・升級的冒險者會拿到二つ名</span>
           <span>怪物祭</span><span>第 ${C.philia} 天（約 ${mins(C.philiaIn)}後）・甘尼許眷族主辦，中午怪物會逃到街上</span>`;
         for (const e of C.exps) h += `<span>${esc(e.n)}</span><span>${e.st === 'idle' ? `下次遠征：第 ${e.at} 天左右${e.last ? `（上次抵達第 ${e.last.reached} 層）` : ''}` : e.st === 'gather' ? `募集後援中・明天出發（目標第 ${e.target} 層）` : `遠征中（${e.n2} 人，目標第 ${e.target} 層，第 ${e.at} 天左右回來）`}${e.sup ? ' <span class="green">你有出補給</span>' : ''}</span>`;
@@ -298,7 +298,7 @@
         return h;
       }
       case 'bounty': {
-        let h = '<div class="dim small">公會的懸賞板。NPC 冒險者也在搶，先完成的拿獎金。打怪型的完成時自動登記，回到地面領錢；素材型的在地面交。</div>';
+        let h = '<div class="dim small">公會的懸賞板。別的冒險者也盯著這些委託。</div>';
         for (const b of [...WH.bounties].sort((a, b2) => !!a.done - !!b2.done)) {
           h += `<div class="wbnt ${b.done ? 'done' : ''}"><div class="wch"><b>${esc(b.goal)}</b><span class="sp"></span><b class="gold">₣${fmt(b.rew)}</b></div><div class="dim small">${esc(b.txt)}</div>
             <div class="row small">${b.done ? `<span class="dim">${esc(b.done)}</span>` : `<span>你的進度 <b>${b.have}/${b.n}</b></span><span class="dim">・剩約 ${mins(b.left)}</span>${b.rival ? `<span class="red">・${esc(b.rival.n)} 也在追（${b.rival.pct}%）</span>` : ''}
@@ -308,7 +308,7 @@
         return h;
       }
       case 'market': {
-        let h = '<div class="dim small">素材的收購價每個世界小時都在變：NPC 大量獵某一層就跌，遠征回來會崩，有人大量收購就漲。倍率 0.6～1.6，已含你的加成和公會評價。</div><div class="fwrap"><table class="book wmk"><tr><th>素材</th><th>層</th><th class="n">行情</th><th class="n">收購價</th><th class="n">倉庫</th></tr>';
+        let h = '<div class="dim small">收購價每天都在變。</div><div class="fwrap"><table class="book wmk"><tr><th>素材</th><th>層</th><th class="n">行情</th><th class="n">收購價</th><th class="n">倉庫</th></tr>';
         for (const r of WH.market) {
           const pct = Math.round((r.k - 1) * 100);
           h += `<tr><td>${esc(r.m)}</td><td class="dim">${r.f ? 'B' + r.f : '稀有'}</td><td class="n ${pct > 4 ? 'green' : pct < -4 ? 'red' : 'dim'}">${pct > 0 ? '▲' : pct < 0 ? '▼' : '－'}${Math.abs(pct)}%</td><td class="n">₣${fmt(r.p)} <span class="dim small">原 ₣${fmt(r.base)}</span></td><td class="n">${r.have ? fmt(r.have) : '<span class="same">—</span>'}</td></tr>`;
@@ -324,7 +324,7 @@
         h += `<div class="wroster">${L.map((n) => n.known
           ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
           : `<div class="wnpc ${n.dead ? 'dead' : ''}"><div><b class="dim">？？？</b></div><div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.dead ? '・' + esc(n.st) : ''}</div></div>`).join('')}</div>`;
-        return h + '<div class="dim small">在地下城遇到、在酒館聽傳聞，就會認識更多人。</div>';
+        return h + '<div class="dim small">在地下城碰面、在酒館聊上幾句，認識的人就多了。</div>';
       }
       case 'tavern': {
         const T = WH.tavN;
@@ -336,10 +336,10 @@
         h += `<div class="cardh">現在在店裡的人 <span class="dim small">${WH.tavern.length}</span></div>`;
         if (!WH.tavern.length) h += '<div class="dim small">現在沒什麼人。傍晚（暮）之後比較熱鬧。</div>';
         h += WH.tavern.map((n) => n.known ? npcCard(n, true, true) : `<div class="wnpc"><b class="dim">陌生的${esc(n.wt)}使</b> <span class="dim small">${esc(n.fam)}</span><div class="row"><button class="btn small" data-wa="w_treat" data-wid="${n.id}">請他喝一杯（₣80）</button></div></div>`).join('');
-        return h + '<div class="dim small">請客和送禮會提升好感（每人每天各一次，看個性喜歡哪一種）。好感 30 可以約好一起下地城（約好的人可以編進隊伍），60 可以邀請他加入你的眷族（只限小眷族、Lv.3 以下）。</div>';
+        return h + '<div class="dim small">請一頓飯、送點小東西，交情就是這樣來的。</div>';
       }
       case 'war': {
-        let h = '<div class="dim small">眷族之間的緊張升高到極限時，就會打戰爭遊戲。全城開放下注（最多 ₣10,000），結果由雙方實力加運氣決定。</div>';
+        let h = '<div class="dim small">眷族之間的火藥味濃到極點，就會打起戰爭遊戲。全城都在下注。</div>';
         if (!WH.wars.length) h += '<div class="dim">現在沒有戰爭遊戲。</div>';
         for (const w of WH.wars) {
           h += `<div class="wwar ${w.phase}"><div class="wch"><b>${esc(w.aN)}</b><span class="dim">vs</span><b>${esc(w.bN)}</b><span class="sp"></span><span class="small">${esc(w.rule)}</span></div><div class="dim small">${esc(w.cause)}・${esc(w.ruleD)}</div>`;
@@ -357,7 +357,7 @@
       case 'shop': {
         const S = WH.shop;
         let h = town ? '' : '<div class="warn">要在地面才能去店家。</div>';
-        h += `<div class="cardh">料理 <span class="dim small">吃了之後，下一趟下地城有效（回到地面就消化掉了）</span></div>`;
+        h += `<div class="cardh">料理 <span class="dim small">吃飽了再下去，撐得到回來為止。</span></div>`;
         h += WH.meals.map((m) => `<div class="grow"><div><b>${esc(m.n)}</b><div class="dim small">${esc(m.d)}${m.fam ? '・限德米特眷族' : ''}</div></div><div class="gact"><button class="btn small" data-wa="w_meal" data-wk="${m.k}" ${dis(!town || !m.ok || v.money < m.cost, !town ? '要在地面才能吃' : !m.ok ? '只有德米特眷族的成員能點' : '法利不夠')}>吃 ₣${fmt(m.cost)}</button></div></div>`).join('');
         h += `<div class="cardh">米亞赫藥草堂</div>` + (S.pot ? `<div class="grow"><div><b>回復藥水</b> <span class="dim small">₣${S.pot}（一般店 ₣40）</span></div><div class="gact"><input id="wPotN" type="number" min="1" value="10" class="winp"><button class="btn small" data-wa="pot" ${town ? '' : NT}>買</button></div></div>` : '<div class="dim small">只賣給米亞赫眷族的成員和聲望 40 以上的熟客。</div>');
         h += `<div class="cardh">迪安凱特治療院</div>` + (S.hipot ? `<div class="grow"><div><b>高等回復藥</b> <span class="dim small">₣${S.hipot}・HP 25% 以下自動喝、回 60%・最多帶 10 瓶</span></div><div class="gact"><button class="btn small" data-wa="w_hipot" data-wk="1" ${town ? '' : 'disabled title="要在地面才能買"'}>買 1 瓶 ₣${fmt(S.hipot)}</button><button class="btn small" data-wa="w_hipot" data-wk="3" ${town ? '' : 'disabled title="要在地面才能買"'}>3 瓶 ₣${fmt(S.hipot * 3)}</button></div></div>` : '<div class="dim small">高等回復藥只賣給迪安凱特眷族的成員和聲望 40 以上的熟客。</div>');

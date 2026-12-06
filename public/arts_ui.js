@@ -86,7 +86,7 @@
         格數：Lv.1 有 ${CAT.gmin} 格，每升一級 +1，最多 ${CAT.gmax} 格（目前 <b>${ax.slots}</b> 格）。</div>
         <div class="gam">${rows || '<div class="dim">清單是空的：只會普攻。</div>'}</div>
         <div class="row"><button class="btn small" data-axg="add" ${ax.gam.length >= CAT.gmax ? 'disabled' : ''}>＋ 加一格</button><button class="btn small" data-axg="reset">恢復預設</button></div>
-        <div class="dim small">提示：「目標正在蓄力／詠唱」→ 能打斷的武技或「防禦姿態」；「敵人數 ≥ 2」→ 範圍武技；「自己 HP &lt; 45%」→ 喝藥。目標類的條件會讓行動打向符合條件的那隻怪。</div>`;
+        `;
     });
   }
   function sendGam(list) { OI.cmd('gam', { list }); }
@@ -101,7 +101,7 @@
         const last = CAT.arts[ks[ks.length - 1]].m;
         return `<div class="mrow ${w === ax.wt ? 'cur' : ''}"><span>${esc(CAT.wtype[w])}</span><div class="mbar"><i data-mbar="${w}"></i></div><span class="small" data-mnum="${w}"></span></div>`;
       }).join('')}</div>
-      <div class="dim small">用那種武器出手一次 +1。熟練度到了就學會新招（現在拿的是${esc(CAT.wtype[ax.wt])}）。</div>
+      <div class="dim small">手上的${esc(CAT.wtype[ax.wt])}用得越久，招式就越多。</div>
       <div class="cardh" style="margin-top:8px">${esc(CAT.wtype[ax.wt])}的武技</div>
       <div class="arts">${L.map((k) => {
         const A = CAT.arts[k], got = artOk(ax, k);
@@ -110,7 +110,7 @@
           <div class="small ${got ? '' : 'dim'}">${got ? esc(A.d) : '熟練度到了就會學會。'}</div>
           ${got && !town ? `<div class="row"><button class="btn small" data-axuse="art:${k}" ${k === 'g_bash' && !ax.shield ? 'disabled' : ''}>手動使用</button></div>` : ''}</div>`;
       }).join('')}</div>
-      <div class="dim small">「手動使用」會插隊成為下一次出手（在線時手動按，比等戰術清單更準）。</div>`;
+      `;
     });
     for (const [w, ks] of Object.entries(CAT.order)) {
       const m = ax.mastery[w] || 0, nx = ks.map((k) => CAT.arts[k].m).find((x) => x > m);
@@ -137,17 +137,17 @@
       const full = ax.spells.length >= CAT.smax;
       let res = ''; for (let x = 0; x <= 60; x += 5) res += `<option value="${x}" ${x === ax.res ? 'selected' : ''}>${x}%</option>`;
       body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${CAT.smax}</span></div>
-        <div class="dim small">精神力上限跟「魔力」掛鉤，施法會讓魔力成長。詠唱中被打中可能斷掉（損失一半精神力）。施放後精神力剩不到 10% 會 <b>Mind Down</b>：昏倒 ${CAT.md} 秒，什麼都不能做。</div>
+        <div class="dim small">精神力見底的話，人會當場昏過去。</div>
         <div class="spells">${slots.join('')}</div>
         <div class="slider"><span>戰術清單施法時，至少保留精神力</span><select data-axres="1">${res}</select></div>
-        <div class="dim small">保留 0% 就是全力施放（可能 Mind Down）；保留夠多就不會因為自己施法倒下。</div>
+        <div class="dim small">留一點精神力，就不會被自己的魔法拖垮。</div>
         <div class="cardh" style="margin-top:10px">魔導書 <span class="dim small">${town ? '書店' : '回到地面才能買'}</span></div>
-        <div class="dim small">讀了直接學會，但會佔一格魔法欄。很貴。強化種和稀有怪偶爾也會掉。</div>
+        <div class="dim small">讀完就會。價錢嚇人。</div>
         ${grim.map(([k, S]) => { const kn = ax.spells.includes(k);
           return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span><div class="dim small">${esc(S.d)}（精神力 ${S.mp}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div></div>
             <div class="gact"><button class="btn small" data-axgrim="${k}" ${town && !kn && !full && v.money >= S.grim ? '' : 'disabled'}>${kn ? '已學會' : '₣' + fmt(S.grim)}</button></div></div>`; }).join('')}
         <div class="cardh" style="margin-top:10px">魔法覺醒</div>
-        <div class="dim small">有些魔法要靠經歷覺醒：條件達成後，下次更新恩惠時出現。</div>
+        <div class="dim small">有些魔法不在書上，要靠經歷在恩惠裡長出來。</div>
         ${ax.aw.map((a) => `<div class="skill off"><span>？？？</span> <span class="dim small">${esc(a.hint)}</span>${a.pct >= 50 ? ` <span class="dim small">${a.pct}%</span>` : ''}</div>`).join('') || '<div class="dim small">（都覺醒了）</div>'}`;
     });
   }
@@ -229,7 +229,7 @@
           ${sp ? `<span class="rk-bar" title="${esc(CAT.u[k] || '使用')}累積"><i data-rkbar="${k}"></i></span><span class="dim small" data-rktxt="${k}"></span>` : '<span class="gold small">完全掌握</span>'}
           ${N.s === 'combo' ? `<span class="small cb-n">觸發 <b data-cck="${k}">${(ax.cc || {})[k] || 0}</b> 次</span>` : ''}</div>
         ${sp ? `<div class="small rk-next"><span class="dim">下一階（${CAT.rankN[r + 1]}）：</span>${esc(fmtD(N.d, CAT.rankK[r + 1]))}</div>` : ''}`
-      : `<div class="dim small">學會時從熟練度 I 開始（效果 40%），${esc(CAT.u[k] || '使用')}越多越強，V 是 100%。</div>`;
+      : ``;
     const kids = Object.entries(NODE()).filter(([, n]) => (n.req || []).includes(k)).map(([, n]) => n.n);
     const btn = st === 'got' ? '<span class="gold small">◆ 已學會</span>'
       : `<button class="btn primary small" data-axlearn="${k}" ${st === 'can' ? '' : 'disabled'} title="${esc(st === 'can' ? '' : ST_T[st])}">學會（花 1 點・剩 ${ax.pts}）</button>`
@@ -277,7 +277,7 @@
           return `<button class="cbn snode ${st}${k === nodeSel ? ' sel' : ''}" data-axnode="${k}"><span class="sn-h"><span class="sn-i">${st === 'got' ? '◆' : st === 'lock' ? '·' : '◇'}</span><b>${esc(x.n)}</b>${st === 'got' ? `<span class="sn-rk r${rkOf(ax, k)}">${CAT.rankN[rkOf(ax, k)]}</span>` : ''}<span class="sp"></span>${need}</span><small>${lv < N.lv ? `<span class="sn-lv">Lv${N.lv} 解鎖</span>　` : ''}${esc(x.k)}${st === 'got' ? `<span class="cb-n">　觸發 <b data-cck="${k}">${(ax.cc || {})[k] || 0}</b> 次</span>` : ''}</small></button>${k === nodeSel ? detail(k, ax, lv, town) : ''}`;
         };
         const E2 = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).length === 2), E3 = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).length > 2);
-        tree = `<div class="dim small">Lv.2 起，兩個流派各投入 ${CAT.comboNeed} 點，就能學它們之間的組合技；Lv.3 起，三個流派各 ${CAT.comboNeed} 點可以學三流派組合技（組合不算進任何流派的點數）。觸發時紀錄會出現「◆ 組合技・…」。</div>
+        tree = `
           <div class="st-th"><b>雙流派</b>・Lv.2</div><div class="cb-list">${E2.map(cbBtn).join('')}</div>
           <div class="st-th"><b>三流派</b>・Lv.3</div><div class="cb-list">${E3.map(cbBtn).join('')}</div>`;
       } else {
@@ -312,7 +312,7 @@
         <div class="gsec">
           <div class="seg sty-pick">${pick}</div>
           ${tree}
-          <div class="dim small">點數從公會任務拿，每升一級再 +2。每個節點 1 點；越下面的層要在那個流派投入越多點，第 1、2 層 Lv.1 就能學，第 3 層要 Lv.2，第 4 層「關鍵」（改規則、二選一）要 Lv.3，第 5 層「頂點」要 Lv.4。學會的節點從熟練度 I（效果 40%）開始，用得越多越強，到 V 是 100%；重置流派不會清掉熟練度。</div>
+          
         </div>`;
       const pg = body.closest('.tabpage'); if (pg && scroll != null) pg.scrollTop = scroll;
     });

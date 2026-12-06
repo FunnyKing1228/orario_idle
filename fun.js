@@ -85,8 +85,8 @@ function addExc(c, n, why) {
   c.exc += n;
   const nd = need(c), full = nd !== Infinity && c.exc >= nd, low = full && bestStat(c) < LV_STAT;
   // 偉業滿了但能力還不夠：直接說還差什麼，不要寫 29/10（PLAYTEST D11）
-  X.log(c, 'feat', `★ 偉業 +${n}：${why}（${nd === Infinity ? c.exc : full ? `偉業已滿${low ? `；升級還差：最高能力 ${Math.floor(bestStat(c))}/${LV_STAT}` : '，可以升級了'}` : `${c.exc}/${nd}`}）`);
-  if (canLevel(c) && !c.lvHinted) { c.lvHinted = true; X.log(c, 'feat', '你感覺得到——回去找主神更新恩惠，也許會發生什麼。'); }
+  X.log(c, 'feat', `★ 偉業：${why}`);
+  if (canLevel(c) && !c.lvHinted) { c.lvHinted = true; X.log(c, 'feat', '背上的恩惠在發燙。'); }
 }
 // 同一級裡的成熟度（0–4）：剛升級是白色，越練越往綠、藍、紫、金走（升級後重新從白色開始）
 const tierOf = (x) => (x < .15 ? 0 : x < .35 ? 1 : x < .6 ? 2 : x < .85 ? 3 : 4);

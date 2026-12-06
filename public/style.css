@@ -443,6 +443,6 @@ details.gsec:not([open]) { gap: 0; }
 /* 神匠（紅）：每層一件的傳說裝備 */
 .q-myth { --q: var(--red); } #log .q-myth { color: var(--red); font-weight: 700; }
 .ist.pas { border-left: 2px solid var(--red); padding-left: 6px; margin-top: 4px; }
-/* 常駐的「下一步」提示 */
-.nexthint { display: block; margin-top: 4px; padding: 3px 6px; border-left: 2px solid var(--gold, #d4b45a); color: var(--fg, #ddd); }
-.nexthint b { color: var(--gold, #d4b45a); margin-right: 4px; }
+.rules details { border-bottom: 1px solid var(--line, #333); padding: 4px 0; }
+.rules summary { cursor: pointer; }
+.rules details > div { padding: 4px 0 2px 14px; line-height: 1.6; }

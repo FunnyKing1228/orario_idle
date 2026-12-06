@@ -90,7 +90,7 @@ function init(c) {
   // 舊存檔：天賦改成流派樹，點過的退回來（c.tal 清空，所以重複呼叫不會再退）
   const old = Object.values(c.tal || {}).reduce((s, v) => s + (v || 0), 0);
   if (old > 0 && c.log) {
-    log(c, 'sys', `天賦改成了「流派樹」：之前點的 ${old} 點全部退回來了，到「戰技」分頁重新分配吧。`);
+    log(c, 'sys', `天賦改成了「流派樹」：之前點的 ${old} 點全部退回來了。`);
   }
   if (c.tal && Object.keys(c.tal).length) c.tal = {};
   a.v = 2;
@@ -488,7 +488,6 @@ function unlockArt(c, k) {
   const A = ARTS[k];
   log(c, 'feat', `✦ 武技熟練：你學會了【${A.n}】——${A.d}`);
   if (!c.arts.custom) autoAdd(c, k);
-  else log(c, 'sys', '（到「戰技」分頁把它排進戰術清單才會自動使用。）');
 }
 // 沒動過戰術清單的新手：新學會的武技自動排到「總是→普攻」前面
 function autoAdd(c, k) {
@@ -926,7 +925,6 @@ function learnSpell(c, k, why) {
   const a = c.arts, S = SPELLS[k];
   a.spells.push(k);
   log(c, 'feat', `✦ ${why}魔法【${S.n}】（${ELEM[S.el]}）：${S.d}`);
-  log(c, 'sys', '（到「戰技」分頁把它排進戰術清單才會自動施放。）');
   H.api.emit(`${c.name} 學會了魔法「${S.n}」。`);
 }
 function grimDrop(c) {

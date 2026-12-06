@@ -38,7 +38,7 @@
       <div class="mkp">${l.mine ? `<span class="gold">₣${fmt(l.price)}</span>` : ''}${act}</div></div>`;
   }
   function html(v, town) {
-    let h = `<div class="dim small">玩家之間的寄賣：自己定價，別人用法利買。成交收 ${Math.round(F.fee * 100)}% 手續費，錢在你回到地面時入帳（離線也能成交）。掛 ${F.days} 天沒賣掉會退回。定價不能低於賣給商店的價格。</div>`;
+    let h = `<div class="dim small">冒險者之間的寄賣所。</div>`;
     if (v.mk.wait) h += `<div class="note gold">寄賣所有東西等你回地面領（${v.mk.wait} 筆）。</div>`;
     // 上架
     h += `<div class="cardh mt">上架 <span class="dim small">${v.mk.mine}/${v.mk.max}</span></div>`;
@@ -55,7 +55,7 @@
         if (sk !== 'gear') h += `<label class="small">數量 <input id="mkQ" type="number" min="1" max="${o.have}" value="${o.have}" style="width:5em"></label>`;
         h += `<label class="small">總價 ₣<input id="mkP" type="number" min="${o.p * (sk === 'gear' ? 1 : o.have)}" value="${o.p * (sk === 'gear' ? 1 : o.have)}" style="width:8em"></label>
           <button class="btn small gold" data-mk="list" ${town ? '' : 'disabled title="要在地面才能寄賣"'}>上架</button></div>
-          <div class="dim small">已經先填好最低價：${sk === 'gear' ? `₣${fmt(o.p)}（就是賣給商店的價格）` : `每個 ₣${fmt(o.p)}，改數量時記得調總價`}。不能再低，可以往上加。</div>`;
+          `;
       }
     }
     // 市場

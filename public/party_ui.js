@@ -44,7 +44,7 @@
           h += `<div class="member ally wait"><div class="line"><b>${esc(n ? n.n : id)}</b><span class="sp"></span><span class="role r-${n ? n.role : ''}">${n ? esc(n.rn) : ''}</span></div>
             <div class="line small dim"><span>${n ? `${OI.lvb(n.lv, n.tier || 0)} ・ ${esc(n.wtN)}` : ''}</span><span class="sp"></span><span title="下地下城時會一起出發">待命中</span></div></div>`;
         }
-        if (!ids.length) h += '<div class="dim small pempty">一個人。按「編組」找眷族的夥伴一起下地下城。</div>';
+        if (!ids.length) h += '<div class="dim small pempty">一個人。</div>';
       } else {
         for (const a of mem) {
           h += `<div class="member ally${a.ko ? ' ko' : ''}" data-mid="${esc(a.id)}"><div class="line"><b>${esc(a.n)}</b><span class="sp"></span><span class="role r-${a.role}">${esc(a.rn)}</span></div>
@@ -108,7 +108,7 @@
         <span class="pq small dim">${dis ? `養傷中（還要 ${dur(n.down)}）` : esc(n.line || n.pers || '')}</span></button>`;
     }).join('');
     modal.innerHTML = `<div class="mbox pform"><div class="ph1">編組隊伍</div>
-      <div class="dim small">最多帶 ${max} 人。坦（前排）會吸引怪物的注意，輸出（後排）專心打，治療會補血、解毒。隊友打倒的怪不會讓你的能力成長——成長只來自你自己的戰鬥。</div>
+      <div class="dim small">最多帶 ${max} 人。</div>
       <div class="prows">${rows || '<div class="dim">現在沒有能一起下去的冒險者。<br>同眷族的家人（還有約好一起下地城的人）才會跟你組隊；遠征中、養傷中、等級比你高太多的人不會來。</div>'}</div>
       <div class="pbtns"><button class="btn" data-pf2="cancel">取消</button><button class="btn" data-pf2="solo">單獨行動</button><button class="btn primary" data-pf2="ok">確定（${pick.length}/${max}）</button></div></div>`;
   }
@@ -274,7 +274,7 @@
       if (co) h += ' <button class="btn small" data-co="c_leave">離開</button>';
       h += '</div>';
       for (const x of inv) h += `<div class="coinv"><span><b>${esc(x.from)}</b> 邀請你加入隊伍（${x.n} 人）</span><span class="sp"></span><button class="btn small gold" data-co="c_acc" data-g="${x.g}">接受</button><button class="btn small" data-co="c_dec" data-g="${x.g}">拒絕</button></div>`;
-      if (!co) h += `<div class="dim small pempty">${inv.length ? '' : '跟其他玩家一起下地城：隊長決定去哪裡，大家打同一群怪，收穫各自算。最多 4 人，加上 NPC 隊友最多 6 人。'}</div>`;
+      if (!co) h += `<div class="dim small pempty">${inv.length ? '' : '還沒有同行的冒險者。'}</div>`;
       else {
         for (const x of co.mem) {
           h += `<div class="member human${x.with ? '' : ' away'}" data-cid="${esc(x.id)}"><div class="line"><b>${x.lead ? '<span class="lead" title="隊長">★</span>' : ''}${esc(x.n)}${x.me ? ' <span class="dim small">（你）</span>' : ''}</b>

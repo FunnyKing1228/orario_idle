@@ -15,7 +15,7 @@
   }, 'mk');
   function html(v, town) {
     const hrs = Math.max(0, (F.next - Date.now()) / 3600e3);
-    let h = `<div class="dim small">冒險者從地下城帶回來、整理過的裝備。照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品。跟路上撿的一樣可以強化。大約 ${hrs >= 1 ? Math.round(hrs) + ' 小時' : Math.max(1, Math.round(hrs * 60)) + ' 分鐘'}後換一批。</div>`;
+    let h = `<div class="dim small">冒險者從地下城帶回來、整理過的裝備。大約 ${hrs >= 1 ? Math.round(hrs) + ' 小時' : Math.max(1, Math.round(hrs * 60)) + ' 分鐘'}後換一批。</div>`;
     if (!F.L.length) h += '<div class="dim small pempty">這一批都被你買光了。</div>';
     for (const x of F.L) {
       const it = x.v, why = !town ? '要在地面才能買' : v.money < x.price ? '法利不夠' : '';

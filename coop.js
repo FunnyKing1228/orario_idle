@@ -337,7 +337,7 @@ function command(c, m) {
   const isLead = String(g.lead) === String(c.id);
   switch (m.a) {
     case 'go': {
-      if (!isLead) return '在隊伍裡由隊長決定去哪裡。可以按「歸隊」回到隊長身邊，或離開隊伍。';
+      if (!isLead) return '去哪裡由隊長決定。';
       const f = Math.floor(Number(m.f));
       const slow = mems(g).find((x) => x !== c && sameSpot(x, c) && (x.maxFloor || 1) < f);
       if (slow) return `${slow.name} 還沒到過 B${f}，隊伍去不了。`;

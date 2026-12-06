@@ -333,7 +333,7 @@ function npcLevel(n) {
   addNews(fill(pick(WD.NEWS.lvup), { n: n.n, fam: famN(n.fam), lv: n.lv }), 'lvup', n.lv >= 3);
   W.denQ.push({ t: 'npc', id: n.id, lv: n.lv });
   famPts(n.fam, 150 * n.lv);
-  for (const c of chars()) if (affOf(c, n) >= 30) inbox(c, `你認識的 ${n.n} 升到了 Lv.${n.lv}！下次在酒館遇到記得恭喜他。`, 'loot ev');
+  for (const c of chars()) if (affOf(c, n) >= 30) inbox(c, `你認識的 ${n.n} 升到了 Lv.${n.lv}！在酒館大概會聽到他的事。`, 'loot ev');
 }
 function die(n, f, why) {
   n.st = 'dead'; n.died = clock().day; n.dieF = f; n.why = why; W.stat.deaths++;
@@ -520,7 +520,7 @@ function recruitHour() {
     const q = s.rec.q; s.rec = null;
     for (let i = 0; i < q; i++) s.apps.push(makeApplicant(k));
     s.apps = s.apps.slice(-6);
-    for (const c of pcMembers(k)) inbox(c, `【招募】看到公會告示的 ${q} 個人來應徵了！到「眷族」分頁看看（一天內決定）。`, 'loot ev');
+    for (const c of pcMembers(k)) inbox(c, `【招募】看到公會告示的 ${q} 個人上門應徵了。`, 'loot ev');
   }
 }
 function hire(c, k, a) {
@@ -826,7 +826,7 @@ function philiaHour() {
   const P = W.philia;
   if (h >= 9 && P.st === 'pre') { P.st = 'open'; addNews('【怪物祭】甘尼許眷族主辦的怪物祭開幕了！東大街擠滿了攤販和觀眾。', 'philia', true); }
   if (h >= 12 && h < 20 && P.st === 'open') { P.st = 'on'; addNews('【怪物祭】出事了！馴養的怪物從籠子裡逃出來，衝上了東大街！在地面的冒險者請協助制伏！', 'philia', true);
-    for (const c of chars()) if (c.loc && c.loc.town) A.log(c, 'danger ev', '【怪物祭】東大街傳來尖叫聲——怪物逃出來了！（在地面點「參戰」）'); }
+    for (const c of chars()) if (c.loc && c.loc.town) A.log(c, 'danger ev', '【怪物祭】東大街傳來尖叫聲——怪物逃出來了！'); }
   if (P.st === 'on' && h > 12 && h < 20 && rnd() < .5) {
     const n = pick(W.npcs.filter((x) => alive(x) && x.st !== 'exp' && x.st !== 'hurt' && x.st !== 'party' && !x.trap && x.fam !== 'thanatos'));
     if (n) addNews(`${n.n}（${famN(n.fam)}）在東大街制伏了${pick(['逃走的銀背猩猩', '暴走的一角兔', '迷路的狗頭人', '逃走的洞窟蜥蜴'])}。`, 'philia');
@@ -1137,7 +1137,7 @@ function answerOffer(c, yes) {
     if (!m || m.k !== 'w_foe') return null;
     scaleFoe(c, m, { n: n.n, lv: n.lv, mult: 1, cap: false, tier: npcTier(n) });
     m.duel = n.id; x.duel = { id: n.id, mid: m.id };
-    A.log(c, 'danger ev', `你拔出武器。${n.n} 擺好了架式——決鬥開始！（HP 掉到 30% 以下就算輸）`);
+    A.log(c, 'danger ev', `你拔出武器。${n.n} 擺好了架式——決鬥開始！`);
   }
   return null;
 }

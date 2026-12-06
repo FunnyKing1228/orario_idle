@@ -129,7 +129,7 @@ function renderMons(v) {
       e = { el: document.createElement('div'), hp: m.hp };
       e.el.className = 'mon' + (m.boss ? ' boss' : m.elite ? ' elite' : m.rare ? ' rare' : '');
       e.el.dataset.id = m.id;
-      e.el.innerHTML = `<div class="top"><b>${esc(m.n)}</b>${m.alv ? lvb(m.alv, m.tier) : `<span class="lv" title="怪物的強度等級（跟冒險者的 Lv 是不同的刻度）">危險度 ${m.lv}</span>`}<span class="hpn"></span></div><div class="hpbar"><i></i></div><div class="tb"><i></i></div><div class="mch"></div><div class="mst"></div><div class="mtg small"></div>`;
+      e.el.innerHTML = `<div class="top"><b>${esc(m.n)}</b>${m.alv ? lvb(m.alv, m.tier) : `<span class="lv" >危險度 ${m.lv}</span>`}<span class="hpn"></span></div><div class="hpbar"><i></i></div><div class="tb"><i></i></div><div class="mch"></div><div class="mst"></div><div class="mtg small"></div>`;
       monEls.set(m.id, e); box.appendChild(e.el);
     }
     if (m.hp < e.hp) float(e.el, '-' + (e.hp - m.hp));
@@ -192,19 +192,21 @@ function render(m) {
   }
   const st = v.stair;
   $('expBar').style.width = (st ? st.pct : 100) + '%';
-  $('expTxt').textContent = st ? (st.lock && st.pct >= 99 ? `B${st.f} 的樓梯找到了（中層要 Lv.2）` : `B${st.f} 探索 ${st.pct}%`) : '全部探索完畢';
+  $('expTxt').textContent = st ? (st.pct >= 99 ? (st.lock ? `B${st.f} 往下的樓梯找到了，但公會不准 Lv.1 進中層。` : `B${st.f} 往下的樓梯找到了。`) : `B${st.f} ${st.pct < 30 ? '大半還沒走過' : st.pct < 70 ? '摸熟了一半' : '快找到往下的樓梯了'}`) : '整座地下城都走遍了。';
+  $('expTxt').title = st ? `探索 ${st.pct}%` : '';
   $('incH').textContent = v.incH ? `+₣${fmt(v.incH)}/h` : '';
   // 偉業：兩個條件都要（偉業夠、至少一項能力到 D）
   if (v.excNeed) {
     const a = Math.min(1, v.exc / v.excNeed), b = Math.min(1, v.best / v.lvStat);
     $('excBar').style.width = (Math.min(a, b) * 100) + '%';
     $('excBar').parentNode.classList.toggle('ready', v.canLv);
-    $('excTxt').innerHTML = v.canLv ? '<span class="gold">★ 可以升級了！回地面找主神更新恩惠</span>'
-      : `${lvb(v.lv, v.tier || 0)} <span class="dim">升 Lv.${v.lv + 1} 要：</span><span class="${a >= 1 ? 'gold' : 'dim'}">偉業 ${v.exc}/${v.excNeed}</span> ・ <span class="${b >= 1 ? 'gold' : 'dim'}">最高能力 ${v.best}/${v.lvStat}（D）</span>`;
+    const p = Math.min(a, b);
+    $('excTxt').innerHTML = v.canLv ? '<span class="gold">★ 背上的恩惠在發燙，該回去讓主神看看了。</span>'
+      : `${lvb(v.lv, v.tier || 0)} <span class="dim">${p < .3 ? '恩惠上的光還很淡。' : p < .75 ? '背上的神聖文字偶爾會發熱。' : '離下一次升級不遠了。'}</span>`;
+    $('excTxt').title = `偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}（D）`;
   } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
   $('money').textContent = fmt(v.money); $('potions').textContent = v.potions;
   $('bag').textContent = v.bagN ? `背包 ${v.bagN} 件 ≈ ₣${fmt(v.bagV)}` : '背包是空的';
-  { const n = nextHint(v); $('nextTxt').hidden = !n; if (n) $('nextTxt').innerHTML = `<b>下一步</b> ${esc(n)}`; }
   // 隊伍（現在只有自己）
   // 隊伍卡：組隊模組（party_ui.js）設了 OI.ownsParty 就交給它畫
   if (!window.OI || !OI.ownsParty) {
@@ -231,7 +233,7 @@ function render(m) {
     const on = v.skills.filter((s) => s.on), off = v.skills.filter((s) => !s.on);
     h += `<div class="cardh small">技能 <span class="dim">${on.length}/${v.skills.length}</span></div>`;
     h += on.map((s) => `<div class="skill on"><b>【${esc(s.n)}】</b> <span class="dim small">${esc(s.d)}</span></div>`).join('');
-    h += off.map((s) => `<div class="skill off" title="條件達成後，下次更新恩惠時覺醒"><span>？？？</span> <span class="dim small">${esc(s.hint)}</span>${s.ready ? '<span class="gold small"> 更新恩惠看看</span>' : s.pct >= 50 ? `<span class="dim small"> ${s.pct}%</span>` : ''}</div>`).join('');
+    h += off.map((s) => `<div class="skill off" ><span>？？？</span> <span class="dim small">${esc(s.hint)}</span>${s.ready ? '<span class="gold small"> 更新恩惠看看</span>' : s.pct >= 50 ? `<span class="dim small"> ${s.pct}%</span>` : ''}</div>`).join('');
     $('skills').innerHTML = h;
   });
   renderEv(v);
@@ -241,7 +243,7 @@ function render(m) {
   const fn = (f) => f ? `B${f}` : '地面';
   $('where').innerHTML = trip ? `<span class="fl">移動中</span> ・ <span class="an">${fn(trip.from)} → ${fn(trip.to)}</span>`
     : town ? '<span class="fl">地面</span> ・ <span class="an">巴別塔廣場</span>' : `<span class="fl">${v.loc.f === 0 ? '地面' : `第 ${v.loc.f} 層`}</span> ・ <span class="an">${esc(v.area.n)}</span>`;
-  $('trait').textContent = trip ? `${trip.at > 0 && trip.at !== trip.from ? `正經過 B${trip.at}。` : ''}${trip.ev ? trip.ev : trip.to > trip.from ? '沿著樓梯往下走。' : '背著戰利品往上走。'}` : town ? '迷宮都市歐拉麗的中心。公會、主神、商店都在這裡。' : (v.area.d || '一般的地下城通道。');
+  $('trait').textContent = trip ? `${trip.at > 0 && trip.at !== trip.from ? `正經過 B${trip.at}。` : ''}${trip.ev ? trip.ev : trip.to > trip.from ? '沿著樓梯往下走。' : '背著戰利品往上走。'}` : town ? '巴別塔下人來人往，冒險者的喧鬧聲從四面八方湧來。' : (v.area.d || '一般的地下城通道。');
   const at = !town && !trip ? v.area.t : null, safe = at === 'safe';
   $('danger').textContent = trip ? '' : town ? '安全' : at === 'safe' ? '安全樓層' : at === 'boss' ? (v.bx && !v.bx.alive ? '樓層主（已討伐）' : '樓層主') : at === 'spring' ? '較安全' : at ? '危險' : '一般';
   $('danger').className = 'dtag small ' + (trip ? '' : town || safe || at === 'spring' ? 'safe' : at === 'boss' || (at && at !== 'spring') ? 'risk' : '');
@@ -292,7 +294,7 @@ function renderDev(v) {
   once('dev', v.devPick, () => {
     const god = (v.world && v.world.godN) || '主神';
     $('devModal').innerHTML = `<div class="mbox devbox" role="dialog" aria-label="升級：選一個發展能力"><div class="dim small">恩惠更新・升級</div><div class="lvbig">Lv.${v.lv}</div>
-      <div>${esc(god)}：「恭喜你，升級了！新的發展能力，選一個吧。」</div><div class="dim small">選了就不能改。</div>
+      <div>${esc(god)}：「恭喜你，升級了！新的發展能力，選一個吧。」</div><div class="dim small">一旦選了，就沒有回頭路。</div>
       <div class="devs">${v.devPick.map((d) => `<button class="btn" data-act="dev" data-k="${d.k}"><b>${esc(d.n)}</b><small>${esc(d.d)}</small></button>`).join('')}</div></div>`;
     setTimeout(() => { const b = $('devModal').querySelector('button'); if (b) b.focus(); });
   });
@@ -306,12 +308,12 @@ function renderTown(v) {
     const focused = document.activeElement && document.activeElement.id === 'potN';
     $('town').innerHTML = `
       <div class="tile shop guild"><span class="ic">⚖</span><b>公會</b><small>魔石 ${v.stoneN} 個・倉庫素材 ${matN} 個</small>
-        <div class="row"><button class="btn" data-sell="stones" ${v.stoneN ? '' : 'disabled title="身上沒有魔石"'}>換魔石 ₣${fmt(v.bagV)}</button><button class="btn" data-sell="mats" ${matV ? 'title="會留下訂做清單要用的素材和蒼晶、金核"' : `disabled title="${matN ? '剩下的都是訂做要用的素材' : '倉庫沒有素材'}"`}>賣素材 ₣${fmt(matV)}</button></div>
+        <div class="row"><button class="btn" data-sell="stones" ${v.stoneN ? '' : 'disabled title="身上沒有魔石"'}>換魔石 ₣${fmt(v.bagV)}</button><button class="btn" data-sell="mats" ${matV ? '' : `disabled title="${matN ? '剩下的都是訂做要用的素材' : '倉庫沒有素材'}"`}>賣素材 ₣${fmt(matV)}</button></div>
         ${v.quest ? `<div class="row"><small>任務「${esc(v.quest.n)}」${v.quest.have}/${v.quest.need}</small>${v.quest.done ? '<button class="btn" data-act="quest">領獎勵</button>' : ''}</div>` : ''}</div>
       <button class="tile" data-tabgo="shop"><span class="ic">⚒</span><b>商店</b><small>九格裝備・訂做</small></button>
       <button class="tile" data-tabgo="forge"><span class="ic">✧</span><b>工坊</b><small>強化・魔石</small></button>
-      <button class="tile ${pendN || v.canLv ? 'hot' : ''}" data-a="update" ${pendN ? '' : 'disabled title="打怪累積能力之後，回來找主神更新"'}><span class="ic">✦</span><b>主神</b><small>${pendN ? `更新恩惠 +${pendN}` : '沒有待更新的能力'}</small></button>
-      <div class="tile shop"><span class="ic">⚗</span><b>藥舖</b><small>回復藥水 ₣${c}・最多買得起 ${Math.floor(v.money / c)} 瓶</small>
+      <button class="tile ${pendN || v.canLv ? 'hot' : ''}" data-a="update" ${pendN ? '' : 'disabled'}><span class="ic">✦</span><b>主神</b><small>${pendN ? `更新恩惠 +${pendN}` : '沒有待更新的能力'}</small></button>
+      <div class="tile shop"><span class="ic">⚗</span><b>藥舖</b><small>回復藥水 ₣${c}</small>
         <form class="row" id="buyForm"><input type="number" id="potN" min="1" max="9999" value="${potQty}"><button class="btn">買</button><button type="button" class="btn" id="potMax">最多</button></form>
         <small id="potCost"></small></div>
       <button class="tile" data-go="${v.maxFloor}:${v.floors[v.maxFloor - 1].areas[0].k}"><span class="ic">⇣</span><b>下地下城</b><small>直接去 B${v.maxFloor}</small></button>`;
@@ -330,14 +332,14 @@ function renderRoute(v) {
   // 深的在上面（未解鎖的下一層在最上面），跟 SAO 一樣目前位置附近一眼看得到
   for (const F of [...v.floors].reverse()) {
     if (!F.open) {
-      h += `<div class="rt lock"><span class="mk">×</span><span class="an">B${F.f} ${esc(F.n)}</span><span class="cur">未解鎖：B${F.f - 1} 探索 ${v.stair ? v.stair.pct : 0}%${v.stair && v.stair.lock ? '・中層要 Lv.2' : ''}</span></div>`;
+      h += `<div class="rt lock"><span class="mk">×</span><span class="an">B${F.f} ${esc(F.n)}</span><span class="cur">${v.stair && v.stair.lock && v.stair.pct >= 99 ? '公會不准 Lv.1 進中層。' : '還沒找到下去的樓梯。'}</span></div>`;
       continue;
     }
     h += `<div class="rfloor">B${F.f}<small>${esc(F.n)}</small></div>`;
     for (const a of F.areas) {
       const here = !v.loc.town && v.loc.f === F.f && v.loc.zone === a.k;
       // 安全樓層沒有怪，不寫 Lv；樓層主的房間標出牠現在的狀態
-      const lv = a.safe ? '' : `<span class="lvr" title="怪物的危險度（跟冒險者的 Lv 是不同的刻度）">危險度 ${a.lo === a.hi ? a.lo : a.lo + '–' + a.hi}</span>`;
+      const lv = a.safe ? '' : `<span class="lvr" >危險度 ${a.lo === a.hi ? a.lo : a.lo + '–' + a.hi}</span>`;
       const tag = a.safe ? '<span class="tr safe">安全樓層・沒有怪物</span>' : a.boss ? `<span class="tr risk">樓層主${v.bx ? v.bx.alive ? `・${esc(v.bx.n)}` : '（已討伐）' : ''}</span>` : a.s ? `<span class="tr">${esc(a.s)}</span>` : '';
       h += `<div class="rt ${here ? 'here' : ''} ${a.rare ? 'rare' : ''}" data-go="${F.f}:${a.k}" title="${esc(a.d || '')}" tabindex="0" role="button"><span class="mk">${here ? '⌂' : a.rare ? '✧' : '·'}</span><span class="an">${esc(a.n)}</span>${lv}${tag}${here ? '<span class="cur">← 目前位置</span>' : ''}</div>`;
     }
@@ -460,16 +462,32 @@ function cmpTarget(it, off) {
   return { slot: it.slot, cur: G.eq[it.slot] };
 }
 // 換上這件時會連帶被卸下的東西、不能換的原因
+// 手冊的「冒險者須知」：畫面上只寫敘述，規則細節都收在這裡
+const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知</b></div>' + [
+  ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。升級要兩個條件：偉業夠多、至少一項能力到 D。側欄的升級描述把滑鼠移上去可以看到精確數字。'],
+  ['戰術清單', '條件由上往下檢查，第一個成立的就執行。「目標正在蓄力／詠唱」可以接能打斷的武技或「防禦姿態」；「敵人數 ≥ 2」適合範圍武技；「自己 HP &lt; 45%」適合喝藥。目標類的條件會讓行動打向符合條件的那隻怪。「手動使用」會插隊成為下一次出手。'],
+  ['武技熟練度', '用某種武器出手一次，那種武器的熟練度 +1，到了門檻就學會新招。換武器類型，招式和流派都要重練。'],
+  ['魔法', '精神力上限跟「魔力」掛鉤，施法會讓魔力成長。詠唱中被打中可能斷掉（損失一半精神力）。施放後精神力剩不到 10% 會 Mind Down：昏倒幾秒，什麼都不能做。「保留」設 0% 就是全力施放；留得夠多就不會因為自己施法倒下。魔導書讀了直接學會，佔一格魔法欄；強化種和稀有怪偶爾也會掉。有些魔法要靠經歷覺醒：條件達成後，下次更新恩惠時出現。'],
+  ['流派樹', '點數從公會任務拿，每升一級再 +2。每個節點 1 點；越下面的層要在那個流派投入越多點：第 1、2 層 Lv.1 就能學，第 3 層要 Lv.2，第 4 層「關鍵」（改規則、二選一）要 Lv.3，第 5 層「頂點」要 Lv.4。學會的節點從熟練度 I（效果 40%）開始，用得越多越強，到 V 是 100%；重置流派不會清掉熟練度。Lv.2 起，兩個流派各投入足夠點數可以學它們之間的組合技；Lv.3 起有三流派組合技（組合不算進任何流派的點數）。'],
+  ['NPC 隊友', '坦（前排）會吸引怪物的注意，輸出（後排）專心打，治療會補血、解毒。隊友打倒的怪不會讓你的能力成長，成長只來自你自己的戰鬥。'],
+  ['真人組隊', '隊長決定去哪裡、要不要狩獵。只能邀請在線上、跟你在同一層（或都在地面）的人。最多 4 人，加上 NPC 隊友最多 6 人。實力差很多的時候，強的人打共用的怪會收斂力道（壓等）。擊倒的收穫由有出手的人平分。'],
+  ['眷族與聲望', '聲望靠懸賞、救人、怪物祭、交易累積；被你檢舉或在戰爭遊戲打敗的眷族會記恨。和某個眷族變好，他們的盟友也會對你有好感，仇家則相反。改宗後 3 個世界日內不能再改。本部擴建和招募從眷族資金扣，設施最高等級＝本部等級 +1。'],
+  ['交情', '請客和送禮會提升好感（每人每天各一次，看個性喜歡哪一種）。好感 30 可以約好一起下地城，60 可以邀請他加入你的眷族（只限小眷族、Lv.3 以下）。'],
+  ['懸賞與收購價', 'NPC 冒險者也在搶懸賞，先完成的拿獎金。打怪型的完成時自動登記，回到地面領錢；素材型的在地面交。素材收購價每個世界小時都在變：某一層被大量獵就跌、遠征回來會崩、有人大量收購就漲，倍率 0.6～1.6。'],
+  ['戰爭遊戲', '眷族之間的緊張升高到極限時就會開打。全城開放下注（最多 ₣10,000），結果由雙方實力加運氣決定。'],
+  ['寄賣所、二手攤', '寄賣所：自己定價，別人用法利買，成交收一點手續費，錢在你回到地面時入帳（離線也能成交）。掛太久沒賣掉會退回；定價不能低於賣給商店的價格。二手攤照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品，定時換一批。'],
+  ['料理、時間', '料理吃了之後，下一趟下地城有效，回到地面就消化掉。世界的一天比現實快得多；伺服器關著的時候，世界的時間也停著。'],
+].map(([t, d]) => `<details><summary>${t}</summary><div class="small">${d}</div></details>`).join('') + '</section>';
 function equipNotes(it, off) {
   const n = [], main = G.eq.weapon, sh = G.eq.shield;
   if (off) { n.push(!main || !main.offOk ? ['bad', '主手要是短刀或單手劍，才能拿第二把武器。'] : ['info', `雙持：普攻後有機率用副手追擊（${it.sub === 'dagger' ? '短刀約一半' : '單手劍約三分之一'}的機會），追擊不算在「每秒傷害」裡。`]); return n; }
-  if (it.slot === 'shield' && main && main.twoHand) n.push(['bad', `拿著雙手武器（${main.n}），不能再拿盾。`]);
+  if (it.slot === 'shield' && main && main.twoHand) n.push(['bad', `雙手握著${main.n}，騰不出手拿盾。`]);
   // 換武器類型：熟練度、流派、戰術清單的武技都跟著武器走（PLAYTEST C6）
   const curT = main ? main.sub : (V && V.wt);
-  if (it.slot === 'weapon' && curT && it.sub && it.sub !== curT) n.push(['bad', `這會從${CAT.wtype[curT] || curT}換成${CAT.wtype[it.sub] || it.sub}：流派樹和武技是照武器類型的，換過去要重新練。`]);
+  if (it.slot === 'weapon' && curT && it.sub && it.sub !== curT) n.push(['bad', `換成${CAT.wtype[it.sub] || it.sub}，用${CAT.wtype[curT] || curT}練出來的招式就得從頭來過。`]);
   if (it.slot === 'weapon' && sh) {
-    if (it.twoHand) n.push(['warn', `雙手武器：副手的 ${sh.n} 會收回背包。`]);
-    else if (!it.offOk && sh.slot === 'weapon') n.push(['warn', `${CAT.wtype[it.sub]}不能雙持：副手的 ${sh.n} 會收回背包。`]);
+    if (it.twoHand) n.push(['warn', `${sh.n} 得收起來。`]);
+    else if (!it.offOk && sh.slot === 'weapon') n.push(['warn', `${sh.n} 得收起來。`]);
   }
   return n;
 }
@@ -509,31 +527,17 @@ function itemActs(it, town) {
   if (it.lim > it.tries || !it.stone) a += `<button class="btn small" data-act="toshop" data-id="${it.id}">強化 ›</button>`;
   return a + '</span>';
 }
-// 常駐的「下一步」提示（專家評測 #6）：一次只給一件最該做的事
-function nextHint(v) {
-  const town = !!(v.loc && v.loc.town), q = v.quest, st = v.stair;
-  const pend = Object.values(v.pend || {}).reduce((a, b) => a + b, 0);
-  if (v.canLv) return '';
-  if (q && q.done) return town ? `到「任務」分頁領「${q.n}」的獎勵。` : `任務「${q.n}」完成了，回地面領獎勵。`;
-  if (v.invN >= v.invMax) return '裝備背包滿了，回地面賣掉或分解用不到的裝備。';
-  if (pend >= 40) return town ? `找主神更新恩惠，${pend} 點能力等著加上去。` : `有 ${pend} 點能力還沒更新，回地面找主神。`;
-  if (q) return `任務「${q.n}」：${q.goal}（${q.have}/${q.need}）`;
-  if (st && st.lock && st.pct >= 99) return `B${st.f + 1} 以下是中層，要先升到 Lv.2。`;
-  if (st) return `把 B${st.f} 探索到 100%，就能往 B${st.f + 1} 走。`;
-  return '';
-}
 // 選中的裝備：詳細＋比較（比較的數字由 gearLive 另外填，按鈕不會被換掉）
 function gearDetail(it, town) {
   const t = cmpTarget(it, cmpOff && it.offOk && !it.worn);
   let h = `<div class="gdet q-${it.q}">
     <div class="ihead"><b>${iname(it)}</b><span class="qtag">${QN(it.q)}</span><span class="sp"></span><button class="x" data-act="desel" title="收起（Esc）" aria-label="收起">×</button></div>
     <div class="dim small">${esc(subN(it))}・${srcN(it)}${it.lim ? `・強化 ${it.tries}/${it.lim}` : '・不能強化'}${it.lock ? '・<span class="gold">已鎖</span>' : ''}${it.worn ? '・裝備中' : ''}</div>
-    <div class="row iacts">${itemActs(it, town)}</div>${town ? '' : '<div class="note fighthint">在地下城裡也能換裝備，但怪物在眼前的時候不行。</div>'}`;
+    <div class="row iacts">${itemActs(it, town)}</div>`;
   if (it.offOk && !it.worn) h += `<div class="seg" role="tablist"><span class="dim small">比較：</span>
     <button class="${cmpOff ? '' : 'on'}" data-cmpoff="0">主手${G.eq.weapon ? '（' + esc(G.eq.weapon.n) + '）' : ''}</button><button class="${cmpOff ? 'on' : ''}" data-cmpoff="1">副手${G.eq.shield ? '（' + esc(G.eq.shield.n) + '）' : '（空）'}</button></div>`;
   for (const [k, s] of equipNotes(it, cmpOff && it.offOk && !it.worn)) h += `<div class="note ${k}">${esc(s)}</div>`;
   h += pasBox(it);
-  if (!it.worn && t.cur && t.cur.pas && (!it.pas || it.pas.n !== t.cur.pas.n)) h += `<div class="note warn">換上後會失去身上「${esc(t.cur.n)}」的被動【${esc(t.cur.pas.n)}】。</div>`;
   h += `<div class="gcmp"><div class="cmpsec"><div class="cmph">${it.worn ? '卸下會少掉' : t.cur ? `屬性 <span class="dim">vs 身上的${esc(SN(t.slot))}「${esc(t.cur.n)}」</span>` : `屬性 <span class="dim">（${esc(SN(t.slot))}目前是空的）</span>`}</div>${attrCmp(it, t)}</div>
     <div class="cmpsec"><div class="cmph">${it.worn ? '卸下後的戰鬥數值' : '換上後的戰鬥數值'}</div><div class="fcmp" data-pvid="${it.id}"><div class="dim small">計算中…</div></div></div></div>`;
   if (it.d) h += `<div class="idesc">${esc(it.d)}</div>`;
@@ -703,7 +707,7 @@ function renderForge(v) {
   once('forge', [v.invVer, sel, enhN, v.money, !!v.loc.town, !!CAT], () => {
     if (!G || !CAT) { $('tab-forge').innerHTML = '<div class="empty-s">讀取裝備中…</div>'; return; }
     const town = !!v.loc.town, ws = G.ws || {};
-    let h = town ? '' : '<div class="note warn">要回到地面才能強化、用魔石、買石頭。可以先在這裡挑好。</div>';
+    let h = town ? '' : '<div class="note warn">鐵匠的爐火在地面上。</div>';
     const cand = allItems().filter((x) => x.lim > x.tries || !x.stone);
     const it = sel && cand.find((x) => x.id === sel);
     h += `<section class="gsec"><div class="sech"><b>可以處理的裝備</b><span class="dim small">${cand.length}</span><span class="sp"></span><span class="dim small">強化石 ${ws.enh || 0}・₣${fmt(v.money)}</span></div><div class="ilist">`;
@@ -723,7 +727,7 @@ function forgeDetail(it, v, town, ws) {
     const r = Math.round(enhRateC(it, enhN) * 100), okN = (ws.enh || 0) >= enhN, okM = v.money >= it.cost;
     h += `<div class="cmph">強化 <span class="dim">第 ${it.tries + 1}/${it.lim} 次・工錢 ₣${fmt(it.cost)}</span></div>
       <div class="row"><span class="small">放幾顆強化石</span><button class="btn small" data-enhn="-1" ${dis(enhN <= 1, '最少 1 顆')}>−</button><b>${enhN}</b><button class="btn small" data-enhn="1" ${dis(enhN >= 10, '最多 10 顆')}>＋</button><span class="dim small">有 ${ws.enh || 0}</span><span class="sp"></span><span>成功率 <b class="${r >= 80 ? 'up' : r < 50 ? 'down' : ''}">${r}%</b></span></div>
-      ${it.brk ? `<div class="note bad">失敗時有 ${it.brk}% 機率碎掉。</div>` : ''}
+      ${it.brk ? `<div class="note bad">失手的話，有 ${it.brk}% 會碎掉。</div>` : ''}
       ${!okN ? '<div class="note warn">強化石不夠（下面可以買）。</div>' : !okM ? '<div class="note warn">工錢不夠。</div>' : ''}
       <div class="dirs">${it.dirs.map((d) => `<button class="btn" data-act="enhance" data-id="${it.id}" data-dir="${d}" ${dis(!town || !okN || !okM, !town ? '要回到地面才能強化' : !okN ? '強化石不夠' : '工錢不夠')}><b>${esc(CAT.dirs[d].n)}</b><small>${esc(CAT.dirs[d].t)}</small></button>`).join('')}</div>`;
   } else h += '<div class="dim small">強化次數用完了。</div>';
@@ -739,8 +743,7 @@ function filterHtml() {
     <div class="row">${[['all', '全部撿'], ['top', '只撿名品、珍品'], ['noLow', '不撿正品、上品'], ['acc', '只撿飾品']].map(([k, n]) => `<button class="btn small" data-act="fpreset" data-k="${k}">${n}</button>`).join('')}</div>
     <div class="fwrap"><table class="fgrid"><tr><th></th>${CAT.qorder.map((q) => `<th class="q-${q}">${QN(q)}</th>`).join('')}</tr>` +
     CAT.slots.map((s) => `<tr><td>${esc(SN(s))}</td>${CAT.qorder.map((q) => `<td><input type="checkbox" data-fs="${s}" data-fq="${q}" aria-label="${esc(SN(s))}・${QN(q)}" ${F.grid[s][q] !== false ? 'checked' : ''}></td>`).join('')}</tr>`).join('') +
-    `</table></div><label class="row small">不撿 B<input type="number" id="fMin" class="ninp" min="0" max="${CAT.maxFloor}" value="${F.minF || 0}"> 以前樓層掉的裝備（0＝都撿）</label>
-    <div class="dim small">沒撿的會在戰鬥紀錄寫「沒撿」。背包最多 ${G.max} 件，滿了就撿不起來。</div></section>`;
+    `</table></div><label class="row small">不撿 B<input type="number" id="fMin" class="ninp" min="0" max="${CAT.maxFloor}" value="${F.minF || 0}"> 以前樓層掉的裝備（0＝都撿）</label></section>`;
 }
 function gearRow(g, right) {
   return `<div class="grow"><div><b>${esc(g.n)}</b><div class="dim small">${esc(g.line || '')}</div></div><div class="gact">${right}</div></div>`;
@@ -787,9 +790,7 @@ function renderShop(v) {
     if (!CAT || !G) { $('tab-shop').innerHTML = '<div class="empty-s">讀取商品中…</div>'; return; }
     const L = CAT.gear.filter((x) => x.src === 'shop' || x.src === 'craft');
     const cnt = (s) => L.filter((x) => s === 'all' || x.slot === s).length;
-    let h = town ? '' : '<div class="note warn">要回到地面才能買東西和訂做。可以先在這裡比較。</div>';
-    h += '<div class="dim small">點任一列可以展開，跟身上的裝備逐條比較（右邊的 ▲▼ 是換上後的戰力變化）。</div>';
-    h += `<div class="dim small">商店和鐵匠做的都是「正品」。商店貨不能強化；訂做的可以拿去工坊強化。打怪會掉更好的。右邊的 ▲▼ 是換上之後戰力的變化，點一列看逐條比較。</div>`;
+    let h = town ? '' : '<div class="note warn">店都在地面上。</div>';
     h += `<div class="chips">${['all', ...CAT.slots].map((s) => `<button class="chip ${shopSlot === s ? 'on' : ''}" data-sslot="${s}">${s === 'all' ? '全部' : esc(SN(s))}<i>${cnt(s)}</i></button>`).join('')}</div>`;
     for (const slot of CAT.slots) {
       if (shopSlot !== 'all' && shopSlot !== slot) continue;
@@ -818,7 +819,7 @@ function renderTab(v) {
     page.innerHTML = `<section class="gsec"><div class="sech"><b>生存設定</b></div>
       <label class="check"><input type="checkbox" id="tStop" ${t.stopNoPot ? 'checked' : ''}><span></span>藥水用光時停止自動狩獵</label>
       <div class="slider"><label for="tEng">自動挑戰：HP <b id="tEngV">${t.engageAt || 0}%</b> 以上才引新的怪</label><input type="range" min="0" max="100" step="5" id="tEng" value="${t.engageAt || 0}"></div>
-      <div class="dim small">HP 不夠時先不引新的怪，等兩波之間自然回血。設 0% 就是一直打。</div>
+      <div class="dim small">血不夠就先喘口氣，不急著引下一波。</div>
       <div class="slider"><label for="tMino">遇到牛頭人（異常事態）來不及決定時</label><select id="tMino"><option value="flee" ${t.mino !== 'fight' ? 'selected' : ''}>逃跑</option><option value="fight" ${t.mino === 'fight' ? 'selected' : ''}>迎戰</option></select></div></section>
       <section class="gsec"><div class="sech"><b>戰術清單</b></div>
       <div class="small">每次輪到你出手要做什麼（喝藥、撤退、武技、魔法…）在「戰術清單」裡排：從上往下檢查，第一條成立的就做。</div>
@@ -861,11 +862,11 @@ function renderTab(v) {
   else if (tab === 'book') once('book', v.book, () => {
     const seen = v.book.filter((b) => b.kills).length, fl = (b) => `B${b.fl[0]}${b.fl.length > 1 ? '–' + b.fl.at(-1) : ''}`;
     $('tab-book').innerHTML = `<section class="gsec"><div class="sech"><b>怪物手冊</b><span class="dim small">見過 ${seen}/${v.book.length} 種</span></div>
-      <div class="dim small">打倒過的怪才會寫上名字和素材。打倒 5 隻以上，戰鬥中就看得到牠的弱點和抗性。</div>
+      <div class="dim small">沒打倒過的怪，冊子上只有一團影子。</div>
       <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">危險度</th><th>出沒</th><th class="n">擊倒</th><th>素材</th></tr></thead><tbody>` +
       v.book.map((b) => b.kills
         ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">${fmt(b.kills)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
-        : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td>？？？</td></tr>`).join('') + `</tbody></table></div></section>`;
+        : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td>？？？</td></tr>`).join('') + `</tbody></table></div></section>` + RULES;
   });
 }
 
@@ -917,7 +918,7 @@ document.body.addEventListener('click', (e) => {
       case 'talent': return cmd('talent', { k: d.k });
       case 'talreset': if (confirm('重置天賦？')) cmd('talreset'); return;
       case 'evans': return cmd('evans', { ans: d.ans });
-      case 'dev': { const n = ac.querySelector('b'); if (confirm(`選「${n ? n.textContent : d.k}」當新的發展能力？\n選了就不能改。`)) cmd('dev', { k: d.k }); return; }
+      case 'dev': { const n = ac.querySelector('b'); if (confirm(`選「${n ? n.textContent : d.k}」當新的發展能力？\n一旦選了，就沒有回頭路。`)) cmd('dev', { k: d.k }); return; }
     }
   }
   const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat]'); if (!b || b.disabled || !V) return;
