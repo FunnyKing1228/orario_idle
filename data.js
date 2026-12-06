@@ -75,6 +75,22 @@ const MON = {
   ogre:    { n: '白宮巨人',   lv: 31, hp: 900, atk: 70, def: 30, spd: 35, dex: 120, val: 1450, tags: ['armored'], weak: ['thunder'], resist: ['ice'], tele: { every: 4, k: 2.8, n: '把石柱扛上肩', verb: '整根石柱砸了下來', aoe: 1, brk: 1, st: { stun: [.6, 2] } } },
   pwisp:   { n: '白焰鬼火',   lv: 30, hp: 360, atk: 50, def: 6,  spd: 80, dex: 200, val: 1250, tags: ['flying', 'caster'], weak: ['ice', 'wind'], resist: ['fire', 'light'], tele: { every: 3, k: 1.5, n: '火光轉白', verb: '炸開一團白色的火焰', aoe: 1, mag: 1, cast: 1, st: { burn: [.8, 6] } } },
   pgolem:  { n: '白宮的守門像', lv: 32, hp: 2400, atk: 64, def: 40, spd: 35, dex: 130, val: 14000, rare: 1, tags: ['armored', 'guardian'], weak: ['thunder'], tele: { every: 4, k: 2.6, n: '石像的眼睛亮了', verb: '石戟橫掃整個大廳', aoe: 1, st: { stun: [.6, 2] } } },
+  // 深層 B38–48（DEEP_PLAN E，Lv.4）：熔岩層（一直被烤）、冰原（出手變慢）、闇之森（怪先手＋迷霧）
+  mslug:   { n: '熔岩蛞蝓',   lv: 32, hp: 820, atk: 58, def: 30, spd: 30, dex: 110, val: 1600, tags: ['armored', 'regen'], weak: ['ice'], resist: ['fire'], hit: { burn: [.4, 6] }, tele: { every: 4, k: 1.6, n: '背上的熔岩鼓了起來', verb: '噴出一片岩漿', aoe: 1, mag: 1, st: { burn: [1, 8] } } },
+  firebird:{ n: '火鳥',       lv: 33, hp: 480, atk: 66, def: 12, spd: 95, dex: 210, val: 1650, tags: ['flying'], weak: ['ice', 'wind'], resist: ['fire'], tele: { every: 3, k: 2.2, n: '火焰的翅膀張開', verb: '帶著火焰俯衝向最虛弱的人', tg: 'weak', st: { burn: [.8, 6] } } },
+  lgolem:  { n: '熔岩魔像',   lv: 34, hp: 1100, atk: 72, def: 40, spd: 30, dex: 110, val: 1750, tags: ['armored', 'guardian'], weak: ['ice'], resist: ['fire', 'thunder'], tele: { every: 4, k: 2.8, n: '胸口的岩漿發亮', verb: '熔岩的拳頭砸在地上', aoe: 1, brk: 1, st: { burn: [.6, 6], stun: [.4, 1.5] } } },
+  hellhnd: { n: '地獄犬',     lv: 33, hp: 560, atk: 68, def: 16, spd: 90, dex: 190, val: 1650, tags: ['swarm', 'berserk'], weak: ['ice'], resist: ['fire'], hit: { burn: [.3, 5] }, tele: { every: 3, k: 1.8, n: '低吼，嘴角冒煙', verb: '整群噴出火焰', aoe: 1, mag: 1, st: { burn: [.6, 6] } } },
+  fwyrm:   { n: '赤炎龍',     lv: 36, hp: 3200, atk: 76, def: 38, spd: 60, dex: 180, val: 22000, rare: 1, tags: ['flying', 'armored'], weak: ['ice'], resist: ['fire'], tele: { every: 3, k: 2.4, n: '深吸一口氣，喉嚨發紅', verb: '吐出一整道烈焰', aoe: 1, mag: 1, cast: 1, st: { burn: [1, 8] } } },
+  fwolf:   { n: '霜狼',       lv: 35, hp: 600, atk: 70, def: 18, spd: 95, dex: 200, val: 1800, tags: ['swarm'], weak: ['fire'], resist: ['ice'], tele: { every: 3, k: 1.8, n: '仰頭長嚎，吐出白霧', verb: '整群撲了上來', aoe: 1, st: { slow: [.6, 4] } } },
+  yeti:    { n: '冰原巨猿',   lv: 36, hp: 1200, atk: 78, def: 30, spd: 45, dex: 140, val: 1950, tags: ['berserk', 'guardian'], weak: ['fire'], resist: ['ice'], tele: { every: 4, k: 2.8, n: '捶胸咆哮', verb: '舉起冰塊砸了下來', aoe: 1, brk: 1, st: { stun: [.6, 2] } } },
+  iwyrm:   { n: '冰晶蛇',     lv: 35, hp: 700, atk: 72, def: 24, spd: 75, dex: 190, val: 1850, weak: ['fire'], resist: ['ice', 'thunder'], hit: { slow: [.3, 3] }, tele: { every: 3, k: 2.2, n: '鱗片豎起', verb: '咬住最虛弱的人，傷口結了霜', tg: 'weak', st: { slow: [.8, 5] } } },
+  fwitch:  { n: '冰霧女妖',   lv: 36, hp: 520, atk: 58, def: 10, spd: 65, dex: 180, val: 1900, tags: ['caster', 'flying'], weak: ['fire'], resist: ['ice', 'dark'], tele: { every: 3, k: 1.6, n: '輕聲哼唱', verb: '降下一陣冰雹', aoe: 1, mag: 1, cast: 1, st: { slow: [.8, 5] } } },
+  wdeer:   { n: '白霜鹿',     lv: 34, hp: 1200, atk: 8,  def: 44, spd: 40, dex: 120, val: 26000, rare: 1, flee: 15, weak: ['fire'] },
+  shade:   { n: '影獸',       lv: 38, hp: 680, atk: 80, def: 16, spd: 100, dex: 220, val: 2100, tags: ['berserk'], weak: ['light'], resist: ['dark'], hit: { bleed: [.4, 6] }, tele: { every: 3, k: 2.4, n: '融進影子裡', verb: '從背後咬住最虛弱的人', tg: 'weak', st: { bleed: [.8, 6] } } },
+  dent:    { n: '黑樹精',     lv: 38, hp: 1400, atk: 74, def: 34, spd: 30, dex: 120, val: 2200, tags: ['armored', 'regen', 'guardian'], weak: ['fire', 'light'], resist: ['dark', 'ice'], tele: { every: 4, k: 2.6, n: '黑色的根鑽進地裡', verb: '根從腳下刺穿上來', aoe: 1, st: { slow: [.6, 4] } } },
+  nmoth:   { n: '夜蛾',       lv: 37, hp: 480, atk: 60, def: 8,  spd: 85, dex: 200, val: 2000, tags: ['flying', 'caster', 'swarm'], weak: ['fire', 'light'], resist: ['dark'], tele: { every: 3, k: 1.4, n: '翅膀抖落鱗粉', verb: '鱗粉讓人頭暈眼花', aoe: 1, mag: 1, st: { poison: [.8, 8], stun: [.3, 1] } } },
+  stalker: { n: '潛伏者',     lv: 39, hp: 760, atk: 86, def: 20, spd: 90, dex: 230, val: 2250, weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.6, n: '霧裡傳來腳步聲', verb: '一刀刺向最虛弱的人', tg: 'weak', st: { bleed: [1, 8] } } },
+  dunicorn:{ n: '黑角獸',     lv: 40, hp: 4000, atk: 84, def: 36, spd: 80, dex: 210, val: 30000, rare: 1, tags: ['berserk'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.6, n: '漆黑的角對準你', verb: '整隻衝了過來', brk: 1, st: { stun: [.6, 2] } } },
   // 深層的樓層主（個人戰，DEEP_PLAN）：在主房（lair）裡等你，打倒一次才找得到往下的樓梯；一段時間後會再出現
   udaeus:  { n: '黑骸骨巨人', lv: 36, hp: 30000, atk: 88, def: 36, spd: 45, dex: 180, val: 60000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'ice'], tele: { every: 3, k: 2.6, n: '從地面拔出一把漆黑的大劍', verb: '黑劍掃過整個白宮', aoe: 1, brk: 1, cast: 1, st: { bleed: [.8, 8] } } },
   amphis:  { n: '雙頭水蛇',   lv: 28, hp: 9000, atk: 62, def: 26, spd: 55, dex: 180, val: 30000, lord: 1, tags: ['regen', 'berserk'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 3, k: 2.2, n: '兩顆頭同時張開了嘴', verb: '一顆吐出高壓水砲、一顆噴出冰霧', aoe: 1, mag: 1, cast: 1, st: { slow: [.6, 4] } } },
@@ -141,6 +157,21 @@ const DROPS = {
   pwisp:   [['白焰的燈芯', 1500, .28]],
   pgolem:  [['白宮的石戟', 30000, .9]],
   udaeus:  [['黑骸骨巨人的黑劍', 80000, 1], ['黑骸骨巨人的骨', 40000, 1]],
+  mslug:   [['熔岩蛞蝓的黏液', 1900, .28]],
+  firebird:[['火鳥的羽毛', 2000, .28]],
+  lgolem:  [['熔岩魔像的核', 2300, .25]],
+  hellhnd: [['地獄犬的牙', 1900, .3]],
+  fwyrm:   [['赤炎龍的逆鱗', 44000, .9]],
+  fwolf:   [['霜狼的毛皮', 2100, .3]],
+  yeti:    [['冰原巨猿的毛', 2400, .25]],
+  iwyrm:   [['冰晶蛇的鱗', 2200, .28]],
+  fwitch:  [['冰霧女妖的面紗', 2300, .25]],
+  wdeer:   [['白霜鹿的角', 50000, .9]],
+  shade:   [['影獸的爪', 2500, .28]],
+  dent:    [['黑樹精的心材', 2800, .25]],
+  nmoth:   [['夜蛾的鱗粉', 2400, .3]],
+  stalker: [['潛伏者的短刀', 2700, .25]],
+  dunicorn:[['黑角獸的角', 60000, .9]],
   amphis:  [['雙頭水蛇的毒牙', 30000, 1], ['雙頭水蛇的鱗', 16000, 1]],
   // 歌利亞：不從擊殺掉落（機率 0），討伐的結算另外發。放在這裡是為了 priceOf 查得到價格
   goliath: [['歌利亞的牙', 24000, 0], ['歌利亞的皮', 12000, 0], ['歌利亞的魔石碎片', 4000, 0]],
@@ -168,6 +199,12 @@ const TRAITS = {
   bone:   { s: '骸骨・亡者復生', d: '亡者的迴廊。倒下的骨頭會再拼起來，除非用火或光燒乾淨', valK: 1.3, bone: .5, lv: 1 },
   // 競技場（B37）：怪物無限湧出，連殺越多魔石和掉落越好；一旦開打就停不下來（血量不夠也照樣湧上來、喘口氣的時間很短）
   arena:  { s: '競技場・連殺', d: '怪物從四面八方不停湧出。連殺越多，收穫越好；但一開打就停不下來', cap: 4, every: .45, regen: .3, lv: 2, arena: 1 },
+  // 熔岩層（B38–41）：打起來就一直被烤（每秒 0.4% 最大 HP，不會烤死）
+  lava:   { s: '熔岩・持續燒傷', d: '腳下是流動的熔岩。打起來就一直被烤，血會慢慢被削掉', valK: 1.3, lava: .004, lv: 1 },
+  // 冰原（B42–45）：手腳凍僵，出手慢兩成
+  ice:    { s: '冰原・行動變慢', d: '風雪刺骨，手腳凍得發僵，出手會慢上一拍', valK: 1.3, chill: .2, lv: 1 },
+  // 闇之森（B46–48）：怪先手，還有霧
+  dwood:  { s: '闇之森・先手＋迷霧', d: '不見天日的森林。霧裡看不清，怪物總是先出手', firstK: 1, mist: .15, valK: 1.4, lv: 2 },
   // 深層樓層主的巢：不會冒出一般的怪，主在的時候就在這裡等你
   lair:   { s: '樓層主', d: '樓層主的巢。打倒牠，才找得到往下的樓梯', noSpawn: 1, noEv: 1, cap: 1, lair: 1 },
   // 組隊模組：樓層主的房間（不會自己出怪，異常事態不會發生）、安全樓層（沒有怪物）
@@ -303,13 +340,47 @@ const FLOORS = {
     { k: 'hall', n: '白柱大廳', t: 'hall', mons: ['spartoi', 'pwisp', 'lizelite'] },
     { k: 'arena', n: '競技場', t: 'arena', mons: ['spartoi', 'lizelite', 'ogre', 'pwisp'] },
     { k: 'lair', n: '白宮深處的王座', t: 'lair', lord: 'udaeus', mons: [] }] },
+  // 深層：熔岩層、冰原、闇之森
+  38: { n: '深層・熔岩之河', areas: [
+    { k: 'main', n: '熔岩之河', mons: ['mslug', 'hellhnd', 'firebird'] },
+    { k: 'lava', n: '岩漿灘', t: 'lava', mons: ['mslug', 'hellhnd', 'lgolem'] }] },
+  39: { n: '深層・火山洞', areas: [
+    { k: 'main', n: '火山洞', mons: ['hellhnd', 'firebird', 'lgolem'], rare: ['fwyrm', .006] },
+    { k: 'lava', n: '熔岩池', t: 'lava', mons: ['lgolem', 'mslug', 'firebird'] }] },
+  40: { n: '深層・灰燼平原', areas: [
+    { k: 'main', n: '灰燼平原', mons: ['firebird', 'lgolem', 'hellhnd', 'mslug'], rare: ['fwyrm', .008] },
+    { k: 'hall', n: '火山口', t: 'hall', mons: ['hellhnd', 'hellhnd', 'firebird'] }] },
+  41: { n: '深層・熔岩瀑布', areas: [
+    { k: 'main', n: '熔岩瀑布', mons: ['lgolem', 'firebird', 'hellhnd'], rare: ['fwyrm', .01] },
+    { k: 'lava', n: '瀑布底', t: 'lava', mons: ['lgolem', 'mslug', 'hellhnd'] }] },
+  42: { n: '深層・冰原', areas: [
+    { k: 'main', n: '冰原', mons: ['fwolf', 'iwyrm', 'yeti'] },
+    { k: 'ice', n: '暴風雪', t: 'ice', mons: ['fwolf', 'fwolf', 'yeti'] }] },
+  43: { n: '深層・冰河', areas: [
+    { k: 'main', n: '冰河', mons: ['iwyrm', 'yeti', 'fwitch'], rare: ['wdeer', .006] },
+    { k: 'ice', n: '冰河裂縫', t: 'ice', mons: ['iwyrm', 'fwitch', 'fwolf'] }] },
+  44: { n: '深層・冰之迴廊', areas: [
+    { k: 'main', n: '冰之迴廊', mons: ['fwitch', 'yeti', 'fwolf', 'iwyrm'], rare: ['wdeer', .008] },
+    { k: 'mist', n: '冰霧', t: 'mist', mons: ['fwitch', 'fwolf', 'iwyrm'] }] },
+  45: { n: '深層・凍土', areas: [
+    { k: 'main', n: '凍土', mons: ['yeti', 'iwyrm', 'fwitch'], rare: ['wdeer', .01] },
+    { k: 'ice', n: '冰窟', t: 'ice', mons: ['yeti', 'yeti', 'fwitch'] }] },
+  46: { n: '深層・闇之森', areas: [
+    { k: 'main', n: '森的邊緣', mons: ['nmoth', 'shade', 'dent'] },
+    { k: 'dwood', n: '闇之森', t: 'dwood', mons: ['shade', 'nmoth', 'stalker'] }] },
+  47: { n: '深層・闇之森深處', areas: [
+    { k: 'main', n: '樹海', mons: ['dent', 'stalker', 'nmoth', 'shade'], rare: ['dunicorn', .006] },
+    { k: 'dwood', n: '霧中', t: 'dwood', mons: ['stalker', 'shade', 'dent'] }] },
+  48: { n: '深層・荒野的入口', areas: [
+    { k: 'main', n: '森與荒野的交界', mons: ['stalker', 'dent', 'shade', 'yeti'], rare: ['dunicorn', .01] },
+    { k: 'dwood', n: '最後的樹林', t: 'dwood', mons: ['shade', 'stalker', 'nmoth'] }] },
 };
 // 深層的樓層主：打倒一次才找得到往下的樓梯；resp 是再出現的秒數（世界時間）
 const LORDS = { 27: { k: 'amphis', zone: 'lair', resp: 7200, wake: '水面……不，整個深潭都在動。' }, 37: { k: 'udaeus', zone: 'lair', resp: 10800, wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。' } };
 const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 2026-12-07：照 FLOORS 最深的一層（目標 B50，見 DEEP_PLAN.md）
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 // 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）
-for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座'], [20, '毒妖蛆的溫床'], [24, '食人花的花圃'], [28, '黑曜石兵的刑場'], [32, '晶蠍的晶窟'], [36, '亡者的大墓']]) {
+for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座'], [20, '毒妖蛆的溫床'], [24, '食人花的花圃'], [28, '黑曜石兵的刑場'], [32, '晶蠍的晶窟'], [36, '亡者的大墓'], [40, '地獄犬的火窟'], [44, '冰原巨猿的雪洞'], [48, '影獸的獵場']]) {
   const F = FLOORS[f]; if (!F || F.areas.some((a) => a.t === 'den')) continue;
   F.areas.push({ k: 'den', n, t: 'den', mons: [...new Set(F.areas.flatMap((a) => a.mons || []))] });
 }

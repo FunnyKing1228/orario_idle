@@ -425,9 +425,11 @@ function tickChar(c, now) {
   if (c.state !== 'hunt' || c.loc.town || c.trip) return;
   if (!c.mons.length) { if (AR().canAct(c)) c.atb = Math.min(1, c.atb + p.spd / 100 * TICK); c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * (1 + p.idleK) * TICK); return; }
   if (p.regen) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * p.regen * TICK);
+  const az = areaHere(c);
+  if (az.lava) c.hp = Math.max(1, c.hp - p.maxhp * az.lava * TICK); // 熔岩：打起來就一直被烤（不會烤死，但血會被慢慢削掉）
   // 行動條（詠唱中、暈眩、Mind Down 時不會動）
   if (AR().canAct(c)) {
-    c.atb += p.spd / 100 * TICK / p.gap * AR().speedK(c);
+    c.atb += p.spd / 100 * TICK / p.gap * AR().speedK(c) * (1 - (az.chill || 0)); // 冰原：手腳凍僵，出手慢
     if (c.atb >= 1) { c.atb -= 1; playerAct(c); }
   }
   for (const m of [...c.mons]) {
