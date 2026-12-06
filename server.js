@@ -109,7 +109,7 @@ const CATALOG = { t: 'cat',
   dirs: Object.fromEntries(Object.entries(I.ENH_DIR).map(([k, d]) => [k, { n: d.n, t: I.fmtStat(d.s, d.v) }])),
   // 裝備屬性的名稱和單位（itemView 的 st 是原始數字）：pct 的要 ×100 顯示成 %
   aff: Object.fromEntries([...Object.keys(I.AFFIX), 'atk', 'def', 'dex', 'hp', 'block'].map((k) => { const t = I.fmtStat(k, 1); return [k, { n: t.replace(/ [+-][\d.]+%?$/, ''), pct: t.endsWith('%') }]; })),
-  stones: Object.fromEntries(Object.entries(I.STONES).map(([k, x]) => [k, { n: x.n, d: x.d, cost: x.cost }])),
+  stones: Object.fromEntries(Object.entries(I.STONES).map(([k, x]) => [k, { n: x.n, d: x.d, cost: x.cost, pick: !!x.pick }])),
   talent: (() => { const Q = require('./quest'); return { list: Object.fromEntries(Object.entries(Q.TALENT).map(([k, t]) => [k, { n: t.n, d: t.d, max: t.max, per: I.fmtStat(t.s === 'dropK' ? 'lure' : t.s, t.v).replace(/^\S+ /, '') }])), reset: Q.TALENT_RESET }; })(),
   wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])), maxFloor: D.MAX_FLOOR,
   matPrice: Object.fromEntries(Object.values(D.DROPS).flat().map(([n, v]) => [n, Math.max(1, Math.round(v * D.VAL_K))])),
@@ -210,7 +210,7 @@ function command(c, m) {
     case 'seen': return E.seenAll(c);
     case 'filter': return E.setFilter(c, m);
     case 'enhance': return inTown ? E.enhance(c, String(m.id), String(m.dir), m.n) : '要回到地面才能去工坊。';
-    case 'stone': return inTown ? E.useStone(c, String(m.id), String(m.k)) : '要回到地面才能去工坊。';
+    case 'stone': return inTown ? E.useStone(c, String(m.id), String(m.k), m.li) : '要回到地面才能去工坊。';
     case 'quest': return inTown ? E.claimQuest(c) : '要回到地面才能去公會。';
     case 'talent': return E.learnTalent(c, String(m.k));
     case 'talreset': return inTown ? E.resetTalent(c) : '要回到地面才能重置天賦。';

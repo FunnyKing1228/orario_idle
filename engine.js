@@ -227,6 +227,7 @@ function reward(c, m) {
   if (m.rare) log(c, 'rare', `擊倒 ${m.n}・魔石${got.length ? '、' + got.join('、') : ''}`);
   else foldKill(c, m.n, got); // 一般怪：30 秒一行摘要（專家評測 #4：紀錄洗版）
   const az = areaHere(c) || {};
+  if ((m.rare || m.elite || m.boss) && rnd() < (m.boss ? .08 : m.elite ? .02 : .01)) { c.ws.star = (c.ws.star || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 倒下的地方，有一顆透著星光的石頭——天石。`); }
   const it = I.rollDrop(R, f, m.rare, (1 + (gearSum(c).dropK || 0)) * (az.dropK || 1));
   if (it) pickUp(c, it);
   rareMat(c, m, f, az);
@@ -692,6 +693,7 @@ function craftGear(c, k, q = 'plain') {
 // ---------------- 工坊：強化、魔石（SAO 的規則）----------------
 function buyStone(c, k, n) {
   const S = I.STONES[k]; if (!S) return '沒有這種石頭。';
+  if (S.cost == null) return `${S.n}買不到。`;
   n = clamp(Math.floor(Number(n)) || 1, 1, 999);
   if (c.money < S.cost * n) return '法利不夠。';
   c.money -= S.cost * n; c.ws[k] = (c.ws[k] || 0) + n; c.invVer++;
@@ -724,12 +726,18 @@ function enhance(c, id, dir, n) {
   } else log(c, 'danger', `強化失敗。${itemName(it)} 沒有變化（剩 ${lim - it.tries} 次）。`);
   return null;
 }
-function useStone(c, id, k) {
+// 2026-12-07 拿掉添石、走石、毛石：照原價退錢
+function oldStones(c) {
+  const OLD = { add: ['添石', 1500], remove: ['走石', 1200], value: ['毛石', 1000] }; let v = 0; const got = [];
+  for (const [k, [n, p]] of Object.entries(OLD)) if (c.ws[k]) { v += c.ws[k] * p; got.push(`${n} ×${c.ws[k]}`); delete c.ws[k]; }
+  if (v) { c.money += v; log(c, 'loot', `工坊不再收${got.join('、')}了，老闆照原價退你 ₣${fmt(v)}。`); }
+}
+function useStone(c, id, k, li) {
   const r = findItem(c, id); if (!r) return '找不到這件。';
   const S = I.STONES[k]; if (!S || k === 'enh') return '沒有這種石頭。';
   const no = I.stoneBlock(r.it); if (no) return no;
   if (!(c.ws[k] > 0)) return `沒有${S.n}。`;
-  const out = I.applyStone(R, r.it, k);
+  const out = I.applyStone(R, r.it, k, li);
   if (out && out.err) return out.err;
   c.ws[k]--; c.invVer++;
   log(c, 'loot', `${S.n}：${r.it.n} ${out}`);
@@ -763,7 +771,7 @@ function migrate(c) {
   // 2026-12-05：裝備不要負面詞條，舊的一律拿掉
   const clean = (it) => { if (it) for (const k of Object.keys(it.fixed)) if (it.fixed[k] < 0) delete it.fixed[k]; };
   for (const it of [...Object.values(c.eq || {}), ...(c.inv || [])]) clean(it);
-  if (c.eq) { c.inv = c.inv || []; c.ws = c.ws || {}; c.filter = c.filter || defFilter(); c.invVer = c.invVer || 1; return; }
+  if (c.eq) { c.inv = c.inv || []; c.ws = c.ws || {}; c.filter = c.filter || defFilter(); c.invVer = c.invVer || 1; oldStones(c); return; }
   c.wt = D.WEAP[c.weapon] ? c.weapon : (D.GEAR[c.weapon] && D.GEAR[c.weapon].sub) || 'dagger';
   c.eq = {}; c.inv = []; c.ws = {}; c.filter = defFilter(); c.invVer = 1;
   const owned = c.owned || { [c.weapon]: 1, none: 1 }, want = [c.weapon, c.armor || 'none', ...(c.acc || [])].filter(Boolean);

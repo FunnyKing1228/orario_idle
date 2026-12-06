@@ -745,7 +745,7 @@ function renderForge(v) {
     h += `<section class="gsec"><div class="sech"><b>可以處理的裝備</b><span class="dim small">${cand.length}</span><span class="sp"></span><span class="dim small">強化石 ${ws.enh || 0}・₣${fmt(v.money)}</span></div><div class="ilist">`;
     h += cand.length ? cand.map((x) => irow(x) + (it && it.id === x.id ? forgeDetail(x, v, town, ws) : '')).join('') : '<div class="empty-s">商店貨不能強化；訂做和打怪掉的才行。</div>';
     h += `</div></section><section class="gsec"><div class="sech"><b>買石頭</b></div>`;
-    h += Object.entries(CAT.stones).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div></div><div class="gact">` +
+    h += Object.entries(CAT.stones).filter(([, s]) => s.cost != null).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div></div><div class="gact">` +
       [1, 5].map((n) => `<button class="btn small" data-act="buystone" data-k="${k}" data-n="${n}" ${dis(!town || v.money < s.cost * n, !town ? '要回到地面才能買' : '法利不夠')}>${n} 顆 ₣${fmt(s.cost * n)}</button>`).join('') + `</div></div>`).join('');
     h += '</section>';
     const page = $('tab-forge'), top = page.scrollTop;
@@ -765,7 +765,7 @@ function forgeDetail(it, v, town, ws) {
   } else h += '<div class="dim small">強化次數用完了。</div>';
   h += '<div class="cmph">魔石</div>';
   if (it.stone) h += `<div class="dim small">${esc(it.stone)}</div>`;
-  else h += Object.entries(CAT.stones).filter(([k]) => k !== 'enh').map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div></div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${dis(!town || !(ws[k] > 0), !town ? '要回到地面才能用' : `沒有${s.n}（下面可以買）`)}>用</button></div></div>`).join('');
+  else h += Object.entries(CAT.stones).filter(([k, s]) => k !== 'enh' && (s.cost != null || ws[k] > 0)).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div>${s.pick && it.lines.length ? `<select class="small" data-stoneli="${k}">${it.lines.map((l, i) => `<option value="${i}">${esc(l.t)}</option>`).join('')}</select>` : ''}</div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${dis(!town || !(ws[k] > 0) || (s.pick && !it.lines.length), !town ? '要回到地面才能用' : !(ws[k] > 0) ? `沒有${s.n}${s.cost != null ? '（下面可以買）' : ''}` : '沒有額外屬性')}>用</button></div></div>`).join('');
   return h + '</div>';
 }
 function filterHtml() {
@@ -945,7 +945,7 @@ document.body.addEventListener('click', (e) => {
       case 'seen': return cmd('seen');
       case 'toshop': { sel = d.id; $('tabs').querySelector('[data-tab=forge]').click(); const r = document.querySelector(`#tab-forge [data-item="${sel}"]`); if (r) r.scrollIntoView({ block: 'start' }); return; }
       case 'enhance': return cmd('enhance', { id: d.id, dir: d.dir, n: enhN });
-      case 'stone': return cmd('stone', { id: d.id, k: d.k });
+      case 'stone': { const ls = document.querySelector(`select[data-stoneli="${d.k}"]`); return cmd('stone', { id: d.id, k: d.k, li: ls ? +ls.value : null }); }
       case 'buystone': return cmd('buystone', { k: d.k, n: +d.n });
       case 'fpreset': return cmd('filter', { preset: d.k });
       case 'quest': return cmd('quest');
