@@ -138,7 +138,10 @@ function mkBot(idx, weapon, world, now, bots) {
     const need = Math.max(0, POT_STOCK - c.potions);
     if (need) E.buyPotions(c, Math.min(need, Math.floor(c.money / D.POTION.cost)) || 1);
     if (noGo || !lead()) { trips++; return; } // 隊員：等隊長帶（一起出發）
-    const [f, z] = plan(); const e = c.coop ? E.command(c, { a: 'go', f, zone: z }) : E.goDungeon(c, f, z); if (e) throw new Error(e); trips++;
+    const [f, z] = plan(); let e = c.coop ? E.command(c, { a: 'go', f, zone: z }) : E.goDungeon(c, f, z);
+    // 歌利亞重生擋住 B18 時退回上一層（專家評測三：30h 以上的 sim 會撞到）
+    if (e && !c.coop && f > 1) { const ff = f - 1; e = E.goDungeon(c, ff, D.FLOORS[ff].areas[0].k); }
+    if (e) throw new Error(e); trips++;
   };
   // --dual 1：短刀／劍的機器人把背包裡最好的同類武器裝到副手（雙持）
   function dualGear() {
