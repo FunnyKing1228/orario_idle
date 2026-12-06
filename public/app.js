@@ -117,11 +117,13 @@ function float(el, text, cls = '') {
 }
 
 // ---------------- 怪物卡片（照 id 保留元素，數字才跳得起來）----------------
-const monEls = new Map(), goneSeen = new Set();
+const monEls = new Map(), goneSeen = new Map(); // goneSeen：id → 時間（只留最近 30 秒）
 // 倒下：血條掉到 0，停一下再淡出（太快會看不到）
+// 背景分頁的計時器會被暫停：另外記下倒下的時間，每次更新時把過期的卡片清掉
 function die(el) {
   el.querySelector('.hpbar i').style.width = '0%';
-  el.classList.add('dying'); setTimeout(() => el.classList.add('dead'), 550); setTimeout(() => el.remove(), 1000);
+  el.classList.add('dying'); el.dataset.dieAt = Date.now();
+  setTimeout(() => el.classList.add('dead'), 550); setTimeout(() => el.remove(), 1000);
 }
 function renderMons(v) {
   const box = $('mons'), alive = new Set();
@@ -157,21 +159,23 @@ function renderMons(v) {
     }
   }
   for (const [id, e] of monEls) if (!alive.has(id)) {
-    monEls.delete(id); goneSeen.add(id);
+    monEls.delete(id); goneSeen.set(id, Date.now());
     if (e.hp > 0) float(e.el, '-' + e.hp);
     die(e.el);
   }
   // 出現跟倒下都在同一次更新之間的怪：補一張卡，讓人看到牠倒下
-  for (const g of v.gone || []) {
+  for (const g of document.hidden ? [] : v.gone || []) {
     if (goneSeen.has(g.id) || monEls.has(g.id)) continue;
-    goneSeen.add(g.id);
+    goneSeen.set(g.id, Date.now());
     const el = document.createElement('div');
     el.className = 'mon' + (g.boss ? ' boss' : g.elite ? ' elite' : g.rare ? ' rare' : '');
     el.innerHTML = `<div class="top"><b>${esc(g.n)}</b>${g.alv ? lvb(g.alv, g.tier) : `<span class="lv">危險度 ${g.lv}</span>`}<span class="hpn">0/${g.maxhp}</span></div><div class="hpbar"><i style="width:100%"></i></div>`;
     box.appendChild(el); float(el, '-' + g.maxhp);
-    requestAnimationFrame(() => die(el));
+    setTimeout(() => die(el), 30);
   }
-  if (goneSeen.size > 200) goneSeen.clear();
+  const now = Date.now();
+  for (const [id, t] of goneSeen) if (now - t > 30000) goneSeen.delete(id);
+  for (const el of box.querySelectorAll('.mon.dying')) if (now - (+el.dataset.dieAt || 0) > 1200) el.remove();
   let none = box.querySelector('.none');
   const bossGone = v.area && v.area.t === 'boss' && v.bx && !v.bx.alive;
   const msg = v.mons.length ? '' : bossGone ? `${v.bx.n}已經被討伐了，大廳裡空蕩蕩的。往第 18 層的路是通的。` : v.state === 'rest' ? '在角落休息，HP 回滿就繼續。' : v.state === 'away' ? '你離開太久，角色停下來了。' : v.hunt ? '尋找怪物中…' : '沒有在狩獵。';
