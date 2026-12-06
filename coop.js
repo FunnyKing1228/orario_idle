@@ -51,7 +51,9 @@ function others(c) {
 // 壓等（PLAYTEST A2、專家評測 #2）：同一場戰鬥裡，輸出（攻擊 × 出手速度）超過最弱那個人 1.2 倍的，
 // 打共用的怪時傷害壓到 1.2 倍。老手才不會一刀清場、新人整場出不了手。能力和成長照真實的算（成長本來就用真實戰力）。
 const SYNC = Number(process.env.SYNC || 1.2);
-const dps = (x) => { const s = E.stats(x); return Math.max(s.atk, s.matk || 0) * s.spd; };
+// 輸出：攻擊 × 速度 ÷ gap（atk 已經乘過 gap）× 暴擊期望值 × 暗殺（專家評測二 B1）
+const dps = (x) => { const s = E.stats(x), W = require('./data').WTYPE[E.gw(x).t] || {};
+  return Math.max(s.atk, s.matk || 0) * s.spd / (W.gap || 1) * (1 + Math.min(1, s.crit) * s.critDmg) * (E.PAS(x, 'ambush') ? 1.5 : 1); };
 function syncK(c) {
   if (c._skT && Date.now() - c._skT < 5000) return c._sk;
   let k = 1;
@@ -161,7 +163,7 @@ function target(c, m, rel, rnd, RAND_TG) {
   if (!U.length) { m._tgC = c; return null; }
   let u;
   if (rel && rel.tg === 'weak') { u = U[0]; for (const x of U) if (uhp(x) < uhp(u)) u = x; }
-  else { u = top(c, m); if (!(m.taunt > 0) && rnd() < RAND_TG) u = U[Math.floor(rnd() * U.length)]; }
+  else { const rt = U.some((x) => x.c && syncK(x.c) < 1) ? Math.max(RAND_TG, .7) : RAND_TG; u = top(c, m); if (!(m.taunt > 0) && rnd() < rt) u = U[Math.floor(rnd() * U.length)]; } // 壓等的隊伍：怪比較會亂打，被帶的人也會挨打
   m._tgC = u.c; m.tgt = ukey(u);
   return u.a;
 }
@@ -188,7 +190,7 @@ function kill(c, m) {
   for (const x of L) if (x.ev && x.ev.cur && x.ev.cur.k === 'party') x.ev.cur.kills++; // 怪物宴會的計數（在隊長身上）
   const dm = m.dm || {};
   const big = !!(m.elite || m.rare || m.k === 'mino'); // 強化種、稀有怪、牛頭人：有出手的人各拿一整份（偉業、圖鑑、懸賞才不會漏）
-  const who = L.filter((x) => x === c || dm[x.id] > 0);
+  const who = L; // 同場的真人都算（被帶的人摸不到怪也分得到；專家評測二 B1）
   for (const x of who) { const r = rec(g, x); r.kills++; if (big) r.big++; }
   if (big) {
     for (const x of who) E.reward(x, m);
@@ -269,7 +271,7 @@ function invite(c, name) {
   if (g.inv[t.id]) return `已經邀請過 ${t.name} 了，等他回覆。`;
   g.inv[t.id] = Date.now();
   log(c, 'sys', `你邀請了 ${t.name} 加入隊伍（5 分鐘內有效）。`);
-  log(t, 'sys', `${c.name} 邀請你加入隊伍。到隊伍卡上按「接受」（要跟他在同一層）。`);
+  log(t, 'sys', `${c.name} 朝你招了招手，問你要不要一起走。`);
   return null;
 }
 function accept(c, gid) {

@@ -1068,7 +1068,7 @@ function rescueTick(c) {
     addAff(c, n, 20); addRep(c, n.fam, 6); addGuild(c, 3);
     const v = Math.round(60 * c.loc.f * n.lv * (n.pers === 'greedy' ? .6 : 1) + 100);
     wdOf(c).thanks.push({ n: n.n, fam: n.fam, v });
-    A.log(c, 'loot ev', `${n.n}：「${npcLine(n, 'thank')}」（好感度大幅上升；回到地面時${famN(n.fam)}會送謝禮）`);
+    A.log(c, 'loot ev', `${n.n}：「${npcLine(n, 'thank')}」`);
     return;
   }
   if (r.t <= 0) rescueFail(c, '你沒能及時把怪物打完');
@@ -1086,7 +1086,7 @@ function pass(c, n) {
   for (let i = 0; i < k; i++) A.spawnK(c, pick(z.mons));
   addAff(c, n, -15); addRep(c, n.fam, -4);
   const d = wdOf(c); d.passed.push({ id: n.id, day: clock().day, f: c.loc.f }); if (d.passed.length > 5) d.passed.shift();
-  if (n.fam !== 'thanatos') A.log(c, 'sys', `（回到地面後可以向公會檢舉 ${n.n}。）`);
+  if (n.fam !== 'thanatos') A.log(c, 'sys', `你記住了 ${n.n} 的那張臉。`);
 }
 function trade(c, n) {
   const x = wx(c), price = Math.round(D.POTION.cost * (2 + rnd() * 2));
@@ -1098,7 +1098,7 @@ function info(c, n) {
   addAff(c, n, 2);
   if (f === c.maxFloor && f < D.MAX_FLOOR && !F.stairLocked(c, f) && rnd() < .5) {
     const add = Math.round(D.exploreNeed(f) * .04); c.explore[f] = (c.explore[f] || 0) + add;
-    A.log(c, 'sys npc ev', `【情報】${n.n} 在地上畫了一張草圖：「往下的樓梯應該在這附近。」（B${f} 探索度 +${Math.round(add / D.exploreNeed(f) * 100)}%）`);
+    A.log(c, 'sys npc ev', `【情報】${n.n} 在地上畫了一張草圖：「往下的樓梯應該在這附近。」`);
     return;
   }
   A.log(c, 'sys npc ev', `【情報】${n.n}：「${rumorText(c)}」`);
@@ -1153,8 +1153,11 @@ function scaleFoe(c, m, e) {
   const b = D.MON[m.k], t = clamp(c.maxFloor || 1, 1, D.MAX_FLOOR), fk = D.floorK(t), LK = 1 + .1 * ((c.lv || 1) - 1);
   const lvM = clamp(1 + .15 * ((e.lv || 1) - (c.lv || 1)), .75, 1.6) * (e.mult || 1);
   const hpM = e.cap ? 1.8 : 1, atM = e.cap ? 1.2 : 1;
-  m.hp = m.maxhp = Math.round(b.hp * fk * LK * lvM * hpM);
-  m.atk = b.atk * fk * LK * lvM * atM; m.def = b.def * fk * LK; m.dex = b.dex * fk * (e.cap ? 1.2 : 1);
+  // 戰鬥強度照新的怪物曲線（冒險者比同層的普通怪耐打一點）；成長照舊的算（ghk、gak；專家評測二 B2）
+  const oh = b.hp * fk * LK * lvM * hpM, oa = b.atk * fk * LK * lvM * atM;
+  m.hp = m.maxhp = Math.round(D.MON_HP(t) * 1.6 * LK * lvM * hpM);
+  m.atk = D.MON_ATK(t) * 1.1 * LK * lvM * atM; m.def = b.def * fk * LK; m.dex = b.dex * fk * (e.cap ? 1.2 : 1);
+  m.ghk = m.maxhp / oh; m.gak = m.atk / oa;
   m.lv = Math.max(1, t + (e.lv || 1) - 1 + (e.cap ? 2 : 0));
   m.n = e.n + (e.cap ? '（團長）' : '');
   m.wsc = true;
@@ -1819,7 +1822,7 @@ function revealOne(c) {
   const d = wdOf(c), un = W.npcs.filter((n) => alive(n) && !d.met[n.id] && n.fam !== 'thanatos');
   if (!un.length) return null;
   const n = pick(un); d.met[n.id] = 1; d.ver++;
-  A.log(c, 'sys', `（你記住了一個名字：${npcDesc(n)}，${famN(n.fam)}，Lv.${n.lv}。冒險者名冊更新了。）`);
+  A.log(c, 'sys', `你記住了 ${n.n} 這個名字。`);
   return n;
 }
 H.on('command', (c, m) => {

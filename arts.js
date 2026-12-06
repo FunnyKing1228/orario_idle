@@ -36,7 +36,7 @@ function X(c, k, n = 1) {
   if (!has(c, k)) return false;
   const a = c.arts; a.nm = a.nm || {};
   const r0 = rankOf(c, k); a.nm[k] = (a.nm[k] || 0) + n; const r1 = rankOf(c, k);
-  if (r1 > r0) log(c, 'feat', `✦ ${NODE[k].n} 熟練度 ${AD.RANK_N[r1]}！${r1 === 4 ? '（完全掌握）' : ''}——${AD.fmtD(NODE[k].d, AD.RANK_K[r1])}`);
+  if (r1 > r0) log(c, 'feat', r1 === 4 ? `✦ 【${NODE[k].n}】已經完全成了你的東西。` : `✦ 【${NODE[k].n}】越用越順手了。`); // 精確數字在戰技頁
   return true;
 }
 // 組合技發動：顯眼的紀錄、計次、熟練度
@@ -221,7 +221,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (has(c, 'a_mark') && (on(S, 'stun') || on(S, 'slow')) && rnd() < M(c, 'a_mark')) { critP = 1; X(c, 'a_mark'); }
   if (has(c, 'a_feint') && !m.acted && !m.ext && rnd() < M(c, 'a_feint')) { critP = 1; X(c, 'a_feint'); } // 虛招：還沒出過手的怪
   if (o.silent) critP = 1;                                           // 無聲詠唱
-  if (!m.acted && !m.ext && E.PAS(c, 'ambush')) { critP = 1; mult *= 2; tag += '（暗殺）'; } // 神匠：暗殺
+  if (!m.acted && !m.ext && E.PAS(c, 'ambush') && !(m.co && PA().CO().syncK(c) < 1)) { critP = 1; if (m.elite || m.rare || m.boss || m.k === 'mino') mult *= 2; tag += '（暗殺）'; } // 神匠：暗殺（×2 只對強化種、稀有怪、樓層主；專家評測二 D1）
   if (!o.noAct) {
     if (on(a.st, 'hide')) { mult *= 1 + .8 * M(c, 'a_cap'); critP = 1; delete a.st.hide; tag += '（從暗處）'; if (has(c, 'x_ac')) a.st.silent = { t: 10 }; } // 無影
     if (a.nc) { critP = 1; mult *= 1 + .3 * M(c, 'x_ar'); a.nc = 0; }  // 伏擊：踩到陷阱後的下一擊
@@ -496,7 +496,6 @@ function autoAdd(c, k) {
   const at = g.findIndex((x) => x.c === 'always' && x.a === 'attack');
   const rule = { c: A.int ? 'tgCharge' : 'always', x: null, a: act };
   if (at >= 0) g.splice(at, 0, rule); else g.push(rule);
-  log(c, 'sys', `（已經自動排進戰術清單：${AD.CONDS[rule.c].n} → ${A.n}。）`);
 }
 function runArt(c, p, k, tg) {
   const A = ARTS[k];
@@ -714,7 +713,6 @@ function hitPlayer(c, m, p, rel) {
   const crit = !rel && rnd() < .05;
   let d = Math.max(1, m.atk * (rel ? rel.k : 1) * monAtkK(m) * (.85 + rnd() * .3) - (mag ? 0 : p.def * .5));
   if (crit) d *= 1.5;
-  if (E.gw(c).t === 'heavy' && !mag) d *= .85; // 重武器用劍身擋
   const blk = !mag && rnd() < blockP, pre = d;
   if (blk) { d *= fort ? .15 : .3; if (fort) X(c, 'g_ks_fort'); if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; }
   let k = 1 - p.dr;
@@ -786,7 +784,7 @@ function hitPlayer(c, m, p, rel) {
 }
 function saveFromDeath(c, p) {
   const a = c.arts;
-  if (E.PAS(c, 'tail') && !(a.cd._tail > 0)) { c.hp = Math.round(p.maxhp * .4); a.cd._tail = 180; log(c, 'feat', '斷尾！蜥蜴之心一陣發燙，你在倒下前硬是撐了回來（HP 40%）。'); return true; } // 神匠：斷尾
+  if (E.PAS(c, 'tail') && !(a.cd._tail > 0)) { c.hp = Math.round(p.maxhp * .4); a.cd._tail = 180; log(c, 'feat', '斷尾！蜥蜴之心一陣發燙，你在倒下前硬是撐了回來。'); return true; } // 神匠：斷尾
   if (has(c, 'g_last') && !(a.cd._last > 0)) {
     c.hp = 1; a.st.shield = { t: 20, v: p.maxhp * .3 * M(c, 'g_last') }; a.cd._last = 300 / M(c, 'g_last'); X(c, 'g_last');
     log(c, 'feat', '最後防線！你咬牙撐住了，身上浮起一層護盾。');
@@ -891,7 +889,7 @@ const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : (on(m.st, 'slow') ? .6 : 1) *
 let spawning = false;
 function onSpawn(c, m) {
   m.st = {};
-  if (E.PAS(c, 'first')) { c.atb = Math.max(c.atb, 1); m.atb = Math.min(m.atb, .2); } // 神匠：踏光
+  if (E.PAS(c, 'first') && !(PA().CO().syncK(c) < 1)) c.atb = Math.max(c.atb, 1); // 神匠：踏光（只讓自己先動，不再壓怪的行動條）
   if (m.elite && !teleOf(m) && c.loc.f >= 3) m.tele = { every: 4, k: 2.2, n: '低吼蓄力', verb: '全力撲了上來', st: { stun: [.4, 1.5] } };
   const z = E.areaHere(c);
   if (!spawning && tagsOf(m).includes('swarm') && c.mons.length < z.cap + F.capAdd(c) && rnd() < .35) {

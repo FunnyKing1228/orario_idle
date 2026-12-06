@@ -184,7 +184,7 @@ const exploreNeed = (f) => Math.round(1600 * (1 + .25 * (f - 1)));
 const WTYPE = {
   // 2026-12-06 職業重做：短刀單挑強、怕被圍；劍每下帶到旁邊一隻；大劍每下波及全部但慢；長槍打退怪的行動條
   dagger: { n: '短刀',   dmg: 1.10, gap: .78, gk: .78 },
-  sword:  { n: '劍',     dmg: 1.05, gap: 1, gk: .99, block: .1 }, // block：劍可以架開攻擊
+  sword:  { n: '劍',     dmg: 1.05, gap: 1, gk: .99, block: .18 }, // block：劍可以架開攻擊（.1→.18；專家評測二 D6）
   heavy:  { n: '重武器', dmg: 1.12, gap: 1.4, hpK: 1.15, gk: 1.5 },
   spear:  { n: '長槍',   dmg: 1.0,  gap: 1.08, gk: .8 },
 };
@@ -308,11 +308,17 @@ const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag:
 const MON_HP = (f) => 34 * Math.pow(1.3, f - 1); // 實際輸出（暴擊、武技、流派、副手）大約是公式估的 2 倍
 const MON_ATK = (f) => .075 * 48 * Math.pow(1.22, f - 1) + (3 + 2.6 * (f - 1)) / 2;
 const MONK = {};
+// 老面孔往深處走會變強：每比牠第一次出現的樓層深一層 ×1.12（樓層平均照舊對到目標；專家評測二 D4）
+const NATIVE = {};
+function monAge(k, f) {
+  if (NATIVE[k] == null) { NATIVE[k] = Infinity; for (const [ff, fl] of Object.entries(FLOORS)) if (fl.areas.some((a) => (a.mons || []).includes(k))) NATIVE[k] = Math.min(NATIVE[k], Number(ff)); }
+  return NATIVE[k] === Infinity ? 1 : Math.pow(1.12, Math.max(0, f - NATIVE[k]));
+}
 function monK(f) {
   if (MONK[f]) return MONK[f];
   const fl = FLOORS[f], ks = fl ? [...new Set(fl.areas.filter((a) => !TRAITS[a.t || ''] || (!TRAITS[a.t || ''].den && !TRAITS[a.t || ''].noSpawn)).flatMap((a) => a.mons || []))].filter((k) => MON[k] && !MON[k].rare && !MON[k].fixed) : [];
   if (!ks.length) return (MONK[f] = { hp: floorK(f), atk: floorK(f) });
-  const h = ks.reduce((s, k) => s + MON[k].hp, 0) / ks.length, a = ks.reduce((s, k) => s + MON[k].atk, 0) / ks.length;
+  const h = ks.reduce((s, k) => s + MON[k].hp * monAge(k, f), 0) / ks.length, a = ks.reduce((s, k) => s + MON[k].atk * monAge(k, f), 0) / ks.length;
   // 新手緩衝：B1–3 的人剛創角，還沒有裝備和流派，打得慢，所以前三層放軟一點
   const rh = [.45, .62, .82][f - 1] || 1, ra = [.6, .75, .9][f - 1] || 1;
   return (MONK[f] = { hp: MON_HP(f) / h * rh, atk: MON_ATK(f) / a * ra });
@@ -340,4 +346,4 @@ const CRAFT_Q = {
   named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
 };
 
-module.exports = { monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };

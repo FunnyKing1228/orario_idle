@@ -171,7 +171,7 @@ function spawn(c, forceK) {
   // 稀有怪不吃區域倍率（牠本身就是重點）
   const hk = b.rare ? 1 : z.hpK, ak = b.rare ? 1 : z.atkK;
   const pk = PY().hpK(c); // 組隊：人多，怪也比較耐打（成長照原本的強度算，見 arts 的 powOf）
-  const mk = b.fixed ? { hp: 1, atk: 1 } : D.monK(f); // 戰鬥強度照樓層目標（data.js monK）
+  const mk0 = b.fixed ? { hp: 1, atk: 1 } : D.monK(f), ag = b.fixed || b.rare ? 1 : D.monAge(k, f), mk = { hp: mk0.hp * ag, atk: mk0.atk * ag }; // 戰鬥強度照樓層目標（data.js monK）＋老面孔變強
   const hp = Math.round(b.hp * mk.hp * hk * pk);
   const m = {
     id: c.nextId++, k, n: b.n, hp, maxhp: hp, pk, lv: b.lv + (b.rare ? 0 : z.lv), rare: !!b.rare,
@@ -527,6 +527,12 @@ function wants(c, it) {
   return !(it.f < (F.minF || 0));
 }
 function pickUp(c, it) {
+  // 神匠每層一件：已經有同名的，就化成同一級的金核（專家評測二 B5）
+  if (it.q === 'myth' && [...c.inv, ...Object.values(c.eq || {})].some((x) => x && x.n === it.n)) {
+    const n = D.rmatName('gold', D.rtierOfF(it.f || 1)); c.bag[n] = (c.bag[n] || 0) + 1;
+    log(c, 'loot rare q-named', `殘骸裡有件眼熟的東西——「${it.n}」。你已經有一件了，它在手裡碎成了「${n}」。`);
+    return;
+  }
   const qn = I.QUALITY[it.q].n;
   if (!wants(c, it)) { log(c, 'loot skip', `（沒撿：${qn}・${it.n}）`); return; }
   if (c.inv.length >= INV_MAX) { log(c, 'danger', `背包滿了，${qn}「${it.n}」撿不起來。`); return; }
@@ -761,7 +767,7 @@ function migrate(c) {
 }
 
 // ---------------- 公會任務、天賦 ----------------
-function questReady(c) { const q = Q.cur(c); if (q) log(c, 'loot q-named', `任務「${q.n}」完成了！回公會領獎勵。`); }
+function questReady(c) { const q = Q.cur(c); if (q) log(c, 'loot q-named', `公會交代的事——「${q.n}」——辦完了。`); }
 function claimQuest(c) {
   const q = Q.cur(c); if (!q) return '任務都做完了。';
   if (!Q.done(c)) return '任務還沒完成。';

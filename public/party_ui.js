@@ -255,7 +255,7 @@
     // 在地面時隊友還沒跟上（mem 是空的），看編好的名單
     const n = v.loc && v.loc.town ? ((v.px && v.px.ids) || []).length : (v.px && v.px.mem || []).filter((a) => !a.ko).length;
     const msg = `進入嘆息大廳，挑戰樓層主「${v.bx.n}」？\n牠的 HP 還有 ${v.bx.hp}%${v.bx.fighting ? `，現在有 ${v.bx.fighting} 人在打` : ''}；${n ? `你帶著 ${n} 位隊友` : '你只有一個人'}。\n` +
-      `重擊會打中所有人，看到「⚠」時記得防禦或打斷。打不贏就撤退。`;
+      `聽說牠掄起拳頭之前，整個大廳都會先安靜下來。`;
     if (!confirm(msg)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 
