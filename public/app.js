@@ -330,7 +330,7 @@ function renderTown(v) {
       <button class="tile ${pendN || v.canLv ? 'hot' : ''}" data-a="update" ${pendN ? '' : 'disabled'}><span class="ic">✦</span><b>主神</b><small>${pendN ? `更新恩惠 +${pendN}` : '沒有待更新的能力'}</small></button>
       <div class="tile shop"><span class="ic">⚗</span><b>藥舖</b><small>回復藥水 ₣${c}</small>
         <form class="row" id="buyForm"><input type="number" id="potN" min="1" max="9999" value="${potQty}"><button class="btn">買</button><button type="button" class="btn" id="potMax">最多</button></form>
-        <small id="potCost"></small>${v.pouch ? `<div class="row"><small>${esc(v.pouch.n)}，能多塞兩瓶。</small><button type="button" class="btn" data-a="pouch">₣${fmt(v.pouch.cost)}</button></div>` : ''}</div>
+        <small id="potCost"></small>${v.pouch ? `<div class="row"><small>${esc(v.pouch.n)}，能多塞五瓶。</small><button type="button" class="btn" data-a="pouch">₣${fmt(v.pouch.cost)}</button></div>` : ''}</div>
       <button class="tile" data-go="${v.maxFloor}:${v.floors[v.maxFloor - 1].areas[0].k}"><span class="ic">⇣</span><b>下地下城</b><small>直接去 B${v.maxFloor}</small></button>`;
     const inp = $('potN');
     const cost = () => { const n = Math.max(0, Math.floor(+inp.value || 0)); potQty = n || potQty; $('potCost').textContent = n ? `共 ₣${fmt(n * c)}${n * c > V.money ? '（不夠）' : ''}` : ''; };
@@ -494,7 +494,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['強化與鍛造的境界', '強化到 +3、+6、+9 時，整件裝備會「磨合」「共鳴」「鍛透」：固定數值各 +8%，另外依部位多一條特別加成（裝備詳細裡看得到）。'],
   ['蒼晶與金核', '稀有怪、強化種、凶地的怪會留下蒼晶，強化種和牛頭人偶爾留下金核。越深的層一次掉越多顆；訂做極品、名匠品要用，越深的配方要越多顆。'],
   ['喝藥', 'HP 低於生存設定的門檻就會在出手時喝藥，不佔戰術清單的格子。'],
-  ['藥水', '腰包一開始塞得下 10 瓶，藥舖賣更大的腰包，眷族本部的藥房也能讓你多帶幾瓶。多買的放在家裡，每次回到地面會自動補滿腰包。B4、B8、B12、B16 的角落有冒險者擺攤，藥價是地面的三倍；腰包快空、身邊沒有怪的時候會自己去買。'],
+  ['藥水', '腰包一開始塞得下 30 瓶，藥舖賣更大的腰包，眷族本部的藥房也能讓你多帶幾瓶。多買的放在家裡，每次回到地面會自動補滿腰包。B4、B8、B12、B16 的角落有冒險者擺攤，藥價是地面的三倍；腰包快空、身邊沒有怪的時候會自己去買。'],
   ['料理、時間', '料理吃了之後，下一趟下地城有效，回到地面就消化掉。世界的一天比現實快得多；伺服器關著的時候，世界的時間也停著。'],
 ].map(([t, d]) => `<details><summary>${t}</summary><div class="small">${d}</div></details>`).join('') + '</section>';
 function equipNotes(it, off) {

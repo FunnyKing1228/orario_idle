@@ -814,15 +814,15 @@ function updateFalna(c) {
 }
 
 // ---------------- 藥水：腰包最多 POT_CAP 瓶，多的放在家裡，回地面自動補（專家評測二 D2）----------------
-const POT_CAP = Number(process.env.POT_CAP || 10);
-// 腰包：藥舖賣的大腰包（兩階，各 +2）＋眷族藥房（每級 +2，世界模組用 potCapAdd 加）
+const POT_CAP = Number(process.env.POT_CAP || 30); // 10 太卡節奏（玩家回饋）；sim 帶 30／60 瓶 8h Σ762／758，紅線內
+// 腰包：藥舖賣的大腰包（兩階，各 +5）＋眷族藥房（每級 +2，世界模組用 potCapAdd 加）
 const POUCH = [{ n: '皮革腰包', cost: 6000 }, { n: '冒險者的大腰包', cost: 40000 }];
-const potCap = (c) => POT_CAP + 2 * (c.pouch || 0) + (H.first('potCapAdd', c) || 0);
+const potCap = (c) => POT_CAP + 5 * (c.pouch || 0) + (H.first('potCapAdd', c) || 0);
 function buyPouch(c) {
   const P = POUCH[c.pouch || 0]; if (!P) return '腰包已經是最大的了。';
   if (c.money < P.cost) return '法利不夠。';
   c.money -= P.cost; c.pouch = (c.pouch || 0) + 1; potRefill(c);
-  log(c, 'loot', `換上了${P.n}。腰包能多塞兩瓶藥了。`);
+  log(c, 'loot', `換上了${P.n}。腰包能多塞五瓶藥了。`);
   return null;
 }
 function addPot(c, n) {
