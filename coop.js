@@ -189,7 +189,7 @@ function kill(c, m) {
   for (const x of who) {
     x.coK = (x.coK || 0) + f;
     if (x.coK >= 1 - 1e-9) { x.coK -= 1; E.reward(x, m); }
-    else { log(x, 'loot', `${m.n} 倒下了。（隊伍分配：這隻的魔石和掉落歸隊友）`); E.explore(x, x.loc.f, require('./data').EXPLORE_PER_KILL); } // 探索度每隻都算（不然隊伍會卡在淺層）
+    else { E.explore(x, x.loc.f, require('./data').EXPLORE_PER_KILL); } // 探索度每隻都算（不然隊伍會卡在淺層）
   }
   return true;
 }

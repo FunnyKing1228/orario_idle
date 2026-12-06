@@ -7,7 +7,7 @@
   const KN = { gear: '裝備', mat: '素材', stone: '石頭' };
   const QN = (q) => (OI.CAT && OI.CAT.quality[q] ? OI.CAT.quality[q].n : q || '');
   const SN = (s) => (OI.CAT && OI.CAT.slotN[s]) || s;
-  const ping = () => { if (Date.now() - lastOpen > 120000) { lastOpen = Date.now(); cmd('mk_open'); } };
+  const ping = () => { if (Date.now() - lastOpen > 120000 && cmd('mk_open')) lastOpen = Date.now(); }; // 連線還沒好就下次再送
 
   const el = OI.tab('mk', '寄賣所', (v, root) => {
     ping();

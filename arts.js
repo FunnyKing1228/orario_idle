@@ -3,6 +3,7 @@
 // 怪物機制（蓄力、弱點、特性）、雙方的狀態效果。資料在 artsdata.js；規格見 ARCH.md 第 7 節。
 // 引擎的 strike／playerAct／monAct 都轉到這裡；數值成長一律走 engine 的 gain()。
 'use strict';
+const AGI_SPLIT = { dagger: Number(process.env.AGI_D ?? .35), spear: Number(process.env.AGI_S ?? .08) }; // PLAYTEST A1
 const D = require('./data');
 const AD = require('./artsdata');
 const H = require('./hooks');
@@ -98,14 +99,14 @@ function init(c) {
 
 // ---------------- 狀態 ----------------
 // 給怪物上狀態；回傳有沒有生效。src：隊友出的手 { n, key }（沒有就是玩家自己）
-function applyM(c, p, m, k, secs, src) {
+function applyM(c, p, m, k, secs, src, quiet) {
   const S = mst(m);
   if (k === 'stun') {
     interrupt(c, m, src);
     if ((m.sti || 0) > 0) return false;          // 剛暈過，3 秒內不會再暈（避免暈到死）；樓層主 12 秒
     if (m.ext) secs = Math.round(secs * .4 * 10) / 10; else if (isStrong(m)) secs *= .5;
     S.stun = { t: secs }; m.sti = secs + (m.ext ? 12 : 3);
-    log(c, src ? 'ally' : 'me', `${m.n} 暈眩了（${secs} 秒）。`);
+    if (!quiet) log(c, src ? 'ally' : 'me', `${m.n} 暈眩了（${secs} 秒）。`);
     return true;
   }
   if (k === 'bleed') {
@@ -242,7 +243,8 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   PA().onPlayerHit(c, m, d); // 仇恨、樓層主的傷害紀錄
   log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
   // 出手慢的武器每下長得多，每秒的成長跟快武器一樣（魔法的成長在施放時另外算）
-  if ((!mag || sword) && !o.noGain) { E.gain(c, 'str', p.gap * gk, r); E.gain(c, 'dex', .35 * p.gap * gk, r); }
+  // 短刀靠速度：力量的成長分一部分給敏捷（總量不變）；長槍分一點點
+  if ((!mag || sword) && !o.noGain) { const ag = AGI_SPLIT[E.gw(c).t] || 0, gk2 = gk * 40 / (40 + c.st.agi * .12); /* 敏捷帶來的出手速度不多給成長（每秒的成長不變） */ E.gain(c, 'str', (1 - ag) * p.gap * gk2, r); if (ag) E.gain(c, 'agi', ag * p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); }
   if (has(c, 'b_ks_thirst')) { c.hp = Math.min(p.maxhp, c.hp + d * .08 * M(c, 'b_ks_thirst')); if (!o.noAct) X(c, 'b_ks_thirst'); } // 血之渴望
   if (m.hp > 0) {
     if (o.int) interrupt(c, m);
@@ -884,7 +886,7 @@ function onSpawn(c, m) {
   const z = E.areaHere(c);
   if (!spawning && tagsOf(m).includes('swarm') && c.mons.length < z.cap + F.capAdd(c) && rnd() < .35) {
     spawning = true;
-    try { E.spawn(c, m.k); const b = c.mons[c.mons.length - 1]; if (b && b !== m) { b.buddy = true; log(c, 'enemy', `${m.n} 叫來了同伴！`); } }
+    try { E.spawn(c, m.k); const b = c.mons[c.mons.length - 1]; if (b && b !== m) { b.buddy = true; log(c, 'enemy', `${m.n} 叫來了同伴！`, 1); } }
     finally { spawning = false; }
   }
   if (m.ext || !c.mons.includes(m)) return;
@@ -892,8 +894,10 @@ function onSpawn(c, m) {
   const snare = has(c, 'r_snare');
   if (snare || (has(c, 'r_trap') && rnd() < .3 * M(c, 'r_trap'))) {
     const p = E.stats(c);
-    log(c, 'me', `${m.n} 踩到了你設的陷阱！`); m.trapped = 1;
-    if (snare) { applyM(c, p, m, 'slow', 5 * M(c, 'r_snare')); X(c, 'r_snare'); } else { applyM(c, p, m, 'stun', 2); X(c, 'r_trap'); }
+    m.trapped = 1;
+    let ok;
+    if (snare) { ok = applyM(c, p, m, 'slow', 5 * M(c, 'r_snare'), null, 1); X(c, 'r_snare'); } else { ok = applyM(c, p, m, 'stun', 2, null, 1); X(c, 'r_trap'); }
+    log(c, 'me', `${m.n} 踩到了你設的陷阱${ok === false ? '' : snare ? '，腳步慢了下來' : '，暈了過去'}！`, 1); // 一行就好（PLAYTEST D10）
     if (has(c, 'x_ar')) { c.atb = Math.max(c.atb, 1); c.arts.nc = 1; CBt(c, 'x_ar', `${m.n} 一踩進陷阱，你就撲了上去。`, 10); }
     const el = c.arts.spells.map((k) => SPELLS[k].el).find(Boolean);
     if (has(c, 'x_sr') && el && c.mons.includes(m)) { CBt(c, 'x_sr', `陷阱裡的${ELEM[el]}之力炸開了！`, 10); strike(c, p, m, M(c, 'x_sr'), `陷阱裡的${ELEM[el]}之力炸開，`, false, { mag: 1, el, noGain: 1, noAct: 1 }); }

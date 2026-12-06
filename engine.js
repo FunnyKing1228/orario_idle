@@ -101,7 +101,20 @@ const potHeal = (p) => Math.round((D.POTION.flat + p.maxhp * D.POTION.pct) * (1 
 const pow = (u) => u.atk * 1.5 + u.def * 2 + u.maxhp * .15 + u.spd * .05;
 
 // ---------------- 紀錄 ----------------
-function log(c, cls, s) {
+// merge：一樣的句子 60 秒內又來，就把前一行改成「（×N）」移到最下面，不再多寫一行（PLAYTEST D10）
+function log(c, cls, s, merge) {
+  if (merge) {
+    const now = Date.now();
+    for (let j = c.log.length - 1; j >= Math.max(0, c.log.length - 12); j--) {
+      const o = c.log[j]; if (o.b !== s || now - o.t > 60000) continue;
+      c.log.splice(j, 1); o.n = (o.n || 1) + 1;
+      c.log.push({ i: ++c.logSeq, t: now, c: cls, s: `${s}（×${o.n}）`, b: s, n: o.n, rep: o.i });
+      return;
+    }
+    c.log.push({ i: ++c.logSeq, t: now, c: cls, s, b: s });
+    if (c.log.length > LOG_MAX) c.log.splice(0, c.log.length - LOG_MAX);
+    return;
+  }
   c.log.push({ i: ++c.logSeq, t: Date.now(), c: cls, s });
   if (c.log.length > LOG_MAX) c.log.splice(0, c.log.length - LOG_MAX);
 }
@@ -149,7 +162,7 @@ function spawn(c, forceK) {
   { const co = PY().CO().coOf(c); if (co) m.co = co; } // 真人組隊：整隊共用的怪
   F.decorate(c, m);
   if (m.elite || m.k === 'mino') {} // 強化種、牛頭人在 fun.js 另外寫紀錄
-  else if (m.rare) { log(c, 'rare', `稀有怪物 ${m.n} 出現了！`); emit(`${c.name} 在 B${f} 遇到了稀有怪物「${m.n}」。`); }
+  else if (m.rare) { log(c, 'rare', `稀有怪物 ${m.n} 出現了！`, 1); emit(`${c.name} 在 B${f} 遇到了稀有怪物「${m.n}」。`); }
   else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));
   AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
   // 長槍：新的怪一出現就先刺一下
@@ -803,4 +816,4 @@ Object.assign(H.api, { log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, ar
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./world', './arts', './party', './market', './travel']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./world', './arts', './party', './market', './travel', './boutique']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

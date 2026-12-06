@@ -180,7 +180,7 @@ const qPen = (it) => it.q === 'rare' || it.q === 'named' || it.q === 'set' ? .24
 const capRate = (plus) => Math.max(.6, .97 - .045 * plus);
 const stoneBonus = (n) => .4 * (1 - Math.pow(.8, Math.max(1, n) - 1));
 function enhRate(it, stones = 1) { return Math.min(capRate(it.plus), Math.max(.3, .92 - .07 * it.plus - qPen(it)) + stoneBonus(stones)); }
-function enhCost(it) { const base = { plain: 80, fine: 120, rare: 240, set: 400, named: 800 }[it.q]; return Math.round(base * it.band * 3 * (1 + it.plus * .5)); }
+function enhCost(it) { const base = { plain: 80, fine: 120, rare: 240, set: 400, named: 800 }[it.q]; return Math.round(base * it.band * 3 * (1 + it.plus * .5) * 1.3 ** it.plus); } // 越後面越貴（PLAYTEST B3：中後期錢沒地方花）
 // 失敗時 +5 以上會有機率碎掉
 const breakRate = (it) => it.plus >= 5 ? .08 + .03 * (it.plus - 5) : 0;
 

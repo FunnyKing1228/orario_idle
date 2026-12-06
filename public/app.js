@@ -26,7 +26,7 @@ function connect() {
   ws.onmessage = (e) => onMsg(JSON.parse(e.data));
   ws.onclose = () => { $('conn').hidden = false; $('conn').textContent = '連線中斷，重新連線…'; setTimeout(connect, Math.min(8000, 1000 * ++retry)); };
 }
-const cmd = (a, o = {}) => ws && ws.readyState === 1 && ws.send(JSON.stringify({ t: 'cmd', a, ...o }));
+const cmd = (a, o = {}) => !!(ws && ws.readyState === 1 && (ws.send(JSON.stringify({ t: 'cmd', a, ...o })), true)); // 送出去了回 true
 
 function onMsg(m) {
   $('conn').hidden = true;
@@ -103,7 +103,7 @@ function addLog(list) {
   if (!list || !list.length) return;
   const box = $('log'), stick = !box.children.length || box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   const frag = document.createDocumentFragment();
-  for (const l of list) { const d = document.createElement('div'); d.className = l.c; d.textContent = l.s; frag.appendChild(d); }
+  for (const l of list) { if (l.rep) { const o = box.querySelector(`[data-i="${l.rep}"]`); if (o) o.remove(); } const d = document.createElement('div'); d.className = l.c; d.textContent = l.s; d.dataset.i = l.i; frag.appendChild(d); } // rep：同一句合併成（×N），舊的那行拿掉
   box.appendChild(frag);
   while (box.children.length > 400) box.firstChild.remove();
   if (stick) box.scrollTop = box.scrollHeight;
