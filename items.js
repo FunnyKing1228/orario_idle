@@ -212,11 +212,10 @@ const STONES = {
   value:  { n: '毛石', d: '階級不變，數值在那一階裡重擲。', cost: 1000 },
   enh:    { n: '強化石', d: '強化時要用一顆；多放幾顆成功率會提高。', cost: 400 },
 };
-// 能不能用魔石：正品、名品、強化過的不行（照 SAO）
+// 能不能用魔石：正品、神匠、商店的不行（2026-12-07 拿掉「強化過就不行」）
 function stoneBlock(it) {
   if (it.q === 'plain') return '正品的裝備不能用魔石。';
   if (it.q === 'myth') return '神匠的裝備不能用魔石。';
-  if (it.tries > 0) return '強化過了，不能再用魔石。';
   if (it.shop) return '商店的東西不能用魔石。';
   return null;
 }
