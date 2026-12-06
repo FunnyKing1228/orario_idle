@@ -39,6 +39,7 @@ for (const f of fs.readdirSync(DATA_DIR)) {
     if (!c.tactic.v3) { if (c.tactic.engageAt === 60) c.tactic.engageAt = 30; c.tactic.v3 = true; }
     if (c.loc.trip && !c.trip) c.loc = { town: true };
     // 2026-12-06：每層一件的名品升為「神匠」（紅），帶被動
+    if (!Number.isFinite(c.money)) { console.log(`修復：${c.name} 的法利壞掉了（${c.money}），歸零`); c.money = 0; } // 神匠強化工錢 NaN 的 bug（2026-12-06）
     for (const it of [...(c.inv || []), ...Object.values(c.eq || {})]) { if (!it || it.q !== 'named') continue; const N = require('./items').NAMED.find((x) => x.n === it.n); if (N) { it.q = 'myth'; it.pas = N.pas; } }
     world.chars[c.id] = c;
   } catch (e) { console.error('讀不到存檔', f, e.message); }

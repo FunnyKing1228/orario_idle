@@ -178,7 +178,7 @@ function makeNamed(rnd, f) {
 // 怪物掉裝備：一般怪 3%、稀有怪一定掉（而且至少上品）；名品 0.15%
 const DROP = { chance: .03, rareMon: 1, named: .0004, namedRare: 5, q: { plain: 62, fine: 30, rare: 8, named: .5 }, qRare: { fine: 57, rare: 40, named: 3 } }; // named（金）偶爾掉；神匠走 makeNamed（.15%）
 function rollDrop(rnd, f, rareMon, k = 1) {
-  if (rnd() < DROP.named * (rareMon ? DROP.namedRare : 1)) return makeNamed(rnd, f); // 神匠：一般怪 .04%、稀有怪 .2%（原本 .15%／3% 太常見）
+  if (rnd() < DROP.named * (rareMon ? DROP.namedRare : 1) * (f <= 4 ? .25 : 1)) return makeNamed(rnd, f); // B1–4 只有 1/4（專家評測：新人第 7 分鐘就拿到牙刃） // 神匠：一般怪 .04%、稀有怪 .2%（原本 .15%／3% 太常見）
   if (!(rareMon || rnd() < DROP.chance * k)) return null;
   const Q = rareMon ? DROP.qRare : DROP.q, ks = Object.keys(Q);
   const q = ks[pickW(rnd, ks.map((k) => Q[k]))];
@@ -199,7 +199,7 @@ const qPen = (it) => ['rare', 'named', 'set', 'myth'].includes(it.q) ? .24 : it.
 const capRate = (plus) => Math.max(.6, .97 - .045 * plus);
 const stoneBonus = (n) => .4 * (1 - Math.pow(.8, Math.max(1, n) - 1));
 function enhRate(it, stones = 1) { return Math.min(capRate(it.plus), Math.max(.3, .92 - .07 * it.plus - qPen(it)) + stoneBonus(stones)); }
-function enhCost(it) { const base = { plain: 80, fine: 120, rare: 240, set: 400, named: 800 }[it.q]; return Math.round(base * it.band * 3 * (1 + it.plus * .5) * 1.3 ** it.plus); } // 越後面越貴（PLAYTEST B3：中後期錢沒地方花）
+function enhCost(it) { const base = { plain: 80, fine: 120, rare: 240, set: 400, named: 800, myth: 1200 }[it.q] || 800; return Math.round(base * it.band * 3 * (1 + it.plus * .5) * 1.3 ** it.plus); } // 越後面越貴（PLAYTEST B3：中後期錢沒地方花）
 // 失敗時 +5 以上會有機率碎掉
 const breakRate = (it) => it.plus >= 5 ? .08 + .03 * (it.plus - 5) : 0;
 

@@ -668,7 +668,7 @@ function enhance(c, id, dir, n) {
   if (!I.dirsOf(it.slot).includes(dir)) return '這個方向不適用。';
   n = clamp(Math.floor(Number(n)) || 1, 1, 10);
   if ((c.ws.enh || 0) < n) return `強化石不夠（要 ${n} 顆）。`;
-  const cost = I.enhCost(it); if (c.money < cost) return '工錢不夠。';
+  const cost = I.enhCost(it); if (!Number.isFinite(cost)) return '這件不能強化。'; if (c.money < cost) return '工錢不夠。';
   const rate = I.enhRate(it, n), brk = I.breakRate(it);
   c.ws.enh -= n; c.money -= cost; it.tries++; c.invVer++;
   if (Q.onAct(c, 'enhance')) questReady(c);
