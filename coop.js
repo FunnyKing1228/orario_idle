@@ -186,7 +186,7 @@ function kill(c, m) {
   const L = inst(g), hn = L.length; if (hn < 2) return false;
   m.hp = Math.min(m.hp, 0); m._cok = 1;
   for (const x of L) if (x.ev && x.ev.cur && x.ev.cur.k === 'party') x.ev.cur.kills++; // 怪物宴會的計數（在隊長身上）
-  const f = Math.min(1, (m.pk || 1) / hn), dm = m.dm || {};
+  const dm = m.dm || {};
   const big = !!(m.elite || m.rare || m.k === 'mino'); // 強化種、稀有怪、牛頭人：有出手的人各拿一整份（偉業、圖鑑、懸賞才不會漏）
   const who = L.filter((x) => x === c || dm[x.id] > 0);
   for (const x of who) { const r = rec(g, x); r.kills++; if (big) r.big++; }
@@ -196,10 +196,9 @@ function kill(c, m) {
     if (who.length >= 2) news(`${who.map((x) => x.name).join('、')} 的隊伍在 B${c.loc.f} 合力打倒了${m.k === 'mino' ? '不該出現在上層的牛頭人' : `「${m.n}」`}！`, m.k === 'mino' ? 'boss' : 'w');
     return true;
   }
-  // 照出手的傷害比例分（PLAYTEST A2：以前平分，被帶的人打一下就拿一整份）
-  const tot = who.reduce((s, x) => s + (dm[x.id] || 0), 0);
+  // 有出手的人平分（有壓等，被帶的人也打得到；之前照傷害比例分，被帶的人錢只有單人的 40%）
   for (const x of who) {
-    x.coK = (x.coK || 0) + (tot > 0 ? Math.min(1, (m.pk || 1) * (dm[x.id] || 0) / tot) : f);
+    x.coK = (x.coK || 0) + Math.min(1, (m.pk || 1) / who.length);
     if (x.coK >= 1 - 1e-9) { x.coK -= 1; E.reward(x, m); }
     else { E.explore(x, x.loc.f, require('./data').EXPLORE_PER_KILL); } // 探索度每隻都算（不然隊伍會卡在淺層）
   }
