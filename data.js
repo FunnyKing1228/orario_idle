@@ -50,6 +50,15 @@ const MON = {
   treant:  { n: '樹精',       lv: 18, hp: 520, atk: 40, def: 20, spd: 30, dex: 100, val: 380, tags: ['armored', 'regen', 'guardian'], weak: ['fire'], resist: ['ice', 'thunder'], tele: { every: 4, k: 2.5, n: '舉起粗枝', verb: '整根樹枝橫掃過來', aoe: 1 } },
   viola:   { n: '食人花',     lv: 19, hp: 420, atk: 48, def: 12, spd: 70, dex: 160, val: 420, tags: ['berserk'], weak: ['ice'], resist: ['fire'], hit: { drain: [.5, 6] }, tele: { every: 3, k: 2, n: '花瓣張開', verb: '觸手纏上最虛弱的人', tg: 'weak', st: { slow: [.7, 4] } } },
   kbeetle: { n: '金甲蟲王',   lv: 20, hp: 900, atk: 40, def: 30, spd: 40, dex: 120, val: 4000, rare: 1, tags: ['armored'], weak: ['fire'], tele: { every: 3, k: 2.5, n: '金色的鞘翅張開', verb: '整隻撞了過來', st: { stun: [.6, 2] } } },
+  // 巨蒼瀑布 B25–27（DEEP_PLAN B）：水棲的怪，雷是共同的弱點
+  merman:  { n: '人魚戰士',   lv: 21, hp: 360, atk: 44, def: 14, spd: 60, dex: 160, val: 520, weak: ['thunder'], resist: ['ice'], tele: { every: 3, k: 2.1, n: '把三叉戟往後拉', verb: '三叉戟連刺了過來', st: { bleed: [.4, 6] } } },
+  crab:    { n: '鐵甲蟹',     lv: 21, hp: 520, atk: 38, def: 30, spd: 35, dex: 110, val: 540, tags: ['armored', 'guardian'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 4, k: 2.4, n: '舉起大螯', verb: '大螯一把夾了下來', st: { stun: [.5, 1.5] } } },
+  serpent: { n: '激流水蛇',   lv: 22, hp: 340, atk: 50, def: 10, spd: 85, dex: 180, val: 560, tags: ['berserk'], weak: ['thunder'], hit: { bleed: [.3, 5] }, tele: { every: 3, k: 2, n: '潛進水裡', verb: '從水底竄出，咬住最虛弱的人', tg: 'weak' } },
+  harpy:   { n: '水妖鳥',     lv: 22, hp: 260, atk: 36, def: 8,  spd: 90, dex: 190, val: 560, tags: ['flying', 'caster'], weak: ['thunder', 'wind'], tele: { every: 3, k: 1.3, n: '張嘴吸氣', verb: '唱出讓人手腳發軟的歌', aoe: 1, mag: 1, cast: 1, st: { slow: [.7, 4] } } },
+  jelly:   { n: '浮游水母',   lv: 22, hp: 220, atk: 30, def: 4,  spd: 50, dex: 120, val: 500, tags: ['swarm', 'caster'], weak: ['thunder'], resist: ['fire'], hit: { poison: [.5, 8] }, tele: { every: 4, k: 1.4, n: '傘緣發光', verb: '放出一圈麻痺的電流', aoe: 1, mag: 1, st: { stun: [.4, 1.2] } } },
+  pearl:   { n: '真珠大貝',   lv: 20, hp: 600, atk: 4,  def: 40, spd: 20, dex: 60,  val: 6500, rare: 1, flee: 20, tags: ['armored'], weak: ['thunder'] },
+  // 深層的樓層主（個人戰，DEEP_PLAN）：在主房（lair）裡等你，打倒一次才找得到往下的樓梯；一段時間後會再出現
+  amphis:  { n: '雙頭水蛇',   lv: 28, hp: 9000, atk: 62, def: 26, spd: 55, dex: 180, val: 30000, lord: 1, tags: ['regen', 'berserk'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 3, k: 2.2, n: '兩顆頭同時張開了嘴', verb: '一顆吐出高壓水砲、一顆噴出冰霧', aoe: 1, mag: 1, cast: 1, st: { slow: [.6, 4] } } },
   // 樓層主（boss.js 自己生成，不會從牆壁裡出來；hidden：手冊另外列）
   goliath: { n: '歌利亞',     lv: 22, hp: 1, atk: 1, def: 1, spd: 1, dex: 1, val: 0, fixed: 1, hidden: 1 },
 };
@@ -90,6 +99,13 @@ const DROPS = {
   treant:  [['樹精的心材', 600, .25]],
   viola:   [['食人花的花瓣', 650, .3], ['食人花的魔石', 1800, .05]],
   kbeetle: [['金甲蟲王的鞘翅', 6000, .9]],
+  merman:  [['人魚戰士的鱗', 640, .3]],
+  crab:    [['鐵甲蟹的螯', 700, .28]],
+  serpent: [['激流水蛇的皮', 720, .3]],
+  harpy:   [['水妖鳥的羽毛', 680, .28]],
+  jelly:   [['浮游水母的傘膜', 600, .3]],
+  pearl:   [['巨蒼真珠', 12000, .9]],
+  amphis:  [['雙頭水蛇的毒牙', 30000, 1], ['雙頭水蛇的鱗', 16000, 1]],
   // 歌利亞：不從擊殺掉落（機率 0），討伐的結算另外發。放在這裡是為了 priceOf 查得到價格
   goliath: [['歌利亞的牙', 24000, 0], ['歌利亞的皮', 12000, 0], ['歌利亞的魔石碎片', 4000, 0]],
 };
@@ -108,6 +124,10 @@ const TRAITS = {
   den:    { s: '凶地・獎勵肥', d: '凶暴的怪物盤據的巢穴。很難掛機，但魔石和掉落都很豐厚', cap: 3, every: .8, hpK: 1.8, atkK: 1.6, valK: 3.5, lv: 3, den: 1, dropK: 2.5 },
   // 食料庫（B24）：怪物圍著石英柱進食，一開始慢半拍；打倒其中一隻，其他的就停下來撲向你（攻擊 ×1.3）。掉落很肥
   pantry: { s: '食料庫・掉落肥', d: '怪物圍著石英柱進食。打擾牠們，整群都會撲上來', cap: 4, every: .6, valK: 1.3, dropK: 1.6, lv: 2, frenzy: 1 },
+  // 瀑布邊（B25–27）：腳下一滑就會被激流沖到下一層（每分鐘約 2%）
+  falls:  { s: '激流', d: '瀑布邊。腳下一滑，就會被激流沖到下面一層', valK: 1.25, falls: .02, lv: 1 },
+  // 深層樓層主的巢：不會冒出一般的怪，主在的時候就在這裡等你
+  lair:   { s: '樓層主', d: '樓層主的巢。打倒牠，才找得到往下的樓梯', noSpawn: 1, noEv: 1, cap: 1, lair: 1 },
   // 組隊模組：樓層主的房間（不會自己出怪，異常事態不會發生）、安全樓層（沒有怪物）
   boss:   { s: '樓層主', d: '樓層主的房間。牆壁不會生出一般的怪物', noSpawn: 1, noEv: 1, cap: 0 },
   safe:   { s: '安全樓層', d: '冒險者自己蓋的地下城市，沒有怪物', noSpawn: 1, noEv: 1, safe: 1, cap: 0, regen: 3 },
@@ -193,7 +213,21 @@ const FLOORS = {
   24: { n: '大樹迷宮・食料庫', areas: [
     { k: 'main', n: '通往食料庫的路', mons: ['treant', 'viola', 'mandrake', 'beetle'], rare: ['kbeetle', .01] },
     { k: 'pantry', n: '石英柱的食料庫', t: 'pantry', mons: ['viola', 'vermis', 'beetle', 'treant', 'libellula'] }] },
+  // 巨蒼瀑布：整層都是水。瀑布邊的激流會把人沖到下一層。B27 的深潭住著雙頭水蛇
+  25: { n: '巨蒼瀑布・上游', areas: [
+    { k: 'main', n: '河岸', mons: ['merman', 'crab', 'serpent'] },
+    { k: 'falls', n: '瀑布邊', t: 'falls', mons: ['merman', 'serpent', 'harpy'] }] },
+  26: { n: '巨蒼瀑布・水之都', areas: [
+    { k: 'main', n: '水之都', mons: ['merman', 'harpy', 'jelly', 'crab'], rare: ['pearl', .008] },
+    { k: 'hall', n: '水晶大廳', t: 'hall', mons: ['jelly', 'jelly', 'harpy'] },
+    { k: 'falls', n: '瀑布邊', t: 'falls', mons: ['serpent', 'harpy', 'merman'] }] },
+  27: { n: '巨蒼瀑布・瀑布潭', areas: [
+    { k: 'main', n: '潭邊', mons: ['serpent', 'crab', 'jelly', 'harpy'], rare: ['pearl', .01] },
+    { k: 'mist', n: '水霧', t: 'mist', mons: ['harpy', 'jelly', 'merman'] },
+    { k: 'lair', n: '雙頭水蛇的深潭', t: 'lair', lord: 'amphis', mons: [] }] },
 };
+// 深層的樓層主：打倒一次才找得到往下的樓梯；resp 是再出現的秒數（世界時間）
+const LORDS = { 27: { k: 'amphis', zone: 'lair', resp: 7200 } };
 const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 2026-12-07：照 FLOORS 最深的一層（目標 B50，見 DEEP_PLAN.md）
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 // 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）
@@ -400,4 +434,4 @@ const CRAFT_Q = {
   named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
 };
 
-module.exports = { monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };

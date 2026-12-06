@@ -193,6 +193,7 @@ function spawn(c, forceK) {
   AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
   // 長槍：新的怪一出現就先刺一下
   if (gw(c).t === 'spear' && c.hp > 0 && c.mons.includes(m)) strike(c, stats(c), m, .6, '搶先刺出', false, { gk: PY().rateK(c) }); // 組隊時怪來得快，搶先刺的成長照比例縮（不會因為人多長更快）
+  return m;
 }
 
 function hitRoll(aDex, dDex, mist = 0) { return rnd() < clamp(.85 + (aDex - dDex) / 300 - mist, .3, .97); }
@@ -219,6 +220,7 @@ function reward(c, m) {
   c.book = c.book || {}; c.book[m.k] = (c.book[m.k] || 0) + 1;
   { const p = stats(c); if (p.kheal) c.hp = Math.min(p.maxhp, c.hp + p.kheal); }
   if (m.rare) emit(`${c.name} 在 B${c.loc.f} 打倒了稀有怪物「${m.n}」！`);
+  if (m.lord) lordDown(c, m);
   { const z = areaHere(c); if (z && z.frenzy) { const L = c.mons.filter((o) => o !== m && o.hp > 0 && !o.frenzy); for (const o of L) { o.frenzy = 1; o.atk *= 1.3; o.atb = Math.max(o.atb, .6); } if (L.length) log(c, 'enemy hit', '石英柱旁的怪物全都停下了進食，朝你撲了過來！'); } }
   const f = c.loc.f;
   c.floorKills[f] = (c.floorKills[f] || 0) + 1;
@@ -245,7 +247,15 @@ function explore(c, f, pts) {
   c.explore[f] = (c.explore[f] || 0) + pts;
   if (F.stairLocked(c, f) && c.explore[f] >= D.exploreNeed(f)) {
     c.explore[f] = D.exploreNeed(f) - 1;
-    if (!c.midHint) { c.midHint = true; log(c, 'sys', '你找到了往中層的樓梯，但公會規定 Lv.2 以上才能進入中層。'); }
+    const need = F.needLv(f + 1), seg = { 2: '中層', 3: '更深的地方', 4: '深層', 5: '最深處' }[need] || '下面';
+    if ((c.gateHint || (c.midHint ? 2 : 0)) < need) { c.gateHint = need; c.midHint = true; log(c, 'sys', `你找到了往${seg}的樓梯，但公會規定 Lv.${need} 以上才能下去。`); }
+    return;
+  }
+  // 深層的樓層主：沒打倒過，樓梯就在牠的巢的另一頭
+  const LD = D.LORDS[f];
+  if (LD && !(c.lords && c.lords[f]) && c.explore[f] >= D.exploreNeed(f)) {
+    c.explore[f] = D.exploreNeed(f) - 1;
+    if (!(c.lordHint && c.lordHint[f])) { (c.lordHint = c.lordHint || {})[f] = 1; const a = D.areaOf(f, LD.zone); log(c, 'danger', `往下的樓梯在「${a.n}」的另一頭。${D.MON[LD.k].n}守在那裡——打倒牠，才過得去。`); }
     return;
   }
   if (c.explore[f] >= D.exploreNeed(f)) {
@@ -255,6 +265,28 @@ function explore(c, f, pts) {
     if (f === D.BOSS_FLOOR && !PY().passable()) log(c, 'danger', '……樓梯在嘆息大廳的另一頭。樓層主「歌利亞」守在那裡：打倒牠，才過得去。');
     if (Q.done(c) && Q.cur(c).g.t === 'reach') questReady(c);
   }
+}
+// ---------------- 深層的樓層主（個人戰）----------------
+const lordReady = (c, f) => { const L = D.LORDS[f]; if (!L) return false; const t = c.lords && c.lords[f]; return !t || PY().now() - t >= L.resp; };
+function lordDown(c, m) {
+  const f = m.lord, first = !(c.lords && c.lords[f]);
+  (c.lords = c.lords || {})[f] = PY().now();
+  const gold = 2 + Math.floor(f / 10); c.bag['金核'] = (c.bag['金核'] || 0) + gold;
+  if (rnd() < .2) { c.ws.star = (c.ws.star || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 巨大的魔石旁邊，躺著一顆透著星光的天石。`); }
+  log(c, 'feat', `✦ 樓層主「${m.n}」倒下了。牠的巢裡留下了 ${gold} 顆金核。`);
+  emit(`${c.name} 討伐了 B${f} 的樓層主「${m.n}」！`);
+  if (first) { F.addExc(c, 6, `討伐 B${f} 的樓層主「${m.n}」`); c.explore = c.explore || {}; if (c.maxFloor === f) c.explore[f] = D.exploreNeed(f) - 1; }
+}
+// 激流：沖到下一層（下一層要是去不了——等級不夠、樓層主擋著——就只是被沖上岸，嗆了幾口水）
+function swept(c) {
+  const f = c.loc.f, to = f + 1, p = stats(c);
+  c.hp = Math.max(1, c.hp - p.maxhp * .12);
+  if (!D.FLOORS[to] || F.stairLocked(c, f) || (D.LORDS[f] && !(c.lords && c.lords[f]))) { log(c, 'danger', '腳下的岩石一滑，你被激流捲走——好不容易抓住岸邊的樹根，爬了回來。'); return false; }
+  log(c, 'danger', `腳下的岩石一滑，激流把你整個捲進了瀑布……回過神來，已經在 B${to} 了。`);
+  if (to > c.maxFloor) { c.maxFloor = to; emit(`${c.name} 被瀑布沖到了 B${to}。`); log(c, 'sys', `沒想到會用這種方式來到 B${to}。`); }
+  foldFlush(c, true);
+  enterArea(c, to, D.FLOORS[to].areas[0].k);
+  return true;
 }
 // 目前所在的區域（舊存檔的 safe/danger 會落到該層第一個區域）
 function areaHere(c) { return D.areaOf(c.loc.f, c.loc.zone); }
@@ -343,6 +375,12 @@ function tickChar(c, now) {
   c.sess.secs += TICK;
   // 引怪
   const z0 = areaHere(c);
+  // 樓層主的巢：主在的話，走進來就會遇上
+  if (z0.lair && c.hunt && !F.paused(c) && !c.mons.length && lordReady(c, c.loc.f)) {
+    const m = spawn(c, z0.lord); if (m) { m.lord = c.loc.f; log(c, 'danger', `水面……不，整個巢都在動。樓層主「${m.n}」抬起了頭。`); emit(`${c.name} 在 B${c.loc.f} 挑戰樓層主「${m.n}」。`); }
+  }
+  // 激流（瀑布邊）：每分鐘有機會被沖到下一層
+  if (z0.falls && c.state === 'hunt' && rnd() < z0.falls * TICK / 60) { const e = swept(c); if (e) return; }
   if (c.hunt && !F.paused(c) && !z0.noSpawn && PY().CO().canSpawn(c)) { // 真人組隊：只有隊長叫怪
     const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c, z) + (PAS(c, 'lure') ? 1 : 0); // 組隊：每多一位隊友上限 +1
     // 身邊沒怪：很快就找到下一隻（SEARCH 秒內）

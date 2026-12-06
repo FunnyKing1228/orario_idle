@@ -241,7 +241,7 @@ function endParty(c) {
 // 新的怪出現時：如果正在等強化種，就把這隻變成強化種
 function decorate(c, m) {
   const e = c.ev;
-  if (!e.cur || e.cur.k !== 'elite' || e.cur.spawned || m.rare) return;
+  if (!e.cur || e.cur.k !== 'elite' || e.cur.spawned || m.rare || (D.MON[m.k] && D.MON[m.k].lord)) return;
   e.cur.spawned = true;
   m.elite = true;
   m.hp = m.maxhp = Math.round(m.maxhp * 3);
