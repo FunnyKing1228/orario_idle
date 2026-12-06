@@ -482,10 +482,12 @@ function itemCard(it, acts) {
   h += `<div class="dim small">${it.lim ? `強化 ${it.tries}/${it.lim} 次` : '不能強化'}・賣 ₣${fmt(it.price)}</div>`;
   return h + (acts ? `<div class="row iacts">${acts}</div>` : '') + '</div>';
 }
+// 神匠被動：卡片和詳細頁都用這個
+const pasBox = (it) => (it.pas ? `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b></div><div>${esc(it.pas.d)}</div></div>` : '');
 function attrBlock(it) {
   const hd = (t, n) => `<div class="isth">${t}${n ? `<span class="dim">${n}</span>` : ''}</div>`;
   let h = it.fixed.length ? `<div class="ist">${hd(it.q === 'myth' ? '神匠固定屬性' : `基本屬性${CAT && CAT.qbase && CAT.qbase[it.q] > 1 ? `（${esc(CAT.quality[it.q].n)} ×${CAT.qbase[it.q]}）` : ''}`, '')}${it.fixed.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
-  if (it.pas) h += `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b></div><div>${esc(it.pas.d)}</div></div>`;
+  h += pasBox(it);
   if (it.lines.length) h += `<div class="ist lines">${hd('附加詞條', `${it.lines.length} 條・T1 最好、T5 最差`)}${it.lines.map((l) => `<div>${esc(l.t)} <span class="tier t${l.tier}">T${l.tier}</span></div>`).join('')}</div>`;
   if (it.enh.length) h += `<div class="ist enh">${hd('強化', '')}${it.enh.map((e) => `<div>${esc(CAT.dirs[e.d].n)} ×${e.n}：${esc(e.t)}</div>`).join('')}</div>`;
   return h;
@@ -516,6 +518,8 @@ function gearDetail(it, town) {
   if (it.offOk && !it.worn) h += `<div class="seg" role="tablist"><span class="dim small">比較：</span>
     <button class="${cmpOff ? '' : 'on'}" data-cmpoff="0">主手${G.eq.weapon ? '（' + esc(G.eq.weapon.n) + '）' : ''}</button><button class="${cmpOff ? 'on' : ''}" data-cmpoff="1">副手${G.eq.shield ? '（' + esc(G.eq.shield.n) + '）' : '（空）'}</button></div>`;
   for (const [k, s] of equipNotes(it, cmpOff && it.offOk && !it.worn)) h += `<div class="note ${k}">${esc(s)}</div>`;
+  h += pasBox(it);
+  if (!it.worn && t.cur && t.cur.pas && (!it.pas || it.pas.n !== t.cur.pas.n)) h += `<div class="note warn">換上後會失去身上「${esc(t.cur.n)}」的被動【${esc(t.cur.pas.n)}】。</div>`;
   h += `<div class="gcmp"><div class="cmpsec"><div class="cmph">${it.worn ? '卸下會少掉' : t.cur ? `屬性 <span class="dim">vs 身上的${esc(SN(t.slot))}「${esc(t.cur.n)}」</span>` : `屬性 <span class="dim">（${esc(SN(t.slot))}目前是空的）</span>`}</div>${attrCmp(it, t)}</div>
     <div class="cmpsec"><div class="cmph">${it.worn ? '卸下後的戰鬥數值' : '換上後的戰鬥數值'}</div><div class="fcmp" data-pvid="${it.id}"><div class="dim small">計算中…</div></div></div></div>`;
   if (it.d) h += `<div class="idesc">${esc(it.d)}</div>`;
