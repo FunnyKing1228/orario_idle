@@ -227,7 +227,7 @@ function reward(c, m) {
   if (m.rare) log(c, 'rare', `擊倒 ${m.n}・魔石${got.length ? '、' + got.join('、') : ''}`);
   else foldKill(c, m.n, got); // 一般怪：30 秒一行摘要（專家評測 #4：紀錄洗版）
   const az = areaHere(c) || {};
-  if ((m.rare || m.elite || m.boss) && rnd() < (m.boss ? .08 : m.elite ? .02 : .01)) { c.ws.star = (c.ws.star || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 倒下的地方，有一顆透著星光的石頭——天石。`); }
+  if ((m.rare || m.elite || m.boss) && rnd() < (m.boss ? .04 : m.elite ? .01 : .005)) { c.ws.star = (c.ws.star || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 倒下的地方，有一顆透著星光的石頭——天石。`); }
   const it = I.rollDrop(R, f, m.rare, (1 + (gearSum(c).dropK || 0)) * (az.dropK || 1));
   if (it) pickUp(c, it);
   rareMat(c, m, f, az);
