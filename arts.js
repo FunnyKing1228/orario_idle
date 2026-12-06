@@ -459,7 +459,7 @@ function attack(c, p, tg) {
 }
 function drinkPotion(c, p) {
   const before = c.hp;
-  let h = E.potHeal(p) * (E.PAS(c, 'rage') ? .5 : 1); // 狂暴：藥只回一半
+  let h = E.potHeal(p);
   c.hp = Math.min(p.maxhp, c.hp + h); c.potions--; X(c, 'r_herb', 20);
   cnt(c, 'pot');
   log(c, 'me', `喝藥 +${Math.round(c.hp - before)} HP（剩 ${c.potions}）`);

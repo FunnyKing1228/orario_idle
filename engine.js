@@ -65,7 +65,7 @@ function stats(c) {
     atk: (6 + s.str * .05) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * t.dmg * t.gap * (1 + g('atkPct')) * L * F.lowHpK(c, maxhp) * (PAS(c, 'king') ? 1 + .015 * ((c.arts && c.arts.king) || 0) : 1), // 不退之王
     // 裝備的防禦 ×0.6 加上去（動作版的數字直接用會太硬）
     def: (1 + s.end * .03 + g('def') * .6) * (1 + g('defPct')) * L,
-    spd: (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')) * (PAS(c, 'shell') ? .85 : 1) * (PAS(c, 'rage') && c.hp < maxhp * .5 ? 1.4 : 1), // 硬殼、狂暴
+    spd: (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')) * (PAS(c, 'rage') && c.hp < maxhp * .5 ? 1.4 : 1), // 狂暴
     dex: 45 + s.dex + g('dex'),
     crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)) + g('crit'),
     // 魔法攻擊：魔力＋武器的攻擊力（一部分）；精神力上限跟魔力掛鉤（系統 B）
@@ -472,6 +472,8 @@ function rareMat(c, m, f, az) {
 function craftKeep(c) {
   const bmax = I.bandOf(c.maxFloor || 1), keep = {};
   for (const g of Object.values(D.GEAR)) if (g.src === 'craft' && g.need && g.b <= bmax) for (const [n, q] of Object.entries(g.need)) keep[n] = Math.max(keep[n] || 0, q);
+  const qc = Q.cur(c), qg = qc && qc.g; // 主線任務要收集的東西也留著
+  if (qg && qg.t === 'collect') keep[qg.item] = Math.max(keep[qg.item] || 0, qg.n);
   return keep;
 }
 // 只賣一種素材
