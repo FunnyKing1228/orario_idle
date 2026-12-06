@@ -22,9 +22,11 @@ const QORDER = ['plain', 'fine', 'rare', 'set', 'named', 'myth'];
 const MAX_LINES = { fine: 3, rare: 5, set: 4, named: 6 }; // 添石最多加到幾條
 
 // ---------------- 樓層帶：B1–2 第 1 帶 … B11–12 第 6 帶 ----------------
-const bandOf = (f) => Math.min(8, Math.max(1, Math.ceil(f / 2)));
-const BAND_PRE = ['', '粗製', '鐵', '鋼', '精鋼', '黑鐵', '秘銀', '精金', '山銅'];
-const ACC_PRE = ['', '銅', '銀', '金', '白金', '魔晶', '秘銀', '精金', '山銅'];
+// B18 以前照舊（最多 8 帶，B17–18 不變）；B19 起接著往上：B19–20 帶 9……B50 帶 24
+const bandOf = (f) => f <= 18 ? Math.min(8, Math.max(1, Math.ceil(f / 2))) : Math.min(25, Math.ceil((f - 2) / 2));
+// 2026-12-07 加深到 B50：帶數延伸到 25（每 2 層一帶）
+const BAND_PRE = ['', '粗製', '鐵', '鋼', '精鋼', '黑鐵', '秘銀', '精金', '山銅', '魔鋼', '龍骨', '星鐵', '蒼鋼', '緋金', '黑曜', '玄鐵', '金剛', '天鋼', '魔金', '冥鐵', '聖銀', '龍鱗', '深淵', '神鋼', '天鐵', '神金'];
+const ACC_PRE = ['', '銅', '銀', '金', '白金', '魔晶', '秘銀', '精金', '山銅', '翡翠', '紅玉', '藍玉', '月長石', '星辰', '龍眼', '虹晶', '黑珍珠', '琥珀', '天青', '緋晶', '冥晶', '聖晶', '龍晶', '神晶', '天晶', '星晶'];
 
 // ---------------- 底材（正品的固定屬性，照帶數成長）----------------
 // 武器四型沿用原本的戰鬥特色；重武器是雙手，不能拿盾
@@ -34,13 +36,13 @@ const WEAPON_T = {
   heavy:  { noun: '大劍', atk: 1.6, spd: -.08, twoHand: true },
   spear:  { noun: '長槍', atk: 1.1, dex: 20 },
 };
-const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52];
+const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52]; for (let b = 9; b <= 25; b++) W_ATK[b] = Math.round(W_ATK[b - 1] * 1.12); // 帶 9 以後每帶 ×1.12
 const ARMOR_T = {
   heavy: { noun: '板甲', def: 1, spd: -.06 },
   mid:   { noun: '鎖子甲', def: .7 },
   light: { noun: '皮甲', def: .45, evade: .02 },
 };
-const A_DEF = [0, 2, 4, 7, 10, 14, 18, 23, 29];
+const A_DEF = [0, 2, 4, 7, 10, 14, 18, 23, 29]; for (let b = 9; b <= 25; b++) A_DEF[b] = Math.round(A_DEF[b - 1] * 1.12);
 function baseStats(slot, sub, b) {
   const o = rawBase(slot, sub, b);
   for (const k of Object.keys(o)) if (o[k] < 0) delete o[k]; // 不要負面詞條
@@ -49,14 +51,14 @@ function baseStats(slot, sub, b) {
 function rawBase(slot, sub, b) {
   switch (slot) {
     case 'weapon': { const t = WEAPON_T[sub]; return { atk: Math.round(W_ATK[b] * t.atk), ...(t.spd ? { speedPct: t.spd } : {}), ...(t.crit ? { crit: t.crit } : {}), ...(t.dex ? { dex: t.dex } : {}) }; }
-    case 'shield': return { def: Math.round(A_DEF[b] * .5 * 10) / 10, block: .04 + .01 * b, speedPct: -.06 };
+    case 'shield': return { def: Math.round(A_DEF[b] * .5 * 10) / 10, block: .04 + .01 * Math.min(b, 12), speedPct: -.06 };
     case 'armor': { const t = ARMOR_T[sub]; return { def: Math.round(A_DEF[b] * t.def * 10) / 10, ...(t.spd ? { speedPct: t.spd } : {}), ...(t.evade ? { evade: t.evade } : {}) }; }
     case 'head': return { def: Math.round(A_DEF[b] * .3 * 10) / 10, hp: 4 * b };
     case 'hands': return { atk: Math.max(1, Math.round(W_ATK[b] * .15)) };
     case 'feet': return { def: Math.round(A_DEF[b] * .2 * 10) / 10, speedPct: .02 };
     case 'neck': return { hp: 6 * b };
-    case 'ear': return { regenPct: .001 * b };
-    case 'ring': return { crit: .01 + .004 * b };
+    case 'ear': return { regenPct: .001 * Math.min(b, 12) };
+    case 'ring': return { crit: .01 + .004 * Math.min(b, 12) };
   }
   return {};
 }

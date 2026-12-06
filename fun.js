@@ -322,7 +322,10 @@ function pickDev(c, k) {
 }
 
 // 中層的關口：Lv 不夠找不到往 B13 的樓梯
-const stairLocked = (c, f) => f >= 12 && c.lv < MID_LV;
+// 公會的等級門檻（DEEP_PLAN.md）：B13 要 Lv2、B19 要 Lv3、B37 要 Lv4、B49 要 Lv5
+const GATE = [[49, 5], [37, 4], [19, 3], [13, MID_LV]];
+const needLv = (f) => (GATE.find(([g]) => f >= g) || [0, 1])[1];
+const stairLocked = (c, f) => (c.lv || 1) < needLv(f + 1);
 
 function view(c) {
   const e = c.ev;
@@ -341,4 +344,4 @@ function view(c) {
 }
 
 module.exports = { bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
-  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, canLevel, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };
+  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };

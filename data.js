@@ -158,7 +158,7 @@ const FLOORS = {
     { k: 'rivira', n: '里維拉', t: 'safe', mons: [] },
     { k: 'forest', n: '中央樹林', t: 'spring', mons: ['boar', 'mantis', 'fungus'] }] },
 };
-const MAX_FLOOR = 18;
+const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 2026-12-07：照 FLOORS 最深的一層（目標 B50，見 DEEP_PLAN.md）
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 // 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）
 for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座']]) {
@@ -305,8 +305,10 @@ const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag:
 // 照「剛到這層時玩家該有的戰力」對齊（sim --arrive 1 量的：每深一層玩家輸出約 ×1.3、HP 約 ×1.22、防禦約 +2.6）。
 // 目標：剛到新樓層時，一隻普通怪要打 5 秒多，每下打掉你大約 9% HP（要喝藥、要調戰術）；在這層練一陣子就會變輕鬆。
 // 每層的倍率 = 目標 ÷ 這層普通怪的平均基礎值（不同怪之間的強弱照舊）。魔石價值還是照 floorK。
-const MON_HP = (f) => 34 * Math.pow(1.3, f - 1); // 實際輸出（暴擊、武技、流派、副手）大約是公式估的 2 倍
-const MON_ATK = (f) => .075 * 48 * Math.pow(1.22, f - 1) + (3 + 2.6 * (f - 1)) / 2;
+// B19 以後（DEEP_PLAN.md）：接在 B18 後面，每層 HP ×1.08、攻擊 ×1.06（初值，各段再用 scratchpad/deep 校準），進入新的一段（B25、B37、B49）再跳一階
+const STRATA_JUMP = (f) => (f >= 25 ? 1.15 : 1) * (f >= 37 ? 1.2 : 1) * (f >= 49 ? 1.2 : 1);
+const MON_HP = (f) => f <= 18 ? 34 * Math.pow(1.3, f - 1) : 34 * Math.pow(1.3, 17) * Math.pow(1.08, f - 18) * STRATA_JUMP(f); // 實際輸出（暴擊、武技、流派、副手）大約是公式估的 2 倍
+const MON_ATK = (f) => f <= 18 ? .075 * 48 * Math.pow(1.22, f - 1) + (3 + 2.6 * (f - 1)) / 2 : MON_ATK(18) * Math.pow(1.06, f - 18) * STRATA_JUMP(f);
 const MONK = {};
 // 老面孔往深處走會變強：每比牠第一次出現的樓層深一層 ×1.12（樓層平均照舊對到目標；專家評測二 D4）
 const NATIVE = {};
@@ -325,7 +327,7 @@ function monK(f) {
   const mid = f >= 13 ? 1.08 : 1;
   // 最深三層（2026-12-07 專家評測三 R1）：原本照「Lv2 剛到」校，Lv3 帶什麼裝都穩掛。
   // 改成隨便搞的裝很快倒、頂裝（+7 名品）還能穩掛：攻擊多乘、HP 少乘
-  const deep = { 16: [2.2, 1.2], 17: [2.8, 1.35], 18: [3.5, 1.5] }[f] || [1, 1];
+  const deep = { 16: [2.2, 1.2], 17: [2.8, 1.35] }[f] || (f >= 18 ? [3.5, 1.5] : [1, 1]); // B19 以後接著 B18 的倍率
   return (MONK[f] = { hp: MON_HP(f) / h * rh * mid * deep[1], atk: MON_ATK(f) / a * ra * deep[0] });
 }
 
