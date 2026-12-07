@@ -296,7 +296,8 @@
     }
     if (WH.titles && WH.titles.length) h += `<div class="cardh">你的二つ名</div>` + WH.titles.map((t) => `<div class="small">Lv.${t.lv}：<b class="gold">『${esc(t.t)}』</b><span class="dim">（${esc(t.r)}）第 ${t.day} 天的神會</span></div>`).join('');
     h += `<div class="cardh">對各眷族的聲望 <span class="dim small">公會評價 ${Math.round(WH.guild)}</span></div><div class="wrep">`;
-    for (const f of WH.fams) {
+    // 自己的眷族最上面，其他照眷族等級（點數）由高到低
+    for (const f of [...WH.fams].sort((a, b) => (my && b.k === my.k) - (my && a.k === my.k) || 'SABCDEFGHI'.indexOf(a.rank) - 'SABCDEFGHI'.indexOf(b.rank) || b.pts - a.pts)) {
       const me = my && f.k === my.k;
       const act = me ? '<span class="green small">你的眷族</span>'
         : f.why == null ? `<button class="btn small" data-wa="w_convert" data-wk="${f.k}" ${town ? '' : NT}>改宗</button>`
