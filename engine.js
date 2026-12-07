@@ -441,6 +441,8 @@ function tickChar(c, now) {
     const fl = D.MON[m.k] && D.MON[m.k].flee;
     if (fl && m.age >= fl) { m.gone = 1; c.mons = c.mons.filter((x) => x !== m); log(c, 'rare', `${m.n} 飛走了……`); }
   }
+  // 外掛模組的戰鬥鉤子（樓層主的房間、安全樓層也會跑；例如 msword.js 的魔劍）
+  if (c.mons.length) { H.run('combatTick', c, p); if (c.state !== 'hunt' || c.loc.town || c.trip) return; }
   // 系統 B：狀態、持續傷害、詠唱、精神力、冷卻（可能讓人倒下或打倒怪）
   AR().fightTick(c, p);
   if (c.state !== 'hunt' || c.loc.town || c.trip) return;
@@ -1050,4 +1052,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./world', './arts', './party', './market', './travel', './boutique', './smith']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./world', './arts', './party', './market', './travel', './boutique', './smith', './msword']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

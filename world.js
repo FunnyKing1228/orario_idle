@@ -19,6 +19,9 @@ const npcTier = (n) => require('./fun').tierOf(Math.min(1, (n.exc || 0) / (NPC_N
 const NPC_RANGE = { 1: [1, 7], 2: [5, 15], 3: [12, 25], 4: [20, 38], 5: [30, 50], 6: [40, 58], 7: [50, 65] };
 const BIG = new Set(Object.keys(WD.FAMS).filter((k) => WD.FAMS[k].big));
 const FACIL = ['storage', 'pharmacy', 'forge', 'training', 'guest', 'kitchen'];
+// 迪安凱特的高等回復藥（2026-12-08 使用者決定收緊經濟：誰都買得到，但很貴）：成員 ₣1200、熟客（聲望 40）₣2400、其他人 ₣6000
+const HIPOT_P = { m: 1200, f: 2400, o: 6000 };
+const hipotPrice = (c) => wdOf(c).god === 'dian' ? HIPOT_P.m : repOf(c, 'dian') >= 40 ? HIPOT_P.f : HIPOT_P.o;
 // 本部＋設施的總等級、達到的里程碑（WD.HOME_MS）
 const homeTotal = (s) => Object.keys(WD.HOME).reduce((a, k) => a + ((s && s.home && s.home[k]) || 0), 0);
 const homeMs = (s) => WD.HOME_MS.filter((m) => homeTotal(s) >= m.at);
@@ -2493,7 +2496,7 @@ function cmd(c, m) {
     }
     case 'w_hipot': {
       const e = inTownOnly(c); if (e) return e;
-      const price = d.god === 'dian' ? 360 : repOf(c, 'dian') >= 40 ? 600 : 0; if (!price) return '迪安凱特的高等回復藥只賣給成員和熟客（聲望 40）。';
+      const price = hipotPrice(c);
       const q = num(m.n, 1, 10); if (d.hipot + q > 10) return '最多帶 10 瓶。'; if (c.money < q * price) return '法利不夠。';
       c.money -= q * price; d.hipot += q; addRep(c, 'dian', q * .5);
       A.log(c, 'loot', `迪安凱特治療院：買了 ${q} 瓶高等回復藥（₣${fmt(q * price)}）。「歡迎再來——最好是受了重傷再來。」`);
@@ -3255,7 +3258,7 @@ function heavyView(c) {
     score: w.pvp && w.score ? { a: w.score.a && w.score.a.n, b: w.score.b && w.score.b.n } : null, signed: !!(w.sign && w.sign[c.id]), canSign: myWar(c) === w && !(w.went || []).includes(c.id) }));
   o.tension = Object.entries(W.tension).filter(([, t]) => t >= 20).map(([k, t]) => { const [a, b] = k.split('|'); return { a: famN(a), b: famN(b), t: Math.round(t) }; }).sort((x, y) => y.t - x.t).slice(0, 5);
   o.meals = Object.entries(WD.MEALS).filter(([, M]) => !M.gift).map(([k, M]) => ({ k, n: M.n, d: M.d, cost: M.cost, fam: M.fam || null, ok: !M.fam || M.fam === g }));
-  o.shop = { pot: g === 'miach' ? 28 : repOf(c, 'miach') >= 40 ? 34 : null, hipot: g === 'dian' ? 360 : repOf(c, 'dian') >= 40 ? 600 : null,
+  o.shop = { pot: g === 'miach' ? 28 : repOf(c, 'miach') >= 40 ? 34 : null, msw: (() => { try { return require('./msword').shopView(c); } catch (_) { return null; } })(), hipot: hipotPrice(c), hipotK: wdOf(c).god === 'dian' ? 'm' : repOf(c, 'dian') >= 40 ? 'f' : 'o',
     heph: g === 'hephaestus' ? 1 : repOf(c, 'hephaestus') >= 50 ? 2 : null, goib: g === 'goibniu' ? 1 : repOf(c, 'goibniu') >= 30 ? 1.5 : null,
     band: I.bandOf(c.maxFloor || 1), disc: [0, 0, .1, .2][homeLv(c, 'forge')], slots: I.SLOTS, slotN: I.SLOTN };
   o.tavN = WD.TAVERN;

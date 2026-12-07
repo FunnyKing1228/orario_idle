@@ -518,9 +518,13 @@
         h += `<div class="cardh">料理 <span class="dim small">吃飽了再下去，撐得到回來為止。</span></div>`;
         h += WH.meals.map((m) => `<div class="grow"><div><b>${esc(m.n)}</b><div class="dim small">${esc(m.d)}${m.fam ? '・限德米特眷族' : ''}</div></div><div class="gact"><button class="btn small" data-wa="w_meal" data-wk="${m.k}" ${dis(!town || !m.ok || v.money < m.cost, !town ? '要在地面才能吃' : !m.ok ? '只有德米特眷族的成員能點' : '法利不夠')}>吃 ₣${fmt(m.cost)}</button></div></div>`).join('');
         h += `<div class="cardh">米亞赫藥草堂</div>` + (S.pot ? `<div class="grow"><div><b>回復藥水</b> <span class="dim small">₣${S.pot}（一般店 ₣40）</span></div><div class="gact"><input id="wPotN" type="number" min="1" value="10" class="winp"><button class="btn small" data-wa="pot" ${town ? '' : NT}>買</button></div></div>` : '<div class="dim small">只賣給米亞赫眷族的成員和聲望 40 以上的熟客。</div>');
-        h += `<div class="cardh">迪安凱特治療院</div>` + (S.hipot ? `<div class="grow"><div><b>高等回復藥</b> <span class="dim small">₣${S.hipot}・HP 25% 以下自動喝、回 60%・最多帶 10 瓶</span></div><div class="gact"><button class="btn small" data-wa="w_hipot" data-wk="1" ${town ? '' : 'disabled title="要在地面才能買"'}>買 1 瓶 ₣${fmt(S.hipot)}</button><button class="btn small" data-wa="w_hipot" data-wk="3" ${town ? '' : 'disabled title="要在地面才能買"'}>3 瓶 ₣${fmt(S.hipot * 3)}</button></div></div>` : '<div class="dim small">高等回復藥只賣給迪安凱特眷族的成員和聲望 40 以上的熟客。</div>');
+        h += `<div class="cardh">迪安凱特治療院</div>` + (S.hipot ? `<div class="grow"><div><b>高等回復藥</b> <span class="dim small">₣${fmt(S.hipot)}${S.hipotK === 'm' ? '（成員價）' : S.hipotK === 'f' ? '（熟客價）' : ''}・HP 25% 以下自動喝、回 60%・最多帶 10 瓶</span></div><div class="gact"><button class="btn small" data-wa="w_hipot" data-wk="1" ${town ? '' : 'disabled title="要在地面才能買"'}>買 1 瓶 ₣${fmt(S.hipot)}</button><button class="btn small" data-wa="w_hipot" data-wk="3" ${town ? '' : 'disabled title="要在地面才能買"'}>3 瓶 ₣${fmt(S.hipot * 3)}</button></div></div>` : '<div class="dim small">高等回復藥只賣給迪安凱特眷族的成員和聲望 40 以上的熟客。</div>');
         const forge = (src, k, q, base) => k ? `<div class="dim small">${q}・第 ${S.band} 帶・每件 ₣${fmt(base * S.band * k * (1 - S.disc))}${S.disc ? `（本部鍛冶場折扣 ${S.disc * 100}%）` : ''}${src === 'heph' ? '・8% 機率打出名品' : ''}</div><div class="wforge">${S.slots.map((s) => `<button class="btn small" data-wa="w_forge" data-wk="${s}" data-wid="${src}" data-wl="${esc(`${S.slotN[s]}（${q}）・₣${fmt(base * S.band * k * (1 - S.disc))}`)}" ${dis(!town || v.money < base * S.band * k * (1 - S.disc), !town ? '要在地面才能訂做' : '法利不夠')}>${esc(S.slotN[s])}</button>`).join('')}</div>` : '';
         h += `<div class="cardh">赫菲斯托斯眷族的工房</div>` + (S.heph ? forge('heph', S.heph, '訂做極品', 3000) : '<div class="dim small">只替成員和聲望 50 以上的人打造（外人價格加倍）。</div>');
+        // 魔劍：一次性，揮一下放出一整片屬性魔法就碎了（誰都買得到）
+        if (S.msw) { const M = S.msw, full = M.have.length >= M.max;
+          h += `<div class="dim small">工房角落的架子上擺著幾把刻了紋路的劍。「魔劍。揮一下就會碎，價錢可不會。」${M.have.length ? `身上：${esc(M.have.join('、'))}` : ''}</div>`;
+          h += Object.entries(M.g).map(([g, G]) => `<div class="grow"><div><b>${esc(G.n)}</b> <span class="dim small">₣${fmt(G.cost)}・一次性・整片 ${fmt(G.dmg)} 點屬性傷害</span></div><div class="gact">${Object.entries(M.el).map(([el, n]) => `<button class="btn small" data-wa="msw_buy" data-wk="${g}" data-wid="${el}" ${dis(!town || full || v.money < G.cost, !town ? '要在地面才能買' : full ? `最多帶 ${M.max} 把` : '法利不夠')}>${n}</button>`).join('')}</div></div>`).join(''); }
         h += `<div class="cardh">戈布紐眷族的老工房</div>` + (S.goib ? forge('goib', S.goib, '訂做上品', 1200) : '<div class="dim small">只替成員和聲望 30 以上的人打造。</div>');
         return h;
       }
@@ -579,6 +583,7 @@
       case 'w_offer': return cmd('w_offer', { yes: d.wk === '1', ch: d.wch });
       case 'w_seen': return cmd('w_seen', { k: d.wk });
       case 'w_meal': case 'w_hipot': return cmd(a, { k: d.wk, n: +d.wk || 1 });
+      case 'msw_buy': return cmd(a, { g: d.wk, el: d.wid });
       case 'w_forge': if (confirm(`訂做${d.wl || '一件裝備'}？`)) cmd('w_forge', { slot: d.wk, src: d.wid }); return;
       case 'w_treat': return cmd('w_treat', { id: d.wid, gift: d.wk === 'gift' });
       case 'w_invite': case 'w_date': case 'w_report': return cmd(a, { id: d.wid });

@@ -198,9 +198,11 @@ function makeNamed(rnd, f) {
 }
 // 怪物掉裝備：一般怪 3%、稀有怪一定掉（而且至少上品）；名品 0.15%
 const DROP = { chance: .03, rareMon: 1, named: .0004, namedRare: 5, q: { plain: 62, fine: 30, rare: 8, named: .5 }, qRare: { fine: 57, rare: 40, named: 3 } }; // named（金）偶爾掉；神匠走 makeNamed（.15%）
+// B19 起一般怪掉裝備的機率減半（2026-12-08 使用者決定收緊經濟；B1–18 不動）。稀有怪、寶箱照舊
+const DEEP_DROP_K = (f) => f >= 19 ? .5 : 1;
 function rollDrop(rnd, f, rareMon, k = 1) {
   if (rnd() < DROP.named * (rareMon ? DROP.namedRare : 1) * (f <= 4 ? .25 : 1)) return makeNamed(rnd, f); // B1–4 只有 1/4（專家評測：新人第 7 分鐘就拿到牙刃） // 神匠：一般怪 .04%、稀有怪 .2%（原本 .15%／3% 太常見）
-  if (!(rareMon || rnd() < DROP.chance * k)) return null;
+  if (!(rareMon || rnd() < DROP.chance * k * DEEP_DROP_K(f))) return null;
   const Q = rareMon ? DROP.qRare : DROP.q, ks = Object.keys(Q);
   const q = ks[pickW(rnd, ks.map((k) => Q[k]))];
   return makeItem(rnd, { band: bandOf(f), q, f });
@@ -221,7 +223,9 @@ const capRate = (plus) => Math.max(.6, .97 - .045 * plus);
 const stoneBonus = (n) => .4 * (1 - Math.pow(.8, Math.max(1, n) - 1));
 // 祝福石（2026-12-07）：放在強化石旁邊，每顆 +5%，不受上面的上限，放幾顆都行（最多到 100%）
 function enhRate(it, stones = 1, bless = 0) { return Math.min(1, Math.min(capRate(it.plus), Math.max(.3, .92 - .07 * it.plus - qPen(it)) + stoneBonus(stones)) + .05 * Math.max(0, bless)); }
-function enhCost(it) { const base = { plain: 80, fine: 120, rare: 240, set: 400, named: 800, myth: 1200 }[it.q] || 800; return Math.round(base * it.band * 3 * (1 + it.plus * .5) * 1.3 ** it.plus); } // 越後面越貴（PLAYTEST B3：中後期錢沒地方花）
+// 中層起的裝備強化更貴（2026-12-08 使用者決定收緊經濟）：裝備階 1–3 不變，之後每階 +40%（階 6 ×2.2、階 12 ×4.6、階 18 ×7）
+const ENH_BAND_K = (b) => b <= 3 ? 1 : 1 + .4 * (b - 3);
+function enhCost(it) { const base = { plain: 80, fine: 120, rare: 240, set: 400, named: 800, myth: 1200 }[it.q] || 800; return Math.round(base * it.band * 3 * (1 + it.plus * .5) * 1.3 ** it.plus * ENH_BAND_K(it.band)); } // 越後面越貴（PLAYTEST B3：中後期錢沒地方花）
 // 2026-12-07：強化失敗不會再碎掉（使用者：後面要成功就已經不容易了）
 const breakRate = () => 0;
 
@@ -303,6 +307,6 @@ function itemStats(it) {
 
 module.exports = { rollLineOf,
   SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, ARMOR_T, AFFIX, CATN, NAMED,
-  c1Fix, makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, breakRate,
+  c1Fix, makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, ENH_BAND_K, DEEP_DROP_K, breakRate,
   STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE, mileOf, mileView, MILE,
 };
