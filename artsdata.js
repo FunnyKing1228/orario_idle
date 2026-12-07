@@ -155,6 +155,24 @@ const SPELLS = {
     d: '影子纏住目標（×0.5），暈 3 秒，可以打斷蓄力。', chant: '影啊，纏住牠的腳——' },
 };
 const SPELL_MAX = 3;
+// 魔法加深 M1（2026-12-07 使用者：改成在書店抽）：會的魔法收在書架，帶在身上的格數照等級（Lv1–2：3、Lv3：4、Lv4+：5）
+const SPELL_SLOTS = (lv) => (lv >= 4 ? 5 : lv >= 3 ? 4 : 3);
+// 稀有度：1 普通、2 稀有、3 傳說
+const SPELL_R = { spark: 1, bolt: 1, spike: 1, blade: 1, gale: 1, frost: 2, lance: 2, heal: 2, rot: 2, bind: 2, aegis: 2, blaze: 3, thunder: 3 };
+const R_N = ['', '普通', '稀有', '傳說'];
+// 書的分類（看魔法的屬性）和裝幀（價錢、稀有度的機率）
+const BOOK_CAT = {
+  elem: { n: '元素之書', d: '火、雷、冰、風。', els: ['fire', 'thunder', 'ice', 'wind'], k: 1 },
+  light: { n: '光之書', d: '治癒和守護。', els: ['light'], k: 1 },
+  dark: { n: '闇之書', d: '侵蝕和束縛。', els: ['dark'], k: 1 },
+  all: { n: '雜學全書', d: '什麼都有，翻到哪頁算哪頁。', els: null, k: .8 },
+};
+const BOOK_TIER = {
+  plain: { n: '普通本', d: '書店架上的抄本。', cost: 50000, w: { 1: 85, 2: 15, 3: 0 } },
+  fine: { n: '精裝本', d: '皮革封面，學區的教本。', cost: 300000, w: { 1: 30, 2: 58, 3: 12 } },
+  ancient: { n: '古代魔導書', d: '來歷不明的手抄本。十本之內必定有一本是傳說。', cost: 1500000, w: { 1: 0, 2: 60, 3: 40 }, pity: 10 },
+};
+const DUP_MXP = [0, 30, 60, 120]; // 抽到已經會的：變成那個魔法的熟練（M3 用）
 const MIND_DOWN = 6;     // Mind Down 昏倒幾秒
 
 // ---------------- 流派樹：6 個流派 × 13 個節點，15 個雙流派組合、4 個三流派組合 ----------------
@@ -317,4 +335,4 @@ function fmtD(d, m) {
 const NODE_RENAME = {};
 const STYLE_RESET = 1000; // 重置每點的法利
 
-module.exports = { ELEM, TAGS, STATUS, BUFFS, CONDS, ACTS, GAM_MIN, GAM_MAX, ARTS, ART_ORDER, SPELLS, SPELL_MAX, MIND_DOWN, TIER_NEED, TIER_LV, RANK_K, RANK_AT, RANK_N, STYLES, COMBOS, COMBO_NEED, NODE, MX, NODE_RENAME, STYLE_RESET, fmtD };
+module.exports = { SPELL_SLOTS, SPELL_R, R_N, BOOK_CAT, BOOK_TIER, DUP_MXP, ELEM, TAGS, STATUS, BUFFS, CONDS, ACTS, GAM_MIN, GAM_MAX, ARTS, ART_ORDER, SPELLS, SPELL_MAX, MIND_DOWN, TIER_NEED, TIER_LV, RANK_K, RANK_AT, RANK_N, STYLES, COMBOS, COMBO_NEED, NODE, MX, NODE_RENAME, STYLE_RESET, fmtD };

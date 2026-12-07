@@ -448,3 +448,8 @@ details.gsec:not([open]) { gap: 0; }
 .rules details { border-bottom: 1px solid var(--line, #333); padding: 4px 0; }
 .rules summary { cursor: pointer; }
 .rules details > div { padding: 4px 0 2px 14px; line-height: 1.6; }
+
+/* 魔導書店 */
+.rtag { font-size: 11px; margin-left: 6px; color: var(--q, var(--dim)); } .rtag.q-rare, .rtag.q-named { color: var(--q); }
+.bshop { display: grid; gap: 6px; margin: 6px 0; } .bcat { border: 1px solid var(--line, #333); border-radius: 6px; padding: 6px 8px; } .bcat .row { margin-top: 4px; flex-wrap: wrap; }
+#wtype { white-space: nowrap; }

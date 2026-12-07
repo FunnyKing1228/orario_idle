@@ -123,29 +123,42 @@
 
   // 魔法：魔法欄、精神力、魔導書、覺醒提示
   function renderMag(v, ax, body, town) {
-    OI.once('x_ax_mag', [ax.spells, town, v.money, ax.res, ax.aw.map((x) => Math.floor(x.pct / 10)), v.st.mag], () => {
+    const book = ax.book || ax.spells, smax = ax.smax || CAT.smax, B = CAT.books;
+    OI.once('x_ax_mag', [ax.spells, book, smax, ax.pity, town, v.money, ax.res, ax.aw.map((x) => Math.floor(x.pct / 10)), v.st.mag], () => {
+      const RC = ['', '', 'q-rare', 'q-named'];
+      const rtag = (S) => B ? `<span class="rtag ${RC[S.r] || ''}">${esc(B.rn[S.r] || '')}</span>` : '';
       const slots = [];
-      for (let i = 0; i < CAT.smax; i++) {
+      for (let i = 0; i < smax; i++) {
         const k = ax.spells[i], S = k && CAT.spells[k];
-        slots.push(S ? `<div class="spell"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc(CAT.elem[S.el])}</span><span class="sp"></span>
+        slots.push(S ? `<div class="spell"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}<span class="sp"></span>
             <span class="dim small">精神力 ${S.mp}・${S.ch ? `詠唱 ${S.ch} 秒` : '超短文（瞬發）'}</span></div>
             <div class="small">${esc(S.d)}</div>
-            <div class="row">${!town ? `<button class="btn small" data-axuse="spell:${k}">手動施放</button>` : ''}${town ? `<button class="btn small" data-axforget="${k}">忘掉</button>` : ''}</div></div>`
+            <div class="row">${!town ? `<button class="btn small" data-axuse="spell:${k}">手動施放</button>` : ''}${town ? `<button class="btn small" data-axforget="${k}">收回書架</button>` : ''}</div></div>`
           : `<div class="spell empty dim">（空的魔法欄）</div>`);
       }
-      const grim = Object.entries(CAT.spells).filter(([, S]) => S.grim);
-      const full = ax.spells.length >= CAT.smax;
+      const shelf = book.filter((k) => !ax.spells.includes(k) && CAT.spells[k]);
+      const full = ax.spells.length >= smax;
       let res = ''; for (let x = 0; x <= 60; x += 5) res += `<option value="${x}" ${x === ax.res ? 'selected' : ''}>${x}%</option>`;
-      body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${CAT.smax}</span></div>
+      let shop = '';
+      if (B) {
+        const cats = Object.entries(B.cat), tiers = Object.entries(B.tier);
+        shop = `<div class="bshop">${cats.map(([ck, C]) => `<div class="bcat"><div><b>${esc(C.n)}</b> <span class="dim small">${esc(C.d)}</span></div>
+          <div class="row">${tiers.map(([tk, T]) => { const cost = Math.round(T.cost * C.k);
+            return `<button class="btn small" data-axbook="${ck}:${tk}" title="${esc(T.d)}" ${town && v.money >= cost ? '' : 'disabled'}>${esc(T.n)} ₣${fmt(cost)}</button>`; }).join('')}</div></div>`).join('')}</div>
+          <div class="dim small">古代魔導書：${ax.pity || 0}/${B.tier.ancient.pity}</div>`;
+      }
+      body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}</span></div>
         <div class="dim small">精神力見底的話，人會當場昏過去。</div>
         <div class="spells">${slots.join('')}</div>
         <div class="slider"><span>戰術清單施法時，至少保留精神力</span><select data-axres="1">${res}</select></div>
         <div class="dim small">留一點精神力，就不會被自己的魔法拖垮。</div>
-        <div class="cardh" style="margin-top:10px">魔導書 <span class="dim small">${town ? '書店' : '回到地面才能買'}</span></div>
-        <div class="dim small">讀完就會。價錢嚇人。</div>
-        ${grim.map(([k, S]) => { const kn = ax.spells.includes(k);
-          return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span><div class="dim small">${esc(S.d)}（精神力 ${S.mp}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div></div>
-            <div class="gact"><button class="btn small" data-axgrim="${k}" ${town && !kn && !full && v.money >= S.grim ? '' : 'disabled'}>${kn ? '已學會' : '₣' + fmt(S.grim)}</button></div></div>`; }).join('')}
+        <div class="cardh" style="margin-top:10px">書架 <span class="dim small">會的魔法 ${book.length}</span></div>
+        ${shelf.map((k) => { const S = CAT.spells[k];
+          return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}<div class="dim small">${esc(S.d)}（精神力 ${S.mp}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div></div>
+            <div class="gact"><button class="btn small" data-axeq="${k}" ${town && !full ? '' : 'disabled'} title="${!town ? '回到地面才能換' : full ? '魔法欄滿了' : ''}">帶上</button></div></div>`; }).join('') || '<div class="dim small">（書架是空的）</div>'}
+        <div class="cardh" style="margin-top:10px">魔導書店 <span class="dim small">${town ? '' : '回到地面才能買'}</span></div>
+        <div class="dim small">買回來才知道是哪一本。</div>
+        ${shop}
         <div class="cardh" style="margin-top:10px">魔法覺醒</div>
         <div class="dim small">有些魔法不在書上，要靠經歷在恩惠裡長出來。</div>
         ${ax.aw.map((a) => `<div class="skill off"><span>？？？</span> <span class="dim small">${esc(a.hint)}</span>${a.pct >= 50 ? ` <span class="dim small">${a.pct}%</span>` : ''}</div>`).join('') || '<div class="dim small">（都覺醒了）</div>'}`;
@@ -328,14 +341,16 @@
 
   // ---------------- 操作 ----------------
   document.body.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-axsub],[data-axg],[data-axuse],[data-axforget],[data-axgrim],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axcb]');
+    const b = e.target.closest('[data-axsub],[data-axg],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axcb]');
     if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.axsub) { sub = d.axsub; try { localStorage.setItem('oi_axsub', sub); } catch (_) {} delete OI.keys.x_ax_head; return OI.rerender(); }
     if (d.axsty) { styleSel = d.axsty; nodeSel = null; return OI.rerender(); }
     if (d.axcb) { styleSel = 'combo'; nodeSel = d.axcb; OI.rerender(); return showSel(); }
     if (d.axuse) return OI.cmd('use', { k: d.axuse });
-    if (d.axforget) { if (confirm('忘掉這個魔法？之後要再學得重新取得。')) OI.cmd('forget', { k: d.axforget }); return; }
+    if (d.axforget) return OI.cmd('forget', { k: d.axforget });
+    if (d.axeq) return OI.cmd('spequip', { k: d.axeq });
+    if (d.axbook) { const [cat, tier] = d.axbook.split(':'); return OI.cmd('grimdraw', { cat, tier }); }
     if (d.axgrim) return OI.cmd('grim', { k: d.axgrim });
     if (d.axnode) { nodeSel = nodeSel === d.axnode ? null : d.axnode; OI.rerender(); return showSel(); }
     if (d.axlearn) return OI.cmd('style', { k: d.axlearn });

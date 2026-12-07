@@ -73,6 +73,8 @@ function init(c) {
   for (const w of Object.keys(AD.ART_ORDER)) a.mastery[w] = a.mastery[w] || 0;
   a.cd = a.cd || {};
   a.spells = (a.spells || []).filter((k) => SPELLS[k]);
+  a.book = [...new Set([...(a.book || []), ...a.spells])].filter((k) => SPELLS[k]); // 書架：會的魔法（帶在身上的是 a.spells）
+  a.mxp = a.mxp || {}; a.pity = a.pity || 0;
   if (typeof a.mp !== 'number' || !isFinite(a.mp)) a.mp = 20;
   a.chant = a.chant || null;
   a.md = a.md || 0;
@@ -930,22 +932,50 @@ function onSpawn(c, m) {
 }
 
 // ---------------- 魔法的取得 ----------------
+const smaxOf = (c) => AD.SPELL_SLOTS(c.lv || 1);
 function learnSpell(c, k, why) {
   const a = c.arts, S = SPELLS[k];
-  a.spells.push(k);
-  log(c, 'feat', `✦ ${why}魔法【${S.n}】（${ELEM[S.el]}）：${S.d}`);
+  if (!a.book.includes(k)) a.book.push(k);
+  const on = !a.spells.includes(k) && a.spells.length < smaxOf(c);
+  if (on) a.spells.push(k);
+  log(c, 'feat', `✦ ${why}魔法【${S.n}】（${ELEM[S.el]}）：${S.d}${on || a.spells.includes(k) ? '' : '（魔法欄滿了，先收在書架上）'}`);
   H.api.emit(`${c.name} 學會了魔法「${S.n}」。`);
 }
 function grimDrop(c) {
   const list = Object.keys(SPELLS).filter((k) => SPELLS[k].grim);
   const k = list[Math.floor(rnd() * list.length)], S = SPELLS[k], a = c.arts;
-  if (a.spells.includes(k) || a.spells.length >= AD.SPELL_MAX) {
-    const v = Math.round(S.grim / 5); c.money += v;
-    log(c, 'loot', `【發現】怪物的殘骸裡有一本魔導書「${S.n}」，但你學不了。公會的人用 ₣${fmt(v)} 收走了。`);
+  if (a.book.includes(k)) {
+    const x = AD.DUP_MXP[AD.SPELL_R[k] || 1]; a.mxp[k] = (a.mxp[k] || 0) + x;
+    log(c, 'loot', `【發現】怪物的殘骸裡有一本魔導書「${S.n}」。你早就會了，但頁邊的筆記讓你對它更熟了（熟練 +${x}）。`);
     return;
   }
   log(c, 'loot rare', `【發現】怪物的殘骸裡有一本魔導書！你翻開它——`);
   learnSpell(c, k, '讀了魔導書，學會了');
+}
+
+// ---------------- 魔導書店（抽）----------------
+function drawBook(c, cat, tier) {
+  const a = c.arts, C = AD.BOOK_CAT[cat], T = AD.BOOK_TIER[tier];
+  if (!C || !T) return '沒有這種書。';
+  if (!c.loc.town || c.trip) return '書店在地面上。';
+  const cost = Math.round(T.cost * C.k); if (c.money < cost) return `要 ₣${fmt(cost)}。`;
+  const pool = Object.keys(SPELLS).filter((k) => AD.SPELL_R[k] && (!C.els || C.els.includes(SPELLS[k].el)));
+  if (!pool.length) return '這一類的書現在缺貨。';
+  c.money -= cost;
+  // 稀有度：照裝幀的機率；這一類沒有那個稀有度就往下找（再往上）
+  let r = 1; { const W = T.w, tot = W[1] + W[2] + W[3]; let x = rnd() * tot; r = x < W[1] ? 1 : x < W[1] + W[2] ? 2 : 3; }
+  if (T.pity) { a.pity++; if (a.pity >= T.pity) r = 3; }
+  const has_ = (q) => pool.some((k) => AD.SPELL_R[k] === q);
+  let q = r; while (q > 1 && !has_(q)) q--; if (!has_(q)) { q = r; while (q < 3 && !has_(q)) q++; }
+  if (T.pity && q === 3) a.pity = 0;
+  const L = pool.filter((k) => AD.SPELL_R[k] === q), k = L[Math.floor(rnd() * L.length)], S = SPELLS[k];
+  const rn = AD.R_N[q], cls = q >= 3 ? 'loot q-named' : q === 2 ? 'loot q-rare' : 'loot';
+  log(c, cls, `在書店買了一本${C.n}（${T.n}，₣${fmt(cost)}）。翻開一看——【${rn}】「${S.n}」！`);
+  if (q >= 3) H.api.emit(`${c.name} 在書店翻到了傳說的魔導書「${S.n}」！`);
+  if (a.book.includes(k)) { const x = AD.DUP_MXP[q]; a.mxp[k] = (a.mxp[k] || 0) + x; log(c, 'loot', `你已經會「${S.n}」了。不過書上的註解和你學的版本不太一樣，對它更熟了（熟練 +${x}）。`); }
+  else learnSpell(c, k, '書頁上的文字燒進腦子裡，學會了');
+  c.invVer = (c.invVer || 0) + 1;
+  return null;
 }
 
 // ---------------- 流派樹 ----------------
@@ -1034,11 +1064,12 @@ const CATALOG = {
   elem: ELEM, tags: TAGS, buffs: AD.BUFFS.map((k) => [k, STATUS[k].n]),
   arts: Object.fromEntries(Object.entries(ARTS).map(([k, A]) => [k, { n: A.n, d: A.d, w: A.w, m: A.m, cd: A.cd, int: !!A.int, node: A.node || null }])),
   order: AD.ART_ORDER,
-  spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw }])),
+  spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw, r: AD.SPELL_R[k] || 1 }])),
+  books: { cat: AD.BOOK_CAT, tier: AD.BOOK_TIER, rn: AD.R_N },
   styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, nodes: S.nodes }])),
   combos: AD.COMBOS, comboNeed: AD.COMBO_NEED, tierLv: AD.TIER_LV, rankK: AD.RANK_K, rankAt: AD.RANK_AT, rankN: AD.RANK_N,
   lv: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.lv])), mx: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.mx])), u: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.u])),
-  tier: AD.TIER_NEED, gmin: AD.GAM_MIN, gmax: AD.GAM_MAX, smax: AD.SPELL_MAX, reset: AD.STYLE_RESET, md: AD.MIND_DOWN,
+  tier: AD.TIER_NEED, gmin: AD.GAM_MIN, gmax: AD.GAM_MAX, smax: AD.SPELL_MAX, slots: [3, 3, 3, 4, 5], reset: AD.STYLE_RESET, md: AD.MIND_DOWN,
   wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])),
 };
 const stList = (st) => Object.entries(st || {}).filter(([, s]) => s.t > 0)
@@ -1061,8 +1092,8 @@ function view(c) {
       wt: t, mastery: Object.fromEntries(Object.entries(a.mastery).map(([k, v]) => [k, Math.floor(v)])),
       cd: Object.fromEntries(Object.entries(a.cd).filter(([k]) => k[0] !== '_').map(([k, v]) => [k, Math.ceil(v)])),
       nr: Object.fromEntries(Object.keys(a.sn).map((k) => [k, rankOf(c, k)])), nx: Object.fromEntries(Object.keys(a.sn).map((k) => [k, Math.floor((a.nm && a.nm[k]) || 0)])), cc: a.cc || {}, lv: c.lv || 1,
-      spells: a.spells, sn: Object.keys(a.sn), pts: ptsAll(c) - ptsUsed(c), used: ptsUsed(c), shield: !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield'),
-      aw: Object.entries(SPELLS).filter(([k, S]) => S.aw && !a.spells.includes(k)).map(([k, S]) => ({ hint: S.aw.hint, pct: Math.min(99, Math.floor(((c.cnt || {})[S.aw.c] || 0) / S.aw.need * 100)) })),
+      spells: a.spells, book: a.book, smax: smaxOf(c), mxp: a.mxp, pity: a.pity, sn: Object.keys(a.sn), pts: ptsAll(c) - ptsUsed(c), used: ptsUsed(c), shield: !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield'),
+      aw: Object.entries(SPELLS).filter(([k, S]) => S.aw && !a.book.includes(k)).map(([k, S]) => ({ hint: S.aw.hint, pct: Math.min(99, Math.floor(((c.cnt || {})[S.aw.c] || 0) / S.aw.need * 100)) })),
     },
     mx: Object.fromEntries(c.mons.map((m) => [m.id, monView(c, m)])),
   };
@@ -1090,23 +1121,32 @@ function command(c, m) {
       const k = String(m.k), S = SPELLS[k];
       if (!S || !S.grim) return '沒有這本魔導書。';
       if (!town) return '要回到地面才能買魔導書。';
-      if (a.spells.includes(k)) return '已經會這個魔法了。';
-      if (a.spells.length >= AD.SPELL_MAX) return `魔法欄最多 ${AD.SPELL_MAX} 格，先忘掉一個。`;
+      if (a.book.includes(k)) return '已經會這個魔法了。';
       if (c.money < S.grim) return '法利不夠。';
       c.money -= S.grim;
       log(c, 'loot', `在書店買了魔導書「${S.n}」（₣${fmt(S.grim)}）。翻開的瞬間，文字像火一樣燒進腦子裡——`);
       learnSpell(c, k, '學會了');
       return null;
     }
-    case 'forget': {
+    case 'forget': { // 放回書架（還是會，只是不帶在身上）
       const k = String(m.k);
-      if (!a.spells.includes(k)) return '你不會這個魔法。';
-      if (!town) return '要回到地面才能請主神改寫恩惠。';
+      if (!a.spells.includes(k)) return '這個魔法沒有帶在身上。';
+      if (!town) return '要回到地面才能換魔法。';
       a.spells = a.spells.filter((x) => x !== k);
       a.gam = a.gam.filter((g) => g.a !== 'spell:' + k);
-      log(c, 'sys', `主神把「${SPELLS[k].n}」從你的恩惠上抹掉了。魔法欄空出一格。`);
+      log(c, 'sys', `你把「${SPELLS[k].n}」收回書架。魔法欄空出一格。`);
       return null;
     }
+    case 'spequip': {
+      const k = String(m.k);
+      if (!a.book.includes(k)) return '你不會這個魔法。';
+      if (a.spells.includes(k)) return '已經帶在身上了。';
+      if (!town) return '要回到地面才能換魔法。';
+      if (a.spells.length >= smaxOf(c)) return `魔法欄只有 ${smaxOf(c)} 格，先收一個回書架。`;
+      a.spells.push(k); log(c, 'sys', `你把「${SPELLS[k].n}」帶在身上了。`);
+      return null;
+    }
+    case 'grimdraw': return drawBook(c, String(m.cat), String(m.tier));
   }
   return undefined;
 }
@@ -1155,8 +1195,7 @@ H.on('faint', (c) => rest(c));
 H.on('update', (c) => {
   const a = c.arts;
   for (const [k, S] of Object.entries(SPELLS)) {
-    if (!S.aw || a.spells.includes(k) || ((c.cnt || {})[S.aw.c] || 0) < S.aw.need) continue;
-    if (a.spells.length >= AD.SPELL_MAX) { log(c, 'sys', `主神：「……有魔法想要出現，可是你的魔法欄已經滿了。」（${S.n}）`); continue; }
+    if (!S.aw || a.book.includes(k) || ((c.cnt || {})[S.aw.c] || 0) < S.aw.need) continue;
     learnSpell(c, k, '主神盯著你的背：「……出現了。」覺醒了');
     break;
   }
