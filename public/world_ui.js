@@ -342,6 +342,7 @@
         if (C.anom) h += `<span>地城現象</span><span class="${C.anom.st === 'on' ? 'gold' : 'dim'}">${esc(C.anom.n)}：${esc(C.anom.d)}${C.anom.st === 'on' ? '（進行中）' : '（赫爾墨斯的情報：快來了）'}</span>`;
         h += `</div>`;
         if (WH.tension.length) h += `<div class="cardh">眷族之間的緊張</div>` + WH.tension.map((t) => `<div class="wtens"><span>${esc(t.a)} × ${esc(t.b)}</span>${bar(Math.min(100, t.t), 0, 100)}<span class="dim small">${t.t >= 80 ? '一觸即發' : t.t >= 50 ? '火藥味很重' : '有摩擦'}</span></div>`).join('');
+        if (C.pop) h += `<div class="small mt">歐拉麗的冒險者 ${C.pop.n} 人・平均 Lv.${C.pop.avg.toFixed(2)}・最高 Lv.${C.pop.top}${C.pop.hi ? `・第一級冒險者（Lv.5 以上）${C.pop.hi} 人` : ''}</div>`;
         h += `<div class="dim small mt">這個世界到現在：${C.stat.lvups} 次升級・${C.stat.deaths} 人殉職・公會登錄了 ${C.stat.rookies} 位新人。</div>`;
         return h;
       }

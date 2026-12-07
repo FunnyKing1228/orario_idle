@@ -1256,7 +1256,8 @@ function denatus() {
       for (const c of chars()) if (wdOf(c).god === n.fam || affOf(c, n) >= 30) inbox(c, `【神會】${n.n} 拿到了二つ名『${t.title}』！`, 'loot ev');
     } else {
       const c = chars().find((o) => o.id === e.id); if (!c) continue;
-      const d = wdOf(c), t = genTitle(A.gw(c).t, traitsOf(c), c.lv);
+      const d = wdOf(c), used = new Set([...W.npcs.map((o) => o.alias), ...chars().map((o) => o.wd && o.wd.alias)].filter(Boolean));
+      let t; for (let i = 0; i < 10; i++) { t = genTitle(A.gw(c).t, traitsOf(c), c.lv); if (!used.has(t.title)) break; } // 盡量不跟別人撞名
       const jokes = [];
       while (jokes.length < 2) { const j = fill(pick(WD.TITLE.joke), { w: WD.WEAPN[A.gw(c).t] || '劍', n: c.name.slice(0, 1) }); if (!jokes.includes(j)) jokes.push(j); }
       const g = d.god && WD.FAMS[d.god];
@@ -2767,7 +2768,9 @@ function heavyView(c) {
   const d = wdOf(c), { day, h, part } = clock(), g = d.god;
   const o = { ver: W.ver + ':' + d.ver };
   const nd = nextDay(7, 0, 12), np = nextDay(PHILIA_MOD, PHILIA_REM, 9);
-  o.cal = { day, h, part, den: nd, denIn: realMin(nd - day + (12 - h) / 24), philia: np, philiaIn: realMin(np - day + (9 - h) / 24), dayMin: DAY / 60,
+  const pop = [...W.npcs.filter((n) => alive(n) && n.fam !== 'thanatos').map((n) => n.lv || 1), ...chars().filter((o) => o.wd && o.wd.god).map((o) => o.lv || 1)];
+  const popN = pop.length, popAvg = popN ? pop.reduce((x, y) => x + y, 0) / popN : 1, popHi = pop.filter((x) => x >= 5).length;
+  o.cal = { pop: { n: popN, avg: Math.round(popAvg * 100) / 100, hi: popHi, top: Math.max(1, ...pop) }, day, h, part, den: nd, denIn: realMin(nd - day + (12 - h) / 24), philia: np, philiaIn: realMin(np - day + (9 - h) / 24), dayMin: DAY / 60,
     exps: Object.entries(W.exp).map(([k, e]) => ({ k, n: famN(k), st: e.st, at: e.at, target: e.target, last: e.last || null, sup: d.exp === e.id, n2: (e.who || []).length })),
     anom: W.anom && (W.anom.st === 'on' || g === 'hermes') ? { ...WD.ANOM.find((x) => x.k === W.anom.k), st: W.anom.st } : null,
     stat: W.stat, gol: (() => { const b = bossApi(); if (!b || typeof b.info !== 'function') return null; try { const i = b.info(GOL_F); return i ? { n: i.n, alive: !!i.alive, day: i.respawnDay || null, by: i.lastKiller || null, trap: W.npcs.filter((n) => n.trap && alive(n)).length } : null; } catch (e) { return null; } })() };
