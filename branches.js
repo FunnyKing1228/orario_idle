@@ -99,8 +99,10 @@ function fire(c, k, f, ctx) {
     const v = Math.min(mon.hp, Math.round((f.reflect ? ctx.d * f.reflect : (ctx.raw || ctx.d) * f.reflectRaw) * m));
     if (v > 0 && !mon.ext) { mon.hp -= v; c.sess && (c.sess.dealt += v); A.log(c, 'me hit', `${mon.n} 被彈回 ${v} 點傷害。`, '_brref'); if (mon.hp <= 0) A.kill(c, mon); }
   }
+  const cb = AD.NODE[k] && AD.NODE[k].s === 'combo'; // S4 分支組合技：紀錄寫「◆ 組合技」並計次
+  if (cb) { a.cc = a.cc || {}; a.cc[k] = (a.cc[k] || 0) + 1; if (f.say) A.log(c, 'combo', `◆ 組合技・${AD.NODE[k].n}！${f.say}。`, 'combo:' + k); }
   if (mon && f.hit && mon.hp > 0 && c.mons.includes(mon)) AR().strike(c, p, mon, f.hit * m, f.say || '反擊', false, { noAct: 1, br: 1, gk: .3 });
-  else if (f.say) A.log(c, 'me', f.say + '。', '_brs' + k);
+  else if (f.say && !cb) A.log(c, 'me', f.say + '。', '_brs' + k);
   AR().use(c, k);
 }
 function run(c, when, ctx) {

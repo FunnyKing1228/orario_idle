@@ -185,11 +185,15 @@
   const rkSpan = (k, r) => { const mx = NODE()[k].mx; return r >= 4 ? null : [CAT.rankAt[r] * mx, CAT.rankAt[r + 1] * mx]; };
   const ssOf = (x) => x.ss || [];
   const inSty = (sn, s) => sn.filter((k) => (NODE()[k] || {}).s === s).length;
+  // S4 分支組合：'流派:分支'（0＝本流）的點數和名字
+  const inBr = (sn, sb) => { const [s, b] = sb.split(':'); return sn.filter((k) => { const n = NODE()[k]; return n && n.s === s && (n.br || 0) === +b; }).length; };
+  const brN = (sb) => { const [s, b] = sb.split(':'), S = CAT.styles[s]; const B = (S.brs || []).find((x) => x.k === +b); return B ? `${S.n}・${B.n}` : S.n; };
+  const needOf = (N, sn) => N.bn ? Object.entries(N.bn).map(([sb, n]) => ({ t: brN(sb), have: inBr(sn, sb), n })) : ssOf(N).map((s) => ({ t: CAT.styles[s].n, have: inSty(sn, s), n: CAT.comboNeed }));
   // 學 k 的條件：[{ ok, s 文字 }]
   function reqs(k, ax, lv) {
     const N = NODE()[k], sn = ax.sn, L = [];
     if (N.lv > 1) L.push({ ok: lv >= N.lv, s: `Lv.${N.lv} 解鎖${lv >= N.lv ? '' : `（現在 Lv.${lv}）`}` });
-    if (N.s === 'combo') { for (const s of ssOf(N)) { const n = inSty(sn, s); L.push({ ok: n >= CAT.comboNeed, s: `${CAT.styles[s].n} ${Math.min(n, CAT.comboNeed)}/${CAT.comboNeed} 點` }); } return L; }
+    if (N.s === 'combo') { for (const r of needOf(N, sn)) L.push({ ok: r.have >= r.n, s: `${r.t} ${Math.min(r.have, r.n)}/${r.n} 點` }); return L; }
     const need = (N.br ? CAT.tierBr || CAT.tier : CAT.tier)[N.t] || 0, got = inSty(sn.filter((x) => x !== k), N.s);
     if (need) L.push({ ok: got >= need, s: `${CAT.styles[N.s].n}投入 ${Math.min(got, need)}/${need} 點` });
     if (N.req) L.push({ ok: N.req.some((r) => sn.includes(r)), s: `先學會${N.req.map((r) => `「${NODE()[r].n}」`).join('或')}` });
@@ -239,7 +243,7 @@
   function detail(k, ax, lv, town) {
     const N = NODE()[k]; if (!N) return '';
     const st = stateOf(k, ax, lv), R = reqs(k, ax, lv);
-    const where = N.s === 'combo' ? `${ssOf(N).length > 2 ? '三流派' : ''}組合・${ssOf(N).map((s) => CAT.styles[s].n).join('＋')}` : `${CAT.styles[N.s].n}・第 ${N.t} 層`;
+    const where = N.s === 'combo' ? (N.bn ? `分支組合・${Object.keys(N.bn).map(brN).join('＋')}` : `${ssOf(N).length > 2 ? '三流派' : ''}組合・${ssOf(N).map((s) => CAT.styles[s].n).join('＋')}`) : `${CAT.styles[N.s].n}・第 ${N.t} 層`;
     const got = st === 'got', r = got ? rkOf(ax, k) : 0, sp = rkSpan(k, r);
     const rk = got
       ? `<div class="rk"><span class="sn-rk r${r}">${CAT.rankN[r]}</span><span class="small">熟練度 ${CAT.rankN[r]}（效果 ${Math.round(CAT.rankK[r] * 100)}%）</span>
@@ -290,13 +294,17 @@
       if (styleSel === 'combo') {
         const cbBtn = ([k, x]) => {
           const st = stateOf(k, ax, lv), N = NODE()[k], ss = ssOf(x);
-          const need = ss.map((s) => { const n = inSty(ax.sn, s); return `<small class="${n >= CAT.comboNeed ? '' : 'dim'}">${esc(CAT.styles[s].n)} ${Math.min(n, CAT.comboNeed)}/${CAT.comboNeed}</small>`; }).join('');
+          const need = needOf(x, ax.sn).map((r) => `<small class="${r.have >= r.n ? '' : 'dim'}">${esc(r.t)} ${Math.min(r.have, r.n)}/${r.n}</small>`).join('');
           return `<button class="cbn snode ${st}${k === nodeSel ? ' sel' : ''}" data-axnode="${k}"><span class="sn-h"><span class="sn-i">${st === 'got' ? '◆' : st === 'lock' ? '·' : '◇'}</span><b>${esc(x.n)}</b>${st === 'got' ? `<span class="sn-rk r${rkOf(ax, k)}">${CAT.rankN[rkOf(ax, k)]}</span>` : ''}<span class="sp"></span>${need}</span><small>${lv < N.lv ? `<span class="sn-lv">Lv${N.lv} 解鎖</span>　` : ''}${esc(x.k)}${st === 'got' ? `<span class="cb-n">　觸發 <b data-cck="${k}">${(ax.cc || {})[k] || 0}</b> 次</span>` : ''}</small></button>${k === nodeSel ? detail(k, ax, lv, town) : ''}`;
         };
-        const E2 = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).length === 2), E3 = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).length > 2);
+        const C0 = Object.entries(CAT.combos).filter(([, x]) => !x.bn), CB = Object.entries(CAT.combos).filter(([, x]) => x.bn);
+        const E2 = C0.filter(([, x]) => ssOf(x).length === 2), E3 = C0.filter(([, x]) => ssOf(x).length > 2);
+        const B2 = CB.filter(([, x]) => Object.keys(x.bn).length === 2), B3 = CB.filter(([, x]) => Object.keys(x.bn).length > 2);
         tree = `
-          <div class="st-th"><b>雙流派</b>・Lv.2</div><div class="cb-list">${E2.map(cbBtn).join('')}</div>
-          <div class="st-th"><b>三流派</b>・Lv.3</div><div class="cb-list">${E3.map(cbBtn).join('')}</div>`;
+          <div class="st-th"><b>雙流派</b>・Lv.2・兩個流派各 ${CAT.comboNeed} 點</div><div class="cb-list">${E2.map(cbBtn).join('')}</div>
+          <div class="st-th"><b>三流派</b>・Lv.3</div><div class="cb-list">${E3.map(cbBtn).join('')}</div>
+          <div class="st-th"><b>分支組合</b>・Lv.3・兩條指定的分支各 4 點（祈禱師算本流）</div><div class="cb-list">${B2.map(cbBtn).join('')}</div>
+          <div class="st-th"><b>三分支組合</b>・Lv.4</div><div class="cb-list">${B3.map(cbBtn).join('')}</div>`;
       } else {
         const S = CAT.styles[styleSel], inS = inSty(ax.sn, styleSel);
         // 本流＋分支（S2）：每一條都是 5 層 × 3 欄，分支的門檻比較深（點數算整個流派）
@@ -330,7 +338,7 @@
         const cbs = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).includes(styleSel));
         tree = `<div class="sty-d"><b>${esc(S.n)}</b> <span class="dim">${esc(S.d)}</span><span class="sp"></span><span class="small">這個流派 <b>${inS}</b> 點</span></div>
           ${legend}<div class="st-tree">${rowsAll}</div>
-          <div class="st-cb"><span class="dim small">組合（另一個流派也要 ${CAT.comboNeed} 點）：</span>${cbs.map(([k, x]) => { const st = stateOf(k, ax, lv); const o = ssOf(x).filter((s) => s !== styleSel).map((s) => CAT.styles[s].n).join('＋');
+          <div class="st-cb"><span class="dim small">組合（另一個流派也要 ${CAT.comboNeed} 點）：</span>${cbs.map(([k, x]) => { const st = stateOf(k, ax, lv); const o = x.bn ? Object.keys(x.bn).filter((sb) => !sb.startsWith(styleSel + ':')).map(brN).join('＋') : ssOf(x).filter((s) => s !== styleSel).map((s) => CAT.styles[s].n).join('＋');
             return `<button class="chip-n ${st}" data-axcb="${k}" title="${esc(fmtD(x.d, CAT.rankK[rkOf(ax, k)]))}">${st === 'got' ? '◆' : '◇'} ${esc(x.n)}<span class="dim">＋${esc(o)}</span></button>`; }).join('')}</div>`;
       }
       body.innerHTML = `<div class="gsec sy">

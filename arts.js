@@ -1114,10 +1114,18 @@ const ptsAll = (c) => Q.tpAll(c);
 const ptsUsed = (c) => Object.keys(c.arts.sn).length;
 const inStyleOf = (sn, s) => Object.keys(sn).filter((k) => NODE[k] && NODE[k].s === s).length;
 const inStyle = (c, s) => inStyleOf(c.arts.sn, s);
+// 分支的點數（'流派:分支'，分支 0＝本流）
+const inBranchOf = (sn, sb) => { const [s, b] = sb.split(':'); return Object.keys(sn).filter((k) => NODE[k] && NODE[k].s === s && (NODE[k].br || 0) === +b).length; };
+const brName = (sb) => { const [s, b] = sb.split(':'), S = STYLES[s]; const B = (S.brs || []).find((x) => x.k === +b); return B ? `${S.n}・${B.n}` : S.n; };
 // 在 sn（已經學會的）之上，學 k 缺什麼；回傳原因（null＝可以）。不看剩幾點
 function nodeWhy(c, sn, k) {
   const N = NODE[k]; if (!N) return '沒有這個節點。';
   if ((c.lv || 1) < N.lv) return `Lv.${N.lv} 才能學。`;
+  if (N.s === 'combo' && N.bn) { // S4 分支組合：指定的分支各 BN 點
+    const miss = Object.entries(N.bn).filter(([sb, n]) => inBranchOf(sn, sb) < n);
+    if (miss.length) return `要在${Object.keys(N.bn).map((sb) => `「${brName(sb)}」`).join('、')}各投入 ${Object.values(N.bn)[0]} 點（${miss.map(([sb]) => `${brName(sb)}目前 ${inBranchOf(sn, sb)} 點`).join('、')}）。`;
+    return null;
+  }
   if (N.s === 'combo') {
     const miss = Object.entries(N.need).filter(([s, n]) => inStyleOf(sn, s) < n);
     if (miss.length) return `要在${N.ss.map((s) => `「${STYLES[s].n}」`).join('、')}各投入 ${AD.COMBO_NEED} 點（${miss.map(([s]) => `${STYLES[s].n}目前 ${inStyleOf(sn, s)} 點`).join('、')}）。`;
@@ -1198,7 +1206,7 @@ const CATALOG = {
   rank: AD.SPELL_RANK, spRankK: AD.SPELL_RANK_K, // 不能叫 rankK：下面流派節點的 rankK 會蓋掉它
   books: { cat: AD.BOOK_CAT, tier: AD.BOOK_TIER, rn: AD.R_N, ok: Object.fromEntries(Object.keys(AD.BOOK_CAT).map((ck) => [ck, Object.keys(AD.BOOK_TIER).filter((tk) => tierOk(ck, tk))])) },
   styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, brs: S.brs || null, nodes: Object.fromEntries(Object.entries(S.nodes).map(([nk, N]) => [nk, { ...N, fx: undefined }])) }])),
-  combos: AD.COMBOS, comboNeed: AD.COMBO_NEED, tierLv: AD.TIER_LV, rankK: AD.RANK_K, rankAt: AD.RANK_AT, rankN: AD.RANK_N,
+  combos: Object.fromEntries(Object.entries(AD.COMBOS).map(([k, x]) => [k, { ...x, fx: undefined }])), comboNeed: AD.COMBO_NEED, tierLv: AD.TIER_LV, rankK: AD.RANK_K, rankAt: AD.RANK_AT, rankN: AD.RANK_N,
   lv: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.lv])), mx: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.mx])), u: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.u])),
   tier: AD.TIER_NEED, tierBr: AD.TIER_NEED_BR, tierLvBr: AD.TIER_LV_BR, gmin: AD.GAM_MIN, gmax: AD.GAM_MAX, smax: AD.SPELL_MAX, slots: [3, 3, 3, 4, 5], reset: AD.STYLE_RESET, md: AD.MIND_DOWN,
   wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])),

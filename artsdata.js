@@ -381,13 +381,17 @@ const COMBOS = {
   t_grc: { ss: ['guard', 'ranger', 'chanter'], n: '要塞術陣', k: '擺姿態→術陣', d: '你擺出防禦姿態 → 腳下展開術陣 {6} 秒：怪物緩速，隊友受到的傷害 −30%。' },
   t_bab: { ss: ['berserk', 'assassin', 'blade'], n: '修羅道', k: '連殺疊層', d: '你打倒怪物 → 修羅道 +1 層（最多 10）：每層傷害 +{5}%、行動條 +3%；被打中 → 層數掉一半。' },
 };
+Object.assign(COMBOS, require('./branchcombos').BCOMBOS); // S4 分支組合技
 const NODE = {}; // 節點 key → { s: 流派（組合是 'combo'）, ...}
 for (const [s, S] of Object.entries(STYLES)) for (const [k, x] of Object.entries(S.nodes)) NODE[k] = { ...x, s, lv: (x.br ? TIER_LV_BR : TIER_LV)[x.t], tneed: (x.br ? TIER_NEED_BR : TIER_NEED)[x.t] };
-for (const [k, x] of Object.entries(COMBOS)) NODE[k] = { ...x, s: 'combo', t: 0, u: '觸發', lv: x.ss.length > 2 ? 3 : 2, need: Object.fromEntries(x.ss.map((s) => [s, COMBO_NEED])) };
+for (const [k, x] of Object.entries(COMBOS)) NODE[k] = { ...x, s: 'combo', t: 0, u: '觸發', lv: x.lv || (x.ss.length > 2 ? 3 : 2), need: x.bn ? {} : Object.fromEntries(x.ss.map((s) => [s, COMBO_NEED])) };
 // 熟練度：升到 V 要累積的次數（依觸發頻率分；見 sim 的計數）
 const MX_DEF = 3000;
 // 熟練度：觸發幾次（或幾秒）到 V。大約是「一直用它」16 小時的量（sim 量出來的每小時次數 ×16）；很少觸發的保命節點用次數算
 const MX = {
+  // S4 分支組合技
+  y_shadeback: 600, y_holywall: 600, y_venomtrap: 3000, y_bloodprayer: 3000, y_hunt: 5000, y_runearrow: 3000, y_venomwind: 600, y_spiritguard: 600, y_chainedge: 3000, y_toxicblood: 6000,
+  y_marked: 3000, y_warcry: 300, y_holyfire: 3000, y_holyblade: 5000, y_stormfield: 300, y_unbroken: 1500, y_spiritvolley: 3000, y_mirage: 600, z_bastion: 1500, z_bladestorm: 1500,
   // 每一下、每一隻都會算的
   a_ambush: 28000, a_cap: 32000, a_chain: 32000, a_feint: 32000, b_charge: 27000, b_lust: 24000, r_prey: 20000, r_snare: 25000,
   s_flow: 23000, s_ks_magic: 22000, b_ks_thirst: 20000, r_ks_snipe: 15000, s_ward: 9000, r_hunt: 10000, r_eye: 6500, g_stagger: 6400,
