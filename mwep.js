@@ -10,10 +10,11 @@ const I = require('./items');
 const MW_EL = { fire: '炎', thunder: '雷', ice: '冰' };
 // lo：中層級（照 B13 以內最強的訂做品）；hi：深層級（照 B24 以內最強的）
 const MW_G = {
-  lo: { n: '魔劍', maxB: 13, maxC: 800000, k: 4, dur: 120, cd: 15 },
-  hi: { n: '上等魔劍', maxB: 24, maxC: 12000000, k: 6, dur: 200, cd: 15 },
+  lo: { n: '魔劍', maxB: 13, maxC: 800000, k: 4, dur: 300, cd: 15, fix: 300000 },
+  hi: { n: '上等魔劍', maxB: 24, maxC: 12000000, k: 6, dur: 600, cd: 15, fix: 3000000 },
 };
-const MW = { statK: .85, costK: 1.5, fixK: .12, strongCap: .15 };
+// 送修價：整把修好的價錢（使用者 12-08 定魔劍 ₣300,000），只用掉一部分就照比例
+const MW = { statK: .85, costK: 1.5, strongCap: .15 };
 const SUBS = ['sword', 'dagger', 'spear', 'heavy', 'staff'];
 const VERB = { fire: '劍身噴出一道火流，整條通道都燒了起來', thunder: '劍尖迸出雷光，在怪物之間來回炸開', ice: '劍身揮出的寒氣把前方的怪物凍成一片' };
 
@@ -28,7 +29,9 @@ function spec(sub, g) {
   return { fixed, cost: Math.round(R.cost * MW.costK / 1000) * 1000, b: R.b };
 }
 const nameOf = (el, g, sub) => `${MW_EL[el]}之${MW_G[g].n}（${(D.WTYPE[sub] || {}).n || '劍'}）`;
-const mwOf = (c) => { const w = c && c.eq && c.eq.weapon; return w && w.mw ? w.mw : null; };
+// 舊的魔劍（120／200 發時買的）：上限跟著調高，多出來的發數直接補上
+function up(it) { const m = it && it.mw, G = m && MW_G[m.g]; if (G && m.max < G.dur) { m.dur += G.dur - m.max; m.max = G.dur; } return it; }
+const mwOf = (c) => { const w = c && c.eq && c.eq.weapon; return w && w.mw ? up(w).mw : null; };
 const live = (c) => { const m = mwOf(c); return m && m.dur > 0 ? m : null; };
 const strong = (m) => !!(m.rare || m.elite || m.boss || m.ext || m.lord || m.k === 'mino' || m.k === 'xenos');
 const weak = (m) => m.weak || (D.MON[m.k] || {}).weak || [];
@@ -71,8 +74,8 @@ H.on('combatTick', (c) => {
   release(c, m);
 });
 
-const fixCost = (it) => Math.round(it.cost * MW.fixK * (1 - it.mw.dur / it.mw.max) / 100) * 100;
-function findMw(c, id) { const E = require('./engine'); const r = E.findItem(c, String(id)); return r && r.it.mw ? r.it : null; }
+const fixCost = (it) => Math.round(((MW_G[it.mw.g] || MW_G.lo).fix) * (1 - it.mw.dur / it.mw.max) / 100) * 100;
+function findMw(c, id) { const E = require('./engine'); const r = E.findItem(c, String(id)); return r && r.it.mw ? up(r.it) : null; }
 
 H.on('command', (c, m) => {
   if (m.a === 'mw_buy') {
@@ -99,10 +102,10 @@ H.on('command', (c, m) => {
 });
 
 // 裝備卡片用
-const view = (it) => (it && it.mw ? { el: MW_EL[it.mw.el], dur: it.mw.dur, max: it.mw.max, k: MW_G[it.mw.g].k, cd: MW_G[it.mw.g].cd, fix: fixCost(it) } : null);
+const view = (it) => (it && it.mw && up(it) ? { el: MW_EL[it.mw.el], dur: it.mw.dur, max: it.mw.max, k: MW_G[it.mw.g].k, cd: MW_G[it.mw.g].cd, fix: fixCost(it) } : null);
 // 工房的架子
 const shopView = () => ({ el: MW_EL, subs: SUBS.map((s) => ({ k: s, n: D.WTYPE[s].n })),
-  g: Object.fromEntries(Object.entries(MW_G).map(([g, G]) => [g, { n: G.n, k: G.k, dur: G.dur, cd: G.cd, cost: Object.fromEntries(SUBS.map((s) => [s, (spec(s, g) || {}).cost || 0])),
+  g: Object.fromEntries(Object.entries(MW_G).map(([g, G]) => [g, { n: G.n, k: G.k, dur: G.dur, cd: G.cd, fix: G.fix, cost: Object.fromEntries(SUBS.map((s) => [s, (spec(s, g) || {}).cost || 0])),
     st: Object.fromEntries(SUBS.map((s) => [s, Object.entries((spec(s, g) || {}).fixed || {}).map(([k, v]) => I.fmtStat(k, v)).join('、')])) }])) });
 
-module.exports = { MW, MW_G, MW_EL, SUBS, make, spec, refOf, view, shopView, fixCost, _release: release, live };
+module.exports = { up, MW, MW_G, MW_EL, SUBS, make, spec, refOf, view, shopView, fixCost, _release: release, live };
