@@ -202,7 +202,7 @@
   // ---------------- 「眷族」分頁 ----------------
   OI.tab('fam', '眷族', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
-    OI.once('x_fam', [WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, JSON.stringify(v.world && v.world.pexp), JSON.stringify(v.world && v.world.sos), JSON.stringify(v.px && v.px.ids), ((v.px && v.px.roster) || []).length], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
+    OI.once('x_fam', [famSub, WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, JSON.stringify(v.world && v.world.pexp), JSON.stringify(v.world && v.world.sos), JSON.stringify(v.px && v.px.ids), ((v.px && v.px.roster) || []).length], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
   }, 'gear');
 
   const JOB_ORDER = ['dun', 'gather', 'work', 'guard', 'train'];
@@ -253,17 +253,19 @@
     if (w.whimT && w.whimT.length) h += `<div class="dim small">主神給的稱號：${w.whimT.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
     return h;
   }
+  // 眷族頁分成子分頁（使用者 12-08：一頁太長）
+  const FSUBS = [['home', '總覽'], ['mem', '家人'], ['base', '本部'], ['fund', '資金'], ['exp', '遠征'], ['rep', '各眷族']];
+  let famSub = (() => { try { return localStorage.getItem('oi_famsub') || 'home'; } catch (_) { return 'home'; } })();
   function famHtml(v) {
     const my = WH.my, town = !!v.loc.town;
-    let h = '';
-    if (!my) h += '<div class="warn">你還沒有主神。</div>';
-    else {
+    if (!my) return '<div class="warn">你還沒有主神。</div>' + repHtml(v, my, town);
+    if (!FSUBS.some(([k]) => k === famSub)) famSub = 'home';
+    const badge = { exp: (v.world && v.world.sos && v.world.sos.length) || my.exp ? '●' : '', mem: (my.apps || []).length ? (my.apps || []).length : '' };
+    let h = `<div class="chips wsubs">${FSUBS.map(([k, n]) => `<button class="chip ${famSub === k ? 'on' : ''}" data-fsub="${k}">${n}${badge[k] ? `<sup class="gold">${badge[k]}</sup>` : ''}</button>`).join('')}</div>`;
+    if (famSub === 'home') {
       h += `<div class="wgod"><div class="wch"><span class="wgodn">${esc(my.god)}</span><span class="dim">${esc(my.dom)}之神</span><span class="sp"></span><span class="wrank big">${my.rank}</span></div>
         <div class="wq">「${esc(my.line)}」</div><div class="dim small">${esc(my.pers)}</div>
         <div class="wperk"><b>【${esc(my.perk.n)}】</b>${esc(my.perk.d)}</div></div>`;
-      h += whimHtml(v, town);
-      h += pexpHtml(v, town);
-      h += sosHtml(v);
       // 眷族概況
       const prev = my.prev || 0;
       const rpct = my.next ? Math.min(100, (my.pts - prev) / (my.next - prev) * 100) : 100;
@@ -276,10 +278,12 @@
           <div class="wst"><span class="dim small">本部</span><b>${my.big ? esc(my.loc) : esc(my.home[0].lvN)}</b><span class="dim small">${my.big ? '' : esc(my.loc)}</span></div>
         </div>
         <div class="row"><input id="wDon" type="number" min="100" step="100" placeholder="金額" class="winp"><button class="btn small" data-wa="donate">捐給眷族資金</button><span class="dim small">${my.donCap ? `今天還能捐 ₣${fmt(my.donLeft)}／₣${fmt(my.donCap)}・眷族的錢，大家一起賺。` : '眷族的錢，大家一起出。'}</span></div>`;
-      if (my.exp) h += `<div class="wtile hot"><b>【遠征】${esc(my.n)}明天出發，目標第 ${my.exp.target} 層</b>${my.exp.done ? '<span class="green small">已登記後援</span>' : `<button class="btn small" data-wa="w_exp" ${dis(!my.exp.ok || !town, !town ? '要在地面才能做' : '要 Lv.2 以上，身上有 10 瓶藥水')}>出 10 瓶藥水當後援</button>`}<span class="dim small">Lv.2 以上・回來分戰利品</span></div>`;
+      h += whimHtml(v, town);
+      if (WH.titles && WH.titles.length) h += `<div class="cardh">你的二つ名</div>` + WH.titles.map((t) => `<div class="small">Lv.${t.lv}：<b class="gold">『${esc(t.t)}』</b><span class="dim">（${esc(t.r)}）第 ${t.day} 天的神會</span></div>`).join('');
+    } else if (famSub === 'mem') {
       h += membersHtml(v, my, town);
       if (!my.big) h += recruitHtml(my, v);
-      h += ledgerHtml(my, town);
+    } else if (famSub === 'base') {
       h += `<div class="cardh">本部 ${my.big ? '<span class="dim small">（大眷族的本部早就蓋好了，你只能捐錢）</span>' : '<span class="dim small">本部越大，塞得下的設施就越多。</span>'}</div><div class="whome">`;
       if (!my.big && my.ms) {
         const nx = my.ms.find((m) => !m.ok), got = my.ms.filter((m) => m.ok);
@@ -293,8 +297,18 @@
           <div class="gact">${x.cost != null ? `<button class="btn small" data-wa="w_home" data-wk="${x.k}" ${dis(!x.can || my.fund < x.cost || my.big, my.big ? '大眷族的本部不用你蓋' : x.rk ? `公會要眷族升到 ${x.rk} 級才准蓋` : x.lock ? '要先擴建本部' : !x.can ? '已經是現在能蓋的最高級' : '眷族資金不夠')}>${x.lock ? '要先擴建本部' : x.rk ? `要 ${x.rk} 級眷族` : `擴建 ₣${fmt(x.cost)}`}</button>${short && !my.big && !x.lock && !x.rk ? `<div class="dim small">還差 ₣${fmt(short)}</div>` : ''}` : '<span class="dim small">最高級</span>'}</div></div>`;
       }
       h += '</div>';
-    }
-    if (WH.titles && WH.titles.length) h += `<div class="cardh">你的二つ名</div>` + WH.titles.map((t) => `<div class="small">Lv.${t.lv}：<b class="gold">『${esc(t.t)}』</b><span class="dim">（${esc(t.r)}）第 ${t.day} 天的神會</span></div>`).join('');
+    } else if (famSub === 'fund') {
+      h += ledgerHtml(my, town);
+    } else if (famSub === 'exp') {
+      if (my.exp) h += `<div class="wtile hot"><b>【遠征】${esc(my.n)}明天出發，目標第 ${my.exp.target} 層</b>${my.exp.done ? '<span class="green small">已登記後援</span>' : `<button class="btn small" data-wa="w_exp" ${dis(!my.exp.ok || !town, !town ? '要在地面才能做' : '要 Lv.2 以上，身上有 10 瓶藥水')}>出 10 瓶藥水當後援</button>`}<span class="dim small">Lv.2 以上・回來分戰利品</span></div>`;
+      const px = pexpHtml(v, town), so = sosHtml(v);
+      h += px + so;
+      if (!px && !so && !my.exp) h += '<div class="dim small">眷族最近沒有遠征的計畫，公會也沒有求救單。</div>';
+    } else if (famSub === 'rep') h += repHtml(v, my, town);
+    return h;
+  }
+  function repHtml(v, my, town) {
+    let h = '';
     h += `<div class="cardh">對各眷族的聲望 <span class="dim small">公會評價 ${Math.round(WH.guild)}</span></div><div class="wrep">`;
     // 自己的眷族最上面，其他照眷族等級（點數）由高到低
     for (const f of [...WH.fams].sort((a, b) => (my && b.k === my.k) - (my && a.k === my.k) || 'SABCDEFGHI'.indexOf(a.rank) - 'SABCDEFGHI'.indexOf(b.rank) || b.pts - a.pts)) {
@@ -622,6 +636,8 @@
   document.body.addEventListener('click', (e) => {
     const sub = e.target.closest('[data-wsub]');
     if (sub) { citySub = sub.dataset.wsub; OI.rerender(); return; }
+    const fs_ = e.target.closest('[data-fsub]');
+    if (fs_) { famSub = fs_.dataset.fsub; try { localStorage.setItem('oi_famsub', famSub); } catch (_) { /* */ } OI.rerender(); return; }
     const rf = e.target.closest('[data-wrf]'); if (rf) { rosterF = rf.dataset.wrf; OI.rerender(); return; }
     const np = e.target.closest('[data-wnpc]');
     if (np && !e.target.closest('button')) {
