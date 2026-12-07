@@ -394,7 +394,7 @@ details.gsec:not([open]) { gap: 0; }
 .tile.hot { border-color: var(--gold); } .tile.hot small { color: var(--gold); }
 .mon .mtg:empty { display: none; }
 /* 戰鬥紀錄的篩選：七顆按鈕在 330px 的右欄放不下一列 → 換行，每顆不拆字 */
-#logTabs { flex-wrap: wrap; gap: var(--s2) var(--s5); }
+#logTabs, #chatTabs { flex-wrap: wrap; gap: var(--s2) var(--s5); }
 .subtabs button { white-space: nowrap; }
 /* 彈窗裡置中的按鈕列、區塊上方的間隔（取代 inline style） */
 .row.mrow { justify-content: center; margin-top: var(--s5); }
@@ -478,3 +478,8 @@ details.gsec:not([open]) { gap: 0; }
 .book .btr { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .book .btr span { font-size: var(--fs-xs); padding: 0 4px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
 .book .btr .mw { color: var(--green); }
+/* 聊天室的開關、戰報的組合技開關 */
+#chat.no-chat .cf-chat, #chat.no-adv .cf-adv, #chat.no-den .cf-den, #chat.no-w .cf-w { display: none; }
+#log.no-combo .combo { display: none; }
+.subtabs button[data-f="combo"].on { border-color: var(--cyan); color: var(--cyan); }
+.subtabs button[data-cf="den"].on, .subtabs button[data-cf="w"].on, .subtabs button[data-cf="adv"].on { border-color: var(--gold); }

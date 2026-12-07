@@ -132,7 +132,7 @@ function addNews(s, k = 'w', loud = false) {
   W.news.push({ i: ++W.seq, d: day, h, s, k });
   if (W.news.length > 80) W.news.splice(0, W.news.length - 80);
   W.ver++;
-  if (loud && LIVE) A.emit(s);
+  if (loud && LIVE) A.emit(s, k === 'den' ? 'den' : 'w'); // 聊天室的分類：神會另外一類，其他都算世界和城市
 }
 function inbox(c, s, cls = 'sys ev') {
   const d = wdOf(c), { day } = clock();
@@ -1296,14 +1296,15 @@ function denatus() {
   const host = pick(WD.TITLE.host);
   if (!q.length) { addNews(`【神會】今天的神會沒有新升級的孩子。${host}提議改成喝酒大會，全場通過。`, 'den', true); return; }
   addNews(`【神會】巴別塔頂樓召開了神會，主持人是${host}。這次有 ${q.length} 位冒險者要命名。`, 'den', true);
-  const seen = new Set();
+  const seen = new Set(), npcT = [];
   for (const e of q) {
     const key = e.t + e.id; if (seen.has(key)) continue; seen.add(key);
     if (e.t === 'npc') {
       const n = npcById(e.id); if (!alive(n)) continue;
       if (e.boss && n.alias) continue;
       const t = npcTitle(n, e.boss || n.boss); n.alias = t.title; n.ruby = t.ruby;
-      addNews(`【神會】${e.boss ? '討伐歌利亞的' : ''}${n.n}（${famN(n.fam)}，Lv.${n.lv}）的二つ名：『${t.title}（${t.ruby}）』`, 'den', true);
+      addNews(`【神會】${e.boss ? '討伐歌利亞的' : ''}${n.n}（${famN(n.fam)}，Lv.${n.lv}）的二つ名：『${t.title}（${t.ruby}）』`, 'den'); // 新聞欄一人一則；聊天室最後合成一句
+      npcT.push(`${n.n}『${t.title}』`);
       for (const c of chars()) if (wdOf(c).god === n.fam || affOf(c, n) >= 30) inbox(c, `【神會】${n.n} 拿到了二つ名『${t.title}』！`, 'loot ev');
     } else {
       const c = chars().find((o) => o.id === e.id); if (!c) continue;
@@ -1319,6 +1320,8 @@ function denatus() {
       A.log(c, 'feat', `✦ 神會結束了。你的二つ名是——『${t.title}（${t.ruby}）』`);
     }
   }
+  // NPC 的二つ名在聊天室合成一句（一人一句會洗版；完整的在新聞欄）
+  if (npcT.length && LIVE) A.emit(`【神會】這次的二つ名：${npcT.slice(0, 6).join('、')}${npcT.length > 6 ? `……等 ${npcT.length} 位` : ''}。`, 'den');
 }
 
 // ---------------- 每小時、每天 ----------------

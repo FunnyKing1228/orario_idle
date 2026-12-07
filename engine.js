@@ -22,7 +22,7 @@ let rnd = Math.random;
 function setRandom(f) { rnd = f; }
 // 世界廣播（伺服器接上；模擬器不用）
 let emit = () => {};
-function setEmit(f) { emit = f; }
+function setEmit(f) { emit = f; } // emit(文字, 分類)：分類見 server.js say()
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
@@ -1041,11 +1041,11 @@ module.exports = { addPot, potRefill, POT_CAP, potCap, buyPouch,
   PAS, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, PAS, spawn, MON_GAP,
 };
 
-F.bind({ addPot: (c, n) => addPot(c, n), log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
+F.bind({ addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
   crew: (c) => PY().CO().crew(c), follower: (c) => PY().CO().follower(c), // 真人組隊：突發事件由隊長觸發、全隊共享
   onAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 給外掛模組用的引擎工具（ARCH.md 第 3 節）
-Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s) => emit(s), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
+Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）

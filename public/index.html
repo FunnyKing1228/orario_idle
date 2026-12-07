@@ -132,7 +132,13 @@
     <!-- 右：聊天、戰鬥紀錄 -->
     <aside class="col right">
       <section class="card chatbox">
-        <div class="subtabs"><span class="on">綜合</span></div>
+        <div class="subtabs" id="chatTabs">
+          <b>綜合</b>
+          <button data-cf="chat" title="冒險者說的話">聊天</button>
+          <button data-cf="adv" title="升級、稀有怪、樓層主、傳說裝備、倒下……">冒險者</button>
+          <button data-cf="den" title="神會和二つ名">神會</button>
+          <button data-cf="w" title="怪物祭、野外大討伐、地城現象、新眷族……">世界</button>
+        </div>
         <div class="feed" id="chat" aria-live="polite"></div>
         <form class="say" id="sayForm"><input id="sayIn" maxlength="120" placeholder="說點什麼" autocomplete="off"><button class="btn">送出</button></form>
       </section>
@@ -143,6 +149,7 @@
           <button data-f="enemy">敵方</button>
           <button data-f="loot">戰利品</button>
           <button data-f="sys">系統</button>
+          <button data-f="combo" title="組合技發動的紀錄">組合技</button>
           <button data-f="ally" title="隊友的武技、魔法、治療、台詞">隊友</button>
           <button data-f="ab" title="隊友的每一下普通攻擊（預設收起來，不然會洗版）">隊友普攻</button>
         </div>

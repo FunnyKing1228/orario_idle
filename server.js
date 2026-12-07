@@ -104,12 +104,13 @@ setInterval(() => {
   for (const ws of socks) send(ws, { t: 'build', v: BUILD });
 }, +process.env.BUILD_POLL_MS || 5000).unref();
 // 聊天和廣播：存最後 60 句，新連線補給他
-function say(kind, from, s) {
-  const m = { i: ++chatSeq, k: kind, from, s, t: Date.now() };
+// 廣播的分類 c（聊天室上方的開關）：adv 冒險者的動態、den 神會、w 世界和城市的事件
+function say(kind, from, s, c) {
+  const m = { i: ++chatSeq, k: kind, from, s, t: Date.now(), ...(kind === 'news' ? { c: c || 'adv' } : {}) };
   world.chat.push(m); if (world.chat.length > 60) world.chat.shift();
   for (const ws of socks) if (ws.key) send(ws, { t: 'chat', l: [m] });
 }
-E.setEmit((s) => say('news', '', s));
+E.setEmit((s, c) => say('news', '', s, c));
 H.api.say = say; // 外掛模組可以發聊天／廣播：say('news', '', 文字) 或 say('chat', 名字, 文字)
 H.run('worldLoad', DATA_DIR, world);
 // 裝備目錄和素材價格（不會變，連線時給一次）

@@ -82,14 +82,26 @@ function showCreate(weapons) {
   setTimeout(() => $('cName').focus());
 }
 // ---------------- 聊天與廣播 ----------------
+// 聊天室的開關：聊天／冒險者動態／神會／世界（關掉的那類不顯示，上方跑馬燈也不跟著跳）
+const chatF = { chat: true, adv: true, den: true, w: true, ...JSON.parse(store('oi_chatf', '{}')) };
+function setChatF() {
+  for (const b of $('chatTabs').querySelectorAll('[data-cf]')) { b.classList.toggle('on', !!chatF[b.dataset.cf]); b.setAttribute('aria-pressed', !!chatF[b.dataset.cf]); }
+  for (const k in chatF) $('chat').classList.toggle('no-' + k, !chatF[k]);
+}
+$('chatTabs').onclick = (e) => {
+  const b = e.target.closest('[data-cf]'); if (!b) return;
+  chatF[b.dataset.cf] = !chatF[b.dataset.cf]; keep('oi_chatf', JSON.stringify(chatF)); setChatF();
+  $('chat').scrollTop = $('chat').scrollHeight;
+};
+setChatF();
 function addChat(list, full) {
   const box = $('chat');
   if (full) box.innerHTML = '';
   const stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
   for (const m of list) {
     const d = document.createElement('div');
-    if (m.k === 'news') { d.className = 'news'; d.textContent = '【廣播】' + m.s; $('ticker').textContent = '【廣播】' + m.s; $('ticker').title = m.s; }
-    else { d.className = 'chat'; d.innerHTML = `<span class="who">${esc(m.from)}</span>：${esc(m.s)}`; }
+    if (m.k === 'news') { const c = m.c || 'adv'; d.className = 'news cf-' + c; d.textContent = '【廣播】' + m.s; if (chatF[c]) { $('ticker').textContent = '【廣播】' + m.s; $('ticker').title = m.s; } }
+    else { d.className = 'chat cf-chat'; d.innerHTML = `<span class="who">${esc(m.from)}</span>：${esc(m.s)}`; }
     box.appendChild(d);
   }
   while (box.children.length > 120) box.firstChild.remove();
@@ -103,10 +115,10 @@ $('sayForm').onsubmit = (e) => {
 
 // ---------------- 戰鬥紀錄（篩選照 SAO：我方／敵方／戰利品／系統）----------------
 // 隊友（ally）預設顯示；隊友普攻（ab）預設收起來，不然會洗版
-const logF = { me: false, enemy: false, loot: true, sys: true, ally: store('oi_logally', '1') === '1', ab: store('oi_logab', '0') === '1', ...JSON.parse(store('oi_logf', '{}')) };
+const logF = { me: false, enemy: false, loot: true, sys: true, combo: true, ally: store('oi_logally', '1') === '1', ab: store('oi_logab', '0') === '1', ...JSON.parse(store('oi_logf', '{}')) };
 function setLogF() {
   for (const b of $('logTabs').querySelectorAll('[data-f]')) { b.classList.toggle('on', !!logF[b.dataset.f]); b.setAttribute('aria-pressed', !!logF[b.dataset.f]); }
-  for (const k of ['me', 'enemy', 'loot', 'sys', 'ally']) $('log').classList.toggle('no-' + k, !logF[k]);
+  for (const k of ['me', 'enemy', 'loot', 'sys', 'combo', 'ally']) $('log').classList.toggle('no-' + k, !logF[k]);
   $('log').classList.toggle('show-ab', !!logF.ab);
 }
 $('logTabs').onclick = (e) => {
