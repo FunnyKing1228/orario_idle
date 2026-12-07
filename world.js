@@ -275,7 +275,7 @@ function npcHour() {
         if (rnd() < .35) addNews(fill(pick(WD.NEWS.hurt), { n: n.n, fam: famN(n.fam), f: n.f }), 'hurt');
         continue;
       }
-      n.exc += (.6 + x) * (.8 + rnd() * .4) * (gath ? .3 : 1);
+      n.exc += (.6 + x) * (.8 + rnd() * .4) * (gath ? .3 : 1) * (n.potK || 1); // 學區出身的潛力（school.js）
       if (gath) {
         if (rnd() < .75) storeMat(n.fam, n.f, 1 + (rnd() < .3 ? 1 : 0));
         if (rnd() < .2) s.today.herb = (s.today.herb || 0) + 1;
@@ -660,6 +660,7 @@ function makeScouted(k, lv) {
 function hire(c, k, a) {
   const n = mkNpc([a.id, a.n, k, a.lv, a.wt, a.pers, a.style, a.intro, a.alias || null, a.ruby || null]);
   n.exc = 0; n.born = clock().day; n.role = a.role; n.job = 'dun';
+  if (a.sch) { n.sch = a.sch; n.pot = a.pot; n.potK = a.potK; } // 學區畢業生
   W.npcs.push(n); W.stat.rookies++;
   meet(c, n); addAff(c, n, 10);
   addNews(`${a.n} 看到告示，加入了${famN(k)}。${godN(k)}：「歡迎回家！」`, 'fam');
@@ -1394,6 +1395,7 @@ function hourly() {
   rvHour();
   escHour();
   anomHour();
+  H.run('worldHour', h, day); // 外掛的世界活動（school.js 學區）
   if (h === 12 && day % 7 === 0) denatus();
   // 公會補新人
   const n = W.npcs.filter(alive).length;
@@ -1416,6 +1418,7 @@ function daily(day) {
   ecoDaily();
   for (const c of chars()) { const d = wdOf(c); if (d.god && (!d.whim || d.whim.wk !== whimWk())) whimNew(c); } // 新的一週：新的神意
   pcWarCheck();
+  H.run('worldDay', day);
   // 市場：某個眷族大量收購
   if (rnd() < .5) {
     const m = pick(Object.keys(W.mkt)), k = pick(Object.keys(WD.FAMS).filter((x) => x !== 'thanatos' && x !== 'hestia'));
@@ -3363,7 +3366,7 @@ function heavyView(c) {
         st6: npcStats(n), pwhy: partyWhy(c, n), inp: partyHas(c, n.id), inpO: !partyHas(c, n.id) && (inParty(n.id) || n.st === 'party'), trap: !!n.trap, nlv: NPC_NEED[n.lv] === Infinity ? null : Math.round(Math.min(1, n.exc / NPC_NEED[n.lv]) * 100) })),
       mng: !F.big, jobs: WD.JOBS, roleN: WD.ROLEN, ledger: s.ledger.slice().reverse(), today: { dun: Math.round(s.today.dun), work: Math.round(s.today.work), mats: s.today.mats },
       store: Object.entries(s.store).filter(([, q]) => q > 0).map(([m2, q]) => ({ m: m2, q, p: Math.round((MAT_BASE[m2] || 1) * q) })), storeCap: WD.STORE_CAP[clamp(s.home.storage || 0, 0, 3)],
-      apps: s.apps.map((a2) => ({ id: a2.id, n: a2.n, lv: a2.lv, alias: a2.alias || '', scout: !!a2.scout, wt: WD.WEAPN[a2.wt], pers: WD.PERS[a2.pers].n, rn: WD.ROLEN[a2.role], role: a2.role, intro: a2.intro, style: a2.style,
+      apps: s.apps.map((a2) => ({ id: a2.id, n: a2.n, lv: a2.lv, alias: a2.alias || '', scout: !!a2.scout, sch: a2.sch ? a2.potN || '學區' : '', wt: WD.WEAPN[a2.wt], pers: WD.PERS[a2.pers].n, rn: WD.ROLEN[a2.role], role: a2.role, intro: a2.intro, style: a2.style,
         pw: Object.values(npcStats(a2)).reduce((x2, y2) => x2 + y2, 0), left: Math.max(0, Math.round((a2.until - W.sec) / 60)) })),
       rec: s.rec ? { left: Math.max(1, Math.round((s.rec.at - W.sec) / 60)), by: s.rec.by } : null, recCost: recruitCost(g), scout: Object.entries(SCOUT).map(([k, T]) => ({ k, n: T.n, d: T.d, cost: T.cost, w: T.w, pity: T.pity ? T.pity - ((c.wd.scoutP || {})[k] || 0) : 0 })), training: s.home.training || 0,
       guards: npcMembers(g).filter((n) => jobOf(n) === 'guard' && avail(n)).length, gol: W.gol,
@@ -3397,6 +3400,7 @@ function heavyView(c) {
     heph: g === 'hephaestus' ? 1 : repOf(c, 'hephaestus') >= 50 ? 2 : null, goib: g === 'goibniu' ? 1 : repOf(c, 'goibniu') >= 30 ? 1.5 : null,
     band: I.bandOf(c.maxFloor || 1), disc: [0, 0, .1, .2][homeLv(c, 'forge')], slots: I.SLOTS, slotN: I.SLOTN };
   o.tavN = WD.TAVERN;
+  Object.assign(o, H.merge('worldView', c)); // 外掛的畫面資料（school.js 學區）
   return o;
 }
 function priceKPreview(c, name) {
@@ -3431,4 +3435,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { _npcStats: (n) => npcStats(n), clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s, n) => pexpStart(c, t, s, n), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView } };
+module.exports = { _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf }), _npcStats: (n) => npcStats(n), clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s, n) => pexpStart(c, t, s, n), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView } };

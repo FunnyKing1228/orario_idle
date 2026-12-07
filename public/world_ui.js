@@ -347,7 +347,7 @@
     }
     if (my.apps.length) {
       h += '<div class="wfam">';
-      for (const a of my.apps) h += `<div class="wfm app${a.lv >= 3 ? ' hi' : ''}"><div class="wch">${a.scout ? `<span class="gold">${'★'.repeat(a.lv)}</span> ` : ''}${a.alias ? `<span class="gold">「${esc(a.alias)}」</span>` : ''}<b>${esc(a.n)}</b><span class="wrole ${ROLE_CLS[a.role] || ''}">${esc(a.rn)}</span><span class="sp"></span><span class="small">Lv.<b>${a.lv}</b></span></div>
+      for (const a of my.apps) h += `<div class="wfm app${a.lv >= 3 ? ' hi' : ''}"><div class="wch">${a.scout ? `<span class="gold">${'★'.repeat(a.lv)}</span> ` : ''}${a.sch ? `<span class="gold small">［學區・${esc(a.sch)}］</span> ` : ''}${a.alias ? `<span class="gold">「${esc(a.alias)}」</span>` : ''}<b>${esc(a.n)}</b><span class="wrole ${ROLE_CLS[a.role] || ''}">${esc(a.rn)}</span><span class="sp"></span><span class="small">Lv.<b>${a.lv}</b></span></div>
         <div class="dim small">${esc(a.wt)}・${esc(a.pers)}・能力 Σ${fmt(a.pw)}</div><div class="wq">「${esc(a.intro)}」</div><div class="dim small">${esc(a.style)}</div>
         <div class="row"><button class="btn small" data-wa="w_hire" data-wid="${a.id}" ${dis(full, '本部住不下了：擴建本部或客房')}>收下</button><button class="btn small" data-wa="w_reject" data-wid="${a.id}">婉拒</button><span class="dim small">剩 ${mins(a.left)}</span></div></div>`;
       h += '</div>';
@@ -374,7 +374,7 @@
   }
 
   // ---------------- 「城市」分頁 ----------------
-  const SUBS = [['cal', '日曆'], ['news', '新聞'], ['bounty', '懸賞'], ['market', '市場'], ['roster', '名冊'], ['tavern', '酒館'], ['war', '戰爭遊戲'], ['shop', '店家'], ['rv', '里維拉']];
+  const SUBS = [['cal', '日曆'], ['news', '新聞'], ['bounty', '懸賞'], ['market', '市場'], ['roster', '名冊'], ['tavern', '酒館'], ['war', '戰爭遊戲'], ['shop', '店家'], ['rv', '里維拉'], ['school', '學區']];
   OI.tab('city', '城市', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
     const extra = citySub === 'rv' ? [v.money, v.loc.f, v.mats] : citySub === 'shop' || citySub === 'tavern' ? [v.money, v.potions] : citySub === 'market' ? [v.mats] : citySub === 'bounty' ? [v.mats] : [];
@@ -459,6 +459,21 @@
         h += `<div class="wnats">${N.list.map((x, i) => `<div class="wnat ${x.me ? 'me' : ''}"><div class="wch"><span class="wrkp">${i + 1}</span><b>${esc(x.n)}</b><span class="dim small">${esc(x.god)}</span><span class="sp"></span>${x.me ? '<span class="gold small">我們的城市</span>' : `<span class="small ${x.rel >= 10 ? 'green' : x.rel <= -20 ? 'red' : ''}">${esc(x.relN)}</span>`}</div>
           <div class="small">有恩惠的人 ${fmt(x.pop)}・平均 Lv.${x.avg.toFixed(2)}・國力 ${fmt(x.pow)}</div><div class="dim small">${esc(x.d)}</div></div>`).join('')}</div>`;
         if (N.news.length) h += '<div class="cardh">外面的消息</div>' + N.news.map((n) => `<div class="wnews k-nat"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
+        return h;
+      }
+      case 'school': {
+        const Sc = WH.sch; if (!Sc) return '';
+        let h = '<div class="dim small">公會出資的海上學園。學生在船上環遊世界，每個月停靠歐拉麗一次。</div>';
+        if (Sc.st === 'idle') h += `<div class="small mt">下一次靠岸：約 ${Sc.in} 天後（${mins(Sc.in * (WH.cal ? WH.cal.dayMin : 30))}）</div>`;
+        else if (Sc.st === 'ann') h += `<div class="small gold mt">學區的船 ${Sc.in} 天後靠岸。</div>`;
+        else {
+          h += `<div class="cardh">學區停靠中 <span class="dim small">第 ${Sc.yr} 次・還有 ${Sc.left} 天開船</span></div>`;
+          h += `<div class="dim small">接待：${Object.values(Sc.host).map((T) => esc(T.n)).join('、')}（每個學生一天一次）。</div>`;
+          h += Sc.stu.map((s) => `<div class="wfm"><div class="wch"><b>${esc(s.n)}</b><span class="dim small">Lv.${s.lv}・${esc(s.wt)}・${esc(s.pers)}</span><span class="sp"></span><span class="gold small" title="${esc(s.potD)}">${esc(s.pot)}</span></div>
+            <div class="row small"><span class="dim">今天在${esc(s.vis)}參訪${s.mine ? '（你們家！）' : ''}</span><span class="sp"></span>${pbar(s.aff)}<span class="${s.aff >= Sc.need ? 'gold' : ''}">好感 ${s.aff}</span></div>
+            <div class="row">${s.done ? '<span class="dim small">今天陪過了。</span>' : Object.entries(Sc.host).map(([k, T]) => `<button class="btn small" data-wa="sch_host" data-wid="${s.id}" data-wk="${k}" ${dis(!town || (k === 'tour' && !s.mine) || (k === 'demo' && ((OI.V && OI.V.lv) || 1) <= s.lv), !town ? '要在地面' : k === 'tour' ? '只有今天來你們家參訪的學生' : '等級要比學生高')}>${esc(T.n)}${T.cost ? ` ₣${fmt(T.cost * s.lv)}` : ''}</button>`).join('')}</div></div>`).join('');
+        }
+        if (Sc.hist) h += `<div class="cardh mt">上一次的學生（第 ${Sc.hist.yr} 次）</div><div class="dim small">${Sc.hist.stu.map((s) => `${esc(s.n)}${s.gone ? `→${esc(s.gone)}` : ''}`).join('、')}</div>`;
         return h;
       }
       case 'news': {
@@ -630,6 +645,7 @@
       case 'w_seen': return cmd('w_seen', { k: d.wk });
       case 'w_meal': case 'w_hipot': return cmd(a, { k: d.wk, n: +d.wk || 1 });
       case 'msw_buy': return cmd(a, { g: d.wk, el: d.wid });
+      case 'sch_host': return cmd(a, { id: d.wid, k: d.wk });
       case 'mw_buy': { const sub = ($('wMwSub') || {}).value || 'sword', G = OI.V && OI.V.world && OI.V.world.shop && OI.V.world.shop.mw; const cost = G ? G.g[d.wk].cost[sub] : 0; if (!confirm(`買一把${G ? G.el[d.wid] : ''}之${G ? G.g[d.wk].n : '魔劍'}（${sub && G ? G.subs.find((x) => x.k === sub).n : ''}）？₣${fmt(cost)}`)) return; return cmd(a, { g: d.wk, el: d.wid, sub }); }
       case 'w_forge': if (confirm(`訂做${d.wl || '一件裝備'}？`)) cmd('w_forge', { slot: d.wk, src: d.wid }); return;
       case 'w_treat': return cmd('w_treat', { id: d.wid, gift: d.wk === 'gift' });
