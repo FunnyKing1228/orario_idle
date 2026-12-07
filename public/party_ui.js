@@ -88,6 +88,7 @@
 
   // ---------------- 編組視窗 ----------------
   let pick = null; // 正在編的名單
+OI.openPartyForm = () => openForm();
   function openForm() {
     const v = OI.V; if (!v) return;
     pick = [...((v.px && v.px.ids) || [])];

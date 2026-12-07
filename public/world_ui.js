@@ -165,7 +165,7 @@
   // ---------------- 「眷族」分頁 ----------------
   OI.tab('fam', '眷族', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
-    OI.once('x_fam', [WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, JSON.stringify(v.world && v.world.pexp)], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
+    OI.once('x_fam', [WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, JSON.stringify(v.world && v.world.pexp), JSON.stringify(v.world && v.world.sos), JSON.stringify(v.px && v.px.ids), ((v.px && v.px.roster) || []).length], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
   }, 'gear');
 
   const JOB_ORDER = ['dun', 'gather', 'work', 'guard', 'train'];
@@ -183,6 +183,10 @@
         <div class="row">${o.camp ? `<button class="btn small primary" data-wa="w_pexpgo" ${dis(!town || o.sup < o.go, !town ? '要在地面' : '補給不夠')}>回營地（補給 −${o.go}）</button>` : ''}<button class="btn small" data-wa="w_pexpq" data-wk="${o.lead ? 1 : 0}" ${dis(!town, '要在地面')}>${o.lead ? '解散' : '退出'}</button></div>
         ${o.mem && o.mem.length > 1 ? `<div class="dim small">隊伍：${o.mem.map(esc).join('、')}${o.lead ? '' : `（隊長 ${esc(o.leadN)}）`}</div>` : ''}</div>`;
     } else if (P.can) {
+      const px = v.px || {}, R = px.roster || [], ids = px.ids || [];
+      const who = ids.map((id) => { const n = R.find((r) => r.id === id); return n ? `${n.n}（Lv.${n.lv}・${n.rn || ''}）` : ''; }).filter(Boolean);
+      h += `<div class="row small"><span>隊員：${who.length ? `<b>${esc(who.join('、'))}</b>` : '<span class="warn-t">只有你一個人</span>'}</span><span class="sp"></span><button class="btn small" data-wa="w_party" ${dis(!town, '要在地面')}>招募隊員（${ids.length}/${px.max || 3}）</button></div>
+        <div class="dim small">眷族的家人可以帶 ${px.max || 3} 位一起下去；有別的眷族在求救時，他們的人也願意跟你走。朋友（真人）的遠征在下面加入。</div>`;
       let opt = ''; for (let f = P.mf + 1; f <= P.maxTo; f++) opt += `<option value="${f}">B${f}</option>`;
       h += `<div class="dim small">帶著補給往下推。補給吃完就只能靠自己；回到地面會在最後到的樓層留營地，下次直接從那裡出發。</div>
         <div class="row"><span class="small">目標</span><select id="wPxTo">${opt}</select><span class="small">補給</span><input id="wPxSup" type="number" min="10" max="${P.supMax}" value="40" class="winp" style="width:5em"><span class="dim small">每份 ₣${fmt(P.supCost)}</span>
@@ -192,6 +196,12 @@
     }
     if (P.rec && P.rec.length) h += `<div class="dim small">到達紀錄：${P.rec.map((r) => `B${r.f} ${esc(r.n)}${r.fam ? `（${esc(r.fam)}）` : ''}`).join('・')}</div>`;
     return h;
+  }
+  // 受困求救（12-08）
+  function sosHtml(v) {
+    const L = (v.world && v.world.sos) || []; if (!L.length) return '';
+    return `<div class="cardh">公會的求救單 <span class="dim small">${L.length} 張</span></div>` + L.map((s) => `<div class="row small"><span><b>${esc(s.n)}</b>（Lv.${s.lv}・${esc(s.fam)}）在 <b>B${s.f}</b> 受困</span><span class="sp"></span><span class="dim">${s.mine ? '自家人' : s.help ? '他們眷族的人願意跟你下去' : ''}・還撐得了約 ${s.h} 小時</span></div>`).join('')
+      + '<div class="dim small">下到那一層狩獵，就有機會找到人。要帶人一起去，在「招募隊員」裡選。</div>';
   }
   // 神意（主神每週的要求）
   function whimHtml(v, town) {
@@ -214,6 +224,7 @@
         <div class="wperk"><b>【${esc(my.perk.n)}】</b>${esc(my.perk.d)}</div></div>`;
       h += whimHtml(v, town);
       h += pexpHtml(v, town);
+      h += sosHtml(v);
       // 眷族概況
       const prev = my.prev || 0;
       const rpct = my.next ? Math.min(100, (my.pts - prev) / (my.next - prev) * 100) : 100;
@@ -565,8 +576,9 @@
       case 'w_trial': if (confirm(`挑戰${famName(d.wk)}的入團考驗？\n在鬥技場連戰 3 場，對手是他們的成員。倒下就失敗（會被抬回去）。`)) cmd('w_trial', { fam: d.wk }); return;
       case 'w_home': return cmd('w_home', { k: d.wk });
       case 'w_whim': return cmd('w_whim', { k: d.wk });
+      case 'w_party': if (OI.openPartyForm) OI.openPartyForm(); return;
       case 'w_pexp': { const to = +($('wPxTo') || {}).value, sup = +($('wPxSup') || {}).value || 0; const P = OI.V && OI.V.world && OI.V.world.pexp;
-        if (confirm(`成立遠征：目標 B${to}，補給 ${sup} 份（₣${fmt(sup * (P ? P.supCost : 0))}）？\n期限三天。倒下就失敗，補給拿不回來。`)) cmd('w_pexp', { to, sup }); return; }
+        if (confirm(`成立遠征：目標 B${to}，補給 ${sup} 份（₣${fmt(sup * (P ? P.supCost : 0))}）？\n${((OI.V.px || {}).ids || []).length ? `隊員 ${(OI.V.px.ids || []).length} 位一起出發。` : '現在只有你一個人——要帶眷族的人，先按「招募隊員」。'}\n期限三天。倒下就失敗，補給拿不回來。`)) cmd('w_pexp', { to, sup }); return; }
       case 'w_pexpq': if (confirm(d.wk === '1' ? '解散遠征？大家的遠征都會結束，剩下的補給拿不回來。' : '退出這支遠征？')) cmd('w_pexpq'); return;
       case 'w_pexpj': { const sup = +(document.getElementById('wPxJ' + d.wid) || {}).value || 0; if (confirm(`加入這支遠征${sup ? `，多帶 ${sup} 份補給` : ''}？`)) cmd('w_pexpj', { id: d.wid, sup }); return; }
       case 'w_job': return cmd('w_job', { id: d.wid, job: d.wk });

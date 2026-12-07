@@ -252,6 +252,7 @@ function npcHour() {
   const { h } = clock();
   golHour();
   for (const n of W.npcs) {
+    if (n.st === 'sos') { sosHour(n); continue; }
     if (n.st === 'dead' || n.st === 'exp') continue;
     // 正跟玩家在地城裡（P 的 inParty）：世界模擬跳過，只讓傷慢慢好
     if (inParty(n.id)) { if (n.st === 'hurt') { if (--n.rest <= 0) n.st = 'party'; } else n.st = 'party'; continue; }
@@ -266,7 +267,7 @@ function npcHour() {
       const pDie = gath ? 0 : .000017 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1);
       const pHurt = .006 * (.5 + 1.5 * x) * P.risk * (gath ? .3 : 1) * (mng ? 1 - .1 * (s.home.forge || 0) : 1);
       const r = rnd();
-      if (r < pDie) { die(n, n.f, pick(['怪物群', '強化種', '突然崩落的通道', '來不及逃走的怪物宴會'])); continue; }
+      if (r < pDie) { const why = pick(['怪物群', '強化種', '突然崩落的通道', '來不及逃走的怪物宴會']); if (rnd() < SOS.p) sosStart(n, n.f, why); else die(n, n.f, why); continue; }
       if (r < pDie + pHurt) {
         if (n.trap) { n.left += 2; continue; } // 被困在里維拉：在旅店躺著（里維拉價格）
         n.st = 'hurt'; n.rest = 4 + Math.floor(rnd() * 12);
@@ -354,6 +355,48 @@ function npcLevel(n) {
   famPts(n.fam, 150 * n.lv);
   for (const c of chars()) if (affOf(c, n) >= 30) inbox(c, `你認識的 ${n.n} 升到了 Lv.${n.lv}！在酒館大概會聽到這個名字。`, 'loot ev');
 }
+// ---------------- 受困求救（12-08 使用者：NPC 倒下不一定真的死，有時可以救；別的眷族求救時可以跨眷族找人一起去）----------------
+// 地城裡出事的 NPC 有 60% 是「受困」：撐 20 個世界小時。玩家在那一層狩獵，平均 90 秒找到人（帶回地面養傷）。
+// 沒人救：一半自己爬回來（養傷），一半沒能撐到。受困者的眷族有 2 位願意跟你下去找人（編組裡選得到，跨眷族）。
+const SOS = { p: .6, hours: 20, selfBack: .5, help: 2, find: 90 };
+function sosStart(n, f, why) {
+  n.st = 'sos'; n.sosF = f; n.sosT = SOS.hours; n.sosWhy = why;
+  addNews(`【求救】${famN(n.fam)}的 ${n.n}（Lv.${n.lv}）在 B${f} 遇上${why}，沒有回來。公會貼出了求救單。`, 'hurt', true);
+  notifyFam(n.fam, `【求救】家人 ${n.n} 在 B${f} 遇上${why}，沒有回來。還活著的話大概撐得了一天——下到 B${f} 就有機會找到。`);
+}
+function sosHour(n) {
+  if (--n.sosT > 0) return;
+  const f = n.sosF; n.sosF = null; n.sosT = 0;
+  if (rnd() < SOS.selfBack) { n.st = 'hurt'; n.rest = 12 + Math.floor(rnd() * 12); addNews(`${famN(n.fam)}的 ${n.n} 拖著傷自己爬回了地面。`, 'hurt'); }
+  else die(n, f, `${n.sosWhy}，沒能等到救援`);
+}
+const sosList = () => W.npcs.filter((n) => n.st === 'sos');
+function sosTick(c, x) {
+  const f = c.loc.f; if (!f) return;
+  const n = sosList().find((y) => y.sosF === f); if (!n) return;
+  if (rnd() >= TICK / SOS.find) return;
+  sosFound(c, n);
+}
+function sosFound(c, n) {
+  const f = n.sosF, mine = wdOf(c).god === n.fam;
+  n.st = 'hurt'; n.rest = 6 + Math.floor(rnd() * 6); n.sosF = null; n.sosT = 0;
+  addAff(c, n, 12); addGuild(c, 3); if (!mine) addRep(c, n.fam, 6);
+  const help = (c.party && c.party.mem || []).filter((a) => a.hp > 0 && (npcById(a.id) || {}).fam === n.fam).map((a) => a.n);
+  A.log(c, 'feat ev', `你在 B${f} 一條岔路的盡頭找到了 ${n.n}——靠著岩壁，還有呼吸。「${npcLine(n, 'thank')}」${help.length ? `${help.join('、')}衝過去扶起了他。` : ''}你們把他送上了地面。`);
+  addNews(`【救援】${c.name} 在 B${f} 找到了受困的 ${n.n}（${famN(n.fam)}），平安送回了地面。`, 'hurt', true);
+  if (!mine) notifyFam(n.fam, `【救援】${c.name} 在 B${f} 找到了 ${n.n}，送回了地面。`);
+}
+// 編組：受困者眷族的人（跨眷族）
+function sosHelpers(c) {
+  const d = wdOf(c), out = [];
+  for (const s of sosList()) {
+    if (s.fam === d.god || s.fam === 'thanatos' || repOf(c, s.fam) < 0) continue;
+    const L = npcMembers(s.fam).filter((n) => n.id !== s.id && !partyWhy(c, n) && n.st !== 'dun').sort((a, b) => affOf(c, b) - affOf(c, a) || b.lv - a.lv).slice(0, SOS.help);
+    for (const n of L) out.push({ ...rosterOf(n, 'sos'), line: `「拜託了，跟我一起去 B${s.sosF} 找 ${s.n}！」` });
+  }
+  return out;
+}
+const sosView = (c) => sosList().map((n) => ({ n: n.n, fam: famN(n.fam), mine: n.fam === wdOf(c).god, f: n.sosF, h: n.sosT, lv: n.lv, help: n.fam !== wdOf(c).god && n.fam !== 'thanatos' && repOf(c, n.fam) >= 0 }));
 function die(n, f, why) {
   n.st = 'dead'; n.died = clock().day; n.dieF = f; n.why = why; W.stat.deaths++;
   addNews(fill(pick(WD.NEWS.death), { n: n.n, fam: famN(n.fam), lv: n.lv, f }) + (why ? `（${why}）` : ''), 'death', true);
@@ -1802,6 +1845,7 @@ H.on('dungeonTick', (c, p) => {
   xenosLord(c);
   rvTick(c);
   escTick(c, p);
+  sosTick(c, x);
   if (x.help || x.rescue || x.offer || x.duel || x.xesc) return;
   if (xenosRoll(c, p, x)) return;
   if (d.date && x.enc > 15) x.enc = 15;
@@ -2263,7 +2307,7 @@ H.on('levelUp', (c) => {
 H.on('here', (c) => {
   if (!W || !c.loc || c.trip || c.loc.f === 0) return [];
   const d = wdOf(c), out = [];
-  const st = (n) => ({ dun: n.trap ? `B${n.f}（被困）` : jobOf(n) === 'gather' ? `B${n.f} 採集中` : `B${n.f} 狩獵中`, tav: `在${WD.TAVERN.n}`, town: '在街上', hurt: '養傷中', exp: '遠征中' })[n.st] || '';
+  const st = (n) => ({ dun: n.trap ? `B${n.f}（被困）` : jobOf(n) === 'gather' ? `B${n.f} 採集中` : `B${n.f} 狩獵中`, tav: `在${WD.TAVERN.n}`, town: '在街上', hurt: '養傷中', exp: '遠征中', sos: `B${n.sosF} 受困` })[n.st] || '';
   const L = c.loc.town ? W.npcs.filter((n) => n.st === 'tav' || n.st === 'town') : W.npcs.filter((n) => n.st === 'dun' && n.f === c.loc.f);
   L.sort((a, b) => (b.st === 'tav') - (a.st === 'tav') || (d.met[b.id] ? 1 : 0) - (d.met[a.id] ? 1 : 0) || b.lv - a.lv);
   for (const n of L.slice(0, c.loc.town ? 8 : 6)) {
@@ -2314,6 +2358,7 @@ function partyWhy(c, n) {
   if (n.st === 'exp') return '遠征中';
   if (n.st === 'hurt') return '養傷中';
   if (n.trap) return '被困在 B18 以下';
+  if (n.st === 'sos') return `在 B${n.sosF} 受困`;
   if (inParty(n.id) && !partyHas(c, n.id)) return '正跟別人在地城裡';
   if ((n.lv || 1) > (c.lv || 1) + 1) return `Lv.${n.lv} 的前輩不會帶 Lv.${c.lv || 1} 的新人`;
   return null;
@@ -2330,6 +2375,7 @@ function partyRoster(c) {
   const d = wdOf(c), out = [];
   if (d.god) for (const n of npcMembers(d.god)) if (!partyWhy(c, n)) out.push(rosterOf(n, 'fam'));
   if (d.date) { const n = npcById(d.date.id); if (n && n.fam !== d.god && !partyWhy(c, n)) out.push(rosterOf(n, 'date')); }
+  for (const x of sosHelpers(c)) if (!out.some((y) => y.id === x.id)) out.push(x);
   return out;
 }
 H.on('partyRoster', (c) => { ensure(); return partyRoster(c); });
@@ -2809,6 +2855,7 @@ function lightView(c) {
   if (d.god && d.whim) { const w = d.whim; v.whim = { god: godN(d.god), line: w.line, prog: Math.min(w.n, whimProg(c)), n: w.n, done: !!w.done, left: Math.max(0, (whimWk() + 1) * 7 + 1 - day), trip: w.t === 'trip', mat: w.t === 'mat' }; }
   v.whimPts = d.whimPts || 0; v.whimT = d.whimT || [];
   v.pexp = pexpView(c);
+  v.sos = sosView(c);
   { const ep = ecoP(c), e = ecoKey(c) && W.eco && W.eco[ecoKey(c)]; if (e && e.lord) v.eco = '有什麼大東西在這附近進食。'; else if (ep >= 60) v.eco = '地上幾乎看不到魔石，強化種的氣息很濃。'; else if (ep >= 30) v.eco = '怪物好像變少了，岩壁上有被啃過的魔石碎片。'; }
   const w = d.god && W.wars.find((y) => y.pc && (y.b === d.god || (y.pvp && y.a === d.god)) && y.phase !== 'done');
   const foeK = w && (w.a === d.god ? w.b : w.a);
@@ -3320,7 +3367,7 @@ function pcView(c, p) {
 function npcView(c, n) {
   const d = wdOf(c), known = !!d.met[n.id] || (!!d.god && n.fam === d.god);
   const gath = n.st === 'dun' && jobOf(n) === 'gather';
-  const st = { dun: n.trap ? `B${n.f}（被困在里維拉）` : gath ? `B${n.f} 採集中` : `B${n.f}`, tav: WD.TAVERN.n, town: '街上', hurt: '養傷中', exp: '遠征中', dead: `殉職（第 ${n.died} 天・B${n.dieF}）`,
+  const st = { dun: n.trap ? `B${n.f}（被困在里維拉）` : gath ? `B${n.f} 採集中` : `B${n.f}`, tav: WD.TAVERN.n, town: '街上', hurt: '養傷中', exp: '遠征中', sos: `B${n.sosF}（受困，等待救援）`, dead: `殉職（第 ${n.died} 天・B${n.dieF}）`,
     work: `在${(WD.WORKPLACE[n.pers] || ['城裡'])[Math.floor(hashK(n.id) * (WD.WORKPLACE[n.pers] || ['']).length)]}打工`, guard: '駐守本部', train: '在訓練場特訓', party: '跟冒險者同行' }[n.st] || '';
   if (!known) return { id: n.id, known: false, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), lv: null, st: n.st === 'dead' ? st : '', dead: n.st === 'dead', wt: WD.WEAPN[n.wt] };
   return { id: n.id, known: true, n: n.n, alias: n.alias, ruby: n.ruby, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), famK: n.fam, lv: n.lv, tier: npcTier(n), wt: WD.WEAPN[n.wt], pers: WD.PERS[n.pers].n, style: n.style, intro: n.intro,
@@ -3338,4 +3385,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { _npcStats: (n) => npcStats(n), clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { _npcStats: (n) => npcStats(n), clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView } };
