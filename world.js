@@ -550,12 +550,35 @@ function recruitHour() {
     if (!s.rec || W.sec < s.rec.at) continue;
     const q = s.rec.q; s.rec = null;
     for (let i = 0; i < q; i++) s.apps.push(makeApplicant(k));
-    s.apps = s.apps.slice(-6);
+    s.apps = s.apps.slice(-12);
     for (const c of pcMembers(k)) inbox(c, `【招募】看到公會告示的 ${q} 個人上門應徵了。`, 'loot ev');
   }
 }
+// 獵頭（2026-12-07 使用者提議）：花錢請人去找正在找眷族的冒險者，當場知道找到誰（越貴越有機會遇到高手）
+const SCOUT = {
+  tavern: { n: '酒館打聽', d: '請酒館老闆幫忙留意，有沒有人在找新的眷族。', cost: 5000, w: { 1: 85, 2: 15 } },
+  broker: { n: '情報屋', d: '付錢給巷子裡的情報屋，打聽身手不錯、正在找家的人。', cost: 50000, w: { 1: 30, 2: 52, 3: 15, 4: 3 } },
+  hermes: { n: '赫爾墨斯的門路', d: '透過赫爾墨斯眷族的人脈，找離開原本眷族、正在尋覓新家的高手。十次之內必定遇到 Lv.4 以上。', cost: 500000, w: { 2: 35, 3: 45, 4: 17, 5: 3 }, pity: 10 },
+};
+const SCOUT_LINE = {
+  1: ['聽說你們在找人？我什麼都願意學。', '酒館老闆叫我來的。我……還很弱，但不會偷懶。'],
+  2: ['之前的眷族解散了。我還想繼續往下走。', '我有一點經驗，不會拖累你們。'],
+  3: ['原本的主神回天界了。……我想找個值得託付背後的地方。', '中層我自己走過。讓我看看你們的本事。'],
+  4: ['我在深處待了很多年。累了，想換個能好好睡覺的家。', '情報屋說你們出得起價錢。也說你們值得。'],
+  5: ['……別誤會，我不是來找人照顧的。我是來找值得照顧的人。', '赫爾墨斯那傢伙說，這裡有有趣的人。'],
+};
+function makeScouted(k, lv) {
+  const a = makeApplicant(k);
+  a.lv = lv; a.scout = 1;
+  a.style = lv >= 2 ? (VET_STYLE[a.wt] || '動作俐落') : WD.STYLE_ROOKIE[a.wt];
+  a.intro = pick(SCOUT_LINE[lv]);
+  if (lv >= 3) { const t = genTitle(a.wt, [a.pers], lv); a.alias = t.title; a.ruby = t.ruby; }
+  a.until = W.sec + DAY * (lv >= 3 ? 48 : 8); // 現實 24 小時／4 小時（花大錢找來的人，等得比較久）
+  a.role = roleOf(a);
+  return a;
+}
 function hire(c, k, a) {
-  const n = mkNpc([a.id, a.n, k, a.lv, a.wt, a.pers, a.style, a.intro, null, null]);
+  const n = mkNpc([a.id, a.n, k, a.lv, a.wt, a.pers, a.style, a.intro, a.alias || null, a.ruby || null]);
   n.exc = 0; n.born = clock().day; n.role = a.role; n.job = 'dun';
   W.npcs.push(n); W.stat.rookies++;
   meet(c, n); addAff(c, n, 10);
@@ -1598,7 +1621,7 @@ function cmd(c, m) {
       for (const o of pcMembers(d.god)) { A.log(o, 'loot', `【本部】${nm} 完工了！${Hm.d(lv + 1)}。`); if (k === 'kitchen' && o.loc && o.loc.town && o.wd.meal && /^home/.test(o.wd.meal.k) && !o.wd.meal.used) o.wd.meal = null; if (o.loc && o.loc.town) homeMeal(o); }
       return null;
     }
-    case 'w_job': case 'w_jobauto': case 'w_recruit': case 'w_hire': case 'w_reject': case 'w_dismiss': case 'w_store':
+    case 'w_job': case 'w_jobauto': case 'w_recruit': case 'w_scout': case 'w_hire': case 'w_reject': case 'w_dismiss': case 'w_store':
       return famCmd(c, d, a, m, n);
     case 'w_pot': {
       const e = inTownOnly(c); if (e) return e;
@@ -1790,6 +1813,22 @@ function famCmd(c, d, a, m, n) {
     A.log(c, 'sys', `你在公會的布告欄貼了${famN(g)}的招募告示（₣${fmt(cost)}${fromMe ? `，其中 ₣${fmt(fromMe)} 是你自己出的` : ''}）。幾個小時內應該會有人來。`);
     return null;
   }
+  if (a === 'w_scout') {
+    const T = SCOUT[String(m.k)]; if (!T) return '沒有這種找人的門路。';
+    if (npcMembers(g).length + s.apps.length >= memberCap(g)) return `本部住不下了（上限 ${memberCap(g)} 人，應徵的人也算）。先擴建本部，或婉拒幾個應徵的人。`;
+    const fromFund = Math.min(s.fund, T.cost), fromMe = T.cost - fromFund;
+    if (c.money < fromMe) return `${T.n}要 ₣${fmt(T.cost)}（眷族資金 ₣${fmt(s.fund)} 不夠，差額 ₣${fmt(fromMe)} 要自己出）。`;
+    s.fund -= fromFund; c.money -= fromMe;
+    const P = (c.wd.scoutP = c.wd.scoutP || {}); P[m.k] = (P[m.k] || 0) + 1;
+    let lv = 1; { const E = Object.entries(T.w), tot = E.reduce((x, [, w]) => x + w, 0); let q = rnd() * tot; for (const [l, w] of E) { if ((q -= w) < 0) { lv = +l; break; } } }
+    if (T.pity && lv < 4 && P[m.k] >= T.pity) lv = 4;
+    if (lv >= 4) P[m.k] = 0;
+    const ap = makeScouted(g, lv); s.apps.push(ap);
+    const star = '★'.repeat(lv);
+    A.log(c, lv >= 3 ? 'loot q-named' : lv >= 2 ? 'loot q-rare' : 'loot ev', `【${T.n}】${star} ${ap.alias ? `「${ap.alias}」` : ''}${ap.n}（Lv.${lv}・${WD.WEAPN[ap.wt]}）想見你一面。「${ap.intro}」`);
+    if (lv >= 4) addNews(`有人看到 Lv.${lv} 的${ap.alias ? `「${ap.alias}」` : ''}${ap.n} 出入${famN(g)}的本部。`, 'fam', true);
+    return null;
+  }
   if (a === 'w_hire' || a === 'w_reject') {
     const ap = s.apps.find((x) => x.id === String(m.id)); if (!ap) return '這個人已經走了。';
     s.apps = s.apps.filter((x) => x !== ap);
@@ -1933,9 +1972,9 @@ function heavyView(c) {
         st6: npcStats(n), pwhy: partyWhy(c, n), inp: partyHas(c, n.id), inpO: !partyHas(c, n.id) && (inParty(n.id) || n.st === 'party'), trap: !!n.trap, nlv: NPC_NEED[n.lv] === Infinity ? null : Math.round(Math.min(1, n.exc / NPC_NEED[n.lv]) * 100) })),
       mng: !F.big, jobs: WD.JOBS, roleN: WD.ROLEN, ledger: s.ledger.slice().reverse(), today: { dun: Math.round(s.today.dun), work: Math.round(s.today.work), mats: s.today.mats },
       store: Object.entries(s.store).filter(([, q]) => q > 0).map(([m2, q]) => ({ m: m2, q, p: Math.round((MAT_BASE[m2] || 1) * q) })), storeCap: WD.STORE_CAP[clamp(s.home.storage || 0, 0, 3)],
-      apps: s.apps.map((a2) => ({ id: a2.id, n: a2.n, lv: a2.lv, wt: WD.WEAPN[a2.wt], pers: WD.PERS[a2.pers].n, rn: WD.ROLEN[a2.role], role: a2.role, intro: a2.intro, style: a2.style,
+      apps: s.apps.map((a2) => ({ id: a2.id, n: a2.n, lv: a2.lv, alias: a2.alias || '', scout: !!a2.scout, wt: WD.WEAPN[a2.wt], pers: WD.PERS[a2.pers].n, rn: WD.ROLEN[a2.role], role: a2.role, intro: a2.intro, style: a2.style,
         pw: Object.values(npcStats(a2)).reduce((x2, y2) => x2 + y2, 0), left: Math.max(0, Math.round((a2.until - W.sec) / 60)) })),
-      rec: s.rec ? { left: Math.max(1, Math.round((s.rec.at - W.sec) / 60)), by: s.rec.by } : null, recCost: recruitCost(g), training: s.home.training || 0,
+      rec: s.rec ? { left: Math.max(1, Math.round((s.rec.at - W.sec) / 60)), by: s.rec.by } : null, recCost: recruitCost(g), scout: Object.entries(SCOUT).map(([k, T]) => ({ k, n: T.n, d: T.d, cost: T.cost, w: T.w, pity: T.pity ? T.pity - ((c.wd.scoutP || {})[k] || 0) : 0 })), training: s.home.training || 0,
       guards: npcMembers(g).filter((n) => jobOf(n) === 'guard' && avail(n)).length, gol: W.gol,
       exp: W.exp[g] && W.exp[g].st === 'gather' ? { ok: (c.lv || 1) >= 2 && d.exp !== W.exp[g].id, done: d.exp === W.exp[g].id, target: W.exp[g].target } : null };
   }
