@@ -252,7 +252,7 @@
         ${sp ? `<div class="small rk-next"><span class="dim">下一階（${CAT.rankN[r + 1]}）：</span>${esc(fmtD(N.d, CAT.rankK[r + 1]))}</div>` : ''}`
       : ``;
     const kids = Object.entries(NODE()).filter(([, n]) => (n.req || []).includes(k)).map(([, n]) => n.n);
-    const btn = st === 'got' ? '<span class="gold small">◆ 已學會</span>'
+    const btn = st === 'got' ? `<span class="gold small">◆ 已學會</span><button class="btn small danger" data-axunlearn="${k}" ${town && OI.V && OI.V.money >= CAT.reset ? '' : 'disabled'} title="${esc(!town ? '要回到地面才能退點' : '退掉這一點（熟練度留著）')}">退這一點 ₣${fmt(CAT.reset)}</button>`
       : `<button class="btn primary small" data-axlearn="${k}" ${st === 'can' ? '' : 'disabled'} title="${esc(st === 'can' ? '' : ST_T[st])}">學會（花 1 點・剩 ${ax.pts}）</button>`
         + (st !== 'can' ? `<span class="dim small">${st === 'open' ? '沒有流派點數了（任務和升級會給）。' : st === 'ex' ? '同組已經選了另一個；要換得先重置。' : '條件還不夠（看上面打 ✗ 的）。'}</span>` : '');
     return `<div class="sn-det" data-sndet="${k}">
@@ -369,7 +369,7 @@
   document.body.addEventListener('click', (e) => {
     const jp = e.target.closest('[data-axjump]');
     if (jp) { const sec = document.querySelector(`[data-trunk="${jp.dataset.axjump}"]`); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    const b = e.target.closest('[data-axsub],[data-axg],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axcb]');
+    const b = e.target.closest('[data-axsub],[data-axg],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axunlearn],[data-axcb]');
     if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.axsub) { sub = d.axsub; try { localStorage.setItem('oi_axsub', sub); } catch (_) {} delete OI.keys.x_ax_head; return OI.rerender(); }
@@ -382,6 +382,7 @@
     if (d.axgrim) return OI.cmd('grim', { k: d.axgrim });
     if (d.axnode) { nodeSel = nodeSel === d.axnode ? null : d.axnode; OI.rerender(); return showSel(); }
     if (d.axlearn) return OI.cmd('style', { k: d.axlearn });
+    if (d.axunlearn) { const N = NODE()[d.axunlearn]; if (confirm(`退掉「${N ? N.n : ''}」？\n1 點退回來，花 ₣${fmt(CAT.reset)}。熟練度會留著。`)) OI.cmd('unlearn', { k: d.axunlearn }); return; }
     if (d.axstyreset) { const ax = OI.V && OI.V.ax; if (ax && confirm(`重置全部流派節點？\n${ax.used} 點全部退回，花 ₣${fmt(ax.used * CAT.reset)}。`)) OI.cmd('styreset'); return; }
     if (d.axg) {
       const i = +d.i;

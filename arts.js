@@ -1170,6 +1170,17 @@ function resetStyle(c) {
   const hp = E.stats(c).maxhp; if (c.hp > hp) c.hp = hp;
   return null;
 }
+// 只退一個節點（12-08 使用者的朋友：「技能只重置一點就好」）：花一點的重置費；別的節點靠它撐著就不能退
+function unlearnNode(c, k) {
+  const a = c.arts; if (!a.sn[k]) return '還沒學這個節點。';
+  const cost = AD.STYLE_RESET; if (c.money < cost) return `退一點要 ₣${fmt(cost)}。`;
+  const sn = { ...a.sn }; delete sn[k];
+  for (const o of Object.keys(sn)) if (NODE[o] && nodeWhy(c, sn, o)) return `「${NODE[o].n}」要靠它才學得了——先退掉「${NODE[o].n}」。`;
+  c.money -= cost; a.sn = sn;
+  log(c, 'sys', `退掉了「${NODE[k].n}」（₣${fmt(cost)}），1 點退回來了。熟練度還留著。`);
+  const hp = E.stats(c).maxhp; if (c.hp > hp) c.hp = hp;
+  return null;
+}
 
 // ---------------- 戰術清單的設定 ----------------
 function setGam(c, list) {
@@ -1250,6 +1261,7 @@ function command(c, m) {
     case 'mpres': a.res = clamp(Math.round((Number(m.v) || 0) / 5) * 5, 0, 60); return null;
     case 'style': case 'talent': return learnNode(c, String(m.k));
     case 'styreset': case 'talreset': return town ? resetStyle(c) : '要回到地面才能重置流派。';
+    case 'unlearn': return town ? unlearnNode(c, String(m.k)) : '要回到地面才能退點。';
     case 'use': {
       const x = String(m.k || '');
       if (!validAct(x)) return '沒有這個行動。';
@@ -1345,6 +1357,6 @@ H.on('command', command);
 
 module.exports = {
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p),
-  learnNode, resetStyle, setGam, defGam, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
+  learnNode, resetStyle, unlearnNode, setGam, defGam, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
   CATALOG, spRank, spMp, rankK: M, use: X, runArt, artReady, artCond,
 };
