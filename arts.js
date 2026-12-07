@@ -852,6 +852,7 @@ function saveFromDeath(c, p) {
     log(c, 'feat', '最後防線！你咬牙撐住了，身上浮起一層護盾。');
     return true;
   }
+  { const PR = require('./priest'); if (PR.saveFromDeath(c, p)) return true; } // 祈禱師：神蹟、復甦
   if (has(c, 't_gbc') && !a.holyUsed) {   // 不滅聖戰
     a.holyUsed = 1; c.hp = 1; const t = Math.round(5 * M(c, 't_gbc') * 10) / 10; a.st.holy = { t }; a.chant = null;
     CB(c, 't_gbc', `你沒有倒下——聖戰 ${t} 秒：無敵、魔法瞬發！`);
@@ -1267,7 +1268,7 @@ H.on('kill', (c, m) => {
 });
 // 回到地面、倒下：狀態清掉，精神力回滿
 const rest = (c) => { const a = c.arts; if (!a) return; a.st = {}; a.chant = null; a.md = 0; a.gr = 0; a.q = null; a.qb = 0; a.cd = {}; a.venge = 0; a.vgo = 0; a.nc = 0; a.feast = 0; a.gsc = 0; a.sil = 0; a.scF = 0; a.scN = 0; a.scFree = 0; a.brN = 0; };
-H.on('town', (c) => { rest(c); c.arts.holyUsed = 0; c.arts.mp = E.stats(c).maxmp; });
+H.on('town', (c) => { rest(c); c.arts.holyUsed = 0; c.arts.miracle = 0; c.arts.mp = E.stats(c).maxmp; });
 H.on('faint', (c) => rest(c));
 // 更新恩惠：魔法覺醒（一次最多一個）
 H.on('update', (c) => {
@@ -1285,5 +1286,5 @@ H.on('command', command);
 module.exports = {
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p),
   learnNode, resetStyle, setGam, defGam, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
-  CATALOG, spRank, spMp,
+  CATALOG, spRank, spMp, rankK: M, use: X,
 };

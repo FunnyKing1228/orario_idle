@@ -1029,7 +1029,7 @@ function renderTab0(v) {
       <div class="row"><button class="btn ${q.done && town ? 'gold' : ''}" data-act="quest" ${q.done && town ? '' : `disabled title="${q.done ? '要回到地面才能領' : '還沒完成'}"`}>${q.done ? (town ? '領獎勵' : '回地面才能領獎勵') : '進行中'}</button></div></div>`
       : '<div class="empty-s">公會的任務都做完了。城市分頁的懸賞板每天都有新的委託。</div>';
     h += `</section><section class="gsec"><div class="sech"><b>流派點數</b><span class="dim small">剩 <b class="${v.tp > 0 ? 'gold' : ''}">${v.tp}</b> 點・已用 ${v.tpUsed} 點</span></div>
-      <div class="small">任務給的點數和每次升級的 2 點，拿去點「流派樹」：盾衛、刺客、狂戰士、魔法劍士、詠唱者、遊俠。節點會改變打法，不只是加數字。</div>
+      <div class="small">任務給的點數和每次升級的 2 點，拿去點「流派樹」：盾衛、刺客、狂戰士、魔法劍士、詠唱者、遊俠、祈禱師（回血、加速、聖域，組隊時最有用）。節點會改變打法，不只是加數字。</div>
       <div><button class="btn ${v.tp > 0 ? 'gold' : ''}" data-tabgo="arts">點流派 ›</button></div></section>`;
     $('tab-quest').innerHTML = h;
   });

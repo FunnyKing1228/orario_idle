@@ -1,0 +1,118 @@
+'use strict';
+// S1 祈禱師（支援流派，2026-12-08）：治癒／加護（增益）／聖域（場地）三條分支。節點資料在 artsdata.js STYLES.priest。
+// 全部掛在 combatTick（戰鬥中每 0.5 秒）和 stats 鉤子上；倒下前的神蹟、復甦由 arts.js 的 saveFromDeath 呼叫。
+const H = require('./hooks');
+const TICK = .5;
+const BAD = ['stun', 'bleed', 'burn', 'poison', 'slow', 'sunder'];
+const AR = () => require('./arts');
+const has = (c, k) => !!(c.arts && c.arts.sn && c.arts.sn[k]);
+const M = (c, k) => AR().rankK(c, k);
+const use = (c, k, n) => AR().use(c, k, n);
+const allies = (c) => (c.party ? c.party.mem.filter((a) => !a.ko) : []);
+const on = (st, k) => !!(st && st[k] && st[k].t > 0);
+const any = (c) => ['p_mend', 'p_haste', 'p_sanct', 'p_bless', 'p_ward', 'p_judg', 'p_revive', 'p_ks_crus', 'p_zeal'].some((k) => has(c, k));
+
+// 祈癒：挑 HP 比例最低的人（自己或隊友）
+function mend(c, p) {
+  const a = c.arts, saint = has(c, 'p_ks_saint');
+  if (a.cd._pmend > 0) return;
+  const th = saint ? .8 : .6;
+  const L = [{ me: 1, r: c.hp / p.maxhp }, ...allies(c).map((x) => ({ x, r: x.hp / x.s.maxhp }))].filter((u) => u.r < th).sort((u, v) => u.r - v.r);
+  if (!L.length) return;
+  const u = L[0], m = M(c, 'p_mend');
+  let k = .12 * m * (saint ? 1 + .5 * M(c, 'p_ks_saint') : 1) * (has(c, 'p_ks_crus') ? .7 : 1);
+  a.cd._pmend = 8 / m * (saint ? .5 : 1);
+  let who;
+  if (u.me) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * k); who = '你'; if (has(c, 'p_purge')) purge(c, a.st); }
+  else { u.x.hp = Math.min(u.x.s.maxhp, u.x.hp + u.x.s.maxhp * k); who = u.x.n; if (has(c, 'p_purge')) purge(c, u.x.fx); }
+  use(c, 'p_mend'); if (saint) use(c, 'p_ks_saint');
+  if (has(c, 'p_zeal')) { a.st.zeal = { t: 6 }; use(c, 'p_zeal'); }
+  H.api.log(c, 'me heal', `你低聲祈禱——光落在${who === '你' ? '自己' : who}身上，傷口慢慢合起來。`, 'p_mend');
+  if (has(c, 'p_ks_crus')) smite(c, p, p.matk * M(c, 'p_ks_crus'), 'p_ks_crus');
+}
+function purge(c, st) {
+  if (!st) return;
+  let n = Math.max(1, Math.round(2 * M(c, 'p_purge')));
+  for (const k of BAD) if (n > 0 && st[k]) { delete st[k]; n--; use(c, 'p_purge'); }
+}
+// 光屬性傷害打全部的怪（聖戰士、審判）
+function smite(c, p, dmg, k) {
+  const A = H.api; let hit = 0;
+  for (const m of [...c.mons]) {
+    if (!(m.hp > 0)) continue;
+    const res = (m.resist || []).includes('light') ? .5 : (m.weak || []).includes('light') ? 1.5 : 1;
+    const d = Math.max(1, Math.round(dmg * res * (.9 + A.rnd() * .2)));
+    m.hp -= Math.min(d, m.hp); m.lastEl = 'light'; hit++;
+    c.sess && (c.sess.dealt += d);
+  }
+  if (hit) use(c, k);
+  for (const m of [...c.mons]) if (m.hp <= 0) A.kill(c, m);
+}
+
+H.on('combatTick', (c, p) => {
+  if (!c.arts || !c.arts.sn || !any(c) || !c.mons.length) return;
+  const a = c.arts; a.cd = a.cd || {}; a.st = a.st || {};
+  if (has(c, 'p_mend')) mend(c, p);
+  if (has(c, 'p_haste') && !(a.cd._phaste > 0)) {
+    const m = M(c, 'p_haste'); a.cd._phaste = 20 / m;
+    c.atb = Math.min(1, (c.atb || 0) + .25 * m); for (const x of allies(c)) x.atb = Math.min(1, (x.atb || 0) + .25 * m);
+    use(c, 'p_haste');
+    if (has(c, 'p_choir')) {
+      const h = .06 * M(c, 'p_choir'); c.hp = Math.min(p.maxhp, c.hp + p.maxhp * h);
+      for (const x of allies(c)) x.hp = Math.min(x.s.maxhp, x.hp + x.s.maxhp * h);
+      if (a.mp != null) a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .04 * M(c, 'p_choir'));
+      use(c, 'p_choir');
+    }
+    H.api.log(c, 'me', has(c, 'p_choir') ? '你唱起聖歌，身體一下子輕了起來，傷口也不那麼痛了。' : '你短短地祈禱了一句，身體一下子輕了起來。', 'p_haste');
+  }
+  if (has(c, 'p_sanct')) {
+    const r = .008 * M(c, 'p_sanct') * TICK;
+    c.hp = Math.min(p.maxhp, c.hp + p.maxhp * r); for (const x of allies(c)) x.hp = Math.min(x.s.maxhp, x.hp + x.s.maxhp * r);
+    use(c, 'p_sanct', TICK);
+    if (has(c, 'p_judg')) smite(c, p, p.matk * .12 * M(c, 'p_judg') * TICK, 'p_judg');
+  }
+  if (has(c, 'p_bless')) { for (const x of allies(c)) x.atb = Math.min(1, (x.atb || 0) + .04 * M(c, 'p_bless') * TICK); use(c, 'p_bless', TICK); }
+  // 光之帳：新的一波（上一個 tick 沒有怪）
+  if (has(c, 'p_ward') && !a._pwave) { const v = p.maxhp * .12 * M(c, 'p_ward'); if (!on(a.st, 'shield') || a.st.shield.v < v) { a.st.shield = { t: 20, v }; use(c, 'p_ward'); } }
+  a._pwave = 1;
+  // 復甦：倒下的隊友拉回來
+  if (has(c, 'p_revive') && !(a.cd._prev > 0) && c.party) {
+    const x = c.party.mem.find((y) => y.ko && c.party.down && c.party.down[y.id]);
+    if (x) {
+      x.ko = false; x.hp = x.s.maxhp * .3 * M(c, 'p_revive'); x.doing = ''; delete c.party.down[x.id];
+      a.cd._prev = 180 / M(c, 'p_revive'); use(c, 'p_revive');
+      H.api.log(c, 'feat', `你跪在 ${x.n} 身邊祈禱——${x.n} 咳了一聲，撐著站了起來。`);
+    }
+  }
+});
+// 一波打完：下一波再張光之帳
+H.on('kill', (c) => { if (c.arts && !c.mons.length) c.arts._pwave = 0; });
+// 攻擊加成：祝福、熱誠；聖者的代價（stats 鉤子改的是裝備加總：加在攻擊％、魔法威力％上）
+H.on('stats', (c, r) => {
+  if (!c.arts || !c.arts.sn) return;
+  let k = 0;
+  if (has(c, 'p_bless') && c.mons && c.mons.length) k += .1 * M(c, 'p_bless');
+  if (has(c, 'p_zeal') && on(c.arts.st, 'zeal')) k += .2;
+  if (has(c, 'p_ks_saint')) k -= .2;
+  if (k) { r.atkPct = (r.atkPct || 0) + k; r.magPct = (r.magPct || 0) + k; }
+});
+// 倒下前：神蹟（每趟一次）→ 一個人時的復甦
+function saveFromDeath(c, p) {
+  const a = c.arts;
+  if (has(c, 'p_cap') && !a.miracle) {
+    a.miracle = 1; const m = M(c, 'p_cap');
+    c.hp = Math.max(1, Math.round(p.maxhp * m)); a.st.shield = { t: 20, v: p.maxhp * .3 };
+    for (const x of allies(c)) x.hp = x.s.maxhp * m;
+    use(c, 'p_cap');
+    H.api.log(c, 'feat', '倒下的瞬間，天上落下一道光——奇蹟。你站了起來，身邊的每個人都被光包住了。');
+    return true;
+  }
+  if (has(c, 'p_revive') && !allies(c).length && !(a.cd._prevs > 0)) {
+    const m = M(c, 'p_revive'); a.cd._prevs = 600 / m;
+    c.hp = Math.max(1, Math.round(p.maxhp * .15 * m)); use(c, 'p_revive');
+    H.api.log(c, 'feat', '眼前一黑的瞬間，你聽見了自己的祈禱聲。你撐住了。');
+    return true;
+  }
+  return false;
+}
+module.exports = { saveFromDeath, _mend: mend };
