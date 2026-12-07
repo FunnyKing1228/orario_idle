@@ -2829,7 +2829,7 @@ function natEvent(force) {
   let r = rnd() * tot, t = force && force.t || 'envoy';
   if (!(force && force.t)) for (const [kk, v] of Object.entries(w)) { r -= v; if (r <= 0) { t = kk; break; } }
   const big = pick([...BIG].filter((f) => f !== 'freya' || rnd() < .5)) || 'loki';
-  const txt = fill(N.lines[t], { fam: famN(big) });
+  const L_ = N.lines[t], txt = fill(Array.isArray(L_) ? pick(L_) : L_, { fam: famN(big) });
   if (t === 'envoy') s.rel += 5;
   else if (t === 'trade') { s.rel += 3; const mats = Object.keys(W.mkt).filter(() => rnd() < .08).slice(0, 4); if (mats.length) marketShock(mats, rnd() < .5 ? .15 : -.15, `${N.n}的商隊`, true); }
   else if (t === 'duel') { s.rel += 2; famPts(big, 80); }
