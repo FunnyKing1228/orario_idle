@@ -31,7 +31,7 @@ function craftCost(c, cost) { return has(c, 'smith') ? Math.round(cost * SMITH_C
 function smithLines(c, it, picks) {
   if (!has(c, 'smith') || !Array.isArray(picks) || !it.lines || !it.lines.length) return 0;
   const n = Math.min(smithPicks(c), it.lines.length), want = [];
-  for (const s of picks) { const A = I.AFFIX[s]; if (A && A.slots.includes(it.slot) && !want.includes(s)) want.push(s); if (want.length >= n) break; }
+  for (const s of picks) { const A = I.AFFIX[s]; if (A && I.affOk(s, it.slot, it.band) && !want.includes(s)) want.push(s); if (want.length >= n) break; }
   if (!want.length) return 0;
   const rest = it.lines.filter((l) => !want.includes(l.s));
   const out = want.map((s) => I.rollLineOf(X.R, s, it.band));

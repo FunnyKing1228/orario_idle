@@ -273,6 +273,7 @@ function explore(c, f, pts) {
   if (f !== c.maxFloor || f >= D.MAX_FLOOR) return;
   c.explore = c.explore || {};
   pts *= F.wbExplore(c, f); // 世界的祝福（B19 以後）
+  { const st = gearSum(c).stairs; if (st > 0) pts *= 1 + Math.min(.5, st); } // R5 飾品：探索
   c.explore[f] = (c.explore[f] || 0) + pts;
   if (F.stairLocked(c, f) && c.explore[f] >= D.exploreNeed(f)) {
     c.explore[f] = D.exploreNeed(f) - 1;
@@ -1074,4 +1075,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './msword', './mwep', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './msword', './mwep', './accfx', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

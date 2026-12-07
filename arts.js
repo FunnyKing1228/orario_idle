@@ -126,6 +126,7 @@ function applyM(c, p, m, k, secs, src, quiet) {
 // 給玩家上狀態
 function applyP(c, m, k, secs) {
   const a = c.arts;
+  secs *= H.mul('pStatusK', c, k); // R5 飾品：狀態抗性
   if (k === 'stun') {
     secs *= (1 - M(c, 'b_numb')) * (1 - .5 * M(c, 'b_thick'));
     if (has(c, 'b_numb')) X(c, 'b_numb');

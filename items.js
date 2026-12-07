@@ -113,7 +113,16 @@ const AFFIX = {
   travel:    { n: '移動速度',   cat: 'utility', unit: 'pct',  v: [.2, .15, .1, .07, .04],     slots: ['feet', 'ear'] },
   lure:      { n: '引怪',       cat: 'utility', unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['neck', 'ear', 'ring'] },
   val:       { n: '賣價',       cat: 'utility', unit: 'pct',  v: [.1, .08, .06, .04, .02],    slots: ['ring', 'neck', 'ear'] },
+  // R5 飾品效果（12-08）：只在帶 9 以上（B19 起）才會出現——B1–18 的詞條池和亂數完全照舊。效果在 accfx.js
+  leech:     { n: '吸血',       cat: 'life',    unit: 'pct',  v: [.05, .035, .025, .018, .01], slots: ['ring', 'neck'], minB: 9 },
+  counter:   { n: '反擊',       cat: 'defense', unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['ring', 'ear', 'neck'], minB: 9 },
+  mpRegen:   { n: '魔力回復',   cat: 'life',    unit: 'pct',  v: [.008, .006, .004, .003, .002], slots: ['neck', 'ear'], minB: 9 },
+  dropK:     { n: '掉落率',     cat: 'utility', unit: 'pct',  v: [.2, .15, .1, .07, .04],     slots: ['ring', 'neck'], minB: 9 },
+  stairs:    { n: '探索',       cat: 'utility', unit: 'pct',  v: [.2, .15, .1, .07, .04],     slots: ['ear', 'neck'], minB: 9 },
+  vsStrong:  { n: '強敵傷害',   cat: 'attack',  unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['ring', 'neck'], minB: 9 },
+  stRes:     { n: '狀態抗性',   cat: 'resist',  unit: 'pct',  v: [.3, .22, .15, .1, .05],     slots: ['ear', 'ring', 'neck'], minB: 9 },
 };
+const affOk = (k, slot, b) => AFFIX[k].slots.includes(slot) && (!AFFIX[k].minB || b >= AFFIX[k].minB);
 const CATN = { attack: '攻擊', crit: '暴擊', speed: '速度', defense: '防禦', life: '生命', resist: '抗性', utility: '輔助' };
 // 階級機率：第 5 階最常見
 const TIER_W = [4, 10, 22, 30, 34];
@@ -131,7 +140,7 @@ function rollValue(rnd, s, tier, b) {
   return v;
 }
 function rollLine(rnd, slot, b, exclude = [], cat = null) {
-  const pool = Object.keys(AFFIX).filter((k) => AFFIX[k].slots.includes(slot) && !exclude.includes(k) && (!cat || AFFIX[k].cat === cat));
+  const pool = Object.keys(AFFIX).filter((k) => affOk(k, slot, b) && !exclude.includes(k) && (!cat || AFFIX[k].cat === cat));
   if (!pool.length) return null;
   const s = pick(rnd, pool), tier = pickW(rnd, TIER_W) + 1;
   const l = { s, tier, v: rollValue(rnd, s, tier, b) }; if (s === 'hp') l.h2 = 1;
@@ -331,7 +340,7 @@ function itemStats(it) {
   return o;
 }
 
-module.exports = { rollLineOf,
+module.exports = { rollLineOf, affOk,
   SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, WFORM, formsOf, formOf, formByName, ARMOR_T, AFFIX, CATN, NAMED,
   c1Fix, makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, ENH_BAND_K, DEEP_DROP_K, breakRate,
   STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE, mileOf, mileView, MILE,
