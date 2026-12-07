@@ -95,11 +95,17 @@ const need = (c) => LV_NEED[c.lv] || Infinity;
 
 // 技能和發展能力的屬性，加到裝備加總裡
 function bonus(c, o) {
-  const add = (s) => { for (const [k, v] of Object.entries(s || {})) o[k] = (o[k] || 0) + v; };
+  const add = (s, m = 1) => { for (const [k, v] of Object.entries(s || {})) o[k] = (o[k] || 0) + v * m; };
   for (const k of c.skills || []) if (SKILLS[k]) add(SKILLS[k].s);
   for (const k of c.dev || []) if (DEV[k]) add(DEV[k].s);
+  const b = wbuff(c); if (b) add(WB.s, b.m);
   return o;
 }
+// 世界的祝福（N2 野外大討伐的獎勵）：現實時間計時；m 是倍數（國家第一 1、個人前三名 1.5）
+// growth：經驗／恩惠的加成，預設 0（紅線：不加快前中期成長；等使用者決定）
+const WB = { s: { dropK: .3, val: .2, travel: .3, potionHeal: .2 }, explore: .3, growth: 0 };
+const wbuff = (c) => (c.wbuff && c.wbuff.until > Date.now() ? c.wbuff : null);
+const wbExplore = (c, f) => { const b = wbuff(c); return b && (f || 0) > 18 ? 1 + WB.explore * b.m : 1; }; // 探索只在 B19 以後加（紅線：B1–18 的進度不變）
 // 逆境之心：HP 低時攻擊加成
 const lowHpK = (c, maxhp) => (c.skills || []).includes('underdog') && c.hp > 0 && c.hp / maxhp < .3 ? 1.25 : 1;
 
@@ -382,5 +388,5 @@ function view(c) {
   };
 }
 
-module.exports = { _room: (c, f) => room(c, f, D.floorK(f)), EV, bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
+module.exports = { WB, wbuff, wbExplore, _room: (c, f) => room(c, f, D.floorK(f)), EV, bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
   onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };

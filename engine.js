@@ -255,6 +255,7 @@ function reward(c, m) {
 function explore(c, f, pts) {
   if (f !== c.maxFloor || f >= D.MAX_FLOOR) return;
   c.explore = c.explore || {};
+  pts *= F.wbExplore(c, f); // 世界的祝福（B19 以後）
   c.explore[f] = (c.explore[f] || 0) + pts;
   if (F.stairLocked(c, f) && c.explore[f] >= D.exploreNeed(f)) {
     c.explore[f] = D.exploreNeed(f) - 1;

@@ -146,3 +146,6 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wrk { display: flex; gap: 8px; align-items: baseline; padding: 3px 4px; border-bottom: 1px solid var(--line); }
 .wrk.me { background: rgba(201, 162, 74, .12); }
 .wrkp { width: 2em; text-align: right; color: var(--dim, #888); }
+.wnat { border: 1px solid var(--line); padding: 6px 10px; margin: 4px 0; }
+.wnat.me { border-color: var(--gold, #c9a24a); }
+.wnat .wch { display: flex; gap: 8px; align-items: baseline; }

@@ -137,10 +137,12 @@
     twn.hidden = !v.loc.town;
     if (twn.hidden) { mine.town = ''; return; }
     const war = w.war && w.war.phase === 'fight', prep = w.war && w.war.phase === 'prep';
-    own('town', [w.god, w.philia && w.philia.on, w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id, w.war && [w.war.phase, w.war.went, JSON.stringify(w.war.score)]], () => {
+    own('town', [w.wb && w.wb.min, w.whOn && [w.whOn.left, w.whOn.me], w.god, w.philia && w.philia.on, w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id, w.war && [w.war.phase, w.war.went, JSON.stringify(w.war.score)]], () => {
       let h = '';
       if (w.raid && w.raid.st === 'on') h += `<div class="wtile hot"><b class="red">【里維拉遇襲】擋下 ${w.raid.kills}/${w.raid.need} 隻</b><span class="dim small">怪物湧上了 B18。在 B16–18 打倒的怪都算守城（剩約 ${mins(w.raid.left)}）。</span></div>`;
       if (w.philia && w.philia.on) h += `<div class="wtile hot"><b class="gold">【怪物祭】怪物逃到東大街了！</b><span class="dim small">甘尼許眷族在街上吆喝，懸賞每一隻逃出來的怪物。</span><button class="btn" data-wa="w_philia">參戰</button></div>`;
+      if (w.whOn) h += `<button class="wtile hot" data-tabgo="city" data-wsub="world"><b class="gold">【野外大討伐】進行中</b><span class="dim small">剩 ${mins(w.whOn.left)}・你的戰果 ${fmt(w.whOn.me)}</span></button>`;
+      if (w.wb) h += `<div class="wtile"><b class="gold">✦ 世界的祝福${w.wb.m > 1 ? '（強）' : ''}</b><span class="dim small">現實時間還有 ${w.wb.min} 分</span></div>`;
       const sc = w.war && w.war.score, S = (x) => (x ? `${x.n}/5` : '—');
       if (war) h += `<div class="wtile hot"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">${esc(w.war.rule)}・剩 <span class="wl"></span>${w.war.pvp && sc ? `・我方 ${S(sc.me)} 對方 ${S(sc.foe)}` : ''}</span>${w.war.went ? '<span class="dim small">你已經出陣過了</span>' : '<button class="btn danger-b" data-wa="w_wargo">出陣</button>'}</div>`;
       if (w.war && w.war.phase === 'wait') h += `<div class="wtile"><b class="red">【宣戰】對 ${esc(w.war.aN)}</b><span class="dim small">等待對方回應・<span class="wl"></span></span></div>`;
@@ -321,7 +323,7 @@
   }
 
   // ---------------- 「城市」分頁 ----------------
-  const SUBS = [['cal', '日曆'], ['news', '新聞'], ['bounty', '懸賞'], ['market', '市場'], ['roster', '名冊'], ['tavern', '酒館'], ['war', '戰爭遊戲'], ['shop', '店家'], ['rv', '里維拉']];
+  const SUBS = [['cal', '日曆'], ['news', '新聞'], ['bounty', '懸賞'], ['market', '市場'], ['roster', '名冊'], ['tavern', '酒館'], ['war', '戰爭遊戲'], ['world', '世界'], ['shop', '店家'], ['rv', '里維拉']];
   OI.tab('city', '城市', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
     const extra = citySub === 'rv' ? [v.money, v.loc.f, v.mats] : citySub === 'shop' || citySub === 'tavern' ? [v.money, v.potions] : citySub === 'market' ? [v.mats] : citySub === 'bounty' ? [v.mats] : [];
@@ -360,6 +362,27 @@
             <div class="row">${mOk ? '' : [10000, 100000, 1000000].filter((n) => n <= f.need - f.m || n === 10000).map((n) => `<button class="btn small" data-wa="w_build" data-wk="${f.k}" data-wn="${Math.min(n, f.need - f.m)}" ${!can || v.money < Math.min(n, f.need - f.m) ? 'disabled' : ''}>捐 ₣${fmt(Math.min(n, f.need - f.m))}</button>`).join('')}
               ${matOk ? '' : `<button class="btn small gold" data-wa="w_build" data-wk="${f.k}" data-wm="1" ${!can || !give ? 'disabled' : ''}>捐出手上的素材</button>`}</div>`}</div>`;
         }
+        return h;
+      }
+      case 'world': {
+        const N = WH.nat; if (!N) return '';
+        let h = '<div class="dim small">地下城只在歐拉麗。外面的國家也有神明和恩惠，只是沒有地下城可以練。</div>';
+        const Wh = WH.wh;
+        if (Wh) {
+          if (Wh.st === 'on') {
+            const mx = Math.max(1, ...Wh.rank.map((x) => x.v));
+            h += `<div class="cardh">野外大討伐 <span class="dim small">剩 ${mins(Wh.left)}・地下城裡打倒的怪都算歐拉麗的（越深越算數）</span></div>`;
+            h += Wh.rank.map((x, i) => `<div class="row small"><span class="wrkp">${i + 1}</span><b class="${x.k === 'orario' ? 'gold' : ''}">${esc(x.n)}</b><span class="sp"></span>${pbar(x.v / mx * 100)}<span>${fmt(x.v)}</span></div>`).join('');
+            h += `<div class="small mt">冒險者們的戰果 ${fmt(Wh.pc)}${Wh.me ? `・你第 <b class="gold">${Wh.me.pos}</b> 名（${fmt(Wh.me.v)}）` : '・你還沒有戰果'}</div>`;
+            if (Wh.top.length) h += `<div class="dim small">${Wh.top.map((x, i) => `${i + 1}. ${esc(x.n)} ${fmt(x.v)}`).join('　')}</div>`;
+            h += '<div class="dim small">歐拉麗拿第一：全城的冒險者得到「世界的祝福」（現實 2 小時）。貢獻前三名不管輸贏都有祝福，贏了更強（現實 3 小時）。</div>';
+          } else if (Wh.st === 'ann') h += `<div class="cardh">野外大討伐 <span class="gold small">${mins(Wh.left)}後開始</span></div>`;
+          else h += `<div class="dim small mt">下一次野外大討伐：約 ${mins(Wh.left)}後</div>`;
+          if (Wh.last && Wh.st !== 'on') h += `<div class="small">上一次（第 ${Wh.last.d} 天）：${Wh.last.rank.map((x, i) => `${i + 1}. ${esc(x.n)}`).join('　')}${Wh.last.top.length ? `<div class="dim small">歐拉麗貢獻：${Wh.last.top.map((x) => esc(x.n)).join('、')}</div>` : ''}</div>`;
+        }
+        h += `<div class="wnats">${N.list.map((x, i) => `<div class="wnat ${x.me ? 'me' : ''}"><div class="wch"><span class="wrkp">${i + 1}</span><b>${esc(x.n)}</b><span class="dim small">${esc(x.god)}</span><span class="sp"></span>${x.me ? '<span class="gold small">我們的城市</span>' : `<span class="small ${x.rel >= 10 ? 'green' : x.rel <= -20 ? 'red' : ''}">${esc(x.relN)}</span>`}</div>
+          <div class="small">有恩惠的人 ${fmt(x.pop)}・平均 Lv.${x.avg.toFixed(2)}・國力 ${fmt(x.pow)}</div><div class="dim small">${esc(x.d)}</div></div>`).join('')}</div>`;
+        if (N.news.length) h += '<div class="cardh">外面的消息</div>' + N.news.map((n) => `<div class="wnews k-nat"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
         return h;
       }
       case 'news': {

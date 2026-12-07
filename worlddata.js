@@ -724,6 +724,20 @@ const WHIM_SHOP = {
 const WHIM_TITLE = { hestia: '爐火的孩子', loki: '洛基的玩具', freya: '被美神注視的人', hephaestus: '爐前的學徒', ganesha: '民眾的守護者', miach: '藥師的恩人', dian: '帳上的常客', takemikazuchi: '武神的弟子', hermes: '旅人', demeter: '豐收的手', soma: '酒的使者', apollo: '太陽的寵兒', goibniu: '鍛鐵的友人', njord: '海的朋友', ishtar: '夜之華', thanatos: '死神的影子' };
 
 // 回到地面時，城裡的人看你的眼神（照等級；{a} 二つ名、{n} 一個比你弱的冒險者、{fam} 你的眷族）
+// ---------------- 歐拉麗以外的國家（N1）----------------
+// pop：有恩惠的戰士／冒險者人數；avg：平均等級；base：對歐拉麗的基本態度；aggr：摩擦的機率；trade：通商；duel：切磋
+const NATIONS = {
+  rakia: { n: '拉基亞王國', god: '阿瑞斯', d: '崇拜戰神的軍事王國。人多、兵強，可是平均等級不高。三不五時就想打下歐拉麗。', pop: 640, avg: 1.35, base: -35, aggr: .5, trade: .1, duel: .2,
+    lines: { envoy: '拉基亞的使者帶著一封措辭傲慢的國書進城，公會長看完把它揉成一團。', trade: '拉基亞的商隊運來大批鐵礦，換走了一車魔石。', duel: '拉基亞派了一隊騎士來「交流」，被{fam}的冒險者打得落花流水。', friction: '有消息說，拉基亞軍在國境附近集結。阿瑞斯好像又在打什麼主意了。' } },
+  telskyura: { n: '特爾斯庫拉', god: '卡莉', d: '亞馬遜人的國度，以戰鬥為信仰。人不多，個個都是戰士。', pop: 210, avg: 2.35, base: 0, aggr: .2, trade: .15, duel: .6,
+    lines: { envoy: '一群特爾斯庫拉的亞馬遜戰士在大街上閒逛，看到強的人就上前搭話。', trade: '特爾斯庫拉的商人帶來南方的毒草和獸皮。', duel: '特爾斯庫拉的戰士在城外的鬥技場跟{fam}的冒險者打了一整天，雙方都很盡興。', friction: '特爾斯庫拉的戰士在酒館跟冒險者打了起來，砸壞了半間店。' } },
+  altena: { n: '阿爾提納', god: '（多位神明）', d: '學術與魔法的國度。魔導士的數量和水準都是世界頂尖。', pop: 260, avg: 2.0, base: 20, aggr: .1, trade: .4, duel: .3,
+    lines: { envoy: '阿爾提納的學者團來參觀地下城的入口，筆記寫了好幾本。', trade: '阿爾提納的魔導書商人在北大街擺了攤，聽說賣得不錯。', duel: '阿爾提納的魔導士和{fam}的魔導士辦了一場魔法比試，城外的天空亮了一整晚。', friction: '阿爾提納的學院抗議歐拉麗壟斷魔石，兩邊的關係有點冷。' } },
+  kaios: { n: '卡伊歐斯沙漠諸國', god: '（各部族的神）', d: '沙漠裡的小國和部族。生活艱苦，商人卻跑遍全世界。', pop: 360, avg: 1.55, base: 10, aggr: .25, trade: .6, duel: .15,
+    lines: { envoy: '沙漠的商隊首領送來一頭駱駝當禮物，公會不知道該怎麼處理。', trade: '卡伊歐斯的商隊帶來大量香料和寶石，市場熱鬧了好幾天。', duel: '沙漠部族的勇士來挑戰{fam}的冒險者，輸了之後大笑著請大家喝酒。', friction: '沙漠的盜賊團劫走了往歐拉麗的魔石商隊。' } },
+};
+const NAT_REL = (r) => (r >= 40 ? '友好' : r >= 10 ? '良好' : r > -20 ? '普通' : r > -50 ? '緊張' : '敵對');
+
 // 回到淺層：曾經要命的地方，現在一路碾過去（{m} 怪物）
 const CRUSH = ['{m} 一看到你就往後縮，還是沒逃過你的一刀。', '{m} 連你的影子都沒碰到。這一層，以前差點要了你的命。', '你幾乎沒感覺到手上的重量，{m} 就碎成了魔石。', '附近的怪物都繞著你走，只有 {m} 不長眼地撲了上來。', '一個新人躲在柱子後面，看你隨手把 {m} 掃開，嘴巴張得大大的。', '{m} 的爪子在你的護具上刮出一道白痕，然後就沒有然後了。'];
 const FAME = {
@@ -732,4 +746,4 @@ const FAME = {
   4: ['你走過北大街，好幾個冒險者停下來跟你點頭。{n} 也在裡面，臉有點紅。', '公會職員把你的文件直接拿到最前面：「{a}的手續，優先處理。」', '一個年輕的冒險者鼓起勇氣問你，要怎麼樣才能變得跟你一樣強。', '吟遊詩人在廣場上唱著某個 Lv.4 冒險者的事。歌詞裡的那個人，好像是你。'],
   5: ['你一走進廣場，喧鬧聲就小了一截。有人小聲說：「是『{a}』……第一級冒險者。」', '別的眷族的團長遠遠地跟你打了招呼。{n} 站在他後面，不敢抬頭。', '酒館老闆把你最常坐的位子擦得特別乾淨，誰都不准坐。', '巴別塔前圍了一圈人，只是為了看你一眼。{fam}的名字被喊得很響。'],
 };
-module.exports = { CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };
+module.exports = { NATIONS, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };
