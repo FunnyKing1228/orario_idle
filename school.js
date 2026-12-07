@@ -51,7 +51,7 @@ function dock(sc, day) {
   const A = X();
   sc.st = 'dock'; sc.yr++; sc.end = day + SCH.stay;
   sc.stu = (sc.ret || []).slice(0, SCH.ret); sc.ret = [];
-  if (sc.stu.length) A.addNews(`【學區】去年的學生也回來了：${sc.stu.map((s) => s.n).join('、')}——個子都長高了。`, 'w');
+  if (sc.stu.length) A.addNews(`【學區】上次的學生也回來了：${sc.stu.map((s) => s.n).join('、')}——個子都長高了。`, 'w');
   for (let i = 0; i < SCH.n * 3 && sc.stu.length < SCH.n; i++) { const x = newStudent(); if (!sc.stu.some((y) => y.n === x.n)) sc.stu.push(x); } // 同一船不要撞名
   A.addNews(`【學區】${A.pick(LINES.dock)}這次停 ${SCH.stay} 天。`, 'w', true);
   visitDay(sc, day);
@@ -79,7 +79,7 @@ function leave(sc, day) {
       A.addNews(`學區的 ${s.n}（${POT[s.pot].n}）留在歐拉麗，加入了${A.famN(k)}。`, 'rookie');
     }
   }
-  for (const c of A.chars()) { const d = A.wdOf(c); if (d.schYr === sc.yr && (d.schHostN || 0) >= FEST.hostN && title(c, FEST.title)) A.inbox(c, `【學區】學生們在甲板上朝你喊：「明年也要來喔！」——你得到稱號「${FEST.title}」。`, 'loot ev'); }
+  for (const c of A.chars()) { const d = A.wdOf(c); if (d.schYr === sc.yr && (d.schHostN || 0) >= FEST.hostN && title(c, FEST.title)) A.inbox(c, `【學區】學生們在甲板上朝你喊：「下次也要來喔！」——你得到稱號「${FEST.title}」。`, 'loot ev'); }
   sc.ret = sc.stu.filter((s) => !s.gone).sort(() => A.rnd() - .5).slice(0, SCH.ret).map((s) => ({ ...s, lv: Math.min(3, s.lv + 1), host: {}, int: {}, vis: null, back: (s.back || 0) + 1 }));
   A.addNews(`【學區】${A.pick(LINES.leave)}`, 'w', true);
   sc.hist = [...(sc.hist || []), { yr: sc.yr, d: day, stu: sc.stu.map((s) => ({ n: s.n, lv: s.lv, pot: s.pot, gone: s.gone ? A.famN(s.gone) : null })) }].slice(-5);
@@ -220,7 +220,7 @@ H.on('worldView', (c) => {
   return { sch: v };
 });
 
-// ---------------- 學區三：老師、學區祭、明年回來 ----------------
+// ---------------- 學區三：老師、學區祭、下次回來 ----------------
 // 老師的課：付學區點數或法利。加成只給不影響成長的東西（移動、藥水、賣價），或流派重置打折。
 const TEACH = {
   maze: { n: '迷宮學', who: '公會派來的老教官', d: '移動 +20%、藥水回復 +15%（現實 1 小時）', p: 3, m: 20000, s: { travel: .2, potionHeal: .15 } },
@@ -270,12 +270,12 @@ function buyPin(c) {
   const A = X(), sc = S(), d = A.wdOf(c), I = require('./items');
   if (sc.st !== 'dock' || !sc.fest) return '學區祭還沒開始。';
   if (!c.loc || !c.loc.town) return '要在地面。';
-  if (d.schPin === sc.yr) return '一年只能買一個。';
+  if (d.schPin === sc.yr) return '每次學區祭只能買一個。';
   if ((d.schP || 0) < FEST.pin.p) return '學區點數不夠。';
   if (c.inv.length >= require('./engine').INV_MAX) return '背包滿了。';
   d.schP -= FEST.pin.p; d.schPin = sc.yr;
   c.inv.push({ id: I.newId(), slot: 'neck', sub: '', band: 1, q: 'fine', f: 0, n: `${FEST.pin.n}（第 ${sc.yr} 屆）`, fixed: { ...FEST.pin.fixed }, lines: [], tries: 0, plus: 0, enh: {}, cost: 0, shop: true, isNew: true,
-    d: '學區祭的攤位上，學生們親手做的胸針。背面刻著那一年的屆數。' });
+    d: '學區祭的攤位上，學生們親手做的胸針。背面刻著停靠的日子。' });
   c.invVer = (c.invVer || 0) + 1;
   H.api.log(c, 'loot', `【學區祭】你用學區點數換了一個${FEST.pin.n}。做胸針的學生紅著臉說：「請、請好好戴著！」`);
   d.ver++; A.W.ver++; return null;

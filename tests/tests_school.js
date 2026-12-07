@@ -94,7 +94,7 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   const end = sc.end; SC.onDay(end - 1); t('最後一天開學區祭', sc.fest && W.news.some((n) => n.s.includes('學區祭')));
   c.wd.schP = 10; const inv0 = c.inv.length;
   t('買紀念胸針', E.command(c, { a: 'sch_pin' }) === null && c.inv.length === inv0 + 1 && c.inv[c.inv.length - 1].slot === 'neck' && Object.values(c.inv[c.inv.length - 1].fixed).every((v) => v > 0));
-  t('一年一個', E.command(c, { a: 'sch_pin' }).includes('一年'));
+  t('每次學區祭一個', E.command(c, { a: 'sch_pin' }).includes('每次'));
   // 常客稱號＋明年回來
   for (const st of sc.stu.slice(0, 3)) { st.host = {}; E.command(c, { a: 'sch_host', id: st.id, k: 'gift' }); }
   const ids = sc.stu.map((x) => x.id), yr = sc.yr;
