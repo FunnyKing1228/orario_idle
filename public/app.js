@@ -879,9 +879,11 @@ function shopLive() {
 function renderTab(v) {
   const pg = $('tab-' + tab), top = pg ? pg.scrollTop : 0, wy = window.scrollY;
   // 展開的段落（<details>）重畫後會收起來，頁面一變短捲軸就掉回最上面：照標題記下來，畫完再打開
-  const open = pg ? new Set([...pg.querySelectorAll('details[open] > summary')].map((e) => e.textContent)) : new Set();
+  // 同一個標題可能出現很多次（例如每個眷族的「加成與主神」）：用 data-dk，沒有的話用「標題＋第幾個」分開記
+  const dkeys = (root) => { const seen = {}, out = []; for (const d of root.querySelectorAll('details')) { const sm = d.querySelector(':scope > summary'); if (!sm) continue; const t = sm.textContent; seen[t] = (seen[t] || 0) + 1; out.push([d, d.dataset.dk || `${t}#${seen[t]}`]); } return out; };
+  const open = pg ? new Set(dkeys(pg).filter(([d]) => d.open).map(([, k]) => k)) : new Set();
   renderTab0(v);
-  if (open.size) for (const d of pg.querySelectorAll('details')) { const sm = d.querySelector(':scope > summary'); if (sm && open.has(sm.textContent)) d.open = true; }
+  if (open.size) for (const [d, k] of dkeys(pg)) if (open.has(k)) d.open = true;
   if (pg && pg.scrollTop !== top) pg.scrollTop = top;
   if (window.scrollY !== wy) window.scrollTo(0, wy);
 }

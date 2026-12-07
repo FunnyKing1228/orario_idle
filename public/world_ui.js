@@ -242,7 +242,7 @@
       h += `<div class="wrrow ${me ? 'me' : ''}"><div class="wrn"><b>${esc(f.n)}</b> <span class="wrank">${f.rank}</span><div class="dim small">${esc(f.god)}・${esc(f.dom)}・${esc(f.spec)}・${f.size} 人${f.exp === 'away' ? '・遠征中' : ''}</div>${f.pcs && f.pcs.length ? `<div class="small">${f.pcs.map((p) => `<b>${esc(p.n)}</b><span class="dim"> Lv.${p.lv}${p.on ? '・在線' : ''}</span>`).join('、')}</div>` : ''}</div>
         <div class="wrv">${bar(f.rep)}<span class="small ${f.rep < 0 ? 'red' : f.rep >= 30 ? 'green' : ''}">${f.rep} ${repTxt(f.rep)}</span>${f.rel <= -30 ? '<span class="red small">（主神交惡）</span>' : f.rel >= 30 ? '<span class="green small">（主神交好）</span>' : ''}</div>
         <div class="wra"><div class="dim small">條件：${esc(f.join)}</div>${act}</div>
-        <details class="wdet"><summary class="dim small">加成與主神</summary><div class="small"><b>【${esc(f.perk.n)}】</b>${esc(f.perk.d)}</div><div class="dim small">${esc(f.pers)}</div><div class="dim small">本部：${esc(f.loc)}</div></details></div>`;
+        <details class="wdet" data-dk="fam:${esc(f.k)}"><summary class="dim small">加成與主神</summary><div class="small"><b>【${esc(f.perk.n)}】</b>${esc(f.perk.d)}</div><div class="dim small">${esc(f.pers)}</div><div class="dim small">本部：${esc(f.loc)}</div></details></div>`;
     }
     h += '</div><div class="dim small">人情和恩怨，這座城市都記得。</div>';
     return h;
