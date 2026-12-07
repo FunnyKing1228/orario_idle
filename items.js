@@ -142,6 +142,12 @@ const PASSIVE = {
   king:   { n: '不退之王', d: '每打倒一隻怪攻擊 +1.5%（最多 +30%）；一下被打掉 10% 以上的 HP 會掉 5 層，回地面歸零。' },
   quake:  { n: '震地', d: '大劍第三下的橫掃會讓所有怪暈眩 1.5 秒。' },
   rage:   { n: '狂暴', d: 'HP 低於一半時出手速度 +40%。' },
+  swarm:  { n: '蟲群', d: '場上每多一隻怪，攻擊 +8%（最多 +40%）。' },
+  tide:   { n: '潮汐', d: '每被打中一次，下一次攻擊 +25%（最多疊 3 層，出手就用掉）。' },
+  mirror: { n: '鏡晶', d: '受到的傷害有 15% 會彈回打你的怪。' },
+  reap:   { n: '收割', d: '打倒一隻怪時，場上其他的怪受到那隻最大 HP 15% 的傷害（不會因此倒下）。' },
+  ember:  { n: '餘燼', d: '暴擊時，場上其他的怪受到這一擊 30% 的燒傷。' },
+  giant:  { n: '巨眼', d: '對強化種、稀有怪、樓層主傷害 +40%，受到它們的傷害 -20%。' },
   scale:  { n: '逆鱗', d: '被打中的傷害會存起來，下一次長槍刺中時把存的 ×2 一起打出去（最多存最大 HP 的 1.5 倍）。' },
 };
 
@@ -159,6 +165,13 @@ const NAMED = [
   { f: 10, slot: 'weapon', sub: 'heavy', n: '霧之森的巨木', pas: 'quake', d: '半獸人拿來當棍子的樹幹，被削成了大劍的形狀。', fixed: { atkPct: .15, aoeDmg: .4 } },
   { f: 11, slot: 'head', n: '銀背的頭冠', pas: 'rage', d: '銀背猩猩的鬃毛編成的頭冠。', fixed: { hpPct: .12, regenPct: .004 } },
   { f: 12, slot: 'weapon', sub: 'spear', n: '幼龍的逆鱗槍', pas: 'scale', d: '槍尖是一片幼龍的逆鱗。', fixed: { atkPct: .18, crit: .05, critDmg: .3 } },
+  // 深層：每段一件（G 收尾）
+  { f: 22, slot: 'head', n: '蟲后的觸冠', pas: 'swarm', d: '大樹迷宮深處蟲后的觸角，戴上就聽得見蟲群的騷動。', fixed: { atkPct: .1, hpPct: .08 } },
+  { f: 27, slot: 'weapon', sub: 'sword', n: '雙頭水蛇的鱗劍', pas: 'tide', d: '用水蛇的鱗一片片疊成的劍，被打得越兇，刀身越亮。', fixed: { atkPct: .16, regenPct: .004 } },
+  { f: 33, slot: 'shield', n: '晶石荒野的鏡盾', pas: 'mirror', d: '整塊晶石磨成的盾，映出來的影子會反咬回去。', fixed: { block: .1, defPct: .12 } },
+  { f: 37, slot: 'ring', n: '黑骸骨的指骨', pas: 'reap', d: '白宮之主留下的一節指骨，套在手上冷得發痛。', fixed: { atkPct: .12, speedPct: .05 } },
+  { f: 43, slot: 'weapon', sub: 'heavy', n: '熔岩核的巨劍', pas: 'ember', d: '劍身裡還封著一團沒熄的熔岩。', fixed: { atkPct: .2, critDmg: .3 } },
+  { f: 49, slot: 'neck', n: '獨眼巨魔的眼', pas: 'giant', d: '摩伊特拉的獨眼巨魔留下的眼珠，一直盯著最大的獵物。', fixed: { hpPct: .12, atkPct: .1 } },
 ];
 
 // ---------------- 產生一件裝備 ----------------

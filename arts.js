@@ -220,6 +220,9 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (tags.includes('armored') && !on(S, 'sunder') && !mag) { mult *= .65; if (!tag) tag = '（硬甲）'; }
   { const g = guardK(c, m); if (g < 1) { mult *= g; if (!tag) tag = '（被守護）'; } }
   mult *= styleK(c, p, m, o);
+  if (E.PAS(c, 'swarm')) { const n = (c.mons || []).filter((x) => x.hp > 0).length; if (n > 1) mult *= 1 + .08 * Math.min(5, n - 1); } // 神匠：蟲群
+  if (a.tide > 0 && !o.noAct && E.PAS(c, 'tide')) { mult *= 1 + .25 * a.tide; tag += `（潮汐 ×${a.tide}）`; a.tide = 0; } // 神匠：潮汐
+  if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) mult *= 1.4; // 神匠：巨眼
   let critP = mag ? p.crit * M(c, 'c_crit') : p.crit + (o.crit || 0);
   if (o.autoCrit) critP = 1;
   if (has(c, 'a_mark') && (on(S, 'stun') || on(S, 'slow')) && rnd() < M(c, 'a_mark')) { critP = 1; X(c, 'a_mark'); }
@@ -250,6 +253,10 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   m.hp -= d; m.lastEl = el || null;
   if (cz && d > 0) { const rb = Math.min(c.hp - 1, Math.round(d * cz)); if (rb > 0) { c.hp -= rb; tag += `（晶石彈回 ${fmt(rb)}）`; } }
   if (m.hp > 0 && m.hp < m.maxhp * .2 && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec')) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑
+  { // 神匠：收割（打倒時）、餘燼（暴擊時）——波及場上其他的怪，但不會因此倒下
+    const sp = (m.hp <= 0 && E.PAS(c, 'reap') ? m.maxhp * .15 : 0) + (crit && E.PAS(c, 'ember') ? d * .3 : 0);
+    if (sp > 0) { let hit = 0; for (const o2 of c.mons || []) if (o2 !== m && o2.hp > 1 && !o2.ext) { o2.hp -= Math.min(o2.hp - 1, Math.round(sp)); hit++; } if (hit) tag += m.hp <= 0 && E.PAS(c, 'reap') ? '（收割）' : '（餘燼）'; }
+  }
   c.sess.dealt += d;
   PA().onPlayerHit(c, m, d); // 仇恨、樓層主的傷害紀錄
   log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
@@ -778,8 +785,11 @@ function hitPlayer(c, m, p, rel) {
   if (a.chant && has(c, 'x_bc') && a.mp >= 1 && d > 0) { const s = Math.min(d * .25 * M(c, 'x_bc'), a.mp * 2); a.mp -= s / 2; d -= s; }
   if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .6 * M(c, 'g_ks_venge'), (a.venge || 0) + d * (guard ? 2 : 1));
   if (has(c, 'g_stagger') && d > 0) { X(c, 'g_stagger'); const s = d * .3 * M(c, 'g_stagger'); d -= s; const st = a.st.stagger || (a.st.stagger = { t: 4, v: 0 }); st.v += s; st.t = 4; }
+  if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) d *= .8; // 神匠：巨眼
   if (E.PAS(c, 'shell')) d = Math.min(d, p.maxhp * .12); // 神匠：硬殼
   d = Math.round(d);
+  if (E.PAS(c, 'tide') && d > 0) a.tide = Math.min(3, (a.tide || 0) + 1); // 神匠：潮汐（存起來）
+  if (E.PAS(c, 'mirror') && d > 0 && !m.ext && c.mons.includes(m) && m.hp > 0) { const rf = Math.min(m.hp, Math.round(d * .15)); m.hp -= rf; note += `（鏡晶彈回 ${fmt(rf)}）`; if (m.hp <= 0) E.kill(c, m); } // 神匠：鏡晶
   if (E.PAS(c, 'scale') && d > 0) a.rev = Math.min(p.maxhp * 1.5, (a.rev || 0) + d); // 神匠：逆鱗（存起來）
   if (E.PAS(c, 'king') && d >= p.maxhp * .1 && a.king) { a.king = Math.max(0, a.king - 5); log(c, 'danger', `被重擊打亂了氣勢（不退之王剩 ${a.king} 層）。`, 1); }
   if (blk && E.PAS(c, 'guard') && c.mons.includes(m)) { const rf = Math.round((pre - pre * (fort ? .15 : .3)) * 2); m.hp -= rf; log(c, 'me hit', `守門盾把 ${fmt(rf)} 點傷害撞了回去！`); applyM(c, p, m, 'stun', 1, null, 1); if (m.hp <= 0) { if (m.ext) BO().defeat(c, null); else E.kill(c, m); } }
