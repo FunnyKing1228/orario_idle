@@ -469,3 +469,5 @@ details.gsec:not([open]) { gap: 0; }
 .actbar .buffs .bf small { opacity: .75; }
 .actbar .buffs .bf.wb { color: var(--gold, #d4a640); border-color: var(--gold, #d4a640); }
 .actbar .buffs .bf.meal { color: var(--green, #5c9); }
+.actbar.calm .atk, .actbar.calm #drinkBtn, .actbar.calm #townBtn, .actbar.calm #huntBtn, .actbar.calm #gearBtn { display: none; }
+.actbar.calm .buffs { margin-left: 0; }

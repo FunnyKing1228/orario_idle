@@ -315,7 +315,10 @@ function render(m) {
     once('buffs', B, () => {
       $('buffs').innerHTML = B.map(([k, n, t, d]) => `<span class="bf ${k}${buffPin === k ? ' on' : ''}" data-bf="${k}" data-d="${esc(d || '')}" tabindex="0">${esc(n)}${t ? ` <small>${esc(t)}</small>` : ''}</span>`).join('');
       if (buffPin && !B.some(([k]) => k === buffPin)) buffPin = null;
-      buffShow(buffPin); }); }
+      buffShow(buffPin); });
+    // 地面、移動中：沒有戰鬥按鈕，但身上有加成的話還是留著這一列給標籤
+    if (town || trip) $('actBar').hidden = !B.length;
+    $('actBar').classList.toggle('calm', !!(town || trip)); }
   once('route', [v.loc, v.floors, v.stair && v.stair.pct, v.bx ? v.bx.alive : null], () => renderRoute(v));
   once('here', m.here, () => {
     $('hereN').textContent = m.here.length;
