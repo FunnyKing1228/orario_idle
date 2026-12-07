@@ -2019,6 +2019,8 @@ H.on('kill', (c, m) => {
   ensure();
   const d = wdOf(c), x = wx(c), f = c.loc.f;
   ecoKill(c, m);
+  // 回到比自己淺很多的樓層：偶爾一句碾壓的描述（只是文字；同一個人每 300 隻最多一次）
+  if ((c.lv || 1) >= 2 && f >= 1 && f <= (c.maxFloor || 1) - 10 && !m.ext && !m.boss) { x.crushN = (x.crushN || 0) + 1; if (x.crushN >= 300 && rnd() < .05) { x.crushN = 0; A.log(c, 'sys', fill(pick(WD.CRUSH), { m: m.n })); } }
   whimKill(c, m);
   pexpKill(c);
   packKill(c);
@@ -2158,6 +2160,7 @@ H.on('town', (c, fainted) => {
   if (x.rescue) rescueFail(c, '你回到了地面');
   x.help = null; x.offer = null; x.duel = null;
   if (x.xesc) { A.log(c, 'danger', `你沒能把${XENOS[x.xesc.i].n}送走……`); x.xesc = null; }
+  if (!fainted) fameTown(c);
   packTown(c, fainted);
   ikelosAsk(c);
   for (const t of d.thanks) { c.money += t.v; A.log(c, 'loot', `${famN(t.fam)}的 ${t.n} 在公會等你：「上次真的謝謝你。」收下了謝禮 ₣${fmt(t.v)}。`); }
@@ -2764,6 +2767,31 @@ function famCard(c, k) {
     size: npcMembers(k).length + pcMembers(k).length, big: !!F.big, line: pick(F.lines),
     pcs: pcMembers(k).map((o) => ({ n: o.name, lv: o.lv || 1, on: !!o.online })) };
 }
+// 城裡的人看你的眼神：Lv.2 以上回到地面偶爾會碰到（半個世界日最多一次；只是文字）
+function fameTown(c) {
+  const d = wdOf(c), lv = Math.min(5, c.lv || 1); if (lv < 2 || !d.god) return;
+  if ((d.fameAt || 0) > W.sec || rnd() > .35) return;
+  d.fameAt = W.sec + DAY / 2;
+  const weak = W.npcs.filter((n) => alive(n) && n.st === 'town' && n.fam !== 'thanatos' && n.lv < c.lv);
+  const n = weak.length ? pick(weak) : null;
+  const L = WD.FAME[lv].filter((s) => (n || !s.includes('{n}')) && (d.alias || !s.includes('{a}')));
+  if (!L.length) return;
+  A.log(c, 'sys ev', fill(pick(L), { a: d.alias, n: n ? `Lv.${n.lv} 的${n.n}` : '', fam: famN(d.god) }));
+}
+// 歐拉麗冒險者排行：真人和 NPC 一起排（等級，同級看這一級練到哪裡）
+function rankList() {
+  const L = [];
+  for (const n of W.npcs) if (alive(n) && n.fam !== 'thanatos') L.push({ id: n.id, n: n.n, alias: n.alias || '', lv: n.lv, k: n.lv + Math.min(.99, (n.exc || 0) / (NPC_NEED[n.lv] || 1e9)), fam: famN(n.fam) });
+  for (const o of chars()) if (o.wd && o.wd.god) L.push({ id: o.id, pc: 1, n: o.name, alias: o.wd.alias || '', lv: o.lv || 1, k: (o.lv || 1) + Math.min(.99, (o.maxFloor || 1) / 60), fam: famN(o.wd.god) });
+  return L.sort((x, y) => y.k - x.k);
+}
+function rankView(c) {
+  const L = rankList(), i = L.findIndex((e) => e.id === c.id);
+  const top = L.slice(0, 10).map((e, j) => ({ pos: j + 1, n: e.n, alias: e.alias, lv: e.lv, fam: e.fam, pc: !!e.pc, me: e.id === c.id }));
+  if (i < 0) return { top, n: L.length };
+  const up = L.slice(0, i).reverse().find((e) => e.lv === L[i].lv + 1) || null; // 下一個要追的：比你高一級的人裡最後一名
+  return { top, n: L.length, me: { pos: i + 1, pct: Math.max(1, Math.round((i + 1) / L.length * 100)), above: i > 0 ? { n: L[i - 1].n, lv: L[i - 1].lv, alias: L[i - 1].alias } : null, nextLv: up ? { n: up.n, lv: up.lv, pos: L.indexOf(up) + 1 } : null } };
+}
 function heavyView(c) {
   const d = wdOf(c), { day, h, part } = clock(), g = d.god;
   const o = { ver: W.ver + ':' + d.ver };
@@ -2807,6 +2835,7 @@ function heavyView(c) {
   o.market = Object.keys(W.mkt).filter((m) => MAT_BASE[m]).map((m) => ({ m, f: MAT_F[m], base: MAT_BASE[m], k: W.mkt[m], p: Math.round(MAT_BASE[m] * priceKPreview(c, m)), have: ((c.mats || {})[m] || 0) }))
     .sort((a, b) => (a.f || 99) - (b.f || 99) || a.base - b.base);
   o.roster = W.npcs.map((n) => npcView(c, n));
+  o.rank = rankView(c);
   o.tavern = W.npcs.filter((n) => n.st === 'tav').map((n) => npcView(c, n));
   o.rumor = d.rumor;
   o.passed = d.passed.filter((p) => day - p.day <= 2).map((p) => { const n = npcById(p.id); return n ? { id: p.id, n: n.n, f: p.f } : null; }).filter(Boolean);
@@ -2849,4 +2878,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };

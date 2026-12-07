@@ -723,4 +723,13 @@ const WHIM_SHOP = {
 };
 const WHIM_TITLE = { hestia: '爐火的孩子', loki: '洛基的玩具', freya: '被美神注視的人', hephaestus: '爐前的學徒', ganesha: '民眾的守護者', miach: '藥師的恩人', dian: '帳上的常客', takemikazuchi: '武神的弟子', hermes: '旅人', demeter: '豐收的手', soma: '酒的使者', apollo: '太陽的寵兒', goibniu: '鍛鐵的友人', njord: '海的朋友', ishtar: '夜之華', thanatos: '死神的影子' };
 
-module.exports = { WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };
+// 回到地面時，城裡的人看你的眼神（照等級；{a} 二つ名、{n} 一個比你弱的冒險者、{fam} 你的眷族）
+// 回到淺層：曾經要命的地方，現在一路碾過去（{m} 怪物）
+const CRUSH = ['{m} 一看到你就往後縮，還是沒逃過你的一刀。', '{m} 連你的影子都沒碰到。這一層，以前差點要了你的命。', '你幾乎沒感覺到手上的重量，{m} 就碎成了魔石。', '附近的怪物都繞著你走，只有 {m} 不長眼地撲了上來。', '一個新人躲在柱子後面，看你隨手把 {m} 掃開，嘴巴張得大大的。', '{m} 的爪子在你的護具上刮出一道白痕，然後就沒有然後了。'];
+const FAME = {
+  2: ['公會櫃台的職員抬頭看了你一眼：「啊，Lv.2 的……辛苦了。」語氣比以前客氣。', '兩個剛登錄的新人在廣場角落偷看你，小聲說「那個人升上 Lv.2 了耶」。', '{n} 在巴別塔前跟你擦肩而過，回頭多看了你一眼。'],
+  3: ['酒館裡有人提起「{a}」，旁邊的人趕緊用手肘撞他——你就坐在隔壁桌。', '{n} 在通道口看到你，自動退到一邊讓你先過。', '公會的告示板前，新人們在討論你上次去了第幾層。', '路邊的小孩拿著樹枝，嘴裡喊著「看我的『{a}』！」'],
+  4: ['你走過北大街，好幾個冒險者停下來跟你點頭。{n} 也在裡面，臉有點紅。', '公會職員把你的文件直接拿到最前面：「{a}的手續，優先處理。」', '一個年輕的冒險者鼓起勇氣問你，要怎麼樣才能變得跟你一樣強。', '吟遊詩人在廣場上唱著某個 Lv.4 冒險者的事。歌詞裡的那個人，好像是你。'],
+  5: ['你一走進廣場，喧鬧聲就小了一截。有人小聲說：「是『{a}』……第一級冒險者。」', '別的眷族的團長遠遠地跟你打了招呼。{n} 站在他後面，不敢抬頭。', '酒館老闆把你最常坐的位子擦得特別乾淨，誰都不准坐。', '巴別塔前圍了一圈人，只是為了看你一眼。{fam}的名字被喊得很響。'],
+};
+module.exports = { CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };

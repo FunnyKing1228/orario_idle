@@ -393,7 +393,14 @@
       case 'roster': {
         const L = WH.roster.filter((n) => rosterF === 'all' ? true : rosterF === 'known' ? n.known && !n.dead : rosterF === 'dead' ? n.dead : n.known && n.famK === (WH.my || {}).k);
         const known = WH.roster.filter((n) => n.known).length;
-        let h = `<div class="row small"><span>冒險者名冊 <b>${known}</b>/${WH.roster.length} 認識</span><span class="sp"></span>${[['all', '全部'], ['known', '認識的'], ['dead', '殉職'], ['fam', '家人']].map(([k, n]) => `<button class="chip ${rosterF === k ? 'on' : ''}" data-wrf="${k}">${n}</button>`).join('')}</div>`;
+        let h = `<div class="row small"><span>冒險者名冊 <b>${known}</b>/${WH.roster.length} 認識</span><span class="sp"></span>${[['rank', '排行'], ['all', '全部'], ['known', '認識的'], ['dead', '殉職'], ['fam', '家人']].map(([k, n]) => `<button class="chip ${rosterF === k ? 'on' : ''}" data-wrf="${k}">${n}</button>`).join('')}</div>`;
+        if (rosterF === 'rank' && WH.rank) {
+          const K = WH.rank, me = K.me;
+          h += '<div class="cardh">歐拉麗冒險者排行</div>';
+          if (me) h += `<div class="wrankme">你是第 <b class="gold">${me.pos}</b> 名（共 ${K.n} 人・${me.pct <= 50 ? `前 ${me.pct}%` : `後 ${Math.max(1, 101 - me.pct)}%`}）${me.above ? `<div class="dim small">前面一名：${me.above.alias ? `『${esc(me.above.alias)}』` : ''}${esc(me.above.n)}（Lv.${me.above.lv}）</div>` : '<div class="gold small">歐拉麗最強的冒險者。</div>'}${me.nextLv ? `<div class="dim small">再升一級，就能跟第 ${me.nextLv.pos} 名的 ${esc(me.nextLv.n)}（Lv.${me.nextLv.lv}）站在一起。</div>` : ''}</div>`;
+          h += `<div class="wranks">${K.top.map((e) => `<div class="wrk ${e.me ? 'me' : ''}"><span class="wrkp">${e.pos}</span><span><b>${esc(e.n)}</b>${e.alias ? ` <span class="walias small">『${esc(e.alias)}』</span>` : ''}${e.pc ? ' <span class="green small">冒險者</span>' : ''}</span><span class="sp"></span><span class="dim small">${esc(e.fam)}</span><b>Lv.${e.lv}</b></div>`).join('')}</div>`;
+          return h;
+        }
         const sel = selNpc && WH.roster.find((n) => n.id === selNpc && n.known);
         if (sel) h += npcCard(sel, town);
         h += `<div class="wroster">${L.map((n) => n.known

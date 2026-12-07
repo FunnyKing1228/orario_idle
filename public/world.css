@@ -142,3 +142,7 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
   .wtitle { font-size: 24px; }
 }
 .wlive { max-height: 9em; overflow-y: auto; border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 3px; }
+.wrankme { border: 1px solid var(--gold, #c9a24a); padding: 6px 10px; margin: 4px 0; }
+.wrk { display: flex; gap: 8px; align-items: baseline; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+.wrk.me { background: rgba(201, 162, 74, .12); }
+.wrkp { width: 2em; text-align: right; color: var(--dim, #888); }
