@@ -439,9 +439,25 @@ function addAff(c, n, dv) {
 const meet = (c, n) => { const d = wdOf(c); if (!d.met[n.id]) { d.met[n.id] = 1; d.ver++; return true; } return false; };
 
 // ---------------- 眷族 ----------------
-const rankOf = (pts) => { let r = 'I'; for (const [k, v] of WD.FRANK) if (pts >= v) r = k; return r; };
+const ptsRank = (pts) => { let r = 'I'; for (const [k, v] of WD.FRANK) if (pts >= v) r = k; return r; };
+// 家人的等級（NPC 家人＋玩家）
+const famLvs = (k) => [...npcMembers(k).map((n) => n.lv || 1), ...pcMembers(k).map((c) => c.lv || 1)];
+const gateOk = (r, L) => { const G = WD.FRANK_GATE[r]; return !G || G.some((set) => set.every(([lv, n]) => L.filter((x) => x >= lv).length >= n)); };
+// 眷族等級：點數夠、而且家人夠強（大眷族不受家人門檻限制）。k 沒給就只看點數
+const rankOf = (pts, k) => {
+  const pr = ptsRank(pts); if (!k || BIG.has(k)) return pr;
+  const L = famLvs(k); let r = 'I';
+  for (const [rk] of WD.FRANK) { if (WD.FRANK.findIndex(([x]) => x === rk) > WD.FRANK.findIndex(([x]) => x === pr)) break; if (!gateOk(rk, L)) break; r = rk; }
+  return r;
+};
+// 下一階還差的家人（文字）；點數也不夠時回 null
+const gateMiss = (k) => {
+  const s = famState(k), i = WD.FRANK.findIndex(([r]) => r === rankOf(s.pts, k)), nx = WD.FRANK[i + 1]; if (!nx || BIG.has(k)) return null;
+  const G = WD.FRANK_GATE[nx[0]], L = famLvs(k); if (!G || gateOk(nx[0], L)) return null;
+  return G.map((set) => set.filter(([lv, n]) => L.filter((x) => x >= lv).length < n).map(([lv, n]) => `${n} 位 Lv.${lv} 以上（現在 ${L.filter((x) => x >= lv).length}）`).join('、')).join('，或 ');
+};
 const famState = (k) => ensure().fam[k];
-function famPts(k, n) { const s = famState(k); if (!s) return; const before = rankOf(s.pts); s.pts = Math.max(0, Math.round(s.pts + n)); const after = rankOf(s.pts);
+function famPts(k, n) { const s = famState(k); if (!s) return; const before = s.rankSeen || rankOf(s.pts, k); s.pts = Math.max(0, Math.round(s.pts + n)); const after = rankOf(s.pts, k); s.rankSeen = after;
   if (after !== before && n > 0) addNews(`公會把${famN(k)}的等級從 ${before} 調升到 ${after}。`, 'fam', true); }
 const npcMembers = (k) => ensure().npcs.filter((n) => isMember(n, k));
 const pcMembers = (k) => chars().filter((o) => o.wd && o.wd.god === k);
@@ -477,7 +493,7 @@ function joinWhy(c, k) {
 }
 
 // ---------------- 家人：家計簿、被找麻煩、招募 ----------------
-const rankIdx = (pts) => Math.max(0, WD.FRANK.findIndex(([r]) => r === rankOf(pts)));
+const rankIdx = (pts, k) => Math.max(0, WD.FRANK.findIndex(([r]) => r === rankOf(pts, k)));
 const homeName = (k) => { const s = famState(k); return `${famN(k)}的${WD.HOME.hall.lvN[clamp(s.home.hall || 0, 0, 7)]}`; };
 const avail = (n) => alive(n) && n.st !== 'hurt' && n.st !== 'exp' && n.st !== 'party' && !inParty(n.id) && !n.trap;
 // 每個世界日 0 時：結算昨天（家計簿）、眷族點數、被找麻煩
@@ -486,7 +502,7 @@ function familyDaily(k, day) {
   harassDaily(k, s, ms);
   // 眷族點數：人多、在外面拚的人多，等級就爬得快
   let pts = 0;
-  for (const n of ms) pts += jobOf(n) === 'dun' ? 2 * n.lv : n.lv;
+  for (const n of ms) pts += jobOf(n) === 'dun' ? n.lv : n.lv / 2; // 2026-12-07 減半
   if ((s.home.hall || 0) >= 2) pts += (s.home.hall - 1) * 10;
   if (pts) famPts(k, pts);
   const herb = t.herb || 0;
@@ -502,7 +518,7 @@ function familyDaily(k, day) {
   if (parts.length) for (const c of pcMembers(k)) A.log(c, 'sys', `【家計簿・第 ${e.d} 天】${parts.join('，')}。（眷族點數 +${pts}）`);
 }
 function harassDaily(k, s, ms) {
-  const ri = rankIdx(s.pts);
+  const ri = rankIdx(s.pts, k);
   if (ms.length < 3 && ri < 2) return;               // 還沒什麼名氣：沒人理你
   const pcs = pcMembers(k), rel = WD.FAMS[k].rel || {};
   const foes = Object.keys(WD.FAMS).filter((o) => o !== k && o !== 'thanatos' && ((rel[o] || 0) <= -30 || pcs.some((c) => repOf(c, o) <= -20)));
@@ -1348,7 +1364,7 @@ function daily(day) {
   for (const k of Object.keys(WD.FAMS)) {
     const s = famState(k);
     if (managed(k)) familyDaily(k, day);
-    if (day % 7 === 0 && !BIG.has(k)) { const r = { I: 0, H: 0, G: 0, F: .03, E: .03, D: .05, C: .05, B: .08, A: .08, S: .08 }[rankOf(s.pts)]; const tax = Math.floor(s.fund * r); if (tax > 0 && pcMembers(k).length) { s.fund -= tax; for (const c of pcMembers(k)) inbox(c, `公會向${famN(k)}收了這週的稅 ₣${fmt(tax)}（眷族等級 ${rankOf(s.pts)}）。`); } }
+    if (day % 7 === 0 && !BIG.has(k)) { const r = { I: 0, H: 0, G: 0, F: .03, E: .03, D: .05, C: .05, B: .08, A: .08, S: .08 }[rankOf(s.pts, k)]; const tax = Math.floor(s.fund * r); if (tax > 0 && pcMembers(k).length) { s.fund -= tax; for (const c of pcMembers(k)) inbox(c, `公會向${famN(k)}收了這週的稅 ₣${fmt(tax)}（眷族等級 ${rankOf(s.pts, k)}）。`); } }
   }
   // 在地面的玩家領每日的東西
   for (const c of chars()) if (c.loc && c.loc.town) dailyClaim(c);
@@ -2424,7 +2440,7 @@ function cmd(c, m) {
     case 'w_donate': {
       if (!d.god) return '你還沒有眷族。';
       const v = num(m.n, 0, 1e9); if (v < 100) return '至少捐 ₣100。'; if (c.money < v) return '法利不夠。';
-      c.money -= v; famState(d.god).fund += v; famPts(d.god, v / 500);
+      c.money -= v; famState(d.god).fund += v; famPts(d.god, v / 2000);
       A.log(c, 'loot', `你捐了 ₣${fmt(v)} 給${famN(d.god)}的眷族資金。`);
       return null;
     }
@@ -2434,9 +2450,9 @@ function cmd(c, m) {
       const s = famState(d.god), lv = s.home[k] || 0;
       const max = k === 'hall' ? Hm.max : Math.min(Hm.max, s.home.hall + 1);
       if (lv >= max) return k === 'hall' ? '本部已經是最高級了。' : '要先擴建本部才能再往上蓋。';
-      const nr = k === 'hall' && WD.HALL_RANK[lv + 1]; if (nr && rankIdx(s.pts) < rankIdx(WD.FRANK.find(([r]) => r === nr)[1])) return `公會不准等級 ${rankOf(s.pts)} 的眷族蓋這麼大的本部（要 ${nr} 級）。`;
+      const nr = k === 'hall' && WD.HALL_RANK[lv + 1]; if (nr && rankIdx(s.pts, d.god) < rankIdx(WD.FRANK.find(([r]) => r === nr)[1])) return `公會不准等級 ${rankOf(s.pts, d.god)} 的眷族蓋這麼大的本部（要 ${nr} 級）。`;
       const cost = Hm.cost[lv]; if (s.fund < cost) return `眷族資金不夠（要 ₣${fmt(cost)}）。`;
-      s.fund -= cost; s.home[k] = lv + 1; famPts(d.god, cost / 200);
+      s.fund -= cost; s.home[k] = lv + 1; famPts(d.god, cost / 800);
       const nm = k === 'hall' ? Hm.lvN[lv + 1] : `${Hm.n} Lv.${lv + 1}`;
       addNews(`${famN(d.god)}的本部擴建了：${nm}。戈布紐眷族的工匠忙了一整天。`, 'fam', true);
       for (const o of pcMembers(d.god)) { A.log(o, 'loot', `【本部】${nm} 完工了！${Hm.d(lv + 1)}。`); if (k === 'kitchen' && o.loc && o.loc.town && o.wd.meal && /^home/.test(o.wd.meal.k) && !o.wd.meal.used) o.wd.meal = null; if (o.loc && o.loc.town) homeMeal(o); }
@@ -2638,7 +2654,7 @@ function famCmd(c, d, a, m, n) {
     const cost = recruitCost(g), fromFund = Math.min(s.fund, cost), fromMe = cost - fromFund;
     if (c.money < fromMe) return `招募告示要 ₣${fmt(cost)}（眷族資金 ₣${fmt(s.fund)} 不夠，差額 ₣${fmt(fromMe)} 要自己出）。`;
     s.fund -= fromFund; c.money -= fromMe;
-    s.rec = { at: W.sec + HOUR * (4 + Math.floor(rnd() * 8)), q: 2 + (rankIdx(s.pts) >= 3 ? 1 : 0) + (rnd() < .3 ? 1 : 0), by: c.name };
+    s.rec = { at: W.sec + HOUR * (4 + Math.floor(rnd() * 8)), q: 2 + (rankIdx(s.pts, g) >= 3 ? 1 : 0) + (rnd() < .3 ? 1 : 0), by: c.name };
     A.log(c, 'sys', `你在公會的布告欄貼了${famN(g)}的招募告示（₣${fmt(cost)}${fromMe ? `，其中 ₣${fmt(fromMe)} 是你自己出的` : ''}）。幾個小時內應該會有人來。`);
     return null;
   }
@@ -2786,7 +2802,7 @@ function lightView(c) {
 }
 function famCard(c, k) {
   const F = WD.FAMS[k], s = famState(k);
-  return { k, n: F.n, god: F.god, dom: F.dom, spec: F.spec, loc: F.loc, pers: F.pers, perk: F.perk, join: F.join.d, rank: rankOf(s.pts), pts: Math.round(s.pts),
+  return { k, n: F.n, god: F.god, dom: F.dom, spec: F.spec, loc: F.loc, pers: F.pers, perk: F.perk, join: F.join.d, rank: rankOf(s.pts, k), pts: Math.round(s.pts),
     size: npcMembers(k).length + pcMembers(k).length, big: !!F.big, line: pick(F.lines),
     pcs: pcMembers(k).map((o) => ({ n: o.name, lv: o.lv || 1, on: !!o.online })) };
 }
@@ -3169,9 +3185,9 @@ function heavyView(c) {
     exp: W.exp[k] ? W.exp[k].st : null }));
   if (g) {
     const F = WD.FAMS[g], s = famState(g);
-    o.my = { k: g, n: F.n, god: F.god, dom: F.dom, pers: F.pers, loc: F.loc, perk: F.perk, line: pick(F.lines), fund: s.fund, pts: Math.round(s.pts), rank: rankOf(s.pts), big: !!F.big,
-      next: (WD.FRANK.find(([, v]) => v > s.pts) || [null, null])[1], cap: memberCap(g),
-      home: Object.entries(WD.HOME).map(([k, Hm]) => { const lv = s.home[k] || 0, max = k === 'hall' ? Hm.max : Math.min(Hm.max, s.home.hall + 1), nr = k === 'hall' && WD.HALL_RANK[lv + 1], rk = nr && rankIdx(s.pts) < rankIdx(WD.FRANK.find(([r]) => r === nr)[1]) ? nr : null;
+    o.my = { k: g, n: F.n, god: F.god, dom: F.dom, pers: F.pers, loc: F.loc, perk: F.perk, line: pick(F.lines), fund: s.fund, pts: Math.round(s.pts), rank: rankOf(s.pts, g), big: !!F.big,
+      ...(() => { const i = WD.FRANK.findIndex(([r]) => r === rankOf(s.pts, g)); return { prev: WD.FRANK[i][1], next: (WD.FRANK[i + 1] || [null, null])[1], gate: gateMiss(g) }; })(), cap: memberCap(g),
+      home: Object.entries(WD.HOME).map(([k, Hm]) => { const lv = s.home[k] || 0, max = k === 'hall' ? Hm.max : Math.min(Hm.max, s.home.hall + 1), nr = k === 'hall' && WD.HALL_RANK[lv + 1], rk = nr && rankIdx(s.pts, g) < rankIdx(WD.FRANK.find(([r]) => r === nr)[1]) ? nr : null;
         return { k, n: Hm.n, lv, rk, lvN: k === 'hall' ? Hm.lvN[lv] : `Lv.${lv}`, d: Hm.d(lv), nd: lv < Hm.max ? Hm.d(lv + 1) : '', cost: lv < Hm.max ? Hm.cost[lv] : null, can: lv < max && !rk, lock: lv < Hm.max && lv >= max }; }),
       pcs: pcMembers(g).map((o2) => ({ n: o2.name, lv: o2.lv || 1, alias: o2.wd.alias, me: o2 === c, on: !!o2.online })),
       npcs: npcMembers(g).map((n) => ({ ...npcView(c, n), job: jobOf(n), role: n.role, rn: WD.ROLEN[n.role], pw: Object.values(npcStats(n)).reduce((a2, b2) => a2 + b2, 0),

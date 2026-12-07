@@ -215,12 +215,12 @@
       h += whimHtml(v, town);
       h += pexpHtml(v, town);
       // 眷族概況
-      const prev = [0, 100, 300, 700, 1500, 3000, 6000, 12000, 24000, 50000].filter((x) => x <= my.pts).pop() || 0;
-      const rpct = my.next ? (my.pts - prev) / (my.next - prev) * 100 : 100;
+      const prev = my.prev || 0;
+      const rpct = my.next ? Math.min(100, (my.pts - prev) / (my.next - prev) * 100) : 100;
       const today = my.today.dun + my.today.work;
       h += `<div class="cardh">${esc(my.n)}</div>
         <div class="wfsum">
-          <div class="wst"><span class="dim small">眷族等級</span><b class="orange">${my.rank}</b><span class="small">${pbar(rpct, 'o')} ${fmt(my.pts)}${my.next ? `<span class="dim">/${fmt(my.next)}</span>` : ''}</span></div>
+          <div class="wst"><span class="dim small">眷族等級</span><b class="orange">${my.rank}</b><span class="small">${pbar(rpct, 'o')} ${fmt(my.pts)}${my.next ? `<span class="dim">/${fmt(my.next)}</span>` : ''}</span>${my.gate ? `<span class="dim small">公會還要看到：${esc(my.gate)}</span>` : ''}</div>
           <div class="wst"><span class="dim small">眷族資金</span><b class="gold">₣${fmt(my.fund)}</b><span class="dim small">${my.big ? '大眷族的帳由團長管' : `今天家人交來 ₣${fmt(today)}`}</span></div>
           <div class="wst"><span class="dim small">家人</span><b>${my.npcs.length}${my.big ? '' : `<span class="dim">/${my.cap}</span>`}</b><span class="dim small">${my.pcs.length} 位冒險者${my.big ? '' : `・駐守 ${my.guards}`}</span></div>
           <div class="wst"><span class="dim small">本部</span><b>${my.big ? esc(my.loc) : esc(my.home[0].lvN)}</b><span class="dim small">${my.big ? '' : esc(my.loc)}</span></div>

@@ -442,6 +442,12 @@ const FRANK = [['I', 0], ['H', 100], ['G', 300], ['F', 700], ['E', 1500], ['D', 
 // ======================================================================
 const CAP = [3, 6, 10, 15, 20, 35, 60, 120];
 const HALL_RANK = { 5: 'C', 6: 'B', 7: 'A' };
+// 升階除了點數，還要有夠強的家人（玩家自己也算）。每一項是「任一組成立」，一組裡的 [Lv, 人數] 全部要達到（Lv 以上都算）
+// 2026-12-07 使用者要求：眷族等級太好升（中層賺錢、拉人就到 B）
+const FRANK_GATE = {
+  F: [[[2, 1]]], E: [[[2, 3]]], D: [[[3, 1]]], C: [[[3, 3]]],
+  B: [[[4, 1], [3, 5]]], A: [[[4, 2]], [[5, 1]]], S: [[[5, 1], [4, 3]]],
+};
 const STORE_CAP = [30, 80, 200, 500];      // 眷族倉庫能放幾個素材（依倉庫等級）
 const HOME = {
   hall: { n: '本部', max: 7, cost: [25000, 80000, 250000, 700000, 2500000, 7000000, 20000000],
@@ -1133,4 +1139,4 @@ const FAME = {
   4: ['你走過北大街，好幾個冒險者停下來跟你點頭。{n} 也在裡面，臉有點紅。', '公會職員把你的文件直接拿到最前面：「{a}的手續，優先處理。」', '一個年輕的冒險者鼓起勇氣問你，要怎麼樣才能變得跟你一樣強。', '吟遊詩人在廣場上唱著某個 Lv.4 冒險者的事。歌詞裡的那個人，好像是你。', '小吃攤的老闆不收你的錢：「上次怪物祭，是你擋下來的吧？」', '{n} 一路跟在你後面走了兩條街，最後還是沒敢開口。', '別的眷族的主神在路上停下來，饒有興味地打量你。', '有新人在公會門口抄你的裝備搭配，抄得很認真。'],
   5: ['你一走進廣場，喧鬧聲就小了一截。有人小聲說：「是『{a}』……第一級冒險者。」', '別的眷族的團長遠遠地跟你打了招呼。{n} 站在他後面，不敢抬頭。', '酒館老闆把你最常坐的位子擦得特別乾淨，誰都不准坐。', '巴別塔前圍了一圈人，只是為了看你一眼。{fam}的名字被喊得很響。', '公會長親自出來跟你握手，手心全是汗。', '{n} 把自己的武器擦得發亮，就為了在你經過時看起來像樣一點。', '街上的吟遊詩人換了新歌，主角叫「{a}」。你假裝沒聽到。', '你去買藥水，店裡其他的客人全部自動往旁邊讓開。'],
 };
-module.exports = { NEWFAMS, NATIONS, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };
+module.exports = { FRANK_GATE, NEWFAMS, NATIONS, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };
