@@ -998,7 +998,7 @@ function fightTick(c, p) {
     if (dot) {
       const d = Math.min(m.hp, dot * TICK); m.hp -= d; c.sess.dealt += d;
       if (m.hp <= 0) { if (on(S, 'burn')) m.lastEl = 'fire'; log(c, 'me hit', `${m.n} 撐不住${on(S, 'burn') ? '火焰' : '傷口'}倒下了。`); E.kill(c, m); continue; }
-    } else if (tagsOf(m).includes('regen') && m.hp < m.maxhp) m.hp = Math.min(m.maxhp, m.hp + m.maxhp * .015 * TICK);
+    } else if (tagsOf(m).includes('regen') && m.hp < m.maxhp) m.hp = Math.min(m.maxhp, m.hp + m.maxhp * .015 * (m.regK || 1) * TICK); // regK：跟冒險者打時血量加倍，回血照原本的量
     for (const k of Object.keys(S)) { S[k].t -= TICK; if (S[k].t <= 0) delete S[k]; }
   }
 }

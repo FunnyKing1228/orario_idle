@@ -1713,7 +1713,7 @@ function answerOffer(c, yes, ch) {
     A.spawnK(c, 'w_foe');
     const m = c.mons[c.mons.length - 1];
     if (!m || m.k !== 'w_foe') return null;
-    scaleFoe(c, m, { n: n.n, lv: n.lv, mult: 1, cap: false, tier: npcTier(n) });
+    scaleFoe(c, m, { n: n.n, lv: n.lv, mult: 1, cap: false, tier: npcTier(n), adv: true }); pvpBuff(m);
     m.duel = n.id; x.duel = { id: n.id, mid: m.id };
     A.log(c, 'danger ev', `你拔出武器。${n.n} 擺好了架式——決鬥開始！`);
   }
@@ -1742,14 +1742,25 @@ function warToughen(c, m, i, n, e) {
   m.def = b.def * D.floorK(t); m.dex = b.dex * D.floorK(t) * (cap ? 1.2 : 1);
   m.lv = t + (cap ? 2 : 0);
 }
+// 跟冒險者打（決鬥、鬥技場、戰爭遊戲、切磋）：雙方都比較耐打，打得久一點才好看（使用者 12-08：不要一刀就秒）；
+// 等級差照指數拉開：高一級的對手血量 ×1.7、攻擊 ×1.35（最多算 4 級），低一級的血量 ×0.7、攻擊 ×0.8。
+// 成長照舊：血量變多時 ghk 一起乘，每秒長的一樣多；雙方受到的傷害都 ×dmgK，所以同等級時勝負不變，只是打得久。
+const ADV = { hpK: 4, dmgK: .25, upHp: 1.7, upAt: 1.35, dnHp: .7, dnAt: .8, cap: 4 };
+function advLv(d) {
+  d = clamp(d, -ADV.cap, ADV.cap);
+  return d >= 0 ? [ADV.upHp ** d, ADV.upAt ** d] : [ADV.dnHp ** -d, ADV.dnAt ** -d];
+}
+function pvpBuff(m) { if (m.pvp) return; m.hp = m.maxhp = Math.round(m.maxhp * ADV.hpK); m.ghk = (m.ghk || 1) * ADV.hpK; m.regK = 1 / ADV.hpK; m.pvp = true; }
+H.on('takenK', (c, m) => (m && m.pvp ? ADV.dmgK : undefined));
 function scaleFoe(c, m, e) {
   const b = D.MON[m.k], t = clamp(c.maxFloor || 1, 1, D.MAX_FLOOR), fk = D.floorK(t), LK = 1 + .1 * ((c.lv || 1) - 1);
-  const lvM = clamp(1 + .15 * ((e.lv || 1) - (c.lv || 1)), .75, 1.6) * (e.mult || 1);
+  const [lvH, lvA] = e.adv ? advLv((e.lv || 1) - (c.lv || 1)) : Array(2).fill(clamp(1 + .15 * ((e.lv || 1) - (c.lv || 1)), .75, 1.6));
+  const lvM = lvH * (e.mult || 1), lvMa = lvA * (e.mult || 1);
   const hpM = e.cap ? 1.8 : 1, atM = e.cap ? 1.2 : 1;
   // 戰鬥強度照新的怪物曲線（冒險者比同層的普通怪耐打一點）；成長照舊的算（ghk、gak；專家評測二 B2）
-  const oh = b.hp * fk * LK * lvM * hpM, oa = b.atk * fk * LK * lvM * atM;
+  const oh = b.hp * fk * LK * lvM * hpM, oa = b.atk * fk * LK * lvMa * atM;
   m.hp = m.maxhp = Math.round(D.MON_HP(t) * 1.6 * LK * lvM * hpM);
-  m.atk = D.MON_ATK(t) * 1.1 * LK * lvM * atM; m.def = b.def * fk * LK; m.dex = b.dex * fk * (e.cap ? 1.2 : 1);
+  m.atk = D.MON_ATK(t) * 1.1 * LK * lvMa * atM; m.def = b.def * fk * LK; m.dex = b.dex * fk * (e.cap ? 1.2 : 1);
   m.ghk = m.maxhp / oh; m.gak = m.atk / oa;
   m.lv = Math.max(1, t + (e.lv || 1) - 1 + (e.cap ? 2 : 0));
   m.n = e.n + (e.cap && !/將領|冠軍/.test(e.n) ? '（團長）' : '');
@@ -1772,7 +1783,7 @@ function specialTick(c, p, x) {
   const zone = c.loc.zone;
   for (const m of c.mons) {
     if (m.wsc) continue;
-    if (m.k === 'w_foe' && x.arena) { const e = x.arena.list[x.arena.i] || x.arena.list[x.arena.list.length - 1]; scaleFoe(c, m, e); if (x.arena.mode === 'war' || x.arena.mode === 'nat') warToughen(c, m, x.arena.i, x.arena.list.length, e); A.log(c, 'danger ev', `【第 ${x.arena.i + 1}/${x.arena.list.length} 戰】${m.n}（Lv.${e.lv}）${x.arena.mode === 'nat' ? (x.arena.cup ? '走上了比武場。' : '衝了上來。') : '走進了鬥技場。'}`); }
+    if (m.k === 'w_foe' && x.arena) { const e = x.arena.list[x.arena.i] || x.arena.list[x.arena.list.length - 1]; scaleFoe(c, m, { ...e, adv: true }); if (x.arena.mode === 'war' || x.arena.mode === 'nat') warToughen(c, m, x.arena.i, x.arena.list.length, e); pvpBuff(m); A.log(c, 'danger ev', `【第 ${x.arena.i + 1}/${x.arena.list.length} 戰】${m.n}（Lv.${e.lv}）${x.arena.mode === 'nat' ? (x.arena.cup ? '走上了比武場。' : '衝了上來。') : '走進了鬥技場。'}`); }
     else if (PH_MUL[m.k]) { const [hk, ak] = PH_MUL[m.k]; scaleFoe(c, m, { n: m.n, lv: 1, mult: 1 }); m.hp = m.maxhp = Math.round(m.maxhp * hk); m.atk *= ak; }
     else m.wsc = true;
   }
@@ -3437,4 +3448,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s, n) => pexpStart(c, t, s, n), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView } };
+module.exports = { _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s, n) => pexpStart(c, t, s, n), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView } };
