@@ -467,6 +467,17 @@ const HOME = {
     d: (lv) => lv ? `每趟出門帶${MEALS['home' + lv].n}（${MEALS['home' + lv].d}）・家人的狩獵和打工收入 +${lv * 5}%` : '沒有（各自吃外面）' },
 };
 
+// 本部＋設施的總等級（最高 25）：一路蓋上去，全家都有好處，名冊上也看得到（2026-12-07 使用者：要引誘人升級設施）
+const HOME_MS = [
+  { at: 5,  n: '像樣的家',     d: '家人的狩獵和打工收入 +5%' },
+  { at: 10, n: '小有名氣的本部', d: '眷族點數每天 +10・招募告示多一位應徵者' },
+  { at: 15, n: '名門',         d: '家人的收入再 +5%・來找麻煩的人少一半' },
+  { at: 20, n: '歐拉麗的名門', d: '公會的週稅減半' },
+  { at: 25, n: '城中之城',     d: '眷族點數每天再 +20・全城的人都知道這個名號' },
+];
+// 捐款：眷族資金主要靠家人一起賺。所有真人成員加起來，一天最多捐「底數＋家人昨天交來的錢」
+const DONATE = { base: 10000, k: 1 };
+
 // ======================================================================
 // 家人的工作（只有小眷族的家人可以指派；大眷族的成員由團長安排）
 // ======================================================================
@@ -1139,4 +1150,4 @@ const FAME = {
   4: ['你走過北大街，好幾個冒險者停下來跟你點頭。{n} 也在裡面，臉有點紅。', '公會職員把你的文件直接拿到最前面：「{a}的手續，優先處理。」', '一個年輕的冒險者鼓起勇氣問你，要怎麼樣才能變得跟你一樣強。', '吟遊詩人在廣場上唱著某個 Lv.4 冒險者的事。歌詞裡的那個人，好像是你。', '小吃攤的老闆不收你的錢：「上次怪物祭，是你擋下來的吧？」', '{n} 一路跟在你後面走了兩條街，最後還是沒敢開口。', '別的眷族的主神在路上停下來，饒有興味地打量你。', '有新人在公會門口抄你的裝備搭配，抄得很認真。'],
   5: ['你一走進廣場，喧鬧聲就小了一截。有人小聲說：「是『{a}』……第一級冒險者。」', '別的眷族的團長遠遠地跟你打了招呼。{n} 站在他後面，不敢抬頭。', '酒館老闆把你最常坐的位子擦得特別乾淨，誰都不准坐。', '巴別塔前圍了一圈人，只是為了看你一眼。{fam}的名字被喊得很響。', '公會長親自出來跟你握手，手心全是汗。', '{n} 把自己的武器擦得發亮，就為了在你經過時看起來像樣一點。', '街上的吟遊詩人換了新歌，主角叫「{a}」。你假裝沒聽到。', '你去買藥水，店裡其他的客人全部自動往旁邊讓開。'],
 };
-module.exports = { FRANK_GATE, NEWFAMS, NATIONS, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };
+module.exports = { HOME_MS, DONATE, FRANK_GATE, NEWFAMS, NATIONS, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };

@@ -225,12 +225,18 @@
           <div class="wst"><span class="dim small">家人</span><b>${my.npcs.length}${my.big ? '' : `<span class="dim">/${my.cap}</span>`}</b><span class="dim small">${my.pcs.length} 位冒險者${my.big ? '' : `・駐守 ${my.guards}`}</span></div>
           <div class="wst"><span class="dim small">本部</span><b>${my.big ? esc(my.loc) : esc(my.home[0].lvN)}</b><span class="dim small">${my.big ? '' : esc(my.loc)}</span></div>
         </div>
-        <div class="row"><input id="wDon" type="number" min="100" step="100" placeholder="金額" class="winp"><button class="btn small" data-wa="donate">捐給眷族資金</button><span class="dim small">眷族的錢，大家一起出。</span></div>`;
+        <div class="row"><input id="wDon" type="number" min="100" step="100" placeholder="金額" class="winp"><button class="btn small" data-wa="donate">捐給眷族資金</button><span class="dim small">${my.donCap ? `今天還能捐 ₣${fmt(my.donLeft)}／₣${fmt(my.donCap)}・眷族的錢，大家一起賺。` : '眷族的錢，大家一起出。'}</span></div>`;
       if (my.exp) h += `<div class="wtile hot"><b>【遠征】${esc(my.n)}明天出發，目標第 ${my.exp.target} 層</b>${my.exp.done ? '<span class="green small">已登記後援</span>' : `<button class="btn small" data-wa="w_exp" ${dis(!my.exp.ok || !town, !town ? '要在地面才能做' : '要 Lv.2 以上，身上有 10 瓶藥水')}>出 10 瓶藥水當後援</button>`}<span class="dim small">Lv.2 以上・回來分戰利品</span></div>`;
       h += membersHtml(v, my, town);
       if (!my.big) h += recruitHtml(my, v);
       h += ledgerHtml(my, town);
       h += `<div class="cardh">本部 ${my.big ? '<span class="dim small">（大眷族的本部早就蓋好了，你只能捐錢）</span>' : '<span class="dim small">本部越大，塞得下的設施就越多。</span>'}</div><div class="whome">`;
+      if (!my.big && my.ms) {
+        const nx = my.ms.find((m) => !m.ok), got = my.ms.filter((m) => m.ok);
+        h += `<div class="small">設施總等級 <b class="gold">${my.homeT}</b><span class="dim">/${my.homeMax}</span>${got.length ? `・「<b class="gold">${esc(got[got.length - 1].n)}</b>」` : ''}</div>`;
+        h += got.map((m) => `<div class="small green">✓ ${m.at}：${esc(m.n)}——${esc(m.d)}</div>`).join('');
+        if (nx) h += `<div class="dim small">總等級 ${nx.at}：${esc(nx.n)}——${esc(nx.d)}</div>`;
+      }
       for (const x of my.home) {
         const short = !x.can || x.cost == null ? 0 : Math.max(0, x.cost - my.fund);
         h += `<div class="whrow"><div><b>${esc(x.n)}</b> <span class="dim small">${esc(x.lvN)}</span><div class="small">${esc(x.d)}</div>${x.nd ? `<div class="dim small">下一級：<span class="green">${esc(x.nd)}</span></div>` : ''}</div>
@@ -246,7 +252,7 @@
         : f.why == null ? `<button class="btn small" data-wa="w_convert" data-wk="${f.k}" ${town ? '' : NT}>改宗</button>`
         : f.trial && !f.passed && f.why === '要先通過入團考驗' ? `<button class="btn small danger-b" data-wa="w_trial" data-wk="${f.k}" ${town ? '' : NT}>入團考驗</button>`
         : `<span class="dim small">${esc(f.why)}</span>`;
-      h += `<div class="wrrow ${me ? 'me' : ''}"><div class="wrn"><b>${esc(f.n)}</b> <span class="wrank">${f.rank}</span><div class="dim small">${esc(f.god)}・${esc(f.dom)}・${esc(f.spec)}・${f.size} 人${f.exp === 'away' ? '・遠征中' : ''}</div>${f.pcs && f.pcs.length ? `<div class="small">${f.pcs.map((p) => `<b>${esc(p.n)}</b><span class="dim"> Lv.${p.lv}${p.on ? '・在線' : ''}</span>`).join('、')}</div>` : ''}</div>
+      h += `<div class="wrrow ${me ? 'me' : ''}"><div class="wrn"><b>${esc(f.n)}</b> <span class="wrank">${f.rank}</span>${f.homeN ? ` <span class="gold small">「${esc(f.homeN)}」</span>` : ''}<div class="dim small">${esc(f.god)}・${esc(f.dom)}・${esc(f.spec)}・${f.size} 人${f.exp === 'away' ? '・遠征中' : ''}</div>${f.pcs && f.pcs.length ? `<div class="small">${f.pcs.map((p) => `<b>${esc(p.n)}</b><span class="dim"> Lv.${p.lv}${p.on ? '・在線' : ''}</span>`).join('、')}</div>` : ''}</div>
         <div class="wrv">${bar(f.rep)}<span class="small ${f.rep < 0 ? 'red' : f.rep >= 30 ? 'green' : ''}">${f.rep} ${repTxt(f.rep)}</span>${f.rel <= -30 ? '<span class="red small">（主神交惡）</span>' : f.rel >= 30 ? '<span class="green small">（主神交好）</span>' : ''}</div>
         <div class="wra"><div class="dim small">條件：${esc(f.join)}</div>${act}</div>
         <details class="wdet" data-dk="fam:${esc(f.k)}"><summary class="dim small">加成與主神</summary><div class="small"><b>【${esc(f.perk.n)}】</b>${esc(f.perk.d)}</div><div class="dim small">${esc(f.pers)}</div><div class="dim small">本部：${esc(f.loc)}</div></details></div>`;
