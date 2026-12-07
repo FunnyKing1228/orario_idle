@@ -116,6 +116,13 @@ const CATALOG = { t: 'cat',
   // 訂做品質：每件配方各品質要的素材和工錢
   craftQ: Object.fromEntries(Object.entries(D.CRAFT_Q).map(([q, x]) => [q, x.n])),
   craftNeed: Object.fromEntries(Object.entries(D.GEAR).filter(([, g]) => g.src === 'craft').map(([k, g]) => [k, Object.fromEntries(Object.keys(D.CRAFT_Q).map((q) => [q, E.craftNeed(g, q)]))])),
+  // 素材在哪幾層掉（訂做配方旁邊寫；樓層主的素材寫那一層）
+  matFrom: (() => {
+    const fl = {}; for (let f = 1; f <= D.MAX_FLOOR; f++) for (const a of (D.FLOORS[f] || { areas: [] }).areas) for (const m of [...(a.mons || []), ...(a.rare ? [a.rare[0]] : [])]) (fl[m] = fl[m] || []).push(f);
+    fl.goliath = [D.BOSS_FLOOR]; for (const [f, L] of Object.entries(D.LORDS)) fl[L.k] = [+f];
+    const o = {}; for (const [k, dr] of Object.entries(D.DROPS)) { if (!fl[k]) continue; for (const x of dr) { const n = x[0] || x.n; o[n] = [...(o[n] || []), ...fl[k]]; } }
+    return Object.fromEntries(Object.entries(o).map(([n, a]) => { const lo = Math.min(...a), hi = Math.max(...a); return [n, lo === hi ? `B${lo}` : `B${lo}–${hi}`]; }));
+  })(),
   rmat: D.RMAT, affSlots: Object.fromEntries(Object.entries(I.AFFIX).map(([k, a]) => [k, a.slots])) };
 function setOnline(key) {
   const c = world.chars[key]; if (!c) return;
