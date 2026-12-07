@@ -400,6 +400,10 @@ const FLOORS = {
 };
 // 深層的樓層主：打倒一次才找得到往下的樓梯；resp 是再出現的秒數（世界時間）
 const LORDS = { 27: { k: 'amphis', zone: 'lair', resp: 7200, wake: '水面……不，整個深潭都在動。' }, 37: { k: 'udaeus', zone: 'lair', resp: 10800, wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。' }, 49: { k: 'balor', zone: 'lair', resp: 14400, wake: '地平線上站起一座山。山的正中間，睜開了一隻眼睛。' } };
+// 深層收入壓平（2026-12-07 使用者決定，DEEP_PLAN H）：B19 起魔石和素材每深一層 ×0.975（B37 約 ×0.62、B49 約 ×0.46）。B1–18 不變
+const deepK = (f) => f <= 18 ? 1 : Math.pow(.975, f - 18);
+{ const first = {}; for (const [f, F] of Object.entries(FLOORS)) for (const a of F.areas) for (const k of [...(a.mons || []), ...(a.rare ? [a.rare[0]] : []), ...(a.lord ? [a.lord] : [])]) first[k] = Math.min(first[k] || 99, +f);
+  for (const [k, L] of Object.entries(DROPS)) if (first[k] > 18) for (const d of L) d[1] = Math.round(d[1] * deepK(first[k])); }
 const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 2026-12-07：照 FLOORS 最深的一層（目標 B50，見 DEEP_PLAN.md）
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 // 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）
@@ -606,4 +610,4 @@ const CRAFT_Q = {
   named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
 };
 
-module.exports = { LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { deepK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
