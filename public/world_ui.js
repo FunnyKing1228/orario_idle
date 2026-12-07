@@ -19,9 +19,9 @@
   // 重畫時保留輸入框的內容和焦點
   function keepInputs(el, fn) {
     const vals = {}, foc = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : null;
-    for (const i of el.querySelectorAll('input[id]')) vals[i.id] = i.value;
+    for (const i of el.querySelectorAll('input[id], select[id]')) vals[i.id] = i.value;
     fn();
-    for (const [id, val] of Object.entries(vals)) { const i = document.getElementById(id); if (i) i.value = val; }
+    for (const [id, val] of Object.entries(vals)) { const i = document.getElementById(id); if (i && (i.tagName !== 'SELECT' || [...i.options].some((o) => o.value === val))) i.value = val; }
     if (foc && document.getElementById(foc)) document.getElementById(foc).focus();
   }
 
