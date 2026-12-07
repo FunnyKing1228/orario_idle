@@ -35,10 +35,37 @@
   const twn = document.createElement('section'); twn.className = 'wtown'; twn.hidden = true;
   { const ev = $('evBox'); if (ev) { ev.after(ban); const t = $('town'); (t || ev).after(twn); } }
 
+  // ---------------- 遠征結算（12-08）----------------
+  const pxm = document.createElement('div'); pxm.className = 'modal pmodal pres'; pxm.hidden = true; document.body.appendChild(pxm);
+  let pxShown = null;
+  function renderPexpRes(w) {
+    const r = w.pexpRes; if (!r) { pxm.hidden = true; return; }
+    if (r.t === pxShown || !pxm.hidden) return;
+    const QC = { plain: '', fine: 'q-fine', rare: 'q-rare', set: 'q-set', named: 'q-named', myth: 'q-myth' };
+    const cps = r.corps && r.corps.n ? `後援隊 ${r.corps.n} 人${r.corps.hurt.length ? `，帶傷回來：${r.corps.hurt.map(esc).join('、')}` : '，全員平安回來'}${r.subs ? `・補位 ${r.subs} 次` : ''}` : '';
+    pxm.innerHTML = `<div class="mbox rbox${r.ok ? '' : ' fail'}">
+      <div class="rsub">B${r.from} → B${r.to}</div>
+      <div class="rh1">${r.ok ? '遠征成功' : '遠征失敗'}</div>
+      <div class="rname">${esc(r.mem.join('、'))}${r.ok && r.by && r.mem.length > 1 ? `・${esc(r.by)} 找到了樓梯` : ''}${r.ok ? '' : `・${esc(r.why)}`}</div>
+      <div class="rgrid">
+        <div><small>抵達</small><b>B${r.at}</b></div>
+        <div><small>擊倒</small><b>${fmt(r.kills)}</b></div>
+        <div><small>經過</small><b>${r.hours >= 24 ? `${Math.floor(r.hours / 24)} 天 ${r.hours % 24} 時` : `${r.hours} 小時`}</b></div>
+        <div><small>補給</small><b>${r.sup}<em> / ${r.sup0}</em></b></div>
+      </div>
+      ${r.ok ? `<div class="rloot"><div class="small dim">報酬</div><span class="gold">₣${fmt(r.v)}</span>${r.items.map((i) => `<span class="${QC[i.q] || ''}">${esc(i.n)}</span>`).join('')}</div>
+      <div class="rexc">${r.fam ? `眷族點數 +${fmt(r.fam)}` : ''}${r.first ? `${r.fam ? '　・　' : ''}<span class="gold">B${r.to} 的第一個到達紀錄</span>` : ''}</div>` : `<div class="rexc">剩下的補給拿不回來了。</div>`}
+      <div class="small dim">${r.pot ? `從補給拿了 ${r.pot} 瓶藥水` : ''}${r.pot && cps ? '　・　' : ''}${cps}</div>
+      <button class="btn primary" data-pxok>${r.ok ? '收下' : '回到地面'}</button></div>`;
+    pxm.hidden = false;
+  }
+  pxm.addEventListener('click', (e) => { if (!e.target.closest('[data-pxok]')) return; const r = OI.V && OI.V.world && OI.V.world.pexpRes; pxShown = r ? r.t : pxShown; pxm.hidden = true; cmd('w_pexpok'); });
+
   // ---------------- 每次更新 ----------------
   OI.always((v) => {
     const w = v.world; if (!w) return;
     if (v.wh) WH = v.wh;
+    renderPexpRes(w);
     clk.innerHTML = w.day == null ? '' : `第 <b>${w.day}</b> 天・${esc(w.part)} ${String(w.h).padStart(2, '0')}時`;
     renderModal(w);
     renderBanner(v, w);

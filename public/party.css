@@ -157,3 +157,6 @@
 .qn { color: var(--q, var(--text)); }
 .mkform { flex-wrap: wrap; gap: .5em; align-items: center; }
 .mkform select { max-width: 22em; }
+/* 遠征結算（12-08） */
+.rloot .q-fine { color: var(--green); } .rloot .q-set { color: var(--purple); } .rloot .q-myth { color: var(--red); }
+.rbox.fail { border-color: var(--line); box-shadow: none; } .rbox.fail .rh1 { color: var(--dim); }

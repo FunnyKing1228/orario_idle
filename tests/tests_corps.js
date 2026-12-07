@@ -43,4 +43,17 @@ t('後援隊不能再編進別的隊', !(H.run('partyRoster', A) || []).some((r)
 // 失敗：有人帶傷
 { A.loc = { town: true }; for (const n of fifty) { n.st = 'town'; n.sub = 0; } t('再組一支', !cmd(A, { a: 'w_pexp', to: 21, sup: 50, corps: 25 })); const y = A.wd.pexp, L = y.corps.map((id) => W.npcs.find((n) => n.id === id));
   X.pexpEnd(A, false, '測試。'); t('失敗：沒有人還卡在遠征', L.every((n) => n.st !== 'exp')); t('失敗：有人帶傷回來', L.some((n) => n.st === 'hurt')); }
+// 結算畫面
+{ const B = mk('cr', 3); B.wd.god = big; for (const n of fifty) { n.st = 'town'; n.sub = 0; }
+  t('組遠征', !cmd(B, { a: 'w_pexp', to: 21, sup: 30, corps: 5 }));
+  B.loc = { f: 21, zone: 'main' }; B.trip = null; for (let i = 0; i < 7; i++) X.pexpKill(B);
+  B.maxFloor = 21; X.pexpKill(B);
+  const r = B.wd.pexpRes;
+  t('成功有結算', r && r.ok && r.to === 21 && r.kills === 8, r);
+  t('結算有報酬和裝備', r && r.v > 0 && Array.isArray(r.items));
+  t('結算有後援隊', r && r.corps.n === 5);
+  t('看得到結算', WM._pexp.pexpView && (H.run('worldView', B) || true));
+  t('收下就清掉', !cmd(B, { a: 'w_pexpok' }) && !B.wd.pexpRes);
+  B.loc = { town: true }; B.maxFloor = 20; t('再組一支', !cmd(B, { a: 'w_pexp', to: 21, sup: 20 })); X.pexpEnd(B, false, '期限到了。');
+  t('失敗也有結算', B.wd.pexpRes && !B.wd.pexpRes.ok && /期限/.test(B.wd.pexpRes.why)); }
 console.log(`${pass} 通過，${fail} 失敗`);
