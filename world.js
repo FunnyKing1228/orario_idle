@@ -2917,6 +2917,7 @@ function lightView(c) {
   if (d.esc) { const e = d.esc; v.esc = { who: e.who, goal: e.goal, st: e.st, on: e.on, hp: Math.max(0, Math.round(e.hp)), max: e.max, t: Math.round(e.t), stay: ESC_KIND.scholar.stay }; }
   if (W.philia && W.philia.st === 'on') v.philia = { on: true, k: d.phK, left: Math.max(0, 20 - h), here: c.loc.f === 0 && c.loc.zone === 'philia' };
   if (d.god === 'hermes' && c.ev && !c.loc.town && !c.ev.cur && !c.ev.ask) v.intel = Math.max(0, Math.round(c.ev.cd));
+  { const S_ = W.sch; if (S_ && S_.st === 'dock') v.schOn = { left: Math.max(0, (S_.end || 0) - clock().day), fest: !!S_.fest }; } // 學區停靠中（school.js）
   { const b = c.wbuff && c.wbuff.until > Date.now() ? c.wbuff : null; if (b) { const WB_ = require('./fun').WB, p_ = (x) => Math.round(x * b.m * 100); v.wb = { min: Math.ceil((b.until - Date.now()) / 60000), m: b.m, d: `裝備掉落 +${p_(WB_.s.dropK)}%、收入 +${p_(WB_.s.val)}%、移動 +${p_(WB_.s.travel)}%、藥水回復 +${p_(WB_.s.potionHeal)}%、B19 以後的探索 +${p_(WB_.explore)}%` }; } const E_ = W.wh; const N_ = W.nw; if (N_ && N_.st === 'on') v.nwOn = { kind: N_.kind, n: WD.NATIONS[N_.k].n, went: !!N_.who[c.id], signed: !!(N_.sign && N_.sign[c.id]), left: Math.max(0, Math.round((N_.at - W.sec) / 60)) }; if (E_ && E_.st === 'on') v.whOn = { left: Math.max(0, Math.round((E_.at - W.sec) / 60)), me: Math.round((E_.me || {})[c.id] || 0) }; }
   return v;
 }
