@@ -917,9 +917,7 @@ function pcWarEnd(w, won, c, why) {
   if (won) {
     const v = w.prize, toFund = Math.round(v * .6);
     s.fund += toFund; famPts(k, 600); famPts(a, -famState(a).pts * .06);
-    let extra = '';
-    const cand = npcMembers(a).filter((n) => n.lv <= 2 && n.st !== 'exp' && !inParty(n.id));
-    if (cand.length && npcMembers(k).length < memberCap(k)) { const n = pick(cand); n.fam = k; n.job = 'dun'; extra = `${n.n} 依照約定改宗到了${famN(k)}。`; }
+    const extra = ''; // 12-08 使用者：贏了不要自動把對方的人塞進眷族（賭注只收錢）
     addNews(`【戰爭遊戲結果】${famN(k)} 打敗了 ${famN(a)}！${c ? c.name + ' 一個人打穿了整個鬥技場。' : ''}${extra}`, 'war', true);
     for (const o of pcMembers(k)) {
       addRep(o, a, -15); addGuild(o, 8);
