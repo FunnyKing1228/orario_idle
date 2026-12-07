@@ -17,6 +17,8 @@ SC.onDay(S.at - 2); t('兩天前預告', S.st === 'ann' && W.news.some((n) => n.
 SC.onDay(S.at); t('靠岸：12 個學生', S.st === 'dock' && S.stu.length === 12 && new Set(S.stu.map((x) => x.n)).size === 12 && S.end === S.at + 7, S.st);
 t('學生 Lv1–2、都有潛力', S.stu.every((s) => s.lv >= 1 && s.lv <= 2 && SC.POT[s.pot]));
 t('每個學生都去參訪了', S.stu.every((s) => s.vis));
+{ const mine = S.stu.filter((s) => s.vis === 'hestia'), ib = c.wd.inbox.filter((x) => x.s.startsWith('【學區】今天來'));
+  t('參訪的信一天最多一封、列出全部來你家的學生', mine.length ? ib.length === 1 && mine.every((s) => ib[0].s.includes(s.n)) : ib.length === 0, [mine.length, ib]); }
 // 畫面
 const v = H.merge('worldView', c).sch; t('畫面', v.st === 'dock' && v.stu.length === 12 && v.left === S.end - A.clock().day, v.left);
 // 接待

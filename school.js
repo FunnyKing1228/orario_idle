@@ -40,10 +40,18 @@ function newStudent() {
 function visitDay(sc, day) {
   const A = X(), fams = Object.keys(WD.FAMS).filter((k) => k !== 'thanatos' && !WD.FAMS[k].hidden);
   const w = Object.fromEntries(fams.map((k) => { const s = A.famState(k); return [k, 1 + Math.min(4, ((s && s.pts) || 0) / 300) + (A.pcMembers(k).length ? 3 : 0)]; }));
+  // 每個學生的台詞進紀錄；信箱一天只放一封（信箱只留 20 封，不讓參訪擠掉別的信）
+  const got = new Map();
   for (const s of sc.stu) {
     s.vis = pickW(w);
-    const pcs = A.pcMembers(s.vis);
-    if (pcs.length) for (const c of pcs) A.inbox(c, `【學區】${A.fill(A.pick(LINES.visit), { s: s.n, fam: A.famN(s.vis) })}（${POT[s.pot].n}・Lv.${s.lv}・${wtN(s.wt)}）`, 'sys ev');
+    for (const c of A.pcMembers(s.vis)) {
+      H.api.log(c, 'sys ev', `【學區】${A.fill(A.pick(LINES.visit), { s: s.n, fam: A.famN(s.vis) })}（${POT[s.pot].n}・Lv.${s.lv}・${wtN(s.wt)}）`);
+      if (!got.has(c)) got.set(c, []); got.get(c).push(s);
+    }
+  }
+  for (const [c, L] of got) {
+    const d = A.wdOf(c); d.inbox.push({ d: day, s: `【學區】今天來${A.famN(L[0].vis)}參訪的學生：${L.map((s) => `${s.n}（${POT[s.pot].n}・Lv.${s.lv}・${wtN(s.wt)}）`).join('、')}。` });
+    if (d.inbox.length > 20) d.inbox.shift(); d.ver++;
   }
   sc.visDay = day;
 }
