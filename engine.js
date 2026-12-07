@@ -779,7 +779,7 @@ function enhance(c, id, dir, n) {
 }
 // 2026-12-07 拿掉添石、走石、毛石：照原價退錢
 function oldStones(c) {
-  const OLD = { add: ['添石', 1500], remove: ['走石', 1200], value: ['毛石', 1000] }; let v = 0; const got = [];
+  const OLD = { remove: ['走石', 1200], value: ['毛石', 1000] }; let v = 0; const got = [];
   for (const [k, [n, p]] of Object.entries(OLD)) if (c.ws[k]) { v += c.ws[k] * p; got.push(`${n} ×${c.ws[k]}`); delete c.ws[k]; }
   if (v) { c.money += v; log(c, 'loot', `工坊不再收${got.join('、')}了，老闆照原價退你 ₣${fmt(v)}。`); }
 }

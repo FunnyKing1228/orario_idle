@@ -209,6 +209,7 @@ const breakRate = (it) => it.q === 'myth' ? 0 : it.plus >= 5 ? .08 + .03 * (it.p
 // 2026-12-07：只留賭石、翻石是隨機的；其他改成指定一條（很貴），天石不賣、只會在稀有怪身上找到
 const STONES = {
   reroll: { n: '賭石', d: '額外屬性全部重洗，條數不變。', cost: 800 },
+  add:    { n: '添石', d: '隨機加一條額外屬性（不超過這個品質的上限）。', cost: 1500 },
   tier:   { n: '翻石', d: '額外屬性的階級全部重擲，種類不變。', cost: 2000 },
   swap:   { n: '換石', d: '指定一條額外屬性，換成另一種（階級隨機）。', cost: 30000, pick: true },
   lift:   { n: '磨石', d: '指定一條額外屬性，往上升一階。', cost: 60000, pick: true },
@@ -228,6 +229,11 @@ function applyStone(rnd, it, k, li) {
   if (STONES[k] && STONES[k].pick) { li = Math.floor(Number(li)); if (!(li >= 0 && li < L.length)) return { err: '先選要動哪一條。' }; }
   switch (k) {
     case 'reroll': it.lines = rollLines(rnd, it.slot, it.band, L.length); return `額外屬性重洗了（${L.length} 條）。`;
+    case 'add': {
+      if (L.length >= (MAX_LINES[it.q] || 0)) return { err: '已經是最多條了。' };
+      const l = rollLine(rnd, it.slot, it.band, L.map((x) => x.s)); if (!l) return { err: '沒有能加的屬性了。' };
+      L.push(l); return `加上了「${lineText(l)}」。`;
+    }
     case 'tier': for (const l of L) { l.tier = pickW(rnd, TIER_W) + 1; l.v = rollValue(rnd, l.s, l.tier, it.band); } return '階級重擲了。';
     case 'swap': {
       const old = L[li], n = rollLine(rnd, it.slot, it.band, L.map((x) => x.s)); if (!n) return { err: '沒有別的屬性可以換了。' };
