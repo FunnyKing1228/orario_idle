@@ -1013,13 +1013,16 @@ function renderTab0(v) {
       <span>倒下</span><span class="${s.faints ? 'down' : ''}">${s.faints} 次</span></div></section>`;
   });
   else if (tab === 'book') once('book', v.book, () => {
-    const seen = v.book.filter((b) => b.kills).length, fl = (b) => `B${b.fl[0]}${b.fl.length > 1 ? '–' + b.fl.at(-1) : ''}`;
+    // 特性和弱點：打倒 5 隻以上才寫得出來（樣式和戰鬥卡一樣）
+    const bookTr = (b) => !b.tags ? (b.kills ? '<span class="dim">？</span>' : '') : (b.tags.length + b.weak.length + b.res.length ? '' : '<span class="dim">—</span>') + '<span class="btr">' + [...b.tags.map((t) => `<span>${esc(t)}</span>`),
+      b.weak.length ? `<span class="mw">弱${esc(b.weak.join(''))}</span>` : '', b.res.length ? `<span class="mr">抗${esc(b.res.join(''))}</span>` : ''].join('') + '</span>';
+    const seen = v.book.filter((b) => b.kills).length, fl = (b) => !b.fl.length ? '不定' : `B${b.fl[0]}${b.fl.length > 1 ? '–' + b.fl.at(-1) : ''}`;
     $('tab-book').innerHTML = `<section class="gsec"><div class="sech"><b>怪物手冊</b><span class="dim small">見過 ${seen}/${v.book.length} 種</span></div>
-      <div class="dim small">沒打倒過的怪，冊子上只有一團影子。</div>
-      <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">危險度</th><th>出沒</th><th class="n">擊倒</th><th>素材</th></tr></thead><tbody>` +
+      <div class="dim small">沒打倒過的怪，冊子上只有一團影子；打倒五隻以上，才記得清牠的習性和弱點。</div>
+      <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">危險度</th><th>出沒</th><th class="n">擊倒</th><th>特性</th><th>素材</th></tr></thead><tbody>` +
       v.book.map((b) => b.kills
-        ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">${fmt(b.kills)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
-        : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td>？？？</td></tr>`).join('') + `</tbody></table></div></section>` + RULES;
+        ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">${fmt(b.kills)}</td><td>${bookTr(b)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
+        : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td></td><td>？？？</td></tr>`).join('') + `</tbody></table></div></section>` + RULES;
   });
 }
 

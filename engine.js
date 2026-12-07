@@ -206,6 +206,7 @@ function hitRoll(aDex, dDex, mist = 0) { return rnd() < clamp(.85 + (aDex - dDex
 // 這裡留著原本的名字給其他模組用：strike(c, p, m, mul, verb, aoe, o) 回傳造成的傷害
 let A = null;
 const AR = () => A || (A = require('./arts'));
+const AD_ = () => require('./artsdata');
 // 組隊（隊友、仇恨、里維拉）和樓層主：party.js（最後才載入）
 let PM = null;
 const PY = () => PM || (PM = require('./party'));
@@ -1013,8 +1014,11 @@ function view(c) {
       }) };
     }),
     book: Object.entries(D.MON).filter(([k, m]) => !k.startsWith('w_') && !m.hidden).map(([k, m]) => ({ n: m.n, lv: m.lv, rare: !!m.rare, kills: (c.book && c.book[k]) || 0,
-      fl: Object.keys(D.FLOORS).filter((f) => D.FLOORS[f].areas.some((a) => a.mons.includes(k) || (a.rare && a.rare[0] === k))).map(Number),
-      drops: (D.DROPS[k] || []).map(([n]) => n) })),
+      fl: (() => { const a = Object.keys(D.FLOORS).filter((f) => D.FLOORS[f].areas.some((a) => (a.mons || []).includes(k) || (a.rare && a.rare[0] === k))).map(Number);
+        return a.length ? a : Object.keys(D.LORDS).filter((f) => D.LORDS[f].k === k).map(Number); })(), // 樓層主寫牠那一層；牛頭人（上層亂入）、異端兒沒有固定樓層
+      drops: (D.DROPS[k] || []).map(([n]) => n),
+      // 和戰鬥卡同一個條件：打倒 5 隻以上，或學了偵查，冊子上才記得牠的特性和弱點
+      ...(((c.book && c.book[k]) || 0) >= 5 || AR().has(c, 'r_scout') ? { tags: (m.tags || []).map((t) => AD_().TAGS[t].n), weak: (m.weak || []).map((e) => AD_().ELEM[e]), res: (m.resist || []).map((e) => AD_().ELEM[e]) } : {}) })),
     incH: c.sess && c.sess.secs > 60 ? Math.round(c.sess.val / c.sess.secs * 3600) : 0,
     potCost: D.POTION.cost, matKeep: craftKeep(c),
     quest: (() => { const q = Q.cur(c); if (!q) return null; const p = Q.progress(c);

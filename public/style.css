@@ -474,3 +474,7 @@ details.gsec:not([open]) { gap: 0; }
 /* 商店：武器再按種類分的第二排（縮排、左邊一條線，看得出是「武器」底下的） */
 .chips.subchips { margin-left: 14px; padding-left: 10px; border-left: 2px solid var(--line, #333); }
 .chips.subchips .chip { font-size: .92em; }
+/* 怪物手冊的特性欄：和戰鬥卡的小標籤同樣式 */
+.book .btr { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.book .btr span { font-size: var(--fs-xs); padding: 0 4px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+.book .btr .mw { color: var(--green); }
