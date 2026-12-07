@@ -120,6 +120,8 @@ function rollLine(rnd, slot, b, exclude = [], cat = null) {
 }
 // C1 遷移：舊裝備的 HP 平屬性減半（新的 HP 詞條有 h2 記號）
 function c1Fix(it) { let n = 0; for (const l of (it && it.lines) || []) if (l.s === 'hp' && !l.h2) { l.v = Math.round(l.v * 5) / 10; l.h2 = 1; n++; } return n; }
+// 指定詞條（鍛冶）：階級照常隨機
+function rollLineOf(rnd, s, b) { const tier = pickW(rnd, TIER_W) + 1, l = { s, tier, v: rollValue(rnd, s, tier, b) }; if (s === 'hp') l.h2 = 1; return l; }
 function rollLines(rnd, slot, b, n) {
   const out = [];
   for (let i = 0; i < n; i++) { const l = rollLine(rnd, slot, b, out.map((x) => x.s)); if (l) out.push(l); }
@@ -286,7 +288,7 @@ function itemStats(it) {
   return o;
 }
 
-module.exports = {
+module.exports = { rollLineOf,
   SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, ARMOR_T, AFFIX, CATN, NAMED,
   c1Fix, makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, breakRate,
   STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE, mileOf, mileView, MILE,

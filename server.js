@@ -116,7 +116,7 @@ const CATALOG = { t: 'cat',
   // 訂做品質：每件配方各品質要的素材和工錢
   craftQ: Object.fromEntries(Object.entries(D.CRAFT_Q).map(([q, x]) => [q, x.n])),
   craftNeed: Object.fromEntries(Object.entries(D.GEAR).filter(([, g]) => g.src === 'craft').map(([k, g]) => [k, Object.fromEntries(Object.keys(D.CRAFT_Q).map((q) => [q, E.craftNeed(g, q)]))])),
-  rmat: D.RMAT };
+  rmat: D.RMAT, affSlots: Object.fromEntries(Object.entries(I.AFFIX).map(([k, a]) => [k, a.slots])) };
 function setOnline(key) {
   const c = world.chars[key]; if (!c) return;
   const on = [...socks].some((s) => s.key === key);
@@ -200,7 +200,7 @@ function command(c, m) {
     case 'sell': return inTown ? E.sellAll(c, ['stones', 'mats', 'all'].includes(m.what) ? m.what : 'all') : '要回到地面才能換錢。';
     case 'sellmat': return inTown ? E.sellMat(c, String(m.n)) : '要回到地面才能賣素材。';
     case 'buygear': return inTown ? E.buyGear(c, String(m.k)) : '要回到地面才能買東西。';
-    case 'craft': return inTown ? E.craftGear(c, String(m.k), String(m.q || 'plain')) : '要回到地面才能找鐵匠。';
+    case 'craft': return inTown ? E.craftGear(c, String(m.k), String(m.q || 'plain'), Array.isArray(m.p) ? m.p.map(String).slice(0, 3) : null) : '要回到地面才能找鐵匠。';
     case 'sellitem': return inTown ? E.sellItem(c, String(m.id)) : '要回到地面才能賣裝備。';
     case 'selljunk': return inTown ? E.sellJunk(c, m.qs) : '要回到地面才能賣裝備。';
     case 'equip': return E.equip(c, String(m.id));

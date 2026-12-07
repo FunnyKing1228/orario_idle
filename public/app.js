@@ -507,6 +507,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['戰爭遊戲', '眷族之間的緊張升高到極限時就會開打。全城開放下注（最多 ₣10,000），結果由雙方實力加運氣決定。'],
   ['寄賣所、二手攤', '寄賣所：自己定價，別人用法利買，成交收一點手續費，錢在你回到地面時入帳（離線也能成交）。掛太久沒賣掉會退回；定價不能低於賣給商店的價格。二手攤照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品，定時換一批。'],
   ['異端兒', 'B19 以下，偶爾會遇到不攻擊你、甚至開口說話的怪物。你可以放過牠、帶牠離開（擋住追來的怪一分鐘），或者打倒牠。牠們記得對牠們好的人：信任夠了，會送你東西、告訴你樓梯在哪，樓層主戰時也會從暗處幫忙。地面上有人在收購牠們的情報。'],
+  ['鍛冶與調合', '升級時的發展能力裡有兩個生產用的：「鍛冶」和「調合」。選了不會變強，但能做別人做不到的事。鍛冶：在商店訂做時改成自己打，工錢只要一半；精品以上能指定屬性（一開始一條，越打越熟能指定更多條），成品刻上你的名字。調合：用倉庫裡的素材調藥（抗火藥、抗寒藥、解毒藥、精神藥），帶在身上，到了熔岩層、冰原，或中毒、精神力見底時會自己喝。'],
   ['里維拉的建設', '安全樓層的里維拉是冒險者自己蓋的城鎮。城市頁的「里維拉」可以捐錢、捐素材蓋設施（在地面由公會代收，或人在里維拉）：藥草屋、旅店的新棟、收購站的新秤、倉庫、瞭望塔、懸賞板，蓋好大家都用得到。每隔幾天，怪物會從嘆息之壁湧上來：這段時間在 B16–18 打倒的怪都算守城，守住了有謝禮；沒守住，設施會被毀掉一部分，要再蓋一次。'],
   ['遺落的背包', '倒下時，背包會留在倒下的地方（眷族保住的那一份除外）。回到那一層、那一區打一陣子就找得到，回地面時拿回全部。別人撿到也會交給公會轉還：你拿八成，撿到的人拿兩成當謝禮。放太久的話，會被路過的人撿走。在地城裡偶爾也會找到殉職冒險者的遺品，送回他的眷族會收到謝禮。'],
   ['找人', '眷族頁的「找人」花錢請人去打聽正在找眷族的冒險者，當場就知道找到誰。越貴的門路越有機會遇到高手；赫爾墨斯的門路十次之內必定遇到 Lv.4 以上。找到的人要你收下才會入團，本部要住得下。等級比你高很多的家人不會跟你組隊，但會幫眷族打獵、賺錢。'],
@@ -791,6 +792,8 @@ function gearRow(g, right) {
 // ---------------- 商店：跟身上的比較（跟裝備頁同一套比較表；戰鬥數值由 previewAll 的 shop 一起算）----------------
 let shopSel = null, shopSlot = store('oi_sslot', 'all');
 const craftQ = {}; // 每件配方選的品質
+const craftP = {}; // 鍛冶：每件配方指定的屬性
+document.addEventListener('change', (e) => { const s = e.target.closest && e.target.closest('[data-spk]'); if (!s) return; const a = craftP[s.dataset.spk] || (craftP[s.dataset.spk] = []); a[+s.dataset.spi] = s.value; if (V) renderTab(V); });
 document.addEventListener('click', (e) => { // 訂做的品質切換（capture：不要順便展開那一列）
   const b = e.target.closest && e.target.closest('[data-cq]'); if (!b) return;
   e.stopPropagation(); e.preventDefault();
@@ -806,11 +809,16 @@ function shopRow(g, v, town) {
     act = `<button class="btn small" data-buygear="${g.k}" ${why ? `disabled title="${why}"` : ''}>買 ₣${fmt(g.cost)}</button>`;
   } else {
     const cq = craftQ[g.k] || 'plain', CN = (CAT.craftNeed && CAT.craftNeed[g.k] && CAT.craftNeed[g.k][cq]) || { need: g.need, cost: g.cost };
-    const needs = Object.entries(CN.need), ok = needs.every(([n, q]) => (v.mats[n] || 0) >= q), cost = CN.cost;
+    const needs = Object.entries(CN.need), ok = needs.every(([n, q]) => (v.mats[n] || 0) >= q), cost = v.smith ? Math.round(CN.cost * .5) : CN.cost;
+    let sp = '';
+    if (v.smith && cq !== 'plain' && CAT.affSlots) {
+      const opts = Object.keys(CAT.affSlots).filter((k) => CAT.affSlots[k].includes(g.slot)), P = craftP[g.k] || [];
+      sp = `<div class="small">親手打・指定屬性：${Array.from({ length: v.smith.picks }, (_, i) => `<select data-spk="${g.k}" data-spi="${i}"><option value="">（隨機）</option>${opts.map((k) => `<option value="${k}" ${P[i] === k ? 'selected' : ''}>${esc(CAT.aff[k] ? CAT.aff[k].n : k)}</option>`).join('')}</select>`).join(' ')}</div>`;
+    }
     const qs = CAT.craftQ ? Object.entries(CAT.craftQ).map(([q, n]) => `<button class="chip q-${q} qn ${cq === q ? 'on' : ''}" data-cq="${g.k}:${q}">${n}</button>`).join('') : '';
-    need = `<div class="need small">${qs ? `<span class="chips cqs">${qs}</span>` : ''}訂做素材：${needs.map(([n, q]) => `<span class="${(v.mats[n] || 0) >= q ? 'ok' : 'lack'}${CAT.rmat && CAT.rmat[n] ? ` q-${CAT.rmat[n].kind === 'gold' ? 'named' : 'rare'} qn` : ''}" ${CAT.rmat && CAT.rmat[n] ? `title="${esc(CAT.rmat[n].d)}"` : ''}>${esc(n)} ${v.mats[n] || 0}/${q}</span>`).join('、')}</div>`;
+    need = sp + `<div class="need small">${qs ? `<span class="chips cqs">${qs}</span>` : ''}訂做素材：${needs.map(([n, q]) => `<span class="${(v.mats[n] || 0) >= q ? 'ok' : 'lack'}${CAT.rmat && CAT.rmat[n] ? ` q-${CAT.rmat[n].kind === 'gold' ? 'named' : 'rare'} qn` : ''}" ${CAT.rmat && CAT.rmat[n] ? `title="${esc(CAT.rmat[n].d)}"` : ''}>${esc(n)} ${v.mats[n] || 0}/${q}</span>`).join('、')}</div>`;
     const why = !town ? '要回到地面才能找鐵匠' : !ok ? '素材不夠' : v.money < cost ? `法利不夠（還差 ₣${fmt(cost - v.money)}）` : G && G.inv.length >= G.max ? '背包滿了' : '';
-    act = `<button class="btn small" data-craft="${g.k}" data-cq2="${cq}" ${why ? `disabled title="${why}"` : ''}>訂做 ₣${fmt(cost)}</button>`;
+    act = `<button class="btn small" data-craft="${g.k}" data-cq2="${cq}" ${why ? `disabled title="${why}"` : ''}>${v.smith ? '自己打' : '訂做'} ₣${fmt(cost)}</button>`;
   }
   let h = `<div class="srow2 irow ${on ? 'sel' : ''}" data-sg="${g.k}" tabindex="0"><div class="in2"><b>${esc(g.n)}</b><span class="dim small">${esc(g.line || '')}</span>${need}</div>` +
     `<span class="pvm" data-pvm="${it.id}"></span><span class="gact">${act}</span></div>`;
@@ -826,11 +834,20 @@ function shopRow(g, v, town) {
 }
 function renderShop(v) {
   const town = !!v.loc.town;
-  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, !!CAT, !!G, JSON.stringify(craftQ)], () => {
+  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, !!CAT, !!G, JSON.stringify(craftQ), JSON.stringify(craftP), v.smith, v.mixv], () => {
     if (!CAT || !G) { $('tab-shop').innerHTML = '<div class="empty-s">讀取商品中…</div>'; return; }
     const L = CAT.gear.filter((x) => x.src === 'shop' || x.src === 'craft');
     const cnt = (s) => L.filter((x) => s === 'all' || x.slot === s).length;
     let h = town ? '' : '<div class="note warn">店都在地面上。</div>';
+    if (v.smith) h += `<div class="small dim">鍛冶：打過 ${v.smith.n} 件・能指定 ${v.smith.picks} 條${v.smith.next ? `（打到 ${v.smith.next} 件能多一條）` : ''}。工錢只要一半。</div>`;
+    if (v.mixv) {
+      const M = v.mixv;
+      h += `<section class="gsec"><div class="sech"><b>調合</b><span class="dim small">${M.on ? `調過 ${M.n} 次` : '（你沒有調合，只剩手上的藥）'}</span></div><div class="ilist">` + M.list.map((R) => {
+        const ok = Object.entries(R.need).every(([n, q]) => (v.mats[n] || 0) >= q), why = !M.on ? '恩惠上沒有調合' : !town ? '要在地面才能調' : !ok ? '素材不夠' : v.money < R.cost ? '法利不夠' : '';
+        return `<div class="srow2 irow"><div class="in2"><b>${esc(R.n)}</b> <span class="dim small">${esc(R.d)}</span><div class="need small">手上 ${M.st[R.k] || 0} 瓶・素材：${Object.entries(R.need).map(([n, q]) => `<span class="${(v.mats[n] || 0) >= q ? 'ok' : 'lack'}">${esc(n)} ${v.mats[n] || 0}/${q}</span>`).join('、')}</div></div>
+          <span class="gact"><button class="btn small" data-mix="${R.k}" ${why ? `disabled title="${why}"` : ''}>調 ${R.out} 瓶 ₣${fmt(R.cost)}</button></span></div>`;
+      }).join('') + '</div></section>';
+    }
     h += `<div class="chips">${['all', ...CAT.slots].map((s) => `<button class="chip ${shopSlot === s ? 'on' : ''}" data-sslot="${s}">${s === 'all' ? '全部' : esc(SN(s))}<i>${cnt(s)}</i></button>`).join('')}</div>`;
     for (const slot of CAT.slots) {
       if (shopSlot !== 'all' && shopSlot !== slot) continue;
@@ -978,10 +995,11 @@ document.body.addEventListener('click', (e) => {
       case 'dev': { const n = ac.querySelector('b'); if (confirm(`選「${n ? n.textContent : d.k}」當新的發展能力？\n一旦選了，就沒有回頭路。`)) cmd('dev', { k: d.k }); return; }
     }
   }
-  const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat]'); if (!b || b.disabled || !V) return;
+  const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat],[data-mix]'); if (!b || b.disabled || !V) return;
+  if (b.dataset.mix) return cmd('mix', { k: b.dataset.mix });
   if (b.dataset.sell) return cmd('sell', { what: b.dataset.sell });
   if (b.dataset.buygear) return cmd('buygear', { k: b.dataset.buygear });
-  if (b.dataset.craft) return cmd('craft', { k: b.dataset.craft, q: b.dataset.cq2 || 'plain' });
+  if (b.dataset.craft) return cmd('craft', { k: b.dataset.craft, q: b.dataset.cq2 || 'plain', p: (craftP[b.dataset.craft] || []).filter(Boolean) });
   if (b.dataset.sellmat) return cmd('sellmat', { n: b.dataset.sellmat });
   if (b.dataset.go) { const [f, zone] = b.dataset.go.split(':'); cmd('go', { f: +f, zone }); }
   else if (b.dataset.buy) cmd('buy', { n: +b.dataset.buy });

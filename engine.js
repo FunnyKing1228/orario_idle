@@ -436,10 +436,10 @@ function tickChar(c, now) {
   if (!c.mons.length) { if (AR().canAct(c)) c.atb = Math.min(1, c.atb + p.spd / 100 * TICK); c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * (1 + p.idleK) * TICK); return; }
   if (p.regen) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * p.regen * TICK);
   const az = areaHere(c);
-  if (az.lava) c.hp = Math.max(1, c.hp - p.maxhp * az.lava * TICK); // 熔岩：打起來就一直被烤（不會烤死，但血會被慢慢削掉）
+  if (az.lava && !(c.mix && c.mix.t.fire > 0)) c.hp = Math.max(1, c.hp - p.maxhp * az.lava * TICK); // 熔岩：打起來就一直被烤（不會烤死，但血會被慢慢削掉）
   // 行動條（詠唱中、暈眩、Mind Down 時不會動）
   if (AR().canAct(c)) {
-    c.atb += p.spd / 100 * TICK / p.gap * AR().speedK(c) * (1 - (az.chill || 0)); // 冰原：手腳凍僵，出手慢
+    c.atb += p.spd / 100 * TICK / p.gap * AR().speedK(c) * (1 - (c.mix && c.mix.t.cold > 0 ? 0 : az.chill || 0)); // 冰原：手腳凍僵，出手慢
     if (c.atb >= 1) { c.atb -= 1; playerAct(c); }
   }
   for (const m of [...c.mons]) {
@@ -731,10 +731,10 @@ function craftNeed(g, q) {
   if (Q.gold) need[D.rmatName('gold')] = Q.gold * t;
   return { need, cost: Math.round(g.cost * Q.ck) };
 }
-function craftGear(c, k, q = 'plain') {
+function craftGear(c, k, q = 'plain', picks) {
   const g = D.GEAR[k]; if (!g || g.src !== 'craft') return '做不了這個。';
   if (!D.CRAFT_Q[q]) q = 'plain';
-  const { need, cost } = craftNeed(g, q);
+  const SM = require('./smith'), { need } = craftNeed(g, q), cost = SM.craftCost(c, craftNeed(g, q).cost);
   for (const [n, x] of Object.entries(need)) if (((c.mats || {})[n] || 0) < x) return `素材不夠：${n} 要 ${x} 個。`;
   if (c.money < cost) return '工錢不夠。';
   if (c.inv.length >= INV_MAX) return '背包滿了。';
@@ -745,9 +745,11 @@ function craftGear(c, k, q = 'plain') {
     const L = { fine: [1, 2], rare: [3, 4], named: [4, 4] }[q];
     it.lines = I.rollLines(R, it.slot, it.band, L[0] + Math.floor(rnd() * (L[1] - L[0] + 1)));
     if (q === 'named') { it.n = '名匠・' + it.n; it.d = '鐵匠拿出壓箱的金核，花了好幾天打出來的作品。'; }
+    SM.smithLines(c, it, picks);
   }
+  SM.smithDone(c, it, q);
   c.money -= cost; c.inv.push(it); c.invVer++;
-  log(c, q === 'plain' ? 'loot' : `loot rare q-${q}`, `鐵匠替你做好了 ${it.n}（${D.CRAFT_Q[q].n}），放進背包了。`);
+  log(c, q === 'plain' ? 'loot' : `loot rare q-${q}`, SM.has(c, 'smith') ? `你在工坊借了爐子，親手打好了 ${it.n}（${D.CRAFT_Q[q].n}）。` : `鐵匠替你做好了 ${it.n}（${D.CRAFT_Q[q].n}），放進背包了。`);
   return null;
 }
 
@@ -1018,4 +1020,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s) => emit(s)
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./world', './arts', './party', './market', './travel', './boutique']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./world', './arts', './party', './market', './travel', './boutique', './smith']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
