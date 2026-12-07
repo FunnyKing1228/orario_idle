@@ -168,7 +168,7 @@ const DEN_GK = Number(process.env.DEN_GK || .18);
 // ---------------- 地下城 ----------------
 function spawn(c, forceK) {
   const f = c.loc.f, z = areaHere(c);
-  const k = forceK || (z.rare && rnd() < z.rare[1] * (PAS(c, 'lure') ? 3 : 1) ? z.rare[0] : pick(z.mons)), b = D.MON[k], fk = b.fixed ? 1 : D.floorK(f);
+  const k = forceK || (z.rare && rnd() < z.rare[1] * (PAS(c, 'lure') ? 3 : 1) * (H.api.ecoRareK ? H.api.ecoRareK(c) : 1) ? z.rare[0] : pick(z.mons)), b = D.MON[k], fk = b.fixed ? 1 : D.floorK(f);
   // 稀有怪不吃區域倍率（牠本身就是重點）
   const hk = b.rare ? 1 : z.hpK, ak = b.rare ? 1 : z.atkK;
   const pk = PY().hpK(c); // 組隊：人多，怪也比較耐打（成長照原本的強度算，見 arts 的 powOf）
@@ -190,6 +190,7 @@ function spawn(c, forceK) {
   c.mons.push(m);
   { const co = PY().CO().coOf(c); if (co) m.co = co; } // 真人組隊：整隊共用的怪
   F.decorate(c, m);
+  if (H.api.ecoSpawn && !forceK) H.api.ecoSpawn(c, m); // 地城的生態：區域之主
   if (m.elite || m.k === 'mino') {} // 強化種、牛頭人在 fun.js 另外寫紀錄
   else if (m.rare) { log(c, 'rare', `稀有怪物 ${m.n} 出現了！`, 1); emit(`${c.name} 在 B${f} 遇到了稀有怪物「${m.n}」。`); }
   else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));

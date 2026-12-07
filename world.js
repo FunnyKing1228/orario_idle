@@ -1640,9 +1640,50 @@ H.on('dungeonTick', (c, p) => {
   encounter(c, p);
 });
 
+// ---------------- 地城的生態（K6）----------------
+// 每個區域一個看不見的狩獵壓力（全伺服器共用）：擊殺加上去，時間退掉。壓力高 → 稀有怪、強化種變多；到頂出現區域之主。
+const ECO = { perKill: 1 / 60, keep: .65, lordAt: 100, lordP: .08, minF: 3 };
+const ecoKey = (c) => c.loc && c.loc.f >= ECO.minF && !c.loc.town ? `${c.loc.f}:${c.loc.zone || 'main'}` : null;
+function ecoOf(key) {
+  W.eco = W.eco || {};
+  const e = W.eco[key] || (W.eco[key] = { p: 0, t: W.sec });
+  if (W.sec > e.t) { e.p *= Math.pow(ECO.keep, (W.sec - e.t) / 3600); e.t = W.sec; if (e.p < .001 && !e.lord) e.p = 0; }
+  return e;
+}
+const ecoP = (c) => { const k = ecoKey(c); return k ? Math.min(100, ecoOf(k).p) : 0; };
+function ecoKill(c, m) {
+  const k = ecoKey(c); if (!k) return;
+  const e = ecoOf(k);
+  if (m.ecoLord) {
+    e.p = 0; e.lord = 0;
+    addNews(`${c.name} 在 B${c.loc.f} 打倒了區域之主「${m.n.replace('區域之主・', '')}」。`, 'rare', true);
+    A.log(c, 'loot q-named', `${m.n} 倒下了。這一帶的空氣一下子輕了起來。`);
+    for (let i = 0; i < 2; i++) { const it = I.rollDrop(A.R, c.loc.f, true, 1); if (it) A.pickUp(c, it); }
+    return;
+  }
+  if (m.co && m._cok) return;
+  const was = e.p; e.p = Math.min(ECO.lordAt + 20, e.p + ECO.perKill);
+  if (was < ECO.lordAt && e.p >= ECO.lordAt && !e.lord) { e.lord = 1; A.log(c, 'danger ev', '有什麼大東西在這附近進食。岩壁上全是被啃過的魔石碎片。'); }
+  else if (was < 60 && e.p >= 60) A.log(c, 'ev', '地上的魔石好像被什麼吃掉了。強化種的氣息越來越濃。');
+  else if (was < 30 && e.p >= 30) A.log(c, 'ev', '這一帶的怪物好像變少了，岩壁上有被啃過的魔石碎片。');
+}
+function ecoSpawn(c, m) {
+  const k = ecoKey(c); if (!k || m.rare || m.ext || m.lord || m.elite) return;
+  const e = ecoOf(k); if (e.lord !== 1 || rnd() > ECO.lordP) return;
+  if (c.mons.some((x) => x.ecoLord)) return;
+  e.lord = 2; // 出現了（打倒才會歸零；逃走的話之後還會再出來）
+  m.ecoLord = 1; m.elite = true; m.hp = m.maxhp = Math.round(m.maxhp * 6); m.atk *= 1.6; m.def *= 1.4; m.dex *= 1.2; m.val *= 12; m.lv += 3;
+  m.n = '區域之主・' + m.n;
+  A.log(c, 'danger ev', `${m.n} 從陰影裡走了出來。吃了太多魔石，身體大得不像話。`);
+}
+A.ecoP = ecoP; A.ecoRareK = (c) => 1 + ecoP(c) / 100; A.ecoSpawn = ecoSpawn;
+// 區域之主逃掉：之後還會再出來
+H.on('town', (c) => { const busy = chars().some((o) => (o.mons || []).some((m) => m.ecoLord)); if (!busy) for (const e of Object.values(W.eco || {})) if (e.lord === 2) e.lord = 1; });
+
 H.on('kill', (c, m) => {
   ensure();
   const d = wdOf(c), x = wx(c), f = c.loc.f;
+  ecoKill(c, m);
   packKill(c);
   rvKill(c);
   if (m.xen != null) xenosKilled(c, m);
@@ -2339,6 +2380,7 @@ function lightView(c) {
     packs: (W.lost || []).filter((p) => p.owner === c.id || p.by === c.id).map((p) => ({ f: p.f, zn: p.zn, v: packV(p), mine: p.owner === c.id, on: p.on, by: !!p.by, left: Math.max(0, Math.round((PACK_LIFE - (W.sec - p.at)) / 60)) })) };
   if (!d.god) v.pick = Object.keys(WD.FAMS).filter((k) => WD.START_FAMS.includes(k) || !joinWhy(c, k)).map((k) => famCard(c, k));
   if (d.titleNew) v.title = d.titleNew;
+  { const ep = ecoP(c), e = ecoKey(c) && W.eco && W.eco[ecoKey(c)]; if (e && e.lord) v.eco = '有什麼大東西在這附近進食。'; else if (ep >= 60) v.eco = '地上幾乎看不到魔石，強化種的氣息很濃。'; else if (ep >= 30) v.eco = '怪物好像變少了，岩壁上有被啃過的魔石碎片。'; }
   const w = d.god && W.wars.find((y) => y.pc && y.b === d.god && y.phase !== 'done');
   if (w) v.war = { id: w.id, a: w.a, aN: famN(w.a), god: godN(w.a), phase: w.phase, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
   if (x.offer) { const n = npcById(x.offer.id), X = x.offer.k === 'xenos' ? XENOS[x.offer.xi] : null; v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : '', p: x.offer.p, t: Math.ceil(x.offer.t) }; }

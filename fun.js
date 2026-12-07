@@ -152,8 +152,10 @@ function fire(c, p) {
   const f = c.loc.f, z = X.area(c);
   const ok = Object.entries(EV).filter(([k, v]) => f >= v.f && (!v.to || f <= v.to) && (!v.maxLv || c.lv <= v.maxLv)
     && !(k === 'party' && z.cap <= 1) && !(k === 'mino' && c.cnt.minoSeen && X.rnd() < .5));
-  let r = X.rnd() * ok.reduce((a, [, v]) => a + v.w, 0), k = ok[0][0];
-  for (const [kk, v] of ok) { r -= v.w; if (r <= 0) { k = kk; break; } }
+  const H_ = require('./hooks'), ep = H_.api.ecoP ? H_.api.ecoP(c) : 0; // 地城的生態：壓力高，強化種的比例變高（事件總頻率不變）
+  const wOf = (kk, v) => v.w * (kk === 'elite' ? 1 + ep / 100 : 1);
+  let r = X.rnd() * ok.reduce((a, [kk, v]) => a + wOf(kk, v), 0), k = ok[0][0];
+  for (const [kk, v] of ok) { r -= wOf(kk, v); if (r <= 0) { k = kk; break; } }
   const fk = D.floorK(f);
   switch (k) {
     case 'party':
@@ -253,13 +255,22 @@ function decorate(c, m) {
   tell(c, 'rare ev', `${m.n} 出現了！眼睛泛著紅光，體型比同類大了一圈。`);
 }
 
+// 強化種的偉業：每小時最多 ELITE_EXC_H 次（地城的生態讓強化種變多，偉業不能跟著變快；單人平常一小時 2–3 隻）
+const ELITE_EXC_H = 4;
+function eliteExcOk(c) {
+  const wt = require('./hooks').api.worldTime; let now = Date.now() / 1000;
+  if (typeof wt === 'function') { try { const t = wt(); if (t && isFinite(t.sec)) now = t.sec; } catch (e) { /* */ } }
+  const L = (c.ev.eex = (c.ev.eex || []).filter((t) => now - t < 3600));
+  if (L.length >= ELITE_EXC_H) return false;
+  L.push(now); return true;
+}
 function onKill(c, m) {
   const e = c.ev, f = c.loc.f;
   cnt(c, 'kill');
   if (e.cur && e.cur.k === 'party' && !m._cok) e.cur.kills++; // 組隊的怪由 coop.kill 算在隊長身上（一隻只算一次）
   if (m.elite) {
     cnt(c, 'elite');
-    addExc(c, 1, `打倒強化種（${m.n.replace('強化種・', '')}）`);
+    if (eliteExcOk(c)) addExc(c, 1, `打倒強化種（${m.n.replace('強化種・', '')}）`);
     const it = I.rollDrop(X.R, f, true, 1); if (it) X.pickUp(c, it);
   }
   if (m.k === 'mino') {
