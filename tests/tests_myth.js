@@ -17,7 +17,7 @@ t('神匠基本 ×1.5', Math.abs(I.fixedOf(my).atkPct - my.fixed.atkPct * 1.5) <
 const mk = (k) => { const c = E.newChar('m' + k, 'm' + k, 'dagger'); c.loc = { f: 1, zone: 'main' }; c.state = 'hunt'; c.sess = { val: 0, dealt: 0, taken: 0, secs: 0, faints: 0, kills: 0 }; c.online = true; return c; };
 const equipN = (c, f) => { const it = I.makeNamed(rnd, f); c.inv.push(it); E.equip(c, it.id); return it; };
 { const c = mk('ex'); equipN(c, 1); E.spawn(c); const m = c.mons[0]; m.hp = m.maxhp * .25; m.maxhp = m.maxhp; const p = E.stats(c);
-  AR.strike(c, p, m, .01, '輕輕碰', false, { noGain: 1 }); t('處刑：殘血直接收掉', !c.mons.includes(m)); t('處刑後下一刀立刻出手', c.atb >= 1); }
+  E.setRandom(() => .02); AR.strike(c, p, m, .01, '輕輕碰', false, { noGain: 1 }); E.setRandom(Math.random); t('處刑：殘血直接收掉', !c.mons.includes(m)); t('處刑後下一刀立刻出手', c.atb >= 1); }
 { const c = mk('fs'); equipN(c, 2); c.atb = 0; E.spawn(c); t('踏光：新怪出現先手', c.atb >= 1); }
 { const c = mk('sh'); equipN(c, 8); E.spawn(c); const m = c.mons[0]; m.atk = 9999; const p = E.stats(c); c.hp = p.maxhp; AR.hitPlayer(c, m, p);
   t('硬殼：一下最多 12%', p.maxhp - c.hp <= Math.ceil(p.maxhp * .12) + 1, `${p.maxhp - c.hp}/${p.maxhp}`); }
