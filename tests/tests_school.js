@@ -41,4 +41,34 @@ t('下一次排在 30 天後', S.at > S.end - 1 || S.at >= d0 + 30, S.at);
 // 錄取：畢業生的潛力留在 NPC 身上
 const r = E.command(c, { a: 'w_hire', id: app.id }); const n = W.npcs.find((x) => x.id === app.id);
 t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.potK === app.potK, r);
+// ---- 學區二：實習、模擬戰 ----
+{ const sc = SC.S(); SC.dock(sc, A.clock().day); c.loc = { town: true }; c.intern = null;
+  const st = sc.stu[2]; st.lv = 1; st.aff = {};
+  t('帶去實習', E.command(c, { a: 'sch_intern', id: st.id }) === null && c.intern && c.intern.cap === 5);
+  t('一次只能帶一個', E.command(c, { a: 'sch_intern', id: sc.stu[3].id }).includes('已經'));
+  c.loc = { f: 3, zone: 'main' }; for (let i = 0; i < 90; i++) H.run('kill', c, {});
+  t('記打倒數', c.intern.kills === 90);
+  const p0 = c.wd.schP || 0; c.loc = { town: true }; H.run('town', c, false);
+  t('回地面結算：A、好感 +15、點數 +3', !c.intern && st.aff.sc === 15 && c.wd.schP === p0 + 3 && st.learn === 'sword', [st.aff, c.wd.schP]);
+  t('同一天不能再帶同一個', E.command(c, { a: 'sch_intern', id: st.id }).includes('今天'));
+  // 走太深：學生折返
+  const s2 = sc.stu[4]; s2.lv = 2; s2.aff = { sc: 30 };
+  E.command(c, { a: 'sch_intern', id: s2.id }); t('Lv2 可以到 B7', c.intern.cap === 7);
+  c.loc = { f: 8, zone: 'x' }; H.run('kill', c, {}); t('走太深：學生折返、好感 −10', !c.intern && s2.aff.sc === 20, s2.aff);
+  // 倒下：學生受傷、公會評價下降
+  const s3 = sc.stu[5]; s3.aff = { sc: 30 }; c.loc = { town: true }; E.command(c, { a: 'sch_intern', id: s3.id });
+  const g0 = c.wd.guild; c.loc = { f: 2, zone: 'main' }; H.run('faint', c, {});
+  t('倒下：好感 −15、公會 −3', !c.intern && s3.aff.sc === 15 && c.wd.guild === g0 - 3, [s3.aff, c.wd.guild, g0]);
+  // 別人帶著的學生不能帶
+  const c2 = E.newChar('sd', 'sd', 'dagger'); c2.loc = { town: true }; world.chars.sd = c2; c2.wd = c2.wd || {}; WM._pvp.lightView(c2); c2.wd.god = 'loki';
+  const s4 = sc.stu[6]; E.command(c2, { a: 'sch_intern', id: s4.id }); c.loc = { town: true };
+  t('別人帶著的不能帶', E.command(c, { a: 'sch_intern', id: s4.id }).includes('別人'));
+  // 開船時實習自動結束
+  SC.SCH.npcJoin = 0; SC.leave(sc, A.clock().day); SC.SCH.npcJoin = .35; t('開船：實習結束', !c2.intern);
+  // 模擬戰
+  SC.dock(sc, A.clock().day); c.wd.schMock = null; const p1 = c.wd.schP;
+  t('模擬戰', E.command(c, { a: 'sch_mock' }) === null && c.wd.schP > p1 && sc.stu.filter((x) => (x.aff.sc || 0) > 0).length === 3);
+  t('一天一次', E.command(c, { a: 'sch_mock' }).includes('今天'));
+  const v2 = H.merge('worldView', c).sch; t('畫面：點數、模擬戰', v2.pts === c.wd.schP && v2.mockDone && v2.stu[0].cap >= 5, v2.pts);
+}
 console.log(`school: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

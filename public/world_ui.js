@@ -468,10 +468,12 @@
         else if (Sc.st === 'ann') h += `<div class="small gold mt">學區的船 ${Sc.in} 天後靠岸。</div>`;
         else {
           h += `<div class="cardh">學區停靠中 <span class="dim small">第 ${Sc.yr} 次・還有 ${Sc.left} 天開船</span></div>`;
-          h += `<div class="dim small">接待：${Object.values(Sc.host).map((T) => esc(T.n)).join('、')}（每個學生一天一次）。</div>`;
+          h += `<div class="dim small">接待：${Object.values(Sc.host).map((T) => esc(T.n)).join('、')}（每個學生一天一次）。學區點數 ${Sc.pts}</div>`;
+          if (Sc.intern) h += `<div class="small gold">實習中：${esc(Sc.intern.n)} 跟著你（B${Sc.intern.cap} 以內）・打倒 ${Sc.intern.kills} 隻。回到地面就結算。</div>`;
+          h += `<div class="row"><button class="btn small" data-wa="sch_mock" ${dis(!town || Sc.mockDone, !town ? '要在地面' : '今天比過了')}>模擬戰（三個學生挑戰你）</button></div>`;
           h += Sc.stu.map((s) => `<div class="wfm"><div class="wch"><b>${esc(s.n)}</b><span class="dim small">Lv.${s.lv}・${esc(s.wt)}・${esc(s.pers)}</span><span class="sp"></span><span class="gold small" title="${esc(s.potD)}">${esc(s.pot)}</span></div>
             <div class="row small"><span class="dim">今天在${esc(s.vis)}參訪${s.mine ? '（你們家！）' : ''}</span><span class="sp"></span>${pbar(s.aff)}<span class="${s.aff >= Sc.need ? 'gold' : ''}">好感 ${s.aff}</span></div>
-            <div class="row">${s.done ? '<span class="dim small">今天陪過了。</span>' : Object.entries(Sc.host).map(([k, T]) => `<button class="btn small" data-wa="sch_host" data-wid="${s.id}" data-wk="${k}" ${dis(!town || (k === 'tour' && !s.mine) || (k === 'demo' && ((OI.V && OI.V.lv) || 1) <= s.lv), !town ? '要在地面' : k === 'tour' ? '只有今天來你們家參訪的學生' : '等級要比學生高')}>${esc(T.n)}${T.cost ? ` ₣${fmt(T.cost * s.lv)}` : ''}</button>`).join('')}</div></div>`).join('');
+            <div class="row">${s.intDone || s.intBusy || Sc.intern ? '' : `<button class="btn small primary" data-wa="sch_intern" data-wid="${s.id}" ${dis(!town, '要在地面')}>帶去實習（B${s.cap} 以內）</button>`}${s.done ? '<span class="dim small">今天陪過了。</span>' : Object.entries(Sc.host).map(([k, T]) => `<button class="btn small" data-wa="sch_host" data-wid="${s.id}" data-wk="${k}" ${dis(!town || (k === 'tour' && !s.mine) || (k === 'demo' && ((OI.V && OI.V.lv) || 1) <= s.lv), !town ? '要在地面' : k === 'tour' ? '只有今天來你們家參訪的學生' : '等級要比學生高')}>${esc(T.n)}${T.cost ? ` ₣${fmt(T.cost * s.lv)}` : ''}</button>`).join('')}</div></div>`).join('');
         }
         if (Sc.hist) h += `<div class="cardh mt">上一次的學生（第 ${Sc.hist.yr} 次）</div><div class="dim small">${Sc.hist.stu.map((s) => `${esc(s.n)}${s.gone ? `→${esc(s.gone)}` : ''}`).join('、')}</div>`;
         return h;
@@ -646,6 +648,8 @@
       case 'w_meal': case 'w_hipot': return cmd(a, { k: d.wk, n: +d.wk || 1 });
       case 'msw_buy': return cmd(a, { g: d.wk, el: d.wid });
       case 'sch_host': return cmd(a, { id: d.wid, k: d.wk });
+      case 'sch_intern': if (confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;
+      case 'sch_mock': return cmd(a);
       case 'mw_buy': { const sub = ($('wMwSub') || {}).value || 'sword', G = OI.V && OI.V.world && OI.V.world.shop && OI.V.world.shop.mw; const cost = G ? G.g[d.wk].cost[sub] : 0; if (!confirm(`買一把${G ? G.el[d.wid] : ''}之${G ? G.g[d.wk].n : '魔劍'}（${sub && G ? G.subs.find((x) => x.k === sub).n : ''}）？₣${fmt(cost)}`)) return; return cmd(a, { g: d.wk, el: d.wid, sub }); }
       case 'w_forge': if (confirm(`訂做${d.wl || '一件裝備'}？`)) cmd('w_forge', { slot: d.wk, src: d.wid }); return;
       case 'w_treat': return cmd('w_treat', { id: d.wid, gift: d.wk === 'gift' });
