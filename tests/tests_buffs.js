@@ -44,4 +44,7 @@ for (const [k, L] of Object.entries(WD.BOUNTY_TXT)) t(`懸賞 ${k}：都用 {fam
 for (const [k, L] of Object.entries(WD.HARASS)) t(`騷擾 ${k}：至少 6 句`, L.length >= 6, L.length);
 t('騷擾：遇襲的家人不寫成「他」', !WD.HARASS.ambush.some((s) => /把他|他打/.test(s)));
 
+// 更新恩惠時主神的台詞：每位至少 8 句（塔納托斯話少，5 句），不重複
+{ const all = { ...WD.FAMS, ...WD.NEWFAMS };
+  for (const [k, F] of Object.entries(all)) { const U = F.up || []; t(`${F.god} 的更新台詞夠多`, U.length >= (k === 'thanatos' ? 5 : 8), U.length); t(`${F.god} 的更新台詞不重複`, new Set(U).size === U.length); } }
 console.log(`buffs: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
