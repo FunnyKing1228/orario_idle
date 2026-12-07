@@ -852,7 +852,7 @@ function gearRow(g, right) {
   return `<div class="grow"><div><b>${esc(g.n)}</b><div class="dim small">${esc(g.line || '')}</div></div><div class="gact">${right}</div></div>`;
 }
 // ---------------- 商店：跟身上的比較（跟裝備頁同一套比較表；戰鬥數值由 previewAll 的 shop 一起算）----------------
-let shopSel = null, shopSlot = store('oi_sslot', 'all');
+let shopSel = null, shopSlot = store('oi_sslot', 'all'), shopSub = store('oi_ssub', 'all'); // shopSub：武器再按種類分
 const craftQ = {}; // 每件配方選的品質
 const craftP = {}; // 鍛冶：每件配方指定的屬性
 document.addEventListener('change', (e) => { const s = e.target.closest && e.target.closest('[data-spk]'); if (!s) return; const a = craftP[s.dataset.spk] || (craftP[s.dataset.spk] = []); a[+s.dataset.spi] = s.value; if (V) renderTab(V); });
@@ -886,18 +886,25 @@ function shopRow(g, v, town) {
   let h = `<div class="srow2 irow ${on ? 'sel' : ''}" data-sg="${g.k}" tabindex="0"><div class="in2"><b>${esc(g.n)}</b><span class="dim small">${esc(g.line || '')}</span>${need}</div>` +
     `<span class="pvm" data-pvm="${it.id}"></span><span class="gact">${act}</span></div>`;
   if (on) {
-    const t = cmpTarget(it, false);
-    h += `<div class="gdet q-plain"><div class="ihead"><b>${esc(g.n)}</b><span class="qtag">正品</span><span class="sp"></span><button class="x" data-sg="${g.k}" title="收起（Esc）" aria-label="收起">×</button></div>
+    const t = cmpTarget(it, false), cq = g.src === 'craft' ? craftQ[g.k] || 'plain' : 'plain';
+    const QL = { fine: '1–2', rare: '3–4', named: '4' }[cq];
+    h += `<div class="gdet q-${cq}"><div class="ihead"><b>${cq === 'named' ? '名匠・' : ''}${esc(g.n)}</b><span class="qtag q-${cq} qn">${esc((CAT.craftQ && CAT.craftQ[cq]) || '正品')}</span><span class="sp"></span><button class="x" data-sg="${g.k}" title="收起（Esc）" aria-label="收起">×</button></div>
       <div class="dim small">${esc(subN(it))}・${g.src === 'shop' ? '商店貨（不能強化）' : '訂做（可以強化）'}</div>`;
     for (const [k, s2] of equipNotes(it, false)) h += `<div class="note ${k}">${esc(s2)}</div>`;
+    // 上品以上：基本數值一樣，另外隨機附加幾條屬性（極品、名匠還能從蒼晶、金核拿到更高的階）
+    if (QL && CAT.affSlots) {
+      const opts = Object.keys(CAT.affSlots).filter((k) => CAT.affSlots[k].includes(g.slot)).map((k) => (CAT.aff && CAT.aff[k] ? CAT.aff[k].n : k));
+      h += `<div class="note q-${cq}">${esc(CAT.craftQ[cq])}：基本數值同正品，另外隨機附加 <b>${QL}</b> 條屬性${cq === 'named' ? '，並刻上名匠的名號' : ''}${v.smith ? `（親手打能指定 ${v.smith.picks} 條）` : ''}。</div>`;
+      h += `<div class="dim small">這個部位可能出現：${opts.map(esc).join('、')}</div>`;
+    }
     h += `<div class="gcmp"><div class="cmpsec"><div class="cmph">${t.cur ? `屬性 <span class="dim">vs 身上的${esc(SN(t.slot))}「${esc(t.cur.n)}」</span>` : `屬性 <span class="dim">（${esc(SN(t.slot))}目前是空的）</span>`}</div>${attrCmp(it, t)}</div>
-      <div class="cmpsec"><div class="cmph">換上後的戰鬥數值</div><div class="fcmp" data-pvid="${it.id}"><div class="dim small">計算中…</div></div></div></div></div>`;
+      <div class="cmpsec"><div class="cmph">換上後的戰鬥數值${QL ? ' <span class="dim">（不含隨機屬性）</span>' : ''}</div><div class="fcmp" data-pvid="${it.id}"><div class="dim small">計算中…</div></div></div></div></div>`;
   }
   return h;
 }
 function renderShop(v) {
   const town = !!v.loc.town;
-  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, !!CAT, !!G, JSON.stringify(craftQ), JSON.stringify(craftP), v.smith, v.mixv, v.od], () => {
+  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, shopSub, !!CAT, !!G, JSON.stringify(craftQ), JSON.stringify(craftP), v.smith, v.mixv, v.od], () => {
     if (!CAT || !G) { $('tab-shop').innerHTML = '<div class="empty-s">讀取商品中…</div>'; return; }
     const L = CAT.gear.filter((x) => x.src === 'shop' || x.src === 'craft');
     const cnt = (s) => L.filter((x) => s === 'all' || x.slot === s).length;
@@ -916,9 +923,12 @@ function renderShop(v) {
       }).join('') + '</div></section>';
     }
     h += `<div class="chips">${['all', ...CAT.slots].map((s) => `<button class="chip ${shopSlot === s ? 'on' : ''}" data-sslot="${s}">${s === 'all' ? '全部' : esc(SN(s))}<i>${cnt(s)}</i></button>`).join('')}</div>`;
+    // 武器：再按種類分（短刀、短劍、大劍、長槍）
+    const subs = [...new Set(L.filter((x) => x.slot === 'weapon').map((x) => x.sub))].filter(Boolean);
+    if (shopSlot === 'weapon' && subs.length > 1) h += `<div class="chips">${['all', ...subs].map((s) => `<button class="chip ${shopSub === s ? 'on' : ''}" data-ssub="${s}">${s === 'all' ? '全部武器' : esc(CAT.wtype[s] || s)}<i>${L.filter((x) => x.slot === 'weapon' && (s === 'all' || x.sub === s)).length}</i></button>`).join('')}</div>`;
     for (const slot of CAT.slots) {
       if (shopSlot !== 'all' && shopSlot !== slot) continue;
-      const S = L.filter((x) => x.slot === slot); if (!S.length) continue;
+      const S = L.filter((x) => x.slot === slot && (slot !== 'weapon' || shopSlot !== 'weapon' || shopSub === 'all' || x.sub === shopSub)); if (!S.length) continue;
       const cur = G.eq[slot];
       h += `<section class="gsec"><div class="sech"><b>${esc(SN(slot))}</b><span class="dim small">身上：${cur ? `<span class="q-${cur.q} qn">${iname(cur)}</span>` : '（空）'}</span></div><div class="ilist">`;
       h += S.map((g) => shopRow(g, v, town)).join('') + '</div></section>';
@@ -1033,6 +1043,7 @@ document.body.addEventListener('click', (e) => {
   const es = e.target.closest('[data-eqslot]');
   if (es) { const id = es.dataset.item || null; invSlot = sel === id && invSlot === es.dataset.eqslot ? 'all' : es.dataset.eqslot; sel = sel === id ? null : id; cmpOff = false; if (V) renderTab(V); return; }
   const ii = e.target.closest('[data-item]'); if (ii && !e.target.closest('button')) { pickItem(ii.dataset.item); return; }
+  const sb = e.target.closest('[data-ssub]'); if (sb) { shopSub = sb.dataset.ssub; keep('oi_ssub', shopSub); shopSel = null; if (V) renderTab(V); return; }
   const ss = e.target.closest('[data-sslot]'); if (ss) { shopSlot = ss.dataset.sslot; keep('oi_sslot', shopSlot); shopSel = null; if (V) renderTab(V); return; }
   const sg = e.target.closest('[data-sg]'); if (sg && (!e.target.closest('button') || e.target.closest('.x'))) { shopSel = shopSel === sg.dataset.sg ? null : sg.dataset.sg; if (V) renderTab(V); return; }
   const ch = e.target.closest('[data-islot]'); if (ch) { invSlot = ch.dataset.islot; if (V) renderTab(V); return; }

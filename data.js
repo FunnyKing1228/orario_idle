@@ -489,6 +489,23 @@ const GEAR = {
   golsword:    { slot: 'w', n: '巨人骨劍',     t: 'sword',  atk: 37, dex: 50, crit: .08, cost: 380000, src: 'craft', need: { '歌利亞的牙': 1, '水晶螳螂的鐮刀': 3 } },
   golhammer:   { slot: 'w', n: '巨人牙大劍',   t: 'heavy',  atk: 56, spd: -.1, crit: .06, cost: 380000, src: 'craft', need: { '歌利亞的牙': 1, '熊獸的爪': 2 } },
   golspear:    { slot: 'w', n: '巨人牙槍',     t: 'spear',  atk: 36, dex: 130, cost: 380000, src: 'craft', need: { '歌利亞的牙': 1, '戰鬥野豬的獠牙': 4 } },
+  // 深層訂做武器（2026-12-07 使用者：新樓層要有新武器）：數值對齊各層掉落的正品，b 照樓層給（附加屬性、蒼晶金核的數量跟著深）
+  crabknife:   { slot: 'w', n: '鐵螯短刀',     t: 'dagger', atk: 39, spd: .15, crit: .15, cost: 800000, b: 10, src: 'craft', need: { '鐵甲蟹的螯': 6, '人魚戰士的鱗': 2 } },
+  mermsword:   { slot: 'w', n: '人魚鱗劍',     t: 'sword',  atk: 45, dex: 70, crit: .09, cost: 800000, b: 10, src: 'craft', need: { '人魚戰士的鱗': 6, '激流水蛇的皮': 2 } },
+  salamblade:  { slot: 'w', n: '火蜥蜴大劍',   t: 'heavy',  atk: 68, crit: .07, cost: 800000, b: 11, src: 'craft', need: { '火蜥蜴的鱗': 5, '黑曜石': 3 } },
+  serpspear:   { slot: 'w', n: '激流蛇槍',     t: 'spear',  atk: 43, dex: 170, cost: 800000, b: 10, src: 'craft', need: { '激流水蛇的皮': 4, '鐵甲蟹的螯': 3 } },
+  cwolfknife:  { slot: 'w', n: '晶狼牙短刀',   t: 'dagger', atk: 61, spd: .16, crit: .16, cost: 2000000, b: 14, src: 'craft', need: { '晶狼的牙': 6, '晶蠍的尾針': 2 } },
+  bonekingsw:  { slot: 'w', n: '骸骨王之劍',   t: 'sword',  atk: 70, dex: 95, crit: .1, cost: 2000000, b: 14, src: 'craft', need: { '骸骨王的王冠': 1, '亡者的骨片': 6 } },
+  ghoulaxe:    { slot: 'w', n: '屍鬼爪戰斧',   t: 'heavy',  atk: 107, crit: .08, cost: 2000000, b: 14, src: 'craft', need: { '屍食鬼的爪': 6, '亡者的骨片': 3 } },
+  amphispear:  { slot: 'w', n: '雙頭蛇毒槍',   t: 'spear',  atk: 68, dex: 220, cost: 2000000, b: 14, src: 'craft', need: { '雙頭水蛇的毒牙': 2, '雙頭水蛇的鱗': 4 } },
+  hellknife:   { slot: 'w', n: '地獄犬牙短刀', t: 'dagger', atk: 94, spd: .17, crit: .17, cost: 5000000, b: 18, src: 'craft', need: { '地獄犬的牙': 6, '火鳥的羽毛': 2 } },
+  iwyrmsword:  { slot: 'w', n: '冰晶蛇鱗劍',   t: 'sword',  atk: 109, dex: 130, crit: .11, cost: 5000000, b: 18, src: 'craft', need: { '冰晶蛇的鱗': 6, '冰霧女妖的面紗': 1 } },
+  udaeusblade: { slot: 'w', n: '黑骸骨大劍',   t: 'heavy',  atk: 165, crit: .09, cost: 5000000, b: 18, src: 'craft', need: { '黑骸骨巨人的黑劍': 1, '黑骸骨巨人的骨': 4 } },
+  fwyrmspear:  { slot: 'w', n: '赤炎龍逆鱗槍', t: 'spear',  atk: 105, dex: 290, cost: 5000000, b: 18, src: 'craft', need: { '赤炎龍的逆鱗': 2, '地獄犬的牙': 3 } },
+  stalkblade:  { slot: 'w', n: '潛伏者的影刃', t: 'dagger', atk: 146, spd: .18, crit: .18, cost: 12000000, b: 22, src: 'craft', need: { '潛伏者的短刀': 4, '影獸的爪': 4 } },
+  fomorsword:  { slot: 'w', n: '弗摩爾角劍',   t: 'sword',  atk: 170, dex: 170, crit: .12, cost: 12000000, b: 22, src: 'craft', need: { '弗摩爾的角': 4, '荒野巨蜥的鱗': 4 } },
+  behemhammer: { slot: 'w', n: '古代巨獸骨鎚', t: 'heavy',  atk: 257, crit: .1, cost: 12000000, b: 23, src: 'craft', need: { '古代巨獸的骨': 3, '獨眼巨魔的角': 1 } },
+  wyvernspear: { slot: 'w', n: '飛龍翼槍',     t: 'spear',  atk: 164, dex: 380, cost: 12000000, b: 22, src: 'craft', need: { '荒野飛龍的翼膜': 4, '黑角獸的角': 2 } },
   // 防具
   none:      { slot: 'a', n: '布衣',       def: 0, cost: 0, src: 'start' },
   coat:      { slot: 'a', n: '冒險者外套', def: 1, dex: 5, cost: 400, src: 'shop' },
@@ -522,7 +539,7 @@ const bandOfCost = (c) => c < 3000 ? 1 : c < 8000 ? 2 : c < 20000 ? 3 : c < 4000
 for (const [k, g] of Object.entries(GEAR)) {
   const fixed = {};
   for (const [a, b] of Object.entries(KEYMAP)) if (g[a] > 0) fixed[b] = a === 'kheal' ? Math.round(g[a] * 100) : g[a];
-  GEAR[k] = { k, slot: g.slot === 'w' ? 'weapon' : g.slot === 'a' ? 'armor' : OLD_SLOT[k], sub: g.t || '', n: g.n, fixed, cost: g.cost, src: g.src, need: g.need || null, b: bandOfCost(g.cost) };
+  GEAR[k] = { k, slot: g.slot === 'w' ? 'weapon' : g.slot === 'a' ? 'armor' : OLD_SLOT[k], sub: g.t || '', n: g.n, fixed, cost: g.cost, src: g.src, need: g.need || null, b: g.b || bandOfCost(g.cost) };
 }
 // 新欄位的商店基本款
 Object.assign(GEAR, {
