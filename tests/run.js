@@ -1,6 +1,7 @@
 // 跑全部測試：node tests/run.js        （含多人連線 tests_mp，約 150 秒）
 //             node tests/run.js --quick（跳過 tests_mp）
 //             node tests/run.js nat pvp（只跑指定的）
+// 失敗的完整輸出會附加到 tests/fail.log（不進版控），偶發失敗事後可以查。
 // 每個測試的暫存資料夾（P_*_tmp）自動建立；失敗的會自動重跑一次（有幾個是機率性的），重跑才過的會標出來。
 'use strict';
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
@@ -23,13 +24,14 @@ function once(f) {
   const ok = r.status === 0 && !!last && fail === 0;
   const fails = out.split('\n').filter((l) => /^FAIL\b/.test(l)).slice(0, 8);
   const err = !last ? out.split('\n').filter((l) => /Error|at /.test(l)).slice(0, 4) : [];
+  if (!ok) fs.appendFileSync(path.join(DIR, 'fail.log'), `\n===== ${new Date().toISOString()} ${f}（exit ${r.status}）\n${out}`); // 偶發失敗留證據
   return { ok, pass, fail, fails, err };
 }
 let bad = 0, total = 0, flaky = [];
 for (const f of files) {
   const t0 = Date.now();
   let r = once(f), retried = false;
-  if (!r.ok) { retried = true; const r2 = once(f); if (r2.ok) { flaky.push(f); r = r2; } }
+  if (!r.ok) { retried = true; const r2 = once(f); if (r2.ok) { flaky.push(f); for (const l of r.fails) console.log('    （第一次）' + l.slice(0, 200)); r = r2; } }
   total += r.pass;
   const sec = ((Date.now() - t0) / 1000).toFixed(1);
   if (r.ok) console.log(`✓ ${f.padEnd(22)} ${String(r.pass).padStart(3)} 通過  ${sec}s${retried ? '（重跑才過）' : ''}`);

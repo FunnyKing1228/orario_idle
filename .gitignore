@@ -6,3 +6,4 @@ saves_backup/
 # 測試的暫存資料（tests/run.js 自動建立）
 tests/P_*/
 tests/mkboot/
+tests/fail.log
