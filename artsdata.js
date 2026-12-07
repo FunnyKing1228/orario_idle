@@ -257,7 +257,7 @@ const STYLES = {
     ...require('./branchdata').guard,
     g_cap:     { t: 5, col: 'c', n: '不落',       k: '姿態彈反蓄力', u: '彈反', cap: 1, req: ['g_ks_fort', 'g_ks_venge'], d: '防禦姿態中被蓄力攻擊打中：傷害 −80%，反擊（×{1.5}）並讓牠暈 {2} 秒（樓層主也會硬直）。' },
   } },
-  assassin: { n: '刺客', d: '閃開、找空隙、一刀斃命。', k: '閃避和暴擊', nodes: {
+  assassin: { n: '刺客', d: '閃開、找空隙、一刀斃命。', k: '閃避和暴擊', brs: require('./branchdata').BRS.assassin, nodes: {
     a_slip:    { t: 1, col: 'a', n: '閃身',       k: '閃避反擊', u: '閃避', d: '閃避後立刻白打一下（×{0.5}）。' },
     a_ambush:  { t: 1, col: 'c', n: '先制',       k: '開場搶攻', u: '新的怪出現', d: '新的怪出現時，你的行動條 +{30}%。' },
     a_rend:    { t: 1, col: 'b', n: '割傷',       k: '暴擊流血', u: '讓怪流血', d: '暴擊時 {100}% 機率讓目標流血 6 秒。' },
@@ -270,9 +270,10 @@ const STYLES = {
     a_mark:    { t: 3, col: 'b', n: '看破',       k: '控場必暴', u: '觸發', req: ['a_venom', 'a_exec'], d: '對暈眩、緩速中的目標 {100}% 機率必定暴擊。' },
     a_ks_dance:{ t: 4, col: 'a', n: '死之舞',     k: '閃避流', u: '閃避', ks: 1, x: 'a4', req: ['a_vanish', 'a_chain', 'a_mark'], d: '迴避上限從 50% 提高 {25}%；每次閃避，行動條 +{15}%。代價：被打中時傷害 +30%。' },
     a_ks_toxin:{ t: 4, col: 'b', n: '毒師',       k: '流血流', u: '疊層', ks: 1, x: 'a4', req: ['a_vanish', 'a_chain', 'a_mark'], d: '流血最多疊 5 層，第 4、5 層的傷害 {100}%。代價：被打中時傷害 +15%。' },
+    ...require('./branchdata').assassin,
     a_cap:     { t: 5, col: 'c', n: '無影',       k: '殺→隱身', u: '隱身', cap: 1, req: ['a_ks_dance', 'a_ks_toxin'], d: '打倒怪物後隱身 {3} 秒：怪物打不到你，下一次攻擊 +{80}% 而且必定暴擊。' },
   } },
-  berserk: { n: '狂戰士', d: '用血換傷害。', k: '殘血爆發', nodes: {
+  berserk: { n: '狂戰士', d: '用血換傷害。', k: '殘血爆發', brs: require('./branchdata').BRS.berserk, nodes: {
     b_thick:   { t: 1, col: 'a', n: '厚皮',       k: '耐打', u: '被打中', d: 'HP +{12}%，暈眩時間 −{50}%。' },
     b_cleave:  { t: 1, col: 'c', n: '豪砍',       k: '波及', u: '波及', d: '普攻有 {30}% 機率波及第二隻怪（×0.5）。' },
     b_frenzy:  { t: 1, col: 'b', n: '狂亂',       k: '挨打加速', u: '被打中', d: '被打中時行動條 +{20}%。' },
@@ -285,6 +286,7 @@ const STYLES = {
     b_numb:    { t: 3, col: 'b', n: '痛覺麻痺',   k: '不怕異常', u: '擋下異常', req: ['b_rage'], d: '暈眩時間 −{100}%；流血、燃燒、中毒的傷害 −{50}%。' },
     b_ks_thirst:{ t: 4, col: 'a', n: '血之渴望',  k: '吸血', u: '出手', ks: 1, x: 'b4', req: ['b_undying', 'b_storm', 'b_numb'], d: '你打出的所有傷害回復 {8}% 給自己。代價：不能擺防禦姿態（也不能怒吼），藥水效果 −50%。' },
     b_ks_mad:  { t: 4, col: 'b', n: '狂化',       k: '殘血狂化', u: '狂化中出手', ks: 1, x: 'b4', req: ['b_undying', 'b_storm', 'b_numb'], d: 'HP 50% 以下狂化：行動條 +{30}%、傷害 +{25}%。代價：狂化中「撤退」無效，「喝藥」要 HP 25% 以下才會喝。' },
+    ...require('./branchdata').berserk,
     b_cap:     { t: 5, col: 'c', n: '修羅',       k: '殘血連擊', u: '補刀', cap: 1, req: ['b_ks_thirst', 'b_ks_mad'], d: 'HP 30% 以下時，每次普攻和武技都多砍一下（×{0.6}）。不死的冷卻減半。' },
   } },
   blade: { n: '魔法劍士', d: '劍和魔法交替，互相加速。', k: '劍與魔法交替', nodes: {

@@ -947,6 +947,7 @@ function fightTick(c, p) {
     let dot = 0;
     if (on(S, 'bleed')) dot += S.bleed.d * (S.bleed.w || S.bleed.n);
     if (on(S, 'burn')) dot += S.burn.d;
+    if (on(S, 'poison') && S.poison.d) dot += S.poison.d; // 流派分支的毒（branches.js）；舊的中毒沒有 d，不扣血
     if (dot) {
       const d = Math.min(m.hp, dot * TICK); m.hp -= d; c.sess.dealt += d;
       if (m.hp <= 0) { if (on(S, 'burn')) m.lastEl = 'fire'; log(c, 'me hit', `${m.n} 撐不住${on(S, 'burn') ? '火焰' : '傷口'}倒下了。`); E.kill(c, m); continue; }

@@ -61,4 +61,28 @@ const mon = (c) => { const m = E.spawn(c, Object.keys(D.MON)[0]); m.hp = m.maxhp
   const world = { chars: { [c.id]: c } }; E.goDungeon(c, 3, 'main'); c.trip = null; c.loc = { f: 3, zone: 'main' };
   let err = null; try { for (let i = 0; i < 2400; i++) E.tick(world, Date.now()); } catch (e) { err = e.stack; }
   t('實戰 20 分鐘沒有錯誤', !err, err); t('有打倒怪', c.sess.kills > 0 || c.stoneN > 0, c.sess.kills); }
+// S2 第二段：毒、擴散、全體、吸血、波及、對象狀態
+{ const c = mk('dagger'); SN(c, 'ap_ks_viper', 'ap_needle'); const m = mon(c); const p = E.stats(c);
+  t('毒針：沒中毒 ×1', H.mul('dealK', c, m, {}) === 1);
+  H.run('dealt', c, m, 10, { basic: true, p }); t('蝮蛇：普攻一定中毒', m.st.poison && m.st.poison.d > 0, m.st);
+  t('毒針：中毒 ×1.1', Math.abs(H.mul('dealK', c, m, {}) - 1.1) < 1e-9);
+  const hp0 = m.hp; A.fightTick(c, p); t('毒會扣血', m.hp < hp0, [hp0, m.hp]); }
+{ const c = mk('dagger'); SN(c, 'ap_spread'); const m1 = mon(c), m2 = mon(c), m3 = mon(c); m1.st = { poison: { t: 5, d: 1 } };
+  c.mons = c.mons.filter((x) => x !== m1); H.run('kill', c, m1); t('擴散：其他的怪中毒', m2.st && m2.st.poison && m3.st && m3.st.poison); }
+{ const c = mk('dagger'); SN(c, 'ap_spread'); const m1 = mon(c), m2 = mon(c); c.mons = c.mons.filter((x) => x !== m1); H.run('kill', c, m1); t('擴散：沒中毒的怪倒下不傳', !(m2.st && m2.st.poison)); }
+{ const c = mk('dagger'); SN(c, 'ap_cap'); const L = [mon(c), mon(c)]; H.run('combatTick', c, E.stats(c)); H.run('combatTick', c, E.stats(c));
+  t('毒霧：全體中毒＋受傷', L.every((m) => m.st && m.st.poison && m.hp < 1e6)); }
+{ const c = mk('dagger'); SN(c, 'as_after'); const m = mon(c); H.run('evaded', c, m, E.stats(c)); t('殘像：閃避後影子出刀', m.hp < 1e6); }
+{ const c = mk('heavy'); SN(c, 'bs_leech'); const m = mon(c); const p = E.stats(c); c.hp = 10; H.run('dealt', c, m, 1000, { basic: true, p }); t('吸血：回 3%', Math.abs(c.hp - 40) < 1e-6, c.hp); }
+{ const c = mk('heavy'); SN(c, 'br_shout'); const L = [mon(c), mon(c), mon(c)]; H.run('combatTick', c, E.stats(c)); t('戰吼：全體緩速', L.every((m) => m.st && m.st.slow)); }
+{ const c = mk('heavy'); SN(c, 'br_crush'); const m = mon(c); t('碾壓：沒被控 ×1', H.mul('dealK', c, m, {}) === 1); m.st = { slow: { t: 3 } }; t('碾壓：緩速中 ×1.25', Math.abs(H.mul('dealK', c, m, {}) - 1.25) < 1e-9); }
+{ const c = mk('heavy'); SN(c, 'br_ks_titan'); const m1 = mon(c), m2 = mon(c), m3 = mon(c); H.run('dealt', c, m1, 100, { basic: true, p: E.stats(c) }); t('巨人：餘勁波及其他的怪', m2.hp < 1e6 && m3.hp < 1e6 && m1.hp === 1e6); }
+{ const c = mk('heavy'); SN(c, 'br_ks_warlord'); const m1 = mon(c), m2 = mon(c), m3 = mon(c); c.mons = c.mons.filter((x) => x !== m1); H.run('kill', c, m1); t('戰爭領主：殺一隻全體暈', m2.st && m2.st.stun && m3.st && m3.st.stun); }
+// 實戰：刺客、狂戰士的分支
+for (const [w, L] of [['dagger', ['a_slip', 'a_ambush', 'a_rend', 'a_shadow', 'a_exec', 'ap_coat', 'ap_needle', 'ap_spread', 'ap_ks_viper', 'ap_cap', 'as_after', 'as_twin', 'as_ghost', 'as_ks_army', 'as_cap']],
+  ['heavy', ['b_thick', 'b_cleave', 'b_frenzy', 'b_lust', 'b_rage', 'bs_leech', 'bs_gorge', 'bs_second', 'bs_ks_vamp', 'bs_cap', 'br_shout', 'br_glare', 'br_rage2', 'br_terror', 'br_ks_titan', 'br_cap']]]) {
+  const c = mk(w); SN(c, ...L); const world = { chars: { [c.id]: c } }; E.goDungeon(c, 3, 'main'); c.trip = null; c.loc = { f: 3, zone: 'main' };
+  let err = null; try { for (let i = 0; i < 2400; i++) E.tick(world, Date.now()); } catch (e) { err = e.stack; }
+  t(`實戰（${w}）20 分鐘沒有錯誤`, !err, err); t(`實戰（${w}）有打倒怪`, c.sess.kills > 0, c.sess.kills);
+}
 console.log(`branch: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
