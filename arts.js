@@ -251,6 +251,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   const cz = mag ? E.areaHere(c).crystal : 0; // 晶石區：魔法被削弱，一部分彈回自己
   if (cz) d *= .7;
   const sk = m.co ? PA().CO().syncK(c) : 1; // 壓等：跟比自己弱很多的人組隊時
+  d *= H.mul('dealK', c, m, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, noAct: !!o.noAct }); // 流派分支（branches.js）
   d = Math.round(Math.min(d * sk, m.hp));
   m.hp -= d; m.lastEl = el || null;
   if (cz && d > 0) { const rb = Math.min(c.hp - 1, Math.round(d * cz)); if (rb > 0) { c.hp -= rb; tag += `（晶石彈回 ${fmt(rb)}）`; } }
@@ -261,6 +262,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   }
   c.sess.dealt += d;
   PA().onPlayerHit(c, m, d); // 仇恨、樓層主的傷害紀錄
+  if (!o.noAct && !o.br) H.run('dealt', c, m, d, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe });
   log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
   // 出手慢的武器每下長得多，每秒的成長跟快武器一樣（魔法的成長在施放時另外算）
   // 短刀靠速度：力量的成長分一部分給敏捷（總量不變）；長槍分一點點
@@ -751,6 +753,7 @@ function hitPlayer(c, m, p, rel) {
     if (has(c, 'x_ac')) a.st.silent = { t: 10 };
     if (dance) { c.atb = Math.min(1.2, c.atb + .15 * M(c, 'a_ks_dance')); X(c, 'a_ks_dance'); }
     if (has(c, 'a_slip')) { X(c, 'a_slip'); strike(c, p, m, .5 * M(c, 'a_slip'), '閃身反手一刀', false, { gk: .3, noAct: 1 }); }
+    H.run('evaded', c, m, p);
     return;
   }
   if (on(a.st, 'stance')) {
@@ -796,6 +799,7 @@ function hitPlayer(c, m, p, rel) {
   if (has(c, 'g_stagger') && d > 0) { X(c, 'g_stagger'); const s = d * .3 * M(c, 'g_stagger'); d -= s; const st = a.st.stagger || (a.st.stagger = { t: 4, v: 0 }); st.v += s; st.t = 4; }
   if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) d *= .8; // 神匠：巨眼
   if (E.PAS(c, 'shell')) d = Math.min(d, p.maxhp * .12); // 神匠：硬殼
+  d *= H.mul('takenK', c, m, { blk, guard, crit, mag, rel: !!rel, p });
   d = Math.round(d);
   if (E.PAS(c, 'tide') && d > 0) a.tide = Math.min(3, (a.tide || 0) + 1); // 神匠：潮汐（存起來）
   if (E.PAS(c, 'mirror') && d > 0 && !m.ext && c.mons.includes(m) && m.hp > 0) { const rf = Math.min(m.hp, Math.round(d * .15)); m.hp -= rf; note += `（鏡晶彈回 ${fmt(rf)}）`; if (m.hp <= 0) E.kill(c, m); } // 神匠：鏡晶
@@ -803,6 +807,7 @@ function hitPlayer(c, m, p, rel) {
   if (E.PAS(c, 'king') && d >= p.maxhp * .1 && a.king) { a.king = Math.max(0, a.king - 5); log(c, 'danger', `被重擊打亂了氣勢（不退之王剩 ${a.king} 層）。`, 1); }
   if (blk && E.PAS(c, 'guard') && c.mons.includes(m)) { const rf = Math.round((pre - pre * (fort ? .15 : .3)) * 2); m.hp -= rf; log(c, 'me hit', `守門盾把 ${fmt(rf)} 點傷害撞了回去！`); applyM(c, p, m, 'stun', 1, null, 1); if (m.hp <= 0) { if (m.ext) BO().defeat(c, null); else E.kill(c, m); } }
   c.hp -= d; c.sess.taken += d; a.lastHit = m.n;
+  H.run('taken', c, m, d, { blk, guard, crit, mag, rel: !!rel, p, raw: pre });
   F.onHit(c); X(c, 'b_thick');
   if (on(a.st, 'shura') && d > 0) { a.st.shura.n = Math.floor(a.st.shura.n / 2); if (!a.st.shura.n) delete a.st.shura; } // 修羅道：被打中層數掉一半
   if (rel) log(c, 'danger', `${m.n} ${rel.verb}！`);
@@ -1071,7 +1076,7 @@ function nodeWhy(c, sn, k) {
     if (miss.length) return `要在${N.ss.map((s) => `「${STYLES[s].n}」`).join('、')}各投入 ${AD.COMBO_NEED} 點（${miss.map(([s]) => `${STYLES[s].n}目前 ${inStyleOf(sn, s)} 點`).join('、')}）。`;
     return null;
   }
-  const need = AD.TIER_NEED[N.t] || 0, got = inStyleOf(sn, N.s) - (sn[k] ? 1 : 0);
+  const need = N.tneed != null ? N.tneed : AD.TIER_NEED[N.t] || 0, got = inStyleOf(sn, N.s) - (sn[k] ? 1 : 0);
   if (got < need) return `要先在「${STYLES[N.s].n}」投入 ${need} 點（目前 ${got} 點）。`;
   if (N.req && !N.req.some((r) => sn[r])) return `要先學會${N.req.map((r) => `「${NODE[r].n}」`).join('或')}。`;
   if (N.x) { const o = Object.keys(sn).find((x) => x !== k && NODE[x] && NODE[x].x === N.x); if (o) return `跟「${NODE[o].n}」只能選一個（要換就得重置流派）。`; }
@@ -1145,10 +1150,10 @@ const CATALOG = {
   spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw, r: AD.SPELL_R[k] || 1 }])),
   rank: AD.SPELL_RANK, spRankK: AD.SPELL_RANK_K, // 不能叫 rankK：下面流派節點的 rankK 會蓋掉它
   books: { cat: AD.BOOK_CAT, tier: AD.BOOK_TIER, rn: AD.R_N, ok: Object.fromEntries(Object.keys(AD.BOOK_CAT).map((ck) => [ck, Object.keys(AD.BOOK_TIER).filter((tk) => tierOk(ck, tk))])) },
-  styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, nodes: S.nodes }])),
+  styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, brs: S.brs || null, nodes: Object.fromEntries(Object.entries(S.nodes).map(([nk, N]) => [nk, { ...N, fx: undefined }])) }])),
   combos: AD.COMBOS, comboNeed: AD.COMBO_NEED, tierLv: AD.TIER_LV, rankK: AD.RANK_K, rankAt: AD.RANK_AT, rankN: AD.RANK_N,
   lv: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.lv])), mx: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.mx])), u: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.u])),
-  tier: AD.TIER_NEED, gmin: AD.GAM_MIN, gmax: AD.GAM_MAX, smax: AD.SPELL_MAX, slots: [3, 3, 3, 4, 5], reset: AD.STYLE_RESET, md: AD.MIND_DOWN,
+  tier: AD.TIER_NEED, tierBr: AD.TIER_NEED_BR, tierLvBr: AD.TIER_LV_BR, gmin: AD.GAM_MIN, gmax: AD.GAM_MAX, smax: AD.SPELL_MAX, slots: [3, 3, 3, 4, 5], reset: AD.STYLE_RESET, md: AD.MIND_DOWN,
   wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])),
 };
 const stList = (st) => Object.entries(st || {}).filter(([, s]) => s.t > 0)

@@ -1,0 +1,101 @@
+'use strict';
+// S2 流派分支的效果引擎：branchdata.js 的 fx 是資料，這裡統一接到鉤子上（arts.js 的 dealK／dealt／takenK／taken／evaded，
+// 引擎的 stats／combatTick／kill）。數值乘上節點的熟練度（I 40% … V 100%）；fixed 的（代價）不乘。
+// 只有學了節點才會動到亂數，所以沒點分支的人（含模擬器）完全不受影響。
+const H = require('./hooks');
+const AD = require('./artsdata');
+const TICK = .5;
+const AR = () => require('./arts');
+const FX = []; // [節點 key, fx]
+for (const [k, N] of Object.entries(AD.NODE)) for (const f of N.fx || []) FX.push([k, f]);
+const has = (c, k) => !!(c.arts && c.arts.sn && c.arts.sn[k]);
+const M = (c, k) => AR().rankK(c, k);
+const sc = (c, k, f) => (f.fixed ? 1 : M(c, k));
+const allies = (c) => (c.party ? c.party.mem.filter((a) => !a.ko) : []);
+const on = (st, k) => !!(st && st[k] && st[k].t > 0);
+const mine = (c) => (c.arts && c.arts.sn ? FX.filter(([k]) => c.arts.sn[k]) : []);
+
+function cond(c, f, p) {
+  if (!f.if) return true;
+  const hpR = c.hp / ((p && p.maxhp) || (c.arts && c.arts._mx) || Math.max(1, c.hp)); // 不在這裡呼叫 stats（會繞回 stats 鉤子）
+  switch (f.if) {
+    case 'fight': return !!(c.mons && c.mons.length);
+    case 'low': return hpR < .5;
+    case 'dying': return hpR < .35;
+    case 'hp30': return hpR < .3 && hpR > 0;
+    case 'party': return allies(c).length > 0;
+    case 'solo': return !allies(c).length;
+    case 'guard': return on(c.arts.st, 'guard');
+    case 'one': return (c.mons || []).filter((m) => m.hp > 0).length === 1;
+    case 'many': return (c.mons || []).filter((m) => m.hp > 0).length >= 3;
+    case 'allyLow': return allies(c).some((a) => a.hp < a.s.maxhp * .35);
+    case 'shield': return !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield');
+    default: if (f.if.startsWith('buff:')) return on(c.arts.st, f.if.slice(5)); return true;
+  }
+}
+const pass = (f, o) => !f.f || Object.entries(f.f).every(([k, v]) => (k === 'notMag' ? !o.mag : !!o[k] === !!v));
+
+// 一個觸發型效果
+function fire(c, k, f, ctx) {
+  const a = c.arts, A = H.api, E = require('./engine');
+  const p = ctx.p || E.stats(c), m = sc(c, k, f), key = '_br' + k + (f.tag || '');
+  if (f.cd && a.cd[key] > 0) return;
+  if (f.ch && A.rnd() >= f.ch) return;
+  if (f.cd) a.cd[key] = f.cd;
+  const mon = ctx.m && c.mons.includes(ctx.m) && ctx.m.hp > 0 ? ctx.m : null;
+  if (f.heal) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * f.heal * m);
+  if (f.hurt) c.hp = Math.max(1, c.hp - p.maxhp * f.hurt * (f.fixedHurt ? 1 : m));
+  if (f.allyHeal) for (const x of allies(c)) x.hp = Math.min(x.s.maxhp, x.hp + x.s.maxhp * f.allyHeal * m);
+  if (f.lowAlly) { const x = allies(c).sort((u, v) => u.hp / u.s.maxhp - v.hp / v.s.maxhp)[0]; if (x) x.hp = Math.min(x.s.maxhp, x.hp + x.s.maxhp * f.lowAlly * m); }
+  if (f.atb) c.atb = Math.min(1, (c.atb || 0) + f.atb * m);
+  if (f.allyAtb) for (const x of allies(c)) x.atb = Math.min(1, (x.atb || 0) + f.allyAtb * m);
+  if (f.shield) { const v = p.maxhp * f.shield * m; if (!on(a.st, 'shield') || a.st.shield.v < v) a.st.shield = { t: 20, v }; }
+  if (f.mp && a.mp != null) a.mp = Math.min(p.maxmp, a.mp + p.maxmp * f.mp * m);
+  if (f.buff) a.st[f.buff.k] = { t: f.buff.t };
+  if (mon && (f.stun || f.slow || f.bleed)) {
+    if (f.stun) AR().applyM(c, p, mon, 'stun', f.stun);
+    if (f.slow) AR().applyM(c, p, mon, 'slow', f.slow);
+    if (f.bleed) AR().applyM(c, p, mon, 'bleed', f.bleed);
+  }
+  if (mon && (f.reflect || f.reflectRaw)) {
+    const v = Math.min(mon.hp, Math.round((f.reflect ? ctx.d * f.reflect : (ctx.raw || ctx.d) * f.reflectRaw) * m));
+    if (v > 0 && !mon.ext) { mon.hp -= v; c.sess && (c.sess.dealt += v); A.log(c, 'me hit', `${mon.n} 被彈回 ${v} 點傷害。`, '_brref'); if (mon.hp <= 0) A.kill(c, mon); }
+  }
+  if (mon && f.hit && mon.hp > 0) AR().strike(c, p, mon, f.hit * m, f.say || '反擊', false, { noAct: 1, br: 1, gk: .3 });
+  else if (f.say) A.log(c, 'me', f.say + '。', '_brs' + k);
+  AR().use(c, k);
+}
+function run(c, when, ctx) {
+  for (const [k, f] of mine(c)) if (f.on === when && pass(f, ctx) && cond(c, f, ctx.p)) fire(c, k, f, ctx);
+}
+
+H.on('stats', (c, r) => {
+  for (const [k, f] of mine(c)) if (f.p && cond(c, f)) r[f.p] = (r[f.p] || 0) + f.v * sc(c, k, f);
+});
+H.on('dealK', (c, mon, o) => {
+  let x = 1;
+  for (const [k, f] of mine(c)) if (f.deal && pass(f, o) && cond(c, f)) { x *= 1 + f.deal * sc(c, k, f); if (f.use) delete c.arts.st[f.use]; if (!o.noAct) AR().use(c, k); }
+  return x;
+});
+H.on('takenK', (c, mon, o) => {
+  let x = 1;
+  for (const [k, f] of mine(c)) if (f.take && pass(f, o) && cond(c, f, o.p)) { x *= Math.max(.05, 1 + f.take * sc(c, k, f)); AR().use(c, k); }
+  return x;
+});
+H.on('dealt', (c, m, d, o) => run(c, 'dealt', { ...o, m, d }));
+H.on('taken', (c, m, d, o) => run(c, 'taken', { ...o, m, d }));
+H.on('evaded', (c, m, p) => run(c, 'evaded', { m, p }));
+H.on('kill', (c, m) => { if (c.arts) { run(c, 'kill', { m }); if (!c.mons.length) c.arts._brWave = 0; } });
+H.on('combatTick', (c, p) => {
+  const L = mine(c); if (!L.length) return;
+  const a = c.arts; a.cd = a.cd || {}; a._mx = p.maxhp;
+  if (!a._brWave) { a._brWave = 1; run(c, 'wave', { p }); }
+  a._brT = (a._brT || 0) + TICK;
+  for (const [k, f] of L) if (f.on === 'tick' && cond(c, f, p)) {
+    const e = f.every || 1; if (Math.floor(a._brT / e) === Math.floor((a._brT - TICK) / e)) continue;
+    fire(c, k, f, { p });
+  }
+});
+// 回城：下一趟重新算一波
+H.on('town', (c) => { if (c.arts) c.arts._brWave = 0; });
+module.exports = { FX, cond };

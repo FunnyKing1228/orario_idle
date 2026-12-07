@@ -234,11 +234,14 @@ const MIND_DOWN = 6;     // Mind Down 昏倒幾秒
 // {/20} 反過來除（冷卻這類越小越好的）；{#3} 乘完四捨五入、至少 1（次數、層數）。mx：升到 V 要累積多少次
 const TIER_NEED = [0, 0, 2, 4, 6, 8];
 const TIER_LV = [0, 1, 1, 2, 3, 4];
+// S2 分支（2026-12-08）：每個流派另外兩條分支，門檻比本流深——要的點數算整個流派（本流＋兩條分支）的投入，等級也更高
+const TIER_NEED_BR = [0, 5, 7, 10, 13, 16];
+const TIER_LV_BR = [0, 2, 2, 3, 4, 5];
 const RANK_K = [.4, .55, .7, .85, 1];
 const RANK_AT = [0, .08, .25, .5, 1];   // 升到 II、III、IV、V 要 mx 的幾成
 const RANK_N = ['I', 'II', 'III', 'IV', 'V'];
 const STYLES = {
-  guard: { n: '盾衛', d: '擋下、承受、還手；組隊時替大家扛。', k: '扛傷害的前衛', nodes: {
+  guard: { n: '盾衛', d: '擋下、承受、還手；組隊時替大家扛。', k: '扛傷害的前衛', brs: require('./branchdata').BRS.guard, nodes: {
     g_block:   { t: 1, col: 'a', n: '盾反',       k: '格擋反擊', u: '格擋', d: '格擋率 +{4}%；格擋成功時反擊（×{0.6}）並打斷蓄力。' },
     g_wall:    { t: 1, col: 'c', n: '不動如山',   k: '姿態反彈', u: '姿態中被打', d: '防禦姿態的減傷再 +{20}%（60% → 80%）；姿態中被打，反彈 {30}% 傷害。' },
     g_brace:   { t: 1, col: 'b', n: '硬撐',       k: '硬吃蓄力', u: '被蓄力或魔法打中', d: '蓄力重擊和魔法對你的傷害 −{35}%。' },
@@ -251,6 +254,7 @@ const STYLES = {
     g_stagger: { t: 3, col: 'b', n: '卸力',       k: '傷害分攤', u: '被打中', req: ['g_auto', 'g_vigor'], d: '受到的傷害有 {30}% 改成 4 秒內慢慢扣。' },
     g_ks_fort: { t: 4, col: 'a', n: '要塞',       k: '不閃，全部用擋的', u: '格擋', ks: 1, x: 'g4', req: ['g_grudge', 'g_last', 'g_stagger'], d: '你不再閃避：迴避率的 {100}% 變成格擋率（沒拿盾也能用武器架開，最多 75%），格擋擋下的傷害從 70% 變 85%。魔法照樣擋不了。' },
     g_ks_venge:{ t: 4, col: 'b', n: '復仇',       k: '挨的打→武技爆發', u: '爆發', ks: 1, x: 'g4', req: ['g_grudge', 'g_last', 'g_stagger'], d: '受到的傷害累積起來（最多 {60}% 最大 HP，防禦姿態中累積加倍）；下一次武技把累積的全部當成額外傷害打出去。' },
+    ...require('./branchdata').guard,
     g_cap:     { t: 5, col: 'c', n: '不落',       k: '姿態彈反蓄力', u: '彈反', cap: 1, req: ['g_ks_fort', 'g_ks_venge'], d: '防禦姿態中被蓄力攻擊打中：傷害 −80%，反擊（×{1.5}）並讓牠暈 {2} 秒（樓層主也會硬直）。' },
   } },
   assassin: { n: '刺客', d: '閃開、找空隙、一刀斃命。', k: '閃避和暴擊', nodes: {
@@ -371,7 +375,7 @@ const COMBOS = {
   t_bab: { ss: ['berserk', 'assassin', 'blade'], n: '修羅道', k: '連殺疊層', d: '你打倒怪物 → 修羅道 +1 層（最多 10）：每層傷害 +{5}%、行動條 +3%；被打中 → 層數掉一半。' },
 };
 const NODE = {}; // 節點 key → { s: 流派（組合是 'combo'）, ...}
-for (const [s, S] of Object.entries(STYLES)) for (const [k, x] of Object.entries(S.nodes)) NODE[k] = { ...x, s, lv: TIER_LV[x.t] };
+for (const [s, S] of Object.entries(STYLES)) for (const [k, x] of Object.entries(S.nodes)) NODE[k] = { ...x, s, lv: (x.br ? TIER_LV_BR : TIER_LV)[x.t], tneed: (x.br ? TIER_NEED_BR : TIER_NEED)[x.t] };
 for (const [k, x] of Object.entries(COMBOS)) NODE[k] = { ...x, s: 'combo', t: 0, u: '觸發', lv: x.ss.length > 2 ? 3 : 2, need: Object.fromEntries(x.ss.map((s) => [s, COMBO_NEED])) };
 // 熟練度：升到 V 要累積的次數（依觸發頻率分；見 sim 的計數）
 const MX_DEF = 3000;
@@ -404,4 +408,4 @@ function fmtD(d, m) {
 const NODE_RENAME = {};
 const STYLE_RESET = 1000; // 重置每點的法利
 
-module.exports = { SPELL_RANK, SPELL_RANK_K, SPELL_CAT, SPELL_SLOTS, SPELL_R, R_N, BOOK_CAT, BOOK_TIER, DUP_MXP, ELEM, TAGS, STATUS, BUFFS, CONDS, ACTS, GAM_MIN, GAM_MAX, ARTS, ART_ORDER, SPELLS, SPELL_MAX, MIND_DOWN, TIER_NEED, TIER_LV, RANK_K, RANK_AT, RANK_N, STYLES, COMBOS, COMBO_NEED, NODE, MX, NODE_RENAME, STYLE_RESET, fmtD };
+module.exports = { TIER_NEED_BR, TIER_LV_BR, SPELL_RANK, SPELL_RANK_K, SPELL_CAT, SPELL_SLOTS, SPELL_R, R_N, BOOK_CAT, BOOK_TIER, DUP_MXP, ELEM, TAGS, STATUS, BUFFS, CONDS, ACTS, GAM_MIN, GAM_MAX, ARTS, ART_ORDER, SPELLS, SPELL_MAX, MIND_DOWN, TIER_NEED, TIER_LV, RANK_K, RANK_AT, RANK_N, STYLES, COMBOS, COMBO_NEED, NODE, MX, NODE_RENAME, STYLE_RESET, fmtD };

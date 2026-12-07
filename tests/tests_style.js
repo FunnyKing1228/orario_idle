@@ -20,7 +20,7 @@ const SN = (c, ...ks) => { c.arts.sn = Object.fromEntries(ks.map((k) => [k, 1]))
     if (N.s !== 'combo' && !['a', 'b', 'c'].includes(N.col)) bad.push(k + ' col');
     if (!N.k || !N.d || !N.n) bad.push(k + ' text');
   }
-  for (const [s, S] of Object.entries(AD.STYLES)) { const n = Object.keys(S.nodes).length; if (n !== 13) bad.push(s + ' 有 ' + n + ' 個'); }
+  for (const [s, S] of Object.entries(AD.STYLES)) { const n = Object.keys(S.nodes).length, br = (S.brs || []).length; if (n !== 13 * (1 + br)) bad.push(s + ' 有 ' + n + ' 個'); } // S2：本流 13＋每條分支 13
   for (const x of Object.values(AD.COMBOS)) if (!(x.ss.length >= 2) || !x.ss.every((s) => AD.STYLES[s]) || new Set(x.ss).size !== x.ss.length) bad.push('combo ' + x.n);
   t('組合技：15 個雙流派（每一對都有）＋4 個三流派', Object.values(AD.COMBOS).filter((x) => x.ss.length === 2).length === 15 && new Set(Object.values(AD.COMBOS).filter((x) => x.ss.length === 2).map((x) => [...x.ss].sort().join())).size === 15 && Object.values(AD.COMBOS).filter((x) => x.ss.length === 3).length === 4);
   t('資料：每個流派 13 個節點、前置都存在、組合指向不同流派', !bad.length, bad.join(','));

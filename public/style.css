@@ -484,3 +484,4 @@ details.gsec:not([open]) { gap: 0; }
 .subtabs button[data-f="combo"].on { border-color: var(--cyan); color: var(--cyan); }
 .subtabs button[data-cf="den"].on, .subtabs button[data-cf="w"].on, .subtabs button[data-cf="adv"].on { border-color: var(--gold); }
 .btn.sellhi { color: var(--q); border-color: var(--q); }
+.st-br { margin: 14px 0 4px; padding-top: 8px; border-top: 1px dashed var(--line, #444); }

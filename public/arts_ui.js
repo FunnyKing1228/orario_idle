@@ -190,7 +190,7 @@
     const N = NODE()[k], sn = ax.sn, L = [];
     if (N.lv > 1) L.push({ ok: lv >= N.lv, s: `Lv.${N.lv} 解鎖${lv >= N.lv ? '' : `（現在 Lv.${lv}）`}` });
     if (N.s === 'combo') { for (const s of ssOf(N)) { const n = inSty(sn, s); L.push({ ok: n >= CAT.comboNeed, s: `${CAT.styles[s].n} ${Math.min(n, CAT.comboNeed)}/${CAT.comboNeed} 點` }); } return L; }
-    const need = CAT.tier[N.t] || 0, got = inSty(sn.filter((x) => x !== k), N.s);
+    const need = (N.br ? CAT.tierBr || CAT.tier : CAT.tier)[N.t] || 0, got = inSty(sn.filter((x) => x !== k), N.s);
     if (need) L.push({ ok: got >= need, s: `${CAT.styles[N.s].n}投入 ${Math.min(got, need)}/${need} 點` });
     if (N.req) L.push({ ok: N.req.some((r) => sn.includes(r)), s: `先學會${N.req.map((r) => `「${NODE()[r].n}」`).join('或')}` });
     if (N.x) { const o = sn.find((x) => x !== k && NODE()[x] && NODE()[x].x === N.x); const mates = Object.entries(NODE()).filter(([x, n]) => x !== k && n.x === N.x).map(([, n]) => `「${n.n}」`).join('、');
@@ -299,24 +299,32 @@
           <div class="st-th"><b>三流派</b>・Lv.3</div><div class="cb-list">${E3.map(cbBtn).join('')}</div>`;
       } else {
         const S = CAT.styles[styleSel], inS = inSty(ax.sn, styleSel);
-        const rows = [];
-        for (let t = 1; t <= 5; t++) {
-          const open = inS >= (CAT.tier[t] || 0);
-          const xs = Object.values(S.nodes).filter((n) => n.t === t && n.x);
-          const xn = xs.length ? `・${[...new Set(xs.map((n) => n.x))].map((g) => xs.filter((n) => n.x === g).map((n) => n.n).join(' ／ ')).join('；')} 二選一` : '';
-          if (t > 1) rows.push(`<div class="st-links">${links(S, t, ax)}</div>`);
-          const tl = CAT.tierLv[t] || 1, lvOk = lv >= tl;
-          rows.push(`<div class="st-th ${open && lvOk ? '' : 'dim'}"><b>第 ${t} 層</b>${tl > 1 ? `・<span class="${lvOk ? '' : 'sn-lv'}">Lv.${tl}${lvOk ? '' : ' 解鎖'}</span>` : ''}${CAT.tier[t] ? `・${esc(S.n)} ${CAT.tier[t]} 點` : ''}${t === 4 ? '・關鍵' : ''}${t === 5 ? '・頂點' : ''}${esc(xn)}${open ? '' : ` <span class="small">（還差 ${CAT.tier[t] - inS} 點）</span>`}</div>`);
-          rows.push(`<div class="st-row">${COLS.map((col) => {
-            const ks = Object.entries(S.nodes).filter(([, n]) => n.t === t && n.col === col).map(([k]) => k);
-            return `<div class="st-cell${ks.length > 1 ? ' pair' : ''}">${ks.map((k) => nodeBtn(k, ax, lv)).join('')}</div>`;
-          }).join('')}</div>`);
-          const selHere = nodeSel && S.nodes[nodeSel] && S.nodes[nodeSel].t === t;
-          if (selHere) rows.push(detail(nodeSel, ax, lv, town));
-        }
+        // 本流＋分支（S2）：每一條都是 5 層 × 3 欄，分支的門檻比較深（點數算整個流派）
+        const treeOf = (br) => {
+          const nodes = Object.fromEntries(Object.entries(S.nodes).filter(([, n]) => (n.br || 0) === br)), SB = { ...S, nodes };
+          const TN = br ? CAT.tierBr || CAT.tier : CAT.tier, TL = br ? CAT.tierLvBr || CAT.tierLv : CAT.tierLv;
+          const rows = [];
+          for (let t = 1; t <= 5; t++) {
+            const open = inS >= (TN[t] || 0);
+            const xs = Object.values(nodes).filter((n) => n.t === t && n.x);
+            const xn = xs.length ? `・${[...new Set(xs.map((n) => n.x))].map((g) => xs.filter((n) => n.x === g).map((n) => n.n).join(' ／ ')).join('；')} 二選一` : '';
+            if (t > 1) rows.push(`<div class="st-links">${links(SB, t, ax)}</div>`);
+            const tl = TL[t] || 1, lvOk = lv >= tl;
+            rows.push(`<div class="st-th ${open && lvOk ? '' : 'dim'}"><b>第 ${t} 層</b>${tl > 1 ? `・<span class="${lvOk ? '' : 'sn-lv'}">Lv.${tl}${lvOk ? '' : ' 解鎖'}</span>` : ''}${TN[t] ? `・${esc(S.n)} ${TN[t]} 點` : ''}${t === 4 ? '・關鍵' : ''}${t === 5 ? '・頂點' : ''}${esc(xn)}${open ? '' : `<span class="dim small">（還差 ${(TN[t] || 0) - inS} 點）</span>`}</div>`);
+            rows.push(`<div class="st-row">${COLS.map((col) => {
+              const ks = Object.entries(nodes).filter(([, n]) => n.t === t && n.col === col).map(([k]) => k);
+              return `<div class="st-cell${ks.length > 1 ? ' pair' : ''}">${ks.map((k) => nodeBtn(k, ax, lv)).join('')}</div>`;
+            }).join('')}</div>`);
+            if (nodeSel && nodes[nodeSel] && nodes[nodeSel].t === t) rows.push(detail(nodeSel, ax, lv, town));
+          }
+          return rows.join('');
+        };
+        const brs = S.brs || [];
+        const rowsAll = treeOf(0) + brs.map((b) => { const n = inSty(ax.sn.filter((k) => (S.nodes[k] || {}).br === b.k), styleSel);
+          return `<div class="st-br"><b>分支・${esc(b.n)}</b><span class="dim small">　${esc(b.d)}</span>${n ? `<span class="gold small">　${n} 點</span>` : ''}</div>${treeOf(b.k)}`; }).join('');
         const cbs = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).includes(styleSel));
         tree = `<div class="sty-d"><b>${esc(S.n)}</b> <span class="dim">${esc(S.d)}</span><span class="sp"></span><span class="small">這個流派 <b>${inS}</b> 點</span></div>
-          <div class="st-tree">${rows.join('')}</div>
+          <div class="st-tree">${rowsAll}</div>
           <div class="st-cb"><span class="dim small">組合（另一個流派也要 ${CAT.comboNeed} 點）：</span>${cbs.map(([k, x]) => { const st = stateOf(k, ax, lv); const o = ssOf(x).filter((s) => s !== styleSel).map((s) => CAT.styles[s].n).join('＋');
             return `<button class="chip-n ${st}" data-axcb="${k}" title="${esc(fmtD(x.d, CAT.rankK[rkOf(ax, k)]))}">${st === 'got' ? '◆' : '◇'} ${esc(x.n)}<span class="dim">＋${esc(o)}</span></button>`; }).join('')}</div>`;
       }
