@@ -171,12 +171,15 @@
       const o = P.on;
       h += `<div class="wbnt"><div class="wch"><b>目標 B${o.to}</b><span class="sp"></span><span class="dim small">剩約 ${Math.floor(o.left / 60)} 小時 ${o.left % 60} 分</span></div>
         <div class="row small"><span>補給 <b>${o.sup}</b>/${o.sup0}</span>${pbar(o.sup / o.sup0 * 100, 'o')}<span class="dim">${o.camp ? `・營地 B${o.camp}` : o.at ? `・最遠到 B${o.at}` : ''}</span></div>
-        <div class="row">${o.camp ? `<button class="btn small primary" data-wa="w_pexpgo" ${dis(!town || o.sup < o.go, !town ? '要在地面' : '補給不夠')}>回營地（補給 −${o.go}）</button>` : ''}<button class="btn small" data-wa="w_pexpq" ${dis(!town, '要在地面')}>解散</button></div></div>`;
+        <div class="row">${o.camp ? `<button class="btn small primary" data-wa="w_pexpgo" ${dis(!town || o.sup < o.go, !town ? '要在地面' : '補給不夠')}>回營地（補給 −${o.go}）</button>` : ''}<button class="btn small" data-wa="w_pexpq" data-wk="${o.lead ? 1 : 0}" ${dis(!town, '要在地面')}>${o.lead ? '解散' : '退出'}</button></div>
+        ${o.mem && o.mem.length > 1 ? `<div class="dim small">隊伍：${o.mem.map(esc).join('、')}${o.lead ? '' : `（隊長 ${esc(o.leadN)}）`}</div>` : ''}</div>`;
     } else if (P.can) {
       let opt = ''; for (let f = P.mf + 1; f <= P.maxTo; f++) opt += `<option value="${f}">B${f}</option>`;
       h += `<div class="dim small">帶著補給往下推。補給吃完就只能靠自己；回到地面會在最後到的樓層留營地，下次直接從那裡出發。</div>
         <div class="row"><span class="small">目標</span><select id="wPxTo">${opt}</select><span class="small">補給</span><input id="wPxSup" type="number" min="10" max="${P.supMax}" value="40" class="winp" style="width:5em"><span class="dim small">每份 ₣${fmt(P.supCost)}</span>
         <button class="btn small" data-wa="w_pexp" ${dis(!town, '要在地面')}>出發</button></div>`;
+      if (P.open && P.open.length) h += `<div class="dim small">朋友的遠征（加入的話補給共用，可以順便多帶幾份）：</div>` + P.open.map((e) => `<div class="row small"><span><b>${esc(e.n)}</b>・目標 B${e.to}・${e.n2} 人・補給 ${e.sup}</span><span class="sp"></span>
+        <input id="wPxJ${esc(e.id)}" type="number" min="0" max="${P.supMax}" value="0" class="winp" style="width:4em" title="多帶幾份補給"><button class="btn small" data-wa="w_pexpj" data-wid="${esc(e.id)}" ${dis(!town || !e.ok, !town ? '要在地面' : '跟不上這支遠征，或人滿了')}>加入</button></div>`).join('');
     }
     if (P.rec && P.rec.length) h += `<div class="dim small">到達紀錄：${P.rec.map((r) => `B${r.f} ${esc(r.n)}${r.fam ? `（${esc(r.fam)}）` : ''}`).join('・')}</div>`;
     return h;
@@ -474,7 +477,8 @@
       case 'w_whim': return cmd('w_whim', { k: d.wk });
       case 'w_pexp': { const to = +($('wPxTo') || {}).value, sup = +($('wPxSup') || {}).value || 0; const P = OI.V && OI.V.world && OI.V.world.pexp;
         if (confirm(`成立遠征：目標 B${to}，補給 ${sup} 份（₣${fmt(sup * (P ? P.supCost : 0))}）？\n期限三天。倒下就失敗，補給拿不回來。`)) cmd('w_pexp', { to, sup }); return; }
-      case 'w_pexpq': if (confirm('解散遠征？剩下的補給拿不回來。')) cmd('w_pexpq'); return;
+      case 'w_pexpq': if (confirm(d.wk === '1' ? '解散遠征？大家的遠征都會結束，剩下的補給拿不回來。' : '退出這支遠征？')) cmd('w_pexpq'); return;
+      case 'w_pexpj': { const sup = +(document.getElementById('wPxJ' + d.wid) || {}).value || 0; if (confirm(`加入這支遠征${sup ? `，多帶 ${sup} 份補給` : ''}？`)) cmd('w_pexpj', { id: d.wid, sup }); return; }
       case 'w_job': return cmd('w_job', { id: d.wid, job: d.wk });
       case 'w_hire': case 'w_reject': return cmd(a, { id: d.wid });
       case 'w_dismiss': if (confirm(`請 ${d.wk} 離開眷族？\n他會改宗到別的小眷族，對你的好感度會下降。`)) cmd('w_dismiss', { id: d.wid }); return;
