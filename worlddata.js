@@ -695,4 +695,32 @@ const PARTY_L = {
   lazy: ['好啦好啦，走就走……打完可以睡午覺嗎？', '我負責……在後面加油？'],
 };
 
-module.exports = { CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };
+// ---------------- 神意（K7）：主神每週的無理要求 ----------------
+// t：種類（world.js 的 WHIM_KIND）；l：主神的台詞（{n} 數量、{f} 樓層、{m} 素材、{w} 武器）
+const WHIM = {
+  hestia: [{ t: 'nofaint', l: '這週不要倒下喔！一次都不行！……打倒 {n} 隻怪物之前，都要平平安安的。' }, { t: 'help', l: '地城裡有受傷的人，就分他一瓶藥嘛。幫 {n} 個人就好！' }],
+  loki: [{ t: 'elite', l: '去 B{f} 以下把強化種幹掉 {n} 隻。空手回來的不准吃晚餐。' }, { t: 'trip', l: '一趟下去打 {n} 隻再上來。中途跑回來的，咱可要笑你喔～' }],
+  freya: [{ t: 'weapon', l: '用你最不擅長的武器（{w}），打倒 {n} 隻。讓我看看你另一種光。' }, { t: 'elite', l: '強化種 {n} 隻，B{f} 以下。我想看你染上一點顏色的樣子。' }],
+  hephaestus: [{ t: 'mat', l: '幫我帶 {n} 個「{m}」回來。爐子在等。' }, { t: 'trip', l: '一趟打 {n} 隻。武器不用，是不會懂的。' }],
+  ganesha: [{ t: 'elite', l: '我是甘尼許！這週去 B{f} 以下打倒強化種 {n} 隻！' }, { t: 'help', l: '我是甘尼許！民眾的守護者！幫助 {n} 個受傷的冒險者吧！' }],
+  miach: [{ t: 'help', l: '……能不能幫幫地城裡受傷的人？{n} 個就好。藥水錢我、我會想辦法的。' }, { t: 'mat', l: '藥材不夠了。可以帶 {n} 個「{m}」回來嗎？' }],
+  dian: [{ t: 'nofaint', l: '倒下的病人最花錢了。這週打倒 {n} 隻之前別給我倒下。' }, { t: 'mat', l: '{n} 個「{m}」。不是白拿，我會記在帳上。' }],
+  takemikazuchi: [{ t: 'nopot', l: '不靠藥水，打倒強化種 {n} 隻。武人的修行就是這樣。' }, { t: 'weapon', l: '拿起不熟的武器（{w}），打倒 {n} 隻。基礎比什麼都重要。' }],
+  hermes: [{ t: 'trip', l: '不准中途回地面，一趟打倒 {n} 隻。旅行就是要走得遠一點嘛～' }, { t: 'elite', l: '聽說 B{f} 以下強化種很多？幫我確認一下，{n} 隻就好。' }],
+  demeter: [{ t: 'mat', l: '可以幫我收 {n} 個「{m}」嗎？田裡用得到喔。' }, { t: 'nofaint', l: '好好吃飯、好好回家。打倒 {n} 隻之前不要倒下，好嗎？' }],
+  soma: [{ t: 'mat', l: '……{n} 個「{m}」。酒，需要。' }],
+  apollo: [{ t: 'weapon', l: '美麗的你換一把武器（{w}）也一定很美麗！打倒 {n} 隻給我看！' }, { t: 'trip', l: '一趟打倒 {n} 隻！在地城裡閃耀吧！' }],
+  goibniu: [{ t: 'mat', l: '{n} 個「{m}」。鐵和火要的是材料。' }, { t: 'weapon', l: '用你不熟的（{w}）打 {n} 隻。打過才知道怎麼鍛。' }],
+  njord: [{ t: 'mat', l: '船上需要 {n} 個「{m}」，能幫個忙嗎？' }, { t: 'help', l: '海上的規矩：看到落難的就要拉一把。{n} 個人。' }],
+  ishtar: [{ t: 'elite', l: '強化種 {n} 隻，B{f} 以下。讓我看看你配不配得上我的眷族。' }, { t: 'nopot', l: '不准喝藥，打倒強化種 {n} 隻。哭著回來的話我可不管。' }],
+  thanatos: [{ t: 'elite', l: '強化種 {n} 隻……在 B{f} 以下。死亡很近的地方，才看得到美的東西。' }],
+};
+// 神意點換的東西（不給偉業、不給能力）
+const WHIM_SHOP = {
+  fund: { n: '眷族資金', d: '主神把你的功勞換成一筆錢放進眷族資金。', cost: 1 },
+  title: { n: '主神的稱號', d: '一個只有這位主神會給的稱號（名牌的提示裡看得到）。', cost: 2 },
+  gift: { n: '主神送的飾品', d: '一件刻著主神名字的飾品，強度跟你最深的樓層差不多。', cost: 3 },
+};
+const WHIM_TITLE = { hestia: '爐火的孩子', loki: '洛基的玩具', freya: '被美神注視的人', hephaestus: '爐前的學徒', ganesha: '民眾的守護者', miach: '藥師的恩人', dian: '帳上的常客', takemikazuchi: '武神的弟子', hermes: '旅人', demeter: '豐收的手', soma: '酒的使者', apollo: '太陽的寵兒', goibniu: '鍛鐵的友人', njord: '海的朋友', ishtar: '夜之華', thanatos: '死神的影子' };
+
+module.exports = { WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };

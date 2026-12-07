@@ -156,13 +156,24 @@
   // ---------------- 「眷族」分頁 ----------------
   OI.tab('fam', '眷族', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
-    OI.once('x_fam', [WH.ver, !!v.loc.town, v.money, v.lv], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
+    OI.once('x_fam', [WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
   }, 'gear');
 
   const JOB_ORDER = ['dun', 'gather', 'work', 'guard', 'train'];
   const JOB_ICON = { dun: '⚔', gather: '✿', work: '☕', guard: '⛨', train: '◎' };
   const ROLE_CLS = { front: 'rf', back: 'rb', heal: 'rh' };
   const pbar = (pct, cls = '') => `<span class="wpb ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
+  // 神意（主神每週的要求）
+  function whimHtml(v, town) {
+    const w = v.world || {}, x = w.whim, S = WH.whimShop || {};
+    if (!x && !w.whimPts) return '';
+    let h = `<div class="cardh">神意 <span class="dim small">神意點 ${w.whimPts || 0}</span></div>`;
+    if (x) h += `<div class="wbnt ${x.done ? 'done' : ''}"><div class="wq">「${esc(x.line)}」</div>
+      <div class="row small">${x.done ? `<span class="green">${esc(x.god)}很滿意。下週還會有新的要求。</span>` : `<span>${x.trip ? '這一趟 ' : x.mat ? '手上 ' : ''}<b>${x.prog}/${x.n}</b></span>${pbar(x.prog / x.n * 100, 'o')}<span class="dim">・這週還剩 ${x.left} 天</span>`}</div></div>`;
+    h += `<div class="row">${Object.entries(S).map(([k, s]) => `<button class="btn small" data-wa="w_whim" data-wk="${k}" title="${esc(s.d)}" ${dis(!town || (w.whimPts || 0) < s.cost, !town ? '要在地面' : '神意點不夠')}>${esc(s.n)}（${s.cost} 點）</button>`).join('')}</div>`;
+    if (w.whimT && w.whimT.length) h += `<div class="dim small">主神給的稱號：${w.whimT.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
+    return h;
+  }
   function famHtml(v) {
     const my = WH.my, town = !!v.loc.town;
     let h = '';
@@ -171,6 +182,7 @@
       h += `<div class="wgod"><div class="wch"><span class="wgodn">${esc(my.god)}</span><span class="dim">${esc(my.dom)}之神</span><span class="sp"></span><span class="wrank big">${my.rank}</span></div>
         <div class="wq">「${esc(my.line)}」</div><div class="dim small">${esc(my.pers)}</div>
         <div class="wperk"><b>【${esc(my.perk.n)}】</b>${esc(my.perk.d)}</div></div>`;
+      h += whimHtml(v, town);
       // 眷族概況
       const prev = [0, 100, 300, 700, 1500, 3000, 6000, 12000, 24000, 50000].filter((x) => x <= my.pts).pop() || 0;
       const rpct = my.next ? (my.pts - prev) / (my.next - prev) * 100 : 100;

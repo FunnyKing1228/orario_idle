@@ -1178,6 +1178,7 @@ function denatus() {
 function hourly() {
   const { h, day } = clock();
   if (h === 0) daily(day);
+  for (const c of chars()) { const d = wdOf(c); if (d.god && !d.whim) whimNew(c); } // 剛加入眷族、或神意出現之前的舊存檔
   npcHour();
   packHour();
   xenosArc();
@@ -1207,6 +1208,7 @@ function daily(day) {
   expDaily();
   anomDaily();
   ecoDaily();
+  for (const c of chars()) { const d = wdOf(c); if (d.god && (!d.whim || d.whim.wk !== whimWk())) whimNew(c); } // 新的一週：新的神意
   pcWarCheck();
   // 市場：某個眷族大量收購
   if (rnd() < .5) {
@@ -1643,6 +1645,77 @@ H.on('dungeonTick', (c, p) => {
   encounter(c, p);
 });
 
+// ---------------- 神意（K7）：主神每週的無理要求 ----------------
+// 一週＝7 個世界日。完成拿神意點，換眷族資金、稱號、飾品（不給偉業、不給能力）。失敗會重來，不懲罰。
+const WHIM_KIND = {
+  nofaint: { n: 300, pts: 1 }, help: { n: 3, pts: 2 }, elite: { n: 4, pts: 2 }, trip: { n: 250, pts: 1 },
+  weapon: { n: 150, pts: 2 }, nopot: { n: 3, pts: 3 }, mat: { n: 6, pts: 1 },
+};
+const whimWk = () => Math.floor((clock().day - 1) / 7);
+function whimNew(c) {
+  const d = wdOf(c), g = d.god, L = g && WD.WHIM[g]; if (!L) { d.whim = null; return; }
+  const pickL = pick(L), K = WHIM_KIND[pickL.t], mf = Math.max(1, c.maxFloor || 1);
+  const w = { t: pickL.t, wk: whimWk(), n: K.n, p: 0, done: 0, k0: (c.cnt || {}).kill || 0, h0: (c.cnt || {}).help || 0, f0: c.faintN || 0, p0: (c.cnt || {}).pot || 0 };
+  if (w.t === 'elite') w.f = Math.max(3, mf - 2);
+  if (w.t === 'weapon') { const ms = (c.arts && c.arts.mastery) || {}, cur = A.gw(c).t; w.w = Object.keys(D.WEAP).filter((x) => x !== cur).sort((a, b) => (ms[a] || 0) - (ms[b] || 0))[0]; }
+  if (w.t === 'mat') { const fs_ = [mf, mf - 1, mf - 2].filter((f) => f >= 1 && F_MATS[f] && F_MATS[f].length); w.m = pick(F_MATS[fs_[0] || 1] || ['魔石']); }
+  w.line = fill(pickL.l, { n: w.n, f: w.f || '', m: w.m || '', w: WD.WEAPN[w.w] || '' });
+  d.whim = w; d.ver++;
+  inbox(c, `【神意】${godN(g)}：「${w.line}」`, 'rare ev');
+}
+function whimProg(c) {
+  const d = wdOf(c), w = d.whim; if (!w) return 0;
+  if (w.t === 'nofaint') return ((c.cnt || {}).kill || 0) - w.k0;
+  if (w.t === 'help') return ((c.cnt || {}).help || 0) - w.h0;
+  if (w.t === 'mat') return Math.min(w.n, (c.mats || {})[w.m] || 0);
+  return w.p;
+}
+function whimDone(c) {
+  const d = wdOf(c), w = d.whim; if (!w || w.done) return;
+  if (w.t === 'mat') { c.mats[w.m] -= w.n; if (c.mats[w.m] <= 0) delete c.mats[w.m]; c.invVer = (c.invVer || 0) + 1; }
+  w.done = 1; const pts = WHIM_KIND[w.t].pts; d.whimPts = (d.whimPts || 0) + pts; d.ver++;
+  A.log(c, 'loot q-named', `【神意】${godN(d.god)}看起來非常滿意。（神意點 +${pts}）`);
+}
+// 失敗：從頭來過（不懲罰）
+function whimReset(c, why) {
+  const d = wdOf(c), w = d.whim; if (!w || w.done) return;
+  w.p = 0; w.k0 = (c.cnt || {}).kill || 0; w.f0 = c.faintN || 0; w.p0 = (c.cnt || {}).pot || 0; d.ver++;
+  A.log(c, 'sys', `${why}（${godN(d.god)}的神意要從頭來過。）`);
+}
+function whimKill(c, m) {
+  const d = wdOf(c), w = d.whim; if (!w || w.done) return;
+  if (w.t === 'trip') w.p++;
+  if (w.t === 'weapon' && A.gw(c).t === w.w) w.p++;
+  if (w.t === 'elite' && m.elite && c.loc.f >= w.f) w.p++;
+  if (w.t === 'nopot' && m.elite) { if (((c.cnt || {}).pot || 0) > w.p0) whimReset(c, '你喝了藥水。'); else w.p++; }
+  if (w.t === 'nofaint' && (c.faintN || 0) > w.f0) whimReset(c, '你倒下了。');
+  if (w.t !== 'trip' && w.t !== 'mat' && whimProg(c) >= w.n) whimDone(c);
+}
+function whimTown(c) {
+  const d = wdOf(c); if (!d.god) return;
+  if (!d.whim || d.whim.wk !== whimWk()) { whimNew(c); return; }
+  const w = d.whim; if (w.done) return;
+  if (w.t === 'nofaint' && (c.faintN || 0) > w.f0) whimReset(c, '你倒下了。');
+  if (w.t === 'trip') { if (w.p >= w.n) whimDone(c); else if (w.p > 0) { w.p = 0; d.ver++; } }
+  if ((w.t === 'mat' || w.t === 'help') && whimProg(c) >= w.n) whimDone(c);
+}
+function whimBuy(c, k) {
+  const d = wdOf(c), S = WD.WHIM_SHOP[k]; if (!S) return '沒有這個。';
+  if (!d.god) return '你沒有主神。';
+  if (!c.loc.town) return '要回到地面才能找主神。';
+  if ((d.whimPts || 0) < S.cost) return `要 ${S.cost} 點神意點。`;
+  const mf = Math.max(1, c.maxFloor || 1);
+  if (k === 'fund') { const s = famState(d.god); if (!s) return '這個眷族沒有資金。'; const v = Math.round(floorHourV(mf) * 3); s.fund += v; A.log(c, 'loot', `${godN(d.god)}把 ₣${fmt(v)} 放進了眷族資金。`); }
+  if (k === 'title') { const t = WD.WHIM_TITLE[d.god]; d.whimT = d.whimT || []; if (d.whimT.includes(t)) return '這個稱號已經有了。'; d.whimT.push(t); A.log(c, 'feat', `${godN(d.god)}叫你「${t}」。`); }
+  if (k === 'gift') {
+    const it = I.makeItem(A.R, { slot: pick(['neck', 'ear', 'ring']), band: I.bandOf(mf), q: 'rare', f: mf });
+    it.n = `${godN(d.god)}的${it.n}`; it.d = `${godN(d.god)}親手交給你的。`; A.pickUp(c, it);
+    A.log(c, 'loot q-rare', `${godN(d.god)}塞給你一件「${it.n}」。`);
+  }
+  d.whimPts -= S.cost; d.ver++; W.ver++;
+  return null;
+}
+
 // ---------------- 地城的生態（K6）----------------
 // 每個區域一個看不見的狩獵壓力（全伺服器共用）：擊殺加上去，時間退掉。壓力高 → 稀有怪、強化種變多；到頂出現區域之主。
 const ECO = { perKill: 1 / 60, keep: .65, lordAt: 100, lordP: .08, minF: 3 };
@@ -1717,6 +1790,7 @@ H.on('kill', (c, m) => {
   ensure();
   const d = wdOf(c), x = wx(c), f = c.loc.f;
   ecoKill(c, m);
+  whimKill(c, m);
   packKill(c);
   rvKill(c);
   if (m.xen != null) xenosKilled(c, m);
@@ -1844,6 +1918,7 @@ H.on('faint', (c) => {
 });
 
 H.on('town', (c, fainted) => {
+  if (wdOf(c).god) whimTown(c);
   ensure();
   const d = wdOf(c), x = wx(c);
   if (d.esc) { if (fainted) escFail(c, '你倒下了，委託人也只好跟著撤回地面。'); else if (d.esc.st === 'back') escDone(c); else if (d.esc.on || d.esc.st === 'find') A.log(c, 'sys', `（護衛委託還沒完成：${d.esc.goal}）`); }
@@ -2196,6 +2271,7 @@ function cmd(c, m) {
       A.log(c, 'danger ev', '【怪物祭】你衝上東大街。攤販的帳篷倒了一地，觀眾在尖叫——怪物就在前面！');
       return null;
     }
+    case 'w_whim': return whimBuy(c, String(m.k));
     case 'w_rumor': {
       const e = inTownOnly(c); if (e) return e;
       if (c.money < 30) return '一杯麥酒要 ₣30。';
@@ -2415,6 +2491,8 @@ function lightView(c) {
     packs: (W.lost || []).filter((p) => p.owner === c.id || p.by === c.id).map((p) => ({ f: p.f, zn: p.zn, v: packV(p), mine: p.owner === c.id, on: p.on, by: !!p.by, left: Math.max(0, Math.round((PACK_LIFE - (W.sec - p.at)) / 60)) })) };
   if (!d.god) v.pick = Object.keys(WD.FAMS).filter((k) => WD.START_FAMS.includes(k) || !joinWhy(c, k)).map((k) => famCard(c, k));
   if (d.titleNew) v.title = d.titleNew;
+  if (d.god && d.whim) { const w = d.whim; v.whim = { god: godN(d.god), line: w.line, prog: Math.min(w.n, whimProg(c)), n: w.n, done: !!w.done, left: Math.max(0, (whimWk() + 1) * 7 + 1 - day), trip: w.t === 'trip', mat: w.t === 'mat' }; }
+  v.whimPts = d.whimPts || 0; v.whimT = d.whimT || [];
   { const ep = ecoP(c), e = ecoKey(c) && W.eco && W.eco[ecoKey(c)]; if (e && e.lord) v.eco = '有什麼大東西在這附近進食。'; else if (ep >= 60) v.eco = '地上幾乎看不到魔石，強化種的氣息很濃。'; else if (ep >= 30) v.eco = '怪物好像變少了，岩壁上有被啃過的魔石碎片。'; }
   const w = d.god && W.wars.find((y) => y.pc && y.b === d.god && y.phase !== 'done');
   if (w) v.war = { id: w.id, a: w.a, aN: famN(w.a), god: godN(w.a), phase: w.phase, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
@@ -2468,6 +2546,7 @@ function heavyView(c) {
       exp: W.exp[g] && W.exp[g].st === 'gather' ? { ok: (c.lv || 1) >= 2 && d.exp !== W.exp[g].id, done: d.exp === W.exp[g].id, target: W.exp[g].target } : null };
   }
   o.titles = d.titles;
+  o.whimShop = WD.WHIM_SHOP;
   o.escs = escW().filter((e) => !e.taken).map((e) => ({ id: e.id, kind: e.kind, kn: ESC_KIND[e.kind].n, who: e.who, pers: e.pers, goal: e.goal, f: e.f, rew: e.rew, left: Math.max(0, Math.round((e.until - W.sec) / 60)), mem: (W.escMem || {})[e.who] || 0 }));
   o.bounties = W.bounties.map((b) => ({ id: b.id, kind: b.kind, txt: b.txt, goal: b.goal, rew: Math.round(b.rew * (g === 'ganesha' ? 1.3 : 1)), stone: b.stone || 0, have: b.kind === 'mat' ? Math.min(b.n, (c.mats || {})[b.m] || 0) : Math.min(b.n, b.prog[c.id] || 0), n: b.n, f: b.f,
     left: Math.max(0, Math.round((b.until - W.sec) / 60)), done: b.done ? (b.done.exp ? '過期了' : b.done.cid ? `${b.done.name} 完成` : b.done.npc ? `${(npcById(b.done.npc) || {}).n || 'NPC'} 搶先完成` : '結束') : null,
@@ -2516,4 +2595,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
