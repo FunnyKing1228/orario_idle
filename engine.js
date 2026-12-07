@@ -242,6 +242,7 @@ function reward(c, m) {
   const it = I.rollDrop(R, f, m.rare, (1 + (gearSum(c).dropK || 0)) * (az.dropK || 1) * ak);
   if (it) pickUp(c, it);
   rareMat(c, m, f, az);
+  if (rnd() < (m.boss ? .1 : m.elite ? .04 : m.rare ? .02 : az.den ? .005 : 0)) { c.ws.bless = (c.ws.bless || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 倒下的地方，有一顆微微發著暖光的石頭——祝福石。`); }
   if (az.den && rnd() < .04) { c.ws.enh = (c.ws.enh || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 的殘骸裡滾出一顆強化石！`); } // 凶地的稀有掉落
   if (Q.onKill(c, m.k, f)) questReady(c);
   F.onKill(c, m);
@@ -281,7 +282,8 @@ function lordDown(c, m) {
   (c.lords = c.lords || {})[f] = PY().now();
   const gold = 2 + Math.floor(f / 10); c.bag['金核'] = (c.bag['金核'] || 0) + gold;
   if (rnd() < .2) { c.ws.star = (c.ws.star || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 巨大的魔石旁邊，躺著一顆透著星光的天石。`); }
-  log(c, 'feat', `✦ 樓層主「${m.n}」倒下了。牠的巢裡留下了 ${gold} 顆金核。`);
+  const bl = 2 + Math.floor(f / 15); c.ws.bless = (c.ws.bless || 0) + bl; c.invVer++;
+  log(c, 'feat', `✦ 樓層主「${m.n}」倒下了。牠的巢裡留下了 ${gold} 顆金核和 ${bl} 顆祝福石。`);
   emit(`${c.name} 討伐了 B${f} 的樓層主「${m.n}」！`);
   if (first) { F.addExc(c, 6, `討伐 B${f} 的樓層主「${m.n}」`); c.explore = c.explore || {}; if (c.maxFloor === f) c.explore[f] = D.exploreNeed(f) - 1; }
 }
@@ -756,7 +758,7 @@ function buyStone(c, k, n) {
   log(c, 'loot', `買了 ${S.n} ×${n}（${fmt(S.cost * n)} 法利）。`);
   return null;
 }
-function enhance(c, id, dir, n) {
+function enhance(c, id, dir, n, b) {
   const r = findItem(c, id); if (!r) return '找不到這件。';
   const it = r.it, lim = I.enhLimit(it);
   if (!lim) return '這件不能強化（商店貨）。';
@@ -765,8 +767,9 @@ function enhance(c, id, dir, n) {
   n = clamp(Math.floor(Number(n)) || 1, 1, 10);
   if ((c.ws.enh || 0) < n) return `強化石不夠（要 ${n} 顆）。`;
   const cost = I.enhCost(it); if (!Number.isFinite(cost)) return '這件不能強化。'; if (c.money < cost) return '工錢不夠。';
-  const rate = I.enhRate(it, n), brk = I.breakRate(it);
-  c.ws.enh -= n; c.money -= cost; it.tries++; c.invVer++;
+  b = Math.max(0, Math.floor(Number(b)) || 0); if ((c.ws.bless || 0) < b) return `祝福石不夠（要 ${b} 顆）。`;
+  const rate = I.enhRate(it, n, b);
+  c.ws.enh -= n; if (b) c.ws.bless -= b; c.money -= cost; it.tries++; c.invVer++;
   if (Q.onAct(c, 'enhance')) questReady(c);
   if (rnd() < rate) {
     it.plus++; it.enh[dir] = (it.enh[dir] || 0) + 1;
@@ -774,11 +777,6 @@ function enhance(c, id, dir, n) {
     const ms = I.MILE.indexOf(it.plus);
     if (ms >= 0) log(c, 'loot q-named', [`鐵匠放下錘子，盯著${it.n}看了很久。「……這把東西開始聽你的話了。」`, `${it.n}在爐火裡發出低沉的嗡鳴。鍛造的紋路連成了一整片。`, `${it.n}被鍛透了。拿在手上，輕得像身體的一部分。`][ms]);
     if (it.plus >= 7) emit(`${c.name} 把「${it.n}」強化到了 +${it.plus}！`);
-  } else if (rnd() < brk) {
-    if (r.slot) delete c.eq[r.slot]; else c.inv.splice(r.i, 1);
-    log(c, 'danger', `強化失敗……${itemName(it)} 碎掉了。`);
-    emit(`${c.name} 的「${itemName(it)}」在強化時碎掉了。`);
-    const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
   } else log(c, 'danger', `強化失敗。${itemName(it)} 沒有變化（剩 ${lim - it.tries} 次）。`);
   return null;
 }
@@ -790,7 +788,7 @@ function oldStones(c) {
 }
 function useStone(c, id, k, li) {
   const r = findItem(c, id); if (!r) return '找不到這件。';
-  const S = I.STONES[k]; if (!S || k === 'enh') return '沒有這種石頭。';
+  const S = I.STONES[k]; if (!S || k === 'enh' || k === 'bless') return '沒有這種石頭。';
   const no = I.stoneBlock(r.it); if (no) return no;
   if (!(c.ws[k] > 0)) return `沒有${S.n}。`;
   const out = I.applyStone(R, r.it, k, li);

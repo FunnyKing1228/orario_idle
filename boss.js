@@ -279,6 +279,7 @@ function defeat(c, a) {
     const box = x.loc && x.loc.town ? (x.mats = x.mats || {}) : x.bag;
     for (const [n, q] of loot) box[n] = (box[n] || 0) + q;
     x.cnt = x.cnt || {}; x.cnt.goliath = (x.cnt.goliath || 0) + 1;
+    { const bl = tm.rank <= 3 ? 2 : 1; x.ws = x.ws || {}; x.ws.bless = (x.ws.bless || 0) + bl; x.invVer = (x.invVer || 0) + 1; log(x, 'loot rare', `崩塌的巨體底下，滾出 ${bl} 顆發著暖光的祝福石。`); }
     log(x, 'feat lvup', `✦✦ 歌利亞的巨體晃了晃，往前倒下——整個大廳都在震動。樓層主「${G.n}」被打倒了！`);
     log(x, 'feat', `最後一擊：${lastMe ? (a ? `你的隊友 ${a.n}` : '你') : lastName}。你的隊伍排第 ${tm.rank} 名（${Math.round(share * 1000) / 10}%）。`);
     if (H.api.addExc) H.api.addExc(x, exc, '討伐樓層主歌利亞');

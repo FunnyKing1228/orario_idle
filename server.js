@@ -209,7 +209,7 @@ function command(c, m) {
     case 'lock': return E.lockItem(c, String(m.id));
     case 'seen': return E.seenAll(c);
     case 'filter': return E.setFilter(c, m);
-    case 'enhance': return inTown ? E.enhance(c, String(m.id), String(m.dir), m.n) : '要回到地面才能去工坊。';
+    case 'enhance': return inTown ? E.enhance(c, String(m.id), String(m.dir), m.n, m.b) : '要回到地面才能去工坊。';
     case 'stone': return inTown ? E.useStone(c, String(m.id), String(m.k), m.li) : '要回到地面才能去工坊。';
     case 'quest': return inTown ? E.claimQuest(c) : '要回到地面才能去公會。';
     case 'talent': return E.learnTalent(c, String(m.k));

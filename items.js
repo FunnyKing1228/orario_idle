@@ -200,10 +200,11 @@ const enhLimit = (it) => it.shop ? 0 : QUALITY[it.q].enh;
 const qPen = (it) => ['rare', 'named', 'set', 'myth'].includes(it.q) ? .24 : it.q === 'fine' ? .12 : 0;
 const capRate = (plus) => Math.max(.6, .97 - .045 * plus);
 const stoneBonus = (n) => .4 * (1 - Math.pow(.8, Math.max(1, n) - 1));
-function enhRate(it, stones = 1) { return Math.min(capRate(it.plus), Math.max(.3, .92 - .07 * it.plus - qPen(it)) + stoneBonus(stones)); }
+// 祝福石（2026-12-07）：放在強化石旁邊，每顆 +5%，不受上面的上限，放幾顆都行（最多到 100%）
+function enhRate(it, stones = 1, bless = 0) { return Math.min(1, Math.min(capRate(it.plus), Math.max(.3, .92 - .07 * it.plus - qPen(it)) + stoneBonus(stones)) + .05 * Math.max(0, bless)); }
 function enhCost(it) { const base = { plain: 80, fine: 120, rare: 240, set: 400, named: 800, myth: 1200 }[it.q] || 800; return Math.round(base * it.band * 3 * (1 + it.plus * .5) * 1.3 ** it.plus); } // 越後面越貴（PLAYTEST B3：中後期錢沒地方花）
-// 失敗時 +5 以上會有機率碎掉
-const breakRate = (it) => it.q === 'myth' ? 0 : it.plus >= 5 ? .08 + .03 * (it.plus - 5) : 0;
+// 2026-12-07：強化失敗不會再碎掉（使用者：後面要成功就已經不容易了）
+const breakRate = () => 0;
 
 // ---------------- 魔石（SAO 的工坊石頭，挑掛機用得到的五種）----------------
 // 2026-12-07：只留賭石、翻石是隨機的；其他改成指定一條（很貴），天石不賣、只會在稀有怪身上找到
@@ -214,6 +215,7 @@ const STONES = {
   swap:   { n: '換石', d: '指定一條額外屬性，換成另一種（階級隨機）。', cost: 30000, pick: true },
   lift:   { n: '磨石', d: '指定一條額外屬性，往上升一階。', cost: 60000, pick: true },
   star:   { n: '天石', d: '全部額外屬性各升一階。商店買不到。', cost: null },
+  bless:  { n: '祝福石', d: '強化時放在強化石旁邊，每顆成功率 +5%，放幾顆都行。商店買不到。', cost: null },
   enh:    { n: '強化石', d: '強化時要用一顆；多放幾顆成功率會提高。', cost: 400 },
 };
 // 能不能用魔石：正品、神匠、商店的不行（2026-12-07 拿掉「強化過就不行」）

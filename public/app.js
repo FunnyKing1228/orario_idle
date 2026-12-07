@@ -375,7 +375,7 @@ function renderRoute(v) {
 }
 
 // ---------------- 裝備（SAO 式九格）、背包、比較、角色數值 ----------------
-let G = null, sel = null, invSlot = 'all', enhN = 1, invSort = store('oi_isort', 'q'), cmpOff = false, statOpen = null;
+let G = null, sel = null, invSlot = 'all', enhN = 1, enhB = 0, invSort = store('oi_isort', 'q'), cmpOff = false, statOpen = null;
 // 等級徽章：Lv.N ＋ 同一級裡的成熟度（0 白 → 1 綠 → 2 藍 → 3 紫 → 4 金，星星 1–5）
 const TIERN = ['剛升上這一級', '開始站穩', '這一級的中堅', '這一級的好手', '這一級的頂尖'];
 const lvb = (lv, t = 0) => `<span class="lvb t${t}" title="Lv.${lv}・${TIERN[t] || ''}">Lv.${lv}<i>${'★'.repeat(t + 1)}</i></span>`;
@@ -503,6 +503,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['懸賞與收購價', 'NPC 冒險者也在搶懸賞，先完成的拿獎金。打怪型的完成時自動登記，回到地面領錢；素材型的在地面交。素材收購價每個世界小時都在變：某一層被大量獵就跌、遠征回來會崩、有人大量收購就漲，倍率 0.6～1.6。'],
   ['戰爭遊戲', '眷族之間的緊張升高到極限時就會開打。全城開放下注（最多 ₣10,000），結果由雙方實力加運氣決定。'],
   ['寄賣所、二手攤', '寄賣所：自己定價，別人用法利買，成交收一點手續費，錢在你回到地面時入帳（離線也能成交）。掛太久沒賣掉會退回；定價不能低於賣給商店的價格。二手攤照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品，定時換一批。'],
+  ['強化石與祝福石', '強化失手不會讓裝備壞掉，只是用掉一次機會。多放強化石成功率會升，但有上限；祝福石放在旁邊，每顆再 +5%，放幾顆都行，可以疊到十成。祝福石商店買不到——強化種、稀有怪、樓層主身上偶爾會有。'],
   ['強化與鍛造的境界', '強化到 +3、+6、+9 時，整件裝備會「磨合」「共鳴」「鍛透」：固定數值各 +8%，另外依部位多一條特別加成（裝備詳細裡看得到）。'],
   ['蒼晶與金核', '稀有怪、強化種、凶地的怪會留下蒼晶，強化種和牛頭人偶爾留下金核。越深的層一次掉越多顆；訂做極品、名匠品要用，越深的配方要越多顆。'],
   ['喝藥', 'HP 低於生存設定的門檻就會在出手時喝藥，不佔戰術清單的格子。'],
@@ -731,12 +732,12 @@ function srcText(k, B) {
   return h + (tip ? `<span class="dim">${esc(tip)}</span>` : '');
 }
 // 強化成功率（跟 items.js 同一條公式）
-function enhRateC(it, n) {
+function enhRateC(it, n, b = 0) {
   const pen = ['rare', 'named', 'set', 'myth'].includes(it.q) ? .24 : it.q === 'fine' ? .12 : 0, p = it.plus;
-  return Math.min(Math.max(.6, .97 - .045 * p), Math.max(.3, .92 - .07 * p - pen) + .4 * (1 - Math.pow(.8, Math.max(1, n) - 1)));
+  return Math.min(1, Math.min(Math.max(.6, .97 - .045 * p), Math.max(.3, .92 - .07 * p - pen) + .4 * (1 - Math.pow(.8, Math.max(1, n) - 1))) + .05 * b);
 }
 function renderForge(v) {
-  once('forge', [v.invVer, sel, enhN, v.money, !!v.loc.town, !!CAT], () => {
+  once('forge', [v.invVer, sel, enhN, enhB, v.money, !!v.loc.town, !!CAT], () => {
     if (!G || !CAT) { $('tab-forge').innerHTML = '<div class="empty-s">讀取裝備中…</div>'; return; }
     const town = !!v.loc.town, ws = G.ws || {};
     let h = town ? '' : '<div class="note warn">鐵匠的爐火在地面上。</div>';
@@ -756,16 +757,16 @@ function forgeDetail(it, v, town, ws) {
   let h = `<div class="gdet q-${it.q}"><div class="ihead"><b>${iname(it)}</b><span class="qtag">${QN(it.q)}</span><span class="sp"></span><button class="x" data-act="desel" title="收起（Esc）" aria-label="收起">×</button></div>
     <div class="dim small">${esc(subN(it))}・${srcN(it)}${it.worn ? '・裝備中' : ''}</div>${attrBlock(it)}`;
   if (it.lim > it.tries) {
-    const r = Math.round(enhRateC(it, enhN) * 100), okN = (ws.enh || 0) >= enhN, okM = v.money >= it.cost;
+    const hb = ws.bless || 0; if (enhB > hb) enhB = hb; const r = Math.round(enhRateC(it, enhN, enhB) * 100), okN = (ws.enh || 0) >= enhN, okM = v.money >= it.cost;
     h += `<div class="cmph">強化 <span class="dim">第 ${it.tries + 1}/${it.lim} 次・工錢 ₣${fmt(it.cost)}</span></div>
       <div class="row"><span class="small">放幾顆強化石</span><button class="btn small" data-enhn="-1" ${dis(enhN <= 1, '最少 1 顆')}>−</button><b>${enhN}</b><button class="btn small" data-enhn="1" ${dis(enhN >= 10, '最多 10 顆')}>＋</button><span class="dim small">有 ${ws.enh || 0}</span><span class="sp"></span><span>成功率 <b class="${r >= 80 ? 'up' : r < 50 ? 'down' : ''}">${r}%</b></span></div>
-      ${it.brk ? `<div class="note bad">失手的話，有 ${it.brk}% 會碎掉。</div>` : ''}
+      ${hb ? `<div class="row"><span class="small">放幾顆祝福石</span><button class="btn small" data-enhb="-1" ${dis(enhB <= 0, '已經是 0 顆')}>−</button><b>${enhB}</b><button class="btn small" data-enhb="1" ${dis(enhB >= hb, '祝福石不夠')}>＋</button><button class="btn small" data-enhb="all" ${dis(enhB >= hb, '已經全放了')}>全放</button><span class="dim small">有 ${hb}・每顆 +5%</span></div>` : ''}
       ${!okN ? '<div class="note warn">強化石不夠（下面可以買）。</div>' : !okM ? '<div class="note warn">工錢不夠。</div>' : ''}
       <div class="dirs">${it.dirs.map((d) => `<button class="btn" data-act="enhance" data-id="${it.id}" data-dir="${d}" ${dis(!town || !okN || !okM, !town ? '要回到地面才能強化' : !okN ? '強化石不夠' : '工錢不夠')}><b>${esc(CAT.dirs[d].n)}</b><small>${esc(CAT.dirs[d].t)}</small></button>`).join('')}</div>`;
   } else h += '<div class="dim small">強化次數用完了。</div>';
   h += '<div class="cmph">魔石</div>';
   if (it.stone) h += `<div class="dim small">${esc(it.stone)}</div>`;
-  else h += Object.entries(CAT.stones).filter(([k, s]) => k !== 'enh' && (s.cost != null || ws[k] > 0)).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div>${s.pick && it.lines.length ? `<select class="small" data-stoneli="${k}">${it.lines.map((l, i) => `<option value="${i}">${esc(l.t)}</option>`).join('')}</select>` : ''}</div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${dis(!town || !(ws[k] > 0) || (s.pick && !it.lines.length), !town ? '要回到地面才能用' : !(ws[k] > 0) ? `沒有${s.n}${s.cost != null ? '（下面可以買）' : ''}` : '沒有額外屬性')}>用</button></div></div>`).join('');
+  else h += Object.entries(CAT.stones).filter(([k, s]) => k !== 'enh' && k !== 'bless' && (s.cost != null || ws[k] > 0)).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div>${s.pick && it.lines.length ? `<select class="small" data-stoneli="${k}">${it.lines.map((l, i) => `<option value="${i}">${esc(l.t)}</option>`).join('')}</select>` : ''}</div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${dis(!town || !(ws[k] > 0) || (s.pick && !it.lines.length), !town ? '要回到地面才能用' : !(ws[k] > 0) ? `沒有${s.n}${s.cost != null ? '（下面可以買）' : ''}` : '沒有額外屬性')}>用</button></div></div>`).join('');
   return h + '</div>';
 }
 function filterHtml() {
@@ -943,6 +944,7 @@ document.body.addEventListener('click', (e) => {
   const ch = e.target.closest('[data-islot]'); if (ch) { invSlot = ch.dataset.islot; if (V) renderTab(V); return; }
   const co = e.target.closest('[data-cmpoff]'); if (co) { cmpOff = co.dataset.cmpoff === '1'; if (V) renderTab(V); return; }
   const sr = e.target.closest('[data-stat]'); if (sr) { statOpen = statOpen === sr.dataset.stat ? null : sr.dataset.stat; if (V) gearLive(V, true); return; }
+  const eb = e.target.closest('[data-enhb]'); if (eb) { const hb = (G && G.ws && G.ws.bless) || 0; enhB = eb.dataset.enhb === 'all' ? hb : Math.max(0, Math.min(hb, enhB + +eb.dataset.enhb)); if (V) renderTab(V); return; }
   const en = e.target.closest('[data-enhn]'); if (en) { enhN = Math.max(1, Math.min(10, enhN + +en.dataset.enhn)); if (V) renderTab(V); return; }
   const ac = e.target.closest('[data-act]');
   if (ac && !ac.disabled) {
@@ -958,7 +960,7 @@ document.body.addEventListener('click', (e) => {
       case 'junk': { const qs = d.qs.split(','), j = junkInfo(qs); if (confirm(`賣掉背包裡沒上鎖的${qs.map(QN).join('、')}，共 ${j.n} 件，拿到 ₣${fmt(j.v)}？\n（身上穿的和上鎖的不會賣）`)) cmd('selljunk', { qs }); return; }
       case 'seen': return cmd('seen');
       case 'toshop': { sel = d.id; $('tabs').querySelector('[data-tab=forge]').click(); const r = document.querySelector(`#tab-forge [data-item="${sel}"]`); if (r) r.scrollIntoView({ block: 'start' }); return; }
-      case 'enhance': return cmd('enhance', { id: d.id, dir: d.dir, n: enhN });
+      case 'enhance': { const b = enhB; enhB = 0; return cmd('enhance', { id: d.id, dir: d.dir, n: enhN, b }); }
       case 'stone': { const ls = document.querySelector(`select[data-stoneli="${d.k}"]`); return cmd('stone', { id: d.id, k: d.k, li: ls ? +ls.value : null }); }
       case 'buystone': return cmd('buystone', { k: d.k, n: +d.n });
       case 'fpreset': return cmd('filter', { preset: d.k });
