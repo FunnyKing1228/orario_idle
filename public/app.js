@@ -574,7 +574,7 @@ function cmpTarget(it, off) {
 }
 // 換上這件時會連帶被卸下的東西、不能換的原因
 // 手冊的「冒險者須知」：畫面上只寫敘述，規則細節都收在這裡
-const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知</b></div>' + [
+const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知</b><span class="sp"></span><input id="rulesQ" type="search" class="winp" placeholder="找條目…" aria-label="搜尋冒險者須知" style="width:10em"></div><div id="rulesNone" class="dim small" hidden>沒有寫到這個的條目。</div>' + [
   ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。升級要兩個條件：偉業夠多、至少一項能力到 D。Lv3 以後，在比自己等級低的人待的樓層（B1–18 是 Lv2 以下、B19–36 是 Lv3 以下……）拿到的偉業只算四分之一，想往上爬就得去夠深的地方找強敵。側欄的升級描述把滑鼠移上去可以看到精確數字。升級後能力從頭累積，之前的會留在身上；之後每次更新恩惠，過去每一級也會跟著長：往回第一級拿這次成長的 25%，第二級 50%，以此類推（每一級每項最多 999）。在「設定」勾「暫緩升級」，就能留在這一級多練，想升的時候再到主神那裡升。'],
   ['戰術清單', '條件由上往下檢查，第一個成立的就執行。「目標正在蓄力／詠唱」可以接能打斷的武技或「防禦姿態」；「敵人數 ≥ 2」適合範圍武技；「自己 HP &lt; 45%」適合喝藥。目標類的條件會讓行動打向符合條件的那隻怪。「手動使用」會插隊成為下一次出手。'],
   ['探索與樓梯', '在你到過最深的那層狩獵、打倒怪物，探索度會累積（側欄的「探索 %」），滿了就找到往下的樓梯。有些樓梯公會規定要到某個等級才准下去，找到了也要等升級。B18 的安全樓層是冒險者自己的城市，往下的路大家都知道：一到里維拉就算找到了。'],
@@ -621,6 +621,16 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['藥水', '腰包一開始塞得下 30 瓶，藥舖賣更大的腰包，眷族本部的藥房也能讓你多帶幾瓶。多買的放在家裡，每次回到地面會自動補滿腰包。B4、B8、B12、B16 的角落有冒險者擺攤，藥價是地面的三倍；腰包快空、身邊沒有怪的時候會自己去買。深層也有：B24 和 B37 是五倍；B50 深層營地的商人四倍，在營地休息時腰包少於一半就會補。'],
   ['料理、時間', '料理吃了之後，下一趟下地城有效，回到地面就消化掉。世界的一天比現實快得多；伺服器關著的時候，世界的時間也停著。'],
 ].map(([t, d]) => `<details><summary>${t}</summary><div class="small">${d}</div></details>`).join('') + '</section>';
+// 搜尋：標題或內容有關鍵字的才留下，並展開；清空就全部收回
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'rulesQ') return;
+  const q = e.target.value.trim().toLowerCase(), box = e.target.closest('.rules'); let n = 0;
+  for (const d of box.querySelectorAll('details')) {
+    const hit = !q || d.textContent.toLowerCase().includes(q);
+    d.hidden = !hit; d.open = !!q && hit; if (hit) n++;
+  }
+  $('rulesNone').hidden = n > 0;
+});
 function equipNotes(it, off) {
   const n = [], main = G.eq.weapon, sh = G.eq.shield;
   if (off) { n.push(!main || !main.offOk ? ['bad', '主手要是短刀或單手劍，才能拿第二把武器。'] : ['info', `雙持：普攻後有機率用副手追擊（${it.sub === 'dagger' ? '短刀約一半' : '單手劍約三分之一'}的機會），追擊不算在「每秒傷害」裡。`]); return n; }
@@ -1070,12 +1080,14 @@ function renderTab0(v) {
     const bookTr = (b) => !b.tags ? (b.kills ? '<span class="dim">？</span>' : '') : (b.tags.length + b.weak.length + b.res.length ? '' : '<span class="dim">—</span>') + '<span class="btr">' + [...b.tags.map((t) => `<span>${esc(t)}</span>`),
       b.weak.length ? `<span class="mw">弱${esc(b.weak.join(''))}</span>` : '', b.res.length ? `<span class="mr">抗${esc(b.res.join(''))}</span>` : ''].join('') + '</span>';
     const seen = v.book.filter((b) => b.kills).length, fl = (b) => !b.fl.length ? '不定' : `B${b.fl[0]}${b.fl.length > 1 ? '–' + b.fl.at(-1) : ''}`;
-    $('tab-book').innerHTML = `<section class="gsec"><div class="sech"><b>怪物手冊</b><span class="dim small">見過 ${seen}/${v.book.length} 種</span></div>
+    // 怪物表常常重畫（打倒一隻就變）；冒險者須知只畫一次，展開的條目和搜尋字才不會被收掉
+    if (!$('bookMon')) $('tab-book').innerHTML = `<div id="bookMon"></div>${RULES}`;
+    $('bookMon').innerHTML = `<section class="gsec"><div class="sech"><b>怪物手冊</b><span class="dim small">見過 ${seen}/${v.book.length} 種</span></div>
       <div class="dim small">沒打倒過的怪，冊子上只有一團影子；打倒五隻以上，才記得清牠的習性和弱點。</div>
       <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">危險度</th><th>出沒</th><th class="n">擊倒</th><th>特性</th><th>素材</th></tr></thead><tbody>` +
       v.book.map((b) => b.kills
         ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">${fmt(b.kills)}</td><td>${bookTr(b)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
-        : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td></td><td>？？？</td></tr>`).join('') + `</tbody></table></div></section>` + RULES;
+        : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td></td><td>？？？</td></tr>`).join('') + `</tbody></table></div></section>`;
   });
 }
 
