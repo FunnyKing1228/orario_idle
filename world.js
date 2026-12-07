@@ -2883,8 +2883,19 @@ function whHour() {
     const S = natW(), O = orarioPop();
     const inc = natPow(O.n, O.avg) * WHT.k * WHT.orK * E_.focus.orario * (.75 + rnd() * .5);
     E_.sc.orario += inc; whFamShare(E_, inc);
+    whNpcs(E_);
     for (const k of Object.keys(WD.NATIONS)) E_.sc[k] += natPow(S[k].pop, S[k].avg) * WHT.k * E_.focus[k] * (.75 + rnd() * .5);
     if (W.sec >= E_.at) whEnd(E_);
+  }
+}
+// NPC 冒險者的個人戰果（不只玩家在刷）：在地城裡的人每個世界小時依等級、所在樓層估擊殺數（越強越深越多）。
+// 城裡的基本盤（E_.sc.orario、眷族的貢獻）已經算過 NPC，這裡只記個人排行和「冒險者們的戰果」
+const WH_NPC_K = 2;
+function whNpcs(E_) {
+  for (const n of W.npcs) {
+    if (!alive(n) || !['dun', 'party', 'exp'].includes(n.st) || n.fam === 'thanatos') continue;
+    const f = clamp(n.f || n.best || 1, 1, D.MAX_FLOOR), v = WH_NPC_K * (n.lv || 1) * (.5 + rnd()) * whPts(f);
+    const id = 'npc:' + n.id; E_.me[id] = (E_.me[id] || 0) + v; E_.nm[id] = n.n; E_.pc = (E_.pc || 0) + v;
   }
 }
 // 眷族的貢獻：城裡的基本盤照各眷族 NPC 成員的實力分（每小時有起伏），冒險者的擊殺直接記在自己眷族上
