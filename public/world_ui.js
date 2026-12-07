@@ -142,7 +142,7 @@
       if (w.raid && w.raid.st === 'on') h += `<div class="wtile hot"><b class="red">【里維拉遇襲】擋下 ${w.raid.kills}/${w.raid.need} 隻</b><span class="dim small">怪物湧上了 B18。在 B16–18 打倒的怪都算守城（剩約 ${mins(w.raid.left)}）。</span></div>`;
       if (w.philia && w.philia.on) h += `<div class="wtile hot"><b class="gold">【怪物祭】怪物逃到東大街了！</b><span class="dim small">甘尼許眷族在街上吆喝，懸賞每一隻逃出來的怪物。</span><button class="btn" data-wa="w_philia">參戰</button></div>`;
       if (w.nwOn) h += `<div class="wtile hot"><b class="${w.nwOn.kind === 'war' ? 'red' : 'gold'}">${w.nwOn.kind === 'war' ? `【城外戰場】${esc(w.nwOn.n)}軍來了` : `【切磋大會】${esc(w.nwOn.n)}`}</b><span class="dim small">剩 ${mins(w.nwOn.left)}</span>${w.nwOn.went ? '<span class="dim small">你已經出陣過了</span>' : `<button class="btn danger-b" data-wa="w_nwgo">出陣</button><button class="btn" data-wa="w_nwsign">${w.nwOn.signed ? '取消報名' : '報名'}</button>`}</div>`;
-      if (w.whOn) h += `<button class="wtile hot" data-tabgo="city" data-wsub="world"><b class="gold">【野外大討伐】進行中</b><span class="dim small">剩 ${mins(w.whOn.left)}・你的戰果 ${fmt(w.whOn.me)}</span></button>`;
+      if (w.whOn) h += `<button class="wtile hot" data-tabgo="world"><b class="gold">【野外大討伐】進行中</b><span class="dim small">剩 ${mins(w.whOn.left)}・你的戰果 ${fmt(w.whOn.me)}</span></button>`;
       if (w.wb) h += `<div class="wtile"><b class="gold">✦ 世界的祝福${w.wb.m > 1 ? '（強）' : ''}</b><span class="dim small">現實時間還有 ${w.wb.min} 分</span></div>`;
       const sc = w.war && w.war.score, S = (x) => (x ? `${x.n}/5` : '—');
       if (war) h += `<div class="wtile hot"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">${esc(w.war.rule)}・剩 <span class="wl"></span>${w.war.pvp && sc ? `・我方 ${S(sc.me)} 對方 ${S(sc.foe)}` : ''}</span>${w.war.went ? '<span class="dim small">你已經出陣過了</span>' : `<button class="btn danger-b" data-wa="w_wargo">出陣</button><button class="btn" data-wa="w_warsign">${w.war.signed ? '取消報名' : '報名'}</button>`}</div>`;
@@ -324,7 +324,7 @@
   }
 
   // ---------------- 「城市」分頁 ----------------
-  const SUBS = [['cal', '日曆'], ['news', '新聞'], ['bounty', '懸賞'], ['market', '市場'], ['roster', '名冊'], ['tavern', '酒館'], ['war', '戰爭遊戲'], ['world', '世界'], ['shop', '店家'], ['rv', '里維拉']];
+  const SUBS = [['cal', '日曆'], ['news', '新聞'], ['bounty', '懸賞'], ['market', '市場'], ['roster', '名冊'], ['tavern', '酒館'], ['war', '戰爭遊戲'], ['shop', '店家'], ['rv', '里維拉']];
   OI.tab('city', '城市', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
     const extra = citySub === 'rv' ? [v.money, v.loc.f, v.mats] : citySub === 'shop' || citySub === 'tavern' ? [v.money, v.potions] : citySub === 'market' ? [v.mats] : citySub === 'bounty' ? [v.mats] : [];
@@ -332,10 +332,15 @@
       el.innerHTML = `<div class="chips wsubs">${SUBS.map(([k, n]) => `<button class="chip ${citySub === k ? 'on' : ''}" data-wsub="${k}">${n}${k === 'news' && WH.inbox.length ? `<sup class="gold">${WH.inbox.length}</sup>` : ''}${k === 'war' && WH.wars.some((w) => w.phase !== 'done') ? '<sup class="red">●</sup>' : ''}</button>`).join('')}</div>` + cityHtml(v);
     }));
   }, 'gear');
+  // 「世界」：其他國家、野外大討伐、外國的戰爭（從城市的子頁升上來）
+  OI.tab('world', '世界', (v, el) => {
+    if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
+    OI.once('x_world', [WH.ver, !!v.loc.town], () => keepInputs(el, () => { el.innerHTML = cityHtml(v, 'world'); }));
+  }, 'gear');
 
-  function cityHtml(v) {
+  function cityHtml(v, sub = citySub) {
     const town = !!v.loc.town, C = WH.cal;
-    switch (citySub) {
+    switch (sub) {
       case 'cal': {
         let h = `<div class="wcal"><div class="wday">第 ${C.day} 天<span class="dim">・${esc(C.part)} ${String(C.h).padStart(2, '0')}時</span></div></div>`;
         h += `<div class="kv"><span>神會</span><span>第 ${C.den} 天中午（約 ${mins(C.denIn)}後）・升級的冒險者會拿到二つ名</span>

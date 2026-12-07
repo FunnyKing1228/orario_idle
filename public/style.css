@@ -457,3 +457,6 @@ details.gsec:not([open]) { gap: 0; }
 .rseg { margin: 2px 0; }
 .rseg > summary.rsegh { cursor: pointer; color: var(--gold, #c9a24a); font-weight: 700; padding: 4px 0; border-bottom: 1px solid var(--line); list-style-position: inside; }
 .rseg > summary.rsegh .cur { margin-left: 8px; }
+/* 分頁群組（商店／二手攤／寄賣所） */
+.tabs button[hidden] { display: none; }
+.subtabs { padding: 8px 12px 0; flex: none; }
