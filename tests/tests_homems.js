@@ -41,5 +41,5 @@ const fv = WM._pvp.heavyView(A).fams.find((f) => f.k === K);
 t('名冊上看得到名號', fv && fv.homeN === '像樣的家', fv && fv.homeN);
 // 收入加成：同一個家人、同樣亂數，有名號收入比較多（用 kitchen 那行的公式間接看 msIncK）
 const src = fs.readFileSync(ROOT + '/world.js', 'utf8');
-t('收入、點數、稅、招募、找麻煩都接上了', ['* msIncK(s) * (.85', 'msIncK(s));', 'hasMs(s, 10)) pts += 10', 'hasMs(s, 20) ? .5 : 1', '(hasMs(s, 10) ? 1 : 0)', 'if (hasMs(s, 15)) p *= .5'].every((x) => src.includes(x)));
+t('收入、點數、稅、招募、找麻煩都接上了', ['FAM_INC * (35', 'FAM_INC * (30', '* msIncK(s) * (.85', 'msIncK(s));', 'hasMs(s, 10)) pts += 10', 'hasMs(s, 20) ? .5 : 1', '(hasMs(s, 10) ? 1 : 0)', 'if (hasMs(s, 15)) p *= .5'].every((x) => src.includes(x)));
 console.log(`homems: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

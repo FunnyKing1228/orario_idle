@@ -25,6 +25,8 @@ const homeMs = (s) => WD.HOME_MS.filter((m) => homeTotal(s) >= m.at);
 const hasMs = (s, at) => homeTotal(s) >= at;
 const donateCap = (k) => { const s = famState(k), e = (s.ledger || []).slice(-1)[0]; return WD.DONATE.base + Math.round(WD.DONATE.k * (e ? (e.dun || 0) + (e.work || 0) : 0)); };
 const donateLeft = (k) => { const s = famState(k), used = s.don && s.don.d === clock().day ? s.don.v : 0; return Math.max(0, donateCap(k) - used); };
+// 家人交回眷族的錢（打工、狩獵）×3：眷族的錢主要靠家人一起賺（2026-12-07 使用者）
+const FAM_INC = 3;
 const msIncK = (s) => 1 + (hasMs(s, 5) ? .05 : 0) + (hasMs(s, 15) ? .05 : 0);
 const TITHE = .5;                 // 自由狩獵的家人把收入的一半交給眷族
 const GOL_F = 17;                 // 歌利亞（樓層主）在 B17；活著的時候 B18 以下過不去
@@ -225,7 +227,7 @@ function jobHour(n, job, h, s) {
   if (!day) { n.st = rnd() < P.tav * .4 ? 'tav' : 'town'; return; }
   if (job === 'work') {
     n.st = 'work';
-    const v = Math.round((35 + 15 * n.lv) * (WORKK[n.pers] || 1) * (1 + .05 * (s.home.kitchen || 0)) * msIncK(s) * (.85 + rnd() * .3));
+    const v = Math.round(FAM_INC * (35 + 15 * n.lv) * (WORKK[n.pers] || 1) * (1 + .05 * (s.home.kitchen || 0)) * msIncK(s) * (.85 + rnd() * .3));
     s.fund += v; s.today.work += v;
     return;
   }
@@ -272,7 +274,7 @@ function npcHour() {
         const v = Math.round(15 * n.f * (.5 + rnd()));
         if (mng) {
           // 玩家管理的眷族：家人把魔石拿去公會換錢，一半交回家（數字比 NPC 自己的帳大：他們也會撿素材、接零星委託）
-          const t = Math.round((30 + 30 * n.lv * n.lv) * (.7 + rnd() * .6) * (1 + .05 * (s.home.kitchen || 0)) * msIncK(s));
+          const t = Math.round(FAM_INC * (30 + 30 * n.lv * n.lv) * (.7 + rnd() * .6) * (1 + .05 * (s.home.kitchen || 0)) * msIncK(s));
           s.fund += t; s.today.dun += t; n.money += v;
           if (rnd() < .2) storeMat(n.fam, n.f);
         } else if (s && n.fam !== 'thanatos') { const t = Math.round(v * TITHE); s.fund += t; n.money += v - t; } else n.money += v;
