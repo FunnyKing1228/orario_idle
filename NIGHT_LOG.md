@@ -374,3 +374,9 @@
 - 驗證：8755 實測滑過、點選固定、移開後仍顯示。
 - ⚠ scratchpad 被清空（tests*.js、mkboot 測試資料、備份都不見了），這次沒辦法跑 tests；改動只動前端顯示。
 - 要問的：要不要把測試重建在 repo 裡（例如 orario_idle_fun/tests/），以後不會再被清掉？
+
+## 12-07 18:15（使用者要求：測試重建到 repo）
+- 861f47e scratchpad 被清空後，從對話紀錄重播還原 32 個測試檔（Write、heredoc、python、sed 的修改照時間順序重放），對照現在的程式修掉過期的地方：魔力傾注的保留量（現在灌一半）、歌利亞回血的等待時間、重放造成的重複區塊。
+- 測試現在在 orario_idle_fun/tests/：node tests/run.js 跑全部（含 tests_mp），--quick 跳過 tests_mp，也可以只跑指定的（node tests/run.js nat pvp）。失敗會自動重跑一次、重跑才過的會標出來。
+- 8755 測試伺服器的資料夾改到 tests/mkboot（不進版控）；舊的測試帳號（mktestA/B、Tscroll）沒了，要用時重新建。
+- 驗證：32 個檔、743 項全部通過（tests_mp 34/34）。
