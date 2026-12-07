@@ -72,7 +72,7 @@ const mon = (c) => { const m = E.spawn(c, Object.keys(D.MON)[0]); m.hp = m.maxhp
 { const c = mk('dagger'); SN(c, 'ap_spread'); const m1 = mon(c), m2 = mon(c); c.mons = c.mons.filter((x) => x !== m1); H.run('kill', c, m1); t('擴散：沒中毒的怪倒下不傳', !(m2.st && m2.st.poison)); }
 { const c = mk('dagger'); SN(c, 'ap_cap'); const L = [mon(c), mon(c)]; H.run('combatTick', c, E.stats(c)); H.run('combatTick', c, E.stats(c));
   t('毒霧：全體中毒＋受傷', L.every((m) => m.st && m.st.poison && m.hp < 1e6)); }
-{ const c = mk('dagger'); SN(c, 'as_after'); const m = mon(c); H.run('evaded', c, m, E.stats(c)); t('殘像：閃避後影子出刀', m.hp < 1e6); }
+{ const c = mk('dagger'); SN(c, 'as_after'); const m = mon(c); for (let i = 0; i < 10 && m.hp >= 1e6; i++) { c.arts.cd = {}; H.run('evaded', c, m, E.stats(c)); } t('殘像：閃避後影子出刀（會被閃，最多試 10 次）', m.hp < 1e6); }
 { const c = mk('heavy'); SN(c, 'bs_leech'); const m = mon(c); const p = E.stats(c); c.hp = 10; H.run('dealt', c, m, 1000, { basic: true, p }); t('吸血：回 3%', Math.abs(c.hp - 40) < 1e-6, c.hp); }
 { const c = mk('heavy'); SN(c, 'br_shout'); const L = [mon(c), mon(c), mon(c)]; H.run('combatTick', c, E.stats(c)); t('戰吼：全體緩速', L.every((m) => m.st && m.st.slow)); }
 { const c = mk('heavy'); SN(c, 'br_crush'); const m = mon(c); t('碾壓：沒被控 ×1', H.mul('dealK', c, m, {}) === 1); m.st = { slow: { t: 3 } }; t('碾壓：緩速中 ×1.25', Math.abs(H.mul('dealK', c, m, {}) - 1.25) < 1e-9); }
