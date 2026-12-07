@@ -187,7 +187,12 @@ function renderMons(v) {
   const msg = v.mons.length ? '' : bossGone ? `${v.bx.n}已經被討伐了，大廳裡空蕩蕩的。往第 18 層的路是通的。` : v.state === 'rest' ? '在角落休息，HP 回滿就繼續。' : v.state === 'away' ? '你離開太久，角色停下來了。' : v.hunt ? '尋找怪物中…' : '沒有在狩獵。';
   if (msg && !none) { none = document.createElement('div'); none.className = 'none'; box.appendChild(none); }
   if (none) { if (msg) none.textContent = msg; else none.remove(); }
+  // 預留位子：同一個區域裡，怪物欄只長高、不縮回去（怪一出一倒，下面的普攻條、路線才不會跟著跳）；換區域才重算
+  const ak = v.loc ? `${v.loc.f}:${v.loc.zone}` : '';
+  if (monArea !== ak) { monArea = ak; monMinH = 0; box.style.minHeight = ''; }
+  const h = box.offsetHeight; if (h > monMinH) { monMinH = h; box.style.minHeight = h + 'px'; }
 }
+let monArea = '', monMinH = 0;
 
 // ---------------- 畫面 ----------------
 function renderBag(v) {

@@ -102,11 +102,15 @@
   const curTab = () => { const b = document.querySelector('#tabs .active'); return b ? b.dataset.tab : ''; };
 
   // 地下城裡的橫幅
+  let banArea = '';
   function renderBanner(v, w) {
     const inDun = !v.loc.town && !v.trip;
     const k = w.offer ? 'offer' : w.xesc ? 'xesc' : w.arena ? 'arena' : w.duel ? 'duel' : w.rescue ? 'rescue' : w.help ? 'help' : w.philia && w.philia.here ? 'philia' : w.esc && (w.esc.on || w.esc.st === 'find') ? 'esc' : w.intel != null ? 'intel' : '';
-    ban.hidden = !k || (!inDun && !(w.offer && w.offer.k === 'ikelos'));
-    if (ban.hidden) { mine.ban = ''; return; }
+    const show = !!k && (inDun || !!(w.offer && w.offer.k === 'ikelos'));
+    // 地下城裡事件結束時：同一個區域內保留橫幅的位子（看不見但還佔著），下面的怪物欄才不會往上跳
+    const ak = v.loc ? `${v.loc.f}:${v.loc.zone}` : '';
+    if (!show) { const keep = inDun && banArea === ak && ban.innerHTML; ban.hidden = !keep; ban.style.visibility = keep ? 'hidden' : ''; if (!keep) banArea = ''; mine.ban = ''; return; }
+    ban.hidden = false; ban.style.visibility = ''; banArea = ak;
     own('ban', [k, w.offer && w.offer.k, w.offer && w.offer.n, w.arena && w.arena.i, (w.help || w.rescue || w.duel || {}).n, w.esc && k === 'esc' && [w.esc.hp, w.esc.st, Math.floor(w.esc.t / 10)]], () => {
       ban.className = 'wban ' + k;
       if (k === 'offer' && w.offer.k === 'xenos') ban.innerHTML = `<div><b class="gold">【異端兒】</b>${esc(w.offer.n)}縮在角落看著你。<span class="wt"></span></div>
