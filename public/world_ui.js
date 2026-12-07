@@ -273,7 +273,7 @@
       h += `<div class="cardh">${esc(my.n)}</div>
         <div class="wfsum">
           <div class="wst"><span class="dim small">眷族等級</span><b class="orange">${my.rank}</b><span class="small">${pbar(rpct, 'o')} ${fmt(my.pts)}${my.next ? `<span class="dim">/${fmt(my.next)}</span>` : ''}</span>${my.gate ? `<span class="dim small">${my.next && my.pts >= my.next ? '點數夠了，' : ''}公會還要看到：${esc(my.gate)}</span>` : ''}</div>
-          <div class="wst"><span class="dim small">眷族資金</span><b class="gold">₣${fmt(my.fund)}</b><span class="dim small">${my.big ? '大眷族的帳由團長管' : `今天家人交來 ₣${fmt(today)}`}</span></div>
+          <div class="wst"><span class="dim small">眷族資金</span><b class="gold">₣${fmt(my.fund)}</b><span class="dim small">${my.big ? '大眷族的帳由團長管' : `今天家人交來 ₣${fmt(today)}${my.upkeep && my.upkeep.tot ? `・維護 ₣${fmt(my.upkeep.tot)}／天` : ''}${my.upkeep && my.upkeep.due ? `・<span class="red">欠 ₣${fmt(my.upkeep.due)}</span>` : ''}`}</span></div>
           <div class="wst"><span class="dim small">家人</span><b>${my.npcs.length}${my.big ? '' : `<span class="dim">/${my.cap}</span>`}</b><span class="dim small">${my.pcs.length} 位冒險者${my.big ? '' : `・駐守 ${my.guards}`}</span></div>
           <div class="wst"><span class="dim small">本部</span><b>${my.big ? esc(my.loc) : esc(my.home[0].lvN)}</b><span class="dim small">${my.big ? '' : esc(my.loc)}</span></div>
         </div>
@@ -293,7 +293,7 @@
       }
       for (const x of my.home) {
         const short = !x.can || x.cost == null ? 0 : Math.max(0, x.cost - my.fund);
-        h += `<div class="whrow"><div><b>${esc(x.n)}</b> <span class="dim small">${esc(x.lvN)}</span><div class="small">${esc(x.d)}</div>${x.nd ? `<div class="dim small">下一級：<span class="green">${esc(x.nd)}</span></div>` : ''}</div>
+        h += `<div class="whrow"><div><b>${esc(x.n)}</b> <span class="dim small">${esc(x.lvN)}</span><div class="small">${esc(x.d)}</div>${x.nd ? `<div class="dim small">下一級：<span class="green">${esc(x.nd)}</span></div>` : ''}${my.big ? '' : `<div class="dim small">維護費 ${x.up ? `<b class="orange">₣${fmt(x.up)}</b>／天` : '—'}${x.upN != null ? `・蓋到下一級變 ₣${fmt(x.upN)}／天` : ''}</div>`}</div>
           <div class="gact">${x.cost != null ? `<button class="btn small" data-wa="w_home" data-wk="${x.k}" ${dis(!x.can || my.fund < x.cost || my.big, my.big ? '大眷族的本部不用你蓋' : x.rk ? `公會要眷族升到 ${x.rk} 級才准蓋` : x.lock ? '要先擴建本部' : !x.can ? '已經是現在能蓋的最高級' : '眷族資金不夠')}>${x.lock ? '要先擴建本部' : x.rk ? `要 ${x.rk} 級眷族` : `擴建 ₣${fmt(x.cost)}`}</button>${short && !my.big && !x.lock && !x.rk ? `<div class="dim small">還差 ₣${fmt(short)}</div>` : ''}` : '<span class="dim small">最高級</span>'}</div></div>`;
       }
       h += '</div>';
@@ -381,6 +381,21 @@
   }
   function ledgerHtml(my, town) {
     let h = '';
+    // V2 開銷：設施維護費、公會週稅
+    if (my.upkeep) {
+      const U = my.upkeep, T = my.tax;
+      h += `<div class="cardh">開銷 <span class="dim small">都從眷族資金付</span></div><div class="wledger">`;
+      h += `<div class="wlrow now"><span>設施維護費</span><span class="sp"></span><b class="orange">₣${fmt(U.tot)}</b><span class="dim">／每個世界日</span></div>`;
+      h += U.list.length ? U.list.map((x) => `<div class="wlrow small"><span class="dim">${esc(x.n)} Lv.${x.lv}</span><span class="sp"></span><span>₣${fmt(x.v)}</span></div>`).join('') : '<div class="dim small">還沒蓋任何設施。</div>';
+      if (U.due) h += `<div class="wlrow red"><span>欠著的維護費</span><span class="sp"></span><b>₣${fmt(U.due)}</b><span class="small">（藥房、鍛冶場的配給停了；資金夠了，下一個世界日會先補上）</span></div>`;
+      if (U.last) h += `<div class="wlrow small dim"><span>第 ${U.last.d} 天</span><span class="sp"></span><span>實際付了 ₣${fmt(U.last.paid)}</span></div>`;
+      if (T) {
+        h += `<div class="wlrow now"><span>公會週稅</span><span class="sp"></span><b class="orange">${T.r ? `資金的 ${Math.round(T.r * 1000) / 10}%` : '免稅'}</b>${T.half ? '<span class="green small">（名門減半）</span>' : ''}</div>`;
+        h += `<div class="wlrow small"><span class="dim">下次：第 ${T.next} 天（${T.inD} 天後）</span><span class="sp"></span><span>照現在的資金約 ₣${fmt(T.est)}</span></div>`;
+        if (T.last) h += `<div class="wlrow small dim"><span>第 ${T.last.d} 天</span><span class="sp"></span><span>收了 ₣${fmt(T.last.v)}</span></div>`;
+      }
+      h += '</div>';
+    }
     if (!my.big && (my.ledger.length || my.npcs.length)) {
       h += `<div class="cardh">家計簿 <span class="dim small">每個世界日結算一次</span></div><div class="wledger">`;
       h += `<div class="wlrow now"><span class="dim">今天</span><span>狩獵 <b class="gold">₣${fmt(my.today.dun)}</b></span><span>打工 <b class="gold">₣${fmt(my.today.work)}</b></span><span>素材 <b>${my.today.mats}</b></span></div>`;
