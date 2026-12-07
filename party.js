@@ -404,6 +404,9 @@ function down(c, a, by) {
   log(c, 'danger', `${a.n} 被${by}打倒了！${pick(PD.LINES.down).replace('{n}', a.n)}——其他冒險者扶著 ${a.n} 撤回地面休養。`);
   for (const m of c.mons) if (m.ag) delete m.ag[tkey(c, m, a.id)];
   event(c, a.id, 'down', { by, f: c.loc && c.loc.f });
+  // 遠征的後援隊：有人倒下就補上（world.js 的 corpsSub）
+  let sub = null; try { sub = normNpc(H.first('corpsSub', c)); } catch (_) { sub = null; }
+  if (sub) { const b = mkAlly(sub); c.party.mem.push(b); log(c, 'ally', `${b.n} 從後援隊衝上來補了位置。「換我上！」`); event(c, b.id, 'join', { f: c.loc && c.loc.f }); return; }
   if (!alive(c).length) log(c, 'sys', '隊友都撤退了，剩下你一個人。');
 }
 
