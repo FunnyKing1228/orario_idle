@@ -1214,7 +1214,7 @@ const CATALOG = {
   elem: ELEM, tags: TAGS, buffs: AD.BUFFS.map((k) => [k, STATUS[k].n]),
   arts: Object.fromEntries(Object.entries(ARTS).map(([k, A]) => [k, { n: A.n, d: A.d, w: A.w, m: A.m, cd: A.cd, int: !!A.int, node: A.node || null }])),
   order: AD.ART_ORDER,
-  spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw, r: AD.SPELL_R[k] || 1 }])),
+  spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, k: S.k, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw, r: AD.SPELL_R[k] || 1 }])),
   rank: AD.SPELL_RANK, spRankK: AD.SPELL_RANK_K, // 不能叫 rankK：下面流派節點的 rankK 會蓋掉它
   books: { cat: AD.BOOK_CAT, tier: AD.BOOK_TIER, rn: AD.R_N, ok: Object.fromEntries(Object.keys(AD.BOOK_CAT).map((ck) => [ck, Object.keys(AD.BOOK_TIER).filter((tk) => tierOk(ck, tk))])) },
   styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, brs: S.brs || null, nodes: Object.fromEntries(Object.entries(S.nodes).map(([nk, N]) => [nk, { ...N, fx: undefined }])) }])),
@@ -1243,7 +1243,7 @@ function view(c) {
       wt: t, mastery: Object.fromEntries(Object.entries(a.mastery).map(([k, v]) => [k, Math.floor(v)])),
       cd: Object.fromEntries(Object.entries(a.cd).filter(([k]) => k[0] !== '_').map(([k, v]) => [k, Math.ceil(v)])),
       nr: Object.fromEntries(Object.keys(a.sn).map((k) => [k, rankOf(c, k)])), nx: Object.fromEntries(Object.keys(a.sn).map((k) => [k, Math.floor((a.nm && a.nm[k]) || 0)])), cc: a.cc || {}, lv: c.lv || 1,
-      spells: a.spells, book: a.book, smax: smaxOf(c), mxp: a.mxp, pity: a.pity, sn: Object.keys(a.sn), pts: ptsAll(c) - ptsUsed(c), used: ptsUsed(c), shield: !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield'),
+      spells: a.spells, book: a.book, smax: smaxOf(c), mxp: a.mxp, matk: Math.round(E.stats(c).matk * 10) / 10, pity: a.pity, sn: Object.keys(a.sn), pts: ptsAll(c) - ptsUsed(c), used: ptsUsed(c), shield: !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield'),
       aw: Object.entries(SPELLS).filter(([k, S]) => S.aw && !a.book.includes(k)).map(([k, S]) => ({ hint: S.aw.hint, pct: Math.min(99, Math.floor(((c.cnt || {})[S.aw.c] || 0) / S.aw.need * 100)) })),
     },
     mx: Object.fromEntries(c.mons.map((m) => [m.id, monView(c, m)])),

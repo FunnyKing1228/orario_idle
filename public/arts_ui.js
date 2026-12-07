@@ -124,18 +124,21 @@
   // 魔法：魔法欄、精神力、魔導書、覺醒提示
   function renderMag(v, ax, body, town) {
     const book = ax.book || ax.spells, smax = ax.smax || CAT.smax, B = CAT.books;
-    OI.once('x_ax_mag', [ax.spells, book, smax, ax.pity, JSON.stringify(ax.mxp || {}), town, v.money, ax.res, ax.aw.map((x) => Math.floor(x.pct / 10)), v.st.mag], () => {
+    OI.once('x_ax_mag', [ax.spells, book, smax, ax.pity, JSON.stringify(ax.mxp || {}), town, v.money, ax.res, ax.aw.map((x) => Math.floor(x.pct / 10)), v.st.mag, ax.matk], () => {
       const RC = ['', '', 'q-rare', 'q-named'];
       const RK = CAT.rank || [0], RN = ['', 'I', 'II', 'III', 'IV', 'V'];
       const rank = (k) => { const x = (ax.mxp || {})[k] || 0; let r = 1; for (let i = 1; i < RK.length; i++) if (x >= RK[i]) r = i + 1; return { r, x, nx: RK[r] }; };
       const rkTag = (k) => { const R = rank(k); return `<span class="rkt" title="${R.nx ? `熟練 ${R.x}/${R.nx}` : '熟練到頂了'}">熟練 ${RN[R.r]}</span>`; };
       const mpOf = (k, S) => Math.max(1, Math.round(S.mp * (1 - (CAT.spRankK || 0) * (rank(k).r - 1))));
+      // 估計傷害：魔攻 × 倍率 × 熟練（不含弱點、暴擊、怪的防禦）
+      const dmgOf = (k, S) => (ax.matk && S.k > 0 && ['hit', 'aoe', 'summon'].includes(S.t) ? `<span class="dim small" title="魔攻 ${ax.matk} × ${S.k}${rank(k).r > 1 ? ` × 熟練 ${(1 + (CAT.spRankK || 0) * (rank(k).r - 1)).toFixed(2)}` : ''}（不含弱點、暴擊、怪的防禦）">${S.t === 'summon' ? '每下' : S.t === 'aoe' ? '每隻' : ''}約 ${fmt(ax.matk * S.k * (1 + (CAT.spRankK || 0) * (rank(k).r - 1)))} 點</span>` : '');
       const rtag = (S) => B ? `<span class="rtag ${RC[S.r] || ''}">${esc(B.rn[S.r] || '')}</span>` : '';
       const slots = [];
       for (let i = 0; i < smax; i++) {
         const k = ax.spells[i], S = k && CAT.spells[k];
         slots.push(S ? `<div class="spell"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<span class="sp"></span>
             <span class="dim small">精神力 ${mpOf(k, S)}・${S.ch ? `詠唱 ${S.ch} 秒` : '超短文（瞬發）'}</span></div>
+            ${dmgOf(k, S) ? `<div>${dmgOf(k, S)}</div>` : ''}
             <div class="small">${esc(S.d)}</div>
             <div class="row">${!town ? `<button class="btn small" data-axuse="spell:${k}">手動施放</button>` : ''}${town ? `<button class="btn small" data-axforget="${k}">收回書架</button>` : ''}</div></div>`
           : `<div class="spell empty dim">（空的魔法欄）</div>`);
@@ -151,14 +154,14 @@
             return `<button class="btn small" data-axbook="${ck}:${tk}" title="${esc(T.d)}" ${town && v.money >= cost ? '' : 'disabled'}>${esc(T.n)} ₣${fmt(cost)}</button>`; }).join('')}</div></div>`).join('')}</div>
           <div class="dim small">古代魔導書：${ax.pity || 0}/${B.tier.ancient.pity}</div>`;
       }
-      body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}</span></div>
+      body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}${ax.matk ? `・魔攻 ${ax.matk}` : ''}</span></div>
         <div class="dim small">精神力見底的話，人會當場昏過去。</div>
         <div class="spells">${slots.join('')}</div>
         <div class="slider"><span>戰術清單施法時，至少保留精神力</span><select data-axres="1">${res}</select></div>
         <div class="dim small">留一點精神力，就不會被自己的魔法拖垮。</div>
         <div class="cardh" style="margin-top:10px">書架 <span class="dim small">會的魔法 ${book.length}</span></div>
         ${shelf.map((k) => { const S = CAT.spells[k];
-          return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div></div>
+          return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）${dmgOf(k, S) ? '・' + dmgOf(k, S) : ''}</div></div>
             <div class="gact"><button class="btn small" data-axeq="${k}" ${town && !full ? '' : 'disabled'} title="${!town ? '回到地面才能換' : full ? '魔法欄滿了' : ''}">帶上</button></div></div>`; }).join('') || '<div class="dim small">（書架是空的）</div>'}
         <div class="cardh" style="margin-top:10px">魔導書店 <span class="dim small">${town ? '' : '回到地面才能買'}</span></div>
         <div class="dim small">買回來才知道是哪一本。</div>
