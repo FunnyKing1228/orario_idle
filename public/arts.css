@@ -124,3 +124,19 @@
   .mrow { grid-template-columns: 4.5em 1fr 7.5em; }
   .arts, .spells { grid-template-columns: 1fr; }
 }
+/* 流派：本流和兩條分支各一種顏色（12-08） */
+.st-trunk { --bc: var(--gold); border-left: 3px solid var(--bc); padding: 0 0 var(--s3) var(--s3); margin-top: var(--s3); background: linear-gradient(90deg, color-mix(in srgb, var(--bc) 7%, transparent), transparent 40%); scroll-margin-top: 8px; }
+.st-trunk.b1 { --bc: var(--cyan); }
+.st-trunk.b2 { --bc: var(--purple); }
+.st-trunk .st-br { margin: 0; padding-top: var(--s3); border-top: 0; }
+.st-trunk .st-br b, .st-trunk .st-n { color: var(--bc); }
+.st-trunk .st-th { border-top-color: color-mix(in srgb, var(--bc) 25%, var(--line2)); }
+.st-trunk .snode.got { border-color: var(--bc); } .st-trunk .snode.got b, .st-trunk .snode.got .sn-i { color: var(--bc); }
+.st-trunk .st-links i.lit { color: var(--bc); }
+.st-legend { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0; }
+.st-lg { --bc: var(--gold); background: transparent; color: var(--text); border: 1px solid color-mix(in srgb, var(--bc) 50%, var(--line)); font: inherit; font-size: var(--fs-xs); padding: 3px 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.st-lg.b1 { --bc: var(--cyan); } .st-lg.b2 { --bc: var(--purple); }
+.st-lg i { width: 8px; height: 8px; background: var(--bc); display: inline-block; }
+.st-lg span { color: var(--bc); }
+.st-lg:hover { background: var(--hover); }
+.sty-n { margin: 0 0 var(--s2); }

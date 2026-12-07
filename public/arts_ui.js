@@ -320,11 +320,16 @@
           return rows.join('');
         };
         const brs = S.brs || [];
-        const rowsAll = treeOf(0) + brs.map((b) => { const n = inSty(ax.sn.filter((k) => (S.nodes[k] || {}).br === b.k), styleSel);
-          return `<div class="st-br"><b>分支・${esc(b.n)}</b><span class="dim small">　${esc(b.d)}</span>${n ? `<span class="gold small">　${n} 點</span>` : ''}</div>${treeOf(b.k)}`; }).join('');
+        // 本流和兩條分支各一種顏色（使用者 12-08：分支要分得出來）
+        const nIn = (br) => ax.sn.filter((k) => S.nodes[k] && (S.nodes[k].br || 0) === br).length;
+        const trunks = [{ k: 0, n: '本流', t: S.n, d: S.d }, ...brs.map((b) => ({ k: b.k, n: '分支', t: b.n, d: b.d }))];
+        const legend = trunks.length > 1 ? `<div class="st-legend">${trunks.map((b) => { const n = nIn(b.k);
+          return `<button class="st-lg b${b.k}" data-axjump="${b.k}"><i></i>${esc(b.n)}・${esc(b.t)}${n ? `<span class="small">　${n}</span>` : ''}</button>`; }).join('')}</div>` : '';
+        const rowsAll = trunks.map((b) => { const n = nIn(b.k);
+          return `<section class="st-trunk b${b.k}" data-trunk="${b.k}"><div class="st-br"><b>${esc(b.n)}・${esc(b.t)}</b>${b.k ? `<span class="dim small">　${esc(b.d)}</span>` : ''}${n ? `<span class="small st-n">　${n} 點</span>` : ''}</div>${treeOf(b.k)}</section>`; }).join('');
         const cbs = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).includes(styleSel));
         tree = `<div class="sty-d"><b>${esc(S.n)}</b> <span class="dim">${esc(S.d)}</span><span class="sp"></span><span class="small">這個流派 <b>${inS}</b> 點</span></div>
-          <div class="st-tree">${rowsAll}</div>
+          ${legend}<div class="st-tree">${rowsAll}</div>
           <div class="st-cb"><span class="dim small">組合（另一個流派也要 ${CAT.comboNeed} 點）：</span>${cbs.map(([k, x]) => { const st = stateOf(k, ax, lv); const o = ssOf(x).filter((s) => s !== styleSel).map((s) => CAT.styles[s].n).join('＋');
             return `<button class="chip-n ${st}" data-axcb="${k}" title="${esc(fmtD(x.d, CAT.rankK[rkOf(ax, k)]))}">${st === 'got' ? '◆' : '◇'} ${esc(x.n)}<span class="dim">＋${esc(o)}</span></button>`; }).join('')}</div>`;
       }
@@ -336,6 +341,7 @@
         </div>
         <div class="gsec">
           <div class="seg sty-pick">${pick}</div>
+          <div class="dim small sty-n">共 ${Object.keys(CAT.styles).length} 個流派，每個流派有本流和 ${Math.max(...Object.values(CAT.styles).map((x) => (x.brs || []).length))} 條分支；點數可以分給好幾個流派，兩個流派都點到 ${CAT.comboNeed} 點會打開「組合」。</div>
           ${tree}
           
         </div>`;
@@ -353,6 +359,8 @@
 
   // ---------------- 操作 ----------------
   document.body.addEventListener('click', (e) => {
+    const jp = e.target.closest('[data-axjump]');
+    if (jp) { const sec = document.querySelector(`[data-trunk="${jp.dataset.axjump}"]`); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     const b = e.target.closest('[data-axsub],[data-axg],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axcb]');
     if (!b || b.disabled) return;
     const d = b.dataset;
