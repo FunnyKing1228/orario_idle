@@ -3074,7 +3074,7 @@ function nwView(c) {
 // ---------------- 人口成長與移入（N4）----------------
 // 每天：外國的冒險者陸續搬來（歐拉麗在國力、野外大討伐的排名越前面，來的越多）；
 // 人口每多一截，城裡會冒出新的小眷族；偶爾整個眷族從外國搬來。NPC 總數有上限。
-const POP = { cap: 460, found: 300, foundStep: 40 };
+const POP = { cap: 540, found: 300, foundStep: 30 };
 function natRankBonus() {
   const S = natW(), O = orarioPop(), ours = natPow(O.n, O.avg);
   const pos = 1 + Object.values(S).filter((s) => natPow(s.pop, s.avg) > ours).length;
