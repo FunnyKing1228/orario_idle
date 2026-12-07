@@ -113,11 +113,11 @@ const lowHpK = (c, maxhp) => (c.skills || []).includes('underdog') && c.hp > 0 &
 
 function addExc(c, n, why) {
   const f = c.loc && c.loc.f;
-  if ((c.lv || 1) >= WEAK_FROM && f && needLv(f) < c.lv) n *= WEAK_EXC;
+  const weak = (c.lv || 1) >= WEAK_FROM && f && needLv(f) < c.lv; if (weak) n *= WEAK_EXC;
   c.exc = Math.round((c.exc + n) * 100) / 100;
   const nd = need(c), full = nd !== Infinity && c.exc >= nd, low = full && bestStat(c) < LV_STAT;
   // 偉業滿了但能力還不夠：直接說還差什麼，不要寫 29/10（PLAYTEST D11）
-  X.log(c, 'feat', `★ 偉業：${why}`);
+  X.log(c, weak ? 'sys' : 'feat', weak ? `☆ ${why}——在這種深度，對現在的你算不上什麼偉業。` : `★ 偉業：${why}`); // Lv3 起在低樓層只算 1/4：文字講清楚，不然計數不動會以為壞了
   if (canLevel(c) && !c.lvHinted) { c.lvHinted = true; X.log(c, 'feat', '背上的恩惠在發燙。'); }
 }
 // 同一級裡的成熟度（0–4）：剛升級是白色，越練越往綠、藍、紫、金走（升級後重新從白色開始）

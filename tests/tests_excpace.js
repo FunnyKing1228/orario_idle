@@ -17,6 +17,11 @@ t('Lv4 在 B40：全額', at(4, 40) === 4);
 t('在地面（沒有樓層）不打折', (() => { c.lv = 4; c.exc = 0; c.loc = { town: true }; F.addExc(c, 4, 'x'); return c.exc === 4; })());
 c.lv = 3; c.exc = 0; c.loc = { f: 10, zone: 'main' }; F.addExc(c, 1, 'x'); F.addExc(c, 1, 'x');
 t('小數會累積', c.exc === .5, c.exc);
+// 打折時戰報寫清楚（不然計數不動會以為壞了）
+c.log = []; c.lv = 3; c.loc = { f: 10, zone: 'main' }; F.addExc(c, 1, '打倒強化種');
+t('打折的戰報', c.log.some((l) => /算不上什麼偉業/.test(JSON.stringify(l))), JSON.stringify(c.log.slice(-1)));
+c.log = []; c.loc = { f: 25, zone: 'main' }; F.addExc(c, 1, '打倒強化種');
+t('夠深就是★偉業', c.log.some((l) => /★ 偉業/.test(JSON.stringify(l))), JSON.stringify(c.log.slice(-1)));
 const src = fs.readFileSync(ROOT + '/world.js', 'utf8');
 const m = src.match(/const NPC_NEED = (\{[^}]*\})/); const N = Function('return ' + m[1].replace('Infinity', '1/0'))();
 t('NPC 門檻加倍以上', N[1] >= 400 && N[2] >= 840 && N[3] >= 3000 && N[4] >= 9000 && N[5] >= 18000, m[1]);
