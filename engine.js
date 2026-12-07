@@ -329,6 +329,7 @@ function playerAct(c) { AR().playerAct(c, stats(c)); }
 function basicAttack(c, p, tg, o = {}) {
   const t = gw(c).t, w = gw(c).n;
   o = { basic: 1, ...o };
+  if (!o.el) { const el = H.first('weaponEl', c); if (el) o.el = el; } // R4 魔劍武器：普攻帶屬性
   c.combo++;
   const third = c.combo % 3 === 0;
   // 波及別隻的傷害不算成長（noGain）：每秒的成長只看主要那一下，四種武器一樣快
@@ -844,6 +845,7 @@ function useStone(c, id, k, li) {
   return null;
 }
 
+const MWV = (it) => { try { return require('./mwep').view(it); } catch (_) { return null; } };
 // 給網頁的裝備資料（有變才送）
 function itemView(it, worn, at) {
   const lim = I.enhLimit(it);
@@ -854,7 +856,7 @@ function itemView(it, worn, at) {
     enh: Object.entries(it.enh || {}).map(([d, n]) => ({ d, n, t: I.fmtStat(I.ENH_DIR[d].s, I.ENH_DIR[d].v * n) })),
     price: sellPrice(it), cost: lim > it.tries ? I.enhCost(it) : 0,
     rate: lim > it.tries ? Math.round(I.enhRate(it, 1) * 100) : 0, brk: Math.round(I.breakRate(it) * 100),
-    dirs: I.dirsOf(it.slot), stone: I.stoneBlock(it),
+    dirs: I.dirsOf(it.slot), stone: I.stoneBlock(it), ...(it.mw ? { mw: MWV(it) } : {}),
     st: I.itemStats(it) }; // 原始數值（屬性 key → 數字），給網頁逐條比較用；名稱和單位看目錄的 aff
 }
 function gearView(c) {
@@ -1072,4 +1074,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './msword', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './msword', './mwep', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

@@ -613,6 +613,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['喝藥', 'HP 低於生存設定的門檻就會在出手時喝藥，不佔戰術清單的格子。'],
   ['法杖', '法杖的普攻是魔力彈：看「魔力」、不會被閃開、打得到飛行的怪，成長也長在魔力上。魔法威力 ×1.25、精神力上限 ×1.3，但身子骨弱。商店和訂做都有法杖；地城裡要到 B19 以後才撿得到。武技有魔力箭、魔力爆發、冥想、魔力護壁、星屑。'],
   ['武器的型', '每種武器底下有幾種型：短刀（雙刀、刺刀）、劍（細劍、彎刀）、重武器（戰斧、戰鎚）、長槍（戟、長矛）、法杖（短杖、長杖）。武技和熟練度照武器種類算，換型不用重練。B19 以後撿到的型各有一點特色（攻擊少一點，換成攻速、暴擊、破甲、範圍、命中或精神力），訂做也有各型的款式。'],
+  ['魔劍武器', '同一個工房的架子最上面，也有拿在手上用的魔劍：五種武器都有，基本數值是同種訂做品的 85%（魔劍 ₣120 萬起，照 B13 以內的訂做品；上等魔劍 ₣1,800 萬，照深層的）。裝在主手時，普攻帶屬性（炎、雷、冰；弱點 ×1.5、抗性 ×0.5），戰鬥中每 15 秒自己放出一發整片的屬性魔法（攻擊力 ×4／上等 ×6，對強敵最多削掉最大 HP 的 15%）。每放一發扣一點耐久（魔劍 120、上等 200），用完劍身就裂了：還是能當普通武器，但屬性和魔法都沒了，要在地面送修（裂得越多越貴，最多是價錢的 12%）。'],
   ['魔劍', '赫菲斯托斯眷族的工房賣一次性的魔劍（炎、雷、冰）：魔劍 ₣20,000 整片約 2,000 點、上等魔劍 ₣90,000 約 8,000 點，打中弱點 ×1.5、抗性 ×0.5，最多帶 3 把。場上有強敵（稀有怪、強化種、樓層主、歌利亞……）或同時 4 隻以上的怪時自動揮出，揮完就碎。不用你的魔力，也不會讓能力成長；對強敵最多只削掉牠最大 HP 的三成，剩下的要靠自己。'],
   ['高等回復藥', '迪安凱特治療院的藥：HP 掉到 25% 以下時自動喝，一次回 60%，最多帶 10 瓶。成員 ₣1,200、聲望 40 以上的熟客 ₣2,400，其他人 ₣6,000。'],
   ['藥水', '腰包一開始塞得下 30 瓶，藥舖賣更大的腰包，眷族本部的藥房也能讓你多帶幾瓶。多買的放在家裡，每次回到地面會自動補滿腰包。B4、B8、B12、B16 的角落有冒險者擺攤，藥價是地面的三倍；腰包快空、身邊沒有怪的時候會自己去買。深層也有：B24 和 B37 是五倍；B50 深層營地的商人四倍，在營地休息時腰包少於一半就會補。'],
@@ -637,10 +638,12 @@ function itemCard(it, acts) {
   let h = `<div class="icard q-${it.q}"><div class="ihead"><b>${iname(it)}</b><span class="sp"></span><span class="qtag">${QN(it.q)}</span></div>
     <div class="dim small">${esc(subN(it))}・${srcN(it)}${it.lock ? '・已鎖' : ''}${it.worn ? '・裝備中' : ''}</div>`;
   if (it.d) h += `<div class="idesc">${esc(it.d)}</div>`;
-  h += attrBlock(it);
+  h += attrBlock(it) + mwBox(it);
   h += `<div class="dim small">${it.lim ? `強化 ${it.tries}/${it.lim} 次` : '不能強化'}・賣 ₣${fmt(it.price)}</div>`;
   return h + (acts ? `<div class="row iacts">${acts}</div>` : '') + '</div>';
 }
+// 魔劍武器（R4）：屬性、自己放的魔法、耐久
+const mwBox = (it) => (it.mw ? `<div class="ist mwb"><div class="isth">魔劍<span class="dim">${it.mw.dur > 0 ? `還能放 ${it.mw.dur}/${it.mw.max} 發` : '劍身裂了'}</span></div><div>普攻帶${esc(it.mw.el)}屬性</div><div>戰鬥中約每 ${it.mw.cd} 秒自己放出攻擊力 ×${it.mw.k} 的整片${esc(it.mw.el)}魔法</div>${it.mw.dur > 0 ? '' : '<div class="down">裂了：屬性和魔法都沒了，要回工房送修。</div>'}</div>` : '');
 // 神匠被動：卡片和詳細頁都用這個
 const pasBox = (it) => (it.pas ? `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b></div><div>${esc(it.pas.d)}</div></div>` : '');
 function attrBlock(it) {
@@ -666,6 +669,7 @@ function itemActs(it, town) {
   a += `<button class="btn small" data-act="lock" data-id="${it.id}">${it.lock ? '解鎖' : '上鎖'}</button>`;
   a += `<button class="btn small" data-act="shareit" data-id="${it.id}" title="貼到聊天室，別人點開看得到數值（輸入框裡的字會一起送出）">分享</button>`;
   if (!it.worn) a += `<button class="btn small" data-act="sellitem" data-id="${it.id}" ${town && !it.lock ? '' : 'disabled'} title="${it.lock ? '上鎖的不能賣' : town ? '' : '要回到地面才能賣'}">賣 ₣${fmt(it.price)}</button>`;
+  if (it.mw && it.mw.dur < it.mw.max) a += `<button class="btn small" data-act="mwfix" data-id="${it.id}" ${town ? '' : 'disabled title="要回到地面才能送修"'}>送修 ₣${fmt(it.mw.fix)}</button>`;
   if (it.lim > it.tries || !it.stone) a += `<button class="btn small" data-act="toshop" data-id="${it.id}">強化 ›</button>`;
   return a + '</span>';
 }
@@ -679,7 +683,7 @@ function gearDetail(it, town) {
   if (it.offOk && !it.worn) h += `<div class="seg" role="tablist"><span class="dim small">比較：</span>
     <button class="${cmpOff ? '' : 'on'}" data-cmpoff="0">主手${G.eq.weapon ? '（' + esc(G.eq.weapon.n) + '）' : ''}</button><button class="${cmpOff ? 'on' : ''}" data-cmpoff="1">副手${G.eq.shield ? '（' + esc(G.eq.shield.n) + '）' : '（空）'}</button></div>`;
   for (const [k, s] of equipNotes(it, cmpOff && it.offOk && !it.worn)) h += `<div class="note ${k}">${esc(s)}</div>`;
-  h += pasBox(it);
+  h += pasBox(it) + mwBox(it);
   h += `<div class="gcmp"><div class="cmpsec"><div class="cmph">${it.worn ? '卸下會少掉' : t.cur ? `屬性 <span class="dim">vs 身上的${esc(SN(t.slot))}「${esc(t.cur.n)}」</span>` : `屬性 <span class="dim">（${esc(SN(t.slot))}目前是空的）</span>`}</div>${attrCmp(it, t)}</div>
     <div class="cmpsec"><div class="cmph">${it.worn ? '卸下後的戰鬥數值' : '換上後的戰鬥數值'}</div><div class="fcmp" data-pvid="${it.id}"><div class="dim small">計算中…</div></div></div></div>`;
   if (it.d) h += `<div class="idesc">${esc(it.d)}</div>`;
@@ -1113,6 +1117,7 @@ document.body.addEventListener('click', (e) => {
       case 'equipoff': sel = null; return cmd('equipoff', { id: d.id });
       case 'unequip': return cmd('unequip', { slot: d.slot });
       case 'lock': return cmd('lock', { id: d.id });
+      case 'mwfix': return cmd('mw_fix', { id: d.id });
       case 'shareit': ws.send(JSON.stringify({ t: 'say', s: $('sayIn').value.trim(), item: d.id })); $('sayIn').value = ''; ac.textContent = '已分享'; ac.disabled = true; return;
       case 'sellitem': if (sel === d.id) sel = null; return cmd('sellitem', { id: d.id });
       case 'junk': { const qs = d.qs.split(','), j = junkInfo(qs);

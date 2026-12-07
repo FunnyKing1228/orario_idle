@@ -3393,7 +3393,7 @@ function heavyView(c) {
     score: w.pvp && w.score ? { a: w.score.a && w.score.a.n, b: w.score.b && w.score.b.n } : null, signed: !!(w.sign && w.sign[c.id]), canSign: myWar(c) === w && !(w.went || []).includes(c.id) }));
   o.tension = Object.entries(W.tension).filter(([, t]) => t >= 20).map(([k, t]) => { const [a, b] = k.split('|'); return { a: famN(a), b: famN(b), t: Math.round(t) }; }).sort((x, y) => y.t - x.t).slice(0, 5);
   o.meals = Object.entries(WD.MEALS).filter(([, M]) => !M.gift).map(([k, M]) => ({ k, n: M.n, d: M.d, cost: M.cost, fam: M.fam || null, ok: !M.fam || M.fam === g }));
-  o.shop = { pot: g === 'miach' ? 28 : repOf(c, 'miach') >= 40 ? 34 : null, msw: (() => { try { return require('./msword').shopView(c); } catch (_) { return null; } })(), hipot: hipotPrice(c), hipotK: wdOf(c).god === 'dian' ? 'm' : repOf(c, 'dian') >= 40 ? 'f' : 'o',
+  o.shop = { pot: g === 'miach' ? 28 : repOf(c, 'miach') >= 40 ? 34 : null, msw: (() => { try { return require('./msword').shopView(c); } catch (_) { return null; } })(), mw: (() => { try { return require('./mwep').shopView(); } catch (_) { return null; } })(), hipot: hipotPrice(c), hipotK: wdOf(c).god === 'dian' ? 'm' : repOf(c, 'dian') >= 40 ? 'f' : 'o',
     heph: g === 'hephaestus' ? 1 : repOf(c, 'hephaestus') >= 50 ? 2 : null, goib: g === 'goibniu' ? 1 : repOf(c, 'goibniu') >= 30 ? 1.5 : null,
     band: I.bandOf(c.maxFloor || 1), disc: [0, 0, .1, .2][homeLv(c, 'forge')], slots: I.SLOTS, slotN: I.SLOTN };
   o.tavN = WD.TAVERN;

@@ -565,6 +565,10 @@
         if (S.msw) { const M = S.msw, full = M.have.length >= M.max;
           h += `<div class="dim small">工房角落的架子上擺著幾把刻了紋路的劍。「魔劍。揮一下就會碎，價錢可不會。」${M.have.length ? `身上：${esc(M.have.join('、'))}` : ''}</div>`;
           h += Object.entries(M.g).map(([g, G]) => `<div class="grow"><div><b>${esc(G.n)}</b> <span class="dim small">₣${fmt(G.cost)}・一次性・整片 ${fmt(G.dmg)} 點屬性傷害</span></div><div class="gact">${Object.entries(M.el).map(([el, n]) => `<button class="btn small" data-wa="msw_buy" data-wk="${g}" data-wid="${el}" ${dis(!town || full || v.money < G.cost, !town ? '要在地面才能買' : full ? `最多帶 ${M.max} 把` : '法利不夠')}>${n}</button>`).join('')}</div></div>`).join(''); }
+        // 魔劍武器（R4）：拿在手上的魔劍，普攻帶屬性、自己放魔法，用多了會裂
+        if (S.mw) { const M = S.mw;
+          h += `<div class="dim small">架子最上面一層掛著幾把劍柄纏了紅布的劍。「這些是拿來用的魔劍——好好用，裂了拿回來修。」</div><div class="grow"><div class="dim small">武器種類</div><div class="gact"><select id="wMwSub" class="winp">${M.subs.map((x) => `<option value="${x.k}">${esc(x.n)}</option>`).join('')}</select></div></div>`;
+          h += Object.entries(M.g).map(([g, G]) => `<div class="grow"><div><b>${esc(G.n)}（武器）</b> <span class="dim small">₣${fmt(G.cost.sword)} 起・普攻帶屬性・每 ${G.cd} 秒左右放一發攻擊力 ×${G.k} 的整片魔法・${G.dur} 發後要送修</span></div><div class="gact">${Object.entries(M.el).map(([el, n]) => `<button class="btn small" data-wa="mw_buy" data-wk="${g}" data-wid="${el}" ${dis(!town, '要在地面才能買')}>${n}</button>`).join('')}</div></div>`).join(''); }
         h += `<div class="cardh">戈布紐眷族的老工房</div>` + (S.goib ? forge('goib', S.goib, '訂做上品', 1200) : '<div class="dim small">只替成員和聲望 30 以上的人打造。</div>');
         return h;
       }
@@ -626,6 +630,7 @@
       case 'w_seen': return cmd('w_seen', { k: d.wk });
       case 'w_meal': case 'w_hipot': return cmd(a, { k: d.wk, n: +d.wk || 1 });
       case 'msw_buy': return cmd(a, { g: d.wk, el: d.wid });
+      case 'mw_buy': { const sub = ($('wMwSub') || {}).value || 'sword', G = OI.V && OI.V.world && OI.V.world.shop && OI.V.world.shop.mw; const cost = G ? G.g[d.wk].cost[sub] : 0; if (!confirm(`買一把${G ? G.el[d.wid] : ''}之${G ? G.g[d.wk].n : '魔劍'}（${sub && G ? G.subs.find((x) => x.k === sub).n : ''}）？₣${fmt(cost)}`)) return; return cmd(a, { g: d.wk, el: d.wid, sub }); }
       case 'w_forge': if (confirm(`訂做${d.wl || '一件裝備'}？`)) cmd('w_forge', { slot: d.wk, src: d.wid }); return;
       case 'w_treat': return cmd('w_treat', { id: d.wid, gift: d.wk === 'gift' });
       case 'w_invite': case 'w_date': case 'w_report': return cmd(a, { id: d.wid });
