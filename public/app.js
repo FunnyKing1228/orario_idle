@@ -30,7 +30,17 @@ function connect() {
 }
 const cmd = (a, o = {}) => !!(ws && ws.readyState === 1 && (ws.send(JSON.stringify({ t: 'cmd', a, ...o })), true)); // 送出去了回 true
 
+// 伺服器的前端版本變了（更新過）就自己重新整理；正在打字的話等離開輸入框再重整
+// （輸入框留著沒送出的字超過 10 分鐘，也照樣重整，免得一直拿不到更新）
+let buildV = null, reloadT0 = 0;
+function reloadSoon() {
+  reloadT0 = reloadT0 || Date.now();
+  const a = document.activeElement, typing = a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value;
+  if (!typing || Date.now() - reloadT0 > 600e3) return location.reload();
+  setTimeout(reloadSoon, 2000);
+}
 function onMsg(m) {
+  if (m.t === 'build') { if (buildV && m.v !== buildV) reloadSoon(); else buildV = m.v; return; }
   $('conn').hidden = true;
   if (m.t === 'create') return showCreate(m.weapons);
   if (m.t === 'err') { if (!$('create').hidden) { $('cErr').textContent = m.s; $('cGo').disabled = false; return; } return toast(m.s); }

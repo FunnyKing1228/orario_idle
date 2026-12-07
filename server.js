@@ -14,7 +14,7 @@ const H = E.H;
 const PORT = Number(process.argv[2] || process.env.PORT || 8742); // fun 分支用 8742，跟原版 8740 分開
 const HOST = process.env.HOST || '127.0.0.1';
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'saves');
-const PUB = path.join(__dirname, 'public');
+const PUB = process.env.PUB_DIR || path.join(__dirname, 'public'); // PUB_DIR：測試用另一份前端
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 // ---------------- 存檔 ----------------
@@ -91,6 +91,18 @@ const servers = String(HOST).split(',').map((h) => h.trim()).filter(Boolean).map
 });
 const socks = new Set();
 const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
+// 前端版本：public/ 的檔案改了，已連線的瀏覽器自動重新整理（玩家不用自己按 F5）。
+// 每 5 秒看一次檔名＋修改時間＋大小；連續兩次一樣才算數，避免檔案寫到一半就叫大家重整。
+const pubSig = () => { try { return fs.readdirSync(PUB).sort().map((f) => { const st = fs.statSync(path.join(PUB, f)); return st.isFile() ? `${f}:${st.mtimeMs}:${st.size}` : ''; }).join('|'); } catch (_) { return ''; } };
+const sigHash = (s) => require('crypto').createHash('sha1').update(s).digest('hex').slice(0, 10);
+let BUILD = sigHash(pubSig()), buildCand = null;
+setInterval(() => {
+  const h = sigHash(pubSig());
+  if (h === BUILD) { buildCand = null; return; }
+  if (h !== buildCand) { buildCand = h; return; }
+  BUILD = h; buildCand = null;
+  for (const ws of socks) send(ws, { t: 'build', v: BUILD });
+}, +process.env.BUILD_POLL_MS || 5000).unref();
 // 聊天和廣播：存最後 60 句，新連線補給他
 function say(kind, from, s) {
   const m = { i: ++chatSeq, k: kind, from, s, t: Date.now() };
@@ -140,6 +152,7 @@ wss.on('connection', (ws, req) => {
   ws.on('message', async (buf) => {
     let m; try { m = JSON.parse(String(buf)); } catch (_) { return; }
     if (m.t === 'hello') {
+      send(ws, { t: 'build', v: BUILD });
       const ts = await tsReady;
       const tok = String(m.token || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40);
       if (!ts && !tok) return send(ws, { t: 'err', s: '沒有身分。' });
