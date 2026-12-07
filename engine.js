@@ -911,12 +911,21 @@ function potRefill(c) {
   const n = Math.min(c.potStash || 0, cap - c.potions); if (n > 0) { c.potions += n; c.potStash -= n; }
 }
 // 補給商人：B4、B8、B12、B16 的角落有人擺攤，藥價三倍；腰包快空了、身邊沒有怪時會去補
-const SUPPLY = { 4: 1, 8: 1, 12: 1, 16: 1 };
+// 深層（2026-12-07）：B24 食料庫旁、B37 白宮入口有人擺攤（五倍）；B50 深層營地的商人（四倍，在營地休息時腰包少於一半就補）
+const SUPPLY = { 4: 3, 8: 3, 12: 3, 16: 3, 24: 5, 37: 5, 50: 4 };
+const SUPPLY_TXT = {
+  24: (n, v) => `巨樹的根底下，一個滿身樹汁的冒險者守著藥箱。「這裡是五倍價，運下來可不容易。」你付了 ${fmt(v)} 法利，補了 ${n} 瓶。`,
+  37: (n, v) => `白宮的入口旁坐著一個老冒險者，面前排著藥瓶。「活著回去再嫌貴吧。」你付了 ${fmt(v)} 法利，補了 ${n} 瓶。`,
+  50: (n, v) => `深層營地的商人點著燈在帳篷裡等你。「遠征隊剩下來的，四倍價。」你付了 ${fmt(v)} 法利，補了 ${n} 瓶。`,
+};
 function supply(c) {
-  if (!c.loc || c.loc.town || !SUPPLY[c.loc.f] || c.potions > 1 || c.mons.length || !c.hunt) return;
-  const price = D.POTION.cost * 3, n = Math.min(potCap(c) - c.potions, Math.floor(c.money / price));
+  const f = c.loc && c.loc.f, k = f && SUPPLY[f];
+  if (!c.loc || c.loc.town || !k || c.mons.length) return;
+  if (f === 50 ? c.potions >= potCap(c) / 2 : c.potions > 1 || !c.hunt) return;
+  const price = D.POTION.cost * k, n = Math.min(potCap(c) - c.potions, Math.floor(c.money / price));
   if (n <= 0) return;
   c.money -= n * price; c.potions += n;
+  if (SUPPLY_TXT[f]) { log(c, 'loot', SUPPLY_TXT[f](n, n * price)); return; }
   log(c, 'loot', pick([`岩壁的凹處有個冒險者擺著攤子。你咬著牙用 ${fmt(n * price)} 法利買了 ${n} 瓶藥。`, `「地面的三倍價，不買拉倒。」攤販晃著藥瓶。你付了 ${fmt(n * price)} 法利，補了 ${n} 瓶。`]));
 }
 function buyPotions(c, n) {
