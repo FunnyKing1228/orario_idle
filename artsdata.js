@@ -129,6 +129,8 @@ const ARTS = {
 const ART_ORDER = { dagger: ['d_twin', 'd_pin', 'd_back', 'd_rend', 'd_blur'], sword: ['s_iron', 's_whirl', 's_stance', 's_pommel', 's_cross'],
   heavy: ['h_quake', 'h_charge', 'h_sunder', 'h_wall', 'h_crush'], spear: ['p_lunge', 'p_sweep', 'p_brace', 'p_impale', 'p_star'],
   staff: ['t_bolt', 't_burst', 't_focus', 't_ward', 't_nova'] };
+// S3：第 6–15 招（artsmore.js）
+{ const AM = require('./artsmore'); Object.assign(ARTS, AM.ARTS2); for (const [w, L] of Object.entries(AM.ORDER2)) ART_ORDER[w] = [...ART_ORDER[w], ...L]; }
 
 // ---------------- 魔法（最多 3 格）----------------
 // t：hit 單體、aoe 範圍、heal 治療、buff 增益、shield 結界；k：威力（魔法攻擊的倍數）

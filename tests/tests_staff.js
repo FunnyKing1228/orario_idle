@@ -6,7 +6,7 @@ const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) 
 const E = require(ROOT + '/engine'), D = require(ROOT + '/data'), I = require(ROOT + '/items'), AD = require(ROOT + '/artsdata');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 t('武器種類有法杖', D.WTYPE.staff && D.WTYPE.staff.n === '法杖' && D.WEAP.staff && D.WEAP_DESC.staff);
-t('五招武技', AD.ART_ORDER.staff.length === 5 && AD.ART_ORDER.staff.every((k) => AD.ARTS[k] && AD.ARTS[k].w === 'staff'));
+t('十五招武技（S3）', AD.ART_ORDER.staff.length === 15 && AD.ART_ORDER.staff.every((k) => AD.ARTS[k] && AD.ARTS[k].w === 'staff'));
 // 創角、數值
 const c = E.newChar('st', 'st', 'staff'), s0 = E.newChar('sw', 'sw', 'sword');
 t('創角拿見習法杖', E.gw(c).t === 'staff' && c.eq.weapon && c.eq.weapon.n === '見習法杖', E.gw(c));

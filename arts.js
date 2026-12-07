@@ -151,7 +151,7 @@ function interrupt(c, m, src) {
   m.ch = null; m.acts = 0; m.atb = Math.max(0, m.atb - .3);
   if (m.ext) BO().interrupted(c, src ? src.n : c.name);
   if (src) return true;
-  cnt(c, 'int');
+  cnt(c, 'int'); c.arts.li = 6;
   if (X(c, 'r_pin')) applyM(c, E.stats(c), m, 'stun', Math.round(2 * M(c, 'r_pin') * 10) / 10);
   if (X(c, 'r_tempo')) c.atb = Math.max(c.atb, Math.min(1, c.atb + M(c, 'r_tempo')));
   // 守望：打斷的那隻怪轉過來盯著你（有隊友時拉仇恨），自己幾秒內減傷
@@ -236,6 +236,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
     if (a.nc) { critP = 1; mult *= 1 + .3 * M(c, 'x_ar'); a.nc = 0; }  // 伏擊：踩到陷阱後的下一擊
   }
   const crit = rnd() < critP;
+  if (crit && !o.noAct) a.lc = 6;
   if (crit && mag && o.spell && has(c, 'c_crit')) X(c, 'c_crit');
   const def = m.def * (on(S, 'sunder') ? .3 : 1), pen = mag ? .75 : Math.min(.9, p.pen + (o.pen || 0));
   let d = Math.max(1, (mag ? p.matk : p.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen));
@@ -535,8 +536,9 @@ function runArt(c, p, k, tg) {
   if (c.arts.venge > 0) { c.arts.vgo = Math.round(c.arts.venge); c.arts.venge = 0; } // 復仇：這招的第一下帶上累積的傷害
   log(c, 'me art', `【${A.n}】！`);
   if (A.node) X(c, A.node);
-  AFX[k](c, p, tg || defTarget(c));
+  (AFX[k] || genArt)(c, p, tg || defTarget(c), k);
   c.arts.vgo = 0;
+  c.arts.la = { k, t: COMBO_T }; // 接招：下一招 8 秒內算「接在這招之後」
   addMastery(c, p);
 }
 // 修羅：HP 30% 以下，普攻和武技之後多砍一下
@@ -547,6 +549,47 @@ function shura(c, p) {
 }
 const guardT = (c) => GUARD_T + (has(c, 'g_cover') && !PA().alive(c).length ? 1.5 * M(c, 'g_cover') : 0);
 const others = (c, tg) => c.mons.filter((m) => m !== tg);
+// S3：第 6–15 招的通用效果（資料在 artsmore.js 的 g）
+const COMBO_T = 8;
+function artCond(c, p, tg, w) {
+  const a = c.arts, S = tg ? mst(tg) : {};
+  if (w.startsWith('after:')) return !!(a.la && a.la.t > 0 && a.la.k === w.slice(6));
+  switch (w) {
+    case 'afterCrit': return (a.lc || 0) > 0;
+    case 'afterInt': return (a.li || 0) > 0;
+    case 'stun': case 'bleed': case 'sunder': case 'slow': return on(S, w);
+    case 'lowT': return !!tg && tg.hp < tg.maxhp * .3;
+    case 'blur': return on(a.st, 'blur');
+    case 'many': return c.mons.filter((m) => m.hp > 0).length >= 3;
+    case 'one': return c.mons.filter((m) => m.hp > 0).length === 1;
+  }
+  return false;
+}
+function genArt(c, p, tg, k) {
+  const A = ARTS[k], g = A.g || {}, a = c.arts;
+  let mul = g.k || 0, hit = false;
+  for (const b of g.bonus || []) if (artCond(c, p, tg, b.if)) { mul *= b.x; hit = true; }
+  if (hit && g.bonus) log(c, 'me', '——接上了！');
+  const o = { art: 1, int: g.int ? 1 : 0, st: g.st || null, pen: g.pen || 0, crit: g.crit || 0, autoCrit: !!(g.autoCrit && hit) };
+  if (mul > 0) {
+    const n = g.hits || 1, gk = 1 / n, verb = g.verb || '出手';
+    if (g.all) { for (const m of [...c.mons]) strike(c, p, m, mul, verb, true, o); }
+    else for (let i = 0; i < n && c.mons.length; i++) {
+      const t = g.rand ? c.mons[Math.floor(rnd() * c.mons.length)] : c.mons.includes(tg) ? tg : defTarget(c);
+      if (!t) break;
+      strike(c, p, t, mul, verb, false, { ...o, single: g.rand ? 0 : 1, gk });
+    }
+  }
+  if (g.allSt) for (const m of [...c.mons]) for (const [x, [ch, secs]] of Object.entries(g.allSt)) if (rnd() < ch) applyM(c, p, m, x, secs);
+  const f = g.self; if (!f) return;
+  const say = [];
+  if (f.shield) { const v = p.maxhp * f.shield, cur = on(a.st, 'shield') ? a.st.shield.v : 0; a.st.shield = { t: 20, v: Math.max(cur, v) }; say.push(`護盾 ${Math.round(v)}`); }
+  if (f.heal) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * f.heal); say.push(`HP +${Math.round(p.maxhp * f.heal)}`); }
+  if (f.mp) { a.mp = Math.min(p.maxmp, a.mp + p.maxmp * f.mp); say.push(`精神力 +${Math.round(p.maxmp * f.mp)}`); }
+  if (f.atb) c.atb = Math.min(1.2, (c.atb || 0) + f.atb);
+  if (f.buff) { a.st[f.buff.k] = { t: f.buff.t }; say.push(`${(AD.STATUS[f.buff.k] || {}).n || f.buff.k} ${f.buff.t} 秒`); }
+  if (say.length) log(c, 'me', `${A.n}：${say.join('，')}。`);
+}
 // 每招的效果
 const AFX = {
   d_twin: (c, p, tg) => { for (let i = 0; i < 3; i++) { const t = c.mons.includes(tg) ? tg : defTarget(c); if (!t) break; strike(c, p, t, .5, '連刺', false, { art: 1, single: 1, gk: 1 / 3 }); } },
@@ -875,6 +918,9 @@ function saveFromDeath(c, p) {
 function fightTick(c, p) {
   const a = c.arts;
   for (const k of Object.keys(a.cd)) { a.cd[k] -= TICK; if (a.cd[k] <= 0) delete a.cd[k]; }
+  if (a.la && (a.la.t -= TICK) <= 0) a.la = null; // 接招的計時
+  if (a.lc > 0) a.lc -= TICK;
+  if (a.li > 0) a.li -= TICK;
   if (a.md > 0) { a.md -= TICK; if (a.md <= 0) { a.md = 0; log(c, 'sys', '你搖搖晃晃地站了起來。'); } }
   const fight = c.mons.length > 0;
   a.mp = Math.min(p.maxmp, a.mp + p.maxmp * (fight ? .006 : .03) * (1 + M(c, 'c_well')) * TICK);
@@ -1292,5 +1338,5 @@ H.on('command', command);
 module.exports = {
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p),
   learnNode, resetStyle, setGam, defGam, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
-  CATALOG, spRank, spMp, rankK: M, use: X,
+  CATALOG, spRank, spMp, rankK: M, use: X, runArt, artReady, artCond,
 };
