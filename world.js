@@ -573,7 +573,7 @@ function makeScouted(k, lv) {
   a.lv = lv; a.scout = 1;
   a.style = lv >= 2 ? (VET_STYLE[a.wt] || '動作俐落') : WD.STYLE_ROOKIE[a.wt];
   a.intro = pick(SCOUT_LINE[lv]);
-  if (lv >= 3) { const t = genTitle(a.wt, [a.pers], lv); a.alias = t.title; a.ruby = t.ruby; }
+  if (lv >= 2) { const t = npcTitle(a); a.alias = t.title; a.ruby = t.ruby; } // 挖角來的老手早就有二つ名了
   a.until = W.sec + DAY * (lv >= 3 ? 48 : 8); // 現實 24 小時／4 小時（花大錢找來的人，等得比較久）
   a.role = roleOf(a);
   return a;
@@ -1221,6 +1221,25 @@ function genTitle(wt, traits, lv) {
   else { title = aa[0] + nn[0]; ruby = `${aa[1]} ${nn[1]}`; }
   return { title, ruby };
 }
+// NPC 的二つ名：照個性挑字，盡量不跟別人撞名
+const NPC_TR = { hot: ['str'], cold: ['dex', 'dark'], timid: ['agi'], proud: ['str', 'dark'], gentle: ['help'], cunning: ['agi', 'dark'], greedy: ['rich'], serious: ['end'], friendly: ['end'], lazy: ['faint'] };
+function npcTitle(n, boss) {
+  const tr = (NPC_TR[n.pers] || ['str']).slice(); if (boss) tr.unshift('giant', 'giant');
+  const used = new Set(W.npcs.map((o) => o.alias).filter(Boolean));
+  for (const c of chars()) if (c.wd && c.wd.alias) used.add(c.wd.alias);
+  let t; for (let i = 0; i < 10; i++) { t = genTitle(n.wt, tr, n.lv); if (!used.has(t.title)) break; }
+  return t;
+}
+// Lv.2 以上卻沒有二つ名的人（以前的神會就該取了）：
+// 冒險者的眷族裡的人排進下一次神會，讓大家看得到；其他人當作早就有了，直接補上。
+function aliasBackfill() {
+  const mine = new Set(chars().map((o) => o.wd && o.wd.god).filter(Boolean));
+  for (const n of W.npcs) {
+    if (n.alias || n.lv < 2 || n.fam === 'thanatos' || !alive(n)) continue;
+    if (mine.has(n.fam)) { if (!W.denQ.some((e) => e.t === 'npc' && e.id === n.id)) W.denQ.push({ t: 'npc', id: n.id, lv: n.lv }); }
+    else { const t = npcTitle(n); n.alias = t.title; n.ruby = t.ruby; }
+  }
+}
 function denatus() {
   const q = W.denQ.sort((x, y) => (x.boss ? 1 : 0) - (y.boss ? 1 : 0)); W.denQ = [];
   const host = pick(WD.TITLE.host);
@@ -1232,9 +1251,7 @@ function denatus() {
     if (e.t === 'npc') {
       const n = npcById(e.id); if (!alive(n)) continue;
       if (e.boss && n.alias) continue;
-      const tr = { hot: ['str'], cold: ['dex', 'dark'], timid: ['agi'], proud: ['str', 'dark'], gentle: ['help'], cunning: ['agi', 'dark'], greedy: ['rich'], serious: ['end'], friendly: ['end'], lazy: ['faint'] }[n.pers] || ['str'];
-      if (e.boss || n.boss) tr.unshift('giant', 'giant');
-      const t = genTitle(n.wt, tr, n.lv); n.alias = t.title; n.ruby = t.ruby;
+      const t = npcTitle(n, e.boss || n.boss); n.alias = t.title; n.ruby = t.ruby;
       addNews(`【神會】${e.boss ? '討伐歌利亞的' : ''}${n.n}（${famN(n.fam)}，Lv.${n.lv}）的二つ名：『${t.title}（${t.ruby}）』`, 'den', true);
       for (const c of chars()) if (wdOf(c).god === n.fam || affOf(c, n) >= 30) inbox(c, `【神會】${n.n} 拿到了二つ名『${t.title}』！`, 'loot ev');
     } else {
@@ -1280,6 +1297,7 @@ function hourly() {
   W.ver++;
 }
 function daily(day) {
+  aliasBackfill();
   // 葬禮
   for (const f of W.funerals || []) if (f.d <= day) { const n = npcById(f.id); if (n) addNews(fill(pick(WD.NEWS.funeral), { n: n.n, fam: famN(n.fam), god: godN(n.fam), loc: WD.FAMS[n.fam] ? WD.FAMS[n.fam].loc : '公墓' }), 'death'); }
   W.funerals = (W.funerals || []).filter((f) => f.d > day);
@@ -2191,6 +2209,7 @@ H.on('worldLoad', (dir, world) => {
   if (!W) freshWorld();
   seedBig();
   applyAnom();
+  aliasBackfill();
   if (!W.bounties.filter((b) => !b.done).length) for (let i = 0; i < 4; i++) newBounty();
   for (const c of Object.values(world.chars)) initChar(c);
 });
@@ -2827,4 +2846,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
