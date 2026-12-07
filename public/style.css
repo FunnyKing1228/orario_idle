@@ -485,3 +485,8 @@ details.gsec:not([open]) { gap: 0; }
 .subtabs button[data-cf="den"].on, .subtabs button[data-cf="w"].on, .subtabs button[data-cf="adv"].on { border-color: var(--gold); }
 .btn.sellhi { color: var(--q); border-color: var(--q); }
 .st-br { margin: 14px 0 4px; padding-top: 8px; border-top: 1px dashed var(--line, #444); }
+/* 聊天室分享的裝備 */
+.chit { color: var(--q, var(--gold)); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline dotted; }
+.chit:hover { text-decoration: underline; }
+.chitbox { width: min(360px, 92vw); max-height: 85vh; overflow: auto; }
+.chitbox .icard { margin-bottom: 8px; }

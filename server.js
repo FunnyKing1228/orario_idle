@@ -107,8 +107,8 @@ setInterval(() => {
 }, +process.env.BUILD_POLL_MS || 5000).unref();
 // 聊天和廣播：存最後 60 句，新連線補給他
 // 廣播的分類 c（聊天室上方的開關）：adv 冒險者的動態、den 神會、w 世界和城市的事件
-function say(kind, from, s, c) {
-  const m = { i: ++chatSeq, k: kind, from, s, t: Date.now(), ...(kind === 'news' ? { c: c || 'adv' } : {}) };
+function say(kind, from, s, c, it) {
+  const m = { i: ++chatSeq, k: kind, from, s, t: Date.now(), ...(kind === 'news' ? { c: c || 'adv' } : {}), ...(it ? { it } : {}) };
   world.chat.push(m); if (world.chat.length > 60) world.chat.shift();
   for (const ws of socks) if (ws.key) send(ws, { t: 'chat', l: [m] });
 }
@@ -191,9 +191,12 @@ wss.on('connection', (ws, req) => {
       const c = world.chars[ws.key]; if (!c) return;
       const txt = String(m.s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120);
       const now = Date.now();
-      if (!txt || now - (ws.lastSay || 0) < 800) return;
+      // 分享裝備：伺服器自己照背包／身上的那件做一份快照（數值不能從網頁端偽造）
+      const f = m.item ? E.findItem(c, String(m.item)) : null;
+      const it = f ? (({ n, q, slot, sub, form, plus, tries, lim, d, fixed, pas, mile, lines, enh, price, shop, f: fl, twoHand }) => ({ n, q, slot, sub, form, plus, tries, lim, d, fixed, pas, mile, lines, enh, price, shop, f: fl, twoHand }))(E.itemView(f.it, !!f.slot, f.slot)) : null;
+      if ((!txt && !it) || now - (ws.lastSay || 0) < 800) return;
       ws.lastSay = now;
-      return say('chat', c.name, txt);
+      return say('chat', c.name, txt, undefined, it);
     }
     if (m.t === 'cmd') {
       const c = world.chars[ws.key]; if (!c) return;
