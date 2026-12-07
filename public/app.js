@@ -357,10 +357,24 @@ function renderTown(v) {
 }
 
 // 路線：照 SAO 的文字路線，一層一層列出區域、等級範圍、特性
+// 樓層按段落收合：目前位置和最前線所在的段落預設打開，其他收起來；自己開關過的就照你的
+const SEGS = [[1, 12, '上層'], [13, 18, '中層'], [19, 24, '大樹迷宮'], [25, 27, '巨蒼瀑布'], [28, 36, '下層'], [37, 37, '白宮'], [38, 48, '深層'], [49, 50, '摩伊特拉・深層營地']];
+const segOpen = {}; let routeH = '';
 function renderRoute(v) {
   let h = '';
+  const segOf = (f) => SEGS.find(([lo, hi]) => f >= lo && f <= hi) || [f, f, ''];
+  const top = Math.max(...v.floors.map((F) => F.f)), hereF = v.loc.town ? 0 : v.loc.f;
+  let cur = null;
   // 深的在上面（未解鎖的下一層在最上面），跟 SAO 一樣目前位置附近一眼看得到
   for (const F of [...v.floors].reverse()) {
+    const S = segOf(F.f), key = S[0] + '-' + S[1];
+    if (cur !== key) {
+      if (cur) h += '</details>';
+      cur = key;
+      const auto = (hereF >= S[0] && hereF <= S[1]) || (top >= S[0] && top <= S[1]);
+      const open = segOpen[key] ?? auto;
+      h += `<details class="rseg" data-seg="${key}" ${open ? 'open' : ''}><summary class="rsegh">B${S[0]}${S[1] > S[0] ? '–' + Math.min(S[1], top) : ''}　${esc(S[2])}${hereF >= S[0] && hereF <= S[1] ? '<span class="cur">⌂</span>' : ''}</summary>`;
+    }
     if (!F.open) {
       h += `<div class="rt lock"><span class="mk">×</span><span class="an">B${F.f} ${esc(F.n)}</span><span class="cur">${v.stair && v.stair.lock && v.stair.pct >= 99 ? '公會不准 Lv.1 進中層。' : '還沒找到下去的樓梯。'}</span></div>`;
       continue;
@@ -374,8 +388,12 @@ function renderRoute(v) {
       h += `<div class="rt ${here ? 'here' : ''} ${a.rare ? 'rare' : ''}" data-go="${F.f}:${a.k}" title="${esc(a.d || '')}" tabindex="0" role="button"><span class="mk">${here ? '⌂' : a.rare ? '✧' : '·'}</span><span class="an">${esc(a.n)}</span>${lv}${tag}${here ? '<span class="cur">← 目前位置</span>' : ''}</div>`;
     }
   }
+  if (cur) h += '</details>';
+  if (h === routeH) return; // 沒變就不重畫（開關狀態、捲動都不會被打斷）
+  routeH = h;
   $('route').innerHTML = h;
 }
+document.addEventListener('toggle', (e) => { const d = e.target; if (d && d.matches && d.matches('details.rseg')) { segOpen[d.dataset.seg] = d.open; routeH = ''; } }, true);
 
 // ---------------- 裝備（SAO 式九格）、背包、比較、角色數值 ----------------
 let G = null, sel = null, invSlot = 'all', enhN = 1, enhB = 0, invSort = store('oi_isort', 'q'), cmpOff = false, statOpen = null;
