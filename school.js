@@ -209,7 +209,9 @@ H.on('worldView', (c) => {
   const v = { st: sc.st, in: sc.at != null ? Math.max(0, sc.at - day) : null, left: sc.end ? Math.max(0, sc.end - day) : null, yr: sc.yr, need: SCH.need, every: SCH.every, stay: SCH.stay,
     host: Object.fromEntries(Object.entries(HOST).map(([k, T]) => [k, { n: T.n, aff: T.aff, cost: T.cost || 0 }])),
     stu: sc.stu.map((s) => ({ id: s.id, n: s.n, lv: s.lv, wt: wtN(s.wt), pers: (WD.PERS[s.pers] || {}).n || '', pot: POT[s.pot].n, potD: POT[s.pot].d, aff: Math.round(s.aff[c.id] || 0),
-      vis: s.vis ? A.famN(s.vis) : '', mine: !!g && s.vis === g, done: s.host[c.id] === day, same: c.wt === s.wt, back: s.back || 0, cap: capOf(s), intDone: (s.int || {})[c.id] === day, intBusy: A.chars().some((o) => o !== c && o.intern && o.intern.sid === s.id) })),
+      vis: s.vis ? A.famN(s.vis) : '', mine: !!g && s.vis === g, done: s.host[c.id] === day, same: c.wt === s.wt, back: s.back || 0, cap: capOf(s), intDone: (s.int || {})[c.id] === day, intBusy: A.chars().some((o) => o !== c && o.intern && o.intern.sid === s.id) }))
+      // 今天來你家的排前面，再來是還沒陪過的、好感高的
+      .sort((a, b) => (b.mine - a.mine) || (a.done - b.done) || (b.aff - a.aff)),
     hist: (sc.hist || []).slice(-1)[0] || null,
     intern: c.intern ? { n: c.intern.n, cap: c.intern.cap, kills: c.intern.kills } : null, pts: (c.wd && c.wd.schP) || 0, mockDone: !!(c.wd && c.wd.schMock === day),
     teach: Object.entries(TEACH).map(([k, T]) => ({ k, n: T.n, who: T.who, d: T.d, p: T.p, m: T.m })), buff: c.schBuff && c.schBuff.until > Date.now() ? { n: TEACH[c.schBuff.k].n, min: Math.ceil((c.schBuff.until - Date.now()) / 60000) } : null,

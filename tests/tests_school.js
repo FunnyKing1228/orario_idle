@@ -105,6 +105,7 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   SC.onDay(sc.at - 2); SC.onDay(sc.at);
   const back = sc.stu.filter((x) => x.back);
   t('明年回來 6 個、長大了', back.length === 6 && sc.stu.length === 12 && sc.yr === yr + 1 && back.every((x) => x.lv >= 2), back.map((x) => x.lv));
+  t('學生清單：今天來你家的排前面', (() => { const L = H.merge('worldView', c).sch.stu; const i = L.findIndex((x) => !x.mine); return i < 0 || L.slice(i).every((x) => !x.mine); })());
   t('畫面：老師、稱號', (() => { const v = H.merge('worldView', c).sch; return v.teach.length === 3 && v.titles.length >= 2 && v.stu.some((x) => x.back); })());
 }
 console.log(`school: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
