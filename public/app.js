@@ -926,7 +926,7 @@ function renderShop(v) {
     h += `<div class="chips">${['all', ...CAT.slots].map((s) => `<button class="chip ${shopSlot === s ? 'on' : ''}" data-sslot="${s}">${s === 'all' ? '全部' : esc(SN(s))}<i>${cnt(s)}</i></button>`).join('')}</div>`;
     // 武器：再按種類分（短刀、短劍、大劍、長槍）
     const subs = [...new Set(L.filter((x) => x.slot === 'weapon').map((x) => x.sub))].filter(Boolean);
-    if (shopSlot === 'weapon' && subs.length > 1) h += `<div class="chips">${['all', ...subs].map((s) => `<button class="chip ${shopSub === s ? 'on' : ''}" data-ssub="${s}">${s === 'all' ? '全部武器' : esc(CAT.wtype[s] || s)}<i>${L.filter((x) => x.slot === 'weapon' && (s === 'all' || x.sub === s)).length}</i></button>`).join('')}</div>`;
+    if (shopSlot === 'weapon' && subs.length > 1) h += `<div class="chips subchips">${['all', ...subs].map((s) => `<button class="chip ${shopSub === s ? 'on' : ''}" data-ssub="${s}">${s === 'all' ? '全部武器' : esc(CAT.wtype[s] || s)}<i>${L.filter((x) => x.slot === 'weapon' && (s === 'all' || x.sub === s)).length}</i></button>`).join('')}</div>`;
     for (const slot of CAT.slots) {
       if (shopSlot !== 'all' && shopSlot !== slot) continue;
       const S = L.filter((x) => x.slot === slot && (slot !== 'weapon' || shopSlot !== 'weapon' || shopSub === 'all' || x.sub === shopSub)); if (!S.length) continue;
