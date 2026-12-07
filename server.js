@@ -116,15 +116,15 @@ H.run('worldLoad', DATA_DIR, world);
 // 裝備目錄和素材價格（不會變，連線時給一次）
 const I = require('./items');
 const CATALOG = { t: 'cat',
-  gear: Object.entries(D.GEAR).map(([k, g]) => ({ k, n: g.n, slot: g.slot, src: g.src, cost: g.cost, need: g.need || null, sub: g.sub, st: { ...g.fixed }, twoHand: !!(g.slot === 'weapon' && I.WEAPON_T[g.sub] && I.WEAPON_T[g.sub].twoHand),
-    line: [g.sub && D.WTYPE[g.sub] ? D.WTYPE[g.sub].n : '', ...Object.entries(g.fixed).map(([a, v]) => I.fmtStat(a, v))].filter(Boolean).join('・') })),
+  gear: Object.entries(D.GEAR).map(([k, g]) => ({ k, n: g.n, slot: g.slot, src: g.src, cost: g.cost, need: g.need || null, sub: g.sub, form: g.slot === 'weapon' ? g.form || I.formByName(g.sub, g.n) : '', st: { ...g.fixed }, twoHand: !!(g.slot === 'weapon' && I.WEAPON_T[g.sub] && I.WEAPON_T[g.sub].twoHand),
+    line: [g.sub && D.WTYPE[g.sub] ? (() => { const F = g.slot === 'weapon' && I.formsOf(g.sub).find((x) => x.k === (g.form || I.formByName(g.sub, g.n))); return F && F !== I.formsOf(g.sub)[0] ? `${F.n}（${D.WTYPE[g.sub].n}）` : D.WTYPE[g.sub].n; })() : '', ...Object.entries(g.fixed).map(([a, v]) => I.fmtStat(a, v))].filter(Boolean).join('・') })),
   slots: I.SLOTS, slotN: I.SLOTN, quality: Object.fromEntries(I.QORDER.map((q) => [q, { n: I.QUALITY[q].n, enh: I.QUALITY[q].enh }])), qorder: I.QORDER, qbase: Object.fromEntries(I.QORDER.map((q) => [q, I.QUALITY[q].base])),
   dirs: Object.fromEntries(Object.entries(I.ENH_DIR).map(([k, d]) => [k, { n: d.n, t: I.fmtStat(d.s, d.v) }])),
   // 裝備屬性的名稱和單位（itemView 的 st 是原始數字）：pct 的要 ×100 顯示成 %
   aff: Object.fromEntries([...Object.keys(I.AFFIX), 'atk', 'def', 'dex', 'hp', 'block'].map((k) => { const t = I.fmtStat(k, 1); return [k, { n: t.replace(/ [+-][\d.]+%?$/, ''), pct: t.endsWith('%') }]; })),
   stones: Object.fromEntries(Object.entries(I.STONES).map(([k, x]) => [k, { n: x.n, d: x.d, cost: x.cost, pick: !!x.pick }])),
   talent: (() => { const Q = require('./quest'); return { list: Object.fromEntries(Object.entries(Q.TALENT).map(([k, t]) => [k, { n: t.n, d: t.d, max: t.max, per: I.fmtStat(t.s === 'dropK' ? 'lure' : t.s, t.v).replace(/^\S+ /, '') }])), reset: Q.TALENT_RESET }; })(),
-  wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])), maxFloor: D.MAX_FLOOR,
+  wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])), wform: Object.fromEntries(Object.entries(I.WFORM).map(([k, L]) => [k, L.map((F) => [F.k, F.n])])), maxFloor: D.MAX_FLOOR,
   matPrice: Object.fromEntries(Object.values(D.DROPS).flat().map(([n, v]) => [n, Math.max(1, Math.round(v * D.VAL_K))])),
   // 訂做品質：每件配方各品質要的素材和工錢
   craftQ: Object.fromEntries(Object.entries(D.CRAFT_Q).map(([q, x]) => [q, x.n])),

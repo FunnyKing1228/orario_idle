@@ -15,11 +15,11 @@ t('精神力上限 ×1.3', ps.maxmp === Math.round(pw.maxmp * 1.3), [ps.maxmp, p
 t('魔法攻擊比拿劍高', ps.matk > pw.matk * 1.15, [ps.matk, pw.matk]);
 // 裝備表
 const staves = Object.values(D.GEAR).filter((g) => g.sub === 'staff');
-t('商店 2 把、訂做 7 把', staves.filter((g) => g.src === 'shop').length === 2 && staves.filter((g) => g.src === 'craft').length === 7);
+t('商店 2 把、訂做 7 把', staves.filter((g) => g.src === 'shop').length === 2 && staves.filter((g) => g.src === 'craft' && !g.form).length === 7); // 另外 R2 補的短杖、長杖在 tests_wform
 t('法杖都有魔法威力、沒有負屬性', staves.every((g) => g.fixed.magPct > 0 && Object.values(g.fixed).every((v) => v > 0)));
 const mats = new Set(Object.values(D.DROPS).flat().map((x) => x[0]));
 t('訂做素材都掉得到', staves.filter((g) => g.need).every((g) => Object.keys(g.need).every((m) => mats.has(m))), staves.filter((g) => g.need).flatMap((g) => Object.keys(g.need)).filter((m) => !mats.has(m)));
-t('越深越強', staves.filter((g) => g.src === 'craft').sort((a, b) => a.b - b.b).every((g, i, A) => !i || g.fixed.magPct >= A[i - 1].fixed.magPct));
+t('越深越強', staves.filter((g) => g.src === 'craft' && !g.form).sort((a, b) => a.b - b.b).every((g, i, A) => !i || g.fixed.magPct >= A[i - 1].fixed.magPct));
 t('屬性名稱：魔法威力', I.fmtStat('magPct', .1).includes('魔法威力'));
 // 掉落：B1–18 不會掉法杖（紅線：掉落池照舊），B19 起會
 let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -27,7 +27,7 @@ const subs = (f) => { const n = {}; for (let i = 0; i < 4000; i++) { const it = 
 t('B10 不掉法杖', !subs(10).staff, subs(10));
 t('B18 不掉法杖', !subs(18).staff);
 const s25 = subs(25); t('B25 會掉法杖（約 1/5）', s25.staff > 600 && s25.staff < 1000, s25);
-{ const it = I.makeItem(R, { slot: 'weapon', sub: 'staff', band: 12, q: 'plain', f: 30 }); t('掉落的法杖帶魔法威力、精神力', it.fixed.magPct > .15 && it.fixed.mpPct > .1 && it.n.endsWith('法杖'), it); }
+{ const it = I.makeItem(R, { slot: 'weapon', sub: 'staff', band: 12, q: 'plain', f: 30 }); t('掉落的法杖帶魔法威力、精神力', it.fixed.magPct > .15 && it.fixed.mpPct > .1 && it.n.endsWith('杖'), it); }
 // 實戰：魔力彈長魔力、不長力量；武技都放得出來
 c.maxFloor = 3; c.potions = 30; c.log = []; c.online = true;
 c.arts.mastery.staff = 20000; c.arts.mp = E.stats(c).maxmp; c.arts.gam.unshift(...['t_nova', 't_burst', 't_bolt'].map((k) => ({ c: 'always', x: null, a: 'art:' + k })));

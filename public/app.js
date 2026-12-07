@@ -458,7 +458,9 @@ const SN = (s) => (CAT ? CAT.slotN[s] : s);
 const iname = (it) => esc(it.n) + (it.plus ? ` <span class="plus">+${it.plus}</span>` : '');
 const allItems = () => (G ? [...Object.values(G.eq).filter(Boolean), ...G.inv] : []);
 const findIt = (id) => allItems().find((x) => x.id === id);
-const subN = (it) => (it.slot === 'weapon' && CAT.wtype[it.sub] ? CAT.wtype[it.sub] + (it.twoHand ? '・雙手' : '') : SN(it.slot));
+// 武器：非基本型寫「細劍（劍）」（R2）
+const formN = (it) => { const L = (CAT.wform || {})[it.sub] || [], f = it.form && L.find(([k]) => k === it.form); return f && f !== L[0] ? `${f[1]}（${CAT.wtype[it.sub]}）` : CAT.wtype[it.sub]; };
+const subN = (it) => (it.slot === 'weapon' && CAT.wtype[it.sub] ? formN(it) + (it.twoHand ? '・雙手' : '') : SN(it.slot));
 const srcN = (it) => (it.f ? `B${it.f} 掉落` : it.shop ? '商店貨' : '訂做');
 // 數字格式（UI_GUIDE.md 第 6 節）：整數千分位、百分比一位小數、差值一律帶正負號，減號用「−」
 const sgn = (d, s) => (d > 0 ? '+' : d < 0 ? '−' : '±') + s;
@@ -601,6 +603,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['人口', '外國的冒險者會陸續搬來歐拉麗，國力和野外大討伐的名次越前面，來的人越多。人口每多一截，城裡會冒出新的小眷族；偶爾整個眷族會從外國搬過來。'],
   ['喝藥', 'HP 低於生存設定的門檻就會在出手時喝藥，不佔戰術清單的格子。'],
   ['法杖', '法杖的普攻是魔力彈：看「魔力」、不會被閃開、打得到飛行的怪，成長也長在魔力上。魔法威力 ×1.25、精神力上限 ×1.3，但身子骨弱。商店和訂做都有法杖；地城裡要到 B19 以後才撿得到。武技有魔力箭、魔力爆發、冥想、魔力護壁、星屑。'],
+  ['武器的型', '每種武器底下有幾種型：短刀（雙刀、刺刀）、劍（細劍、彎刀）、重武器（戰斧、戰鎚）、長槍（戟、長矛）、法杖（短杖、長杖）。武技和熟練度照武器種類算，換型不用重練。B19 以後撿到的型各有一點特色（攻擊少一點，換成攻速、暴擊、破甲、範圍、命中或精神力），訂做也有各型的款式。'],
   ['魔劍', '赫菲斯托斯眷族的工房賣一次性的魔劍（炎、雷、冰）：魔劍 ₣20,000 整片約 2,000 點、上等魔劍 ₣90,000 約 8,000 點，打中弱點 ×1.5、抗性 ×0.5，最多帶 3 把。場上有強敵（稀有怪、強化種、樓層主、歌利亞……）或同時 4 隻以上的怪時自動揮出，揮完就碎。不用你的魔力，也不會讓能力成長；對強敵最多只削掉牠最大 HP 的三成，剩下的要靠自己。'],
   ['高等回復藥', '迪安凱特治療院的藥：HP 掉到 25% 以下時自動喝，一次回 60%，最多帶 10 瓶。成員 ₣1,200、聲望 40 以上的熟客 ₣2,400，其他人 ₣6,000。'],
   ['藥水', '腰包一開始塞得下 30 瓶，藥舖賣更大的腰包，眷族本部的藥房也能讓你多帶幾瓶。多買的放在家裡，每次回到地面會自動補滿腰包。B4、B8、B12、B16 的角落有冒險者擺攤，藥價是地面的三倍；腰包快空、身邊沒有怪的時候會自己去買。深層也有：B24 和 B37 是五倍；B50 深層營地的商人四倍，在營地休息時腰包少於一半就會補。'],
@@ -878,7 +881,7 @@ function gearRow(g, right) {
   return `<div class="grow"><div><b>${esc(g.n)}</b><div class="dim small">${esc(g.line || '')}</div></div><div class="gact">${right}</div></div>`;
 }
 // ---------------- 商店：跟身上的比較（跟裝備頁同一套比較表；戰鬥數值由 previewAll 的 shop 一起算）----------------
-let shopSel = null, shopSlot = store('oi_sslot', 'all'), shopSub = store('oi_ssub', 'all'); // shopSub：武器再按種類分
+let shopSel = null, shopSlot = store('oi_sslot', 'all'), shopSub = store('oi_ssub', 'all'), shopForm = store('oi_sform', 'all'); // shopSub：武器再按種類分；shopForm：再按型（R2）
 const craftQ = {}; // 每件配方選的品質
 const craftP = {}; // 鍛冶：每件配方指定的屬性
 document.addEventListener('change', (e) => { const s = e.target.closest && e.target.closest('[data-spk]'); if (!s) return; const a = craftP[s.dataset.spk] || (craftP[s.dataset.spk] = []); a[+s.dataset.spi] = s.value; if (V) renderTab(V); });
@@ -930,7 +933,7 @@ function shopRow(g, v, town) {
 }
 function renderShop(v) {
   const town = !!v.loc.town;
-  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, shopSub, !!CAT, !!G, JSON.stringify(craftQ), JSON.stringify(craftP), v.smith, v.mixv, v.od], () => {
+  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, shopSub, shopForm, !!CAT, !!G, JSON.stringify(craftQ), JSON.stringify(craftP), v.smith, v.mixv, v.od], () => {
     if (!CAT || !G) { $('tab-shop').innerHTML = '<div class="empty-s">讀取商品中…</div>'; return; }
     const L = CAT.gear.filter((x) => x.src === 'shop' || x.src === 'craft');
     const cnt = (s) => L.filter((x) => s === 'all' || x.slot === s).length;
@@ -952,9 +955,12 @@ function renderShop(v) {
     // 武器：再按種類分（短刀、短劍、大劍、長槍）
     const WO = Object.keys(CAT.wtype || {}), subs = [...new Set(L.filter((x) => x.slot === 'weapon').map((x) => x.sub))].filter(Boolean).sort((a, b) => WO.indexOf(a) - WO.indexOf(b)); // 照武器種類的順序（法杖最後）
     if (shopSlot === 'weapon' && subs.length > 1) h += `<div class="chips subchips">${['all', ...subs].map((s) => `<button class="chip ${shopSub === s ? 'on' : ''}" data-ssub="${s}">${s === 'all' ? '全部武器' : esc(CAT.wtype[s] || s)}<i>${L.filter((x) => x.slot === 'weapon' && (s === 'all' || x.sub === s)).length}</i></button>`).join('')}</div>`;
+    // 型（R2）：選了某種武器才出現；只列有東西的型
+    const FL = shopSlot === 'weapon' && shopSub !== 'all' ? ((CAT.wform || {})[shopSub] || []).filter(([k]) => L.some((x) => x.slot === 'weapon' && x.sub === shopSub && x.form === k)) : [];
+    if (FL.length > 1) h += `<div class="chips subchips formchips">${[['all', '全部'], ...FL].map(([k, n]) => `<button class="chip ${shopForm === k ? 'on' : ''}" data-sform="${k}">${esc(n)}<i>${L.filter((x) => x.slot === 'weapon' && x.sub === shopSub && (k === 'all' || x.form === k)).length}</i></button>`).join('')}</div>`;
     for (const slot of CAT.slots) {
       if (shopSlot !== 'all' && shopSlot !== slot) continue;
-      const S = L.filter((x) => x.slot === slot && (slot !== 'weapon' || shopSlot !== 'weapon' || shopSub === 'all' || x.sub === shopSub)); if (!S.length) continue;
+      const S = L.filter((x) => x.slot === slot && (slot !== 'weapon' || shopSlot !== 'weapon' || shopSub === 'all' || (x.sub === shopSub && (shopForm === 'all' || x.form === shopForm)))); if (!S.length) continue;
       const cur = G.eq[slot];
       h += `<section class="gsec"><div class="sech"><b>${esc(SN(slot))}</b><span class="dim small">身上：${cur ? `<span class="q-${cur.q} qn">${iname(cur)}</span>` : '（空）'}</span></div><div class="ilist">`;
       h += S.map((g) => shopRow(g, v, town)).join('') + '</div></section>';
@@ -1072,7 +1078,8 @@ document.body.addEventListener('click', (e) => {
   const es = e.target.closest('[data-eqslot]');
   if (es) { const id = es.dataset.item || null; invSlot = sel === id && invSlot === es.dataset.eqslot ? 'all' : es.dataset.eqslot; sel = sel === id ? null : id; cmpOff = false; if (V) renderTab(V); return; }
   const ii = e.target.closest('[data-item]'); if (ii && !e.target.closest('button')) { pickItem(ii.dataset.item); return; }
-  const sb = e.target.closest('[data-ssub]'); if (sb) { shopSub = sb.dataset.ssub; keep('oi_ssub', shopSub); shopSel = null; if (V) renderTab(V); return; }
+  const sb = e.target.closest('[data-ssub]'); if (sb) { shopSub = sb.dataset.ssub; keep('oi_ssub', shopSub); shopForm = 'all'; keep('oi_sform', 'all'); shopSel = null; if (V) renderTab(V); return; }
+  const sf = e.target.closest('[data-sform]'); if (sf) { shopForm = sf.dataset.sform; keep('oi_sform', shopForm); shopSel = null; if (V) renderTab(V); return; }
   const ss = e.target.closest('[data-sslot]'); if (ss) { shopSlot = ss.dataset.sslot; keep('oi_sslot', shopSlot); shopSel = null; if (V) renderTab(V); return; }
   const sg = e.target.closest('[data-sg]'); if (sg && (!e.target.closest('button') || e.target.closest('.x'))) { shopSel = shopSel === sg.dataset.sg ? null : sg.dataset.sg; if (V) renderTab(V); return; }
   const ch = e.target.closest('[data-islot]'); if (ch) { invSlot = ch.dataset.islot; if (V) renderTab(V); return; }

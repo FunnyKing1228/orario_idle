@@ -599,7 +599,7 @@ function sellMat(c, name) {
 function fromGear(k) {
   const g = D.GEAR[k]; if (!g) return null;
   return { id: I.newId(), gk: k, slot: g.slot, sub: g.sub, band: g.b, q: 'plain', f: 0, n: g.n, fixed: { ...g.fixed },
-    lines: [], tries: 0, plus: 0, enh: {}, cost: g.cost, shop: g.src !== 'craft', isNew: false };
+    lines: [], tries: 0, plus: 0, enh: {}, cost: g.cost, shop: g.src !== 'craft', isNew: false, ...(g.slot === 'weapon' ? { form: g.form || I.formByName(g.sub, g.n) } : {}) };
 }
 function defFilter() {
   return { grid: Object.fromEntries(I.SLOTS.map((s) => [s, Object.fromEntries(I.QORDER.map((q) => [q, true]))])), minF: 0 };
@@ -827,7 +827,7 @@ function useStone(c, id, k, li) {
 // 給網頁的裝備資料（有變才送）
 function itemView(it, worn, at) {
   const lim = I.enhLimit(it);
-  return { id: it.id, slot: it.slot, at: at || it.slot, offOk: it.slot === 'weapon' && OFF_OK.includes(it.sub), sub: it.sub, n: it.n, q: it.q, f: it.f, band: it.band, plus: it.plus, tries: it.tries, lim,
+  return { id: it.id, slot: it.slot, at: at || it.slot, offOk: it.slot === 'weapon' && OFF_OK.includes(it.sub), sub: it.sub, form: it.slot === 'weapon' ? (I.formOf(it) || {}).k || '' : '', n: it.n, q: it.q, f: it.f, band: it.band, plus: it.plus, tries: it.tries, lim,
     lock: !!it.lock, isNew: !!it.isNew, d: it.d || '', shop: !!it.shop, worn: !!worn, twoHand: !!twoHand(it),
     fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null, mile: lim >= 3 ? I.mileView(it).filter((m) => m.at <= lim) : [],
     lines: it.lines.map((l) => ({ t: I.lineText(l), tier: l.tier })),
@@ -1052,4 +1052,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./world', './arts', './party', './market', './travel', './boutique', './smith', './msword']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './msword']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

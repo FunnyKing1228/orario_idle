@@ -37,6 +37,22 @@ const WEAPON_T = {
   spear:  { noun: '長槍', atk: 1.1, dex: 20 },
   staff:  { noun: '法杖', atk: .6, mag: true, twoHand: true }, // 2026-12-08 R1：魔法威力、精神力上限照階長
 };
+// 武器的「型」（2026-12-08 R2）：同一種武器底下的不同樣式。第一個是基本型。
+// atkK／fx：B19 起掉落的型才有這些差異（攻擊少一點、換一個小特色；沒有負屬性）；B1–18 的掉落只換名字（紅線：數值照舊）。
+// re：商店、訂做的裝備照名字歸到哪一型（數值照表上寫的）
+const WFORM = {
+  dagger: [{ k: 'dag', n: '短刀' }, { k: 'twin', n: '雙刀', atkK: .9, fx: { speedPct: .05 }, re: /雙/ }, { k: 'stil', n: '刺刀', atkK: .9, fx: { crit: .04 }, re: /刺|影刃/ }],
+  sword:  [{ k: 'blade', n: '單手劍' }, { k: 'rapier', n: '細劍', atkK: .88, fx: { speedPct: .03, dex: 3 }, re: /細劍|刺劍/ }, { k: 'saber', n: '彎刀', atkK: .92, fx: { crit: .03 }, re: /彎刀|刀$/ }],
+  heavy:  [{ k: 'gs', n: '大劍' }, { k: 'axe', n: '戰斧', atkK: .93, fx: { crit: .04 }, re: /斧/ }, { k: 'maul', n: '戰鎚', atkK: .92, fx: { armorPen: .08 }, re: /鎚|錘/ }],
+  spear:  [{ k: 'lance', n: '長槍' }, { k: 'halb', n: '戟', atkK: .92, fx: { aoeDmg: .1 }, re: /戟/ }, { k: 'pike', n: '長矛', atkK: .94, fx: { dex: 4 }, re: /矛/ }],
+  staff:  [{ k: 'rod', n: '法杖' }, { k: 'wand', n: '短杖', atkK: .9, fx: { speedPct: .05 }, re: /短杖/ }, { k: 'long', n: '長杖', atkK: .9, fx: { mpPct: .08 }, re: /長杖|骨杖/ }],
+};
+const formsOf = (sub) => WFORM[sub] || [];
+const formOf = (it) => formsOf(it.sub).find((F) => F.k === it.form) || formsOf(it.sub)[0] || null;
+// 商店、訂做的裝備：照名字歸型
+const formByName = (sub, n) => { const L = formsOf(sub); return (L.find((F) => F.re && F.re.test(n)) || L[0] || {}).k || ''; };
+// 不吃亂數的雜湊（B1–18 用：不能改變掉落的亂數順序）
+const hashS = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 // 隨機掉落的武器種類：法杖從 B19 起才混進來（B1–18 的掉落照舊，紅線）；前期的法杖靠商店和訂做
 const DROP_SUBS = (slot, f) => slot === 'weapon' && !(f >= 19) ? Object.keys(WEAPON_T).filter((k) => k !== 'staff') : subsOf(slot);
 const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52]; for (let b = 9; b <= 25; b++) W_ATK[b] = Math.round(W_ATK[b - 1] * 1.12); // 帶 9 以後每帶 ×1.12
@@ -188,6 +204,11 @@ function makeItem(rnd, { slot, sub, band, q, f }) {
   slot = slot || pick(rnd, SLOTS);
   sub = sub ?? pick(rnd, DROP_SUBS(slot, f));
   const it = { id: newId(), slot, sub, band, q, f, n: baseName(slot, sub, band), fixed: baseStats(slot, sub, band), lines: [], tries: 0, plus: 0, enh: {}, isNew: true };
+  if (slot === 'weapon' && formsOf(sub).length) { // R2：武器的型
+    const L = formsOf(sub), deep = f >= 19, F = deep ? pick(rnd, L) : L[hashS(it.id) % L.length];
+    it.form = F.k; it.n = BAND_PRE[band] + F.n;
+    if (deep && F.atkK) { it.fixed.atk = Math.max(1, Math.round(it.fixed.atk * F.atkK)); for (const [k, v] of Object.entries(F.fx)) it.fixed[k] = (it.fixed[k] || 0) + (k === 'dex' ? v * band : v); }
+  }
   const L = QUALITY[q].lines;
   if (L[1]) it.lines = rollLines(rnd, slot, band, L[0] + Math.floor(rnd() * (L[1] - L[0] + 1)));
   return it;
@@ -309,7 +330,7 @@ function itemStats(it) {
 }
 
 module.exports = { rollLineOf,
-  SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, ARMOR_T, AFFIX, CATN, NAMED,
+  SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, WFORM, formsOf, formOf, formByName, ARMOR_T, AFFIX, CATN, NAMED,
   c1Fix, makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, ENH_BAND_K, DEEP_DROP_K, breakRate,
   STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE, mileOf, mileView, MILE,
 };
