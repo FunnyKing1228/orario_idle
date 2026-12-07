@@ -42,8 +42,8 @@ here(B, 5, 'main'); for (let i = 0; i < 25; i++) H.run('kill', B, m);
 B.loc = { town: true }; B.stones = 0; B.bag = {}; H.run('town', B, true);
 t('撿到又倒下：背包回到地城', W.lost.length === 1 && !W.lost[0].by);
 // 6. 過期
-W.lost[0].at = W.sec - WM.DAY * 7; WM._hourly();
-t('過期就不見', W.lost.length === 0);
+const oldId = W.lost[0].id; W.lost[0].at = W.sec - WM.DAY * 7; WM._hourly();
+t('過期就不見', !W.lost.some((x) => x.id === oldId)); // 同一小時 NPC 可能掉新的背包，只看過期的那個
 // 7. 上限 3 個
 for (let i = 0; i < 4; i++) { here(A, 6 + i, 'main'); A.stones = 100; faint(A); }
 t('同一個人最多留 3 個', W.lost.filter((p) => p.owner === A.id).length === 3);
