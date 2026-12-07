@@ -14,8 +14,8 @@ const A = H.api;
 const DAY = 1800, HOUR = 75;      // 1 世界日 = 現實 30 分鐘；1 世界小時 = 75 秒
 const TICK = 0.5;
 const NPC_MIN = 46;               // 活著的 NPC 少於這個數，公會就會登錄新人
-const NPC_NEED = { 1: 200, 2: 420, 3: 800, 4: 1500, 5: 3000, 6: Infinity };
-const npcTier = (n) => require('./fun').tierOf(Math.min(1, (n.exc || 0) / Math.min(NPC_NEED[n.lv] || 3000, 3000)));
+const NPC_NEED = { 1: 400, 2: 840, 3: 3200, 4: 9000, 5: 18000, 6: Infinity }; // 2026-12-07：跟玩家一樣放慢（原本 200/420/800/1500/3000）
+const npcTier = (n) => require('./fun').tierOf(Math.min(1, (n.exc || 0) / (NPC_NEED[n.lv] === Infinity ? 3000 : NPC_NEED[n.lv] || 3000)));
 const NPC_RANGE = { 1: [1, 7], 2: [5, 15], 3: [12, 25], 4: [20, 38], 5: [30, 50], 6: [40, 58], 7: [50, 65] };
 const BIG = new Set(Object.keys(WD.FAMS).filter((k) => WD.FAMS[k].big));
 const FACIL = ['storage', 'pharmacy', 'forge', 'training', 'guest', 'kitchen'];

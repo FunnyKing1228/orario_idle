@@ -12,7 +12,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // ================= 升級（原作：偉業＋能力夠高，主神才能讓你升級）=================
 // LV_NEED：從這一級升到下一級要的偉業；LV_STAT：至少一項能力要到 D（500）
-const LV_NEED = { 1: 25, 2: 60, 3: 100, 4: 140 }; // 2026-12-06：玩家回饋偉業太容易（原本 10/40/70/100）
+const LV_NEED = { 1: 50, 2: 120, 3: 400, 4: 1200 }; // 2026-12-07：使用者要求 Lv3 以前加倍、Lv3 以後大幅提高（之前 25/60/100/140，更早 10/40/70/100）
+// Lv3 起：在「比自己等級低的人該待的樓層」（GATE）拿到的偉業只算 1/4——卡等靠的是強敵，不是刷淺層
+const WEAK_EXC = .25, WEAK_FROM = 3;
 const LV_STAT = 500;
 const LV_K = .2;          // 每多一級，攻擊、防禦、HP 再 ×1.2
 const MAX_LV = 5;
@@ -110,7 +112,9 @@ const wbExplore = (c, f) => { const b = wbuff(c); return b && (f || 0) > 18 ? 1 
 const lowHpK = (c, maxhp) => (c.skills || []).includes('underdog') && c.hp > 0 && c.hp / maxhp < .3 ? 1.25 : 1;
 
 function addExc(c, n, why) {
-  c.exc += n;
+  const f = c.loc && c.loc.f;
+  if ((c.lv || 1) >= WEAK_FROM && f && needLv(f) < c.lv) n *= WEAK_EXC;
+  c.exc = Math.round((c.exc + n) * 100) / 100;
   const nd = need(c), full = nd !== Infinity && c.exc >= nd, low = full && bestStat(c) < LV_STAT;
   // 偉業滿了但能力還不夠：直接說還差什麼，不要寫 29/10（PLAYTEST D11）
   X.log(c, 'feat', `★ 偉業：${why}`);
@@ -287,7 +291,7 @@ function decorate(c, m) {
 }
 
 // 強化種的偉業：每小時最多 ELITE_EXC_H 次（地城的生態讓強化種變多，偉業不能跟著變快；單人平常一小時 2–3 隻）
-const ELITE_EXC_H = 4;
+const ELITE_EXC_H = 2; // 2026-12-07：使用者回饋強化種給太多（原本 4）
 function eliteExcOk(c) {
   const wt = require('./hooks').api.worldTime; let now = Date.now() / 1000;
   if (typeof wt === 'function') { try { const t = wt(); if (t && isFinite(t.sec)) now = t.sec; } catch (e) { /* */ } }
@@ -375,7 +379,7 @@ const stairLocked = (c, f) => (c.lv || 1) < needLv(f + 1);
 function view(c) {
   const e = c.ev;
   return {
-    lv: c.lv, exc: c.exc, excNeed: need(c) === Infinity ? null : need(c), lvStat: LV_STAT, best: Math.floor(bestStat(c)), canLv: canLevel(c), maxLv: MAX_LV,
+    lv: c.lv, exc: Math.floor(c.exc), excNeed: need(c) === Infinity ? null : need(c), lvStat: LV_STAT, best: Math.floor(bestStat(c)), canLv: canLevel(c), maxLv: MAX_LV,
     base: Object.fromEntries(Object.entries(c.base).map(([k, v]) => [k, Math.floor(v)])),
     skills: Object.entries(SKILLS).map(([k, s]) => c.skills.includes(k)
       ? { n: s.n, d: s.d, on: true }

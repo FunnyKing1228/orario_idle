@@ -1,0 +1,23 @@
+'use strict';
+// 偉業的節奏（2026-12-07 使用者要求）：門檻 Lv3 以前加倍、之後大幅提高；Lv3 起在低等級樓層的偉業只算 1/4；NPC 一起放慢
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_excpace_tmp';
+const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), F = require(ROOT + '/fun');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+const c = E.newChar('xp', 'xp', 'sword'); c.log = [];
+t('門檻 50/120/400/1200', F.LV_NEED[1] === 50 && F.LV_NEED[2] === 120 && F.LV_NEED[3] === 400 && F.LV_NEED[4] === 1200, JSON.stringify(F.LV_NEED));
+const at = (lv, f) => { c.lv = lv; c.exc = 0; c.loc = { f, zone: 'main' }; F.addExc(c, 4, 'x'); return c.exc; };
+t('Lv1 在 B5：全額', at(1, 5) === 4);
+t('Lv2 在 B5：全額（Lv3 以前不打折）', at(2, 5) === 4);
+t('Lv3 在 B15：1/4', at(3, 15) === 1, c.exc);
+t('Lv3 在 B20：全額', at(3, 20) === 4);
+t('Lv4 在 B30：1/4', at(4, 30) === 1);
+t('Lv4 在 B40：全額', at(4, 40) === 4);
+t('在地面（沒有樓層）不打折', (() => { c.lv = 4; c.exc = 0; c.loc = { town: true }; F.addExc(c, 4, 'x'); return c.exc === 4; })());
+c.lv = 3; c.exc = 0; c.loc = { f: 10, zone: 'main' }; F.addExc(c, 1, 'x'); F.addExc(c, 1, 'x');
+t('小數會累積', c.exc === .5, c.exc);
+const src = fs.readFileSync(ROOT + '/world.js', 'utf8');
+const m = src.match(/const NPC_NEED = (\{[^}]*\})/); const N = Function('return ' + m[1].replace('Infinity', '1/0'))();
+t('NPC 門檻加倍以上', N[1] >= 400 && N[2] >= 840 && N[3] >= 3000 && N[4] >= 9000 && N[5] >= 18000, m[1]);
+console.log(`excpace: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

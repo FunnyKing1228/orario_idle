@@ -44,7 +44,7 @@ t('懸賞算給打倒的人', lb[0].done && lb[0].done.cid === A.id, JSON.string
 // 強化種的偉業上限
 const D = mk('ed'); D.ev = D.ev || {}; D.exc = 0; D.lv = 1;
 for (let i = 0; i < 6; i++) { E.spawn(D, 'goblin'); const m = D.mons.pop(); m.elite = true; F.onKill ? F.onKill(D, m) : H.run('kill', D, m); }
-t('強化種偉業每小時最多 4', D.exc === 4, D.exc);
-W.sec += 3601; { E.spawn(D, 'goblin'); const m = D.mons.pop(); m.elite = true; F.onKill(D, m); } t('一小時後又可以', D.exc === 5, D.exc);
+t('強化種偉業每小時最多 2', D.exc === 2, D.exc);
+W.sec += 3601; { E.spawn(D, 'goblin'); const m = D.mons.pop(); m.elite = true; F.onKill(D, m); } t('一小時後又可以', D.exc === 3, D.exc);
 // 事件權重：壓力高強化種變多
 console.log(`eco: ${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
