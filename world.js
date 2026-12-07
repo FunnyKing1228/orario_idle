@@ -779,15 +779,17 @@ function pcWarCheck() {
     const w = declareWar(a, k, true);
     w.prize = 8000 + 4000 * Math.max(...ms.map((o) => o.lv || 1));
     s.warCd = clock().day + 12;
-    notifyFam(k, `【宣戰】${godN(a)}：「${pick(WD.FAMS[a].lines)}」——${famN(a)}向你的眷族提出了戰爭遊戲（${w.ruleN}）。賭注 ₣${fmt(w.prize)}。一天內決定接受或拒絕。`);
+    const capN = npcMembers(a).filter((x) => x.st !== 'exp').sort((x, y) => y.lv - x.lv)[0];
+    notifyFam(k, `【宣戰】${godN(a)}：「${pick(WD.FAMS[a].lines)}」——${famN(a)}向你的眷族提出了戰爭遊戲（${w.ruleN}）。賭注 ₣${fmt(w.prize)}。${capN ? `對方會派出團長 ${capN.n}（Lv.${capN.lv}）。` : ''}一天內決定接受或拒絕。`);
   }
 }
-function warFoes(a, n, baseLv, mult) {
+function warFoes(a, n, baseLv, mult, real) { // real：戰爭遊戲，照成員真正的等級（入團考驗才照你的等級壓）
   const ms = npcMembers(a).filter((x) => x.st !== 'exp').sort((x, y) => x.lv - y.lv);
   const list = [];
   for (let i = 0; i < n; i++) {
     const cap = i === n - 1;
     const src = cap ? ms[ms.length - 1] : i < ms.length - 1 ? ms[i] : null;
+    if (real) { const mid = ms.length ? ms[Math.floor(ms.length / 2)].lv : 1; list.push({ n: src ? src.n : `${famN(a)}的團員`, lv: src ? src.lv : mid, cap, mult, id: src && src.id, tier: src ? npcTier(src) : 1 }); continue; }
     list.push({ n: src ? src.n : `${famN(a)}的團員`, lv: src ? Math.min(src.lv, baseLv + 1) : baseLv, cap, mult, id: src && src.id, tier: src ? (src.lv > baseLv + 1 ? 4 : npcTier(src)) : 1 });
   }
   return list;
@@ -1511,16 +1513,19 @@ function duelTick(c, p) {
     if (alive(n)) { addAff(c, n, 3); A.log(c, 'danger ev', `${n.n} 收起了武器：「${npcLine(n, 'dwin')}」（決鬥輸了）`); }
   }
 }
-// 戰爭遊戲的對手照你自己的強度調（2026-12-07 使用者：對手太爛）：每一場要打一陣子、每一下都會痛，越後面越硬，團長最硬
+// 戰爭遊戲的對手照「世界的強度」算（2026-12-07 使用者：照你的強度調的話變強就沒意義）：
+// 對手是那個眷族真正的成員，強度看他自己的等級和星級（NPC 會隨世界時間升級），換算成他平常狩獵的樓層的怪物強度
+function warFloor(e) {
+  const [lo, hi] = NPC_RANGE[clamp(e.lv || 1, 1, 7)] || [1, 7];
+  return clamp(Math.round(lo + (hi - lo) * (.35 + .15 * (e.tier || 0))), 1, D.MAX_FLOOR);
+}
 function warToughen(c, m, i, n, e) {
-  const p = A.stats(c), cap = i >= n - 1;
-  const dps = p.atk / Math.max(.3, p.gap) * p.spd / 100 * (1 + Math.min(1, p.crit || 0) * (p.critDmg || .5));
-  const secs = (cap ? 55 : 18 + 6 * i) * (1 + .1 * Math.max(0, (e.lv || 1) - (c.lv || 1)));
-  const hp = Math.round(dps * secs);
-  if (hp > m.maxhp) m.hp = m.maxhp = hp;
-  const per = p.maxhp * (cap ? .1 : .055 + .01 * i); // 每一下（扣掉防禦前）大約打掉的 HP
-  m.atk = Math.max(m.atk, per + p.def * .5);
-  m.dex = Math.max(m.dex || 0, (p.dex || 0) * (cap ? 1.1 : .9)); m.spd = Math.max(m.spd || 0, p.spd * (cap ? 1 : .9));
+  const t = warFloor(e), cap = !!e.cap, b = D.MON[m.k];
+  const hp = Math.round(D.MON_HP(t) * 1.6 * (cap ? 1.8 : 1) * (e.mult || 1)), atk = D.MON_ATK(t) * 1.1 * (cap ? 1.2 : 1) * (e.mult || 1);
+  const kh = hp / m.maxhp, ka = atk / m.atk; // 成長照原本的算（ghk、gak 一起調，打一樣久、長一樣多）
+  m.hp = m.maxhp = hp; m.atk = atk; m.ghk *= kh; m.gak *= ka;
+  m.def = b.def * D.floorK(t); m.dex = b.dex * D.floorK(t) * (cap ? 1.2 : 1);
+  m.lv = t + (cap ? 2 : 0);
 }
 function scaleFoe(c, m, e) {
   const b = D.MON[m.k], t = clamp(c.maxFloor || 1, 1, D.MAX_FLOOR), fk = D.floorK(t), LK = 1 + .1 * ((c.lv || 1) - 1);
@@ -2108,7 +2113,7 @@ function cmd(c, m) {
       const w = W.wars.find((x) => x.pc && x.b === d.god && x.phase === 'fight'); if (!w) return '現在沒有要打的戰爭遊戲。';
       if (w.fighter && w.fighter !== c.id) { const o = chars().find((y) => y.id === w.fighter); if (o && o.loc && o.loc.f === 0) return `${o.name} 正在鬥技場裡奮戰。`; }
       w.fighter = c.id;
-      return arenaStart(c, 'war', { wid: w.id, fam: w.a, list: warFoes(w.a, 5, c.lv || 1, 1) });
+      return arenaStart(c, 'war', { wid: w.id, fam: w.a, list: warFoes(w.a, 5, c.lv || 1, 1, true) });
     }
     case 'w_philia': {
       if (!W.philia || W.philia.st !== 'on') return '現在沒有怪物在街上。';
