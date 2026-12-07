@@ -91,7 +91,14 @@ const MON = {
   nmoth:   { n: '夜蛾',       lv: 37, hp: 480, atk: 60, def: 8,  spd: 85, dex: 200, val: 2000, tags: ['flying', 'caster', 'swarm'], weak: ['fire', 'light'], resist: ['dark'], tele: { every: 3, k: 1.4, n: '翅膀抖落鱗粉', verb: '鱗粉讓人頭暈眼花', aoe: 1, mag: 1, st: { poison: [.8, 8], stun: [.3, 1] } } },
   stalker: { n: '潛伏者',     lv: 39, hp: 760, atk: 86, def: 20, spd: 90, dex: 230, val: 2250, weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.6, n: '霧裡傳來腳步聲', verb: '一刀刺向最虛弱的人', tg: 'weak', st: { bleed: [1, 8] } } },
   dunicorn:{ n: '黑角獸',     lv: 40, hp: 4000, atk: 84, def: 36, spd: 80, dex: 210, val: 30000, rare: 1, tags: ['berserk'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.6, n: '漆黑的角對準你', verb: '整隻衝了過來', brk: 1, st: { stun: [.6, 2] } } },
+  // 摩伊特拉大荒野 B49（DEEP_PLAN F，Lv.5）：一望無際的荒野，怪潮一波一波地來
+  fomor:   { n: '弗摩爾',     lv: 42, hp: 1100, atk: 92, def: 30, spd: 60, dex: 200, val: 3200, tags: ['berserk', 'guardian'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.6, n: '粗壯的手臂往後拉', verb: '整個身體撞了過來', aoe: 1, brk: 1, st: { stun: [.6, 2] } } },
+  wlizard: { n: '荒野巨蜥',   lv: 42, hp: 1400, atk: 84, def: 40, spd: 40, dex: 150, val: 3300, tags: ['armored'], weak: ['ice'], resist: ['fire'], hit: { poison: [.4, 8] }, tele: { every: 4, k: 2.6, n: '尾巴高高舉起', verb: '尾巴橫掃整個隊伍', aoe: 1, st: { poison: [.8, 8] } } },
+  wwyvern: { n: '荒野飛龍',   lv: 43, hp: 900, atk: 96, def: 20, spd: 100, dex: 230, val: 3400, tags: ['flying'], weak: ['wind', 'ice'], tele: { every: 3, k: 2.6, n: '在高空盤旋', verb: '俯衝抓起最虛弱的人', tg: 'weak', st: { bleed: [.8, 6] } } },
+  hwolf:   { n: '荒野狼群',   lv: 41, hp: 700, atk: 82, def: 16, spd: 105, dex: 220, val: 3100, tags: ['swarm'], weak: ['fire'], tele: { every: 3, k: 1.9, n: '四面八方傳來嚎叫', verb: '整群咬了上來', aoe: 1, st: { bleed: [.5, 6] } } },
+  behem:   { n: '古代巨獸',   lv: 45, hp: 6000, atk: 98, def: 44, spd: 40, dex: 160, val: 40000, rare: 1, tags: ['armored', 'regen'], weak: ['thunder'], tele: { every: 4, k: 3, n: '大地開始震動', verb: '整隻踩了下來', aoe: 1, brk: 1, st: { stun: [.8, 2] } } },
   // 深層的樓層主（個人戰，DEEP_PLAN）：在主房（lair）裡等你，打倒一次才找得到往下的樓梯；一段時間後會再出現
+  balor:   { n: '獨眼巨魔',   lv: 48, hp: 60000, atk: 104, def: 40, spd: 45, dex: 200, val: 120000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'fire'], tele: { every: 3, k: 3, n: '巨大的獨眼開始發光', verb: '一道光束掃過整片荒野', aoe: 1, mag: 1, cast: 1, st: { burn: [1, 8] } } },
   udaeus:  { n: '黑骸骨巨人', lv: 36, hp: 30000, atk: 88, def: 36, spd: 45, dex: 180, val: 60000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'ice'], tele: { every: 3, k: 2.6, n: '從地面拔出一把漆黑的大劍', verb: '黑劍掃過整個白宮', aoe: 1, brk: 1, cast: 1, st: { bleed: [.8, 8] } } },
   amphis:  { n: '雙頭水蛇',   lv: 28, hp: 9000, atk: 62, def: 26, spd: 55, dex: 180, val: 30000, lord: 1, tags: ['regen', 'berserk'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 3, k: 2.2, n: '兩顆頭同時張開了嘴', verb: '一顆吐出高壓水砲、一顆噴出冰霧', aoe: 1, mag: 1, cast: 1, st: { slow: [.6, 4] } } },
   // 樓層主（boss.js 自己生成，不會從牆壁裡出來；hidden：手冊另外列）
@@ -172,6 +179,12 @@ const DROPS = {
   nmoth:   [['夜蛾的鱗粉', 2400, .3]],
   stalker: [['潛伏者的短刀', 2700, .25]],
   dunicorn:[['黑角獸的角', 60000, .9]],
+  fomor:   [['弗摩爾的角', 3800, .28]],
+  wlizard: [['荒野巨蜥的鱗', 4000, .25]],
+  wwyvern: [['荒野飛龍的翼膜', 4200, .25]],
+  hwolf:   [['荒野狼的毛皮', 3600, .3]],
+  behem:   [['古代巨獸的骨', 80000, .9]],
+  balor:   [['獨眼巨魔的眼', 200000, 1], ['獨眼巨魔的角', 80000, 1]],
   amphis:  [['雙頭水蛇的毒牙', 30000, 1], ['雙頭水蛇的鱗', 16000, 1]],
   // 歌利亞：不從擊殺掉落（機率 0），討伐的結算另外發。放在這裡是為了 priceOf 查得到價格
   goliath: [['歌利亞的牙', 24000, 0], ['歌利亞的皮', 12000, 0], ['歌利亞的魔石碎片', 4000, 0]],
@@ -205,6 +218,8 @@ const TRAITS = {
   ice:    { s: '冰原・行動變慢', d: '風雪刺骨，手腳凍得發僵，出手會慢上一拍', valK: 1.3, chill: .2, lv: 1 },
   // 闇之森（B46–48）：怪先手，還有霧
   dwood:  { s: '闇之森・先手＋迷霧', d: '不見天日的森林。霧裡看不清，怪物總是先出手', firstK: 1, mist: .15, valK: 1.4, lv: 2 },
+  // 怪潮（B49）：每隔幾分鐘，一整波怪從地平線湧過來（不管上限）
+  tide:   { s: '怪潮', d: '荒野的另一頭揚起沙塵。每隔一陣子，就有一整波怪湧過來', valK: 1.2, tide: 180, lv: 2 },
   // 深層樓層主的巢：不會冒出一般的怪，主在的時候就在這裡等你
   lair:   { s: '樓層主', d: '樓層主的巢。打倒牠，才找得到往下的樓梯', noSpawn: 1, noEv: 1, cap: 1, lair: 1 },
   // 組隊模組：樓層主的房間（不會自己出怪，異常事態不會發生）、安全樓層（沒有怪物）
@@ -374,9 +389,17 @@ const FLOORS = {
   48: { n: '深層・荒野的入口', areas: [
     { k: 'main', n: '森與荒野的交界', mons: ['stalker', 'dent', 'shade', 'yeti'], rare: ['dunicorn', .01] },
     { k: 'dwood', n: '最後的樹林', t: 'dwood', mons: ['shade', 'stalker', 'nmoth'] }] },
+  // 摩伊特拉大荒野（Lv.5）、深層營地
+  49: { n: '摩伊特拉大荒野', areas: [
+    { k: 'main', n: '荒野', mons: ['fomor', 'wlizard', 'wwyvern', 'hwolf'], rare: ['behem', .006] },
+    { k: 'tide', n: '怪潮的通道', t: 'tide', mons: ['fomor', 'hwolf', 'wwyvern'] },
+    { k: 'lair', n: '荒野的盡頭', t: 'lair', lord: 'balor', mons: [] }] },
+  50: { n: '深層營地', areas: [
+    { k: 'camp', n: '營地', t: 'safe', mons: [] },
+    { k: 'edge', n: '營地外圍', t: 'spring', mons: ['hwolf', 'wlizard', 'fomor'], rare: ['behem', .008] }] },
 };
 // 深層的樓層主：打倒一次才找得到往下的樓梯；resp 是再出現的秒數（世界時間）
-const LORDS = { 27: { k: 'amphis', zone: 'lair', resp: 7200, wake: '水面……不，整個深潭都在動。' }, 37: { k: 'udaeus', zone: 'lair', resp: 10800, wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。' } };
+const LORDS = { 27: { k: 'amphis', zone: 'lair', resp: 7200, wake: '水面……不，整個深潭都在動。' }, 37: { k: 'udaeus', zone: 'lair', resp: 10800, wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。' }, 49: { k: 'balor', zone: 'lair', resp: 14400, wake: '地平線上站起一座山。山的正中間，睜開了一隻眼睛。' } };
 const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 2026-12-07：照 FLOORS 最深的一層（目標 B50，見 DEEP_PLAN.md）
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 // 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）

@@ -388,6 +388,11 @@ function tickChar(c, now) {
   if (z0.lair && c.hunt && !F.paused(c) && !c.mons.length && lordReady(c, c.loc.f)) {
     const m = spawn(c, z0.lord); if (m) { m.lord = c.loc.f; log(c, 'danger', `${(D.LORDS[c.loc.f] || {}).wake || '整個巢都在動。'}樓層主「${m.n}」抬起了頭。`); emit(`${c.name} 在 B${c.loc.f} 挑戰樓層主「${m.n}」。`); }
   }
+  // 怪潮：每隔一陣子一整波怪湧過來（不管上限）
+  if (z0.tide && c.hunt && c.state === 'hunt' && !F.paused(c)) {
+    c.tideIn = (c.tideIn == null ? z0.tide : c.tideIn) - TICK;
+    if (c.tideIn <= 0) { c.tideIn = z0.tide * (.7 + rnd() * .6); log(c, 'danger', '地平線上揚起沙塵——怪潮來了！'); for (let i = 0; i < 3; i++) spawn(c); }
+  }
   // 激流（瀑布邊）：每分鐘有機會被沖到下一層
   if (z0.falls && c.state === 'hunt' && rnd() < z0.falls * TICK / 60) { const e = swept(c); if (e) return; }
   if (c.hunt && !F.paused(c) && !z0.noSpawn && PY().CO().canSpawn(c)) { // 真人組隊：只有隊長叫怪
