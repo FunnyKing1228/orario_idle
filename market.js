@@ -204,4 +204,4 @@ H.on('view', (c) => {
   return out;
 });
 
-module.exports = { _reset: () => { M = fresh(); }, get M() { return ensure(); }, list, buy, cancel, deliver, floorOf, FEE, MAX_LIST };
+module.exports = { payOf, bump: () => { ensure(); M.ver++; }, _reset: () => { M = fresh(); }, get M() { return ensure(); }, list, buy, cancel, deliver, floorOf, FEE, MAX_LIST };

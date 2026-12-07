@@ -78,13 +78,94 @@ function mixTick(c, p) {
   if (M.st.mind && !(M.t.mindCd > 0) && c.arts && p.maxmp > 0 && c.arts.mp < p.maxmp * .2) { c.arts.mp = p.maxmp; c.arts.md = 0; M.t.mindCd = 60; drink(c, 'mind', `你喝下精神藥，腦袋一下子清楚了。（剩 ${M.st.mind - 1}）`); }
 }
 
+// ---------------- 委託單（K4 二）：在公會貼單請鍛冶的人打，素材和工錢先押在公會 ----------------
+// 存在寄賣所的資料裡（market.json）：MK().M.orders。交貨照寄賣所的待領（離線也能成交）
+const MK = () => require('./market');
+const E = () => require('./engine');
+const OD_MAX = 3, OD_LIFE = 2 * 24 * 3600 * 1000, NPC_GAP = 30 * 60 * 1000, NPC_MAX = 2;
+const ODQ = ['fine', 'rare', 'named'];
+const ods = () => { const M = MK().M; return M.orders || (M.orders = []); };
+const odMin = (k, q) => Math.round(E().craftNeed(D.GEAR[k], q).cost * SMITH_COST);
+const odName = (o) => `${(I.QUALITY[o.q] || {}).n || ''}「${D.GEAR[o.k].n}」`;
+const smiths = () => { try { return require('./party').chars().filter((c) => has(c, 'smith')); } catch (_) { return []; } };
+function odPost(c, m) {
+  if (!c.loc.town || c.trip) return '要在地面的公會才能貼委託。';
+  const k = String(m.k), g = D.GEAR[k], q = String(m.q);
+  if (!g || g.src !== 'craft') return '這個做不了。'; if (!ODQ.includes(q)) return '委託只收上品以上。';
+  if (ods().filter((o) => o.by === c.id).length >= OD_MAX) return `同時最多貼 ${OD_MAX} 張委託。`;
+  const { need } = E().craftNeed(g, q), min = odMin(k, q), pay = Math.max(min, Math.floor(Number(m.pay)) || 0);
+  for (const [n, x] of Object.entries(need)) if (((c.mats || {})[n] || 0) < x) return `素材不夠：${n} 要 ${x} 個（委託要自己出素材）。`;
+  if (c.money < pay) return `工錢 ₣${X.fmt(pay)} 不夠。`;
+  for (const [n, x] of Object.entries(need)) { c.mats[n] -= x; if (!c.mats[n]) delete c.mats[n]; }
+  c.money -= pay;
+  const picks = (Array.isArray(m.p) ? m.p : []).map(String).filter((s) => I.AFFIX[s] && I.AFFIX[s].slots.includes(g.slot)).slice(0, 3);
+  const M = MK().M; M.oseq = (M.oseq || 0) + 1;
+  ods().push({ id: M.oseq, by: c.id, bn: c.name, k, q, picks, pay, mats: need, f: c.maxFloor || 1, at: Date.now() });
+  MK().bump();
+  X.log(c, 'sys', `你在公會的布告欄貼了一張委託：${odName({ k, q })}${picks.length ? `（指定${picks.map((s) => I.AFFIX[s].n).join('、')}）` : ''}，工錢 ₣${X.fmt(pay)}。素材交給櫃檯保管了。`);
+  for (const s of smiths()) if (s.id !== c.id && s.online) X.log(s, 'ev', `【委託】${c.name}在公會貼了一張打造委託：${odName({ k, q })}，工錢 ₣${X.fmt(pay)}。`);
+  return null;
+}
+function odBack(o, why) {
+  if (o.npc) return;
+  const p = MK().payOf(o.by);
+  p.money += o.pay; for (const [n, x] of Object.entries(o.mats)) p.mats[n] = (p.mats[n] || 0) + x;
+  p.note.push(`委託 ${odName(o)} ${why}，素材和工錢退回給你。`);
+}
+function odCancel(c, m) {
+  const o = ods().find((x) => x.id === Number(m.id) && x.by === c.id); if (!o) return '找不到這張委託。';
+  MK().M.orders = ods().filter((x) => x !== o); odBack(o, '撤下了'); MK().bump(); MK().deliver(c);
+  return null;
+}
+function odTake(c, m) {
+  if (!has(c, 'smith')) return '只有恩惠上有「鍛冶」的人能接打造委託。';
+  if (!c.loc.town || c.trip) return '要在地面才能打（爐子在工坊）。';
+  const o = ods().find((x) => x.id === Number(m.id)); if (!o) return '這張委託已經被接走了。';
+  MK().M.orders = ods().filter((x) => x !== o);
+  const it = E().buildCraft(c, o.k, o.q, o.picks, o.f);
+  c.money += o.pay;
+  const pk = o.picks.length ? `（指定的${o.picks.slice(0, smithPicks(c)).map((s) => I.AFFIX[s].n).join('、') || '屬性你還做不到'}）` : '';
+  if (o.npc) X.log(c, 'loot', `你替${o.bn}打好了${odName(o)}${pk}，對方很滿意。工錢 ₣${X.fmt(o.pay)}。`);
+  else {
+    const p = MK().payOf(o.by); p.items.push(it); p.note.push(`${c.name}接了你的委託，打好了${odName(o)}，刻著「${c.name} 作」。`);
+    X.log(c, 'loot', `你接下${o.bn}的委託，打好了${odName(o)}${pk}。工錢 ₣${X.fmt(o.pay)} 入帳，東西交給公會轉交。`);
+    const b = require('./party').chars().find((x) => x.id === o.by); if (b && b.online) MK().deliver(b);
+  }
+  MK().bump();
+  return null;
+}
+// 過期退回；伺服器上有鍛冶的人時，偶爾有 NPC 來下單（赫菲斯托斯眷族的外包、冒險者的訂單）
+let lastOd = 0;
+function odTick() {
+  const t = Date.now(); if (t - lastOd < 60000) return; lastOd = t;
+  const M = MK().M, old = ods().filter((o) => t - o.at > OD_LIFE);
+  if (old.length) { M.orders = ods().filter((o) => !old.includes(o)); for (const o of old) odBack(o, '貼了兩天沒有人接'); MK().bump(); }
+  const S = smiths(); if (!S.length) return;
+  if (ods().filter((o) => o.npc).length >= NPC_MAX || t - (M.onpc || 0) < NPC_GAP) return;
+  M.onpc = t;
+  const top = Math.max(...S.map((c) => c.maxFloor || 1)), band = I.bandOf(top);
+  const L = Object.entries(D.GEAR).filter(([, g]) => g.src === 'craft' && g.b <= band); if (!L.length) return;
+  const [k] = L[Math.floor(X.R() * L.length)], q = X.R() < .25 ? 'rare' : 'fine';
+  M.oseq = (M.oseq || 0) + 1;
+  ods().push({ id: M.oseq, npc: true, by: 'npc', bn: ['赫菲斯托斯眷族（外包）', '戈布紐眷族的老工匠', '一位剛升 Lv.2 的冒險者', '洛基眷族的採購', '某個說不出名字的商人'][Math.floor(X.R() * 5)], k, q, picks: [], pay: Math.round(odMin(k, q) * 1.2), mats: {}, f: top, at: t });
+  MK().bump();
+}
+function odView(c) {
+  return { can: has(c, 'smith'), list: ods().map((o) => ({ id: o.id, bn: o.bn, npc: !!o.npc, mine: o.by === c.id, n: odName(o), q: o.q, picks: o.picks.map((s) => I.AFFIX[s].n), pay: o.pay, left: Math.max(0, Math.round((o.at + OD_LIFE - Date.now()) / 3600000)) })), max: OD_MAX };
+}
+H.on('worldTick', () => { try { odTick(); } catch (e) { console.error('委託單', e.message); } });
+
 H.on('dungeonTick', (c, p) => mixTick(c, p));
 H.on('view', (c) => {
   const o = {};
   if (has(c, 'smith')) o.smith = { n: c.smithN || 0, picks: smithPicks(c), next: SMITH_STEP.find((n) => n > (c.smithN || 0)) || null };
   if (has(c, 'mix') || (c.mix && Object.keys(c.mix.st).length)) o.mixv = { on: has(c, 'mix'), n: c.mixN || 0, st: (c.mix && c.mix.st) || {}, list: Object.entries(MIX).map(([k, R]) => ({ k, n: R.n, d: R.d, need: R.need, cost: R.cost, out: mixOut(c, R) })) };
+  o.od = odView(c);
   return o;
 });
-H.on('command', (c, m) => { if (m.a === 'mix') return mix(c, String(m.k)); return undefined; });
+H.on('command', (c, m) => {
+  switch (m.a) { case 'mix': return mix(c, String(m.k)); case 'od_post': return odPost(c, m); case 'od_cancel': return odCancel(c, m); case 'od_take': return odTake(c, m); }
+  return undefined;
+});
 
-module.exports = { MIX, mix, mixTick, mixOn, smithLines, smithDone, smithPicks, craftCost, has };
+module.exports = { odPost, odCancel, odTake, odTick, odView, ods, _odReset: () => { lastOd = 0; }, MIX, mix, mixTick, mixOn, smithLines, smithDone, smithPicks, craftCost, has };

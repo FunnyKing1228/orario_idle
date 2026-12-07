@@ -731,6 +731,19 @@ function craftNeed(g, q) {
   if (Q.gold) need[D.rmatName('gold')] = Q.gold * t;
   return { need, cost: Math.round(g.cost * Q.ck) };
 }
+// 打出一件訂做裝備（c 是打的人：鍛冶的指定屬性、刻名照他算；f 是給誰的最前線）
+function buildCraft(c, k, q, picks, f) {
+  const SM = require('./smith'), it = fromGear(k);
+  if (q !== 'plain') {
+    it.q = q; it.f = Math.max(1, f || c.maxFloor || 1);
+    const L = { fine: [1, 2], rare: [3, 4], named: [4, 4] }[q];
+    it.lines = I.rollLines(R, it.slot, it.band, L[0] + Math.floor(rnd() * (L[1] - L[0] + 1)));
+    if (q === 'named') { it.n = '名匠・' + it.n; it.d = '鐵匠拿出壓箱的金核，花了好幾天打出來的作品。'; }
+    SM.smithLines(c, it, picks);
+  }
+  SM.smithDone(c, it, q);
+  return it;
+}
 function craftGear(c, k, q = 'plain', picks) {
   const g = D.GEAR[k]; if (!g || g.src !== 'craft') return '做不了這個。';
   if (!D.CRAFT_Q[q]) q = 'plain';
@@ -739,15 +752,7 @@ function craftGear(c, k, q = 'plain', picks) {
   if (c.money < cost) return '工錢不夠。';
   if (c.inv.length >= INV_MAX) return '背包滿了。';
   for (const [n, x] of Object.entries(need)) { c.mats[n] -= x; if (!c.mats[n]) delete c.mats[n]; }
-  const it = fromGear(k);
-  if (q !== 'plain') {
-    it.q = q; it.f = Math.max(1, (c.maxFloor || 1));
-    const L = { fine: [1, 2], rare: [3, 4], named: [4, 4] }[q];
-    it.lines = I.rollLines(R, it.slot, it.band, L[0] + Math.floor(rnd() * (L[1] - L[0] + 1)));
-    if (q === 'named') { it.n = '名匠・' + it.n; it.d = '鐵匠拿出壓箱的金核，花了好幾天打出來的作品。'; }
-    SM.smithLines(c, it, picks);
-  }
-  SM.smithDone(c, it, q);
+  const it = buildCraft(c, k, q, picks);
   c.money -= cost; c.inv.push(it); c.invVer++;
   log(c, q === 'plain' ? 'loot' : `loot rare q-${q}`, SM.has(c, 'smith') ? `你在工坊借了爐子，親手打好了 ${it.n}（${D.CRAFT_Q[q].n}）。` : `鐵匠替你做好了 ${it.n}（${D.CRAFT_Q[q].n}），放進背包了。`);
   return null;
@@ -1007,7 +1012,7 @@ module.exports = { addPot, potRefill, POT_CAP, potCap, buyPouch,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   levelNow,
-  gearFx, gearView, itemView, explore, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
+  buildCraft, gearFx, gearView, itemView, explore, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
   PAS, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, PAS, spawn, MON_GAP,
 };
