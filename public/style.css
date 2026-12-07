@@ -111,7 +111,7 @@ input[type=checkbox], input[type=range] { accent-color: var(--purple); }
 .tile .row { display: flex; gap: 6px; }
 .tile .row .btn { padding: 2px 10px; font-size: 12px; }
 
-.mons { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; min-height: 64px; align-content: start; }
+.mons { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; min-height: 64px; align-content: start; flex-shrink: 0; } /* 視窗矮的時候不要被壓扁（狀態一多，卡片會蓋到下面的普攻條） */
 .mon { position: relative; border: 1px dashed #6a5a2a; background: #1b1810; padding: 6px 10px; animation: fadein .25s; }
 .mon .top { display: flex; gap: 6px; align-items: baseline; } .mon .top b { color: var(--gold); font-weight: 600; }
 .mon .lv { color: var(--dim); font-size: 11px; } .mon .hpn { margin-left: auto; font-size: 11px; color: var(--dim); }
@@ -384,7 +384,7 @@ details.gsec:not([open]) { gap: 0; }
 .qn { color: var(--q); }
 
 /* ---------- 打磨（V）：共用的小元件 ---------- */
-.actbar { display: flex; flex-direction: column; gap: var(--s4); margin-top: 6px; }
+.actbar { display: flex; flex-direction: column; gap: var(--s4); margin-top: 6px; flex-shrink: 0; }
 .dtag.safe { color: var(--green); } .dtag.risk { color: var(--red); }
 .rt .tr.safe { color: var(--green); } .rt .tr.risk { color: var(--red); }
 .rt:focus-visible { outline-offset: 0; }
