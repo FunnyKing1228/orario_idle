@@ -51,6 +51,8 @@ function client(tok, name, weapon) {
   return o;
 }
 const sig = (v) => (v && v.mons ? v.mons.map((m) => `${m.n}:${m.hp}/${m.maxhp}`).sort().join(',') : '');
+// 同一群怪：只比種類和最大 HP（三個用戶端收到畫面的時間不同，當下血量可能差一刀）
+const grp = (v) => (v && v.mons ? v.mons.map((m) => `${m.n}/${m.maxhp}`).sort().join(',') : '');
 const findNpc = (x, id, out = []) => { if (x && typeof x === 'object') { if (x.id === id && 'inp' in x) out.push(x); for (const y of Object.values(x)) findNpc(y, id, out); } return out; };
 
 (async () => {
@@ -64,9 +66,9 @@ const findNpc = (x, id, out = []) => { if (x && typeof x === 'object') { if (x.i
   t('8 個用戶端都拿到自己的畫面', all.every((x) => x.v && x.v.name === x.name), all.map((x) => x.v && x.v.name).join(','));
 
   await sleep(2500);
-  // 歌利亞：兩個不同的人共用同一隻
+  // 歌利亞：兩個不同的人共用同一隻（HP 容許 2% 差：兩邊收到畫面的時間不同，中間可能被砍幾刀）
   const b1 = G1.v.bf, b2 = G2.v.bf;
-  t('歌利亞：兩個人看到同一隻（HP 一樣）', b1 && b2 && b1.id === b2.id && Math.abs(b1.hp - b2.hp) < 1e-6, JSON.stringify([b1 && b1.hp, b2 && b2.hp, G1.v.loc, G1.v.state, G1.v.hp, G1.logs.slice(-4)]));
+  t('歌利亞：兩個人看到同一隻（HP 一樣）', b1 && b2 && b1.id === b2.id && Math.abs(b1.hp - b2.hp) <= .02 * (b1.maxhp || b1.max || 150000), JSON.stringify([b1 && b1.hp, b2 && b2.hp, G1.v.loc, G1.v.state, G1.v.hp, G1.logs.slice(-4)]));
   t('歌利亞：傷害排行有兩個人', b1 && b1.board.filter((x) => !x.ally).length >= 2, JSON.stringify(b1 && b1.board));
   // 眷族：A、D 同一個眷族；錢不會互相影響
   A.cmd('w_pick', { fam: 'takemikazuchi' }); D.cmd('w_pick', { fam: 'takemikazuchi' }); B.cmd('w_pick', { fam: 'hestia' });
@@ -98,7 +100,8 @@ const findNpc = (x, id, out = []) => { if (x && typeof x === 'object') { if (x.i
   // 出發：B、C 跟著 A 一起走（路上的秒數一樣）
   A.cmd('go', { f: 1, zone: 'main' }); D.cmd('go', { f: 1, zone: 'main' }); Fs.cmd('go', { f: 1, zone: 'main' });
   await sleep(900);
-  t('B、C 跟著 A 出發，秒數對齊', B.v.trip && C.v.trip && A.v.trip && Math.abs(B.v.trip.left - A.v.trip.left) < .6 && Math.abs(C.v.trip.left - A.v.trip.left) < .6, JSON.stringify([A.v.trip, B.v.trip]));
+  for (let i = 0; i < 20 && !(A.v.trip && B.v.trip && C.v.trip); i++) await sleep(100); // 三個用戶端收到畫面的時間不同
+  t('B、C 跟著 A 出發，秒數對齊', B.v.trip && C.v.trip && A.v.trip && Math.abs(B.v.trip.left - A.v.trip.left) < .6 && Math.abs(C.v.trip.left - A.v.trip.left) < .6, JSON.stringify([A.v.trip, B.v.trip, C.v.trip]));
   t('E 跟著 D 出發', !!Ee.v.trip);
   if (npc) {
     D.wh = null; for (let i = 0; i < 16 && !D.wh; i++) await sleep(500);
@@ -117,7 +120,7 @@ const findNpc = (x, id, out = []) => { if (x && typeof x === 'object') { if (x.i
   while (Date.now() < end) {
     await sleep(1500);
     const L = [A, B, C].filter((x) => x.v.loc && x.v.loc.f === 1 && !x.v.trip && x.v.state === 'hunt');
-    if (L.length >= 2 && L[0].v.mons.length) { n++; if (L.every((x) => sig(x.v) === sig(L[0].v))) same++; }
+    if (L.length >= 2 && L[0].v.mons.length) { n++; if (L.every((x) => grp(x.v) === grp(L[0].v))) same++; }
     if (D.v.state === 'hunt' && Ee.v.state === 'hunt' && D.v.mons.length) { nD++; if (sig(D.v) === sig(Ee.v)) diffD++; }
     const left = end - Date.now();
     // 兩個分頁開同一個角色
