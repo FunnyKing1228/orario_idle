@@ -1,0 +1,47 @@
+'use strict';
+// 異端兒（world.js）
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_pack_tmp';
+const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
+const world = { chars: {} };
+const c = E.newChar('xa', 'xa', 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; world.chars.xa = c;
+H.run('worldLoad', process.env.DATA_DIR, world);
+const W = WM.W, X = WM._xen, x = WM._wx(c);
+c.lv = 3; c.st = { str: 600, end: 600, dex: 600, agi: 600, mag: 0 }; c.maxFloor = 20; c.loc = { f: 20, zone: 'main' }; c.state = 'hunt'; c.hunt = true; c.mons = [];
+// 放過
+x.offer = { k: 'xenos', xi: 0, t: 30 };
+X.answerOffer(c, true, 'spare');
+t('放過：信任 +1', X.xenD(c).t === 1 && X.xenW().trust === 1);
+// 帶牠離開：一分鐘後信任 +2
+x.offer = { k: 'xenos', xi: 1, t: 30 };
+X.answerOffer(c, true, 'help');
+t('護送開始、怪湧上來', !!x.xesc && c.mons.length >= 1, c.mons.length);
+const p = E.stats(c);
+for (let i = 0; i < 125; i++) { c.hp = p.maxhp; H.run('dungeonTick', c, p); }
+t('護送成功：信任 +2', !x.xesc && X.xenD(c).t === 3, X.xenD(c).t);
+// 打倒：偉業一次，信任下降
+c.mons = []; const e0 = c.exc;
+x.offer = { k: 'xenos', xi: 2, t: 30 };
+X.answerOffer(c, true, 'kill');
+const m = c.mons.find((q) => q.xen != null);
+t('打倒：牠變成怪', !!m && /格羅斯/.test(m.n), m && m.n);
+H.run('kill', c, m);
+t('偉業 +1', c.exc === e0 + 1, `${e0} ${c.exc}`);
+t('信任 -5、出賣 +1', X.xenD(c).t === -2 && X.xenW().betray === 1);
+x.offer = { k: 'xenos', xi: 2, t: 30 }; X.answerOffer(c, true, 'kill'); const m2 = c.mons.find((q) => q.xen != null && q !== m); H.run('kill', c, m2);
+t('偉業有冷卻', c.exc === e0 + 1);
+// 伊可洛斯
+X.xenD(c).intel = 2; x.offer = null;
+for (let i = 0; i < 20 && !x.offer; i++) X.ikelosAsk(c);
+t('伊可洛斯來買情報', x.offer && x.offer.k === 'ikelos');
+const m0 = c.money; X.answerOffer(c, true);
+t('賣了拿錢、出賣增加', c.money > m0 && X.xenW().betray === 4 && X.xenD(c).intel === 0);
+// 劇情
+X.xenW().betray = 10; const n0 = W.news.length; WM._hourly();
+t('出賣累積到門檻：新聞', X.xenW().arc >= 1 && W.news.length > n0);
+X.xenD(c).t = 5; x.offer = null; x.xesc = null; const L = { lord: 27, n: '雙頭水蛇', hp: 10000, maxhp: 10000 }; c.mons = [L];
+for (let i = 0; i < 40; i++) H.run('dungeonTick', c, p);
+t('信任夠：樓層主戰有異端兒幫忙', L.hp < 10000, L.hp);
+console.log(`${pass} 通過，${fail} 失敗`);

@@ -1,0 +1,45 @@
+'use strict';
+// 戰爭遊戲的報名 → 回到地面自動出陣
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_warsign_tmp';
+const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
+const world = { chars: {} };
+const mk = (id, lv = 3, mf = 20) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; c.loc = { town: true }; c.lv = lv; c.maxFloor = mf; c.money = 1e6; world.chars[id] = c; return c; };
+const A1 = mk('a1', 3, 25), A2 = mk('a2', 2, 12), B1 = mk('b1', 4, 30);
+H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
+const X = WM._pvp, Z = WM._nw, W = WM.W, ks = Object.keys(W.fam);
+const ka = ks[0], kb = ks[1], kc = ks[2];
+A1.wd.god = ka; A2.wd.god = ka; B1.wd.god = kb;
+W.wars = [];
+const cmd = (c, m) => H.first('command', c, m);
+const home = (c) => { c.trip = null; c.mons = []; c.loc = { town: true }; c.state = 'town'; H.run('town', c, false); };
+const dive = (c) => { c.loc = { f: 10, zone: 'x' }; c.trip = null; };
+t('沒有戰爭不能報名', typeof cmd(A1, { a: 'w_warsign' }) === 'string');
+cmd(A1, { a: 'w_pvp', k: kb }); const w = W.wars.find((x) => x.pvp);
+t('等待回應時不能報名', typeof cmd(A1, { a: 'w_warsign' }) === 'string');
+cmd(B1, { a: 'w_war', ans: 'accept' });
+dive(A1); dive(A2);
+t('準備中在地下城報名', cmd(A1, { a: 'w_warsign' }) === null && X.lightView(A1).war.signed);
+t('城市頁看得到', X.heavyView(A1).wars.find((x) => x.id === w.id).signed && X.heavyView(A1).wars.find((x) => x.id === w.id).canSign);
+t('別人的戰爭不能報名', !(W.wars.length && X.heavyView(mk('z9')).wars.some((x) => x.canSign)));
+t('取消', cmd(A2, { a: 'w_warsign' }) === null && cmd(A2, { a: 'w_warsign' }) === null && !X.lightView(A2).war.signed);
+B1.loc = { town: true }; B1.trip = null; cmd(B1, { a: 'w_warsign' });
+w.until = W.sec - 1; X.warHour();
+t('開戰：人在地面的報名者直接出陣', w.phase === 'fight' && w.went.includes('b1') && B1.loc.zone === 'arena', JSON.stringify(B1.loc));
+t('人在地下城的不動', !w.went.includes('a1') && A1.loc.f === 10);
+home(A1); t('回到地面自動出陣', w.went.includes('a1') && A1.loc.zone === 'arena', JSON.stringify(A1.loc));
+X.arenaEnd(A1, false); A1.loc = { town: true };
+t('出陣過不能再報名', typeof cmd(A1, { a: 'w_warsign' }) === 'string');
+home(A2); t('沒報名的不會自動出陣', !w.went.includes('a2') && !A2.loc.zone);
+// 非真人對打：NPC 眷族向玩家眷族下戰帖
+W.wars = [{ id: 'wz', a: kc, b: ka, pc: true, rule: 'x', ruleN: '一騎打', ruleD: '', cause: '測試', p: .5, phase: 'prep', until: W.sec + 100, at: 0, prize: 1000 }];
+dive(A1); dive(A2);
+t('NPC 下的戰帖也能報名', cmd(A1, { a: 'w_warsign' }) === null && cmd(A2, { a: 'w_warsign' }) === null);
+W.wars[0].until = W.sec - 1; X.warHour(); const wz = W.wars[0];
+t('開戰', wz.phase === 'fight');
+home(A1); t('第一個回來的上場', wz.fighter === 'a1' && A1.loc.zone === 'arena');
+home(A2); t('家人在鬥技場時第二個不會上', A2.loc.town && wdLog(A2), JSON.stringify(A2.log.slice(-1)));
+function wdLog(c) { return c.log.some((l) => /正在鬥技場裡奮戰/.test(l.s)); }
+console.log(`warsign: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

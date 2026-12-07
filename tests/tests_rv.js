@@ -1,0 +1,64 @@
+'use strict';
+// 前線營地（K3）：捐建、設施效果、遇襲、守住／沒守住
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_rv_tmp';
+const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), PY = require(ROOT + '/party'), PD = require(ROOT + '/partydata'), D = require(ROOT + '/data');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
+const world = { chars: {} };
+const mk = (id) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; world.chars[id] = c; return c; };
+const A = mk('ra'), B = mk('rb');
+H.run('worldLoad', process.env.DATA_DIR, world);
+const W = WM.W, RV = WM._rv; delete W.rv;
+const R = PD.RIVIRA, apo = R.fac.find((f) => f.k === 'apoth');
+// 1. 地城裡不能捐
+A.loc = { f: 5, zone: 'main' }; A.money = 1e7;
+t('地城不能捐', typeof RV.rvDonate(A, { k: 'apoth', n: 1000 }) === 'string');
+// 2. 地面捐錢、捐素材
+A.loc = { town: true };
+t('捐錢', RV.rvDonate(A, { k: 'apoth', n: 300000 }) === null && W.rv.fac.apoth.m === 300000 && A.money === 1e7 - 300000);
+B.loc = { town: true }; B.money = 1e7;
+RV.rvDonate(B, { k: 'apoth', n: 9e9 });
+t('捐錢不會超過所需', W.rv.fac.apoth.m === apo.m, W.rv.fac.apoth.m);
+t('錢夠了：不能再捐錢', typeof RV.rvDonate(B, { k: 'apoth', n: 10 }) === 'string');
+t('還沒蓋好（缺素材）', !W.rv.fac.apoth.done);
+A.mats = { '獠牙虎的牙': 50 }; A.bag = { '曼陀羅草的根': 10 };
+RV.rvDonate(A, { k: 'apoth', mat: 1 });
+t('素材只拿需要的', A.mats['獠牙虎的牙'] === 20 && !A.bag['曼陀羅草的根'] && W.rv.fac.apoth.mats['曼陀羅草的根'] === 10, JSON.stringify([A.mats, W.rv.fac.apoth.mats]));
+B.mats = { '曼陀羅草的根': 5 }; RV.rvDonate(B, { k: 'apoth', mat: 1 });
+t('蓋好了', W.rv.fac.apoth.done);
+t('新聞有名牌', W.news.some((n) => /藥草屋蓋好了/.test(n.s) && /捐建/.test(n.s)));
+// 3. 效果：藥水兩倍
+A.loc = { f: 18, zone: 'rivira' }; A.state = 'idle'; A.trip = null;
+const v = PY.view(A).rv;
+t('藥水 ×2', v && v.shop.find((s) => s.k === 'pot').price === D.POTION.cost * 2, v && v.shop.find((s) => s.k === 'pot').price);
+// 4. 倉庫託運
+W.rv.fac.store.done = true;
+A.stones = 1000; A.stoneN = 10; A.bag = { '熊獸的毛皮': 3 }; A.mats = {}; const m0 = A.money;
+t('託運成功', PY.rivira(A, { a: 'rv_ship' }) === null && A.mats['熊獸的毛皮'] === 3 && A.stoneN === 0 && A.money > m0, A.money - m0);
+W.rv.fac.store.done = false;
+t('沒倉庫不能託運', typeof PY.rivira(A, { a: 'rv_ship' }) === 'string');
+// 5. 遇襲：預告→開始→守住
+W.rv.next = W.sec + 10; RV.rvHour();
+t('預告', W.rv.raid && W.rv.raid.st === 'soon');
+W.sec = W.rv.next + 1; RV.rvHour();
+t('開始', W.rv.raid.st === 'on');
+t('遇襲中不能捐', typeof (B.loc = { town: true }, RV.rvDonate(B, { k: 'inn', n: 1000 })) === 'string');
+A.loc = { f: 17, zone: 'main' }; const am = A.money;
+for (let i = 0; i < 45; i++) H.run('kill', A, { k: 'liger', n: '獠牙虎' });
+t('守城計數', W.rv.raid.kills[A.id] === 45);
+B.loc = { f: 10, zone: 'main' }; H.run('kill', B, { k: 'liger', n: '獠牙虎' });
+t('B10 不算', !W.rv.raid.kills[B.id]);
+W.sec = W.rv.raid.until + 1; RV.rvHour();
+t('守住了', !W.rv.raid && W.rv.held === 1 && W.rv.fac.apoth.done);
+t('謝禮', A.money - am === 45 * R.raid.pay, A.money - am);
+// 6. 沒守住：設施被毀
+W.rv.next = W.sec; RV.rvHour(); W.sec += 1; RV.rvHour(); t('第二次開始', W.rv.raid && W.rv.raid.st === 'on');
+W.sec = W.rv.raid.until + 1; W.rv.raid.npc = 0; RV.rvHour();
+t('沒守住：藥草屋被毀', !W.rv.fac.apoth.done && W.rv.fac.apoth.m === Math.floor(apo.m * R.raid.lose), W.rv.fac.apoth.m);
+t('重建新聞', W.news.some((n) => /重建/.test(n.s)));
+t('藥水回到原價', PY.view((A.loc = { f: 18, zone: 'rivira' }, A)).rv.shop.find((s) => s.k === 'pot').price === Math.round(D.POTION.cost * 3.5));
+// 7. 畫面資料
+const hv = RV.rvView(A); t('rvView', hv.fac.length === R.fac.length && hv.fac[0].mats.length === 2);
+console.log(`${pass} 通過，${fail} 失敗`);
+process.exit(fail ? 1 : 0);

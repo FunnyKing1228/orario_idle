@@ -1,0 +1,75 @@
+'use strict';
+// 玩家的遠征（K8）
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_pexp_tmp';
+const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
+const world = { chars: {} };
+const mk = (id, lv = 3, mf = 20) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; c.loc = { town: true }; c.lv = lv; c.maxFloor = mf; c.money = 1e6; world.chars[id] = c; return c; };
+const A = mk('pa'), L = mk('pl', 2);
+H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
+const X = WM._pexp, W = WM.W;
+const cmd = (c, m) => H.first('command', c, m);
+t('Lv2 不行', typeof cmd(L, { a: 'w_pexp', to: 21, sup: 20 }) === 'string');
+t('目標太淺', typeof cmd(A, { a: 'w_pexp', to: 20, sup: 20 }) === 'string');
+t('目標太深', typeof cmd(A, { a: 'w_pexp', to: 26, sup: 20 }) === 'string');
+t('補給太少', typeof cmd(A, { a: 'w_pexp', to: 22, sup: 5 }) === 'string');
+const m0 = A.money;
+t('成立', cmd(A, { a: 'w_pexp', to: 22, sup: 120 }) === null && A.wd.pexp && A.money === m0 - 120 * X.PEXP.supCost);
+t('不能兩支', typeof cmd(A, { a: 'w_pexp', to: 22, sup: 40 }) === 'string');
+// 在地城裡：藥水從補給拿
+A.loc = { f: 20, zone: D_zone() }; A.potions = 0; X.pexpKill(A); t('從補給拿藥水', A.potions > 0 && A.wd.pexp.sup < 120, `${A.potions} ${A.wd.pexp.sup}`);
+function D_zone() { return require(ROOT + '/data').FLOORS[20].areas[0].k; }
+// 消耗
+const s0 = A.wd.pexp.sup; A.state = 'hunt'; X.pexpHour(); t('每小時吃補給', A.wd.pexp.sup < s0);
+A.state = 'away'; const s1 = A.wd.pexp.sup; X.pexpHour(); t('離開太久不吃', A.wd.pexp.sup === s1); A.state = 'hunt';
+// 回地面：紮營
+A.maxFloor = 21; A.loc = { f: 21, zone: 'x' }; X.pexpKill(A); A.loc = { town: true }; const s2 = A.wd.pexp.sup; X.pexpTown(A, false);
+t('臨時營地', A.wd.pexp.camp === 21 && A.wd.pexp.sup === s2 - X.PEXP.camp, JSON.stringify(A.wd.pexp));
+// 回營地（歌利亞活著的話過不去）
+t('歌利亞擋路', typeof X.pexpGo(A) === 'string' || require(ROOT + '/boss').passable());
+require(ROOT + '/boss')._state().alive = false;
+const s3 = A.wd.pexp.sup; const gr = X.pexpGo(A); t('回營地', gr === null && A.trip && A.trip.to === 21 && A.trip.left <= 10 && A.wd.pexp.sup === s3 - Math.ceil(21 / 5), JSON.stringify(A.trip));
+// 抵達
+A.trip = null; A.loc = { f: 21, zone: 'x' }; A.maxFloor = 22; const mm = A.money; X.pexpKill(A);
+t('抵達成功', !A.wd.pexp && A.money > mm && W.deepRec[22] && W.deepRec[22].n === 'pa');
+t('上新聞', JSON.stringify(W.news || []).includes('抵達了 B22'));
+// 倒下失敗
+const B = mk('pb'); cmd(B, { a: 'w_pexp', to: 21, sup: 20 }); B.loc = { f: 20, zone: 'x' }; X.pexpKill(B); B.loc = { town: true }; X.pexpTown(B, true); t('倒下失敗', !B.wd.pexp);
+// 期限
+const C = mk('pc'); cmd(C, { a: 'w_pexp', to: 21, sup: 20 }); W.sec += 1800 * 3 + 10; X.pexpHour(); t('超過三天失敗', !C.wd.pexp);
+// 第二個抵達不覆蓋紀錄
+const G = mk('pg', 3, 21); cmd(G, { a: 'w_pexp', to: 22, sup: 20 }); G.loc = { f: 21, zone: 'x' }; G.maxFloor = 22; X.pexpKill(G); t('紀錄留給第一個', W.deepRec[22].n === 'pa');
+// 解散
+const Q = mk('pq'); cmd(Q, { a: 'w_pexp', to: 21, sup: 20 }); t('解散', cmd(Q, { a: 'w_pexpq' }) === null && !Q.wd.pexp);
+t('畫面資料', X.pexpView(A).rec.length >= 1 && X.pexpView(A).can);
+// ---- 朋友一起 ----
+const Ld = mk('gl'), F1 = mk('gf1'), F2 = mk('gf2', 3, 17), F3 = mk('gf3', 2);
+cmd(Ld, { a: 'w_pexp', to: 23, sup: 30 });
+t('看得到朋友的遠征', X.pexpView(F1).open.some((e) => e.id === 'gl' && e.ok));
+t('Lv2 不能加入', typeof cmd(F3, { a: 'w_pexpj', id: 'gl' }) === 'string');
+t('太淺跟不上', typeof cmd(F2, { a: 'w_pexpj', id: 'gl', sup: 0 }) === 'string');
+const fm = F1.money; t('加入並帶補給', cmd(F1, { a: 'w_pexpj', id: 'gl', sup: 10 }) === null && Ld.wd.pexp.sup === 40 && Ld.wd.pexp.mem.includes('gf1') && F1.money === fm - 10 * X.PEXP.supCost, JSON.stringify(Ld.wd.pexp));
+t('隊員看到同一支', X.pexpView(F1).on && X.pexpView(F1).on.to === 23 && !X.pexpView(F1).on.lead && X.pexpView(F1).on.mem.length === 2);
+// 隊員用的是共用補給
+F1.loc = { f: 21, zone: 'x' }; F1.potions = 0; X.pexpKill(F1); t('共用補給', F1.potions > 0 && Ld.wd.pexp.sup < 40 && Ld.wd.pexp.at === 21);
+// 隊員倒下：只有自己離隊
+const F4 = mk('gf4'); cmd(F4, { a: 'w_pexpj', id: 'gl' }); F4.loc = { town: true }; X.pexpTown(F4, true);
+t('隊員倒下只離隊', !F4.wd.pexp && Ld.wd.pexp && !Ld.wd.pexp.mem.includes('gf4'));
+// 隊員回地面紮營，隊長也看得到營地
+F1.maxFloor = 21; F1.loc = { town: true }; X.pexpTown(F1, false); t('共用營地', Ld.wd.pexp.camp === 21);
+// 隊員找到樓梯：全隊成功
+F1.loc = { f: 22, zone: 'x' }; F1.maxFloor = 23; const lm = Ld.money, f1m = F1.money; X.pexpKill(F1);
+t('全隊成功', !Ld.wd.pexp && !F1.wd.pexp && Ld.money > lm && F1.money > f1m);
+t('紀錄寫全隊', W.deepRec[23] && /gl/.test(W.deepRec[23].n) && /gf1/.test(W.deepRec[23].n), JSON.stringify(W.deepRec[23]));
+// 隊長倒下：全隊結束
+const L2 = mk('gl2'), F5 = mk('gf5'); cmd(L2, { a: 'w_pexp', to: 22, sup: 20 }); cmd(F5, { a: 'w_pexpj', id: 'gl2' });
+L2.loc = { town: true }; X.pexpTown(L2, true); t('隊長倒下全隊結束', !L2.wd.pexp && !F5.wd.pexp);
+// 退出
+const L3 = mk('gl3'), F6 = mk('gf6'); cmd(L3, { a: 'w_pexp', to: 22, sup: 20 }); cmd(F6, { a: 'w_pexpj', id: 'gl3' });
+t('隊員退出', cmd(F6, { a: 'w_pexpq' }) === null && !F6.wd.pexp && L3.wd.pexp && !L3.wd.pexp.mem.length);
+// 人數上限
+for (const id of ['m1', 'm2', 'm3']) cmd(mk(id), { a: 'w_pexpj', id: 'gl3' });
+t('最多 4 人', typeof cmd(mk('m4'), { a: 'w_pexpj', id: 'gl3' }) === 'string');
+console.log(`pexp: ${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

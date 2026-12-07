@@ -1,0 +1,31 @@
+'use strict';
+// 優越感：排行、城裡的反應、淺層碾壓
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_fame_tmp';
+const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
+const world = { chars: {} };
+const mk = (id, lv, mf) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = lv; c.maxFloor = mf; world.chars[id] = c; return c; };
+const lo = mk('lo', 1, 3), hi = mk('hi', 7, 60);
+H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
+const W = WM.W, X = WM._fame; lo.wd.god = 'hestia'; hi.wd.god = 'hestia'; hi.wd.alias = '測試之刃';
+const rh = X.rankView(hi), rl = X.rankView(lo);
+t('Lv7 第一名', rh.me.pos === 1 && !rh.me.above && rh.top[0].me, JSON.stringify(rh.me));
+t('Lv1 排在後面', rl.me.pos > rl.n / 3 && rl.me.above && rl.me.pct > 30, JSON.stringify(rl.me));
+t('前十名', rh.top.length === 10 && rh.top.every((e, i) => i === 0 || e.lv <= rh.top[i - 1].lv));
+const lv2 = W.npcs.find((n) => n.lv === 2 && n.fam !== 'thanatos'); t('下一級的目標', rl.me.nextLv && rl.me.nextLv.lv === 2, JSON.stringify(rl.me.nextLv));
+// 城裡的反應
+let got = 0; for (let i = 0; i < 60; i++) { hi.wd.fameAt = 0; const n0 = hi.log.length; X.fameTown(hi); if (hi.log.length > n0) got++; }
+t('高等回城會有反應', got > 8 && got < 40, got);
+t('文字有二つ名或人名', hi.log.some((l) => /測試之刃|Lv\.\d 的/.test(l.s)));
+t('沒有大括號殘留', !hi.log.some((l) => /\{\w+\}/.test(l.s)));
+hi.wd.fameAt = 0; let c2 = 0; for (let i = 0; i < 30; i++) { const n0 = hi.log.length; X.fameTown(hi); if (hi.log.length > n0) c2++; } t('半天最多一次', c2 <= 1, c2);
+let g1 = 0; for (let i = 0; i < 40; i++) { lo.wd.fameAt = 0; const n0 = lo.log.length; X.fameTown(lo); if (lo.log.length > n0) g1++; } t('Lv1 沒有', g1 === 0);
+// 淺層碾壓
+hi.loc = { f: 3, zone: 'main' }; hi.state = 'hunt'; hi.lv = 3; let crush = 0;
+for (let i = 0; i < 3000; i++) { const n0 = hi.log.length; H.run('kill', hi, { k: 'goblin', n: '哥布林', hp: 0, maxhp: 10 }); if (hi.log.slice(n0).some((l) => /哥布林/.test(l.s) && l.c === 'sys')) crush++; }
+t('淺層偶爾碾壓文字', crush >= 3 && crush <= 15, crush);
+hi.loc = { f: 55, zone: 'main' }; crush = 0; for (let i = 0; i < 2000; i++) { const n0 = hi.log.length; H.run('kill', hi, { k: 'goblin', n: '哥布林', hp: 0, maxhp: 10 }); if (hi.log.slice(n0).some((l) => /哥布林/.test(l.s) && l.c === 'sys')) crush++; }
+t('深層沒有', crush === 0, crush);
+console.log(`fame: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

@@ -1,0 +1,49 @@
+'use strict';
+// 委託單（K4 二）
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_od_tmp';
+const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), D = require(ROOT + '/data'), SM = require(ROOT + '/smith'), F = require(ROOT + '/fun'), MK = require(ROOT + '/market'), PY = require(ROOT + '/party');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
+const world = { chars: {} };
+const mk = (id) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; c.loc = { town: true }; world.chars[id] = c; return c; };
+H.run('worldLoad', process.env.DATA_DIR, world);
+MK._reset();
+const S = mk('smith1'), B = mk('buyer1');
+S.devPick = true; F.pickDev(S, 'smith');
+const gk = Object.keys(D.GEAR).find((k) => D.GEAR[k].src === 'craft' && D.GEAR[k].slot === 'weapon');
+const need = E.craftNeed(D.GEAR[gk], 'fine'), min = Math.round(need.cost * .5);
+B.mats = {}; for (const [n, q] of Object.entries(need.need)) B.mats[n] = q; B.money = 1e6;
+const cmd = (c, m) => H.first('command', c, m);
+t('工錢太少會補到最低', cmd(B, { a: 'od_post', k: gk, q: 'fine', pay: 1, p: ['crit'] }) === null && MK.M.orders[0].pay === min);
+t('素材和工錢押著', Object.keys(B.mats).length === 0 && B.money === 1e6 - min);
+t('不能貼正品', typeof cmd(B, { a: 'od_post', k: gk, q: 'plain' }) === 'string');
+t('素材不夠不能貼', typeof cmd(B, { a: 'od_post', k: gk, q: 'fine' }) === 'string');
+const o = MK.M.orders[0];
+const N = mk('nosmith'); t('沒鍛冶不能接', typeof cmd(N, { a: 'od_take', id: o.id }) === 'string');
+S.loc = { f: 3, zone: 'main' }; t('地城裡不能接', typeof cmd(S, { a: 'od_take', id: o.id }) === 'string'); S.loc = { town: true };
+const sm0 = S.money, sn0 = S.smithN || 0;
+t('接單', cmd(S, { a: 'od_take', id: o.id }) === null && S.money - sm0 === min && S.smithN === sn0 + 1);
+t('委託消失', MK.M.orders.length === 0);
+t('買家拿到（在線、在地面）', B.inv.some((it) => it.maker === S.name && it.lines[0].s === 'crit'), JSON.stringify(B.inv.map((i) => [i.maker, i.lines && i.lines.map((l) => l.s)])));
+// 撤下：退回
+for (const [n, q] of Object.entries(need.need)) B.mats[n] = q;
+const bm = B.money; cmd(B, { a: 'od_post', k: gk, q: 'fine', pay: min });
+t('撤下退回', cmd(B, { a: 'od_cancel', id: MK.M.orders[0].id }) === null && B.money === bm && Object.entries(need.need).every(([n, q]) => B.mats[n] === q));
+// 過期退回（離線：待領）
+cmd(B, { a: 'od_post', k: gk, q: 'fine', pay: min }); B.online = false;
+MK.M.orders[0].at -= 3 * 24 * 3600 * 1000; SM._odReset(); SM.odTick();
+t('過期退回待領', MK.M.orders.filter((x) => !x.npc).length === 0 && MK.M.pay[B.id] && MK.M.pay[B.id].money === min);
+B.online = true; MK.deliver(B); t('上線領回', B.money === bm && !MK.M.pay[B.id]);
+// NPC 委託
+MK.M.orders = []; SM._odReset(); MK.M.onpc = 0; SM.odTick();
+const np = MK.M.orders.filter((x) => x.npc);
+t('有鍛冶的人時 NPC 下單', np.length === 1, JSON.stringify(MK.M.orders));
+if (np[0]) { const m0 = S.money; t('接 NPC 單', cmd(S, { a: 'od_take', id: np[0].id }) === null && S.money > m0); }
+SM._odReset(); SM.odTick(); t('NPC 單有間隔（30 分鐘一張）', MK.M.orders.filter((x) => x.npc).length === 0);
+// 存檔：orders 跟著 market.json
+H.run('worldSave', process.env.DATA_DIR); const j = JSON.parse(fs.readFileSync(process.env.DATA_DIR + '/market.json')); t('存檔有 orders', Array.isArray(j.orders));
+// view
+const v = H.merge('view', S); t('view od', v.od && v.od.can === true);
+console.log(`${pass} 通過，${fail} 失敗`);
+process.exit(fail ? 1 : 0);
