@@ -1352,7 +1352,7 @@ function daily(day) {
   // 在地面的玩家領每日的東西
   for (const c of chars()) if (c.loc && c.loc.town) dailyClaim(c);
   // 緊張度自然消退一點；偶爾和解
-  for (const k of Object.keys(W.tension)) { W.tension[k] = r1(W.tension[k] * .97); if (rnd() < .03 && W.tension[k] > 30) { const [a, b] = k.split('|'); W.tension[k] = r1(W.tension[k] * .5); addNews(fill(pick(WD.NEWS.calm), { a: godN(a), b: godN(b) }), 'fight'); } }
+  for (const k of Object.keys(W.tension)) { W.tension[k] = r1(W.tension[k] * .97); if (rnd() < .03 && W.tension[k] > 30) { const [a, b] = k.split('|'); W.tension[k] = r1(W.tension[k] * .5); addNews(fill(pick(WD.NEWS.calm), { a: famN(a), b: famN(b), f: 3 + Math.floor(rnd() * 15) }), 'fight'); } }
 }
 // 食堂：每趟出門帶家裡做的菜（自己買的料理優先）
 function homeMeal(c) {
