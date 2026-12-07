@@ -841,7 +841,17 @@ function shopLive() {
   for (const e of page.querySelectorAll('[data-pvm]')) { const p = pvGet(e.dataset.pvm); const h = p ? pvMark({ id: e.dataset.pvm }) : ''; if (e.innerHTML !== h) e.innerHTML = h; }
   const fc = page.querySelector('.fcmp'); if (fc) fc.innerHTML = finalCmp(pvGet(fc.dataset.pvid));
 }
+// 分頁重畫時保留捲動位置（整頁換掉 innerHTML 會讓捲軸跳回最上面）：分頁本身和整個視窗都記下來再放回去
 function renderTab(v) {
+  const pg = $('tab-' + tab), top = pg ? pg.scrollTop : 0, wy = window.scrollY;
+  // 展開的段落（<details>）重畫後會收起來，頁面一變短捲軸就掉回最上面：照標題記下來，畫完再打開
+  const open = pg ? new Set([...pg.querySelectorAll('details[open] > summary')].map((e) => e.textContent)) : new Set();
+  renderTab0(v);
+  if (open.size) for (const d of pg.querySelectorAll('details')) { const sm = d.querySelector(':scope > summary'); if (sm && open.has(sm.textContent)) d.open = true; }
+  if (pg && pg.scrollTop !== top) pg.scrollTop = top;
+  if (window.scrollY !== wy) window.scrollTo(0, wy);
+}
+function renderTab0(v) {
   if (EXT.tabs[tab]) { try { EXT.tabs[tab].fn(v, $('tab-' + tab)); } catch (e) { console.error(e); } return; }
   if (tab === 'gear') { renderGearTab(v); pvSync(v); }
   else if (tab === 'forge') renderForge(v);
