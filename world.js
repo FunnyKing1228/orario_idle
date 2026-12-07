@@ -745,9 +745,9 @@ function warHour() {
     if (w.phase === 'done' || W.sec < w.until) continue;
     if (!w.pc) { resolveNpcWar(w); continue; }
     if (w.phase === 'ask') { w.phase = 'prep'; w.until = W.sec + DAY / 2; addNews(`${famN(w.b)}沒有回應，神會強行通過了宣戰。戰爭遊戲將在半天後開始。`, 'war', true); notifyFam(w.b, `【戰爭遊戲】神會強行通過了${godN(w.a)}的宣戰。半天後開戰——到時候在地面點「出陣」。`); }
-    else if (w.phase === 'prep' && w.pvp) { w.phase = 'fight'; w.until = W.sec + DAY; w.snap = { a: pvpSnap(w.a), b: pvpSnap(w.b) }; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！雙方的冒險者輪流走進鬥技場。`, 'war', true); for (const k of [w.a, w.b]) notifyFam(k, '【戰爭遊戲】開戰了！一個世界日內，每個人可以在地面點「出陣」一次，去鬥技場打對方的人。打倒越多越好。'); }
+    else if (w.phase === 'prep' && w.pvp) { w.phase = 'fight'; w.until = W.sec + DAY; w.snap = { a: pvpSnap(w.a), b: pvpSnap(w.b) }; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！雙方的冒險者輪流走進鬥技場。`, 'war', true); for (const k of [w.a, w.b]) notifyFam(k, '【戰爭遊戲】開戰了！一個世界日內，每個人可以在地面點「出陣」一次，去鬥技場打對方的人。打倒越多越好。'); warAutoAll(); }
     else if (w.phase === 'fight' && w.pvp) pvpEnd(w);
-    else if (w.phase === 'prep') { w.phase = 'fight'; w.until = W.sec + DAY; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！城外的鬥技場擠滿了人。`, 'war', true); notifyFam(w.b, `【戰爭遊戲】開戰了！一個世界日內，在地面點「出陣」去鬥技場。沒有人出戰就算棄權。`); }
+    else if (w.phase === 'prep') { w.phase = 'fight'; w.until = W.sec + DAY; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！城外的鬥技場擠滿了人。`, 'war', true); notifyFam(w.b, `【戰爭遊戲】開戰了！一個世界日內，在地面點「出陣」去鬥技場。沒有人出戰就算棄權。`); warAutoAll(); }
     else if (w.phase === 'fight') pcWarEnd(w, false, null, '沒有人出戰，判定棄權');
   }
   W.wars = W.wars.filter((w) => w.phase !== 'done' || w.doneAt > W.sec - DAY * 2);
@@ -2190,7 +2190,7 @@ H.on('town', (c, fainted) => {
   if (x.rescue) rescueFail(c, '你回到了地面');
   x.help = null; x.offer = null; x.duel = null;
   if (x.xesc) { A.log(c, 'danger', `你沒能把${XENOS[x.xesc.i].n}送走……`); x.xesc = null; }
-  if (!fainted) { fameTown(c); nwAuto(c); }
+  if (!fainted) { fameTown(c); nwAuto(c); warAuto(c); }
   packTown(c, fainted);
   ikelosAsk(c);
   for (const t of d.thanks) { c.money += t.v; A.log(c, 'loot', `${famN(t.fam)}的 ${t.n} 在公會等你：「上次真的謝謝你。」收下了謝禮 ₣${fmt(t.v)}。`); }
@@ -2529,20 +2529,8 @@ function cmd(c, m) {
     case 'w_pvp': return pvpDeclare(c, String(m.k));
     case 'w_nwgo': return nwGo(c);
     case 'w_nwsign': return nwSign(c);
-    case 'w_wargo': {
-      const e = inTownOnly(c); if (e) return e;
-      const pv = W.wars.find((x) => x.pvp && (x.a === d.god || x.b === d.god) && x.phase === 'fight');
-      if (pv) {
-        if (pv.went.includes(c.id)) return '你這一場已經出陣過了。';
-        const side = pvpSide(pv, c), foe = side === 'a' ? pv.b : pv.a;
-        pv.went.push(c.id); pvpLive(pv, `${c.name}（${famN(d.god)}）走進了鬥技場。`);
-        return arenaStart(c, 'war', { wid: pv.id, fam: foe, list: pv.snap[side === 'a' ? 'b' : 'a'].map((e) => ({ ...e, mult: 1 })) });
-      }
-      const w = W.wars.find((x) => x.pc && x.b === d.god && x.phase === 'fight'); if (!w) return '現在沒有要打的戰爭遊戲。';
-      if (w.fighter && w.fighter !== c.id) { const o = chars().find((y) => y.id === w.fighter); if (o && o.loc && o.loc.f === 0) return `${o.name} 正在鬥技場裡奮戰。`; }
-      w.fighter = c.id;
-      return arenaStart(c, 'war', { wid: w.id, fam: w.a, list: warFoes(w.a, 5, c.lv || 1, 1, true) });
-    }
+    case 'w_wargo': { const e = inTownOnly(c); if (e) return e; return warGo(c); }
+    case 'w_warsign': return warSign(c);
     case 'w_philia': {
       if (!W.philia || W.philia.st !== 'on') return '現在沒有怪物在街上。';
       const err = enterSpecial(c, 'philia'); if (err) return err;
@@ -2779,7 +2767,7 @@ function lightView(c) {
   { const ep = ecoP(c), e = ecoKey(c) && W.eco && W.eco[ecoKey(c)]; if (e && e.lord) v.eco = '有什麼大東西在這附近進食。'; else if (ep >= 60) v.eco = '地上幾乎看不到魔石，強化種的氣息很濃。'; else if (ep >= 30) v.eco = '怪物好像變少了，岩壁上有被啃過的魔石碎片。'; }
   const w = d.god && W.wars.find((y) => y.pc && (y.b === d.god || (y.pvp && y.a === d.god)) && y.phase !== 'done');
   const foeK = w && (w.a === d.god ? w.b : w.a);
-  if (w) v.war = { id: w.id, a: foeK, aN: famN(foeK), god: godN(foeK), phase: w.pvp && w.a === d.god && w.phase === 'ask' ? 'wait' : w.phase, pvp: !!w.pvp, went: !!(w.went && w.went.includes(c.id)),
+  if (w) v.war = { id: w.id, a: foeK, aN: famN(foeK), god: godN(foeK), phase: w.pvp && w.a === d.god && w.phase === 'ask' ? 'wait' : w.phase, pvp: !!w.pvp, went: !!(w.went && w.went.includes(c.id)), signed: !!(w.sign && w.sign[c.id]),
     score: w.score ? { me: w.score[w.a === d.god ? 'a' : 'b'], foe: w.score[w.a === d.god ? 'b' : 'a'] } : null, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
   if (x.offer) { const n = npcById(x.offer.id), X = x.offer.k === 'xenos' ? XENOS[x.offer.xi] : null; v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : '', p: x.offer.p, t: Math.ceil(x.offer.t) }; }
   if (x.xesc) v.xesc = { n: XENOS[x.xesc.i].n, t: Math.ceil(x.xesc.t) };
@@ -2952,6 +2940,39 @@ function nwGo(c) {
   return arenaStart(c, 'nat', { fam: E_.k, cup: E_.kind === 'cup', list: E_.foes.map((e) => ({ ...e })) });
 }
 // 報名：預告或開打時在哪裡都可以報名；開打後一回到地面（或人就在地面）就自動出陣。
+function warGo(c) {
+  const d = wdOf(c);
+  const pv = W.wars.find((x) => x.pvp && (x.a === d.god || x.b === d.god) && x.phase === 'fight');
+  if (pv) {
+    if (pv.went.includes(c.id)) return '你這一場已經出陣過了。';
+    const side = pvpSide(pv, c), foe = side === 'a' ? pv.b : pv.a;
+    pv.went.push(c.id); pvpLive(pv, `${c.name}（${famN(d.god)}）走進了鬥技場。`);
+    return arenaStart(c, 'war', { wid: pv.id, fam: foe, list: pv.snap[side === 'a' ? 'b' : 'a'].map((e) => ({ ...e, mult: 1 })) });
+  }
+  const w = W.wars.find((x) => x.pc && x.b === d.god && x.phase === 'fight'); if (!w) return '現在沒有要打的戰爭遊戲。';
+  if (w.fighter && w.fighter !== c.id) { const o = chars().find((y) => y.id === w.fighter); if (o && o.loc && o.loc.f === 0) return `${o.name} 正在鬥技場裡奮戰。`; }
+  w.fighter = c.id;
+  return arenaStart(c, 'war', { wid: w.id, fam: w.a, list: warFoes(w.a, 5, c.lv || 1, 1, true) });
+}
+// 戰爭遊戲的報名：準備中或開戰時在哪裡都能報名；開戰後回到地面（或人就在地面）就自動出陣。
+function myWar(c) { const g = wdOf(c).god; return g && W.wars.find((y) => y.pc && (y.b === g || (y.pvp && y.a === g)) && (y.phase === 'prep' || y.phase === 'fight')); }
+function warSign(c) {
+  const w = myWar(c); if (!w) return '現在沒有可以報名的戰爭遊戲。';
+  if ((w.went || []).includes(c.id) || (!w.pvp && w.fighter === c.id)) return '你這一場已經出陣過了。';
+  w.sign = w.sign || {};
+  if (w.sign[c.id]) { delete w.sign[c.id]; A.log(c, 'sys', '你取消了報名。'); }
+  else { w.sign[c.id] = true; A.log(c, 'sys', `你跟${godN(wdOf(c).god)}說了一聲：「戰爭遊戲我上。」開戰後一回到地面，就會走進鬥技場。`); }
+  wdOf(c).ver++;
+  return null;
+}
+function warAutoAll() { for (const c of chars()) if (c.loc && c.loc.town && !c.trip) warAuto(c); }
+function warAuto(c) {
+  const w = myWar(c);
+  if (!w || w.phase !== 'fight' || !w.sign || !w.sign[c.id] || wx(c).arena) return;
+  delete w.sign[c.id];
+  if ((w.went || []).includes(c.id)) return;
+  const err = warGo(c); if (err) A.log(c, 'sys', err);
+}
 function nwSign(c) {
   const E_ = W.nw;
   if (!E_ || (E_.st !== 'ann' && E_.st !== 'on')) return '現在沒有可以報名的戰場。';
@@ -3138,7 +3159,7 @@ function heavyView(c) {
   o.wars = W.wars.map((w) => ({ id: w.id, a: w.a, b: w.b, aN: famN(w.a), bN: famN(w.b), pc: !!w.pc, phase: w.phase, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, odds: w.odds || null,
     left: Math.max(0, Math.round((w.until - W.sec) / 60)), win: w.win ? famN(w.win) : null, bet: d.bets.find((x) => x.w === w.id) || null, mine: !!g && (w.a === g || w.b === g), prize: w.prize || 0,
     pa: g === 'hermes' ? Math.round(w.p * 100) : null, pvp: !!w.pvp, live: w.pvp ? (w.live || []).slice(-8) : null,
-    score: w.pvp && w.score ? { a: w.score.a && w.score.a.n, b: w.score.b && w.score.b.n } : null }));
+    score: w.pvp && w.score ? { a: w.score.a && w.score.a.n, b: w.score.b && w.score.b.n } : null, signed: !!(w.sign && w.sign[c.id]), canSign: myWar(c) === w && !(w.went || []).includes(c.id) }));
   o.tension = Object.entries(W.tension).filter(([, t]) => t >= 20).map(([k, t]) => { const [a, b] = k.split('|'); return { a: famN(a), b: famN(b), t: Math.round(t) }; }).sort((x, y) => y.t - x.t).slice(0, 5);
   o.meals = Object.entries(WD.MEALS).filter(([, M]) => !M.gift).map(([k, M]) => ({ k, n: M.n, d: M.d, cost: M.cost, fam: M.fam || null, ok: !M.fam || M.fam === g }));
   o.shop = { pot: g === 'miach' ? 28 : repOf(c, 'miach') >= 40 ? 34 : null, hipot: g === 'dian' ? 360 : repOf(c, 'dian') >= 40 ? 600 : null,
@@ -3173,4 +3194,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwAuto: (c) => nwAuto(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e) }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e) }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
