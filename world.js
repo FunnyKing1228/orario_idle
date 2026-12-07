@@ -938,6 +938,25 @@ function expHour() {
   for (const [k, e] of Object.entries(W.exp)) if (e.st === 'away' && !e.g17 && W.sec >= (e.passAt || 0)) {
     if (!golAlive() || golKill(k, false)) e.g17 = true; else e.passAt = W.sec + HOUR * 3;
   }
+  // 深層（G-3）：遠征隊經過你正在狩獵的樓層（每支遠征對每個人最多一次）
+  for (const [k, e] of Object.entries(W.exp)) {
+    if (e.st !== 'away' || !e.g17) continue;
+    e.met = e.met || [];
+    for (const c of chars()) {
+      const f = c.loc && c.loc.f; if (!f || f < 19 || f > e.target || c.loc.town || e.met.includes(c.id) || rnd() > .12) continue;
+      e.met.push(c.id); expMeet(c, k, e);
+    }
+  }
+}
+function expMeet(c, k, e) {
+  const d = wdOf(c), mine = d.god === k, ids = (e.who || []).filter((id) => alive(npcById(id)));
+  const lead = ids.map(npcById).sort((x, y) => y.lv - x.lv)[0];
+  const who = lead ? `${lead.alias ? `『${lead.alias}』` : ''}${lead.n}` : '帶頭的人';
+  const pot = mine ? 5 : 2; A.addPot(c, pot);
+  addRep(c, k, mine ? 0 : 2);
+  A.log(c, 'sys ev', mine
+    ? `通道深處傳來整齊的腳步聲——是自己眷族的遠征隊！${who}拍了拍你的肩：「撐得住吧？這些拿去。」（藥水 +${pot}）他們往第 ${e.target} 層去了。`
+    : `通道深處傳來整齊的腳步聲。${famN(k)}的遠征隊（${ids.length} 人）從你身邊經過，${who}瞥了你一眼，丟下兩瓶藥水：「別死在這種地方。」隊伍往第 ${e.target} 層去了。`);
 }
 function expReturn(k, e) {
   golKill(k, true);
@@ -956,6 +975,9 @@ function expReturn(k, e) {
   // 帶回的戰利品讓中層的素材變便宜
   const mats = [...new Set([10, 11, 12, 13, 14, 15].flatMap((f) => F_MATS[f]))].filter(() => rnd() < .35);
   marketShock(mats, -.25, `${famN(k)}遠征帶回了大量戰利品`);
+  // 深層的素材也帶回來一些（抵達的那一段）：B19 以後的素材變便宜（G-3）
+  const deep = [...new Set(Array.from({ length: 6 }, (_, i) => Math.min(D.MAX_FLOOR, reached) - i).filter((f) => f >= 19).flatMap((f) => F_MATS[f] || []))].filter(() => rnd() < .5);
+  if (deep.length) marketShock(deep, -.2, `${famN(k)}從第 ${reached} 層帶回了深層的素材`);
   // 後援的玩家
   for (const c of chars()) {
     const d = wdOf(c); if (d.exp !== e.id) continue;
@@ -2878,4 +2900,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
