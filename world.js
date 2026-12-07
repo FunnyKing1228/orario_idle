@@ -3192,7 +3192,9 @@ function heavyView(c) {
     rival: b.npc && !b.done ? { n: d.met[b.npc.id] ? (npcById(b.npc.id) || {}).n : '某個冒險者', pct: Math.min(99, Math.round(b.npc.p / b.n * 100)) } : null }));
   o.market = Object.keys(W.mkt).filter((m) => MAT_BASE[m]).map((m) => ({ m, f: MAT_F[m], base: MAT_BASE[m], k: W.mkt[m], p: Math.round(MAT_BASE[m] * priceKPreview(c, m)), have: ((c.mats || {})[m] || 0) }))
     .sort((a, b) => (a.f || 99) - (b.f || 99) || a.base - b.base);
-  o.roster = W.npcs.map((n) => npcView(c, n));
+  // 名冊：真人冒險者跟 NPC 混在一起，照等級排（殉職的放最後）
+  o.roster = [...W.npcs.map((n) => npcView(c, n)), ...chars().filter((p) => p.wd && p.wd.god).map((p) => pcView(c, p))]
+    .sort((a, b) => (a.dead - b.dead) || ((b.lv || 0) - (a.lv || 0)));
   o.rank = rankView(c);
   o.nat = natView(); o.wh = whView(c); o.nw = nwView(c);
   o.tavern = W.npcs.filter((n) => n.st === 'tav').map((n) => npcView(c, n));
@@ -3215,6 +3217,12 @@ function priceKPreview(c, name) {
   let k = W.mkt[name] || 1; const g = c.wd && c.wd.god;
   if (g === 'soma') k *= 1.12; if (g === 'goibniu' && HARD.test(name)) k *= 1.15;
   return k * (1 + clamp(c.wd ? c.wd.guild : 0, -100, 100) / 1000);
+}
+function pcView(c, p) {
+  const g = p.wd.god, on = !!p.online, l = p.loc || {};
+  const st = !on ? '不在城裡' : l.town ? '在地面' : l.zone === 'arena' ? '在鬥技場' : l.f > 0 ? `B${l.f}` : '在街上';
+  return { id: 'pc:' + p.id, pc: true, me: p.id === c.id, known: true, n: p.name, alias: p.wd.alias || '', fam: famN(g), famK: g, lv: p.lv || 1, tier: 0,
+    wt: WD.WEAPN[p.wt] || '', st, dead: false, best: p.maxFloor || 1, mine: g === wdOf(c).god };
 }
 function npcView(c, n) {
   const d = wdOf(c), known = !!d.met[n.id] || (!!d.god && n.fam === d.god);

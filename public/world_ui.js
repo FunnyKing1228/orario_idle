@@ -452,7 +452,9 @@
         }
         const sel = selNpc && WH.roster.find((n) => n.id === selNpc && n.known);
         if (sel) h += npcCard(sel, town);
-        h += `<div class="wroster">${L.map((n) => n.known
+        h += `<div class="wroster">${L.map((n) => n.pc
+          ? `<div class="wnpc known wpc ${n.me ? 'me' : ''}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, 0)} <span class="green small">${n.me ? '你' : '冒險者'}</span></div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="dim small">最深 B${n.best}</div></div>`
+          : n.known
           ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
           : `<div class="wnpc ${n.dead ? 'dead' : ''}"><div><b class="dim">？？？</b></div><div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.dead ? '・' + esc(n.st) : ''}</div></div>`).join('')}</div>`;
         return h + '<div class="dim small">在地下城碰面、在酒館聊上幾句，認識的人就多了。</div>';
