@@ -912,6 +912,111 @@ function philiaEnd() {
   if (top) { const c = chars().find((o) => o.id === top[0]); if (c) { const v = 3000; c.money += v; addRep(c, 'ganesha', 8); addGuild(c, 4); inbox(c, `【怪物祭】你是這次制伏最多怪物的人！甘尼許眷族送來獎金 ₣${fmt(v)}。`, 'loot ev'); } }
 }
 
+// ---------------- 前線營地：里維拉的建設和遇襲（DEEP_PLAN K3）----------------
+const RVF = () => require('./partydata').RIVIRA;
+function rvW() {
+  const R = RVF(), w = W.rv || (W.rv = { fac: {}, raid: null, next: W.sec + DAY * (R.raid.gap[0] + rnd() * (R.raid.gap[1] - R.raid.gap[0])), n: 0, held: 0 });
+  for (const F of R.fac) if (!w.fac[F.k]) w.fac[F.k] = { m: 0, mats: {}, done: false, by: {} };
+  return w;
+}
+const rvBuilt = (k) => !!(W && W.rv && W.rv.fac[k] && W.rv.fac[k].done);
+function rvPlate(f) { return Object.entries(f.by).sort((a, b) => b[1].v - a[1].v).slice(0, 3).map(([, o]) => o.n); }
+function rvCheckDone(F, f) {
+  if (f.done || f.m < F.m || Object.entries(F.mats).some(([n, q]) => (f.mats[n] || 0) < q)) return;
+  f.done = true; W.ver++;
+  const who = rvPlate(f);
+  addNews(`【里維拉】${F.n}蓋好了！${who.length ? `門口的木牌：「由 ${who.join('、')} 捐建」。` : ''}${F.d}`, 'boss', true);
+}
+// 捐獻：錢（m.n）或素材（倉庫＋背包裡符合的全部捐出）
+function rvDonate(c, m) {
+  const w = rvW(), R = RVF(), F = R.fac.find((x) => x.k === String(m.k)); if (!F) return '沒有這個設施。';
+  if (!c.loc.town && !(c.loc.f === D.SAFE_FLOOR && A.area(c).safe)) return '要在地面（公會代收）或里維拉才能捐。';
+  const f = w.fac[F.k]; if (f.done) return `${F.n}已經蓋好了。`;
+  if (w.raid && w.raid.st === 'on') return '里維拉正在被怪物攻擊，工人都躲起來了。';
+  const by = f.by[c.id] || (f.by[c.id] = { n: c.name, v: 0 }); by.n = c.name;
+  if (m.mat) {
+    let got = 0; const parts = [];
+    for (const [name, need] of Object.entries(F.mats)) {
+      let left = need - (f.mats[name] || 0); if (left <= 0) continue;
+      let q = 0;
+      for (const src of [c.bag, c.mats || {}]) { const t = Math.min(left - q, src[name] || 0); if (t > 0) { src[name] -= t; if (!src[name]) delete src[name]; q += t; } }
+      if (q) { f.mats[name] = (f.mats[name] || 0) + q; got += q; by.v += q * (MAT_BASE[name] || 50) * 3; parts.push(`${name}×${q}`); }
+    }
+    if (!got) return '背包和倉庫裡都沒有這個設施要的素材。';
+    c.invVer = (c.invVer || 0) + 1;
+    A.log(c, 'loot', `你把${parts.join('、')}交給了里維拉的工頭。「好料！${F.n}有望了。」`);
+  } else {
+    const need = F.m - f.m, n = Math.min(need, clamp(Math.floor(Number(m.n)) || 0, 0, 1e12)); if (n <= 0) return '錢已經夠了，還差素材。';
+    if (c.money < n) return '法利不夠。';
+    c.money -= n; f.m += n; by.v += n;
+    A.log(c, 'loot', `你捐了 ₣${fmt(n)} 給里維拉的${F.n}。工頭在帳本上寫下你的名字。`);
+  }
+  addGuild(c, .5); W.ver++; wdOf(c).ver++;
+  rvCheckDone(F, f);
+  return null;
+}
+// 遇襲：每隔幾個世界日，怪物從嘆息之壁湧上來。B16–18 的冒險者擋下的怪物算數
+const rvNear = (c) => c.loc && !c.loc.town && c.loc.f >= 13 && c.loc.f <= 18;
+function rvHour() {
+  const w = rvW(), R = RVF().raid, warn = rvBuilt('tower') ? DAY : DAY * .3;
+  if (!w.raid && W.sec >= w.next - warn) {
+    w.raid = { st: 'soon', at: w.next, kills: {}, names: {}, npc: 0 };
+    addNews(`【里維拉】${rvBuilt('tower') ? '瞭望塔的哨兵敲響了鐘：' : ''}嘆息之壁那一頭傳來不對勁的地鳴。里維拉的人在搬東西了——${rvBuilt('tower') ? '大概明天' : '恐怕今天之內'}會有怪物湧上來。`, 'boss', true);
+  }
+  const r = w.raid; if (!r) return;
+  if (r.st === 'soon' && W.sec >= r.at) {
+    r.st = 'on'; r.until = W.sec + DAY * R.len;
+    addNews(`【里維拉遇襲】怪物從嘆息之壁湧上了安全樓層！B16–18 的冒險者，能打的都來幫忙守住里維拉！`, 'boss', true);
+    for (const c of chars()) if ((c.maxFloor || 0) >= 13) inbox(c, '【里維拉遇襲】怪物湧上了 B18。在 B16–18 打倒的怪都算守城。', 'danger ev');
+  } else if (r.st === 'on') {
+    const near = W.npcs.filter((n) => alive(n) && n.st === 'dun' && n.f >= 16 && n.f <= 18).length;
+    r.npc = Math.min(R.npcMax, r.npc + Math.min(3, near));
+    if (W.sec >= r.until) rvEnd();
+  }
+  W.ver++;
+}
+const rvKillsAll = (r) => Object.values(r.kills).reduce((a, b) => a + b, 0) + r.npc;
+function rvEnd() {
+  const w = rvW(), r = w.raid, R = RVF(); if (!r) return;
+  const tot = rvKillsAll(r), held = tot >= R.raid.need, ids = Object.keys(r.kills).sort((a, b) => r.kills[b] - r.kills[a]);
+  w.raid = null; w.n++; w.next = W.sec + DAY * (R.raid.gap[0] + rnd() * (R.raid.gap[1] - R.raid.gap[0]));
+  for (const id of ids) {
+    const c = chars().find((o) => o.id === id); if (!c) continue;
+    const k = Math.min(60, r.kills[id]), v = Math.round(k * R.raid.pay * (held ? 1 : .5));
+    c.money += v; addGuild(c, Math.min(5, k * .1));
+    inbox(c, held ? `【里維拉】守住了！你擋下 ${r.kills[id]} 隻怪物。里維拉的人湊了 ₣${fmt(v)} 給你：「下次也拜託啦。」` : `【里維拉】沒守住……你擋下的 ${r.kills[id]} 隻還是有人記得。拿到 ₣${fmt(v)}。`, 'loot ev');
+  }
+  const top = ids.slice(0, 3).map((id) => r.names[id]).filter(Boolean);
+  if (held) { w.held++; addNews(`【里維拉】怪物退回嘆息之壁了，里維拉守住了！${top.length ? `守在最前面的是 ${top.join('、')}。` : '附近的冒險者們撐過來了。'}`, 'boss', true); return; }
+  const built = R.fac.filter((F) => w.fac[F.k].done || w.fac[F.k].m > 0);
+  const hit = [];
+  for (let i = 0; i < 2 && built.length; i++) { const F = built.splice(Math.floor(rnd() * built.length), 1)[0], f = w.fac[F.k]; f.done = false; f.m = Math.floor(f.m * R.raid.lose); for (const n of Object.keys(f.mats)) f.mats[n] = Math.floor(f.mats[n] * R.raid.lose); hit.push(F.n); }
+  addNews(`【里維拉】里維拉被怪物踏平了${hit.length ? `，${hit.join('和')}只剩下骨架` : ''}。老闆們從廢墟裡爬出來，開始搬木頭——這是第 ${300 + w.n} 次重建。`, 'boss', true);
+}
+function rvKill(c) {
+  const w = W.rv, r = w && w.raid; if (!r || r.st !== 'on' || !rvNear(c) || c.loc.f < 16) return;
+  r.kills[c.id] = (r.kills[c.id] || 0) + 1; r.names[c.id] = c.name;
+  const t = rvKillsAll(r), need = RVF().raid.need;
+  if (t === need) addNews(`【里維拉】湧上來的怪物少了一大半，戰線穩住了！（擋下 ${t} 隻）`, 'boss');
+  if (r.kills[c.id] === 1) A.log(c, 'danger ev', '【里維拉遇襲】往里維拉衝的怪群裡，有一隻撞上了你。守城的人朝你揮手。');
+}
+// 遇襲時 B16–18 的怪物多一點
+function rvTick(c) {
+  const r = W.rv && W.rv.raid; if (!r || r.st !== 'on' || !rvNear(c) || c.loc.f < 16) return;
+  const a = A.area(c); if (a.safe || a.t === 'boss' || !a.mons.length) return;
+  if (c.mons.length < 4 && rnd() < .06) A.spawnK(c);
+}
+function rvMods() {
+  return { potK: rvBuilt('apoth') ? 2 : 0, innK: rvBuilt('inn') ? .5 : 1, buyK: rvBuilt('buy') ? .75 : 0, ship: rvBuilt('store'), tower: rvBuilt('tower'), dealK: rvBuilt('board') ? 3 : 0 };
+}
+function rvView(c) {
+  const w = rvW(), R = RVF(), r = w.raid, have = (n) => (c.bag[n] || 0) + ((c.mats || {})[n] || 0);
+  return { fac: R.fac.map((F) => { const f = w.fac[F.k]; return { k: F.k, n: F.n, d: F.d, done: f.done, m: f.m, need: F.m, mats: Object.entries(F.mats).map(([n, q]) => ({ n, q, got: f.mats[n] || 0, have: have(n) })), by: rvPlate(f) }; }),
+    raid: r ? { st: r.st, left: Math.max(0, Math.round(((r.st === 'on' ? r.until : r.at) - W.sec) / 60)), kills: rvKillsAll(r), need: R.raid.need, me: r.kills[c.id] || 0 } : null,
+    n: w.n, held: w.held };
+}
+H.api.rvMods = () => (W ? rvMods() : {});
+
 // ---------------- 地城現象 ----------------
 function applyAnom() {
   for (const [f, F] of Object.entries(D.FLOORS)) F.areas.forEach((a, i) => { const b = BASE_RARE[f + ':' + i]; if (b != null && a.rare) a.rare[1] = b; });
@@ -1004,6 +1109,7 @@ function hourly() {
   tensionHour();
   warHour();
   philiaHour();
+  rvHour();
   anomHour();
   if (h === 12 && day % 7 === 0) denatus();
   // 公會補新人
@@ -1431,6 +1537,7 @@ H.on('dungeonTick', (c, p) => {
   if (x.duel) duelTick(c, p);
   if (x.xesc) xenosEscTick(c, x);
   xenosLord(c);
+  rvTick(c);
   if (x.help || x.rescue || x.offer || x.duel || x.xesc) return;
   if (xenosRoll(c, p, x)) return;
   if (d.date && x.enc > 15) x.enc = 15;
@@ -1444,6 +1551,7 @@ H.on('kill', (c, m) => {
   ensure();
   const d = wdOf(c), x = wx(c), f = c.loc.f;
   packKill(c);
+  rvKill(c);
   if (m.xen != null) xenosKilled(c, m);
   // 懸賞進度
   for (const b of W.bounties) {
@@ -1823,6 +1931,7 @@ function cmd(c, m) {
       for (const o of pcMembers(d.god)) { A.log(o, 'loot', `【本部】${nm} 完工了！${Hm.d(lv + 1)}。`); if (k === 'kitchen' && o.loc && o.loc.town && o.wd.meal && /^home/.test(o.wd.meal.k) && !o.wd.meal.used) o.wd.meal = null; if (o.loc && o.loc.town) homeMeal(o); }
       return null;
     }
+    case 'w_build': return rvDonate(c, m);
     case 'w_job': case 'w_jobauto': case 'w_recruit': case 'w_scout': case 'w_hire': case 'w_reject': case 'w_dismiss': case 'w_store':
       return famCmd(c, d, a, m, n);
     case 'w_pot': {
@@ -2142,6 +2251,7 @@ function lightView(c) {
   if (x.rescue) { const n = npcById(x.rescue.id); v.rescue = { n: n ? n.n : '', t: Math.ceil(x.rescue.t) }; }
   if (x.duel) { const n = npcById(x.duel.id); v.duel = { n: n ? n.n : '' }; }
   if (x.arena) v.arena = { mode: x.arena.mode, i: x.arena.i, n: x.arena.list.length, fam: famN(x.arena.fam) };
+  if (W.rv && W.rv.raid) { const r = W.rv.raid; v.raid = { st: r.st, near: rvNear(c) && c.loc.f >= 16, kills: rvKillsAll(r), need: RVF().raid.need, left: Math.max(0, Math.round(((r.st === 'on' ? r.until : r.at) - W.sec) / 60)) }; }
   if (W.philia && W.philia.st === 'on') v.philia = { on: true, k: d.phK, left: Math.max(0, 20 - h), here: c.loc.f === 0 && c.loc.zone === 'philia' };
   if (d.god === 'hermes' && c.ev && !c.loc.town && !c.ev.cur && !c.ev.ask) v.intel = Math.max(0, Math.round(c.ev.cd));
   return v;
@@ -2160,6 +2270,7 @@ function heavyView(c) {
     exps: Object.entries(W.exp).map(([k, e]) => ({ k, n: famN(k), st: e.st, at: e.at, target: e.target, last: e.last || null, sup: d.exp === e.id, n2: (e.who || []).length })),
     anom: W.anom && (W.anom.st === 'on' || g === 'hermes') ? { ...WD.ANOM.find((x) => x.k === W.anom.k), st: W.anom.st } : null,
     stat: W.stat, gol: (() => { const b = bossApi(); if (!b || typeof b.info !== 'function') return null; try { const i = b.info(GOL_F); return i ? { n: i.n, alive: !!i.alive, day: i.respawnDay || null, by: i.lastKiller || null, trap: W.npcs.filter((n) => n.trap && alive(n)).length } : null; } catch (e) { return null; } })() };
+  o.rv = rvView(c);
   o.news = W.news.slice(-50).reverse();
   o.inbox = d.inbox.slice().reverse();
   o.guild = d.guild;
@@ -2230,4 +2341,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };

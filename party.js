@@ -468,20 +468,24 @@ function onTown(c, fainted) {
 
 // ---------------- 里維拉（B18）----------------
 const inRivira = (c) => !!(c.loc && c.loc.f === D.SAFE_FLOOR && E.areaHere(c).safe && !c.trip);
+const MOD = () => (H.api.rvMods ? H.api.rvMods() : {});
+const rvBuyK = () => MOD().buyK || PD.RIVIRA.buyK;
+const rvInn = (c) => Math.round((PD.RIVIRA.inn.base + PD.RIVIRA.inn.perAlly * alive(c).length) * (MOD().innK || 1));
 function rvPrice(it) {
   if (it.price) return it.price;
+  if (it.base === 'potion' && MOD().potK) return Math.round(D.POTION.cost * MOD().potK) * (it.qty || 1);
   const base = it.base === 'potion' ? D.POTION.cost : require('./items').STONES.enh.cost;
   return Math.round(base * it.mul) * (it.qty || 1);
 }
 function rvDeal() {
   const R = PD.RIVIRA, d = today();
   const m = R.dealMats[(d * 7 + 3) % R.dealMats.length];
-  return { m, n: R.dealN, k: R.dealK, day: d };
+  return { m, n: R.dealN, k: MOD().dealK || R.dealK, day: d };
 }
 // 歌利亞的戰利品不在里維拉賤賣（要留著打造；想賣回地面賣）
 const KEEP = new Set(Object.values(PD.GOLIATH.loot));
 function rvSellable(c) { return Object.entries(c.bag).filter(([name]) => !KEEP.has(name)); }
-function rvSellK(c, name) { return (1 + E.stats(c).val) * H.mul('priceK', c, name) * PD.RIVIRA.buyK; }
+function rvSellK(c, name) { return (1 + E.stats(c).val) * H.mul('priceK', c, name) * rvBuyK(); }
 function rivira(c, m) {
   if (!inRivira(c)) return '要在里維拉才能用。';
   const R = PD.RIVIRA, p = E.stats(c);
@@ -497,12 +501,12 @@ function rivira(c, m) {
       return null;
     }
     case 'rv_sell': {
-      let v = c.stones * (1 + p.val) * R.buyK, n = c.stoneN;
+      let v = c.stones * (1 + p.val) * rvBuyK(), n = c.stoneN;
       const L = rvSellable(c);
       for (const [name, q] of L) { v += H.api.priceOf(name) * q * rvSellK(c, name); n += q; }
       if (!n) return '背包裡沒有可以賣的（歌利亞的戰利品不在這裡賣）。';
       v = Math.round(v); c.money += v; c.stones = 0; c.stoneN = 0; for (const [name] of L) delete c.bag[name];
-      log(c, 'loot', `里維拉的收購站壓著價收走了 ${n} 件魔石和素材：₣${fmt(v)}（地面的六成）。「嫌便宜？那你扛回去啊。」`);
+      log(c, 'loot', `里維拉的收購站壓著價收走了 ${n} 件魔石和素材：₣${fmt(v)}（地面的${MOD().buyK ? '七成半' : '六成'}）。「嫌便宜？那你扛回去啊。」`);
       return null;
     }
     case 'rv_deal': {
@@ -516,8 +520,21 @@ function rivira(c, m) {
       log(c, 'loot', `布告欄的委託：交出「${d.m}」×${d.n}，拿到 ₣${fmt(v)}（地面的 ${d.k} 倍）。「這才叫做生意。」`);
       return null;
     }
+    case 'rv_ship': {
+      if (!MOD().ship) return '里維拉還沒有倉庫。';
+      const nb = Object.values(c.bag).reduce((a, b) => a + b, 0);
+      if (!c.stoneN && !nb) return '背包是空的。';
+      const fee = Math.round(c.stones * (1 + p.val) * .1);
+      c.money += Math.round(c.stones * (1 + p.val)) - fee;
+      c.mats = c.mats || {}; for (const [name, q] of Object.entries(c.bag)) c.mats[name] = (c.mats[name] || 0) + q;
+      const ship = Object.entries(c.bag).reduce((a, [name, q]) => a + Math.round(H.api.priceOf(name) * q * .1), 0);
+      c.money = Math.max(0, c.money - ship);
+      log(c, 'loot', `倉庫的人把你的背包封箱、綁上公會的標籤：${c.stoneN} 顆魔石換成 ₣${fmt(Math.round(c.stones * (1 + p.val)))}，素材 ${nb} 件送到地面的倉庫。運費 ₣${fmt(fee + ship)}。`);
+      c.stones = 0; c.stoneN = 0; c.bag = {}; c.invVer = (c.invVer || 0) + 1;
+      return null;
+    }
     case 'rv_inn': {
-      const v = R.inn.base + R.inn.perAlly * alive(c).length;
+      const v = rvInn(c);
       const need = c.hp < p.maxhp || c.arts.mp < p.maxmp || alive(c).some((a) => a.hp < a.s.maxhp) || on(c.arts.st, 'poison') || on(c.arts.st, 'bleed');
       if (!need) return '大家都精神飽滿，不用住店。';
       if (c.money < v) return `住一晚要 ₣${fmt(v)}。`;
@@ -531,14 +548,15 @@ function rivira(c, m) {
 }
 function riviraView(c) {
   const R = PD.RIVIRA, p = E.stats(c), d = rvDeal(), day = today();
-  let v = c.stones * (1 + p.val) * R.buyK;
+  let v = c.stones * (1 + p.val) * rvBuyK();
   const L = rvSellable(c);
   for (const [name, q] of L) v += H.api.priceOf(name) * q * rvSellK(c, name);
   const n = c.stoneN + L.reduce((a, [, q]) => a + q, 0), kept = Object.keys(c.bag).filter((k) => KEEP.has(k));
   const rum = []; for (let i = 0; i < 3; i++) rum.push(R.rumors[(day * 5 + i * 7 + (c.id ? String(c.id).length : 0)) % R.rumors.length]);
   return { n: R.n, d: R.d, shops: R.shops, deeper: R.deeper,
     shop: R.shop.map((it) => ({ k: it.k, n: it.n, d: it.d.replace('{base}', fmt(it.base === 'potion' ? D.POTION.cost : 0)), price: rvPrice(it), ground: it.base === 'potion' ? D.POTION.cost * (it.qty || 1) : it.base === 'stone' ? require('./items').STONES.enh.cost : null })),
-    sellV: Math.round(v), sellN: n, kept, inn: { n: R.inn.n, d: R.inn.d, price: R.inn.base + R.inn.perAlly * alive(c).length },
+    sellV: Math.round(v), sellN: n, kept, inn: { n: R.inn.n, d: R.inn.d, price: rvInn(c) }, buyPct: Math.round(rvBuyK() * 100), ship: !!MOD().ship,
+    lords: MOD().tower ? Object.entries(D.LORDS).filter(([f]) => c.lords && c.lords[f]).map(([f, L]) => ({ f: +f, n: (D.MON[L.k] || {}).n || L.k, left: Math.max(0, Math.round((L.resp - (now() - c.lords[f])) / 60)) })) : null,
     deal: { m: d.m, n: d.n, k: d.k, have: c.bag[d.m] || 0, done: !!(c.party.deal && c.party.deal.day === d.day), v: Math.round(H.api.priceOf(d.m) * d.n * d.k * (1 + p.val)) },
     rumors: [...new Set(rum)], boss: BO().api.info(D.BOSS_FLOOR) };
 }
@@ -581,7 +599,7 @@ function command(c, m) {
     case 'p_roster': c.party.want = true; RV_CACHE.delete(c.id); return null;
     case 'p_dismiss': return dismiss(c, m.id);
     case 'p_resok': c.party.res = null; return null;
-    case 'rv_buy': case 'rv_sell': case 'rv_deal': case 'rv_inn': return rivira(c, m);
+    case 'rv_buy': case 'rv_sell': case 'rv_deal': case 'rv_inn': case 'rv_ship': return rivira(c, m);
   }
   return BO().command(c, m);
 }

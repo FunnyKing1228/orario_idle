@@ -232,7 +232,8 @@
       <div class="rvg">
         <div class="rvc"><div class="rvt">${esc(r.shops[0] || '道具屋')}</div>${shop}</div>
         <div class="rvc"><div class="rvt">${esc(r.shops[2] || '收購站')}</div>
-          <div class="rvi"><div>背包 ${r.sellN} 件 <span class="small dim">（只給地面的六成${r.kept && r.kept.length ? '；歌利亞的戰利品留著' : ''}）</span></div><button class="btn small" data-rv="rv_sell" ${r.sellN ? '' : 'disabled title="沒有可以賣的"'}>全賣 ₣${fmt(r.sellV)}</button></div>
+          <div class="rvi"><div>背包 ${r.sellN} 件 <span class="small dim">（只給地面的${r.buyPct === 75 ? '七成半' : '六成'}${r.kept && r.kept.length ? '；歌利亞的戰利品留著' : ''}）</span></div><button class="btn small" data-rv="rv_sell" ${r.sellN ? '' : 'disabled title="沒有可以賣的"'}>全賣 ₣${fmt(r.sellV)}</button></div>
+          ${r.ship ? `<div class="rvi"><div class="small dim">倉庫：背包封箱送回地面的倉庫（運費一成）</div><button class="btn small" data-rv="rv_ship" ${r.sellN || v.stoneN ? '' : 'disabled'}>託運</button></div>` : ''}
           <div class="rvt">布告欄的委託</div>
           <div class="rvi"><div>交出「${esc(d.m)}」×${d.n} <span class="small dim">（有 ${d.have}，地面的 ${d.k} 倍）</span></div><button class="btn small gold" data-rv="rv_deal" ${d.done || d.have < d.n ? `disabled title="${d.done ? '明天會有新的委託' : '素材不夠'}"` : ''}>${d.done ? '今天做完了' : `交出 ₣${fmt(d.v)}`}</button></div>
           <div class="rvt">${esc(r.inn.n)}</div>
@@ -242,6 +243,7 @@
       <div class="rvt">酒館裡聽到的</div>
       <ul class="rvr small">${r.rumors.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
       <div class="small dim">${b.alive ? `頭頂上方，歌利亞還在嘆息大廳（HP ${b.hp}%）。往上走得偷偷溜過去。` : `歌利亞已經倒下，往上的路是通的。大約第 ${b.respawnDay || '?'} 天重生。`}</div>
+      ${r.lords && r.lords.length ? `<div class="small dim">瞭望塔的消息：${r.lords.map((l) => `B${l.f} ${esc(l.n)} ${l.left ? `約 ${l.left} 分鐘後再出現` : '已經回來了'}`).join('・')}</div>` : ''}
       <div class="rvdeep small">${esc(r.deeper)}</div>`;
   }
   rvBox.addEventListener('click', (e) => { const b = e.target.closest('[data-rv]'); if (b && !b.disabled) cmd(b.dataset.rv, b.dataset.k ? { k: b.dataset.k } : {}); });
