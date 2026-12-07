@@ -119,7 +119,9 @@ H.run('worldLoad', DATA_DIR, world);
 const I = require('./items');
 const CATALOG = { t: 'cat',
   gear: Object.entries(D.GEAR).map(([k, g]) => ({ k, n: g.n, slot: g.slot, src: g.src, cost: g.cost, need: g.need || null, sub: g.sub, form: g.slot === 'weapon' ? g.form || I.formByName(g.sub, g.n) : '', st: { ...g.fixed }, twoHand: !!(g.slot === 'weapon' && I.WEAPON_T[g.sub] && I.WEAPON_T[g.sub].twoHand),
-    line: [g.sub && D.WTYPE[g.sub] ? (() => { const F = g.slot === 'weapon' && I.formsOf(g.sub).find((x) => x.k === (g.form || I.formByName(g.sub, g.n))); return F && F !== I.formsOf(g.sub)[0] ? `${F.n}（${D.WTYPE[g.sub].n}）` : D.WTYPE[g.sub].n; })() : '', ...Object.entries(g.fixed).map(([a, v]) => I.fmtStat(a, v))].filter(Boolean).join('・') })),
+    line: [g.sub && D.WTYPE[g.sub] ? (() => { const F = g.slot === 'weapon' && I.formsOf(g.sub).find((x) => x.k === (g.form || I.formByName(g.sub, g.n))); return F && F !== I.formsOf(g.sub)[0] ? `${F.n}（${D.WTYPE[g.sub].n}）` : D.WTYPE[g.sub].n; })() : '', ...Object.entries(g.fixed).map(([a, v]) => I.fmtStat(a, v))].filter(Boolean).join('・'),
+    // 訂做的品質會乘上基本數值（items.fixedOf：上品 ×1.1、極品 ×1.25、名匠 ×1.4）：每個品質各給一行
+    ...(g.src === 'craft' ? { lineQ: Object.fromEntries(Object.keys(D.CRAFT_Q).map((q) => [q, [g.sub && D.WTYPE[g.sub] ? (() => { const F = g.slot === 'weapon' && I.formsOf(g.sub).find((x) => x.k === (g.form || I.formByName(g.sub, g.n))); return F && F !== I.formsOf(g.sub)[0] ? `${F.n}（${D.WTYPE[g.sub].n}）` : D.WTYPE[g.sub].n; })() : '', ...Object.entries(g.fixed).map(([a, v]) => I.fmtStat(a, v * ((I.QUALITY[q] || {}).base || 1)))].filter(Boolean).join('・')])) } : {}) })),
   slots: I.SLOTS, slotN: I.SLOTN, quality: Object.fromEntries(I.QORDER.map((q) => [q, { n: I.QUALITY[q].n, enh: I.QUALITY[q].enh }])), qorder: I.QORDER, qbase: Object.fromEntries(I.QORDER.map((q) => [q, I.QUALITY[q].base])),
   dirs: Object.fromEntries(Object.entries(I.ENH_DIR).map(([k, d]) => [k, { n: d.n, t: I.fmtStat(d.s, d.v) }])),
   // 裝備屬性的名稱和單位（itemView 的 st 是原始數字）：pct 的要 ×100 顯示成 %

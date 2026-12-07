@@ -112,7 +112,7 @@
         modal.innerHTML = `<div class="mbox wbox wwarbox"><div class="wh1 red">宣戰</div>
           <div>${esc(x.god)}向你的眷族提出了<b>戰爭遊戲</b>。</div>
           <div class="small">理由：「${esc(x.cause)}」・規則：${esc(x.rule)}（${esc(x.ruleD)}）</div>
-          <div class="small">賭注：<b class="gold">₣${fmt(x.prize)}</b>。贏了對方付錢、可能有人改宗過來；輸了要賠，還可能被帶走一位家人。</div>
+          <div class="small">賭注：<b class="gold">₣${fmt(x.prize)}</b>。贏了對方付錢；輸了要賠，還可能被帶走一位家人。</div>
           <div class="small">接受的話：半天後開戰，到時候在地面點「出陣」，在鬥技場連打 5 場（最後一場是團長）。倒下就輸。</div>
           <div class="dim small">拒絕要付一半的賠款。不回應的話，<span class="wleft"></span>後神會會強行通過。</div>
           <div class="row mrow"><button class="btn danger-b" data-wa="w_war" data-wk="accept">接受挑戰</button><button class="btn" data-wa="w_war" data-wk="refuse">拒絕（賠款）</button><button class="btn" data-wa="hide">之後再說</button></div></div>`;

@@ -893,9 +893,13 @@ document.addEventListener('click', (e) => { // 訂做的品質切換（capture�
   const [k, q] = b.dataset.cq.split(':'); craftQ[k] = q; if (V) renderTab(V);
 }, true);
 const OFF_OK_C = ['dagger', 'sword'];
-const shopIt = (g) => ({ id: 'g:' + g.k, n: g.n, slot: g.slot, sub: g.sub, st: g.st, worn: false, twoHand: g.twoHand, offOk: g.slot === 'weapon' && OFF_OK_C.includes(g.sub), q: 'plain' });
+// 訂做的品質：基本數值 ×（上品 1.1、極品 1.25、名匠 1.4），比較表照選的品質算
+const shopIt = (g, cq = 'plain') => { const k = (CAT.qbase && CAT.qbase[cq]) || 1; return { id: 'g:' + g.k, n: g.n, slot: g.slot, sub: g.sub, st: k === 1 ? g.st : Object.fromEntries(Object.entries(g.st).map(([a, v]) => [a, v * k])), worn: false, twoHand: g.twoHand, offOk: g.slot === 'weapon' && OFF_OK_C.includes(g.sub), q: cq }; };
+// 訂做清單照素材的樓層排（12-08 使用者）：要的素材裡最深的那一層（「B25–27」取 25）；商店貨排前面
+const matFl = (n) => { const s = CAT.matFrom && CAT.matFrom[n]; const m = s && /B(\d+)/.exec(s); return m ? +m[1] : 0; };
+const gearFl = (g) => (g.src === 'craft' && g.need ? Math.max(0, ...Object.keys(g.need).map(matFl)) : 0);
 function shopRow(g, v, town) {
-  const it = shopIt(g), on = shopSel === g.k;
+  const it = shopIt(g, g.src === 'craft' ? craftQ[g.k] || 'plain' : 'plain'), on = shopSel === g.k;
   let act, need = '';
   if (g.src === 'shop') {
     const why = !town ? '要回到地面才能買' : v.money < g.cost ? `法利不夠（還差 ₣${fmt(g.cost - v.money)}）` : G && G.inv.length >= G.max ? '背包滿了' : '';
@@ -914,7 +918,7 @@ function shopRow(g, v, town) {
     act = `<button class="btn small" data-craft="${g.k}" data-cq2="${cq}" ${why ? `disabled title="${why}"` : ''}>${v.smith ? '自己打' : '訂做'} ₣${fmt(cost)}</button>`;
     if (cq !== 'plain' && v.od) { const mc = Math.round(CN.cost * .5), w2 = !town ? '要在地面' : !ok ? '素材不夠' : v.money < mc ? '法利不夠' : ''; act += `<button class="btn small" data-odpost="${g.k}" data-cq2="${cq}" data-min="${mc}" ${w2 ? `disabled title="${w2}"` : ''}>貼委託</button>`; }
   }
-  let h = `<div class="srow2 irow ${on ? 'sel' : ''}" data-sg="${g.k}" tabindex="0"><div class="in2"><b>${esc(g.n)}</b><span class="dim small">${esc(g.line || '')}</span>${need}</div>` +
+  let h = `<div class="srow2 irow ${on ? 'sel' : ''}" data-sg="${g.k}" tabindex="0"><div class="in2"><b>${esc(g.n)}</b><span class="dim small">${esc((g.lineQ && g.lineQ[craftQ[g.k] || 'plain']) || g.line || '')}</span>${need}</div>` +
     `<span class="pvm" data-pvm="${it.id}"></span><span class="gact">${act}</span></div>`;
   if (on) {
     const t = cmpTarget(it, false), cq = g.src === 'craft' ? craftQ[g.k] || 'plain' : 'plain';
@@ -925,11 +929,11 @@ function shopRow(g, v, town) {
     // 上品以上：基本數值一樣，另外隨機附加幾條屬性（極品、名匠還能從蒼晶、金核拿到更高的階）
     if (QL && CAT.affSlots) {
       const opts = Object.keys(CAT.affSlots).filter((k) => CAT.affSlots[k].includes(g.slot)).map((k) => (CAT.aff && CAT.aff[k] ? CAT.aff[k].n : k));
-      h += `<div class="note q-${cq}">${esc(CAT.craftQ[cq])}：基本數值同正品，另外隨機附加 <b>${QL}</b> 條屬性${cq === 'named' ? '，並刻上名匠的名號' : ''}${v.smith ? `（親手打能指定 ${v.smith.picks} 條）` : ''}。</div>`;
+      h += `<div class="note q-${cq}">${esc(CAT.craftQ[cq])}：基本數值 ×${(CAT.qbase && CAT.qbase[cq]) || 1}（上面已經照這個品質算），另外隨機附加 <b>${QL}</b> 條屬性${cq === 'named' ? '，並刻上名匠的名號' : ''}${v.smith ? `（親手打能指定 ${v.smith.picks} 條）` : ''}。</div>`;
       h += `<div class="dim small">這個部位可能出現：${opts.map(esc).join('、')}</div>`;
     }
     h += `<div class="gcmp"><div class="cmpsec"><div class="cmph">${t.cur ? `屬性 <span class="dim">vs 身上的${esc(SN(t.slot))}「${esc(t.cur.n)}」</span>` : `屬性 <span class="dim">（${esc(SN(t.slot))}目前是空的）</span>`}</div>${attrCmp(it, t)}</div>
-      <div class="cmpsec"><div class="cmph">換上後的戰鬥數值${QL ? ' <span class="dim">（不含隨機屬性）</span>' : ''}</div><div class="fcmp" data-pvid="${it.id}"><div class="dim small">計算中…</div></div></div></div></div>`;
+      <div class="cmpsec"><div class="cmph">換上後的戰鬥數值${QL ? ' <span class="dim">（照正品算，不含品質加成和隨機屬性）</span>' : ''}</div><div class="fcmp" data-pvid="${it.id}"><div class="dim small">計算中…</div></div></div></div></div>`;
   }
   return h;
 }
@@ -965,7 +969,7 @@ function renderShop(v) {
       const S = L.filter((x) => x.slot === slot && (slot !== 'weapon' || shopSlot !== 'weapon' || shopSub === 'all' || (x.sub === shopSub && (shopForm === 'all' || x.form === shopForm)))); if (!S.length) continue;
       const cur = G.eq[slot];
       h += `<section class="gsec"><div class="sech"><b>${esc(SN(slot))}</b><span class="dim small">身上：${cur ? `<span class="q-${cur.q} qn">${iname(cur)}</span>` : '（空）'}</span></div><div class="ilist">`;
-      h += S.map((g) => shopRow(g, v, town)).join('') + '</div></section>';
+      h += S.map((g, i) => [g, i]).sort((a, b) => gearFl(a[0]) - gearFl(b[0]) || a[1] - b[1]).map(([g]) => shopRow(g, v, town)).join('') + '</div></section>';
     }
     const page = $('tab-shop'), top = page.scrollTop;
     page.innerHTML = h; page.scrollTop = top;
