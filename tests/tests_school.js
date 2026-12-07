@@ -66,9 +66,43 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   // 開船時實習自動結束
   SC.SCH.npcJoin = 0; SC.leave(sc, A.clock().day); SC.SCH.npcJoin = .35; t('開船：實習結束', !c2.intern);
   // 模擬戰
-  SC.dock(sc, A.clock().day); c.wd.schMock = null; const p1 = c.wd.schP;
+  SC.dock(sc, A.clock().day); for (const x of sc.stu) x.aff = {}; c.wd.schMock = null; const p1 = c.wd.schP;
   t('模擬戰', E.command(c, { a: 'sch_mock' }) === null && c.wd.schP > p1 && sc.stu.filter((x) => (x.aff.sc || 0) > 0).length === 3);
   t('一天一次', E.command(c, { a: 'sch_mock' }).includes('今天'));
   const v2 = H.merge('worldView', c).sch; t('畫面：點數、模擬戰', v2.pts === c.wd.schP && v2.mockDone && v2.stu[0].cap >= 5, v2.pts);
+}
+// ---- 學區三：老師、實戰指導、學區祭、明年回來 ----
+{ const sc = SC.S(); c.loc = { town: true }; c.wd.schP = 20; c.money = 1e6;
+  const sp0 = E.stats(c).travel;
+  t('上課（點數）', E.command(c, { a: 'sch_lesson', k: 'maze', how: 'p' }) === null && c.wd.schP === 17 && c.schBuff);
+  t('迷宮學：移動 +20%', Math.abs(E.stats(c).travel - Math.min(.6, sp0 + .2)) < 1e-9, [sp0, E.stats(c).travel]);
+  c.schBuff.until = Date.now() - 1; t('時間到就沒了', Math.abs(E.stats(c).travel - sp0) < 1e-9);
+  const m0 = c.money; t('上課（法利）', E.command(c, { a: 'sch_lesson', k: 'trade', how: 'm' }) === null && c.money === m0 - 25000);
+  t('流派理論', E.command(c, { a: 'sch_lesson', k: 'style', how: 'p' }) === null && c.wd.schReset === 1);
+  t('沒用到不能再上', E.command(c, { a: 'sch_lesson', k: 'style', how: 'p' }).includes('還沒用到'));
+  // 退一點半價
+  const AR = require(ROOT + '/arts'), AD = require(ROOT + '/artsdata'); c.arts.sn = { g_block: 1 };
+  const m1 = c.money; AR.unlearnNode(c, 'g_block'); t('退一點半價、用掉', c.money === m1 - AD.STYLE_RESET / 2 && !c.wd.schReset, [m1 - c.money]);
+  // 實戰指導
+  c.wd.schP = 20; c.lv = 7; let got = false; for (let i = 0; i < 30 && !got; i++) { c.wd.schVet = null; c.wd.schP = 20; E.command(c, { a: 'sch_vet' }); got = (c.wd.schT || []).includes(SC.VET.title); }
+  t('實戰指導：打得過有稱號', got); c.lv = 3;
+  t('一天一次', E.command(c, { a: 'sch_vet' }).includes('今天'));
+  // 學區祭
+  t('祭典前買不到', E.command(c, { a: 'sch_pin' }).includes('還沒開始'));
+  const end = sc.end; SC.onDay(end - 1); t('最後一天開學區祭', sc.fest && W.news.some((n) => n.s.includes('學區祭')));
+  c.wd.schP = 10; const inv0 = c.inv.length;
+  t('買紀念胸針', E.command(c, { a: 'sch_pin' }) === null && c.inv.length === inv0 + 1 && c.inv[c.inv.length - 1].slot === 'neck' && Object.values(c.inv[c.inv.length - 1].fixed).every((v) => v > 0));
+  t('一年一個', E.command(c, { a: 'sch_pin' }).includes('一年'));
+  // 常客稱號＋明年回來
+  for (const st of sc.stu.slice(0, 3)) { st.host = {}; E.command(c, { a: 'sch_host', id: st.id, k: 'gift' }); }
+  const ids = sc.stu.map((x) => x.id), yr = sc.yr;
+  SC.SCH.npcJoin = 0; SC.onDay(end); SC.SCH.npcJoin = .35;
+  t('常客稱號', (c.wd.schT || []).includes(SC.FEST.title));
+  t('留下要回來的學生', sc.ret.length === 6 && sc.ret.every((x) => ids.includes(x.id) && x.back >= 1), sc.ret && sc.ret.map((x) => x.back));
+  const lv0 = Object.fromEntries(sc.ret.map((x) => [x.id, x.lv]));
+  SC.onDay(sc.at - 2); SC.onDay(sc.at);
+  const back = sc.stu.filter((x) => x.back);
+  t('明年回來 6 個、長大了', back.length === 6 && sc.stu.length === 12 && sc.yr === yr + 1 && back.every((x) => x.lv >= 2), back.map((x) => x.lv));
+  t('畫面：老師、稱號', (() => { const v = H.merge('worldView', c).sch; return v.teach.length === 3 && v.titles.length >= 2 && v.stu.some((x) => x.back); })());
 }
 console.log(`school: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

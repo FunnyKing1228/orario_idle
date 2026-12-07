@@ -7,7 +7,7 @@ const H = require('./hooks');
 const WD = require('./worlddata');
 const X = () => require('./world')._api();
 
-const SCH = { every: 30, stay: 7, ann: 2, n: 12, need: 40, applyDays: 20, npcJoin: .35, first: 3 };
+const SCH = { every: 30, stay: 7, ann: 2, n: 12, need: 40, applyDays: 20, npcJoin: .35, first: 3, ret: 6 };
 const POT = {
   early: { n: '早熟', k: 1.2, d: '一開始就學得很快。' },
   late: { n: '大器晚成', k: 1.35, d: '起步慢，但越練越強。' },
@@ -50,7 +50,8 @@ function visitDay(sc, day) {
 function dock(sc, day) {
   const A = X();
   sc.st = 'dock'; sc.yr++; sc.end = day + SCH.stay;
-  sc.stu = [];
+  sc.stu = (sc.ret || []).slice(0, SCH.ret); sc.ret = [];
+  if (sc.stu.length) A.addNews(`【學區】去年的學生也回來了：${sc.stu.map((s) => s.n).join('、')}——個子都長高了。`, 'w');
   for (let i = 0; i < SCH.n * 3 && sc.stu.length < SCH.n; i++) { const x = newStudent(); if (!sc.stu.some((y) => y.n === x.n)) sc.stu.push(x); } // 同一船不要撞名
   A.addNews(`【學區】${A.pick(LINES.dock)}這次停 ${SCH.stay} 天。`, 'w', true);
   visitDay(sc, day);
@@ -78,9 +79,11 @@ function leave(sc, day) {
       A.addNews(`學區的 ${s.n}（${POT[s.pot].n}）留在歐拉麗，加入了${A.famN(k)}。`, 'rookie');
     }
   }
+  for (const c of A.chars()) { const d = A.wdOf(c); if (d.schYr === sc.yr && (d.schHostN || 0) >= FEST.hostN && title(c, FEST.title)) A.inbox(c, `【學區】學生們在甲板上朝你喊：「明年也要來喔！」——你得到稱號「${FEST.title}」。`, 'loot ev'); }
+  sc.ret = sc.stu.filter((s) => !s.gone).sort(() => A.rnd() - .5).slice(0, SCH.ret).map((s) => ({ ...s, lv: Math.min(3, s.lv + 1), host: {}, int: {}, vis: null, back: (s.back || 0) + 1 }));
   A.addNews(`【學區】${A.pick(LINES.leave)}`, 'w', true);
   sc.hist = [...(sc.hist || []), { yr: sc.yr, d: day, stu: sc.stu.map((s) => ({ n: s.n, lv: s.lv, pot: s.pot, gone: s.gone ? A.famN(s.gone) : null })) }].slice(-5);
-  sc.st = 'idle'; sc.at = day + SCH.every; sc.stu = []; sc.end = null;
+  sc.st = 'idle'; sc.at = day + SCH.every; sc.stu = []; sc.end = null; sc.fest = false;
   return out;
 }
 function onDay(day) {
@@ -90,7 +93,10 @@ function onDay(day) {
     for (const c of A.chars()) if (A.wdOf(c).god) A.inbox(c, '【學區】學區的船再兩天就靠岸了。學生們會到各個眷族參訪——好好接待的話，說不定會有人畢業後想加入。', 'sys ev');
   }
   if (sc.st === 'ann' && day >= sc.at) dock(sc, day);
-  else if (sc.st === 'dock') { if (day >= sc.end) leave(sc, day); else visitDay(sc, day); }
+  else if (sc.st === 'dock') {
+    if (day >= sc.end) leave(sc, day);
+    else { visitDay(sc, day); if (day >= sc.end - 1 && !sc.fest) { sc.fest = true; A.addNews('【學區祭】學區停靠的最後一天，港口辦起了學區祭！攤販、展示、學生的成果發表——整條港邊大街都是人。', 'w', true); } }
+  }
   A.W.ver++;
 }
 H.on('worldDay', (day) => onDay(day));
@@ -110,6 +116,7 @@ function host(c, id, k) {
   c.money -= cost;
   const add = T.aff + (k === 'demo' && c.wt === s.wt ? 4 : 0);
   s.aff[c.id] = Math.min(100, (s.aff[c.id] || 0) + add); s.host[c.id] = day;
+  { const d = A.wdOf(c); if (d.schYr !== sc.yr) { d.schYr = sc.yr; d.schHostN = 0; } d.schHostN++; }
   const L = {
     tour: `你帶 ${s.n} 看了${A.famN(g)}的本部。${s.n} 在訓練場前面站了很久。`,
     demo: `你在 ${s.n} 面前示範了一套${wtN(c.wt)}的動作。${c.wt === s.wt ? `${s.n} 用的也是${wtN(s.wt)}，看得眼睛發亮。` : `${s.n} 拼命做筆記。`}`,
@@ -125,7 +132,7 @@ H.on('command', (c, m) => (m.a === 'sch_host' ? host(c, String(m.id), String(m.k
 // 實習：帶一個學生下地城（Lv.1 的到 B5、Lv.2 的到 B7）。學生跟在後面看你打；回到地面時照打倒的數量評分。
 // 走到學生不能去的樓層，學生會自己折返（實習中斷、好感下降）；你倒下的話學生也受了傷，被老師約談（好感、公會評價下降）。
 // 模擬戰：三個學生組隊挑戰你（練習用，不影響成長），一天一次。學區點數之後拿來上老師的課。
-const INT = { cap: { 1: 5, 2: 7 }, grade: [[150, 'S', 20, 5], [80, 'A', 15, 3], [30, 'B', 10, 2], [0, 'C', 4, 1]], turnBack: 10, faintAff: 15, faintGuild: 3 };
+const INT = { cap: { 1: 5, 2: 7, 3: 9 }, grade: [[150, 'S', 20, 5], [80, 'A', 15, 3], [30, 'B', 10, 2], [0, 'C', 4, 1]], turnBack: 10, faintAff: 15, faintGuild: 3 };
 const MOCK = { n: 3, winAff: 5, loseAff: 8, winP: 2, loseP: 1 };
 const capOf = (s) => INT.cap[s.lv] || 5;
 const sp = (c, v) => { const d = X().wdOf(c); d.schP = (d.schP || 0) + v; d.ver++; };
@@ -190,10 +197,75 @@ H.on('worldView', (c) => {
   const v = { st: sc.st, in: sc.at != null ? Math.max(0, sc.at - day) : null, left: sc.end ? Math.max(0, sc.end - day) : null, yr: sc.yr, need: SCH.need, every: SCH.every, stay: SCH.stay,
     host: Object.fromEntries(Object.entries(HOST).map(([k, T]) => [k, { n: T.n, aff: T.aff, cost: T.cost || 0 }])),
     stu: sc.stu.map((s) => ({ id: s.id, n: s.n, lv: s.lv, wt: wtN(s.wt), pers: (WD.PERS[s.pers] || {}).n || '', pot: POT[s.pot].n, potD: POT[s.pot].d, aff: Math.round(s.aff[c.id] || 0),
-      vis: s.vis ? A.famN(s.vis) : '', mine: !!g && s.vis === g, done: s.host[c.id] === day, same: c.wt === s.wt, cap: capOf(s), intDone: (s.int || {})[c.id] === day, intBusy: A.chars().some((o) => o !== c && o.intern && o.intern.sid === s.id) })),
+      vis: s.vis ? A.famN(s.vis) : '', mine: !!g && s.vis === g, done: s.host[c.id] === day, same: c.wt === s.wt, back: s.back || 0, cap: capOf(s), intDone: (s.int || {})[c.id] === day, intBusy: A.chars().some((o) => o !== c && o.intern && o.intern.sid === s.id) })),
     hist: (sc.hist || []).slice(-1)[0] || null,
-    intern: c.intern ? { n: c.intern.n, cap: c.intern.cap, kills: c.intern.kills } : null, pts: (c.wd && c.wd.schP) || 0, mockDone: !!(c.wd && c.wd.schMock === day) };
+    intern: c.intern ? { n: c.intern.n, cap: c.intern.cap, kills: c.intern.kills } : null, pts: (c.wd && c.wd.schP) || 0, mockDone: !!(c.wd && c.wd.schMock === day),
+    teach: Object.entries(TEACH).map(([k, T]) => ({ k, n: T.n, who: T.who, d: T.d, p: T.p, m: T.m })), buff: c.schBuff && c.schBuff.until > Date.now() ? { n: TEACH[c.schBuff.k].n, min: Math.ceil((c.schBuff.until - Date.now()) / 60000) } : null,
+    reset: !!(c.wd && c.wd.schReset), vet: { n: VET.n, d: VET.d, p: VET.p, done: !!(c.wd && c.wd.schVet === day), title: VET.title },
+    fest: !!sc.fest, pin: { n: FEST.pin.n, p: FEST.pin.p, got: !!(c.wd && c.wd.schPin === sc.yr) }, titles: (c.wd && c.wd.schT) || [] };
   return { sch: v };
 });
 
-module.exports = { INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };
+// ---------------- 學區三：老師、學區祭、明年回來 ----------------
+// 老師的課：付學區點數或法利。加成只給不影響成長的東西（移動、藥水、賣價），或流派重置打折。
+const TEACH = {
+  maze: { n: '迷宮學', who: '公會派來的老教官', d: '移動 +20%、藥水回復 +15%（現實 1 小時）', p: 3, m: 20000, s: { travel: .2, potionHeal: .15 } },
+  trade: { n: '商學', who: '戴單片眼鏡的商會顧問', d: '賣價 +8%（現實 1 小時）', p: 3, m: 25000, s: { val: .08 } },
+  style: { n: '流派理論', who: '寫了三本流派論的學者', d: '下一次流派重置（全部或退一點）半價', p: 4, m: 30000 },
+};
+const VET = { n: '「鐵壁」葛倫', lv: 5, p: 5, title: '學區教官認可', d: '退役的 Lv.5 老兵。實戰指導課只收打得過他三招的人。' };
+const FEST = { pin: { n: '學區祭紀念胸針', p: 6, fixed: { hp: 10, val: .05 } }, hostN: 3, title: '學區祭的常客' };
+const BUFF_H = 1;
+const title = (c, t) => { const d = X().wdOf(c); d.schT = d.schT || []; if (d.schT.includes(t)) return false; d.schT.push(t); d.ver++; return true; };
+function pay(c, T, how) {
+  const d = X().wdOf(c);
+  if (how === 'p') { if ((d.schP || 0) < T.p) return '學區點數不夠。'; d.schP -= T.p; return null; }
+  if (c.money < T.m) return '法利不夠。'; c.money -= T.m; return null;
+}
+function lesson(c, k, how) {
+  const A = X(), sc = S(), T = TEACH[k];
+  if (sc.st !== 'dock') return '學區的船不在港口。';
+  if (!c.loc || !c.loc.town) return '要在地面才能上課。';
+  if (!T) return '沒有這堂課。';
+  if (k === 'style' && A.wdOf(c).schReset) return '上次學的還沒用到。';
+  const e = pay(c, T, how === 'p' ? 'p' : 'm'); if (e) return e;
+  if (T.s) c.schBuff = { k, until: Date.now() + BUFF_H * 3600e3 };
+  else A.wdOf(c).schReset = 1;
+  H.api.log(c, 'sys', `【學區】你去旁聽了${T.who}的「${T.n}」。${T.s ? '筆記寫了滿滿三頁。' : '「重點是，點錯了不要怕，改就好。」'}（${T.d}）`);
+  A.wdOf(c).ver++; A.W.ver++; return null;
+}
+H.on('stats', (c, r) => { const b = c.schBuff; if (!b || !(b.until > Date.now())) return; for (const [k, v] of Object.entries(TEACH[b.k].s)) r[k] = (r[k] || 0) + v; });
+H.on('resetDisc', (c) => (c.wd && c.wd.schReset ? .5 : undefined));
+H.on('resetUsed', (c) => { if (c.wd) { c.wd.schReset = 0; c.wd.ver++; } });
+// 實戰指導：一天一次，付點數；打得過有稱號
+function vet(c) {
+  const A = X(), sc = S(), d = A.wdOf(c), { day } = A.clock();
+  if (sc.st !== 'dock') return '學區的船不在港口。';
+  if (!c.loc || !c.loc.town) return '要在地面。';
+  if (d.schVet === day) return '今天已經上過了。';
+  if ((d.schP || 0) < VET.p) return '學區點數不夠。';
+  d.schP -= VET.p; d.schVet = day;
+  const win = A.rnd() < A.clamp(.15 + .2 * ((c.lv || 1) - 3), .03, .9);
+  if (win && title(c, VET.title)) { H.api.log(c, 'feat', `【學區・實戰指導】${VET.n} 的盾被你撞開了一條縫。老兵退了一步，笑了：「合格。」——你得到稱號「${VET.title}」。`); A.addNews(`學區的退役老兵${VET.n}認可了 ${c.name}。`, 'w'); }
+  else if (win) H.api.log(c, 'loot', `【學區・實戰指導】你又一次逼退了${VET.n}。「你根本不用上我的課了吧。」`);
+  else H.api.log(c, 'sys', `【學區・實戰指導】${VET.n} 只用盾就把你推出了場外。「腳步太急。下次再來。」`);
+  d.ver++; A.W.ver++; return null;
+}
+// 學區祭：停靠的最後一天
+function buyPin(c) {
+  const A = X(), sc = S(), d = A.wdOf(c), I = require('./items');
+  if (sc.st !== 'dock' || !sc.fest) return '學區祭還沒開始。';
+  if (!c.loc || !c.loc.town) return '要在地面。';
+  if (d.schPin === sc.yr) return '一年只能買一個。';
+  if ((d.schP || 0) < FEST.pin.p) return '學區點數不夠。';
+  if (c.inv.length >= require('./engine').INV_MAX) return '背包滿了。';
+  d.schP -= FEST.pin.p; d.schPin = sc.yr;
+  c.inv.push({ id: I.newId(), slot: 'neck', sub: '', band: 1, q: 'fine', f: 0, n: `${FEST.pin.n}（第 ${sc.yr} 屆）`, fixed: { ...FEST.pin.fixed }, lines: [], tries: 0, plus: 0, enh: {}, cost: 0, shop: true, isNew: true,
+    d: '學區祭的攤位上，學生們親手做的胸針。背面刻著那一年的屆數。' });
+  c.invVer = (c.invVer || 0) + 1;
+  H.api.log(c, 'loot', `【學區祭】你用學區點數換了一個${FEST.pin.n}。做胸針的學生紅著臉說：「請、請好好戴著！」`);
+  d.ver++; A.W.ver++; return null;
+}
+H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : undefined));
+
+module.exports = { TEACH, VET, FEST, lesson, vet, buyPin, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };

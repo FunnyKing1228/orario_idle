@@ -1165,8 +1165,8 @@ function pruneNodes(c) {
 }
 function resetStyle(c) {
   const used = ptsUsed(c); if (!used) return '還沒點任何流派節點。';
-  const cost = used * AD.STYLE_RESET; if (c.money < cost) return `重置要 ₣${fmt(cost)}。`;
-  c.money -= cost; c.arts.sn = {};
+  const disc = H.first('resetDisc', c), cost = Math.round(used * AD.STYLE_RESET * (disc || 1)); if (c.money < cost) return `重置要 ₣${fmt(cost)}。`; // 學區的流派理論課：半價
+  c.money -= cost; c.arts.sn = {}; if (disc) H.run('resetUsed', c);
   log(c, 'sys', `流派重置了（₣${fmt(cost)}），${used} 點退回來了。`);
   const hp = E.stats(c).maxhp; if (c.hp > hp) c.hp = hp;
   return null;
@@ -1174,10 +1174,10 @@ function resetStyle(c) {
 // 只退一個節點（12-08 使用者的朋友：「技能只重置一點就好」）：花一點的重置費；別的節點靠它撐著就不能退
 function unlearnNode(c, k) {
   const a = c.arts; if (!a.sn[k]) return '還沒學這個節點。';
-  const cost = AD.STYLE_RESET; if (c.money < cost) return `退一點要 ₣${fmt(cost)}。`;
+  const disc = H.first('resetDisc', c), cost = Math.round(AD.STYLE_RESET * (disc || 1)); if (c.money < cost) return `退一點要 ₣${fmt(cost)}。`;
   const sn = { ...a.sn }; delete sn[k];
   for (const o of Object.keys(sn)) if (NODE[o] && nodeWhy(c, sn, o)) return `「${NODE[o].n}」要靠它才學得了——先退掉「${NODE[o].n}」。`;
-  c.money -= cost; a.sn = sn;
+  c.money -= cost; a.sn = sn; if (disc) H.run('resetUsed', c);
   log(c, 'sys', `退掉了「${NODE[k].n}」（₣${fmt(cost)}），1 點退回來了。熟練度還留著。`);
   const hp = E.stats(c).maxhp; if (c.hp > hp) c.hp = hp;
   return null;
