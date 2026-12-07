@@ -92,6 +92,7 @@ function freshWorld() {
 }
 // 舊的或不完整的 world.json：補齊欄位
 function normalize(w) {
+  for (const k of w.newFams || []) if (WD.NEWFAMS[k] && !WD.FAMS[k]) WD.FAMS[k] = WD.NEWFAMS[k]; // N4：後來成立／移入的眷族
   w.fam = w.fam || {}; w.mkt = w.mkt || {}; w.wars = w.wars || []; w.tension = w.tension || {}; w.bounties = w.bounties || []; for (const b of w.bounties) if (!b.done && !b.v2) bountyRew(b); w.denQ = w.denQ || [];
   w.news = w.news || []; w.npcs = w.npcs || []; w.exp = w.exp || {}; w.stat = w.stat || { deaths: 0, rookies: 0, lvups: 0 }; w.warSeq = w.warSeq || 0;
   for (const [k, f] of Object.entries(WD.FAMS)) {
@@ -1303,6 +1304,7 @@ function hourly() {
   xenosArc();
   expHour();
   whHour();
+  nwHour();
   recruitHour();
   marketHour();
   bountyHour();
@@ -1323,6 +1325,8 @@ function hourly() {
 function daily(day) {
   aliasBackfill();
   natDaily();
+  nwCheck();
+  popDaily();
   // 葬禮
   for (const f of W.funerals || []) if (f.d <= day) { const n = npcById(f.id); if (n) addNews(fill(pick(WD.NEWS.funeral), { n: n.n, fam: famN(n.fam), god: godN(n.fam), loc: WD.FAMS[n.fam] ? WD.FAMS[n.fam].loc : '公墓' }), 'death'); }
   W.funerals = (W.funerals || []).filter((f) => f.d > day);
@@ -1665,7 +1669,7 @@ function scaleFoe(c, m, e) {
   m.atk = D.MON_ATK(t) * 1.1 * LK * lvM * atM; m.def = b.def * fk * LK; m.dex = b.dex * fk * (e.cap ? 1.2 : 1);
   m.ghk = m.maxhp / oh; m.gak = m.atk / oa;
   m.lv = Math.max(1, t + (e.lv || 1) - 1 + (e.cap ? 2 : 0));
-  m.n = e.n + (e.cap ? '（團長）' : '');
+  m.n = e.n + (e.cap && !/將領|冠軍/.test(e.n) ? '（團長）' : '');
   m.wsc = true;
   m.alv = e.lv || 1; m.tier = e.tier != null ? e.tier : e.cap ? 4 : clamp(Math.round(((e.mult || 1) - .8) * 5), 0, 4); // 對手是冒險者：顯示冒險者等級＋星級
 }
@@ -1685,7 +1689,7 @@ function specialTick(c, p, x) {
   const zone = c.loc.zone;
   for (const m of c.mons) {
     if (m.wsc) continue;
-    if (m.k === 'w_foe' && x.arena) { const e = x.arena.list[x.arena.i] || x.arena.list[x.arena.list.length - 1]; scaleFoe(c, m, e); if (x.arena.mode === 'war') warToughen(c, m, x.arena.i, x.arena.list.length, e); A.log(c, 'danger ev', `【第 ${x.arena.i + 1}/${x.arena.list.length} 戰】${m.n}（Lv.${e.lv}）走進了鬥技場。`); }
+    if (m.k === 'w_foe' && x.arena) { const e = x.arena.list[x.arena.i] || x.arena.list[x.arena.list.length - 1]; scaleFoe(c, m, e); if (x.arena.mode === 'war' || x.arena.mode === 'nat') warToughen(c, m, x.arena.i, x.arena.list.length, e); A.log(c, 'danger ev', `【第 ${x.arena.i + 1}/${x.arena.list.length} 戰】${m.n}（Lv.${e.lv}）${x.arena.mode === 'nat' ? (x.arena.cup ? '走上了比武場。' : '衝了上來。') : '走進了鬥技場。'}`); }
     else if (PH_MUL[m.k]) { const [hk, ak] = PH_MUL[m.k]; scaleFoe(c, m, { n: m.n, lv: 1, mult: 1 }); m.hp = m.maxhp = Math.round(m.maxhp * hk); m.atk *= ak; }
     else m.wsc = true;
   }
@@ -1699,7 +1703,7 @@ function specialTick(c, p, x) {
 function arenaStart(c, mode, o) {
   const err = enterSpecial(c, 'arena'); if (err) return err;
   wx(c).arena = { mode, ...o, i: 0 };
-  A.log(c, 'danger ev', mode === 'war' ? `【戰爭遊戲】你走進了城外的鬥技場。看台上的眾神在歡呼。對手：${famN(o.fam)}，連戰 ${o.list.length} 場。`
+  A.log(c, 'danger ev', mode === 'nat' ? (o.cup ? `【切磋大會】你走進了${WD.NATIONS[o.fam].n}搭起來的比武場。對面的戰士們在等你。連戰 ${o.list.length} 場。` : `【城外戰場】你衝進了${WD.NATIONS[o.fam].n}軍的陣列。連戰 ${o.list.length} 場，最後是他們的將領。`) : mode === 'war' ? `【戰爭遊戲】你走進了城外的鬥技場。看台上的眾神在歡呼。對手：${famN(o.fam)}，連戰 ${o.list.length} 場。`
     : `【入團考驗】${godN(o.fam)}：「讓咱看看你有幾兩重。」連戰 ${o.list.length} 場。`);
   return null;
 }
@@ -1711,7 +1715,8 @@ function arenaEnd(c, won, why) {
     const w = W.wars.find((y) => y.id === a.wid);
     if (w && w.phase === 'fight' && w.pvp) pvpScore(w, c, won ? a.list.length : a.i);
     else if (w && w.phase === 'fight') pcWarEnd(w, won, c, won ? null : why || '出戰的冒險者倒下了');
-  } else if (a.mode === 'trial') {
+  } else if (a.mode === 'nat') nwScore(c, won ? a.list.length : a.i);
+  else if (a.mode === 'trial') {
     if (won) { d.trial[a.fam] = true; A.log(c, 'feat', `【入團考驗】通過了！${godN(a.fam)}：「不錯嘛。想來的話，咱家的門是開著的。」（現在可以改宗到${famN(a.fam)}）`); addRep(c, a.fam, 10); }
     else { d.trialCd = W.sec + DAY; A.log(c, 'danger ev', `【入團考驗】失敗了。${why || ''}一天後可以再挑戰。`); }
   }
@@ -2522,6 +2527,7 @@ function cmd(c, m) {
       return null;
     }
     case 'w_pvp': return pvpDeclare(c, String(m.k));
+    case 'w_nwgo': return nwGo(c);
     case 'w_wargo': {
       const e = inTownOnly(c); if (e) return e;
       const pv = W.wars.find((x) => x.pvp && (x.a === d.god || x.b === d.god) && x.phase === 'fight');
@@ -2779,12 +2785,12 @@ function lightView(c) {
   if (x.help) { const n = npcById(x.help.id); v.help = { n: n ? n.n : '', t: Math.ceil(x.help.t), k: x.help.k }; }
   if (x.rescue) { const n = npcById(x.rescue.id); v.rescue = { n: n ? n.n : '', t: Math.ceil(x.rescue.t) }; }
   if (x.duel) { const n = npcById(x.duel.id); v.duel = { n: n ? n.n : '' }; }
-  if (x.arena) v.arena = { mode: x.arena.mode, i: x.arena.i, n: x.arena.list.length, fam: famN(x.arena.fam) };
+  if (x.arena) v.arena = { mode: x.arena.mode, i: x.arena.i, n: x.arena.list.length, fam: x.arena.mode === 'nat' ? WD.NATIONS[x.arena.fam].n : famN(x.arena.fam), cup: !!x.arena.cup };
   if (W.rv && W.rv.raid) { const r = W.rv.raid; v.raid = { st: r.st, near: rvNear(c) && c.loc.f >= 16, kills: rvKillsAll(r), need: RVF().raid.need, left: Math.max(0, Math.round(((r.st === 'on' ? r.until : r.at) - W.sec) / 60)) }; }
   if (d.esc) { const e = d.esc; v.esc = { who: e.who, goal: e.goal, st: e.st, on: e.on, hp: Math.max(0, Math.round(e.hp)), max: e.max, t: Math.round(e.t), stay: ESC_KIND.scholar.stay }; }
   if (W.philia && W.philia.st === 'on') v.philia = { on: true, k: d.phK, left: Math.max(0, 20 - h), here: c.loc.f === 0 && c.loc.zone === 'philia' };
   if (d.god === 'hermes' && c.ev && !c.loc.town && !c.ev.cur && !c.ev.ask) v.intel = Math.max(0, Math.round(c.ev.cd));
-  { const b = c.wbuff && c.wbuff.until > Date.now() ? c.wbuff : null; if (b) v.wb = { min: Math.ceil((b.until - Date.now()) / 60000), m: b.m }; const E_ = W.wh; if (E_ && E_.st === 'on') v.whOn = { left: Math.max(0, Math.round((E_.at - W.sec) / 60)), me: Math.round((E_.me || {})[c.id] || 0) }; }
+  { const b = c.wbuff && c.wbuff.until > Date.now() ? c.wbuff : null; if (b) v.wb = { min: Math.ceil((b.until - Date.now()) / 60000), m: b.m }; const E_ = W.wh; const N_ = W.nw; if (N_ && N_.st === 'on') v.nwOn = { kind: N_.kind, n: WD.NATIONS[N_.k].n, went: !!N_.who[c.id], left: Math.max(0, Math.round((N_.at - W.sec) / 60)) }; if (E_ && E_.st === 'on') v.whOn = { left: Math.max(0, Math.round((E_.at - W.sec) / 60)), me: Math.round((E_.me || {})[c.id] || 0) }; }
   return v;
 }
 function famCard(c, k) {
@@ -2896,6 +2902,150 @@ function whView(c) {
   const mi = top.findIndex((x) => x.id === c.id);
   return { st: E_.st, left: Math.max(0, Math.round((E_.at - W.sec) / 60)), rank: R_, top: top.slice(0, 5), me: mi >= 0 ? { pos: mi + 1, v: top[mi].v } : null, pc: Math.round(E_.pc || 0), last: E_.last || null };
 }
+// ---------------- 外國的戰爭、切磋大會（N3）----------------
+// 態度很差的國家（拉基亞最常）會向歐拉麗宣戰；態度很好的國家會辦切磋大會。
+// 預告半天 → 開打一天：每個冒險者可以在地面「出陣」一次（城外的戰場／比武場，連打 5 場）。
+const NW = { gap: 6, warRel: -50, cupRel: 40, n: 5 };
+function nwFoes(k, cup) {
+  const s = natW()[k], avg = s.avg, L = [];
+  for (let i = 0; i < NW.n; i++) {
+    const cap = i === NW.n - 1, lv = clamp(Math.round(avg + (cap ? 2 : i >= 2 ? 1 : 0) + (rnd() - .5)), 1, 7);
+    L.push({ n: cap ? (cup ? `${WD.NATIONS[k].n}的冠軍` : `${WD.NATIONS[k].n}的將領`) : cup ? `${WD.NATIONS[k].n}的戰士` : `${WD.NATIONS[k].n}的士兵`, lv, tier: cap ? 3 : 1 + (i % 2), cap, mult: 1 });
+  }
+  return L;
+}
+function nwStart(k, kind) {
+  const N = WD.NATIONS[k];
+  W.nw = { id: (W.nwSeq = (W.nwSeq || 0) + 1), k, kind, st: 'ann', at: W.sec + DAY / 2, who: {}, foes: nwFoes(k, kind === 'cup') };
+  W.nwLast = clock().day;
+  if (kind === 'war') {
+    addNews(`【世界】${N.n}向歐拉麗宣戰了！${N.god}的軍隊半天後會兵臨城下。公會呼籲冒險者參戰——在城外的戰場上打倒越多敵人，報酬越多。`, 'nat', true);
+    for (const c of chars()) if (wdOf(c).god) inbox(c, `【開戰】${N.n}的軍隊正往歐拉麗來。半天後開戰，想參戰的人到時候在地面點「出陣」。`, 'danger ev');
+  } else {
+    addNews(`【世界】${N.n}邀請歐拉麗的冒險者參加切磋大會！半天後在城外搭起比武場，打得最好的人有獎。`, 'nat', true);
+    for (const c of chars()) if (wdOf(c).god) inbox(c, `【切磋大會】${N.n}的戰士們想跟歐拉麗的冒險者交手。半天後開始，在地面點「出陣」參加。`, 'sys ev');
+  }
+}
+function nwCheck() { // 每天
+  if (W.nw && W.nw.st !== 'done') return;
+  if (W.nwLast && clock().day - W.nwLast < NW.gap) return;
+  const S = natW(), ks = Object.keys(WD.NATIONS);
+  const foe = ks.filter((k) => S[k].rel <= NW.warRel).sort((a, b) => S[a].rel - S[b].rel)[0];
+  if (foe && rnd() < .3) return nwStart(foe, 'war');
+  const fr = ks.filter((k) => S[k].rel >= NW.cupRel && WD.NATIONS[k].duel >= .2);
+  if (fr.length && rnd() < .2) return nwStart(pick(fr), 'cup');
+}
+function nwHour() {
+  const E_ = W.nw; if (!E_ || E_.st === 'done' || W.sec < E_.at) return;
+  if (E_.st === 'ann') { E_.st = 'on'; E_.at = W.sec + DAY; addNews(E_.kind === 'war' ? `【世界】${WD.NATIONS[E_.k].n}軍到了城外！冒險者們陸續出城迎戰。` : `【世界】切磋大會開始了！城外的比武場擠滿了看熱鬧的人。`, 'nat', true); return; }
+  if (E_.st === 'on') nwEnd(E_);
+}
+function nwGo(c) {
+  const E_ = W.nw, d = wdOf(c);
+  if (!E_ || E_.st !== 'on') return '現在沒有可以出陣的戰場。';
+  if (!d.god) return '要先加入眷族。';
+  if (E_.who[c.id]) return '你這一場已經出陣過了。';
+  E_.who[c.id] = { n: c.name, best: 0, at: W.sec };
+  return arenaStart(c, 'nat', { fam: E_.k, cup: E_.kind === 'cup', list: E_.foes.map((e) => ({ ...e })) });
+}
+function nwScore(c, cleared) {
+  const E_ = W.nw; if (!E_ || !E_.who[c.id]) return;
+  const r = E_.who[c.id]; r.best = Math.max(r.best, cleared); r.at = W.sec;
+  A.log(c, 'sys', `${E_.kind === 'war' ? '【城外戰場】' : '【切磋大會】'}你打倒了 ${cleared}/${NW.n} 個對手。`);
+}
+function nwEnd(E_) {
+  E_.st = 'done'; E_.doneAt = clock().day;
+  const N = WD.NATIONS[E_.k], S = natW(), s = S[E_.k], O = orarioPop();
+  const ppl = Object.entries(E_.who).sort((a, b) => b[1].best - a[1].best || a[1].at - b[1].at);
+  const sum = ppl.reduce((t, [, r]) => t + r.best, 0);
+  if (E_.kind === 'war') {
+    const our = natPow(O.n, O.avg) * .4 * (.8 + rnd() * .4) + sum * 120, their = natPow(s.pop, s.avg) * .6 * (.8 + rnd() * .4);
+    const win = our >= their; E_.res = { win, sum };
+    s.rel = clamp(s.rel + (win ? 25 : 10), -100, 100); s.pop = Math.round(s.pop * (win ? .93 : .98));
+    addNews(win ? `【世界】${N.n}軍撤退了！歐拉麗守住了。${ppl.length ? `城外的戰場上，${ppl.slice(0, 3).map(([, r]) => r.n).join('、')} 打得最兇。` : '這次大眷族一手包辦，冒險者們都沒出場。'}` : `【世界】歐拉麗吃了敗仗……${N.n}軍搶走了一批魔石才撤退。魔石的收購價會低迷一陣子。`, 'nat', true);
+    if (!win) marketShock(Object.keys(W.mkt).filter(() => rnd() < .1).slice(0, 5), -.15, `${N.n}的掠奪`);
+    for (const [i, [id, r]] of ppl.entries()) {
+      const c = chars().find((o) => o.id === id); if (!c) continue;
+      const v = Math.round((2000 + 2500 * (c.lv || 1)) * (r.best / NW.n) * (win ? 1 : .5) + (i === 0 && r.best ? 5000 * (c.lv || 1) : 0));
+      c.money += v; addGuild(c, r.best); if (wdOf(c).god) famPts(wdOf(c).god, 40 * r.best);
+      inbox(c, `【城外戰場】${win ? '歐拉麗贏了！' : '歐拉麗輸了……'}你打倒了 ${r.best} 個敵人${i === 0 && r.best ? '，是全城最多的' : ''}。公會發給你 ₣${fmt(v)}。`, 'loot ev');
+    }
+  } else {
+    s.rel = clamp(s.rel + 5, -100, 100);
+    const champ = ppl[0] && ppl[0][1].best ? ppl[0] : null; E_.res = { champ: champ && champ[1].n, sum };
+    addNews(`【世界】切磋大會結束了。${champ ? `打得最好的是 ${champ[1].n}（${champ[1].best}/${NW.n}），${N.n}的人送上了獎品。` : `${N.n}的戰士們有點失望——歐拉麗的冒險者都沒來。`}`, 'nat', true);
+    for (const [i, [id, r]] of ppl.entries()) {
+      const c = chars().find((o) => o.id === id); if (!c) continue;
+      const v = Math.round((1500 + 1500 * (c.lv || 1)) * (r.best / NW.n) * (i === 0 ? 3 : 1));
+      c.money += v; addRep(c, 'ganesha', 1);
+      inbox(c, `【切磋大會】你打倒了 ${r.best}/${NW.n} 個對手${i === 0 && r.best ? '，拿下了第一' : `，第 ${i + 1} 名`}。獎品 ₣${fmt(v)}。`, 'loot ev');
+    }
+  }
+}
+function nwView(c) {
+  const E_ = W.nw; if (!E_ || (E_.st === 'done' && clock().day - E_.doneAt > 1)) return null;
+  const N = WD.NATIONS[E_.k];
+  return { kind: E_.kind, n: N.n, st: E_.st, left: Math.max(0, Math.round((E_.at - W.sec) / 60)), went: !!E_.who[c.id], my: E_.who[c.id] ? E_.who[c.id].best : null,
+    ppl: Object.values(E_.who).sort((a, b) => b.best - a.best).slice(0, 5).map((r) => ({ n: r.n, best: r.best })), res: E_.res || null, foes: E_.foes.map((e) => ({ n: e.n, lv: e.lv })) };
+}
+// ---------------- 人口成長與移入（N4）----------------
+// 每天：外國的冒險者陸續搬來（歐拉麗在國力、野外大討伐的排名越前面，來的越多）；
+// 人口每多一截，城裡會冒出新的小眷族；偶爾整個眷族從外國搬來。NPC 總數有上限。
+const POP = { cap: 460, found: 300, foundStep: 40 };
+function natRankBonus() {
+  const S = natW(), O = orarioPop(), ours = natPow(O.n, O.avg);
+  const pos = 1 + Object.values(S).filter((s) => natPow(s.pop, s.avg) > ours).length;
+  const hist = (W.wh && W.wh.hist || []).slice(-3), wins = hist.filter((h) => h.rank[0] === 'orario').length;
+  return (pos === 1 ? 1.5 : pos === 2 ? 1 : .6) + .4 * wins;
+}
+function mkImmigrant(fam, k, lv) {
+  const N = WD.NATIONS[k];
+  let name; for (let i = 0; i < 20; i++) { name = `${pick(WD.GIVEN)}・${pick(WD.FAMILY)}`; if (!W.npcs.some((n) => n.n === name)) break; }
+  const wt = pick(Object.keys(WD.WEAPN)), pers = pick(Object.keys(WD.PERS));
+  const intro = `從${N.n}來的。聽說歐拉麗的地下城能讓人變強。`;
+  const n = mkNpc([`r${++W.seq}`, name, fam, lv, wt, pers, lv >= 2 ? (VET_STYLE[wt] || '動作俐落') : WD.STYLE_ROOKIE[wt], intro, null, null]);
+  n.exc = 0; n.born = clock().day; n.from = k;
+  if (lv >= 2) { const t = npcTitle(n); n.alias = t.title; n.ruby = t.ruby; }
+  W.npcs.push(n); W.stat.rookies++;
+  return n;
+}
+function natLv(k) { const a = natW()[k].avg; return clamp(Math.round(a + (rnd() - .5) * 1.6), 1, 5); }
+function addFam(k) {
+  W.newFams = W.newFams || []; if (W.newFams.includes(k)) return false;
+  W.newFams.push(k); WD.FAMS[k] = WD.NEWFAMS[k]; normalize(W);
+  return true;
+}
+function popDaily() {
+  const live = W.npcs.filter(alive).length; if (live >= POP.cap) return;
+  const S = natW(), b = natRankBonus(), ks = Object.keys(WD.NATIONS);
+  // 個別移入：一天 0–3 人，加入現有的小眷族
+  const n = Math.floor(rnd() * 2 * b);
+  const smalls = Object.keys(WD.FAMS).filter((k) => !BIG.has(k) && k !== 'thanatos' && k !== 'hestia' && !pcMembers(k).length);
+  for (let i = 0; i < n && smalls.length; i++) {
+    const k = pick(ks.filter((x) => S[x].pop > 100)); if (!k) break;
+    const f = pick(smalls), x = mkImmigrant(f, k, natLv(k)); S[k].pop -= 1;
+    addNews(`${x.n}（Lv.${x.lv}）從${WD.NATIONS[k].n}來到歐拉麗，加入了${famN(f)}。`, 'rookie');
+  }
+  const left = Object.keys(WD.NEWFAMS).filter((k) => !(W.newFams || []).includes(k)); if (!left.length) return;
+  // 整個眷族移入
+  const im = left.filter((k) => WD.NEWFAMS[k].from && S[WD.NEWFAMS[k].from].pop > 150);
+  if (im.length && rnd() < .04 * b) {
+    const k = pick(im), F = WD.NEWFAMS[k], from = F.from, m = 4 + Math.floor(rnd() * 5);
+    addFam(k);
+    for (let i = 0; i < m; i++) mkImmigrant(k, from, natLv(from));
+    S[from].pop -= m; S[from].rel = clamp(S[from].rel - (from === 'rakia' ? 8 : 2), -100, 100);
+    addNews(`【移入】${F.god}帶著整個眷族（${m} 人）從${WD.NATIONS[from].n}搬到了歐拉麗！新的本部在${F.loc}。`, 'nat', true);
+    return;
+  }
+  // 城裡成立新的眷族：人口每多一截
+  const O = orarioPop(), founded = (W.newFams || []).filter((k) => !WD.NEWFAMS[k].from).length;
+  const loc = left.filter((k) => !WD.NEWFAMS[k].from);
+  if (loc.length && O.n >= POP.found + POP.foundStep * founded && rnd() < .15) {
+    const k = loc[0], F = WD.NEWFAMS[k]; addFam(k);
+    for (let i = 0; i < 3; i++) registerRookie(k);
+    addNews(`【新眷族】歐拉麗的人越來越多了——${F.god}在${F.loc}成立了「${F.n}」。`, 'nat', true);
+  }
+}
 function natView() {
   const S = natW(), O = orarioPop();
   const L = [{ k: 'orario', n: '歐拉麗', god: '（眾神）', d: '世界的中心，迷宮都市。地下城就在巴別塔底下。', pop: O.n, avg: Math.round(O.avg * 100) / 100, pow: natPow(O.n, O.avg), me: true }];
@@ -2960,7 +3110,7 @@ function heavyView(c) {
     .sort((a, b) => (a.f || 99) - (b.f || 99) || a.base - b.base);
   o.roster = W.npcs.map((n) => npcView(c, n));
   o.rank = rankView(c);
-  o.nat = natView(); o.wh = whView(c);
+  o.nat = natView(); o.wh = whView(c); o.nw = nwView(c);
   o.tavern = W.npcs.filter((n) => n.st === 'tav').map((n) => npcView(c, n));
   o.rumor = d.rumor;
   o.passed = d.passed.filter((p) => day - p.day <= 2).map((p) => { const n = npcById(p.id); return n ? { id: p.id, n: n.n, f: p.f } : null; }).filter(Boolean);
@@ -3003,4 +3153,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e) }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck() }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e) }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
