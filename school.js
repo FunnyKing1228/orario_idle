@@ -133,6 +133,17 @@ H.on('command', (c, m) => (m.a === 'sch_host' ? host(c, String(m.id), String(m.k
 // 走到學生不能去的樓層，學生會自己折返（實習中斷、好感下降）；你倒下的話學生也受了傷，被老師約談（好感、公會評價下降）。
 // 模擬戰：三個學生組隊挑戰你（練習用，不影響成長），一天一次。學區點數之後拿來上老師的課。
 const INT = { cap: { 1: 5, 2: 7, 3: 9 }, grade: [[150, 'S', 20, 5], [80, 'A', 15, 3], [30, 'B', 10, 2], [0, 'C', 4, 1]], turnBack: 10, faintAff: 15, faintGuild: 3 };
+// 實習途中學生的反應（照打倒的數量，每個門檻只說一次）
+const INT_TALK = {
+  5: ' 躲在你背後，抱著筆記本一直寫。',
+  15: ' 小聲地說：「原來要先看腳步……」',
+  30: ' 已經不怕了，開始幫你注意後面有沒有怪物。',
+  55: ' 撿起掉在地上的魔石，擦乾淨才收進袋子裡。',
+  80: ' 看你的眼神完全變了：「回去一定要跟同學講。」',
+  120: ' 的筆記本已經寫到最後一頁，開始寫在手臂上。',
+  150: ' 喘著氣跟上來：「這、這就是冒險者的日常嗎……」',
+};
+const INT_BYE = { S: '「我……我以後也想變成這樣的冒險者！」', A: '「今天真的學到好多！」', B: '「謝謝你帶我下去。」', C: '「下次可以再帶我去嗎？」' };
 const MOCK = { n: 3, winAff: 5, loseAff: 8, winP: 2, loseP: 1 };
 const capOf = (s) => INT.cap[s.lv] || 5;
 const sp = (c, v) => { const d = X().wdOf(c); d.schP = (d.schP || 0) + v; d.ver++; };
@@ -165,7 +176,7 @@ function endIntern(c, why) {
   } else {
     const G = INT.grade.find(([n]) => I.kills >= n);
     add(G[2]); sp(c, G[3]); if (s) s.learn = c.wt;
-    A.inbox(c, `【學區】實習結束。${I.n} 跟著你打倒了 ${I.kills} 隻，評分 ${G[1]}。學區點數 +${G[3]}。「我學到好多！」`, 'loot ev');
+    A.inbox(c, `【學區】實習結束。${I.n} 跟著你打倒了 ${I.kills} 隻，評分 ${G[1]}。學區點數 +${G[3]}。${INT_BYE[G[1]]}`, 'loot ev');
   }
   A.W.ver++;
 }
@@ -173,6 +184,7 @@ H.on('kill', (c) => {
   const I = c.intern; if (!I || !c.loc || c.loc.town) return;
   if (c.loc.f > I.cap) return endIntern(c, 'deep');
   I.kills++;
+  const L = INT_TALK[I.kills]; if (L) H.api.log(c, 'sys', `【學區】${I.n}${L}`);
 });
 H.on('faint', (c) => { if (c.intern) endIntern(c, 'faint'); });
 H.on('town', (c, fainted) => { if (c.intern) endIntern(c, fainted ? 'faint' : 'ok'); });
@@ -268,4 +280,4 @@ function buyPin(c) {
 }
 H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : undefined));
 
-module.exports = { TEACH, VET, FEST, lesson, vet, buyPin, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };
+module.exports = { INT_TALK, TEACH, VET, FEST, lesson, vet, buyPin, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };

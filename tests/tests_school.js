@@ -1,4 +1,5 @@
 'use strict';
+const INT_LINES = () => require('../school').INT_TALK;
 // 學區第一段（12-08）：預告、靠岸、參訪、接待、畢業生來應徵或加入別的眷族、開船
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_school_tmp';
@@ -48,6 +49,7 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   t('一次只能帶一個', E.command(c, { a: 'sch_intern', id: sc.stu[3].id }).includes('已經'));
   c.loc = { f: 3, zone: 'main' }; for (let i = 0; i < 90; i++) H.run('kill', c, {});
   t('記打倒數', c.intern.kills === 90);
+  t('實習途中學生有反應（不洗版）', ((n) => n === 5)(c.log.filter((l) => Object.values(INT_LINES()).some((x) => (l.s || '').endsWith(x))).length), c.log.map((l) => l.s));
   const p0 = c.wd.schP || 0; c.loc = { town: true }; H.run('town', c, false);
   t('回地面結算：A、好感 +15、點數 +3', !c.intern && st.aff.sc === 15 && c.wd.schP === p0 + 3 && st.learn === 'sword', [st.aff, c.wd.schP]);
   t('同一天不能再帶同一個', E.command(c, { a: 'sch_intern', id: st.id }).includes('今天'));
