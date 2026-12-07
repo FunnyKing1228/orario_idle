@@ -392,10 +392,15 @@
             h += Wh.rank.map((x, i) => `<div class="row small"><span class="wrkp">${i + 1}</span><b class="${x.k === 'orario' ? 'gold' : ''}">${esc(x.n)}</b><span class="sp"></span>${pbar(x.v / mx * 100)}<span>${fmt(x.v)}</span></div>`).join('');
             h += `<div class="small mt">冒險者們的戰果 ${fmt(Wh.pc)}${Wh.me ? `・你第 <b class="gold">${Wh.me.pos}</b> 名（${fmt(Wh.me.v)}）` : '・你還沒有戰果'}</div>`;
             if (Wh.top.length) h += `<div class="dim small">${Wh.top.map((x, i) => `${i + 1}. ${esc(x.n)} ${fmt(x.v)}`).join('　')}</div>`;
-            h += '<div class="dim small">歐拉麗拿第一：全城的冒險者得到「世界的祝福」（現實 2 小時）。貢獻前三名不管輸贏都有祝福，贏了更強（現實 3 小時）。</div>';
+            if (Wh.fam && Wh.fam.length) {
+              h += '<div class="cardh mt">眷族的貢獻</div>';
+              h += Wh.fam.map((x, i) => `<div class="row small"><span class="wrkp">${i + 1}</span><b class="${x.me ? 'gold' : ''}">${esc(x.n)}</b><span class="sp"></span><span>${fmt(x.v)}</span></div>`).join('');
+              if (Wh.myFam && Wh.myFam.pos > 5) h += `<div class="row small"><span class="wrkp">${Wh.myFam.pos}</span><b class="gold">${esc(Wh.myFam.n)}</b><span class="sp"></span><span>${fmt(Wh.myFam.v)}</span></div>`;
+            }
+            h += '<div class="dim small">歐拉麗拿第一：全城的冒險者得到「世界的祝福」（現實 2 小時）。貢獻前三名不管輸贏都有祝福，贏了更強（現實 3 小時）。出力前三名的眷族，公會另外送謝禮。</div>';
           } else if (Wh.st === 'ann') h += `<div class="cardh">野外大討伐 <span class="gold small">${mins(Wh.left)}後開始</span></div>`;
           else h += `<div class="dim small mt">下一次野外大討伐：約 ${mins(Wh.left)}後</div>`;
-          if (Wh.last && Wh.st !== 'on') h += `<div class="small">上一次（第 ${Wh.last.d} 天）：${Wh.last.rank.map((x, i) => `${i + 1}. ${esc(x.n)}`).join('　')}${Wh.last.top.length ? `<div class="dim small">歐拉麗貢獻：${Wh.last.top.map((x) => esc(x.n)).join('、')}</div>` : ''}</div>`;
+          if (Wh.last && Wh.st !== 'on') h += `<div class="small">上一次（第 ${Wh.last.d} 天）：${Wh.last.rank.map((x, i) => `${i + 1}. ${esc(x.n)}`).join('　')}${Wh.last.fam && Wh.last.fam.length ? `<div class="dim small">眷族：${Wh.last.fam.map((x, i) => `${i + 1}. ${esc(x.n)}`).join('　')}</div>` : ''}${Wh.last.top.length ? `<div class="dim small">歐拉麗貢獻：${Wh.last.top.map((x) => esc(x.n)).join('、')}</div>` : ''}</div>`;
         }
         h += `<div class="wnats">${N.list.map((x, i) => `<div class="wnat ${x.me ? 'me' : ''}"><div class="wch"><span class="wrkp">${i + 1}</span><b>${esc(x.n)}</b><span class="dim small">${esc(x.god)}</span><span class="sp"></span>${x.me ? '<span class="gold small">我們的城市</span>' : `<span class="small ${x.rel >= 10 ? 'green' : x.rel <= -20 ? 'red' : ''}">${esc(x.relN)}</span>`}</div>
           <div class="small">有恩惠的人 ${fmt(x.pop)}・平均 Lv.${x.avg.toFixed(2)}・國力 ${fmt(x.pow)}</div><div class="dim small">${esc(x.d)}</div></div>`).join('')}</div>`;
