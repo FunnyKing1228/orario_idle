@@ -229,7 +229,9 @@ function rollDrop(rnd, f, rareMon, k = 1) {
   if (!(rareMon || rnd() < DROP.chance * k * DEEP_DROP_K(f))) return null;
   const Q = rareMon ? DROP.qRare : DROP.q, ks = Object.keys(Q);
   const q = ks[pickW(rnd, ks.map((k) => Q[k]))];
-  return makeItem(rnd, { band: bandOf(f), q, f });
+  const it = makeItem(rnd, { band: bandOf(f), q, f });
+  it.n = require('./dropnames').flavor(it); // R3：照樓層的怪和素材取名（不吃亂數）
+  return it;
 }
 
 // ---------------- 強化（SAO 的公式）----------------
