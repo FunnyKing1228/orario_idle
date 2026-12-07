@@ -102,6 +102,7 @@ H.on('command', (c, m) => {
 const view = (it) => (it && it.mw ? { el: MW_EL[it.mw.el], dur: it.mw.dur, max: it.mw.max, k: MW_G[it.mw.g].k, cd: MW_G[it.mw.g].cd, fix: fixCost(it) } : null);
 // 工房的架子
 const shopView = () => ({ el: MW_EL, subs: SUBS.map((s) => ({ k: s, n: D.WTYPE[s].n })),
-  g: Object.fromEntries(Object.entries(MW_G).map(([g, G]) => [g, { n: G.n, k: G.k, dur: G.dur, cd: G.cd, cost: Object.fromEntries(SUBS.map((s) => [s, (spec(s, g) || {}).cost || 0])) }])) });
+  g: Object.fromEntries(Object.entries(MW_G).map(([g, G]) => [g, { n: G.n, k: G.k, dur: G.dur, cd: G.cd, cost: Object.fromEntries(SUBS.map((s) => [s, (spec(s, g) || {}).cost || 0])),
+    st: Object.fromEntries(SUBS.map((s) => [s, Object.entries((spec(s, g) || {}).fixed || {}).map(([k, v]) => I.fmtStat(k, v)).join('、')])) }])) });
 
 module.exports = { MW, MW_G, MW_EL, SUBS, make, spec, refOf, view, shopView, fixCost, _release: release, live };
