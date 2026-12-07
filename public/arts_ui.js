@@ -13,7 +13,7 @@
   });
 
   const SUBS = [['gam', '戰術清單'], ['art', '武技'], ['mag', '魔法'], ['sty', '流派']];
-  const el = OI.tab('arts', '戰技', render, 'shop');
+  const el = OI.tab('arts', '戰技', render, 'forge'); // 獨立的分頁，放在「裝備」後面（原本是「設定」底下的子分頁）
   el.innerHTML = '<div class="dim">讀取中…</div>';
 
   // ---------------- 小工具 ----------------
