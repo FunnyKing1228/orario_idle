@@ -1180,6 +1180,7 @@ function hourly() {
   if (h === 0) daily(day);
   for (const c of chars()) { const d = wdOf(c); if (d.god && !d.whim) whimNew(c); } // 剛加入眷族、或神意出現之前的舊存檔
   npcHour();
+  pexpHour();
   packHour();
   xenosArc();
   expHour();
@@ -1716,6 +1717,87 @@ function whimBuy(c, k) {
   return null;
 }
 
+// ---------------- 玩家的遠征（K8）----------------
+// Lv3 以後才開（B1–18 的成長不受影響）。在地面成立：目標樓層（比最深多 1–5 層）＋補給。
+// 遠征中：藥水用完從補給拿；補給每個世界小時照人數消耗；回地面＝在最後到的樓層紮營（B18／B50 以外要花補給），下次從營地出發（也花補給，抵掉省下的路）。
+// 抵達目標樓層：成功（法利、眷族聲望、新聞、到達紀錄）。倒下或超過三天：失敗。只在線才推進（離線的人坐在角落，不吃補給）。
+const PEXP = { minLv: 3, maxAhead: 5, supCost: 120, supMax: 200, eatH: .1, camp: 5, goPer: 5, days: 3, safe: [18, 50] };
+const pexpOf = (c) => wdOf(c).pexp || null;
+function pexpStart(c, to, sup) {
+  const d = wdOf(c), mf = c.maxFloor || 1;
+  if (!c.loc.town) return '要在地面成立遠征。';
+  if (d.pexp) return '已經有一支遠征了。';
+  if ((c.lv || 1) < PEXP.minLv) return `要 Lv.${PEXP.minLv} 才能帶隊遠征。`;
+  to = Math.floor(Number(to)); sup = Math.floor(Number(sup));
+  if (!(to > mf && to <= Math.min(D.MAX_FLOOR, mf + PEXP.maxAhead))) return `目標要比你到過最深的 B${mf} 再深 1–${PEXP.maxAhead} 層。`;
+  if (!(sup >= 10 && sup <= PEXP.supMax)) return `補給 10–${PEXP.supMax} 份。`;
+  const cost = sup * PEXP.supCost; if (c.money < cost) return `補給要 ₣${fmt(cost)}。`;
+  c.money -= cost;
+  d.pexp = { to, from: mf, sup, sup0: sup, until: W.sec + DAY * PEXP.days, camp: null, at: null, day: clock().day };
+  d.ver++; W.ver++;
+  addNews(`${c.name}${d.god ? `（${famN(d.god)}）` : ''}組了一支遠征，目標 B${to}。`, 'exp');
+  A.log(c, 'feat', `【遠征】目標 B${to}。補給 ${sup} 份裝上了推車。期限三天。`);
+  return null;
+}
+function pexpEnd(c, ok, why) {
+  const d = wdOf(c), x = d.pexp; if (!x) return;
+  d.pexp = null; d.ver++; W.ver++;
+  if (!ok) { A.log(c, 'danger', `【遠征】${why}遠征失敗了。剩下的補給（${Math.floor(x.sup)} 份）拿不回來了。`); addNews(`${c.name} 的遠征（目標 B${x.to}）失敗了。`, 'exp'); return; }
+  const v = Math.round(floorHourV(x.to) * 4 * (x.to - x.from + 1) / 2);
+  c.money += v; if (d.god) famPts(d.god, 120 * (x.to - x.from));
+  for (let i = 0; i < 2; i++) { const it = I.rollDrop(A.R, x.to, true, 1); if (it) A.pickUp(c, it); }
+  W.deepRec = W.deepRec || {};
+  const first = !W.deepRec[x.to];
+  if (first) W.deepRec[x.to] = { n: c.name, fam: d.god ? famN(d.god) : '', day: clock().day };
+  A.log(c, 'loot q-named', `【遠征】抵達 B${x.to}！遠征成功。公會的報酬 ₣${fmt(v)}，眷族的名聲傳開了。${first ? `你的名字被記在 B${x.to} 的到達紀錄上。` : ''}`);
+  addNews(`${c.name}${d.god ? `（${famN(d.god)}）` : ''}的遠征抵達了 B${x.to}！${first ? '——這一層的第一個到達紀錄。' : ''}`, 'exp', true);
+}
+function pexpKill(c) {
+  const x = pexpOf(c); if (!x || c.loc.town || !c.loc.f) return;
+  x.at = Math.max(x.at || 0, c.loc.f);
+  if (c.potions <= 1 && x.sup >= 1) { const n = Math.min(Math.floor(x.sup), require('./engine').potCap(c) - c.potions); if (n > 0) { x.sup -= n; c.potions += n; A.log(c, 'loot', `從遠征的補給裡拿了 ${n} 瓶藥水（剩 ${Math.floor(x.sup)} 份）。`); } }
+  if ((c.maxFloor || 1) >= x.to) pexpEnd(c, true);
+}
+function pexpHour() {
+  for (const c of chars()) {
+    const x = pexpOf(c); if (!x) continue;
+    if (W.sec > x.until) { pexpEnd(c, false, '期限到了。'); continue; }
+    if (c.loc.town || c.trip || c.state === 'away') continue;
+    const was = x.sup; x.sup = Math.max(0, x.sup - PEXP.eatH * (1 + ((c.party && c.party.mem) || []).filter((m) => !m.ko).length));
+    if (was >= 10 && x.sup < 10) A.log(c, 'danger', '【遠征】補給快見底了。要撤退，還是硬推？');
+    else if (was > 0 && x.sup <= 0) A.log(c, 'danger', '【遠征】補給吃完了。接下來只能靠身上的東西。');
+  }
+}
+// 回到地面：倒下＝失敗；自己回來＝在最後到的樓層紮營（安全樓層免費，臨時營地花補給）
+function pexpTown(c, fainted) {
+  const x = pexpOf(c); if (!x) return;
+  if (fainted) { pexpEnd(c, false, '你倒下了，隊伍被抬回地面。'); return; }
+  if (!x.at || x.at <= D.SAFE_FLOOR - 1) { x.camp = null; return; }
+  const free = PEXP.safe.includes(x.at);
+  if (!free && x.sup < PEXP.camp) { x.camp = null; A.log(c, 'sys', '【遠征】補給不夠紮營，營地收掉了。下次要從地面走下去。'); return; }
+  if (!free) x.sup -= PEXP.camp;
+  x.camp = x.at; wdOf(c).ver++;
+  A.log(c, 'sys', `【遠征】在 B${x.at} ${free ? '的安全樓層' : '搭了臨時營地（補給 −' + PEXP.camp + '）'}留下了營地。`);
+}
+// 從營地出發：直接到營地那一層（花補給，抵掉省下的路）
+function pexpGo(c) {
+  const x = pexpOf(c); if (!x || !x.camp) return '沒有營地。';
+  if (!c.loc.town || c.trip) return '要在地面。';
+  const need = Math.ceil(x.camp / PEXP.goPer); if (x.sup < need) return `回營地要 ${need} 份補給。`;
+  const f = x.camp, z = D.FLOORS[f].areas[0].k;
+  const E = require('./engine'), err = E.goDungeon(c, f, z); if (err) return err;
+  x.sup -= need; if (c.trip) { c.trip.left = Math.min(c.trip.left, 10); c.trip.total = Math.max(10, c.trip.total); }
+  A.log(c, 'sys', `【遠征】走補給隊打通的近路回到營地（補給 −${need}）。`);
+  return null;
+}
+function pexpView(c) {
+  const x = pexpOf(c), mf = c.maxFloor || 1;
+  const o = { can: (c.lv || 1) >= PEXP.minLv, mf, maxTo: Math.min(D.MAX_FLOOR, mf + PEXP.maxAhead), supCost: PEXP.supCost, supMax: PEXP.supMax, minLv: PEXP.minLv };
+  if (x) o.on = { to: x.to, sup: Math.floor(x.sup), sup0: x.sup0, camp: x.camp, at: x.at, left: Math.max(0, Math.round((x.until - W.sec) / 60)), go: x.camp ? Math.ceil(x.camp / PEXP.goPer) : 0 };
+  o.rec = Object.entries(W.deepRec || {}).sort((a, b) => b[0] - a[0]).slice(0, 5).map(([f, r]) => ({ f: +f, n: r.n, fam: r.fam }));
+  return o;
+}
+
 // ---------------- 地城的生態（K6）----------------
 // 每個區域一個看不見的狩獵壓力（全伺服器共用）：擊殺加上去，時間退掉。壓力高 → 稀有怪、強化種變多；到頂出現區域之主。
 const ECO = { perKill: 1 / 60, keep: .65, lordAt: 100, lordP: .08, minF: 3 };
@@ -1791,6 +1873,7 @@ H.on('kill', (c, m) => {
   const d = wdOf(c), x = wx(c), f = c.loc.f;
   ecoKill(c, m);
   whimKill(c, m);
+  pexpKill(c);
   packKill(c);
   rvKill(c);
   if (m.xen != null) xenosKilled(c, m);
@@ -1918,6 +2001,7 @@ H.on('faint', (c) => {
 });
 
 H.on('town', (c, fainted) => {
+  pexpTown(c, fainted);
   if (wdOf(c).god) whimTown(c);
   ensure();
   const d = wdOf(c), x = wx(c);
@@ -2272,6 +2356,9 @@ function cmd(c, m) {
       return null;
     }
     case 'w_whim': return whimBuy(c, String(m.k));
+    case 'w_pexp': return pexpStart(c, m.to, m.sup);
+    case 'w_pexpgo': return pexpGo(c);
+    case 'w_pexpq': { if (!pexpOf(c)) return '沒有遠征。'; if (!c.loc.town) return '要在地面才能解散遠征。'; pexpEnd(c, false, '你解散了隊伍。'); return null; }
     case 'w_rumor': {
       const e = inTownOnly(c); if (e) return e;
       if (c.money < 30) return '一杯麥酒要 ₣30。';
@@ -2493,6 +2580,7 @@ function lightView(c) {
   if (d.titleNew) v.title = d.titleNew;
   if (d.god && d.whim) { const w = d.whim; v.whim = { god: godN(d.god), line: w.line, prog: Math.min(w.n, whimProg(c)), n: w.n, done: !!w.done, left: Math.max(0, (whimWk() + 1) * 7 + 1 - day), trip: w.t === 'trip', mat: w.t === 'mat' }; }
   v.whimPts = d.whimPts || 0; v.whimT = d.whimT || [];
+  v.pexp = pexpView(c);
   { const ep = ecoP(c), e = ecoKey(c) && W.eco && W.eco[ecoKey(c)]; if (e && e.lord) v.eco = '有什麼大東西在這附近進食。'; else if (ep >= 60) v.eco = '地上幾乎看不到魔石，強化種的氣息很濃。'; else if (ep >= 30) v.eco = '怪物好像變少了，岩壁上有被啃過的魔石碎片。'; }
   const w = d.god && W.wars.find((y) => y.pc && y.b === d.god && y.phase !== 'done');
   if (w) v.war = { id: w.id, a: w.a, aN: famN(w.a), god: godN(w.a), phase: w.phase, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
@@ -2595,4 +2683,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pexp: { PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };

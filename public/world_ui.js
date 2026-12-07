@@ -156,13 +156,31 @@
   // ---------------- 「眷族」分頁 ----------------
   OI.tab('fam', '眷族', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
-    OI.once('x_fam', [WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
+    OI.once('x_fam', [WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, JSON.stringify(v.world && v.world.pexp)], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
   }, 'gear');
 
   const JOB_ORDER = ['dun', 'gather', 'work', 'guard', 'train'];
   const JOB_ICON = { dun: '⚔', gather: '✿', work: '☕', guard: '⛨', train: '◎' };
   const ROLE_CLS = { front: 'rf', back: 'rb', heal: 'rh' };
   const pbar = (pct, cls = '') => `<span class="wpb ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
+  // 玩家的遠征（Lv3 以後）
+  function pexpHtml(v, town) {
+    const P = v.world && v.world.pexp; if (!P) return '';
+    let h = `<div class="cardh">遠征 <span class="dim small">${P.can ? `到過最深 B${P.mf}` : `Lv.${P.minLv} 以後才能帶隊`}</span></div>`;
+    if (P.on) {
+      const o = P.on;
+      h += `<div class="wbnt"><div class="wch"><b>目標 B${o.to}</b><span class="sp"></span><span class="dim small">剩約 ${Math.floor(o.left / 60)} 小時 ${o.left % 60} 分</span></div>
+        <div class="row small"><span>補給 <b>${o.sup}</b>/${o.sup0}</span>${pbar(o.sup / o.sup0 * 100, 'o')}<span class="dim">${o.camp ? `・營地 B${o.camp}` : o.at ? `・最遠到 B${o.at}` : ''}</span></div>
+        <div class="row">${o.camp ? `<button class="btn small primary" data-wa="w_pexpgo" ${dis(!town || o.sup < o.go, !town ? '要在地面' : '補給不夠')}>回營地（補給 −${o.go}）</button>` : ''}<button class="btn small" data-wa="w_pexpq" ${dis(!town, '要在地面')}>解散</button></div></div>`;
+    } else if (P.can) {
+      let opt = ''; for (let f = P.mf + 1; f <= P.maxTo; f++) opt += `<option value="${f}">B${f}</option>`;
+      h += `<div class="dim small">帶著補給往下推。補給吃完就只能靠自己；回到地面會在最後到的樓層留營地，下次直接從那裡出發。</div>
+        <div class="row"><span class="small">目標</span><select id="wPxTo">${opt}</select><span class="small">補給</span><input id="wPxSup" type="number" min="10" max="${P.supMax}" value="40" class="winp" style="width:5em"><span class="dim small">每份 ₣${fmt(P.supCost)}</span>
+        <button class="btn small" data-wa="w_pexp" ${dis(!town, '要在地面')}>出發</button></div>`;
+    }
+    if (P.rec && P.rec.length) h += `<div class="dim small">到達紀錄：${P.rec.map((r) => `B${r.f} ${esc(r.n)}${r.fam ? `（${esc(r.fam)}）` : ''}`).join('・')}</div>`;
+    return h;
+  }
   // 神意（主神每週的要求）
   function whimHtml(v, town) {
     const w = v.world || {}, x = w.whim, S = WH.whimShop || {};
@@ -183,6 +201,7 @@
         <div class="wq">「${esc(my.line)}」</div><div class="dim small">${esc(my.pers)}</div>
         <div class="wperk"><b>【${esc(my.perk.n)}】</b>${esc(my.perk.d)}</div></div>`;
       h += whimHtml(v, town);
+      h += pexpHtml(v, town);
       // 眷族概況
       const prev = [0, 100, 300, 700, 1500, 3000, 6000, 12000, 24000, 50000].filter((x) => x <= my.pts).pop() || 0;
       const rpct = my.next ? (my.pts - prev) / (my.next - prev) * 100 : 100;
@@ -452,6 +471,10 @@
       case 'w_convert': if (confirm(`改宗到${famName(d.wk)}？\n原本的主神會很難過（對原眷族聲望 −20），3 個世界日內不能再改。`)) cmd('w_convert', { fam: d.wk }); return;
       case 'w_trial': if (confirm(`挑戰${famName(d.wk)}的入團考驗？\n在鬥技場連戰 3 場，對手是他們的成員。倒下就失敗（會被抬回去）。`)) cmd('w_trial', { fam: d.wk }); return;
       case 'w_home': return cmd('w_home', { k: d.wk });
+      case 'w_whim': return cmd('w_whim', { k: d.wk });
+      case 'w_pexp': { const to = +($('wPxTo') || {}).value, sup = +($('wPxSup') || {}).value || 0; const P = OI.V && OI.V.world && OI.V.world.pexp;
+        if (confirm(`成立遠征：目標 B${to}，補給 ${sup} 份（₣${fmt(sup * (P ? P.supCost : 0))}）？\n期限三天。倒下就失敗，補給拿不回來。`)) cmd('w_pexp', { to, sup }); return; }
+      case 'w_pexpq': if (confirm('解散遠征？剩下的補給拿不回來。')) cmd('w_pexpq'); return;
       case 'w_job': return cmd('w_job', { id: d.wid, job: d.wk });
       case 'w_hire': case 'w_reject': return cmd(a, { id: d.wid });
       case 'w_dismiss': if (confirm(`請 ${d.wk} 離開眷族？\n他會改宗到別的小眷族，對你的好感度會下降。`)) cmd('w_dismiss', { id: d.wid }); return;
