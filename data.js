@@ -97,6 +97,8 @@ const MON = {
   wwyvern: { n: '荒野飛龍',   lv: 43, hp: 900, atk: 96, def: 20, spd: 100, dex: 230, val: 3400, tags: ['flying'], weak: ['wind', 'ice'], tele: { every: 3, k: 2.6, n: '在高空盤旋', verb: '俯衝抓起最虛弱的人', tg: 'weak', st: { bleed: [.8, 6] } } },
   hwolf:   { n: '荒野狼群',   lv: 41, hp: 700, atk: 82, def: 16, spd: 105, dex: 220, val: 3100, tags: ['swarm'], weak: ['fire'], tele: { every: 3, k: 1.9, n: '四面八方傳來嚎叫', verb: '整群咬了上來', aoe: 1, st: { bleed: [.5, 6] } } },
   behem:   { n: '古代巨獸',   lv: 45, hp: 6000, atk: 98, def: 44, spd: 40, dex: 160, val: 40000, rare: 1, tags: ['armored', 'regen'], weak: ['thunder'], tele: { every: 4, k: 3, n: '大地開始震動', verb: '整隻踩了下來', aoe: 1, brk: 1, st: { stun: [.8, 2] } } },
+  // 異端兒（world.js XENOS）：會說話的怪物。被打倒時才會變成這個怪（名字照角色換）
+  xenos:   { n: '異端兒',     lv: 26, hp: 700, atk: 50, def: 20, spd: 70, dex: 180, val: 4000, rare: 1, tags: ['berserk'], tele: { every: 3, k: 2, n: '牠哭著舉起了爪子', verb: '拼命地反擊', st: { bleed: [.4, 6] } } },
   // 深層的樓層主（個人戰，DEEP_PLAN）：在主房（lair）裡等你，打倒一次才找得到往下的樓梯；一段時間後會再出現
   balor:   { n: '獨眼巨魔',   lv: 48, hp: 60000, atk: 104, def: 40, spd: 45, dex: 200, val: 120000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'fire'], tele: { every: 3, k: 3, n: '巨大的獨眼開始發光', verb: '一道光束掃過整片荒野', aoe: 1, mag: 1, cast: 1, st: { burn: [1, 8] } } },
   udaeus:  { n: '黑骸骨巨人', lv: 36, hp: 30000, atk: 88, def: 36, spd: 45, dex: 180, val: 60000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'ice'], tele: { every: 3, k: 2.6, n: '從地面拔出一把漆黑的大劍', verb: '黑劍掃過整個白宮', aoe: 1, brk: 1, cast: 1, st: { bleed: [.8, 8] } } },
@@ -185,6 +187,7 @@ const DROPS = {
   hwolf:   [['荒野狼的毛皮', 3600, .3]],
   behem:   [['古代巨獸的骨', 80000, .9]],
   balor:   [['獨眼巨魔的眼', 200000, 1], ['獨眼巨魔的角', 80000, 1]],
+  xenos:   [['異端兒的魔石', 30000, 1]],
   amphis:  [['雙頭水蛇的毒牙', 30000, 1], ['雙頭水蛇的鱗', 16000, 1]],
   // 歌利亞：不從擊殺掉落（機率 0），討伐的結算另外發。放在這裡是為了 priceOf 查得到價格
   goliath: [['歌利亞的牙', 24000, 0], ['歌利亞的皮', 12000, 0], ['歌利亞的魔石碎片', 4000, 0]],

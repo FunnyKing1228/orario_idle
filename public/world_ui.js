@@ -103,12 +103,17 @@
   // 地下城裡的橫幅
   function renderBanner(v, w) {
     const inDun = !v.loc.town && !v.trip;
-    const k = w.offer ? 'offer' : w.arena ? 'arena' : w.duel ? 'duel' : w.rescue ? 'rescue' : w.help ? 'help' : w.philia && w.philia.here ? 'philia' : w.intel != null ? 'intel' : '';
-    ban.hidden = !inDun || !k;
+    const k = w.offer ? 'offer' : w.xesc ? 'xesc' : w.arena ? 'arena' : w.duel ? 'duel' : w.rescue ? 'rescue' : w.help ? 'help' : w.philia && w.philia.here ? 'philia' : w.intel != null ? 'intel' : '';
+    ban.hidden = !k || (!inDun && !(w.offer && w.offer.k === 'ikelos'));
     if (ban.hidden) { mine.ban = ''; return; }
     own('ban', [k, w.offer && w.offer.k, w.offer && w.offer.n, w.arena && w.arena.i, (w.help || w.rescue || w.duel || {}).n], () => {
       ban.className = 'wban ' + k;
-      if (k === 'offer' && w.offer.k === 'trade') ban.innerHTML = `<div><b>【交易】</b>${esc(w.offer.n)} 想用 <b class="gold">₣${w.offer.p}</b> 跟你買一瓶藥水。<span class="wt"></span></div>
+      if (k === 'offer' && w.offer.k === 'xenos') ban.innerHTML = `<div><b class="gold">【異端兒】</b>${esc(w.offer.n)}縮在角落看著你。<span class="wt"></span></div>
+        <div class="row"><button class="btn" data-wa="w_offer" data-wk="1" data-wch="spare">放過牠</button><button class="btn" data-wa="w_offer" data-wk="1" data-wch="help">帶牠離開</button><button class="btn danger-b" data-wa="w_offer" data-wk="1" data-wch="kill">打倒牠</button></div>`;
+      else if (k === 'offer' && w.offer.k === 'ikelos') ban.innerHTML = `<div><b class="red">【伊可洛斯眷族】</b>眼罩男想用 <b class="gold">₣${fmt(w.offer.p)}</b> 買異端兒的情報。<span class="wt"></span></div>
+        <div class="row"><button class="btn danger-b" data-wa="w_offer" data-wk="1">賣</button><button class="btn" data-wa="w_offer" data-wk="0">不賣</button></div>`;
+      else if (k === 'xesc') ban.innerHTML = `<div><b class="gold">【護送】</b>擋住怪物，讓${esc(w.xesc.n)}逃走！<span class="wt"></span></div>`;
+      else if (k === 'offer' && w.offer.k === 'trade') ban.innerHTML = `<div><b>【交易】</b>${esc(w.offer.n)} 想用 <b class="gold">₣${w.offer.p}</b> 跟你買一瓶藥水。<span class="wt"></span></div>
         <div class="row"><button class="btn" data-wa="w_offer" data-wk="1">賣給他</button><button class="btn" data-wa="w_offer" data-wk="0">不賣</button></div>`;
       else if (k === 'offer') ban.innerHTML = `<div><b class="red">【挑戰】</b>${esc(w.offer.n)} 要跟你決鬥（HP 掉到 30% 就算輸，不會倒下）。<span class="wt"></span></div>
         <div class="row"><button class="btn danger-b" data-wa="w_offer" data-wk="1">接受</button><button class="btn" data-wa="w_offer" data-wk="0">拒絕</button><span class="dim small">沒選就當拒絕</span></div>`;
@@ -119,7 +124,7 @@
       else if (k === 'philia') ban.innerHTML = `<div><b class="gold">【怪物祭】</b>在東大街制伏逃走的怪物！已制伏 <b class="wk">0</b> 隻（離開時結算獎金）</div>`;
       else if (k === 'intel') ban.innerHTML = `<div class="dim small">【赫爾墨斯的情報】下一次異常事態大約在 <span class="wi"></span> 後。</div>`;
     });
-    const t = ban.querySelector('.wt'), x = w.offer || w.rescue || w.help;
+    const t = ban.querySelector('.wt'), x = w.offer || w.xesc || w.rescue || w.help;
     if (t && x) t.textContent = `（${x.t} 秒）`;
     const kk = ban.querySelector('.wk'); if (kk && w.philia) kk.textContent = w.philia.k;
     const wi = ban.querySelector('.wi'); if (wi) wi.textContent = w.intel >= 60 ? `${Math.round(w.intel / 60)} 分鐘` : `${w.intel} 秒`;
@@ -419,7 +424,7 @@
       case 'w_recruit': if (confirm(`花 ₣${fmt(+d.wk)} 在公會貼招募告示？\n先從眷族資金扣，不夠的自己出。半天內會有人來應徵。`)) cmd('w_recruit'); return;
       case 'w_war': if (d.wk === 'refuse' && !confirm(`拒絕戰爭遊戲，賠 ₣${fmt(Math.round(((OI.V && OI.V.world.war) || {}).prize / 2 || 0))}？\n拒絕要付一半的賭注當賠款。`)) return; return cmd('w_war', { ans: d.wk });
       case 'w_wargo': if (confirm('出陣？\n在鬥技場連打 5 場（最後一場是團長），倒下或離開就算輸。')) cmd('w_wargo'); return;
-      case 'w_offer': return cmd('w_offer', { yes: d.wk === '1' });
+      case 'w_offer': return cmd('w_offer', { yes: d.wk === '1', ch: d.wch });
       case 'w_seen': return cmd('w_seen', { k: d.wk });
       case 'w_meal': case 'w_hipot': return cmd(a, { k: d.wk, n: +d.wk || 1 });
       case 'w_forge': if (confirm(`訂做${d.wl || '一件裝備'}？`)) cmd('w_forge', { slot: d.wk, src: d.wid }); return;

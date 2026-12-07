@@ -996,6 +996,7 @@ function hourly() {
   if (h === 0) daily(day);
   npcHour();
   packHour();
+  xenosArc();
   expHour();
   recruitHour();
   marketHour();
@@ -1181,17 +1182,124 @@ function duel(c, n) {
   x.offer = { k: 'duel', id: n.id, t: 20 };
   A.log(c, 'danger ev', `【挑戰】${n.n}（Lv.${n.lv}）擋在你面前：「${npcLine(n, 'duel')}」（20 秒內決定）`);
 }
+
+// ---------------- 異端兒（EXPERT_SYSTEMS §2，2026-12-07）----------------
+// B19 以後偶爾遇到會說話的怪物：放過、帶牠離開（護送一分鐘，怪會一直來）、或打倒（偉業 1，一小時一次）。
+// 個人的信任（d.xen.t）帶來好處：樓層主戰時幫忙、送禮（祝福石、金核）、告訴你樓梯在哪。伺服器共用 W.xenos：大家的信任和出賣累積成劇情。
+// 伊可洛斯眷族會在地面上找見過異端兒的人買情報；賣了錢很好，但信任掉、全伺服器的出賣 +1。
+const XENOS = [
+  { n: '薇奈', r: '龍女', line: ['……你、你不會傷害我吧？', '人類……的味道。好溫暖。'], help: '薇奈的額頭上的紅石亮了一下，一道光把怪物逼退了。' },
+  { n: '雷特', r: '蜥蜴人', line: ['冒險者。收起你的劍——我不是你的敵人。', '你和其他人不一樣。我看得出來。'], help: '雷特的雙刀從側面切進來：「喝啊！」' },
+  { n: '格羅斯', r: '石像鬼', line: ['……人類。說吧，你想要什麼。', '我們不想打。走吧。'], help: '格羅斯從天井俯衝下來，石翼撞得樓層主一晃。' },
+  { n: '蕾', r: '海妖', line: ['啦～啦～……啊，被聽到了？', '你喜歡歌嗎？我只會唱這一首。'], help: '蕾的歌聲在洞窟裡迴盪，樓層主的動作慢了半拍。' },
+  { n: '菲亞', r: '鳥身女妖', line: ['別、別過來！……真的不打我？', '地上的天空，是什麼顏色的？'], help: '菲亞的羽毛像刀一樣射了下來。' },
+  { n: '拉烏爾', r: '紅帽哥布林', line: ['嘿嘿，冒險者大哥，有沒有帶好吃的？', '我叫拉烏爾！你呢？'], help: '拉烏爾從背後丟出一把小刀：「看招！」' },
+];
+const xenD = (c) => { const d = wdOf(c); return d.xen || (d.xen = { t: 0, met: 0, sold: 0, intel: 0, excT: 0 }); };
+const xenW = () => W.xenos || (W.xenos = { trust: 0, betray: 0, arc: 0 });
+function xenosRoll(c, p, x) {
+  if (!(c.loc.f >= 19) || c.mons.length > 2 || x.offer || x.xesc || (c.ev && (c.ev.cur || c.ev.ask))) return false;
+  const XW = xenW(), rate = 1.2 / 3600 * (XW.betray > XW.trust + 5 ? .4 : 1); // 一小時大約一次；被出賣太多次，牠們就躲起來
+  if (rnd() >= rate * TICK) return false;
+  const i = Math.floor(rnd() * XENOS.length), X = XENOS[i], xd = xenD(c);
+  xd.met++; xd.intel++; wdOf(c).ver++;
+  x.offer = { k: 'xenos', xi: i, t: 30 };
+  A.log(c, 'ev npc', `【異端兒】角落裡縮著一隻${X.r}。牠沒有攻擊你——牠開口說話了：「${pick(X.line)}」${xd.t >= 3 ? `（是${X.n}。牠認得你。）` : ''}`);
+  return true;
+}
+function xenosAnswer(c, o, ch) {
+  const X = XENOS[o.xi], xd = xenD(c), XW = xenW(), d = wdOf(c);
+  if (ch === 'kill') {
+    if (c.loc.town || c.trip) return '你已經不在地下城了。';
+    const m = A.spawnK(c, 'xenos'); if (!m) return null;
+    m.n = `${X.r}${X.n}`; m.xen = o.xi;
+    xd.t = Math.max(-10, xd.t - 5); XW.betray++; W.ver++; d.ver++;
+    A.log(c, 'danger', `你舉起了武器。${X.n}的眼睛睜得好大：「……為什麼？」`);
+    return null;
+  }
+  if (ch === 'help') {
+    wx(c).xesc = { i: o.xi, t: 60 };
+    for (let k = 0; k < 2; k++) A.spawnK(c);
+    A.log(c, 'ev', `你擋在${X.n}前面：「走這邊。」——怪物的腳步聲從四面八方圍過來，撐住一分鐘。`);
+    return null;
+  }
+  xd.t += 1; XW.trust++; W.ver++; d.ver++;
+  A.log(c, 'sys npc', `你收起武器，往旁邊讓了一步。${X.n}愣了一下，小聲地說了「謝謝」，消失在通道深處。`);
+  xenosGift(c, X, .3);
+  return null;
+}
+function xenosGift(c, X, ch) {
+  const xd = xenD(c); if (xd.t < 2 || rnd() >= ch) return;
+  const r = rnd();
+  if (r < .4) { c.ws.bless = (c.ws.bless || 0) + 1; c.invVer++; A.log(c, 'loot rare', `${X.n}追了回來，把一顆發著暖光的石頭塞進你手裡：「這個……給你。」（祝福石）`); }
+  else if (r < .7) { c.bag['金核'] = (c.bag['金核'] || 0) + 1; A.log(c, 'loot rare', `${X.n}留下了一顆從深處撿來的金核。`); }
+  else { const f = c.loc.f, F = require('./fun'); if (f === c.maxFloor && f < D.MAX_FLOOR && !F.stairLocked(c, f)) { c.explore[f] = (c.explore[f] || 0) + Math.round(D.exploreNeed(f) * .1); A.log(c, 'ev', `${X.n}指了指通道的另一頭：「樓梯在那邊喔。」`); } }
+}
+function xenosEscTick(c, x) {
+  const e = x.xesc; e.t -= TICK;
+  if (e.t > 0) return;
+  x.xesc = null;
+  const X = XENOS[e.i], xd = xenD(c), XW = xenW();
+  xd.t += 2; XW.trust += 2; W.ver++; wdOf(c).ver++;
+  A.log(c, 'feat', `${X.n}安全地鑽進了只有牠們知道的通道。臨走前回頭看了你一眼：「我會記得你的。」`);
+  xenosGift(c, X, .8);
+}
+function xenosKilled(c, m) {
+  const X = XENOS[m.xen], xd = xenD(c), F = require('./fun');
+  if (!xd.excT || W.sec - xd.excT >= HOUR * 48) { xd.excT = W.sec || 1; F.addExc(c, 1, `打倒了會說話的怪物（${X.n}）`); }
+  addNews(`有冒險者在 B${c.loc.f} 打倒了一隻「會說話的怪物」。公會沒有發表任何說明。`, 'deep', true);
+}
+// 樓層主戰：信任夠的話，異端兒會從暗處幫忙
+function xenosLord(c) {
+  const xd = xenD(c), x = wx(c); if (xd.t < 3) return;
+  const L = c.mons.find((m) => m.lord); if (!L) { x.xlord = 0; return; }
+  x.xlord = (x.xlord || 0) + TICK; if (x.xlord < 8) return; x.xlord = 0;
+  const X = XENOS[Math.floor(rnd() * XENOS.length)], dmg = Math.round(L.maxhp * Math.min(.02, .004 * xd.t));
+  L.hp = Math.max(1, L.hp - dmg);
+  A.log(c, 'ally', `${X.help}（${fmt(dmg)}）`);
+}
+// 伊可洛斯眷族：回到地面時找上見過異端兒的人
+function ikelosAsk(c) {
+  const xd = xenD(c), x = wx(c); if (!xd.intel || x.offer || rnd() >= .5) return;
+  const p = Math.round(20000 * xd.intel * (1 + .5 * Math.max(0, -xd.t)));
+  x.offer = { k: 'ikelos', p, t: 30 };
+  A.log(c, 'ev npc', `【伊可洛斯眷族】一個戴著眼罩的男人在巷口叫住你：「聽說你在下面看到了『會說話的東西』？情報我出 ₣${fmt(p)} 買。」`);
+}
+function ikelosAnswer(c, o, yes) {
+  const xd = xenD(c), XW = xenW();
+  if (!yes) { xd.intel = 0; A.log(c, 'sys npc', '「……嘖。不識好歹。」男人咂了咂嘴，消失在人群裡。'); return null; }
+  c.money += o.p; xd.sold++; xd.t = Math.max(-10, xd.t - 3); XW.betray += xd.intel; xd.intel = 0; W.ver++;
+  A.log(c, 'loot', `你說出了在地城裡看到的事。男人把一袋錢丟給你：₣${fmt(o.p)}。「合作愉快。」`);
+  addNews('伊可洛斯眷族最近出手特別闊綽。酒館裡有人說，他們在深層「抓到了好東西」。', 'deep');
+  return null;
+}
+// 伺服器的劇情：信任和出賣的總和跨過門檻時，全城都會聽到消息
+function xenosArc() {
+  const XW = xenW();
+  const steps = [
+    [() => XW.trust >= 15, '深層回來的冒險者說，地城深處傳來某種歌聲——像是有誰在唱給人類聽。'],
+    [() => XW.betray >= 10, '伊可洛斯眷族的貨車在夜裡出入東區倉庫。籠子裡傳出的聲音，聽起來不像野獸。'],
+    [() => XW.trust >= 40 && XW.trust > XW.betray * 2, '甘尼許眷族發出聲明：地城深處有「可以溝通的存在」。公會沒有否認。'],
+    [() => XW.betray >= 30 && XW.betray > XW.trust, '公會發出通告：深層出現「異常個體」的目擊報告激增，嚴禁冒險者私自接觸。'],
+  ];
+  XW.done = XW.done || {};
+  steps.forEach(([ok, s], i) => { if (!XW.done[i] && ok()) { XW.done[i] = 1; XW.arc++; addNews(s, 'deep', true); W.ver++; } });
+}
 function offerTick(c) {
   const x = wx(c), o = x.offer; o.t -= TICK;
   if (o.t > 0) return;
   x.offer = null;
+  if (o.k === 'xenos') { A.log(c, 'sys npc', `${XENOS[o.xi].n}等不到你的回答，悄悄地退回了黑暗裡。`); return; }
+  if (o.k === 'ikelos') { xenD(c).intel = 0; A.log(c, 'sys npc', '男人等得不耐煩，走了。'); return; }
   const n = npcById(o.id); if (!alive(n)) return;
   if (o.k === 'duel') { addAff(c, n, -4); A.log(c, 'sys npc', `${n.n}：「哼，膽小鬼。」他轉身走了。`); }
   else A.log(c, 'sys npc', `${n.n} 失望地走開了。`);
 }
-function answerOffer(c, yes) {
+function answerOffer(c, yes, ch) {
   const x = wx(c), o = x.offer; if (!o) return '現在沒有要回答的事。';
   x.offer = null;
+  if (o.k === 'xenos') return xenosAnswer(c, o, ch || (yes ? 'spare' : 'spare'));
+  if (o.k === 'ikelos') return ikelosAnswer(c, o, yes);
   const n = npcById(o.id); if (!alive(n)) return null;
   if (o.k === 'trade') {
     if (!yes) { A.log(c, 'sys npc', `你搖了搖頭。${n.n} 嘆了口氣走開了。`); return null; }
@@ -1321,7 +1429,10 @@ H.on('dungeonTick', (c, p) => {
   if (x.rescue) rescueTick(c);
   if (x.offer) offerTick(c);
   if (x.duel) duelTick(c, p);
-  if (x.help || x.rescue || x.offer || x.duel) return;
+  if (x.xesc) xenosEscTick(c, x);
+  xenosLord(c);
+  if (x.help || x.rescue || x.offer || x.duel || x.xesc) return;
+  if (xenosRoll(c, p, x)) return;
   if (d.date && x.enc > 15) x.enc = 15;
   x.enc -= TICK;
   if (x.enc > 0) return;
@@ -1333,6 +1444,7 @@ H.on('kill', (c, m) => {
   ensure();
   const d = wdOf(c), x = wx(c), f = c.loc.f;
   packKill(c);
+  if (m.xen != null) xenosKilled(c, m);
   // 懸賞進度
   for (const b of W.bounties) {
     if (b.done || b.kind === 'mat') continue;
@@ -1461,7 +1573,9 @@ H.on('town', (c, fainted) => {
   leaveSpecial(c, fainted ? '倒下了' : '離開了鬥技場');
   if (x.rescue) rescueFail(c, '你回到了地面');
   x.help = null; x.offer = null; x.duel = null;
+  if (x.xesc) { A.log(c, 'danger', `你沒能把${XENOS[x.xesc.i].n}送走……`); x.xesc = null; }
   packTown(c, fainted);
+  ikelosAsk(c);
   for (const t of d.thanks) { c.money += t.v; A.log(c, 'loot', `${famN(t.fam)}的 ${t.n} 在公會等你：「上次真的謝謝你。」收下了謝禮 ₣${fmt(t.v)}。`); }
   d.thanks = [];
   for (const b of d.bpay) { c.money += b.v; A.log(c, 'loot', `【懸賞】公會付了「${b.g}」的獎金 ₣${fmt(b.v)}。`); }
@@ -1850,7 +1964,7 @@ function cmd(c, m) {
       A.log(c, 'sys npc', `你跟 ${n.n} 約好下次一起下地城。「好啊，到時候見！」`);
       return null;
     }
-    case 'w_offer': return answerOffer(c, !!m.yes);
+    case 'w_offer': return answerOffer(c, !!m.yes, ['spare', 'help', 'kill'].includes(m.ch) ? m.ch : null);
     case 'w_report': {
       const e = inTownOnly(c); if (e) return e;
       const p = d.passed.find((x) => x.id === m.id); if (!p) return '沒有可以檢舉的事。';
@@ -2022,7 +2136,8 @@ function lightView(c) {
   if (d.titleNew) v.title = d.titleNew;
   const w = d.god && W.wars.find((y) => y.pc && y.b === d.god && y.phase !== 'done');
   if (w) v.war = { id: w.id, a: w.a, aN: famN(w.a), god: godN(w.a), phase: w.phase, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
-  if (x.offer) { const n = npcById(x.offer.id); v.offer = { k: x.offer.k, n: n ? n.n : '', p: x.offer.p, t: Math.ceil(x.offer.t) }; }
+  if (x.offer) { const n = npcById(x.offer.id), X = x.offer.k === 'xenos' ? XENOS[x.offer.xi] : null; v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : '', p: x.offer.p, t: Math.ceil(x.offer.t) }; }
+  if (x.xesc) v.xesc = { n: XENOS[x.xesc.i].n, t: Math.ceil(x.xesc.t) };
   if (x.help) { const n = npcById(x.help.id); v.help = { n: n ? n.n : '', t: Math.ceil(x.help.t), k: x.help.k }; }
   if (x.rescue) { const n = npcById(x.rescue.id); v.rescue = { n: n ? n.n : '', t: Math.ceil(x.rescue.t) }; }
   if (x.duel) { const n = npcById(x.duel.id); v.duel = { n: n ? n.n : '' }; }
@@ -2115,4 +2230,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
