@@ -220,7 +220,7 @@
       const today = my.today.dun + my.today.work;
       h += `<div class="cardh">${esc(my.n)}</div>
         <div class="wfsum">
-          <div class="wst"><span class="dim small">眷族等級</span><b class="orange">${my.rank}</b><span class="small">${pbar(rpct, 'o')} ${fmt(my.pts)}${my.next ? `<span class="dim">/${fmt(my.next)}</span>` : ''}</span>${my.gate ? `<span class="dim small">公會還要看到：${esc(my.gate)}</span>` : ''}</div>
+          <div class="wst"><span class="dim small">眷族等級</span><b class="orange">${my.rank}</b><span class="small">${pbar(rpct, 'o')} ${fmt(my.pts)}${my.next ? `<span class="dim">/${fmt(my.next)}</span>` : ''}</span>${my.gate ? `<span class="dim small">${my.next && my.pts >= my.next ? '點數夠了，' : ''}公會還要看到：${esc(my.gate)}</span>` : ''}</div>
           <div class="wst"><span class="dim small">眷族資金</span><b class="gold">₣${fmt(my.fund)}</b><span class="dim small">${my.big ? '大眷族的帳由團長管' : `今天家人交來 ₣${fmt(today)}`}</span></div>
           <div class="wst"><span class="dim small">家人</span><b>${my.npcs.length}${my.big ? '' : `<span class="dim">/${my.cap}</span>`}</b><span class="dim small">${my.pcs.length} 位冒險者${my.big ? '' : `・駐守 ${my.guards}`}</span></div>
           <div class="wst"><span class="dim small">本部</span><b>${my.big ? esc(my.loc) : esc(my.home[0].lvN)}</b><span class="dim small">${my.big ? '' : esc(my.loc)}</span></div>
