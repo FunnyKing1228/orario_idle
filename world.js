@@ -2352,7 +2352,8 @@ H.on('here', (c) => {
   const d = wdOf(c), out = [];
   const st = (n) => ({ dun: n.trap ? `B${n.f}（被困）` : jobOf(n) === 'gather' ? `B${n.f} 採集中` : `B${n.f} 狩獵中`, tav: `在${WD.TAVERN.n}`, town: '在街上', hurt: '養傷中', exp: '遠征中', sos: `B${n.sosF} 受困` })[n.st] || '';
   const L = c.loc.town ? W.npcs.filter((n) => n.st === 'tav' || n.st === 'town') : W.npcs.filter((n) => n.st === 'dun' && n.f === c.loc.f);
-  L.sort((a, b) => (b.st === 'tav') - (a.st === 'tav') || (d.met[b.id] ? 1 : 0) - (d.met[a.id] ? 1 : 0) || b.lv - a.lv);
+  // 你在街上：先列街上的人，再列酒館裡的
+  L.sort((a, b) => (b.st === 'town') - (a.st === 'town') || (d.met[b.id] ? 1 : 0) - (d.met[a.id] ? 1 : 0) || b.lv - a.lv);
   for (const n of L.slice(0, c.loc.town ? 8 : 6)) {
     const known = !!d.met[n.id];
     out.push({ n: known ? npcDesc(n) : `陌生的${WD.WEAPN[n.wt]}使`, st: n.st, sub: `Lv${known ? n.lv : '?'}・${n.fam === 'thanatos' ? '？？？' : famN(n.fam).replace('眷族', '')}・${st(n)}` });

@@ -22,4 +22,9 @@ t('世界上的 NPC 也都符合', !bad.length, bad.slice(0, 5));
   t('這一級練得越多，主能力越高', Math.max(...Object.values(hi)) > Math.max(...Object.values(lo)) + 200, [lo, hi]);
   const s5 = WM._npcStats({ id: 'q', lv: 5, wt: 'spear', pers: 'greedy', exc: 0, role: 'front' });
   t('Lv.5 剛升級 > Lv.4 快升級', Math.max(...Object.values(s5)) >= Math.max(...Object.values(hi)) - 50, [s5, hi]); }
+// 地面「這裡的人」：先列街上的，再列酒館裡的
+{ const c = E.newChar('hn', 'hn', 'sword'); c.loc = { town: true }; c.wd = { met: {} }; WM.W.chars = WM.W.chars || {};
+  const a = L.slice(0, 12); a.forEach((n, i) => { n.st = i < 9 ? 'tav' : 'town'; });
+  const out = H.run('here', c, {}) || [];
+  t('地面：街上的人排在酒館前面', out.length >= 3 && out.slice(0, 3).every((x) => x.st === 'town'), out.map((x) => x.st)); }
 console.log(`npcst: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
