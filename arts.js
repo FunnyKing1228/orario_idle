@@ -1133,7 +1133,7 @@ const CATALOG = {
   arts: Object.fromEntries(Object.entries(ARTS).map(([k, A]) => [k, { n: A.n, d: A.d, w: A.w, m: A.m, cd: A.cd, int: !!A.int, node: A.node || null }])),
   order: AD.ART_ORDER,
   spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw, r: AD.SPELL_R[k] || 1 }])),
-  rank: AD.SPELL_RANK, rankK: AD.SPELL_RANK_K,
+  rank: AD.SPELL_RANK, spRankK: AD.SPELL_RANK_K, // 不能叫 rankK：下面流派節點的 rankK 會蓋掉它
   books: { cat: AD.BOOK_CAT, tier: AD.BOOK_TIER, rn: AD.R_N, ok: Object.fromEntries(Object.keys(AD.BOOK_CAT).map((ck) => [ck, Object.keys(AD.BOOK_TIER).filter((tk) => tierOk(ck, tk))])) },
   styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, nodes: S.nodes }])),
   combos: AD.COMBOS, comboNeed: AD.COMBO_NEED, tierLv: AD.TIER_LV, rankK: AD.RANK_K, rankAt: AD.RANK_AT, rankN: AD.RANK_N,

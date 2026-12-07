@@ -1074,13 +1074,13 @@ $('huntBtn').onclick = () => V && cmd('hunt', { on: !V.hunt });
 // once 的 key 請用 'x_' 開頭，換分頁時會清掉
 const EXT = { tabs: {}, always: [] };
 // 分頁群組：子頁的按鈕不放在上面那排，改在群組頁的上方切換（例：商店底下有二手攤、寄賣所）
-const TAB_GROUPS = { shop: [['shop', '商店'], ['bt', '二手攤'], ['mk', '寄賣所']] };
+const TAB_GROUPS = { act: [['act', '行動'], ['sess', '本趟'], ['quest', '任務']], shop: [['shop', '商店'], ['bt', '二手攤'], ['mk', '寄賣所']], tactic: [['tactic', '設定'], ['arts', '戰技']] };
 const tabHead = (k) => Object.keys(TAB_GROUPS).find((g) => TAB_GROUPS[g].some(([x]) => x === k)) || k;
 function subtabs() {
   const el = $('subtabs'), g = TAB_GROUPS[tabHead(tab)];
   for (const b of $('tabs').children) { const h = tabHead(b.dataset.tab); b.hidden = h !== b.dataset.tab; }
   el.hidden = !g; if (!g) return;
-  el.innerHTML = g.filter(([k]) => k === 'shop' || EXT.tabs[k]).map(([k, n]) => `<button class="chip ${k === tab ? 'on' : ''}" data-subtab="${k}">${n}</button>`).join('');
+  el.innerHTML = g.filter(([k]) => $('tabs').querySelector(`[data-tab=${k}]`)).map(([k, n]) => `<button class="chip ${k === tab ? 'on' : ''}" data-subtab="${k}">${n}</button>`).join('');
 }
 document.addEventListener('click', (e) => { const s = e.target.closest('[data-subtab]'); if (!s) return; const b = $('tabs').querySelector(`[data-tab=${s.dataset.subtab}]`); if (b) b.click(); });
 window.OI = {

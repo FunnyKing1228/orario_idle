@@ -129,7 +129,7 @@
       const RK = CAT.rank || [0], RN = ['', 'I', 'II', 'III', 'IV', 'V'];
       const rank = (k) => { const x = (ax.mxp || {})[k] || 0; let r = 1; for (let i = 1; i < RK.length; i++) if (x >= RK[i]) r = i + 1; return { r, x, nx: RK[r] }; };
       const rkTag = (k) => { const R = rank(k); return `<span class="rkt" title="${R.nx ? `熟練 ${R.x}/${R.nx}` : '熟練到頂了'}">熟練 ${RN[R.r]}</span>`; };
-      const mpOf = (k, S) => Math.max(1, Math.round(S.mp * (1 - (CAT.rankK || 0) * (rank(k).r - 1))));
+      const mpOf = (k, S) => Math.max(1, Math.round(S.mp * (1 - (CAT.spRankK || 0) * (rank(k).r - 1))));
       const rtag = (S) => B ? `<span class="rtag ${RC[S.r] || ''}">${esc(B.rn[S.r] || '')}</span>` : '';
       const slots = [];
       for (let i = 0; i < smax; i++) {
