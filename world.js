@@ -2833,7 +2833,7 @@ function natEvent(force) {
   const big = pick([...BIG].filter((f) => f !== 'freya' || rnd() < .5)) || 'loki';
   const L_ = N.lines[t], txt = fill(Array.isArray(L_) ? pick(L_) : L_, { fam: famN(big) });
   if (t === 'envoy') s.rel += 5;
-  else if (t === 'trade') { s.rel += 3; const mats = Object.keys(W.mkt).filter(() => rnd() < .08).slice(0, 4); if (mats.length) marketShock(mats, rnd() < .5 ? .15 : -.15, `${N.n}的商隊`, true); }
+  else if (t === 'trade') { s.rel += 3; const mats = Object.keys(W.mkt).filter(() => rnd() < .08).slice(0, 4); if (mats.length) { const up = rnd() < .5; marketShock(mats, up ? .15 : -.15, `${N.n}的商隊${up ? '來收貨' : '運來了大批貨'}`, up); } }
   else if (t === 'duel') { s.rel += 2; famPts(big, 80); }
   else s.rel -= 6;
   s.rel = clamp(Math.round(s.rel), -100, 100); s.last = { t, d: clock().day };
