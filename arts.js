@@ -297,6 +297,9 @@ function styleK(c, p, m, o) {
   if (on(a.st, 'shura')) k *= 1 + .05 * a.st.shura.n * M(c, 't_bab');      // 修羅道
   if (o.gsCast) k *= 1 + .3 * M(c, 'x_gs');                                   // 魔力格擋
   if (o.flood) k *= o.flood;                                                 // 魔力傾注
+  if (o.mag && o.spell && on(a.st, 'mpow')) k *= 1.3;                       // 魔力增幅
+  if (!o.mag && on(a.st, 'valor')) k *= 1.25;                               // 戰歌
+  if (on(mst(m), 'curse')) k *= 1.25;                                         // 死之烙印
   return k;
 }
 const madOn = (c, p) => has(c, 'b_ks_mad') && c.hp < (p || E.stats(c)).maxhp * .5;
@@ -372,6 +375,10 @@ function usable(c, p, act, tg) {
     if (S.t === 'heal') return c.hp < p.maxhp;
     if (S.t === 'buff') return !on(c.arts.st, S.buff[0]);
     if (S.t === 'shield') return !on(c.arts.st, 'shield');
+    if (S.t === 'regen') return !on(c.arts.st, 'regen') && c.hp < p.maxhp;
+    if (S.t === 'ench') return !on(c.arts.st, 'infuse') && !!c.mons.length;
+    if (S.t === 'summon') return !on(c.arts.st, 'summon') && !!c.mons.length;
+    if (S.t === 'debuff') return !!tg && Object.keys(S.st).some((x) => !on(mst(tg), x));
     return !!tg;
   }
   return false;
@@ -581,7 +588,7 @@ function chantDone(c, p, ch) {
 }
 function cast(c, p, k, tg, free, ultra) {
   const S = SPELLS[k], a = c.arts;
-  if ((S.t === 'hit' || S.t === 'aoe') && !c.mons.length) { log(c, 'sys', `「${S.n}」沒有目標，魔力散掉了。`); return; }
+  if ((S.t === 'hit' || S.t === 'aoe' || S.t === 'debuff') && !c.mons.length) { log(c, 'sys', `「${S.n}」沒有目標，魔力散掉了。`); return; }
   const endless = has(c, 'c_ks_free');
   let flood = 0;
   let scFree = false;
@@ -615,7 +622,21 @@ function cast(c, p, k, tg, free, ultra) {
       break;
     }
     case 'buff': a.st[S.buff[0]] = { t: S.buff[1] }; log(c, 'me', `「${S.n}」：${S.d}`); break;
-    case 'shield': a.st.shield = { t: 20, v: p.maxhp * S.k }; log(c, 'me', `「${S.n}」：光之結界張開了（可以擋 ${Math.round(p.maxhp * S.k)} 點傷害）。`); break;
+    case 'shield': a.st.shield = { t: 20, v: p.maxhp * S.k }; if (S.regen) a.st.regen = { t: 20, v: S.regen }; log(c, 'me', `「${S.n}」：光之結界張開了（可以擋 ${Math.round(p.maxhp * S.k)} 點傷害）。`); break;
+    case 'regen': a.st.regen = { t: S.dur, v: S.k }; log(c, 'me heal', `「${S.n}」：溫暖的光留在傷口上。`); break;
+    case 'ench': a.st.infuse = { t: 30, v: S.el, n: S.k }; log(c, 'me', `「${S.n}」：武器纏上了${ELEM[S.el]}。`); break;
+    case 'debuff': {
+      const t = tg && c.mons.includes(tg) ? tg : defTarget(c);
+      for (const [x, [ch, secs]] of Object.entries(S.st)) if (rnd() < ch) applyM(c, p, t, x, secs);
+      log(c, 'me spell', `「${S.n}」纏上了 ${t.n}。`);
+      break;
+    }
+    case 'summon': {
+      const U = S.sum;
+      a.st.summon = { t: U.t, k, kind: U.kind, n: U.n, el: S.el, v: S.k, cd: 1, hp: U.kind === 'tank' ? p.maxhp * S.k : 0, drain: U.drain || 0 };
+      log(c, 'me spell', `${U.n}回應了你的呼喚。`);
+      break;
+    }
   }
   if (S.el && S.t !== 'heal' && has(c, 's_infuse')) a.st.infuse = { t: 30, v: S.el, n: Math.max(1, Math.round(3 * M(c, 's_infuse'))) + (has(c, 's_arc') ? Math.max(1, Math.round(2 * M(c, 's_arc'))) : 0) };
   if (S.el && S.t !== 'heal' && has(c, 'x_sc') && !free) a.scF = S.el;
@@ -732,6 +753,7 @@ function hitPlayer(c, m, p, rel) {
   if (guard) { k *= has(c, 'g_wall') ? .4 - .2 * M(c, 'g_wall') : .4; X(c, 'g_wall'); }
   if (parry) k *= .2;
   if (on(a.st, 'wall')) k *= .5;
+  if (on(mst(m), 'weak')) k *= .7;                 // 虛弱詛咒
   if (on(a.st, 'watch')) k *= .7;                        // 獵人之盾：打斷後的守勢
   if (dance) k *= 1.3;
   if (has(c, 'a_ks_toxin')) k *= 1.15;
@@ -740,6 +762,11 @@ function hitPlayer(c, m, p, rel) {
   d = Math.max(1, d * k);
   const raw = d;
   let note = '';
+  if (on(a.st, 'summon') && a.st.summon.kind === 'tank' && a.st.summon.hp > 0 && rnd() < .4) { // 冰之守衛
+    const U = a.st.summon, s = Math.min(d, U.hp); U.hp -= s; d -= s; note += `（${U.n}擋下 ${Math.round(s)}）`;
+    if (!m.ext && m.st) m.st.slow = { t: 3 };
+    if (U.hp <= 0) { delete a.st.summon; log(c, 'me', `${U.n}碎掉了。`); }
+  }
   if (on(a.st, 'shield')) {
     const s = Math.min(d, a.st.shield.v); a.st.shield.v -= s; d -= s; note += `（護盾擋下 ${Math.round(s)}）`;
     if (a.st.shield.v <= 0) delete a.st.shield;
@@ -869,6 +896,20 @@ function fightTick(c, p) {
       if (m.hp <= 0) { log(c, 'me hit', `${m.n} 倒在法陣裡。`); if (m.ext) BO().defeat(c, null); else E.kill(c, m); if (c.state !== 'hunt') return; }
     }
   }
+  // 再生（祝福、聖域、光精靈）
+  if (on(a.st, 'regen')) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * a.st.regen.v * TICK);
+  // 召喚：每 2 秒出手一次
+  if (on(a.st, 'summon') && c.mons.length) {
+    const U = a.st.summon;
+    if (U.kind === 'heal') c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * TICK);
+    if (U.kind !== 'tank' && (U.cd -= TICK) <= 0) {
+      U.cd = 2;
+      const m = c.mons[Math.floor(rnd() * c.mons.length)];
+      const d = strike(c, p, m, U.v, `的${U.n}撲向`, false, { mag: 1, el: U.el, noGain: 1, noAct: 1, summon: 1 });
+      if (U.drain && d > 0) c.hp = Math.min(p.maxhp, c.hp + d * U.drain);
+      if (c.state !== 'hunt') return;
+    }
+  }
   // 怪物身上的狀態：流血、燃燒、再生
   for (const m of [...c.mons]) {
     if (!c.mons.includes(m) || m.ext) continue; // 樓層主的狀態由 boss.js 統一處理（不然幾個人就扣幾次）
@@ -954,20 +995,23 @@ function grimDrop(c) {
 }
 
 // ---------------- 魔導書店（抽）----------------
+const bookPool = (cat) => { const C = AD.BOOK_CAT[cat]; return C ? Object.keys(SPELLS).filter((k) => AD.SPELL_R[k] && (C.all || AD.SPELL_CAT(k, SPELLS[k]) === cat)) : []; };
+// 這一類要有那種裝幀最常出的稀有度才賣（召喚之書沒有普通的魔法，就沒有普通本）
+const tierOk = (cat, tier) => { const T = AD.BOOK_TIER[tier]; if (!T) return false; const mode = [1, 2, 3].reduce((b, x) => (T.w[x] > T.w[b] ? x : b), 1); return bookPool(cat).some((k) => AD.SPELL_R[k] === mode); };
 function drawBook(c, cat, tier) {
   const a = c.arts, C = AD.BOOK_CAT[cat], T = AD.BOOK_TIER[tier];
   if (!C || !T) return '沒有這種書。';
   if (!c.loc.town || c.trip) return '書店在地面上。';
   const cost = Math.round(T.cost * C.k); if (c.money < cost) return `要 ₣${fmt(cost)}。`;
-  const pool = Object.keys(SPELLS).filter((k) => AD.SPELL_R[k] && (!C.els || C.els.includes(SPELLS[k].el)));
-  if (!pool.length) return '這一類的書現在缺貨。';
+  const pool = bookPool(cat);
+  if (!pool.length || !tierOk(cat, tier)) return '這一類的書沒有這種裝幀。';
   c.money -= cost;
   // 稀有度：照裝幀的機率；這一類沒有那個稀有度就往下找（再往上）
-  let r = 1; { const W = T.w, tot = W[1] + W[2] + W[3]; let x = rnd() * tot; r = x < W[1] ? 1 : x < W[1] + W[2] ? 2 : 3; }
-  if (T.pity) { a.pity++; if (a.pity >= T.pity) r = 3; }
+  // 稀有度：只在這一類有的稀有度之間照裝幀的比例抽
   const has_ = (q) => pool.some((k) => AD.SPELL_R[k] === q);
-  let q = r; while (q > 1 && !has_(q)) q--; if (!has_(q)) { q = r; while (q < 3 && !has_(q)) q++; }
-  if (T.pity && q === 3) a.pity = 0;
+  const qs = [1, 2, 3].filter((x) => has_(x) && T.w[x] > 0), tot = qs.reduce((s, x) => s + T.w[x], 0);
+  let q = qs[0]; { let x = rnd() * tot; for (const y of qs) { if ((x -= T.w[y]) < 0) { q = y; break; } } }
+  if (T.pity && has_(3)) { a.pity++; if (a.pity >= T.pity) q = 3; if (q === 3) a.pity = 0; }
   const L = pool.filter((k) => AD.SPELL_R[k] === q), k = L[Math.floor(rnd() * L.length)], S = SPELLS[k];
   const rn = AD.R_N[q], cls = q >= 3 ? 'loot q-named' : q === 2 ? 'loot q-rare' : 'loot';
   log(c, cls, `在書店買了一本${C.n}（${T.n}，₣${fmt(cost)}）。翻開一看——【${rn}】「${S.n}」！`);
@@ -1065,7 +1109,7 @@ const CATALOG = {
   arts: Object.fromEntries(Object.entries(ARTS).map(([k, A]) => [k, { n: A.n, d: A.d, w: A.w, m: A.m, cd: A.cd, int: !!A.int, node: A.node || null }])),
   order: AD.ART_ORDER,
   spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw, r: AD.SPELL_R[k] || 1 }])),
-  books: { cat: AD.BOOK_CAT, tier: AD.BOOK_TIER, rn: AD.R_N },
+  books: { cat: AD.BOOK_CAT, tier: AD.BOOK_TIER, rn: AD.R_N, ok: Object.fromEntries(Object.keys(AD.BOOK_CAT).map((ck) => [ck, Object.keys(AD.BOOK_TIER).filter((tk) => tierOk(ck, tk))])) },
   styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, nodes: S.nodes }])),
   combos: AD.COMBOS, comboNeed: AD.COMBO_NEED, tierLv: AD.TIER_LV, rankK: AD.RANK_K, rankAt: AD.RANK_AT, rankN: AD.RANK_N,
   lv: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.lv])), mx: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.mx])), u: Object.fromEntries(Object.entries(NODE).map(([k, N]) => [k, N.u])),

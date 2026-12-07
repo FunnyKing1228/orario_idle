@@ -46,9 +46,16 @@ const STATUS = {
   fortc:  { n: '術陣' },
   silent: { n: '無聲' },
   watch:  { n: '守望' },
+  // 魔法加深 M2
+  mpow:   { n: '魔力增幅' },
+  valor:  { n: '戰歌' },
+  regen:  { n: '再生' },
+  summon: { n: '召喚' },
+  weak:   { n: '虛弱', bad: 1 },
+  curse:  { n: '死之烙印', bad: 1 },
 };
 // 戰術清單「身上沒有某個增益」可以選的
-const BUFFS = ['guard', 'stance', 'brace', 'wall', 'blur', 'shield', 'haste', 'might', 'infuse'];
+const BUFFS = ['guard', 'stance', 'brace', 'wall', 'blur', 'shield', 'haste', 'might', 'infuse', 'mpow', 'valor', 'regen', 'summon'];
 
 // ---------------- 戰術清單 ----------------
 // p：參數種類 pct（5–95）、n（2–5）、el、tag、buff、skill
@@ -153,19 +160,53 @@ const SPELLS = {
     aw: { c: 'near', need: 5, hint: '一次次在瀕死邊緣活下來……' } },
   bind:    { n: '影縛',     el: 'dark',    t: 'hit',    k: .5,  ch: 1.5, mp: 8,  int: 1, st: { stun: [1, 3] }, grim: 280000,
     d: '影子纏住目標（×0.5），暈 3 秒，可以打斷蓄力。', chant: '影啊，纏住牠的腳——' },
+  // ---- 魔法加深 M2：瞬發、強化、召喚、詛咒（只能在書店翻到；cat＝書店分類）----
+  // 瞬發
+  fang:    { n: '火牙',     el: 'fire',    t: 'hit',    k: 1.3, ch: 0,   mp: 6,  st: { burn: [.5, 4] }, d: '超短文詠唱。火焰咬住目標（×1.3），50% 燃燒。', chant: '咬。' },
+  static:  { n: '靜電',     el: 'thunder', t: 'hit',    k: .6,  ch: 0,   mp: 3,  int: 1, st: { stun: [.3, 1] }, d: '超短文詠唱。指尖的電（×0.6），可以打斷蓄力。', chant: '刺。' },
+  shard:   { n: '冰片',     el: 'ice',     t: 'hit',    k: 1.1, ch: 0,   mp: 5,  st: { slow: [.5, 3] }, d: '超短文詠唱。射出冰片（×1.1），50% 緩速。', chant: '凍。' },
+  cutter:  { n: '鐮鼬',     el: 'wind',    t: 'aoe',    k: .6,  ch: 0,   mp: 7,  d: '超短文詠唱。旋風割過所有的怪（全體 ×0.6）。', chant: '旋。' },
+  smite:   { n: '聖光彈',   el: 'light',   t: 'hit',    k: 1.0, ch: 0,   mp: 5,  d: '超短文詠唱。一團白光（×1.0）。', chant: '照。' },
+  // 範圍、大魔法
+  chain:   { n: '連鎖雷',   el: 'thunder', t: 'aoe',    k: 1.0, ch: 2,   mp: 12, int: 1, d: '雷在怪物之間跳（全體 ×1.0），打斷所有蓄力。', chant: '一而二，二而眾，跳躍吧——' },
+  tempest: { n: '暴風',     el: 'wind',    t: 'aoe',    k: 1.8, ch: 4.5, mp: 18, st: { slow: [.6, 4] }, d: '整條通道颳起暴風（全體 ×1.8），可能緩速。', chant: '天之息、地之嘯，捲走一切吧——' },
+  miasma:  { n: '瘴霧',     el: 'dark',    t: 'aoe',    k: .4,  ch: 3,   mp: 14, st: { burn: [1, 8], weak: [1, 10] }, d: '黑霧籠罩（全體 ×0.4），燃燒 8 秒、虛弱 10 秒（攻擊 −30%）。', chant: '腐朽之息，沉澱下來——' },
+  // 強化
+  flamecoat:{ n: '炎纏',    el: 'fire',    t: 'ench',   k: 8,   ch: 1,   mp: 7,  d: '武器纏上火焰：接下來 8 次普攻帶火屬性。', chant: '火啊，宿於刃上——' },
+  mirage:  { n: '幻影',     el: 'wind',    t: 'buff',   k: 0,   ch: 1,   mp: 8,  buff: ['blur', 12], d: '身影晃成好幾個：12 秒迴避 +35%。', chant: '虛像啊，替我挨打——' },
+  icewall: { n: '冰壁',     el: 'ice',     t: 'buff',   k: 0,   ch: 1.5, mp: 10, buff: ['wall', 8], d: '身前立起冰牆：8 秒受到的傷害 −50%。', chant: '冰之壁，豎起——' },
+  valor:   { n: '戰歌',     el: 'light',   t: 'buff',   k: 0,   ch: 2,   mp: 10, buff: ['valor', 30], d: '30 秒內普攻和武技 ×1.25。', chant: '鼓動吧，戰士之血——' },
+  mpow:    { n: '魔力增幅', el: 'dark',    t: 'buff',   k: 0,   ch: 2,   mp: 12, buff: ['mpow', 25], d: '25 秒內魔法 ×1.3。', chant: '深淵啊，借我力量——' },
+  bless:   { n: '祝福',     el: 'light',   t: 'regen',  k: .03, ch: 2,   mp: 11, dur: 15, d: '15 秒內每秒回復 3% HP。', chant: '願你的傷，在光裡癒合——' },
+  sanct:   { n: '聖域',     el: 'light',   t: 'shield', k: .4,  ch: 5,   mp: 22, regen: .02, d: '光之聖域：擋下 40% 最大 HP 的傷害，20 秒內每秒回復 2% HP。', chant: '天上的門啊，在此敞開，護佑跪地之人——' },
+  // 詛咒
+  hex:     { n: '虛弱詛咒', el: 'dark',    t: 'debuff', k: 0,   ch: 1,   mp: 7,  st: { weak: [1, 12] }, d: '目標虛弱 12 秒（攻擊 −30%）。', chant: '萎縮吧。' },
+  mark:    { n: '死之烙印', el: 'dark',    t: 'debuff', k: 0,   ch: 2,   mp: 10, st: { curse: [1, 15] }, d: '目標身上烙下印記：15 秒受到的傷害 +25%。', chant: '刻下吧，終焉之印——' },
+  // 召喚（同時只能有一隻；v：每 2 秒打一下的倍率、護衛的 HP 比例、治療量）
+  sprite:  { n: '火精',     el: 'fire',    t: 'summon', k: .7,  ch: 3,   mp: 14, sum: { kind: 'atk', t: 25, n: '火精' }, d: '召喚火精 25 秒：每 2 秒朝怪物吐火（×0.7）。', chant: '小小的火，來我身邊——' },
+  guardian:{ n: '冰之守衛', el: 'ice',     t: 'summon', k: .5,  ch: 4,   mp: 18, sum: { kind: 'tank', t: 30, n: '冰之守衛' }, d: '召喚冰之守衛 30 秒：替你擋下 40% 的攻擊（守衛有你 50% 最大 HP），碰到牠的怪會緩速。', chant: '冰原的騎士，以你的盾守住我——' },
+  wisp:    { n: '光精靈',   el: 'light',   t: 'summon', k: .4,  ch: 3,   mp: 15, sum: { kind: 'heal', t: 30, n: '光精靈' }, d: '召喚光精靈 30 秒：每 2 秒射光（×0.4），每秒替你回復 1.5% HP。', chant: '迷途的光，跟著我——' },
+  shade:   { n: '影之僕',   el: 'dark',    t: 'summon', k: 1.0, ch: 4,   mp: 20, sum: { kind: 'atk', t: 25, n: '影之僕', drain: .2 }, d: '召喚影之僕 25 秒：每 2 秒撕咬（×1.0），吸取 20% 傷害回復你的 HP。', chant: '影中之影，聽從我的名——' },
 };
 const SPELL_MAX = 3;
 // 魔法加深 M1（2026-12-07 使用者：改成在書店抽）：會的魔法收在書架，帶在身上的格數照等級（Lv1–2：3、Lv3：4、Lv4+：5）
 const SPELL_SLOTS = (lv) => (lv >= 4 ? 5 : lv >= 3 ? 4 : 3);
 // 稀有度：1 普通、2 稀有、3 傳說
-const SPELL_R = { spark: 1, bolt: 1, spike: 1, blade: 1, gale: 1, frost: 2, lance: 2, heal: 2, rot: 2, bind: 2, aegis: 2, blaze: 3, thunder: 3 };
+const SPELL_R = { spark: 1, bolt: 1, spike: 1, blade: 1, gale: 1, frost: 2, lance: 2, heal: 2, rot: 2, bind: 2, aegis: 2, blaze: 3, thunder: 3,
+  static: 1, shard: 1, smite: 1, mirage: 1, hex: 1, flamecoat: 1, bless: 1,
+  fang: 2, cutter: 2, chain: 2, miasma: 2, icewall: 2, valor: 2, mark: 2, sprite: 2, wisp: 2,
+  tempest: 3, mpow: 3, sanct: 3, guardian: 3, shade: 3 };
+// 書店分類（M2）：攻擊魔法照屬性；強化、治療、守護是輔助；召喚另一類
+const SPELL_CAT = (k, S) => (S.t === 'summon' ? 'summon' : ['buff', 'ench', 'regen'].includes(S.t) ? 'aid' : S.t === 'heal' || S.t === 'shield' ? 'light' : S.t === 'debuff' || S.el === 'dark' ? 'dark' : S.el === 'light' ? 'light' : 'elem');
 const R_N = ['', '普通', '稀有', '傳說'];
 // 書的分類（看魔法的屬性）和裝幀（價錢、稀有度的機率）
 const BOOK_CAT = {
-  elem: { n: '元素之書', d: '火、雷、冰、風。', els: ['fire', 'thunder', 'ice', 'wind'], k: 1 },
-  light: { n: '光之書', d: '治癒和守護。', els: ['light'], k: 1 },
-  dark: { n: '闇之書', d: '侵蝕和束縛。', els: ['dark'], k: 1 },
-  all: { n: '雜學全書', d: '什麼都有，翻到哪頁算哪頁。', els: null, k: .8 },
+  elem: { n: '元素之書', d: '火、雷、冰、風的攻擊魔法。', k: 1 },
+  light: { n: '光之書', d: '治癒、守護、聖光。', k: 1 },
+  dark: { n: '闇之書', d: '侵蝕、束縛、詛咒。', k: 1 },
+  aid: { n: '輔助之書', d: '強化自己的魔法。', k: 1 },
+  summon: { n: '召喚之書', d: '叫出替你作戰的東西。', k: 1.2 },
+  all: { n: '雜學全書', d: '什麼都有，翻到哪頁算哪頁。', all: 1, k: .8 },
 };
 const BOOK_TIER = {
   plain: { n: '普通本', d: '書店架上的抄本。', cost: 50000, w: { 1: 85, 2: 15, 3: 0 } },
@@ -335,4 +376,4 @@ function fmtD(d, m) {
 const NODE_RENAME = {};
 const STYLE_RESET = 1000; // 重置每點的法利
 
-module.exports = { SPELL_SLOTS, SPELL_R, R_N, BOOK_CAT, BOOK_TIER, DUP_MXP, ELEM, TAGS, STATUS, BUFFS, CONDS, ACTS, GAM_MIN, GAM_MAX, ARTS, ART_ORDER, SPELLS, SPELL_MAX, MIND_DOWN, TIER_NEED, TIER_LV, RANK_K, RANK_AT, RANK_N, STYLES, COMBOS, COMBO_NEED, NODE, MX, NODE_RENAME, STYLE_RESET, fmtD };
+module.exports = { SPELL_CAT, SPELL_SLOTS, SPELL_R, R_N, BOOK_CAT, BOOK_TIER, DUP_MXP, ELEM, TAGS, STATUS, BUFFS, CONDS, ACTS, GAM_MIN, GAM_MAX, ARTS, ART_ORDER, SPELLS, SPELL_MAX, MIND_DOWN, TIER_NEED, TIER_LV, RANK_K, RANK_AT, RANK_N, STYLES, COMBOS, COMBO_NEED, NODE, MX, NODE_RENAME, STYLE_RESET, fmtD };

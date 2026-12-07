@@ -143,7 +143,7 @@
       if (B) {
         const cats = Object.entries(B.cat), tiers = Object.entries(B.tier);
         shop = `<div class="bshop">${cats.map(([ck, C]) => `<div class="bcat"><div><b>${esc(C.n)}</b> <span class="dim small">${esc(C.d)}</span></div>
-          <div class="row">${tiers.map(([tk, T]) => { const cost = Math.round(T.cost * C.k);
+          <div class="row">${tiers.filter(([tk]) => !B.ok || B.ok[ck].includes(tk)).map(([tk, T]) => { const cost = Math.round(T.cost * C.k);
             return `<button class="btn small" data-axbook="${ck}:${tk}" title="${esc(T.d)}" ${town && v.money >= cost ? '' : 'disabled'}>${esc(T.n)} ₣${fmt(cost)}</button>`; }).join('')}</div></div>`).join('')}</div>
           <div class="dim small">古代魔導書：${ax.pity || 0}/${B.tier.ancient.pity}</div>`;
       }
