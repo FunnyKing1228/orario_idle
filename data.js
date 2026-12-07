@@ -552,6 +552,21 @@ Object.assign(GEAR, {
   boots:      { slot: 'feet',   n: '皮靴',     fixed: { def: .4, speedPct: .02 }, cost: 300, src: 'shop' },
   ironboots:  { slot: 'feet',   n: '鐵靴',     fixed: { def: 1.5, speedPct: .02 }, cost: 6000, src: 'shop' },
 });
+// 深層訂做的防具、盾、飾品（2026-12-07）：對齊各層掉落正品再高一點（和巨人皮鎧一樣），沒有負屬性
+Object.assign(GEAR, {
+  crabmail:    { slot: 'armor',  n: '鐵甲蟹殼鎧',   fixed: { def: 30, hpPct: .15 },  cost: 600000,   b: 10, src: 'craft', need: { '鐵甲蟹的螯': 4, '金甲蟲王的鞘翅': 2 } },
+  tortmail:    { slot: 'armor',  n: '寶石龜甲鎧',   fixed: { def: 44, hpPct: .16 },  cost: 1600000,  b: 14, src: 'craft', need: { '寶石龜的甲': 4, '魔像的晶核': 2 } },
+  yetimail:    { slot: 'armor',  n: '冰原巨猿毛皮鎧', fixed: { def: 75, hpPct: .17 }, cost: 4000000,  b: 18, src: 'craft', need: { '冰原巨猿的毛': 6, '霜狼的毛皮': 3 } },
+  wlizmail:    { slot: 'armor',  n: '荒野巨蜥鱗鎧', fixed: { def: 112, hpPct: .18 }, cost: 10000000, b: 22, src: 'craft', need: { '荒野巨蜥的鱗': 6, '古代巨獸的骨': 1 } },
+  pearlshield: { slot: 'shield', n: '真珠貝盾',     fixed: { def: 20, block: .14 },  cost: 600000,   b: 10, src: 'craft', need: { '巨蒼真珠': 2, '鐵甲蟹的螯': 3 } },
+  boneshield:  { slot: 'shield', n: '骸骨大盾',     fixed: { def: 30, block: .16 },  cost: 1600000,  b: 14, src: 'craft', need: { '亡者的骨片': 6, '石像鬼的翼石': 2 } },
+  lavashield:  { slot: 'shield', n: '熔岩魔像盾',   fixed: { def: 48, block: .17 },  cost: 4000000,  b: 18, src: 'craft', need: { '熔岩魔像的核': 2, '熔岩蛞蝓的黏液': 4 } },
+  hornshield:  { slot: 'shield', n: '黑角獸角盾',   fixed: { def: 76, block: .18 },  cost: 10000000, b: 22, src: 'craft', need: { '黑角獸的角': 3, '弗摩爾的角': 2 } },
+  mermring:    { slot: 'ring',   n: '人魚鱗戒',     fixed: { evade: .06 },          cost: 600000,   b: 10, src: 'craft', need: { '人魚戰士的鱗': 4, '浮游水母的傘膜': 2 } },
+  bonecharm:   { slot: 'neck',   n: '骸骨王的護符', fixed: { hpPct: .14 },          cost: 1600000,  b: 14, src: 'craft', need: { '骸骨王的王冠': 1, '亡靈的骨杖': 1 } },
+  birdear:     { slot: 'ear',    n: '火鳥羽耳飾',   fixed: { regenPct: .012 },      cost: 4000000,  b: 18, src: 'craft', need: { '火鳥的羽毛': 4, '白焰的燈芯': 2 } },
+  balorring:   { slot: 'ring',   n: '獨眼巨魔之眼', fixed: { crit: .09 },           cost: 10000000, b: 22, src: 'craft', need: { '獨眼巨魔的眼': 1, '夜蛾的鱗粉': 4 } },
+});
 for (const [k, g] of Object.entries(GEAR)) { g.k = k; g.sub = g.sub || ''; g.b = g.b || bandOfCost(g.cost); g.need = g.need || null; }
 // 移動：每層要走幾秒（回地面、下樓都要走）
 const TRAVEL_PER_FLOOR = 15;
