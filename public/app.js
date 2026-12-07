@@ -43,7 +43,11 @@ function onMsg(m) {
     if (m.full) { $('log').innerHTML = ''; for (const k in keys) delete keys[k]; prevHp = null; monEls.clear(); $('mons').innerHTML = ''; PV.clear(); PVP.clear(); pvSig = ''; }
     if (m.g) G = m.g;
     if (m.full) setTimeout(tabFade);
-    V = m.v; addLog(m.log); render(m);
+    V = m.v; addLog(m.log);
+    // 外掛的畫面（里維拉、隊伍…）在 renderTab 之後才畫：整輪更新前後都守住目前分頁的捲動位置
+    const pg = $('tab-' + tab), top = pg ? pg.scrollTop : 0;
+    render(m);
+    if (pg && pg.scrollTop !== top && !pg.hidden) pg.scrollTop = top;
   }
 }
 const once = (k, val, fn) => { const s = typeof val === 'string' ? val : JSON.stringify(val); if (keys[k] === s) return; keys[k] = s; fn(); };
@@ -293,6 +297,12 @@ function render(m) {
   $('huntBtn').hidden = town || !!trip;
   $('huntBtn').textContent = v.hunt ? '▶ 自動狩獵中' : '▷ 自動狩獵：關';
   $('huntBtn').classList.toggle('on', v.hunt);
+  // 身上的加成：世界的祝福、吃過的餐點、眷族的加成（滑過去看內容）
+  { const w = v.world || {}, B = [];
+    if (w.wb) B.push(['wb', `世界的祝福${w.wb.m > 1 ? '・強' : ''}`, w.wb.min >= 60 ? `${Math.floor(w.wb.min / 60)} 時 ${w.wb.min % 60} 分` : `${w.wb.min} 分`, w.wb.d]);
+    if (w.meal) B.push(['meal', w.meal, '', w.mealD]);
+    if (w.perk) B.push(['perk', w.perk.n, '', w.perk.d]);
+    once('buffs', B, () => { $('buffs').innerHTML = B.map(([k, n, t, d]) => `<span class="bf ${k}" title="${esc(d || '')}">${esc(n)}${t ? ` <small>${esc(t)}</small>` : ''}</span>`).join(''); }); }
   once('route', [v.loc, v.floors, v.stair && v.stair.pct, v.bx ? v.bx.alive : null], () => renderRoute(v));
   once('here', m.here, () => {
     $('hereN').textContent = m.here.length;

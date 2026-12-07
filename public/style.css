@@ -460,3 +460,10 @@ details.gsec:not([open]) { gap: 0; }
 /* 分頁群組（商店／二手攤／寄賣所） */
 .tabs button[hidden] { display: none; }
 .subtabs { padding: 8px 12px 0; flex: none; }
+
+/* 行動列：身上的加成 */
+.actbar .buffs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-left: 8px; min-width: 0; }
+.actbar .buffs .bf { font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 3px; color: var(--dim, #999); cursor: help; white-space: nowrap; }
+.actbar .buffs .bf small { opacity: .75; }
+.actbar .buffs .bf.wb { color: var(--gold, #d4a640); border-color: var(--gold, #d4a640); }
+.actbar .buffs .bf.meal { color: var(--green, #5c9); }

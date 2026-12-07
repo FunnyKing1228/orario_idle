@@ -223,7 +223,7 @@
     const r = v.rv;
     rvBox.hidden = !r; // 怪物區和「歇腳中」的狀態由 app.js 依 area.t === 'safe' 處理
     if (!r) { SIG.rv = null; return; }
-    if (!changed('rv', [r, v.money, v.hp, v.maxhp])) return;
+    if (!changed('rv', [r, v.money])) return; // HP 回復不用整塊重畫
     const shop = r.shop.map((it) => `<div class="rvi"><div><b>${esc(it.n)}</b> <span class="small dim">${esc(it.d)}</span>${it.ground ? `<div class="small dim">地面價 ₣${fmt(it.ground)}</div>` : ''}</div>
       <button class="btn small" data-rv="rv_buy" data-k="${esc(it.k)}" ${v.money < it.price ? 'disabled title="法利不夠"' : ''}>買 ₣${fmt(it.price)}</button></div>`).join('');
     const d = r.deal, b = r.boss || {};

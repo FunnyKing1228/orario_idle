@@ -251,6 +251,13 @@ function reward(c, m) {
   H.run('kill', c, m);
 }
 
+// 安全樓層（里維拉）是冒險者自己的城市，往下的樓梯大家都知道在哪，不用自己找
+const safeFloor = (f) => !!(D.FLOORS[f] && D.FLOORS[f].areas.some((a) => a.t === 'safe'));
+function safeStair(c) {
+  const f = c.maxFloor;
+  if (f >= D.MAX_FLOOR || !safeFloor(f) || (F.stairLocked(c, f) && ((c.explore && c.explore[f]) || 0) >= D.exploreNeed(f) - 1)) return;
+  explore(c, f, D.exploreNeed(f));
+}
 // 探索度：在最深的那層狩獵和擊倒怪物會累積，滿了就找到往下的樓梯
 function explore(c, f, pts) {
   if (f !== c.maxFloor || f >= D.MAX_FLOOR) return;
@@ -276,6 +283,7 @@ function explore(c, f, pts) {
     log(c, 'sys', `你找到了往 B${f + 1} 的樓梯。`);
     if (f === D.BOSS_FLOOR && !PY().passable()) log(c, 'danger', '……樓梯在嘆息大廳的另一頭。樓層主「歌利亞」守在那裡：打倒牠，才過得去。');
     if (Q.done(c) && Q.cur(c).g.t === 'reach') questReady(c);
+    safeStair(c);
   }
 }
 // ---------------- 深層的樓層主（個人戰）----------------
@@ -364,6 +372,7 @@ function priceOf(name) {
 // ---------------- 每 0.5 秒 ----------------
 function tickChar(c, now) {
   foldFlush(c);
+  safeStair(c);
   if (c.loc && c.loc.town) potRefill(c); else supply(c);
   if (c.trip) { tickTrip(c); return; }
   if (c.loc.town) return;
