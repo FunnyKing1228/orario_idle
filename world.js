@@ -340,6 +340,7 @@ function die(n, f, why) {
   n.st = 'dead'; n.died = clock().day; n.dieF = f; n.why = why; W.stat.deaths++;
   addNews(fill(pick(WD.NEWS.death), { n: n.n, fam: famN(n.fam), lv: n.lv, f }) + (why ? `（${why}）` : ''), 'death', true);
   (W.funerals = W.funerals || []).push({ id: n.id, d: clock().day + 1 });
+  npcRelic(n, f);
   for (const c of chars()) {
     const a = affOf(c, n), mine = wdOf(c).god === n.fam;
     if (a >= 30 || mine) inbox(c, mine ? `【訃聞】眷族的家人 ${n.n} 在 B${f} 沒有回來……${godN(n.fam)}整晚都沒有睡。` : `【訃聞】你認識的 ${n.n} 在 B${f} 殉職了。（好感度 ${Math.round(a)}）`, 'danger ev');
@@ -994,6 +995,7 @@ function hourly() {
   const { h, day } = clock();
   if (h === 0) daily(day);
   npcHour();
+  packHour();
   expHour();
   recruitHour();
   marketHour();
@@ -1330,6 +1332,7 @@ H.on('dungeonTick', (c, p) => {
 H.on('kill', (c, m) => {
   ensure();
   const d = wdOf(c), x = wx(c), f = c.loc.f;
+  packKill(c);
   // 懸賞進度
   for (const b of W.bounties) {
     if (b.done || b.kind === 'mat') continue;
@@ -1352,9 +1355,93 @@ H.on('kill', (c, m) => {
   }
 });
 
+
+// ---------------- 遺落的背包（EXPERT_SYSTEMS §1，2026-12-07）----------------
+// 倒下時背包留在原地（眷族保住的那一份之外）。自己或別的冒險者在同一個區域打一陣子就找得到，回地面時結算：
+// 自己撿回來＝全部拿回；別人撿到＝物主拿 8 成、撿到的人拿 2 成謝禮。太久沒人撿，就被路過的 NPC 撿走（一半送回公會，或者再也找不回來）。
+// NPC 殉職也會留下遺品，送回他的眷族可以拿到謝禮。
+const PACK_LIFE = DAY * 6, PACK_NEED = 25, PACK_MAX = 3;
+const packV = (p) => p.s + Object.entries(p.b).reduce((t, [n, q]) => t + A.priceOf(n) * q, 0);
+const charById = (id) => chars().find((o) => o.id === id);
+function dropPack(c, L, k) {
+  if (!L || !c.loc || !(c.loc.f > 0)) return;
+  const s = Math.floor(L.s * (1 - k)), n = Math.floor(L.n * (1 - k)), b = {};
+  for (const [nm, q] of Object.entries(L.b)) { const v = q - Math.floor(q * k); if (v > 0) b[nm] = v; }
+  if (!s && !Object.keys(b).length) return;
+  W.lost = W.lost || [];
+  const mine = W.lost.filter((p) => p.owner === c.id && !p.by);
+  if (mine.length >= PACK_MAX) W.lost.splice(W.lost.indexOf(mine[0]), 1);
+  const z = A.area(c);
+  W.lost.push({ id: `p${++W.seq}`, owner: c.id, on: c.name, f: c.loc.f, zone: c.loc.zone, zn: z ? z.n : '', s, n, b, at: W.sec, prog: {}, by: null, hint: {} });
+  W.ver++;
+}
+function npcRelic(n, f) {
+  if (!(f > 0) || !D.FLOORS[f]) return;
+  W.lost = W.lost || [];
+  const a = D.FLOORS[f].areas.find((x) => !D.TRAITS[x.t || ''].noSpawn) || D.FLOORS[f].areas[0];
+  W.lost.push({ id: `p${++W.seq}`, npc: n.id, on: n.n, fam: n.fam, f, zone: a.k, zn: a.n, s: Math.round(600 * n.lv * n.lv * D.floorK(f)), n: 0, b: {}, at: W.sec, prog: {}, by: null, hint: {} });
+}
+function packKill(c) {
+  if (!W.lost || !W.lost.length) return;
+  const f = c.loc.f;
+  for (const p of W.lost) {
+    if (p.by || p.f !== f) continue;
+    const own = p.owner === c.id;
+    if (p.zone !== c.loc.zone) {
+      if (!p.hint[c.id]) { p.hint[c.id] = 1; A.log(c, 'ev', own ? `這一層……你的背包應該還丟在「${p.zn}」那邊。` : p.npc ? `聽說 ${p.on} 最後是在這一層的「${p.zn}」被看到的。` : `往「${p.zn}」的路上，有人說看到一個被丟下的背包——像是 ${p.on} 的。`); }
+      continue;
+    }
+    p.prog[c.id] = (p.prog[c.id] || 0) + 1;
+    if (p.prog[c.id] < PACK_NEED) continue;
+    p.by = c.id; W.ver++;
+    A.log(c, 'loot q-rare', own ? '找到了！你的背包卡在岩縫裡，東西都還在。回到地面就能好好整理。' : p.npc ? `岩石底下壓著一個舊背包，上面繡著${famN(p.fam)}的徽記——是 ${p.on} 的遺品。回到地面，把它送回去吧。` : `你找到了 ${p.on} 的背包。回到地面，公會會幫忙轉交（約 ₣${fmt(packV(p))}）。`);
+  }
+}
+function packRet(owner, p, k, why) {
+  const d = wdOf(owner); d.packRet = d.packRet || [];
+  const b = {}; for (const [nm, q] of Object.entries(p.b)) { const v = Math.floor(q * k); if (v) b[nm] = v; }
+  d.packRet.push({ s: Math.floor(p.s * k), n: Math.floor(p.n * k), b, why }); d.ver++;
+}
+function packTown(c, fainted) {
+  const d = wdOf(c);
+  for (const p of [...(W.lost || [])]) {
+    if (p.by !== c.id) continue;
+    if (fainted) { p.by = null; p.prog = {}; A.log(c, 'danger', `撿到的背包${p.owner === c.id ? '' : `（${p.on} 的）`}又掉在地城裡了。`); continue; }
+    W.lost.splice(W.lost.indexOf(p), 1); W.ver++;
+    if (p.owner === c.id) { packRet(c, p, 1, '你自己撿回來的背包。'); }
+    else if (p.npc) {
+      const v = Math.round(p.s * .3); c.money += v;
+      A.log(c, 'loot q-named', `你把 ${p.on} 的遺品送回了${famN(p.fam)}。${godN(p.fam)}抱著背包很久沒有說話，最後塞給你謝禮 ₣${fmt(v)}。`);
+      addNews(`${c.name} 把 ${p.on}（${famN(p.fam)}）的遺品從 B${p.f} 帶了回來。`, 'fam');
+      for (const n of W.npcs.filter((x) => alive(x) && x.fam === p.fam).slice(0, 6)) addAff(c, n, 4);
+    } else {
+      const o = charById(p.owner);
+      const gift = { s: Math.floor(p.s * .2), n: Math.floor(p.n * .2) }; c.stones += gift.s; c.stoneN += gift.n;
+      for (const [nm, q] of Object.entries(p.b)) { const v = Math.floor(q * .2); if (v) c.bag[nm] = (c.bag[nm] || 0) + v; }
+      A.log(c, 'loot', `你把 ${p.on} 的背包交給公會轉還。照規矩，裡面的兩成算是你的謝禮。`);
+      if (o) { packRet(o, p, .8, `${c.name} 在 B${p.f} 撿到你的背包，送了回來。`); inbox(o, `【背包】${c.name} 在 B${p.f} 找到了你遺落的背包，交給了公會。`, 'loot ev'); }
+    }
+  }
+  if (d.packRet && d.packRet.length) {
+    for (const r of d.packRet) { c.stones += r.s; c.stoneN += r.n; for (const [nm, q] of Object.entries(r.b)) c.bag[nm] = (c.bag[nm] || 0) + q; A.log(c, 'loot', r.why === '你自己撿回來的背包。' ? '你把撿回來的背包倒出來整理。東西都還在。' : `公會的櫃檯叫住你：「${r.why}」背包交還給你了。`); }
+    d.packRet = []; d.ver++;
+  }
+}
+function packHour() {
+  if (!W.lost) return;
+  for (const p of [...W.lost]) {
+    if (p.by || W.sec - p.at < PACK_LIFE) continue;
+    W.lost.splice(W.lost.indexOf(p), 1); W.ver++;
+    if (p.npc) continue;
+    const o = charById(p.owner); if (!o) continue;
+    if (rnd() < .5) { const n = pick(W.npcs.filter((x) => alive(x) && x.fam !== 'thanatos')); if (n) { packRet(o, p, .5, `${n.n}（${famN(n.fam)}）把你在 B${p.f} 的背包送到了公會。裡面少了一半——路上大概也不好走。`); inbox(o, `【背包】${n.n} 在 B${p.f} 撿到你的背包，送到了公會。`, 'loot ev'); } }
+    else inbox(o, `【背包】你丟在 B${p.f}「${p.zn}」的背包不見了。酒館裡有人說，看到塔納托斯眷族的人在那一帶出沒。`, 'danger ev');
+  }
+}
 H.on('faint', (c) => {
   ensure();
   const x = wx(c), k = keepFrac(c);
+  dropPack(c, c._lost, k > 0 && x.snap ? k : 0);
   if (k > 0 && x.snap) {
     c.stones += Math.floor(x.snap.s * k); c.stoneN += Math.floor(x.snap.n * k);
     for (const [n, q] of Object.entries(x.snap.b)) { const v = Math.floor(q * k); if (v) c.bag[n] = (c.bag[n] || 0) + v; }
@@ -1374,6 +1461,7 @@ H.on('town', (c, fainted) => {
   leaveSpecial(c, fainted ? '倒下了' : '離開了鬥技場');
   if (x.rescue) rescueFail(c, '你回到了地面');
   x.help = null; x.offer = null; x.duel = null;
+  packTown(c, fainted);
   for (const t of d.thanks) { c.money += t.v; A.log(c, 'loot', `${famN(t.fam)}的 ${t.n} 在公會等你：「上次真的謝謝你。」收下了謝禮 ₣${fmt(t.v)}。`); }
   d.thanks = [];
   for (const b of d.bpay) { c.money += b.v; A.log(c, 'loot', `【懸賞】公會付了「${b.g}」的獎金 ₣${fmt(b.v)}。`); }
@@ -1928,7 +2016,8 @@ H.on('command', (c, m) => {
 function lightView(c) {
   const d = wdOf(c), x = wx(c), { day, h, part } = clock();
   const v = { day, h, part, god: d.god, godN: d.god ? WD.FAMS[d.god].god : '', famN: d.god ? famN(d.god) : '', alias: d.alias, ruby: d.ruby,
-    meal: d.meal ? WD.MEALS[d.meal.k].n : '', hipot: d.hipot };
+    meal: d.meal ? WD.MEALS[d.meal.k].n : '', hipot: d.hipot,
+    packs: (W.lost || []).filter((p) => p.owner === c.id || p.by === c.id).map((p) => ({ f: p.f, zn: p.zn, v: packV(p), mine: p.owner === c.id, on: p.on, by: !!p.by, left: Math.max(0, Math.round((PACK_LIFE - (W.sec - p.at)) / 60)) })) };
   if (!d.god) v.pick = Object.keys(WD.FAMS).filter((k) => WD.START_FAMS.includes(k) || !joinWhy(c, k)).map((k) => famCard(c, k));
   if (d.titleNew) v.title = d.titleNew;
   const w = d.god && W.wars.find((y) => y.pc && y.b === d.god && y.phase !== 'done');

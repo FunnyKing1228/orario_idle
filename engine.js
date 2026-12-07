@@ -343,11 +343,13 @@ function faint(c, m) {
   emit(`${c.name} 在 B${c.loc.f}「${areaHere(c).n}」被「${m.n}」打倒了。`);
   const lostV = c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0);
   log(c, 'danger', `你被 ${m.n} 打倒了，眼前一黑……`);
-  log(c, 'danger', `醒來時已經在公會的醫務室。背包裡的魔石和素材都不見了（約 ${fmt(lostV)} 法利）。`);
+  log(c, 'danger', `醒來時已經在公會的醫務室。背包不在身邊——裡面的魔石和素材（約 ${fmt(lostV)} 法利）大概還丟在倒下的地方。`);
   c.sess.faints++; c.faintN = (c.faintN || 0) + 1;
+  c._lost = { s: c.stones, n: c.stoneN, b: { ...c.bag } }; // 遺落的背包（world.js）
   c.stones = 0; c.stoneN = 0; c.bag = {};
   F.clear(c);
   H.run('faint', c, m);
+  delete c._lost;
   toTown(c, true);
 }
 
