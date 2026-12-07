@@ -233,6 +233,7 @@ function reward(c, m) {
   if (m.lord) lordDown(c, m);
   { const z = areaHere(c); if (z && z.frenzy) { const L = c.mons.filter((o) => o !== m && o.hp > 0 && !o.frenzy); for (const o of L) { o.frenzy = 1; o.atk *= 1.3; o.atb = Math.max(o.atb, .6); } if (L.length) log(c, 'enemy hit', '石英柱旁的怪物全都停下了進食，朝你撲了過來！'); } }
   const f = c.loc.f;
+  if (f === 0) { surfaceReward(c, m); return; } // 地面（怪物祭、鬥技場、戰爭遊戲）：不是地城，沒有掉落和探索
   c.floorKills[f] = (c.floorKills[f] || 0) + 1;
   explore(c, f, D.EXPLORE_PER_KILL);
   const got = [];
@@ -253,6 +254,13 @@ function reward(c, m) {
   H.run('kill', c, m);
 }
 
+// 地面的戰鬥：只算魔石和任務，不掉裝備、素材、稀有石，也不算樓層的探索和擊倒數
+function surfaceReward(c, m) {
+  foldKill(c, m.n, []);
+  if (Q.onKill(c, m.k, 0)) questReady(c);
+  F.onKill(c, m);
+  H.run('kill', c, m);
+}
 // 安全樓層（里維拉）是冒險者自己的城市，往下的樓梯大家都知道在哪，不用自己找
 const safeFloor = (f) => !!(D.FLOORS[f] && D.FLOORS[f].areas.some((a) => a.t === 'safe'));
 function safeStair(c) {
@@ -352,6 +360,14 @@ function monAct(c, m) { AR().monAct(c, m, stats(c)); }
 
 function faint(c, m) {
   c.arenaN = 0;
+  if (c.loc.f === 0) { // 地面倒下：被抬去醫務室，背包還在身上
+    log(c, 'danger', `你被 ${m.n} 打倒了，眼前一黑……醒來時已經在公會的醫務室，背包還在身邊。`);
+    c.sess.faints++; c.faintN = (c.faintN || 0) + 1;
+    F.clear(c);
+    H.run('faint', c, m);
+    toTown(c, true);
+    return;
+  }
   emit(`${c.name} 在 B${c.loc.f}「${areaHere(c).n}」被「${m.n}」打倒了。`);
   const lostV = c.stones + Object.entries(c.bag).reduce((s, [n, k]) => s + priceOf(n) * k, 0);
   log(c, 'danger', `你被 ${m.n} 打倒了，眼前一黑……`);
@@ -703,9 +719,13 @@ function sellItem(c, id) {
   return null;
 }
 // 一次賣掉背包裡沒鎖的某幾種品質
-function sellJunk(c, qs) {
+// 高品質（極品、名品、神匠）一鍵賣：強化過的不賣；有 ids 時只賣玩家在確認視窗看過的那幾件（防呆）
+const SELL_HI = ['rare', 'named', 'myth'];
+function sellJunk(c, qs, ids, raw) { // raw：模擬器用，照舊全賣
   qs = (Array.isArray(qs) ? qs : []).filter((q) => I.QUALITY[q]);
-  const out = c.inv.filter((it) => !it.lock && qs.includes(it.q));
+  const pick = Array.isArray(ids) ? new Set(ids.map(String)) : null;
+  if (!raw && !pick && qs.some((q) => SELL_HI.includes(q))) return '高品質的裝備要先確認清單才能賣。';
+  const out = c.inv.filter((it) => !it.lock && qs.includes(it.q) && (!pick || pick.has(String(it.id))) && (raw || !(SELL_HI.includes(it.q) && it.plus > 0)));
   if (!out.length) return '沒有可以賣的。';
   const v = out.reduce((a, it) => a + sellPrice(it), 0);
   c.inv = c.inv.filter((it) => !out.includes(it)); c.money += v; c.invVer++;

@@ -483,3 +483,4 @@ details.gsec:not([open]) { gap: 0; }
 #log.no-combo .combo { display: none; }
 .subtabs button[data-f="combo"].on { border-color: var(--cyan); color: var(--cyan); }
 .subtabs button[data-cf="den"].on, .subtabs button[data-cf="w"].on, .subtabs button[data-cf="adv"].on { border-color: var(--gold); }
+.btn.sellhi { color: var(--q); border-color: var(--q); }

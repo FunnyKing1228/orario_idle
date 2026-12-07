@@ -7,7 +7,7 @@ fs.cpSync(path.join(ROOT, 'public'), PUB, { recursive: true });
 const WS = require(path.join(ROOT, 'node_modules', 'ws'));
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const srv = spawn('node', ['server.js', String(PORT)], { cwd: ROOT, env: { ...process.env, DATA_DIR: DATA, PUB_DIR: PUB, BUILD_POLL_MS: '150', HOST: '127.0.0.1' } });
+const srv = spawn('node', ['server.js', String(PORT)], { cwd: ROOT, env: { ...process.env, DATA_DIR: DATA, PUB_DIR: PUB, BUILD_POLL_MS: '150', BUILD_SETTLE_MS: '400', HOST: '127.0.0.1' } });
 const log = []; srv.stdout.on('data', (d) => log.push(String(d))); srv.stderr.on('data', (d) => log.push('ERR ' + d));
 (async () => {
   for (let i = 0; i < 50 && !log.join('').includes(String(PORT)); i++) await sleep(100);

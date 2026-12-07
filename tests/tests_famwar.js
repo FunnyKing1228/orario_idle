@@ -1,0 +1,44 @@
+'use strict';
+// 戰爭遊戲（被神宣戰）：眷族的家人也會出戰（使用者的朋友：「明明有 Lv.4 的人為什麼不去打？」）
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_famwar_tmp';
+const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+const world = { chars: {} };
+const c = E.newChar('fw', 'fw', 'sword'); c.online = true; c.lastSeen = Date.now(); c.loc = { town: true }; c.lv = 2; c.maxFloor = 12; world.chars.fw = c;
+H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
+const W = WM.W, X = WM._pvp;
+const kb = Object.keys(W.fam).find((k) => !['apollo', 'ishtar', 'soma', 'loki', 'freya', 'ganesha'].includes(k) && (W.fam[k] || {}).fund !== undefined);
+c.wd.god = kb;
+// 家人：先把原本的成員搬走，放一個 Lv.4、一個 Lv.1
+for (const n of W.npcs) if (n.fam === kb) n.fam = 'apollo';
+const free = W.npcs.filter((n) => n.fam !== kb && n.st !== 'exp' && n.fam !== 'apollo').slice(0, 2);
+free[0].fam = kb; free[0].lv = 4; free[0].exc = 0; free[1].fam = kb; free[1].lv = 1;
+const mkWar = () => { const w = { id: 'tw' + Math.random(), a: 'apollo', b: kb, pc: true, rule: 'x', ruleN: 'x', ruleD: '', cause: '', p: .5, phase: 'fight', until: W.sec + 1e6, at: 0, prize: 10000 }; W.wars.push(w); return w; };
+// 1. 家人先上：團長不打，只打其他人
+{ let cleared = 0, capHit = false;
+  for (let k = 0; k < 200; k++) { const w = mkWar(); const L = [1, 2, 3, 4, 5].map((i) => ({ n: 'foe' + i, lv: 2, tier: 1, cap: i === 5 })); const r = X.famDuel(w, L, false); cleared += L.length - r.left.length; if (!r.left.some((e) => e.cap)) capHit = true; W.wars = []; }
+  t('家人會打倒對手（Lv.4 對 Lv.2 大多會贏）', cleared > 200 * 2.5, cleared);
+  t('出陣時團長留給冒險者', !capHit); }
+// 2. 出陣：剩下的對手變少
+{ const w = mkWar(); const err = H.first('command', c, { a: 'w_wargo' });
+  const a = WM._wx(c).arena;
+  t('出陣成功', err === null || err === undefined, err);
+  t('鬥技場裡的對手少於 5 個、最後是團長', a && a.list.length < 5 && a.list[a.list.length - 1].cap, a && a.list.map((e) => e.n));
+  t('紀錄裡有家人出戰', c.log.some((l) => /上場|纏鬥/.test(JSON.stringify(l))));
+  WM._wx(c).arena = null; c.loc = { town: true }; c.mons = []; W.wars = []; }
+// 3. 沒有人出陣：家人代為出戰，不再直接棄權
+{ let win = 0, n = 0;
+  for (let k = 0; k < 60; k++) { const w = mkWar(); w.until = W.sec - 1; X.warHour(); n++; if (w.win === kb) win++; W.wars = []; for (const m of W.npcs) if (m.fam === 'apollo' && (m === free[0] || m === free[1])) m.fam = kb; }
+  t('家人代為出戰會贏一些', win > 0, `${win}/${n}`); }
+// 3b. 派家人出戰：畫面上看得到最強的家人，按下去就直接打完
+{ for (const m of [free[0], free[1]]) m.fam = kb; const w = mkWar();
+  const v = X.lightView(c); t('畫面上有可以派的家人', v.war && v.war.ace && v.war.ace.includes(free[0].n), v.war && v.war.ace);
+  t('派家人出戰', H.first('command', c, { a: 'w_warsend' }) === null && w.phase === 'done', w.phase);
+  t('打完不能再派', typeof H.first('command', c, { a: 'w_warsend' }) === 'string');
+  W.wars = []; for (const m of [free[0], free[1]]) m.fam = kb; }
+// 4. 沒有家人：照舊棄權
+for (const m of W.npcs) if (m.fam === kb) m.fam = 'apollo';
+{ const w = mkWar(); w.until = W.sec - 1; X.warHour(); t('沒有家人就棄權', w.phase === 'done' && w.win === 'apollo'); }
+console.log(`famwar: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

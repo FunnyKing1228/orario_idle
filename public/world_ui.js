@@ -149,7 +149,7 @@
       if (w.whOn) h += `<button class="wtile hot" data-tabgo="world"><b class="gold">【野外大討伐】進行中</b><span class="dim small">剩 ${mins(w.whOn.left)}・你的戰果 ${fmt(w.whOn.me)}</span></button>`;
       if (w.wb) h += `<div class="wtile"><b class="gold">✦ 世界的祝福${w.wb.m > 1 ? '（強）' : ''}</b><span class="dim small">現實時間還有 ${w.wb.min} 分</span></div>`;
       const sc = w.war && w.war.score, S = (x) => (x ? `${x.n}/5` : '—');
-      if (war) h += `<div class="wtile hot"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">${esc(w.war.rule)}・剩 <span class="wl"></span>${w.war.pvp && sc ? `・我方 ${S(sc.me)} 對方 ${S(sc.foe)}` : ''}</span>${w.war.went ? '<span class="dim small">你已經出陣過了</span>' : `<button class="btn danger-b" data-wa="w_wargo">出陣</button><button class="btn" data-wa="w_warsign">${w.war.signed ? '取消報名' : '報名'}</button>`}</div>`;
+      if (war) h += `<div class="wtile hot"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">${esc(w.war.rule)}・剩 <span class="wl"></span>${w.war.pvp && sc ? `・我方 ${S(sc.me)} 對方 ${S(sc.foe)}` : ''}</span>${w.war.went ? '<span class="dim small">你已經出陣過了</span>' : `<button class="btn danger-b" data-wa="w_wargo">出陣</button>${w.war.ace ? `<button class="btn" data-wa="w_warsend" data-ace="${esc(w.war.ace)}">派${esc(w.war.ace)}出戰</button>` : ''}<button class="btn" data-wa="w_warsign">${w.war.signed ? '取消報名' : '報名'}</button>`}</div>`;
       if (w.war && w.war.phase === 'wait') h += `<div class="wtile"><b class="red">【宣戰】對 ${esc(w.war.aN)}</b><span class="dim small">等待對方回應・<span class="wl"></span></span></div>`;
       if (prep) h += `<div class="wtile"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">準備中・<span class="wl"></span>後開戰${w.war.signed ? '・已報名' : ''}</span><button class="btn" data-wa="w_warsign">${w.war.signed ? '取消報名' : '報名'}</button></div>`;
       if (w.war && w.war.phase === 'ask' && hidden.war === w.war.id) h += `<div class="wtile hot"><b class="red">【宣戰】${esc(w.war.god)}的戰爭遊戲</b><button class="btn" data-wa="unhide">回應</button></div>`;
@@ -579,6 +579,7 @@
       case 'w_warsign': cmd('w_warsign'); return;
       case 'w_nwgo': if (confirm('出陣？\n連打 5 場，倒下或離開就結束。每個人一場只能出陣一次。')) cmd('w_nwgo'); return;
       case 'w_pvp': if (confirm('代表眷族宣戰？\n對方可以拒絕（付一半賭注給你）。開戰後雙方每個人出陣一次，打倒對方越多人的一方贏，輸的一方付賭注。')) cmd('w_pvp', { k: d.wk }); return;
+      case 'w_warsend': if (confirm(`派${b.dataset.ace}出戰？\n眷族最強的三個家人會依序上場，連團長一起打。你自己這一場就不上了。`)) cmd('w_warsend'); return;
       case 'w_wargo': if (confirm('出陣？\n在鬥技場連打 5 場（最後一場是團長），倒下或離開就算輸。')) cmd('w_wargo'); return;
       case 'w_offer': return cmd('w_offer', { yes: d.wk === '1', ch: d.wch });
       case 'w_seen': return cmd('w_seen', { k: d.wk });

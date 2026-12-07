@@ -579,7 +579,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['眷族與聲望', '聲望靠懸賞、救人、怪物祭、交易累積；被你檢舉或在戰爭遊戲打敗的眷族會記恨。和某個眷族變好，他們的盟友也會對你有好感，仇家則相反。改宗後 3 個世界日內不能再改。本部擴建和招募從眷族資金扣，設施最高等級＝本部等級 +1。眷族等級看點數（家人每天在外面拚、捐錢、擴建、遠征、戰爭遊戲），但公會升階還要看家人的實力：F 要 1 位 Lv.2、E 要 3 位 Lv.2、D 要 1 位 Lv.3、C 要 3 位 Lv.3、B 要 1 位 Lv.4 加 5 位 Lv.3、A 要 2 位 Lv.4 或 1 位 Lv.5、S 要 1 位 Lv.5 加 3 位 Lv.4（你自己也算，Lv 以上都算）。點數夠但人不夠時，等級停在原地；本部第 5、6、7 級要眷族 C、B、A 才准蓋，家人上限也就卡住了。眷族資金主要靠家人一起賺：所有冒險者加起來，一天最多捐 ₣10,000＋家人昨天交來的錢。本部和設施的總等級到 5、10、15、20、25 時，全家各有好處（收入、點數、招募、少被找麻煩、稅減半），名冊上也會掛著名號。'],
   ['交情', '請客和送禮會提升好感（每人每天各一次，看個性喜歡哪一種）。好感 30 可以約好一起下地城，60 可以邀請他加入你的眷族（只限小眷族、Lv.3 以下）。'],
   ['懸賞與收購價', 'NPC 冒險者也在搶懸賞，先完成的拿獎金。打怪型的完成時自動登記，回到地面領錢；素材型的在地面交。素材收購價每個世界小時都在變：某一層被大量獵就跌、遠征回來會崩、有人大量收購就漲，倍率 0.6～1.6。'],
-  ['戰爭遊戲', '眷族之間的緊張升高到極限時就會開打。全城開放下注（最多 ₣10,000），結果由雙方實力加運氣決定。冒險者之間也能打：Lv.2 以後，在城鎮的「戰爭遊戲」頁向有冒險者的眷族宣戰（同一個眷族 7 天一次）。對方一天內決定接受或拒絕，拒絕要付一半賭注；接受的話半天後開戰。開戰時會留下雙方最強的 5 個人（冒險者照到過最深的樓層算強度，家人照等級），一個世界日內，每個人可以在地面點「出陣」一次，在鬥技場連打對方的 5 個人。雙方各取最好的一次，打倒越多人的贏，同分看誰先打完。輸的一方從眷族資金付賭注，不夠的由成員補。開戰前全城都能下注；開戰後，鬥技場裡的每一場都會出現在戰爭遊戲頁的直播上。自己眷族的戰爭遊戲，準備中或開戰時可以先「報名」（人在地下城也行）：開戰後一回到地面就會走進鬥技場。'],
+  ['戰爭遊戲', '眷族之間的緊張升高到極限時就會開打。全城開放下注（最多 ₣10,000），結果由雙方實力加運氣決定。冒險者之間也能打：Lv.2 以後，在城鎮的「戰爭遊戲」頁向有冒險者的眷族宣戰（同一個眷族 7 天一次）。對方一天內決定接受或拒絕，拒絕要付一半賭注；接受的話半天後開戰。開戰時會留下雙方最強的 5 個人（冒險者照到過最深的樓層算強度，家人照等級），一個世界日內，每個人可以在地面點「出陣」一次，在鬥技場連打對方的 5 個人。雙方各取最好的一次，打倒越多人的贏，同分看誰先打完。輸的一方從眷族資金付賭注，不夠的由成員補。開戰前全城都能下注；開戰後，鬥技場裡的每一場都會出現在戰爭遊戲頁的直播上。自己眷族的戰爭遊戲，準備中或開戰時可以先「報名」（人在地下城也行）：開戰後一回到地面就會走進鬥技場。被神宣戰時，眷族的家人也會出戰：最強的三個人先上，替出陣的冒險者打掉團長以外的對手；也可以直接「派家人出戰」，交給眷族最強的家人帶頭、連團長一起打；一整天都沒有冒險者出陣的話，家人也會代為出戰。'],
   ['寄賣所、二手攤', '都在「商店」分頁上方切換。寄賣所：自己定價，別人用法利買，成交收一點手續費，錢在你回到地面時入帳（離線也能成交）。掛太久沒賣掉會退回；定價不能低於賣給商店的價格。二手攤照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品，定時換一批。'],
   ['異端兒', 'B19 以下，偶爾會遇到不攻擊你、甚至開口說話的怪物。你可以放過牠、帶牠離開（擋住追來的怪一分鐘），或者打倒牠。牠們記得對牠們好的人：信任夠了，會送你東西、告訴你樓梯在哪，樓層主戰時也會從暗處幫忙。地面上有人在收購牠們的情報。'],
   ['遠征', 'Lv.3 以後可以在眷族頁帶隊遠征：目標是比你到過最深的樓層再深 1–5 層，帶上補給（每份 ₣120，10–200 份）。遠征中藥水用完會從補給拿；補給每個世界小時照隊伍人數吃掉一點（離開太久坐在角落時不吃）。自己回到地面，會在最後到的樓層留下營地（B18、B50 免費，其他地方花 5 份搭臨時營地），下次可以花補給直接回營地。找到目標樓層的樓梯就算抵達：拿到報酬、眷族聲望和兩件裝備，第一個抵達的人名字會留在到達紀錄上。倒下、或超過三天，遠征就失敗，剩下的補給拿不回來。朋友可以在眷族頁加入你的遠征（最多 4 個人，要到過目標起點往上兩層以內）：補給和營地共用，誰先找到目標的樓梯，全隊一起成功，每個人都拿一份報酬。隊員倒下只有自己離隊；隊長倒下，整支遠征就結束了。'],
@@ -734,7 +734,8 @@ function sortInv(L) {
     f: (a, b) => (b.f || 0) - (a.f || 0) || qo(b) - qo(a), slot: (a, b) => so(a) - so(b) || qo(b) - qo(a), pow: (a, b) => pw(b) - pw(a) || qo(b) - qo(a) }[invSort] || ((a, b) => 0);
   return L.sort(by);
 }
-function junkInfo(qs) { const L = G.inv.filter((x) => !x.lock && qs.includes(x.q)); return { n: L.length, v: L.reduce((a, x) => a + x.price, 0) }; }
+const SELL_HI = ['rare', 'named', 'myth'];
+function junkInfo(qs) { const L = G.inv.filter((x) => !x.lock && qs.includes(x.q) && !(SELL_HI.includes(x.q) && x.plus > 0)); return { n: L.length, v: L.reduce((a, x) => a + x.price, 0), L }; }
 function renderGearTab(v) {
   const town = !!v.loc.town;
   once('gear', [v.invVer, sel, invSlot, invSort, cmpOff, town, !!CAT, !!G], () => {
@@ -765,6 +766,7 @@ function renderGearTab(v) {
     h += `</div><div class="row junk"><span class="dim small">一次賣掉沒上鎖的：</span>
       <button class="btn small" data-act="junk" data-qs="plain" ${dis(!town || !j1.n, !town ? '要回到地面才能賣' : '背包裡沒有沒上鎖的正品')}>正品 ${j1.n} 件 ₣${fmt(j1.v)}</button>
       <button class="btn small" data-act="junk" data-qs="plain,fine" ${dis(!town || !j2.n, !town ? '要回到地面才能賣' : '背包裡沒有沒上鎖的正品、上品')}>正品＋上品 ${j2.n} 件 ₣${fmt(j2.v)}</button>
+      ${[['rare', '藍'], ['named', '金'], ['myth', '紅']].map(([q, cn]) => { const j = junkInfo([q]); return j.n ? `<button class="btn small q-${q} sellhi" data-act="junk" data-qs="${q}" ${dis(!town, '要回到地面才能賣')}>${QN(q)}（${cn}）${j.n} 件 ₣${fmt(j.v)}</button>` : ''; }).join('')}
       ${town ? '' : '<span class="dim small">（要回到地面才能賣）</span>'}</div></section>`;
     // 倉庫的素材（收合）
     const mats = Object.entries(v.mats), matN = mats.reduce((a, [, q]) => a + q, 0);
@@ -1098,7 +1100,16 @@ document.body.addEventListener('click', (e) => {
       case 'unequip': return cmd('unequip', { slot: d.slot });
       case 'lock': return cmd('lock', { id: d.id });
       case 'sellitem': if (sel === d.id) sel = null; return cmd('sellitem', { id: d.id });
-      case 'junk': { const qs = d.qs.split(','), j = junkInfo(qs); if (confirm(`賣掉背包裡沒上鎖的${qs.map(QN).join('、')}，共 ${j.n} 件，拿到 ₣${fmt(j.v)}？\n（身上穿的和上鎖的不會賣）`)) cmd('selljunk', { qs }); return; }
+      case 'junk': { const qs = d.qs.split(','), j = junkInfo(qs);
+        if (qs.some((q) => SELL_HI.includes(q))) { // 高品質：列出每一件；神匠還要打字確認
+          if (!j.n) return;
+          const names = j.L.map((x) => `・${x.n}（₣${fmt(x.price)}）`), q = qs[0];
+          const msg = `賣掉背包裡沒上鎖、沒強化過的${qs.map(QN).join('、')} ${j.n} 件，拿到 ₣${fmt(j.v)}：\n${names.slice(0, 15).join('\n')}${names.length > 15 ? `\n……還有 ${names.length - 15} 件` : ''}\n\n（身上穿的、上鎖的、強化過的不會賣。賣掉就拿不回來了）`;
+          if (!confirm(msg)) return;
+          if (q === 'myth' && (prompt(`神匠裝備每一件都是獨一無二的。\n確定要賣，請輸入「賣出」：`) || '').trim() !== '賣出') return;
+          return cmd('selljunk', { qs, ids: j.L.map((x) => x.id) });
+        }
+        if (confirm(`賣掉背包裡沒上鎖的${qs.map(QN).join('、')}，共 ${j.n} 件，拿到 ₣${fmt(j.v)}？\n（身上穿的和上鎖的不會賣）`)) cmd('selljunk', { qs }); return; }
       case 'seen': return cmd('seen');
       case 'toshop': { sel = d.id; $('tabs').querySelector('[data-tab=forge]').click(); const r = document.querySelector(`#tab-forge [data-item="${sel}"]`); if (r) r.scrollIntoView({ block: 'start' }); return; }
       case 'enhance': { const b = enhB; enhB = 0; return cmd('enhance', { id: d.id, dir: d.dir, n: enhN, b }); }

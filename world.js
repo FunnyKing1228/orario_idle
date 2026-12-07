@@ -779,7 +779,7 @@ function warHour() {
     else if (w.phase === 'prep' && w.pvp) { w.phase = 'fight'; w.until = W.sec + DAY; w.snap = { a: pvpSnap(w.a), b: pvpSnap(w.b) }; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！雙方的冒險者輪流走進鬥技場。`, 'war', true); for (const k of [w.a, w.b]) notifyFam(k, '【戰爭遊戲】開戰了！一個世界日內，每個人可以在地面點「出陣」一次，去鬥技場打對方的人。打倒越多越好。'); warAutoAll(); }
     else if (w.phase === 'fight' && w.pvp) pvpEnd(w);
     else if (w.phase === 'prep') { w.phase = 'fight'; w.until = W.sec + DAY; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！城外的鬥技場擠滿了人。`, 'war', true); notifyFam(w.b, `【戰爭遊戲】開戰了！一個世界日內，在地面點「出陣」去鬥技場。沒有人出戰就算棄權。`); warAutoAll(); }
-    else if (w.phase === 'fight') pcWarEnd(w, false, null, '沒有人出戰，判定棄權');
+    else if (w.phase === 'fight') famWar(w);
   }
   W.wars = W.wars.filter((w) => w.phase !== 'done' || w.doneAt > W.sec - DAY * 2);
 }
@@ -2570,6 +2570,7 @@ function cmd(c, m) {
     case 'w_nwgo': return nwGo(c);
     case 'w_nwsign': return nwSign(c);
     case 'w_wargo': { const e = inTownOnly(c); if (e) return e; return warGo(c); }
+    case 'w_warsend': return warSend(c);
     case 'w_warsign': return warSign(c);
     case 'w_philia': {
       if (!W.philia || W.philia.st !== 'on') return '現在沒有怪物在街上。';
@@ -2808,7 +2809,7 @@ function lightView(c) {
   { const ep = ecoP(c), e = ecoKey(c) && W.eco && W.eco[ecoKey(c)]; if (e && e.lord) v.eco = '有什麼大東西在這附近進食。'; else if (ep >= 60) v.eco = '地上幾乎看不到魔石，強化種的氣息很濃。'; else if (ep >= 30) v.eco = '怪物好像變少了，岩壁上有被啃過的魔石碎片。'; }
   const w = d.god && W.wars.find((y) => y.pc && (y.b === d.god || (y.pvp && y.a === d.god)) && y.phase !== 'done');
   const foeK = w && (w.a === d.god ? w.b : w.a);
-  if (w) v.war = { id: w.id, a: foeK, aN: famN(foeK), god: godN(foeK), phase: w.pvp && w.a === d.god && w.phase === 'ask' ? 'wait' : w.phase, pvp: !!w.pvp, went: !!(w.went && w.went.includes(c.id)), signed: !!(w.sign && w.sign[c.id]),
+  if (w) v.war = { id: w.id, a: foeK, aN: famN(foeK), god: godN(foeK), phase: w.pvp && w.a === d.god && w.phase === 'ask' ? 'wait' : w.phase, pvp: !!w.pvp, went: !!(w.went && w.went.includes(c.id)), signed: !!(w.sign && w.sign[c.id]), ace: !w.pvp && w.b === d.god && w.phase === 'fight' && !w.fighter ? (() => { const n = famAce(w.b); return n ? `${n.n}（Lv.${n.lv}）` : null; })() : null,
     score: w.score ? { me: w.score[w.a === d.god ? 'a' : 'b'], foe: w.score[w.a === d.god ? 'b' : 'a'] } : null, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
   if (x.offer) { const n = npcById(x.offer.id), X = x.offer.k === 'xenos' ? XENOS[x.offer.xi] : null; v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : '', p: x.offer.p, t: Math.ceil(x.offer.t) }; }
   if (x.xesc) v.xesc = { n: XENOS[x.xesc.i].n, t: Math.ceil(x.xesc.t) };
@@ -3036,7 +3037,45 @@ function warGo(c) {
   const w = W.wars.find((x) => x.pc && x.b === d.god && x.phase === 'fight'); if (!w) return '現在沒有要打的戰爭遊戲。';
   if (w.fighter && w.fighter !== c.id) { const o = chars().find((y) => y.id === w.fighter); if (o && o.loc && o.loc.f === 0) return `${o.name} 正在鬥技場裡奮戰。`; }
   w.fighter = c.id;
-  return arenaStart(c, 'war', { wid: w.id, fam: w.a, list: warFoes(w.a, 5, c.lv || 1, 1, true) });
+  const list = warFoes(w.a, 5, c.lv || 1, 1, true);
+  const fam = famDuel(w, list, false);
+  for (const s of fam.lines) A.log(c, 'ev', s);
+  if (fam.lines.length) A.log(c, 'danger ev', fam.left.length === 1 ? `家人替你清出了一條路。剩下的，是${famN(w.a)}的團長。` : `家人打倒了 ${list.length - fam.left.length} 個人。剩下 ${fam.left.length} 個，輪到你了。`);
+  return arenaStart(c, 'war', { wid: w.id, fam: w.a, list: fam.left });
+}
+// 眷族的家人（NPC 成員）也會出戰：最強的三個人先上，照實力加運氣一對一打；
+// 真人出陣時家人只打團長以外的人（團長留給出陣的冒險者），沒有人出陣時家人代為出戰、連團長一起打。
+const warPow = (n) => warFloor({ lv: n.lv, tier: npcTier(n) });
+function famDuel(w, list, all) {
+  const H_ = npcMembers(w.b).filter((n) => n.st !== 'exp' && !inParty(n.id)).sort((x, y) => warPow(y) - warPow(x)).slice(0, 3);
+  const left = [], lines = []; let i = 0;
+  for (const e of list) {
+    if ((e.cap && !all) || i >= H_.length) { left.push(e); continue; }
+    const n = H_[i], p = clamp(.5 + .06 * (warPow(n) - warFloor(e)), .1, .9);
+    if (rnd() < p) lines.push(`${n.n}（Lv.${n.lv}）上場，打倒了${e.n}（Lv.${e.lv}）。`);
+    else { lines.push(`${n.n}（Lv.${n.lv}）和${e.n}（Lv.${e.lv}）纏鬥到最後，先倒下了。`); i++; left.push(e); }
+  }
+  return { left, lines, helpers: H_ };
+}
+const famAce = (k) => npcMembers(k).filter((n) => n.st !== 'exp' && !inParty(n.id)).sort((x, y) => warPow(y) - warPow(x))[0] || null;
+// 派家人出戰：自己不上場，交給眷族裡最強的家人帶頭（跟沒人出陣時一樣，連團長一起打）
+function warSend(c) {
+  const d = wdOf(c), w = W.wars.find((x) => x.pc && !x.pvp && x.b === d.god && x.phase === 'fight');
+  if (!w) return '現在沒有要打的戰爭遊戲。';
+  if (w.fighter) return '已經有人出陣了。';
+  const ace = famAce(w.b); if (!ace) return '眷族裡沒有能出戰的家人。';
+  w.fighter = 'npc:' + ace.id;
+  A.log(c, 'danger ev', `你把出戰的位子交給了${ace.n}（Lv.${ace.lv}）。「交給我吧。」`);
+  famWar(w);
+  return null;
+}
+// 沒有人出陣：家人代為出戰
+function famWar(w) {
+  const list = warFoes(w.a, 5, 1, 1, true), r = famDuel(w, list, true);
+  if (!r.helpers.length) return pcWarEnd(w, false, null, '沒有人出戰，判定棄權');
+  for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲】沒有冒險者出陣，家人代為出戰：\n${r.lines.join('\n')}`, 'ev');
+  if (!r.left.length) pcWarEnd(w, true, null, null);
+  else pcWarEnd(w, false, null, `代為出戰的家人敗下陣來`);
 }
 // 戰爭遊戲的報名：準備中或開戰時在哪裡都能報名；開戰後回到地面（或人就在地面）就自動出陣。
 function myWar(c) { const g = wdOf(c).god; return g && W.wars.find((y) => y.pc && (y.b === g || (y.pvp && y.a === g)) && (y.phase === 'prep' || y.phase === 'fight')); }
@@ -3296,4 +3335,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };

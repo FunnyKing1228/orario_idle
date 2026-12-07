@@ -92,14 +92,16 @@ const servers = String(HOST).split(',').map((h) => h.trim()).filter(Boolean).map
 const socks = new Set();
 const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
 // 前端版本：public/ 的檔案改了，已連線的瀏覽器自動重新整理（玩家不用自己按 F5）。
-// 每 5 秒看一次檔名＋修改時間＋大小；連續兩次一樣才算數，避免檔案寫到一半就叫大家重整。
+// 每 5 秒看一次檔名＋修改時間＋大小；改完後要安靜 60 秒（BUILD_SETTLE_MS）才通知，連續改好幾個檔案只重整一次。
 const pubSig = () => { try { return fs.readdirSync(PUB).sort().map((f) => { const st = fs.statSync(path.join(PUB, f)); return st.isFile() ? `${f}:${st.mtimeMs}:${st.size}` : ''; }).join('|'); } catch (_) { return ''; } };
 const sigHash = (s) => require('crypto').createHash('sha1').update(s).digest('hex').slice(0, 10);
-let BUILD = sigHash(pubSig()), buildCand = null;
+let BUILD = sigHash(pubSig()), buildCand = null, buildT = 0;
+const BUILD_SETTLE = +process.env.BUILD_SETTLE_MS || 60000;
 setInterval(() => {
   const h = sigHash(pubSig());
   if (h === BUILD) { buildCand = null; return; }
-  if (h !== buildCand) { buildCand = h; return; }
+  if (h !== buildCand) { buildCand = h; buildT = Date.now(); return; }
+  if (Date.now() - buildT < BUILD_SETTLE) return;
   BUILD = h; buildCand = null;
   for (const ws of socks) send(ws, { t: 'build', v: BUILD });
 }, +process.env.BUILD_POLL_MS || 5000).unref();
@@ -223,7 +225,7 @@ function command(c, m) {
     case 'buygear': return inTown ? E.buyGear(c, String(m.k)) : '要回到地面才能買東西。';
     case 'craft': return inTown ? E.craftGear(c, String(m.k), String(m.q || 'plain'), Array.isArray(m.p) ? m.p.map(String).slice(0, 3) : null) : '要回到地面才能找鐵匠。';
     case 'sellitem': return inTown ? E.sellItem(c, String(m.id)) : '要回到地面才能賣裝備。';
-    case 'selljunk': return inTown ? E.sellJunk(c, m.qs) : '要回到地面才能賣裝備。';
+    case 'selljunk': return inTown ? E.sellJunk(c, m.qs, m.ids) : '要回到地面才能賣裝備。';
     case 'equip': return E.equip(c, String(m.id));
     case 'equipoff': return E.equipOff(c, String(m.id));
     case 'unequip': return E.unequip(c, String(m.slot));
