@@ -1511,6 +1511,17 @@ function duelTick(c, p) {
     if (alive(n)) { addAff(c, n, 3); A.log(c, 'danger ev', `${n.n} 收起了武器：「${npcLine(n, 'dwin')}」（決鬥輸了）`); }
   }
 }
+// 戰爭遊戲的對手照你自己的強度調（2026-12-07 使用者：對手太爛）：每一場要打一陣子、每一下都會痛，越後面越硬，團長最硬
+function warToughen(c, m, i, n, e) {
+  const p = A.stats(c), cap = i >= n - 1;
+  const dps = p.atk / Math.max(.3, p.gap) * p.spd / 100 * (1 + Math.min(1, p.crit || 0) * (p.critDmg || .5));
+  const secs = (cap ? 55 : 18 + 6 * i) * (1 + .1 * Math.max(0, (e.lv || 1) - (c.lv || 1)));
+  const hp = Math.round(dps * secs);
+  if (hp > m.maxhp) m.hp = m.maxhp = hp;
+  const per = p.maxhp * (cap ? .1 : .055 + .01 * i); // 每一下（扣掉防禦前）大約打掉的 HP
+  m.atk = Math.max(m.atk, per + p.def * .5);
+  m.dex = Math.max(m.dex || 0, (p.dex || 0) * (cap ? 1.1 : .9)); m.spd = Math.max(m.spd || 0, p.spd * (cap ? 1 : .9));
+}
 function scaleFoe(c, m, e) {
   const b = D.MON[m.k], t = clamp(c.maxFloor || 1, 1, D.MAX_FLOOR), fk = D.floorK(t), LK = 1 + .1 * ((c.lv || 1) - 1);
   const lvM = clamp(1 + .15 * ((e.lv || 1) - (c.lv || 1)), .75, 1.6) * (e.mult || 1);
@@ -1541,7 +1552,7 @@ function specialTick(c, p, x) {
   const zone = c.loc.zone;
   for (const m of c.mons) {
     if (m.wsc) continue;
-    if (m.k === 'w_foe' && x.arena) { const e = x.arena.list[x.arena.i] || x.arena.list[x.arena.list.length - 1]; scaleFoe(c, m, e); A.log(c, 'danger ev', `【第 ${x.arena.i + 1}/${x.arena.list.length} 戰】${m.n}（Lv.${e.lv}）走進了鬥技場。`); }
+    if (m.k === 'w_foe' && x.arena) { const e = x.arena.list[x.arena.i] || x.arena.list[x.arena.list.length - 1]; scaleFoe(c, m, e); if (x.arena.mode === 'war') warToughen(c, m, x.arena.i, x.arena.list.length, e); A.log(c, 'danger ev', `【第 ${x.arena.i + 1}/${x.arena.list.length} 戰】${m.n}（Lv.${e.lv}）走進了鬥技場。`); }
     else if (PH_MUL[m.k]) { const [hk, ak] = PH_MUL[m.k]; scaleFoe(c, m, { n: m.n, lv: 1, mult: 1 }); m.hp = m.maxhp = Math.round(m.maxhp * hk); m.atk *= ak; }
     else m.wsc = true;
   }

@@ -348,6 +348,7 @@ function artReady(c, k) {
 function spellReady(c, p, k) {
   const S = SPELLS[k], a = c.arts;
   if (!S || !a.spells.includes(k) || a.cd[k] > 0) return false;
+  if (a.chant) return false; // 詠唱中（並行詠唱）不能再起第二個魔法
   if (has(c, 'c_ks_free')) return true;
   return a.mp >= S.mp && a.mp - S.mp >= p.maxmp * (a.res || 0) / 100;
 }
@@ -391,7 +392,7 @@ function playerAct(c, p) {
     if (a.chant && has(c, 's_ks_chant')) {
       const tg = defTarget(c);
       if (tg) doAct(c, p, 'attack', tg);
-      if (a.chant) { a.chant.t -= M(c, 's_ks_chant'); X(c, 's_ks_chant'); if (a.chant.t <= 0) { const ch = a.chant; a.chant = null; chantDone(c, p, ch); } }
+      if (a.chant && !has(c, 'c_parallel')) { a.chant.t -= M(c, 's_ks_chant'); X(c, 's_ks_chant'); if (a.chant.t <= 0) { const ch = a.chant; a.chant = null; chantDone(c, p, ch); } }
       return;
     }
     // 手動按的：優先
@@ -840,7 +841,7 @@ function fightTick(c, p) {
     return;
   }
   // 詠唱
-  if (a.chant && a.md <= 0 && !on(a.st, 'stun') && !has(c, 's_ks_chant')) {
+  if (a.chant && a.md <= 0 && !on(a.st, 'stun') && (!has(c, 's_ks_chant') || has(c, 'c_parallel'))) {
     a.chant.t -= TICK * speedK(c);
     if (a.chant.t <= 0) {
       const ch = a.chant; a.chant = null;
@@ -891,7 +892,7 @@ function restTick(c, p) {
   if (c.hp < p.maxhp) { X(c, 'r_herb', TICK); X(c, 'r_kite', TICK); } // 兩波之間回血：草藥學、游擊的熟練度
   a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .03 * (1 + M(c, 'c_well')) * TICK);
 }
-const canAct = (c) => (!c.arts.chant || has(c, 's_ks_chant')) && !(c.arts.md > 0) && !on(c.arts.st, 'stun');
+const canAct = (c) => (!c.arts.chant || has(c, 's_ks_chant') || has(c, 'c_parallel')) && !(c.arts.md > 0) && !on(c.arts.st, 'stun');
 const speedK = (c) => (on(c.arts.st, 'haste') ? 1.35 : 1) * (on(c.arts.st, 'slow') ? .7 : 1) * (madOn(c) ? 1 + .3 * M(c, 'b_ks_mad') : 1) * (has(c, 'r_ks_snipe') ? .7 : 1) * (on(c.arts.st, 'shura') ? 1 + .03 * c.arts.st.shura.n : 1);
 const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : (on(m.st, 'slow') ? .6 : 1) * (zerk(m) ? 1.3 : 1);
 
