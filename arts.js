@@ -355,7 +355,8 @@ function spellReady(c, p, k) {
   if (!S || !a.spells.includes(k) || a.cd[k] > 0) return false;
   if (a.chant) return false; // 詠唱中（並行詠唱）不能再起第二個魔法
   if (has(c, 'c_ks_free')) return true;
-  return a.mp >= S.mp && a.mp - S.mp >= p.maxmp * (a.res || 0) / 100;
+  const mp = spMp(c, k);
+  return a.mp >= mp && a.mp - mp >= p.maxmp * (a.res || 0) / 100;
 }
 function ready(c, p, k) { return ARTS[k] ? artReady(c, k) : spellReady(c, p, k); }
 function usable(c, p, act, tg) {
@@ -562,7 +563,7 @@ const AFX = {
 // ---------------- 魔法 ----------------
 function startSpell(c, p, k, tg) {
   const S = SPELLS[k], a = c.arts;
-  let t = S.ch * (1 - .25 * M(c, 'c_short')), ultra = false;
+  let t = S.ch * (1 - .25 * M(c, 'c_short')) * spCut(c, k), ultra = false;
   if (S.ch > 0) X(c, 'c_short');
   if (t > 0 && t <= 2 * M(c, 'c_ultra')) { t = 0; ultra = true; X(c, 'c_ultra'); }  // 超短文
   if (t > 0 && on(a.st, 'holy')) t = 0;                                              // 聖戰：魔法瞬發
@@ -595,13 +596,15 @@ function cast(c, p, k, tg, free, ultra) {
   if (!free && endless) { a.cd[k] = Math.max(4, (S.ch * 4 + S.mp * .75) / M(c, 'c_ks_free')); X(c, 'c_ks_free'); }   // 無盡詠唱：不花精神力，改冷卻
   else if (!free && a.scFree && has(c, 'x_sc')) { a.scFree = 0; scFree = true; CBt(c, 'x_sc', `劍招的節奏帶著咒文——「${S.n}」不花精神力。`, 20); }
   else if (!free) {
-    a.mp -= S.mp; X(c, 'c_well');
+    a.mp -= spMp(c, k); X(c, 'c_well');
     if (has(c, 'c_ks_flood') && (S.t === 'hit' || S.t === 'aoe')) {    // 魔力傾注：保留量以上全部灌進去
       const extra = Math.max(0, a.mp - p.maxmp * (a.res || 0) / 100) / 2;
       if (extra >= 1) { a.mp -= extra; X(c, 'c_ks_flood'); flood = Math.min(1 + M(c, 'c_ks_flood'), Math.sqrt((S.mp + extra) / S.mp)); log(c, 'me spell', `你把 ${Math.round(extra)} 點精神力全部灌進「${S.n}」（威力 ×${flood.toFixed(2)}）。`); }
     }
   }
   cnt(c, 'cast');
+  if (!free) spGain(c, k, 1 + Math.floor(S.ch / 2));
+  const pk = spK(c, k);
   // 施法會成長魔力（一次施法算一次，詠唱越久長越多）
   const ref = tg && c.mons.includes(tg) ? tg : c.mons[0];
   // （跟普攻的力量＋靈巧比起來少一點：魔力通常是新練的能力，遞減還沒開始，太多會讓能力總和長太快）
@@ -611,18 +614,18 @@ function cast(c, p, k, tg, free, ultra) {
   switch (S.t) {
     case 'hit': {
       const t = tg && c.mons.includes(tg) ? tg : defTarget(c);
-      strike(c, p, t, S.k * (k === 'blade' && tagsOf(t).includes('flying') ? 2 : 1), `的「${S.n}」打中`, false, o);
+      strike(c, p, t, pk * S.k * (k === 'blade' && tagsOf(t).includes('flying') ? 2 : 1), `的「${S.n}」打中`, false, o);
       break;
     }
-    case 'aoe': for (const m of [...c.mons]) strike(c, p, m, S.k, `的「${S.n}」波及`, true, o); break;
+    case 'aoe': for (const m of [...c.mons]) strike(c, p, m, pk * S.k, `的「${S.n}」波及`, true, o); break;
     case 'heal': {
-      const before = c.hp; c.hp = Math.min(p.maxhp, c.hp + p.maxhp * S.k);
+      const before = c.hp; c.hp = Math.min(p.maxhp, c.hp + p.maxhp * S.k * pk);
       for (const x of ['bleed', 'burn', 'poison']) delete a.st[x];
       log(c, 'me heal', `「${S.n}」包住了你（+${Math.round(c.hp - before)} HP）。`);
       break;
     }
     case 'buff': a.st[S.buff[0]] = { t: S.buff[1] }; log(c, 'me', `「${S.n}」：${S.d}`); break;
-    case 'shield': a.st.shield = { t: 20, v: p.maxhp * S.k }; if (S.regen) a.st.regen = { t: 20, v: S.regen }; log(c, 'me', `「${S.n}」：光之結界張開了（可以擋 ${Math.round(p.maxhp * S.k)} 點傷害）。`); break;
+    case 'shield': a.st.shield = { t: 20, v: p.maxhp * S.k * pk }; if (S.regen) a.st.regen = { t: 20, v: S.regen }; log(c, 'me', `「${S.n}」：光之結界張開了（可以擋 ${Math.round(p.maxhp * S.k)} 點傷害）。`); break;
     case 'regen': a.st.regen = { t: S.dur, v: S.k }; log(c, 'me heal', `「${S.n}」：溫暖的光留在傷口上。`); break;
     case 'ench': a.st.infuse = { t: 30, v: S.el, n: S.k }; log(c, 'me', `「${S.n}」：武器纏上了${ELEM[S.el]}。`); break;
     case 'debuff': {
@@ -633,7 +636,7 @@ function cast(c, p, k, tg, free, ultra) {
     }
     case 'summon': {
       const U = S.sum;
-      a.st.summon = { t: U.t, k, kind: U.kind, n: U.n, el: S.el, v: S.k, cd: 1, hp: U.kind === 'tank' ? p.maxhp * S.k : 0, drain: U.drain || 0 };
+      a.st.summon = { t: U.t, k, kind: U.kind, n: U.n, el: S.el, v: S.k * pk, cd: 1, hp: U.kind === 'tank' ? p.maxhp * S.k * pk : 0, drain: U.drain || 0 };
       log(c, 'me spell', `${U.n}回應了你的呼喚。`);
       break;
     }
@@ -974,6 +977,17 @@ function onSpawn(c, m) {
 
 // ---------------- 魔法的取得 ----------------
 const smaxOf = (c) => AD.SPELL_SLOTS(c.lv || 1);
+// 魔法熟練度（I–V）
+const spRank = (c, k) => { const x = ((c.arts && c.arts.mxp) || {})[k] || 0; let r = 1; for (let i = 1; i < AD.SPELL_RANK.length; i++) if (x >= AD.SPELL_RANK[i]) r = i + 1; return r; };
+const spK = (c, k) => 1 + AD.SPELL_RANK_K * (spRank(c, k) - 1);        // 威力
+const spCut = (c, k) => 1 - AD.SPELL_RANK_K * (spRank(c, k) - 1);      // 詠唱、精神力
+const spMp = (c, k) => Math.max(1, Math.round(SPELLS[k].mp * spCut(c, k)));
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+function spGain(c, k, x) {
+  const a = c.arts; a.mxp = a.mxp || {};
+  const r0 = spRank(c, k); a.mxp[k] = (a.mxp[k] || 0) + x; const r1 = spRank(c, k);
+  if (r1 > r0) log(c, 'feat', `「${SPELLS[k].n}」用得更順手了（熟練 ${ROMAN[r1]}）。`);
+}
 function learnSpell(c, k, why) {
   const a = c.arts, S = SPELLS[k];
   if (!a.book.includes(k)) a.book.push(k);
@@ -986,7 +1000,7 @@ function grimDrop(c) {
   const list = Object.keys(SPELLS).filter((k) => SPELLS[k].grim);
   const k = list[Math.floor(rnd() * list.length)], S = SPELLS[k], a = c.arts;
   if (a.book.includes(k)) {
-    const x = AD.DUP_MXP[AD.SPELL_R[k] || 1]; a.mxp[k] = (a.mxp[k] || 0) + x;
+    const x = AD.DUP_MXP[AD.SPELL_R[k] || 1]; spGain(c, k, x);
     log(c, 'loot', `【發現】怪物的殘骸裡有一本魔導書「${S.n}」。你早就會了，但頁邊的筆記讓你對它更熟了（熟練 +${x}）。`);
     return;
   }
@@ -1016,7 +1030,7 @@ function drawBook(c, cat, tier) {
   const rn = AD.R_N[q], cls = q >= 3 ? 'loot q-named' : q === 2 ? 'loot q-rare' : 'loot';
   log(c, cls, `在書店買了一本${C.n}（${T.n}，₣${fmt(cost)}）。翻開一看——【${rn}】「${S.n}」！`);
   if (q >= 3) H.api.emit(`${c.name} 在書店翻到了傳說的魔導書「${S.n}」！`);
-  if (a.book.includes(k)) { const x = AD.DUP_MXP[q]; a.mxp[k] = (a.mxp[k] || 0) + x; log(c, 'loot', `你已經會「${S.n}」了。不過書上的註解和你學的版本不太一樣，對它更熟了（熟練 +${x}）。`); }
+  if (a.book.includes(k)) { const x = AD.DUP_MXP[q]; log(c, 'loot', `你已經會「${S.n}」了。不過書上的註解和你學的版本不太一樣，對它更熟了（熟練 +${x}）。`); spGain(c, k, x); }
   else learnSpell(c, k, '書頁上的文字燒進腦子裡，學會了');
   c.invVer = (c.invVer || 0) + 1;
   return null;
@@ -1109,6 +1123,7 @@ const CATALOG = {
   arts: Object.fromEntries(Object.entries(ARTS).map(([k, A]) => [k, { n: A.n, d: A.d, w: A.w, m: A.m, cd: A.cd, int: !!A.int, node: A.node || null }])),
   order: AD.ART_ORDER,
   spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw, r: AD.SPELL_R[k] || 1 }])),
+  rank: AD.SPELL_RANK, rankK: AD.SPELL_RANK_K,
   books: { cat: AD.BOOK_CAT, tier: AD.BOOK_TIER, rn: AD.R_N, ok: Object.fromEntries(Object.keys(AD.BOOK_CAT).map((ck) => [ck, Object.keys(AD.BOOK_TIER).filter((tk) => tierOk(ck, tk))])) },
   styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, nodes: S.nodes }])),
   combos: AD.COMBOS, comboNeed: AD.COMBO_NEED, tierLv: AD.TIER_LV, rankK: AD.RANK_K, rankAt: AD.RANK_AT, rankN: AD.RANK_N,
@@ -1251,5 +1266,5 @@ H.on('command', command);
 module.exports = {
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p),
   learnNode, resetStyle, setGam, defGam, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
-  CATALOG,
+  CATALOG, spRank, spMp,
 };

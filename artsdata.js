@@ -213,7 +213,10 @@ const BOOK_TIER = {
   fine: { n: '精裝本', d: '皮革封面，學區的教本。', cost: 300000, w: { 1: 30, 2: 58, 3: 12 } },
   ancient: { n: '古代魔導書', d: '來歷不明的手抄本。十本之內必定有一本是傳說。', cost: 1500000, w: { 1: 0, 2: 60, 3: 40 }, pity: 10 },
 };
-const DUP_MXP = [0, 30, 60, 120]; // 抽到已經會的：變成那個魔法的熟練（M3 用）
+const DUP_MXP = [0, 30, 60, 120];
+// 魔法熟練度 M3：每施放一次 +1（詠唱越長多一點），I–V；每升一級威力 +5%、詠唱 −5%、精神力 −5%
+const SPELL_RANK = [0, 40, 150, 400, 1000];
+const SPELL_RANK_K = .05; // 抽到已經會的：變成那個魔法的熟練（M3 用）
 const MIND_DOWN = 6;     // Mind Down 昏倒幾秒
 
 // ---------------- 流派樹：6 個流派 × 13 個節點，15 個雙流派組合、4 個三流派組合 ----------------
@@ -376,4 +379,4 @@ function fmtD(d, m) {
 const NODE_RENAME = {};
 const STYLE_RESET = 1000; // 重置每點的法利
 
-module.exports = { SPELL_CAT, SPELL_SLOTS, SPELL_R, R_N, BOOK_CAT, BOOK_TIER, DUP_MXP, ELEM, TAGS, STATUS, BUFFS, CONDS, ACTS, GAM_MIN, GAM_MAX, ARTS, ART_ORDER, SPELLS, SPELL_MAX, MIND_DOWN, TIER_NEED, TIER_LV, RANK_K, RANK_AT, RANK_N, STYLES, COMBOS, COMBO_NEED, NODE, MX, NODE_RENAME, STYLE_RESET, fmtD };
+module.exports = { SPELL_RANK, SPELL_RANK_K, SPELL_CAT, SPELL_SLOTS, SPELL_R, R_N, BOOK_CAT, BOOK_TIER, DUP_MXP, ELEM, TAGS, STATUS, BUFFS, CONDS, ACTS, GAM_MIN, GAM_MAX, ARTS, ART_ORDER, SPELLS, SPELL_MAX, MIND_DOWN, TIER_NEED, TIER_LV, RANK_K, RANK_AT, RANK_N, STYLES, COMBOS, COMBO_NEED, NODE, MX, NODE_RENAME, STYLE_RESET, fmtD };
