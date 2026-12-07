@@ -29,9 +29,9 @@ c.wd.god = 'hestia';
 const P2 = E.newChar('nb', 'nb', 'sword'); P2.online = true; P2.log = []; P2.loc = { town: true }; world.chars.nb = P2; WM.ensure(); P2.wd = P2.wd || {}; require(ROOT + '/world')._pvp.lightView(P2); P2.wd.god = 'loki';
 const Ev = Y.whW(); Ev.at = W.sec - 1; Y.whHour(); t('先預告', Ev.st === 'ann');
 Ev.at = W.sec - 1; Y.whHour(); t('開始', Ev.st === 'on' && Ev.sc.orario === 0);
-c.loc = { f: 30, zone: 'x' }; for (let i = 0; i < 100; i++) Y.whKill(c);
+c.loc = { f: 30, zone: 'x' }; for (let i = 0; i < 3000; i++) Y.whKill(c); // NPC 也有個人戰果（2026-12-07），玩家要打得夠多才穩拿第一
 P2.loc = { f: 5, zone: 'x' }; for (let i = 0; i < 50; i++) Y.whKill(P2);
-t('越深越算數', Math.round(Ev.me.na) === 400 && Math.round(Ev.me.nb) === 75, JSON.stringify(Ev.me));
+t('越深越算數', Math.round(Ev.me.na) === 12000 && Math.round(Ev.me.nb) === 75, JSON.stringify(Ev.me));
 c.loc = { town: true }; const pc0 = Ev.pc; Y.whKill(c); t('地面不算', Ev.pc === pc0);
 for (let i = 0; i < 10; i++) Y.whHour();
 t('各國都在累積', Object.values(Ev.sc).every((v) => v > 0), JSON.stringify(Ev.sc));
