@@ -662,6 +662,7 @@ function monAct(c, m, p) {
     for (const x of PA().aoeOf(c, m)) { hitPlayer(x, m, x === c ? p : E.stats(x), rel); if (x.state === 'hunt' && !x.loc.town) PA().hitAllies(x, m, rel); } // 真人組隊：同場每個人
     return;
   }
+  if (H.api.escHit && H.api.escHit(c, m, rel)) return; // 護衛委託：怪物改打委託人
   const tg = PA().target(c, m, rel);
   if (m._tgC) { const o = m._tgC; m._tgC = null; if (o !== c) { c = o; p = E.stats(c); } } // 真人組隊：怪物轉向別的玩家
   // 掩護：要打殘血的隊友時，你衝過去替他挨

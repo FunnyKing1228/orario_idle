@@ -103,10 +103,10 @@
   // 地下城裡的橫幅
   function renderBanner(v, w) {
     const inDun = !v.loc.town && !v.trip;
-    const k = w.offer ? 'offer' : w.xesc ? 'xesc' : w.arena ? 'arena' : w.duel ? 'duel' : w.rescue ? 'rescue' : w.help ? 'help' : w.philia && w.philia.here ? 'philia' : w.intel != null ? 'intel' : '';
+    const k = w.offer ? 'offer' : w.xesc ? 'xesc' : w.arena ? 'arena' : w.duel ? 'duel' : w.rescue ? 'rescue' : w.help ? 'help' : w.philia && w.philia.here ? 'philia' : w.esc && (w.esc.on || w.esc.st === 'find') ? 'esc' : w.intel != null ? 'intel' : '';
     ban.hidden = !k || (!inDun && !(w.offer && w.offer.k === 'ikelos'));
     if (ban.hidden) { mine.ban = ''; return; }
-    own('ban', [k, w.offer && w.offer.k, w.offer && w.offer.n, w.arena && w.arena.i, (w.help || w.rescue || w.duel || {}).n], () => {
+    own('ban', [k, w.offer && w.offer.k, w.offer && w.offer.n, w.arena && w.arena.i, (w.help || w.rescue || w.duel || {}).n, w.esc && k === 'esc' && [w.esc.hp, w.esc.st, Math.floor(w.esc.t / 10)]], () => {
       ban.className = 'wban ' + k;
       if (k === 'offer' && w.offer.k === 'xenos') ban.innerHTML = `<div><b class="gold">【異端兒】</b>${esc(w.offer.n)}縮在角落看著你。<span class="wt"></span></div>
         <div class="row"><button class="btn" data-wa="w_offer" data-wk="1" data-wch="spare">放過牠</button><button class="btn" data-wa="w_offer" data-wk="1" data-wch="help">帶牠離開</button><button class="btn danger-b" data-wa="w_offer" data-wk="1" data-wch="kill">打倒牠</button></div>`;
@@ -122,6 +122,7 @@
       else if (k === 'rescue') ban.innerHTML = `<div><b class="red">【求救】</b>把圍住 ${esc(w.rescue.n)} 的怪物打完！<span class="wt"></span></div>`;
       else if (k === 'help') ban.innerHTML = `<div><b>【共同狩獵】</b>${esc(w.help.n)} 正在跟你一起打。<span class="wt"></span></div>`;
       else if (k === 'philia') ban.innerHTML = `<div><b class="gold">【怪物祭】</b>在東大街制伏逃走的怪物！已制伏 <b class="wk">0</b> 隻（離開時結算獎金）</div>`;
+      else if (k === 'esc') { const e = w.esc; ban.innerHTML = e.st === 'find' ? `<div><b class="gold">【護衛】</b>${esc(e.goal)}。</div>` : `<div><b class="gold">【護衛】</b>${esc(e.who)} HP ${e.hp}/${e.max} ${bar(e.hp, 0, e.max)}</div><div class="dim small">${e.st === 'back' ? '帶他回地面。' : e.stay && /記錄/.test(e.goal) && e.t ? `記錄中 ${Math.floor(e.t / 60)}/${Math.round(e.stay / 60)} 分鐘・` : ''}${e.st === 'back' ? '' : esc(e.goal)}</div>`; }
       else if (k === 'intel') ban.innerHTML = `<div class="dim small">【赫爾墨斯的情報】下一次異常事態大約在 <span class="wi"></span> 後。</div>`;
     });
     const t = ban.querySelector('.wt'), x = w.offer || w.xesc || w.rescue || w.help;
@@ -331,6 +332,10 @@
       }
       case 'bounty': {
         let h = '<div class="dim small">公會的懸賞板。別的冒險者也盯著這些委託。</div>';
+        const me = OI.V && OI.V.world && OI.V.world.esc;
+        if (me) h += `<div class="wbnt"><div class="wch"><b>護衛中：${esc(me.who)}</b><span class="sp"></span><button class="btn small" data-wa="w_escq" ${town ? '' : NT}>放棄</button></div><div class="dim small">${esc(me.goal)}</div></div>`;
+        if (WH.escs && WH.escs.length) h += `<div class="cardh">護衛委託</div>` + WH.escs.map((e) => `<div class="wbnt"><div class="wch"><b>【${esc(e.kn)}】${esc(e.goal)}</b><span class="sp"></span><b class="gold">₣${fmt(e.rew)}</b></div>
+          <div class="row small"><span class="dim">委託人：${esc(e.who)}（${esc(e.pers)}）${e.mem ? '・上次被丟下過，看你的眼神有點怕' : ''}・剩約 ${mins(e.left)}</span><span class="sp"></span><button class="btn small" data-wa="w_esc" data-wid="${e.id}" ${dis(!town || !!me || (v.maxFloor || 1) < e.f, !town ? '要在地面才能接' : me ? '一次只能接一個' : `還沒到過 B${e.f}`)}>接下</button></div></div>`).join('');
         for (const b of [...WH.bounties].sort((a, b2) => !!a.done - !!b2.done)) {
           h += `<div class="wbnt ${b.done ? 'done' : ''}"><div class="wch"><b>${esc(b.goal)}</b><span class="sp"></span><b class="gold">₣${fmt(b.rew)}${b.stone ? `＋強化石×${b.stone}` : ''}</b></div><div class="dim small">${esc(b.txt)}</div>
             <div class="row small">${b.done ? `<span class="dim">${esc(b.done)}</span>` : `<span>你的進度 <b>${b.have}/${b.n}</b></span><span class="dim">・剩約 ${mins(b.left)}</span>${b.rival ? `<span class="red">・${esc(b.rival.n)} 也在追（${b.rival.pct}%）</span>` : ''}
@@ -448,6 +453,8 @@
       case 'w_treat': return cmd('w_treat', { id: d.wid, gift: d.wk === 'gift' });
       case 'w_invite': case 'w_date': case 'w_report': return cmd(a, { id: d.wid });
       case 'w_bclaim': return cmd('w_bclaim', { id: d.wid });
+      case 'w_esc': return cmd('w_esc', { id: d.wid });
+      case 'w_escq': if (confirm('放棄這個護衛委託？公會的評價會掉一點。')) cmd('w_escq'); return;
       case 'w_build': return cmd('w_build', d.wm ? { k: d.wk, mat: 1 } : { k: d.wk, n: +d.wn });
       default: return cmd(a);
     }

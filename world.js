@@ -1017,6 +1017,81 @@ function rvView(c) {
 }
 H.api.rvMods = () => (W ? rvMods() : {});
 
+// ---------------- 護衛委託（DEEP_PLAN K5）：委託人跟著你下地城，他不會打架、會被怪盯上 ----------------
+// 學者：到 B{f} 待 10 分鐘讓他記錄，再帶回地面。商人：把貨送到里維拉。救援：到 B{f} 找到受傷的冒險者，帶回地面
+const ESC_KIND = {
+  scholar: { n: '學者', who: ['公會的怪物學者埃伊娜的老師', '學區的研究生', '迪安凱特眷族的藥師', '寫冒險小說的作家'], d: (e) => `護送委託人到 B${e.f}，讓他在那裡記錄 10 分鐘，再帶回地面`, stay: 600 },
+  merchant: { n: '商人', who: ['里維拉的雜貨商', '「水晶亭」的老闆', '背著大包袱的行商'], d: () => '護送商人把貨送到 B18 的里維拉', f: 18 },
+  rescue: { n: '救援', who: ['受傷的新人', '跟隊伍走散的支援者', '腿斷了的老冒險者'], d: (e) => `到 B${e.f} 找到受傷的冒險者，把他帶回地面` },
+};
+const ESC_PERS = [['膽小', 1.35], ['冷靜', 1], ['愛說話', 1], ['逞強', .85]]; // 被盯上的機率倍率
+const ESC_TG = .2;
+const escW = () => W.esc || (W.esc = []);
+function escNew() {
+  const fs_ = chars().map((o) => o.maxFloor || 1).filter((f) => f >= 5); if (!fs_.length) return;
+  const top = pick(fs_), canM = fs_.some((f) => f >= 18);
+  const kind = canM && rnd() < .25 ? 'merchant' : rnd() < .5 ? 'scholar' : 'rescue', K = ESC_KIND[kind];
+  const f = K.f || clamp(top - Math.floor(rnd() * 3), 5, D.MAX_FLOOR);
+  const [pers, tk] = pick(ESC_PERS);
+  const e = { id: 'e' + (++W.seq), kind, f, who: pick(K.who), pers, tk, until: W.sec + DAY * 2 };
+  e.rew = Math.round(floorHourV(f) * (kind === 'merchant' ? .5 : .6) / 10) * 10; e.goal = K.d(e);
+  escW().push(e);
+}
+function escHour() {
+  W.esc = escW().filter((e) => !e.taken && W.sec < e.until);
+  while (W.esc.length < 2 && chars().some((o) => (o.maxFloor || 1) >= 5)) { const n = W.esc.length; escNew(); if (W.esc.length === n) break; W.ver++; }
+}
+function escTake(c, id) {
+  if (!c.loc.town || c.trip) return '要在地面的公會才能接。';
+  const d = wdOf(c); if (d.esc) return '一次只能接一個護衛委託。';
+  const e = escW().find((x) => x.id === id && !x.taken); if (!e) return '這個委託已經被接走了。';
+  if ((c.maxFloor || 1) < e.f) return `你還沒到過 B${e.f}。`;
+  e.taken = c.id; W.ver++;
+  const p = A.stats(c), hp = Math.round(p.maxhp * .6);
+  d.esc = { ...e, st: e.kind === 'rescue' ? 'find' : 'go', on: e.kind !== 'rescue', hp, max: hp, t: 0, potCd: 0 };
+  d.ver++;
+  A.log(c, 'ev', e.kind === 'rescue' ? `你接下了救援委託：${e.goal}。` : `${e.who}（${e.pers}）跟上了你。「拜託了……我只會拿筆，不會拿劍。」（${e.goal}）`);
+  return null;
+}
+function escFail(c, why) {
+  const d = wdOf(c), e = d.esc; if (!e) return;
+  d.esc = null; d.ver++; addGuild(c, -3);
+  W.escMem = W.escMem || {}; W.escMem[e.who] = (W.escMem[e.who] || 0) + 1;
+  A.log(c, 'danger ev', `【護衛失敗】${why}委託沒有完成，公會的評價掉了一點。`);
+}
+function escDone(c) {
+  const d = wdOf(c), e = d.esc; if (!e) return;
+  d.esc = null; d.ver++;
+  const v = Math.round(e.rew * (d.god === 'ganesha' ? 1.3 : 1));
+  c.money += v; addGuild(c, 4);
+  const line = { scholar: '「這份記錄能寫成一整本書了！」', merchant: '「貨一件都沒少，你是我見過最可靠的護衛。」', rescue: '「……謝謝你，我以為我回不來了。」' }[e.kind];
+  A.log(c, 'loot q-named', `【護衛完成】${e.who}：${line}拿到 ₣${fmt(v)}。`);
+  addNews(`${c.name} 完成了護衛委託：${e.goal}。`, 'bounty');
+}
+// 地城裡：進度、委託人的回復和喝藥
+function escTick(c, p) {
+  const d = c.wd, e = d && d.esc; if (!e) return;
+  const f = c.loc.f, az = A.area(c);
+  if (e.st === 'find' && f === e.f && rnd() < .02) { e.st = 'back'; e.on = true; A.log(c, 'ev', `你在岩壁的陰影裡找到了${e.who}。他靠著你的肩膀站起來：「……得救了。」（帶他回地面）`); }
+  if (e.st === 'go' && e.kind === 'merchant' && f === D.SAFE_FLOOR && az.safe) { escDone(c); return; }
+  if (e.st === 'go' && e.kind === 'scholar' && f === e.f) { e.t += TICK; if (e.t >= ESC_KIND.scholar.stay) { e.st = 'back'; A.log(c, 'ev', `${e.who}啪地闔上筆記本：「記好了！回去吧。」`); } }
+  if (!e.on) return;
+  if (!c.mons.length) e.hp = Math.min(e.max, e.hp + e.max * .02 * TICK);
+  if (e.potCd > 0) e.potCd -= TICK;
+  if (e.hp < e.max * .35 && !(e.potCd > 0) && c.potions > 0) { c.potions--; e.hp = Math.min(e.max, e.hp + e.max * .5); e.potCd = 10; A.log(c, 'me', `你把一瓶回復藥水塞給${e.who}。（剩 ${c.potions} 瓶）`); }
+}
+// 怪物出手時：有一定機率改打委託人（挑釁中不會）
+function escHit(c, m, rel) {
+  const d = c.wd, e = d && d.esc; if (!e || !e.on || m.ext || m.co || !c.loc || c.loc.town || (m.taunt > 0)) return false;
+  if ((c.arts && c.arts.st && c.arts.st.guard && c.arts.st.guard.t > 0) && rnd() < .5) return false; // 防禦姿態：守在他前面
+  if (rnd() >= ESC_TG * e.tk) return false;
+  const dm = Math.max(1, Math.round(m.atk * (rel ? rel.k : 1) * (.85 + rnd() * .3) * .8));
+  e.hp -= dm;
+  A.log(c, 'danger', `${m.n} 衝向${e.who}！${rel ? `「${rel.n}」` : ''}打中了他（${fmt(dm)}）。${e.hp > 0 ? (e.pers === '膽小' ? '「哇啊啊！」' : '') : ''}`);
+  if (e.hp <= 0) escFail(c, `${e.who}倒下了，被路過的冒險者抬回地面。`);
+  return true;
+}
+H.api.escHit = (c, m, rel) => escHit(c, m, rel);
 // ---------------- 地城現象 ----------------
 function applyAnom() {
   for (const [f, F] of Object.entries(D.FLOORS)) F.areas.forEach((a, i) => { const b = BASE_RARE[f + ':' + i]; if (b != null && a.rare) a.rare[1] = b; });
@@ -1110,6 +1185,7 @@ function hourly() {
   warHour();
   philiaHour();
   rvHour();
+  escHour();
   anomHour();
   if (h === 12 && day % 7 === 0) denatus();
   // 公會補新人
@@ -1538,6 +1614,7 @@ H.on('dungeonTick', (c, p) => {
   if (x.xesc) xenosEscTick(c, x);
   xenosLord(c);
   rvTick(c);
+  escTick(c, p);
   if (x.help || x.rescue || x.offer || x.duel || x.xesc) return;
   if (xenosRoll(c, p, x)) return;
   if (d.date && x.enc > 15) x.enc = 15;
@@ -1678,6 +1755,7 @@ H.on('faint', (c) => {
 H.on('town', (c, fainted) => {
   ensure();
   const d = wdOf(c), x = wx(c);
+  if (d.esc) { if (fainted) escFail(c, '你倒下了，委託人也只好跟著撤回地面。'); else if (d.esc.st === 'back') escDone(c); else if (d.esc.on || d.esc.st === 'find') A.log(c, 'sys', `（護衛委託還沒完成：${d.esc.goal}）`); }
   leaveSpecial(c, fainted ? '倒下了' : '離開了鬥技場');
   if (x.rescue) rescueFail(c, '你回到了地面');
   x.help = null; x.offer = null; x.duel = null;
@@ -1932,6 +2010,8 @@ function cmd(c, m) {
       return null;
     }
     case 'w_build': return rvDonate(c, m);
+    case 'w_esc': return escTake(c, String(m.id));
+    case 'w_escq': { if (!d.esc) return null; if (!c.loc.town) return '要回到地面才能放棄。'; escFail(c, `你向公會退掉了委託。`); return null; }
     case 'w_job': case 'w_jobauto': case 'w_recruit': case 'w_scout': case 'w_hire': case 'w_reject': case 'w_dismiss': case 'w_store':
       return famCmd(c, d, a, m, n);
     case 'w_pot': {
@@ -2252,6 +2332,7 @@ function lightView(c) {
   if (x.duel) { const n = npcById(x.duel.id); v.duel = { n: n ? n.n : '' }; }
   if (x.arena) v.arena = { mode: x.arena.mode, i: x.arena.i, n: x.arena.list.length, fam: famN(x.arena.fam) };
   if (W.rv && W.rv.raid) { const r = W.rv.raid; v.raid = { st: r.st, near: rvNear(c) && c.loc.f >= 16, kills: rvKillsAll(r), need: RVF().raid.need, left: Math.max(0, Math.round(((r.st === 'on' ? r.until : r.at) - W.sec) / 60)) }; }
+  if (d.esc) { const e = d.esc; v.esc = { who: e.who, goal: e.goal, st: e.st, on: e.on, hp: Math.max(0, Math.round(e.hp)), max: e.max, t: Math.round(e.t), stay: ESC_KIND.scholar.stay }; }
   if (W.philia && W.philia.st === 'on') v.philia = { on: true, k: d.phK, left: Math.max(0, 20 - h), here: c.loc.f === 0 && c.loc.zone === 'philia' };
   if (d.god === 'hermes' && c.ev && !c.loc.town && !c.ev.cur && !c.ev.ask) v.intel = Math.max(0, Math.round(c.ev.cd));
   return v;
@@ -2294,6 +2375,7 @@ function heavyView(c) {
       exp: W.exp[g] && W.exp[g].st === 'gather' ? { ok: (c.lv || 1) >= 2 && d.exp !== W.exp[g].id, done: d.exp === W.exp[g].id, target: W.exp[g].target } : null };
   }
   o.titles = d.titles;
+  o.escs = escW().filter((e) => !e.taken).map((e) => ({ id: e.id, kind: e.kind, kn: ESC_KIND[e.kind].n, who: e.who, pers: e.pers, goal: e.goal, f: e.f, rew: e.rew, left: Math.max(0, Math.round((e.until - W.sec) / 60)), mem: (W.escMem || {})[e.who] || 0 }));
   o.bounties = W.bounties.map((b) => ({ id: b.id, kind: b.kind, txt: b.txt, goal: b.goal, rew: Math.round(b.rew * (g === 'ganesha' ? 1.3 : 1)), stone: b.stone || 0, have: b.kind === 'mat' ? Math.min(b.n, (c.mats || {})[b.m] || 0) : Math.min(b.n, b.prog[c.id] || 0), n: b.n, f: b.f,
     left: Math.max(0, Math.round((b.until - W.sec) / 60)), done: b.done ? (b.done.exp ? '過期了' : b.done.cid ? `${b.done.name} 完成` : b.done.npc ? `${(npcById(b.done.npc) || {}).n || 'NPC'} 搶先完成` : '結束') : null,
     rival: b.npc && !b.done ? { n: d.met[b.npc.id] ? (npcById(b.npc.id) || {}).n : '某個冒險者', pct: Math.min(99, Math.round(b.npc.p / b.n * 100)) } : null }));
@@ -2341,4 +2423,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
