@@ -137,11 +137,13 @@
     twn.hidden = !v.loc.town;
     if (twn.hidden) { mine.town = ''; return; }
     const war = w.war && w.war.phase === 'fight', prep = w.war && w.war.phase === 'prep';
-    own('town', [w.god, w.philia && w.philia.on, w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id], () => {
+    own('town', [w.god, w.philia && w.philia.on, w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id, w.war && [w.war.phase, w.war.went, JSON.stringify(w.war.score)]], () => {
       let h = '';
       if (w.raid && w.raid.st === 'on') h += `<div class="wtile hot"><b class="red">【里維拉遇襲】擋下 ${w.raid.kills}/${w.raid.need} 隻</b><span class="dim small">怪物湧上了 B18。在 B16–18 打倒的怪都算守城（剩約 ${mins(w.raid.left)}）。</span></div>`;
       if (w.philia && w.philia.on) h += `<div class="wtile hot"><b class="gold">【怪物祭】怪物逃到東大街了！</b><span class="dim small">甘尼許眷族在街上吆喝，懸賞每一隻逃出來的怪物。</span><button class="btn" data-wa="w_philia">參戰</button></div>`;
-      if (war) h += `<div class="wtile hot"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">${esc(w.war.rule)}・剩 <span class="wl"></span></span><button class="btn danger-b" data-wa="w_wargo">出陣</button></div>`;
+      const sc = w.war && w.war.score, S = (x) => (x ? `${x.n}/5` : '—');
+      if (war) h += `<div class="wtile hot"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">${esc(w.war.rule)}・剩 <span class="wl"></span>${w.war.pvp && sc ? `・我方 ${S(sc.me)} 對方 ${S(sc.foe)}` : ''}</span>${w.war.went ? '<span class="dim small">你已經出陣過了</span>' : '<button class="btn danger-b" data-wa="w_wargo">出陣</button>'}</div>`;
+      if (w.war && w.war.phase === 'wait') h += `<div class="wtile"><b class="red">【宣戰】對 ${esc(w.war.aN)}</b><span class="dim small">等待對方回應・<span class="wl"></span></span></div>`;
       if (prep) h += `<div class="wtile"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">準備中・<span class="wl"></span>後開戰</span></div>`;
       if (w.war && w.war.phase === 'ask' && hidden.war === w.war.id) h += `<div class="wtile hot"><b class="red">【宣戰】${esc(w.war.god)}的戰爭遊戲</b><button class="btn" data-wa="unhide">回應</button></div>`;
       h += `<button class="wtile" data-tabgo="fam"><b>⚑ ${w.godN ? esc(w.godN) + '的眷族' : '眷族'}</b><span class="dim small">本部・聲望・改宗</span></button>`;
@@ -413,9 +415,14 @@
       case 'war': {
         let h = '<div class="dim small">眷族之間的火藥味濃到極點，就會打起戰爭遊戲。全城都在下注。</div>';
         if (!WH.wars.length) h += '<div class="dim">現在沒有戰爭遊戲。</div>';
+        if (WH.pvp && WH.pvp.length) {
+          const cd = WH.pvpCd > 0;
+          h += `<div class="cardh">向其他眷族宣戰 <span class="dim small">${cd ? `下一次要等到第 ${WH.pvpCd} 天` : '每個人出陣一次，打倒對方越多人的一方贏'}</span></div>`;
+          for (const t of WH.pvp) h += `<div class="row"><b>${esc(t.n)}</b><span class="dim small">${t.pcs.map(esc).join('、')}</span><span class="sp"></span><button class="btn small danger-b" data-wa="w_pvp" data-wk="${esc(t.k)}" ${dis(!town || cd || t.busy)}>宣戰</button></div>`;
+        }
         for (const w of WH.wars) {
           h += `<div class="wwar ${w.phase}"><div class="wch"><b>${esc(w.aN)}</b><span class="dim">vs</span><b>${esc(w.bN)}</b><span class="sp"></span><span class="small">${esc(w.rule)}</span></div><div class="dim small">${esc(w.cause)}・${esc(w.ruleD)}</div>`;
-          if (w.phase === 'done') h += `<div class="small">結果：<b class="gold">${esc(w.win)}</b> 獲勝</div>`;
+          if (w.phase === 'done') h += w.win ? `<div class="small">結果：<b class="gold">${esc(w.win)}</b> 獲勝</div>` : '<div class="small dim">不分勝負</div>';
           else if (w.pc) h += `<div class="small red">${w.mine ? '你的眷族的戰爭！' : '牽涉到冒險者的戰爭遊戲'}・${{ ask: '等待回應', prep: '準備中', fight: '開戰中' }[w.phase]}・剩 ${mins(w.left)}・賭注 ₣${fmt(w.prize)}</div>`;
           else {
             h += `<div class="small">賠率：${esc(w.aN)} <b>${w.odds.a}</b> ／ ${esc(w.bN)} <b>${w.odds.b}</b>${w.pa != null ? `<span class="gold">（赫爾墨斯的內幕：${esc(w.aN)} 勝率 ${w.pa}%）</span>` : ''}・${mins(w.left)}後開打</div>`;
@@ -485,6 +492,7 @@
       case 'w_scout': if (confirm(`花 ₣${fmt(+d.wc)} 透過「${d.wn}」找人？\n先從眷族資金扣，不夠的自己出。`)) cmd('w_scout', { k: d.wk }); return;
       case 'w_recruit': if (confirm(`花 ₣${fmt(+d.wk)} 在公會貼招募告示？\n先從眷族資金扣，不夠的自己出。半天內會有人來應徵。`)) cmd('w_recruit'); return;
       case 'w_war': if (d.wk === 'refuse' && !confirm(`拒絕戰爭遊戲，賠 ₣${fmt(Math.round(((OI.V && OI.V.world.war) || {}).prize / 2 || 0))}？\n拒絕要付一半的賭注當賠款。`)) return; return cmd('w_war', { ans: d.wk });
+      case 'w_pvp': if (confirm('代表眷族宣戰？\n對方可以拒絕（付一半賭注給你）。開戰後雙方每個人出陣一次，打倒對方越多人的一方贏，輸的一方付賭注。')) cmd('w_pvp', { k: d.wk }); return;
       case 'w_wargo': if (confirm('出陣？\n在鬥技場連打 5 場（最後一場是團長），倒下或離開就算輸。')) cmd('w_wargo'); return;
       case 'w_offer': return cmd('w_offer', { yes: d.wk === '1', ch: d.wch });
       case 'w_seen': return cmd('w_seen', { k: d.wk });

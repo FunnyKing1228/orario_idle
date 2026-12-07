@@ -744,6 +744,8 @@ function warHour() {
     if (w.phase === 'done' || W.sec < w.until) continue;
     if (!w.pc) { resolveNpcWar(w); continue; }
     if (w.phase === 'ask') { w.phase = 'prep'; w.until = W.sec + DAY / 2; addNews(`${famN(w.b)}沒有回應，神會強行通過了宣戰。戰爭遊戲將在半天後開始。`, 'war', true); notifyFam(w.b, `【戰爭遊戲】神會強行通過了${godN(w.a)}的宣戰。半天後開戰——到時候在地面點「出陣」。`); }
+    else if (w.phase === 'prep' && w.pvp) { w.phase = 'fight'; w.until = W.sec + DAY; w.snap = { a: pvpSnap(w.a), b: pvpSnap(w.b) }; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！雙方的冒險者輪流走進鬥技場。`, 'war', true); for (const k of [w.a, w.b]) notifyFam(k, '【戰爭遊戲】開戰了！一個世界日內，每個人可以在地面點「出陣」一次，去鬥技場打對方的人。打倒越多越好。'); }
+    else if (w.phase === 'fight' && w.pvp) pvpEnd(w);
     else if (w.phase === 'prep') { w.phase = 'fight'; w.until = W.sec + DAY; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！城外的鬥技場擠滿了人。`, 'war', true); notifyFam(w.b, `【戰爭遊戲】開戰了！一個世界日內，在地面點「出陣」去鬥技場。沒有人出戰就算棄權。`); }
     else if (w.phase === 'fight') pcWarEnd(w, false, null, '沒有人出戰，判定棄權');
   }
@@ -785,6 +787,74 @@ function pcWarCheck() {
     notifyFam(k, `【宣戰】${godN(a)}：「${pick(WD.FAMS[a].lines)}」——${famN(a)}向你的眷族提出了戰爭遊戲（${w.ruleN}）。賭注 ₣${fmt(w.prize)}。${capN ? `對方會派出團長 ${capN.n}（Lv.${capN.lv}）。` : ''}一天內決定接受或拒絕。`);
   }
 }
+// ---------------- 眷族之間的戰爭遊戲（K9，真人對真人）----------------
+// 宣戰的一方（a）和被宣戰的一方（b）都有真人。開戰時拍下雙方的快照（真人＋家人）：
+// 每個人出陣一次，在鬥技場打「對方的快照」，打倒幾個算幾分；雙方最好的成績比高低（同分看誰先打完）。
+// 賭注只有錢和聲望（有上限），快照打架不另外給成長（照原本鬥技場的規則）。
+const PVP = { cd: 7, prizeLv: 6000, prizeMax: 60000, n: 5 };
+const pvpTargets = (c) => { const g = wdOf(c).god; return g ? [...new Set(chars().map((o) => o.wd && o.wd.god).filter((k) => k && k !== g))] : []; };
+function pvpDeclare(c, b) {
+  const d = wdOf(c), a = d.god;
+  if (!a) return '你沒有主神。';
+  if (!c.loc.town) return '要在地面才能宣戰。';
+  if ((c.lv || 1) < 2) return 'Lv.2 以後才能代表眷族宣戰。';
+  if (!pvpTargets(c).includes(b)) return '那個眷族沒有冒險者可以應戰。';
+  if (busy(a) || busy(b)) return '有一方正在戰爭遊戲中。';
+  const s = famState(a); if (s && s.pvpCd > clock().day) return `神會規定，下一次宣戰要等到第 ${s.pvpCd} 天。`;
+  const w = declareWar(a, b, true);
+  w.pvp = true; w.decl = c.id;
+  const lvs = [...pcMembers(a), ...pcMembers(b)].map((o) => o.lv || 1);
+  w.prize = Math.min(PVP.prizeMax, PVP.prizeLv * Math.max(...lvs));
+  w.score = { a: null, b: null }; w.went = [];
+  if (s) s.pvpCd = clock().day + PVP.cd;
+  notifyFam(b, `【宣戰】${c.name} 代表${famN(a)}向你的眷族提出了戰爭遊戲（${w.ruleN}）！賭注 ₣${fmt(w.prize)}。一天內決定接受或拒絕。`);
+  for (const o of pcMembers(a)) if (o !== c) inbox(o, `【宣戰】${c.name} 代表眷族向${famN(b)}宣戰了。賭注 ₣${fmt(w.prize)}。`, 'danger ev');
+  A.log(c, 'danger ev', `你代表${famN(a)}向${famN(b)}遞出了宣戰書。賭注 ₣${fmt(w.prize)}。`);
+  return null;
+}
+// 一方的快照：真人（照他到過的最深樓層的強度）＋家人，最強的當團長
+function pvpSnap(k) {
+  const L = [];
+  for (const o of pcMembers(k)) L.push({ n: o.name, lv: o.lv || 1, f: clamp((o.maxFloor || 1) - 1, 1, D.MAX_FLOOR), pc: 1, tier: 2 });
+  for (const n of npcMembers(k).filter((x) => x.st !== 'exp')) L.push({ n: n.n, lv: n.lv, tier: npcTier(n), id: n.id });
+  const pw = (e) => e.f || warFloor(e);
+  L.sort((x, y) => pw(x) - pw(y));
+  const top = L.slice(-PVP.n);
+  while (top.length < PVP.n) top.unshift({ n: `${famN(k)}的雇傭兵`, lv: 1, tier: 1 });
+  top[top.length - 1].cap = true;
+  return top;
+}
+function pvpSide(w, c) { const g = wdOf(c).god; return g === w.a ? 'a' : g === w.b ? 'b' : null; }
+function pvpScore(w, c, cleared) {
+  const side = pvpSide(w, c); if (!side) return;
+  const cur = w.score[side];
+  if (!cur || cleared > cur.n) w.score[side] = { n: cleared, by: c.name, at: W.sec };
+  A.log(c, 'sys', `【戰爭遊戲】你打倒了 ${cleared}/${PVP.n} 個對手。`);
+  const all = [...pcMembers(w.a), ...pcMembers(w.b)];
+  if (all.every((o) => w.went.includes(o.id) && !(o.loc && o.loc.f === 0 && wx(o).arena))) pvpEnd(w);
+}
+function pvpEnd(w) {
+  if (w.phase === 'done') return;
+  const sa = w.score.a, sb = w.score.b;
+  let win = null;
+  if (!sa && !sb) win = null;
+  else if (!sa) win = 'b'; else if (!sb) win = 'a';
+  else win = sa.n !== sb.n ? (sa.n > sb.n ? 'a' : 'b') : sa.at <= sb.at ? 'a' : 'b';
+  w.phase = 'done'; w.doneAt = W.sec; w.win = win ? w[win] : null;
+  const S = (x) => (x ? `${x.n}/${PVP.n}（${x.by}）` : '沒有人出戰');
+  if (!win) { addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)}：雙方都沒有人出戰，神會判定不分勝負。`, 'war', true); return; }
+  const W_ = w[win], L_ = w[win === 'a' ? 'b' : 'a'];
+  // 賭注：先從輸的眷族資金扣，不夠的由輸方最有錢的人補（上限是賭注）
+  let left = w.prize; const sl = famState(L_), sw = famState(W_);
+  if (sl) { const t = Math.min(sl.fund, left); sl.fund -= t; left -= t; }
+  for (const o of pcMembers(L_).sort((x, y) => y.money - x.money)) { if (left <= 0) break; const t = Math.min(o.money, left); o.money -= t; left -= t; }
+  const got = w.prize - left; if (sw) sw.fund += got;
+  famPts(W_, 400); famPts(L_, -Math.round(((sl && sl.pts) || 0) * .05));
+  addNews(`【戰爭遊戲結果】${famN(W_)} 打敗了 ${famN(L_)}！（${famN(w.a)} ${S(sa)} 對 ${famN(w.b)} ${S(sb)}）`, 'war', true);
+  for (const o of pcMembers(W_)) { addGuild(o, 5); wdOf(o).cnt.war = (wdOf(o).cnt.war || 0) + 1; inbox(o, `【勝利】戰爭遊戲贏了！${famN(L_)}付了 ₣${fmt(got)}，放進了眷族資金。`, 'loot ev'); }
+  for (const o of pcMembers(L_)) inbox(o, `【敗北】戰爭遊戲輸給了${famN(W_)}。賠款 ₣${fmt(got)}（先從眷族資金扣）。`, 'danger ev');
+}
+
 function warFoes(a, n, baseLv, mult, real) { // real：戰爭遊戲，照成員真正的等級（入團考驗才照你的等級壓）
   const ms = npcMembers(a).filter((x) => x.st !== 'exp').sort((x, y) => x.lv - y.lv);
   const list = [];
@@ -1522,6 +1592,7 @@ function duelTick(c, p) {
 // 戰爭遊戲的對手照「世界的強度」算（2026-12-07 使用者：照你的強度調的話變強就沒意義）：
 // 對手是那個眷族真正的成員，強度看他自己的等級和星級（NPC 會隨世界時間升級），換算成他平常狩獵的樓層的怪物強度
 function warFloor(e) {
+  if (e.f) return e.f; // 真人的快照：照他到過的最深樓層
   const [lo, hi] = NPC_RANGE[clamp(e.lv || 1, 1, 7)] || [1, 7];
   return clamp(Math.round(lo + (hi - lo) * (.35 + .15 * (e.tier || 0))), 1, D.MAX_FLOOR);
 }
@@ -1587,7 +1658,8 @@ function arenaEnd(c, won, why) {
   const d = wdOf(c);
   if (a.mode === 'war') {
     const w = W.wars.find((y) => y.id === a.wid);
-    if (w && w.phase === 'fight') pcWarEnd(w, won, c, won ? null : why || '出戰的冒險者倒下了');
+    if (w && w.phase === 'fight' && w.pvp) pvpScore(w, c, won ? a.list.length : a.i);
+    else if (w && w.phase === 'fight') pcWarEnd(w, won, c, won ? null : why || '出戰的冒險者倒下了');
   } else if (a.mode === 'trial') {
     if (won) { d.trial[a.fam] = true; A.log(c, 'feat', `【入團考驗】通過了！${godN(a.fam)}：「不錯嘛。想來的話，咱家的門是開著的。」（現在可以改宗到${famN(a.fam)}）`); addRep(c, a.fam, 10); }
     else { d.trialCd = W.sec + DAY; A.log(c, 'danger ev', `【入團考驗】失敗了。${why || ''}一天後可以再挑戰。`); }
@@ -2382,16 +2454,26 @@ function cmd(c, m) {
       const w = W.wars.find((x) => x.pc && x.b === d.god && x.phase === 'ask'); if (!w) return '現在沒有要回應的宣戰。';
       if (m.ans === 'refuse') {
         addRep(c, w.a, -5);
+        if (w.pvp) { w.score = { a: { n: 0, by: '不戰而勝', at: W.sec }, b: null }; w.prize = Math.round(w.prize / 2); pvpEnd(w); return null; }
         pcWarEnd(w, false, c, '拒絕了戰爭遊戲，支付賠款');
         return null;
       }
       w.phase = 'prep'; w.until = W.sec + DAY / 2;
       addNews(`${famN(w.b)}接受了${godN(w.a)}的戰爭遊戲！半天後在城外的鬥技場開戰。`, 'war', true);
       notifyFam(w.b, `【戰爭遊戲】${c.name} 代表眷族接受了挑戰。半天後開戰。`);
+      if (w.pvp) notifyFam(w.a, `【戰爭遊戲】${famN(w.b)}接受了挑戰！半天後開戰。`);
       return null;
     }
+    case 'w_pvp': return pvpDeclare(c, String(m.k));
     case 'w_wargo': {
       const e = inTownOnly(c); if (e) return e;
+      const pv = W.wars.find((x) => x.pvp && (x.a === d.god || x.b === d.god) && x.phase === 'fight');
+      if (pv) {
+        if (pv.went.includes(c.id)) return '你這一場已經出陣過了。';
+        const side = pvpSide(pv, c), foe = side === 'a' ? pv.b : pv.a;
+        pv.went.push(c.id);
+        return arenaStart(c, 'war', { wid: pv.id, fam: foe, list: pv.snap[side === 'a' ? 'b' : 'a'].map((e) => ({ ...e, mult: 1 })) });
+      }
       const w = W.wars.find((x) => x.pc && x.b === d.god && x.phase === 'fight'); if (!w) return '現在沒有要打的戰爭遊戲。';
       if (w.fighter && w.fighter !== c.id) { const o = chars().find((y) => y.id === w.fighter); if (o && o.loc && o.loc.f === 0) return `${o.name} 正在鬥技場裡奮戰。`; }
       w.fighter = c.id;
@@ -2631,8 +2713,10 @@ function lightView(c) {
   v.whimPts = d.whimPts || 0; v.whimT = d.whimT || [];
   v.pexp = pexpView(c);
   { const ep = ecoP(c), e = ecoKey(c) && W.eco && W.eco[ecoKey(c)]; if (e && e.lord) v.eco = '有什麼大東西在這附近進食。'; else if (ep >= 60) v.eco = '地上幾乎看不到魔石，強化種的氣息很濃。'; else if (ep >= 30) v.eco = '怪物好像變少了，岩壁上有被啃過的魔石碎片。'; }
-  const w = d.god && W.wars.find((y) => y.pc && y.b === d.god && y.phase !== 'done');
-  if (w) v.war = { id: w.id, a: w.a, aN: famN(w.a), god: godN(w.a), phase: w.phase, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
+  const w = d.god && W.wars.find((y) => y.pc && (y.b === d.god || (y.pvp && y.a === d.god)) && y.phase !== 'done');
+  const foeK = w && (w.a === d.god ? w.b : w.a);
+  if (w) v.war = { id: w.id, a: foeK, aN: famN(foeK), god: godN(foeK), phase: w.pvp && w.a === d.god && w.phase === 'ask' ? 'wait' : w.phase, pvp: !!w.pvp, went: !!(w.went && w.went.includes(c.id)),
+    score: w.score ? { me: w.score[w.a === d.god ? 'a' : 'b'], foe: w.score[w.a === d.god ? 'b' : 'a'] } : null, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
   if (x.offer) { const n = npcById(x.offer.id), X = x.offer.k === 'xenos' ? XENOS[x.offer.xi] : null; v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : '', p: x.offer.p, t: Math.ceil(x.offer.t) }; }
   if (x.xesc) v.xesc = { n: XENOS[x.xesc.i].n, t: Math.ceil(x.xesc.t) };
   if (x.help) { const n = npcById(x.help.id); v.help = { n: n ? n.n : '', t: Math.ceil(x.help.t), k: x.help.k }; }
@@ -2684,6 +2768,7 @@ function heavyView(c) {
   }
   o.titles = d.titles;
   o.whimShop = WD.WHIM_SHOP;
+  o.pvp = pvpTargets(c).map((k) => ({ k, n: famN(k), pcs: pcMembers(k).map((x) => x.name), busy: busy(k) })); { const fs = d.god && famState(d.god); o.pvpCd = fs && fs.pvpCd > clock().day ? fs.pvpCd : 0; }
   o.escs = escW().filter((e) => !e.taken).map((e) => ({ id: e.id, kind: e.kind, kn: ESC_KIND[e.kind].n, who: e.who, pers: e.pers, goal: e.goal, f: e.f, rew: e.rew, left: Math.max(0, Math.round((e.until - W.sec) / 60)), mem: (W.escMem || {})[e.who] || 0 }));
   o.bounties = W.bounties.map((b) => ({ id: b.id, kind: b.kind, txt: b.txt, goal: b.goal, rew: Math.round(b.rew * (g === 'ganesha' ? 1.3 : 1)), stone: b.stone || 0, have: b.kind === 'mat' ? Math.min(b.n, (c.mats || {})[b.m] || 0) : Math.min(b.n, b.prog[c.id] || 0), n: b.n, f: b.f,
     left: Math.max(0, Math.round((b.until - W.sec) / 60)), done: b.done ? (b.done.exp ? '過期了' : b.done.cid ? `${b.done.name} 完成` : b.done.npc ? `${(npcById(b.done.npc) || {}).n || 'NPC'} 搶先完成` : '結束') : null,
@@ -2732,4 +2817,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pvp: { PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s) => pexpStart(c, t, s), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
