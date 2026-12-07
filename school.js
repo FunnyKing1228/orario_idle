@@ -75,7 +75,7 @@ function leave(sc, day) {
       const app = { id: 'r' + (++W.seq), n: s.n, lv: s.lv, wt: s.wt, pers: s.pers, role: s.role, style: WD.STYLE_ROOKIE[s.wt], exc: 0,
         intro: `學區的時候受您照顧了。${s.learn ? `實習的時候看您用${wtN(s.learn)}，我偷偷練了很久。` : ''}我畢業了——請讓我加入${A.famN(g)}！`, until: W.sec + A.DAY * SCH.applyDays, sch: sc.yr, pot: s.pot, potN: POT[s.pot].n, potK: POT[s.pot].k };
       F.apps.push(app); F.apps = F.apps.slice(-12);
-      A.inbox(best.c, `【學區】${s.n}（${POT[s.pot].n}）在船開走之前跑來找你：「我想加入${A.famN(g)}。」——到眷族頁的應徵者裡看看吧。`, 'loot ev');
+      A.inbox(best.c, `【學區】${s.n}（${POT[s.pot].n}）在船開走之前跑來找你：「我想加入${A.famN(g)}。」手裡緊緊抓著一封寫了好幾遍的自薦信。`, 'loot ev');
       s.gone = g; out.push(`${s.n}→${A.famN(g)}（應徵）`);
     } else if (A.rnd() < SCH.npcJoin) {
       const fams = Object.keys(WD.FAMS).filter((k) => k !== 'thanatos' && !WD.FAMS[k].hidden && !A.pcMembers(k).length);
@@ -98,7 +98,7 @@ function onDay(day) {
   const A = X(), sc = S();
   if (sc.st === 'idle' && day >= sc.at - SCH.ann) {
     sc.st = 'ann'; A.addNews(`【學區】${A.pick(LINES.ann)}`, 'w', true);
-    for (const c of A.chars()) if (A.wdOf(c).god) A.inbox(c, '【學區】學區的船再兩天就靠岸了。學生們會到各個眷族參訪——好好接待的話，說不定會有人畢業後想加入。', 'sys ev');
+    for (const c of A.chars()) if (A.wdOf(c).god) A.inbox(c, '【學區】學區的船再兩天就靠岸了。港口的商人已經開始搬貨，學生們會到各個眷族參訪。', 'sys ev');
   }
   if (sc.st === 'ann' && day >= sc.at) dock(sc, day);
   else if (sc.st === 'dock') {
