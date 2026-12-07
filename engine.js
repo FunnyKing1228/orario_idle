@@ -176,7 +176,7 @@ function spawn(c, forceK) {
   const hp = Math.round(b.hp * mk.hp * hk * pk);
   const m = {
     id: c.nextId++, k, n: b.n, hp, maxhp: hp, pk, lv: b.lv + (b.rare ? 0 : z.lv), rare: !!b.rare,
-    atk: b.atk * mk.atk * ak, def: b.def * fk, spd: b.spd, dex: b.dex * fk,
+    atk: b.atk * mk.atk * ak, def: b.def * fk, spd: b.spd * D.MON_SPD_K(f), dex: b.dex * fk,
     val: Math.max(1, Math.round(b.val * fk * z.valK * D.VAL_K * D.earlyK(f) * D.deepK(f))),
     atb: z.firstK ? .55 + rnd() * .4 : z.frenzy ? rnd() * .1 : rnd() * .4, age: 0, // 食料庫：還在吃，慢半拍
   };

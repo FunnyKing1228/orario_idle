@@ -587,6 +587,8 @@ const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag:
 // 目標：剛到新樓層時，一隻普通怪要打 5 秒多，每下打掉你大約 9% HP（要喝藥、要調戰術）；在這層練一陣子就會變輕鬆。
 // 每層的倍率 = 目標 ÷ 這層普通怪的平均基礎值（不同怪之間的強弱照舊）。魔石價值還是照 floorK。
 // B19 以後（DEEP_PLAN.md）：接在 B18 後面，每層 HP ×1.08、攻擊 ×1.06（初值，各段再用 scratchpad/deep 校準），進入新的一段（B25、B37、B49）再跳一階
+// 深層的怪出手比較快（2026-12-07 使用者：怪物出手超慢、打不到人）：B19 起每層 +3%，B1–18 不變
+const MON_SPD_K = (f) => (f <= 18 ? 1 : 1 + .03 * (f - 18));
 const STRATA_JUMP = (f) => (f >= 25 ? 1.15 : 1) * (f >= 37 ? 1.2 : 1) * (f >= 49 ? 1.2 : 1);
 const MON_HP = (f) => f <= 18 ? 34 * Math.pow(1.3, f - 1) : 34 * Math.pow(1.3, 17) * Math.pow(1.08, f - 18) * STRATA_JUMP(f); // 實際輸出（暴擊、武技、流派、副手）大約是公式估的 2 倍
 const MON_ATK = (f) => f <= 18 ? .075 * 48 * Math.pow(1.22, f - 1) + (3 + 2.6 * (f - 1)) / 2 : MON_ATK(18) * Math.pow(1.06, f - 18) * STRATA_JUMP(f);
@@ -645,4 +647,4 @@ const CRAFT_Q = {
   named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
 };
 
-module.exports = { deepK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { MON_SPD_K, deepK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };

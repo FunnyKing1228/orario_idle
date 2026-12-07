@@ -1,0 +1,15 @@
+'use strict';
+// 深層的怪出手比較快（2026-12-07）：B19 起每層 +3%，B1–18 完全不變
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_deepspd_tmp';
+const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const D = require(ROOT + '/data'), E = require(ROOT + '/engine');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+const H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const c = E.newChar('sp', 'sp', 'sword'); c.log = [];
+H.run('worldLoad', process.env.DATA_DIR, { chars: { sp: c } }); WM.ensure();
+const spawnAt = (f) => { c.loc = { f, zone: D.FLOORS[f].areas[0].k }; c.mons = []; E.spawn(c); return c.mons[0]; };
+for (const f of [1, 10, 17]) { const m = spawnAt(f); t(`B${f}：速度照原本`, !m.rare && m.spd === D.MON[m.k].spd || m.rare, `${m.k} ${m.spd} vs ${D.MON[m.k].spd}`); }
+for (const f of [19, 30, 45]) { const m = spawnAt(f); t(`B${f}：速度 ×${D.MON_SPD_K(f).toFixed(2)}`, Math.abs(m.spd - D.MON[m.k].spd * (1 + .03 * (f - 18))) < 1e-9, `${m.k} ${m.spd}`); }
+t('越深越快', D.MON_SPD_K(50) > D.MON_SPD_K(30) && D.MON_SPD_K(30) > D.MON_SPD_K(19) && D.MON_SPD_K(18) === 1);
+console.log(`deepspd: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
