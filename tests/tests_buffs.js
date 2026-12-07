@@ -47,4 +47,7 @@ t('騷擾：遇襲的家人不寫成「他」', !WD.HARASS.ambush.some((s) => /�
 // 更新恩惠時主神的台詞：每位至少 8 句（塔納托斯話少，5 句），不重複
 { const all = { ...WD.FAMS, ...WD.NEWFAMS };
   for (const [k, F] of Object.entries(all)) { const U = F.up || []; t(`${F.god} 的更新台詞夠多`, U.length >= (k === 'thanatos' ? 5 : 8), U.length); t(`${F.god} 的更新台詞不重複`, new Set(U).size === U.length); } }
+// 回城時路人的反應（依 Lv）、NPC 隊友出發時的台詞
+for (const [lv, L] of Object.entries(WD.FAME)) t(`Lv.${lv} 的路人反應至少 7 句`, L.length >= 7 && new Set(L).size === L.length, L.length);
+for (const [k, L] of Object.entries(WD.PARTY_L)) t(`隊友（${k}）出發台詞至少 6 句`, L.length >= 6 && new Set(L).size === L.length, L.length);
 console.log(`buffs: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
