@@ -50,4 +50,10 @@ t('騷擾：遇襲的家人不寫成「他」', !WD.HARASS.ambush.some((s) => /�
 // 回城時路人的反應（依 Lv）、NPC 隊友出發時的台詞
 for (const [lv, L] of Object.entries(WD.FAME)) t(`Lv.${lv} 的路人反應至少 7 句`, L.length >= 7 && new Set(L).size === L.length, L.length);
 for (const [k, L] of Object.entries(WD.PARTY_L)) t(`隊友（${k}）出發台詞至少 6 句`, L.length >= 6 && new Set(L).size === L.length, L.length);
+// NPC 冒險者的台詞：每種個性每個場合至少 3 句、不重複；買藥一定有價錢；不寫「他／她」（NPC 不分性別寫）
+for (const [k, P] of Object.entries(WD.PERS)) for (const [j, L] of Object.entries(P.L)) {
+  t(`${k}.${j} 至少 3 句、不重複`, L.length >= 3 && new Set(L).size === L.length, L.length);
+  if (j === 'trade') t(`${k}.trade 都有價錢`, L.every((s) => s.includes('{p}')));
+  t(`${k}.${j} 不寫他／她`, !L.some((s) => /(?<!其)[他她]/.test(s)), L.find((s) => /(?<!其)[他她]/.test(s)));
+}
 console.log(`buffs: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
