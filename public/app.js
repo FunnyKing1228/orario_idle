@@ -199,6 +199,16 @@ function renderBag(v) {
     const h = P.map((p) => p.by ? `<div class="gold">✦ 背著${p.mine ? '你自己' : ` ${esc(p.on)} `}的背包（B${p.f}）・回地面結算</div>` : `<div class="dim">⚑ B${p.f}「${esc(p.zn)}」的背包 ≈ ₣${fmt(p.v)}<span class="small">・${p.left > 60 ? Math.round(p.left / 60) + ' 小時' : p.left + ' 分'}</span></div>`).join('');
     if (el.innerHTML !== h) el.innerHTML = h; }
 }
+// 加成標籤：滑過去或點一下，下面那行就寫出效果（點了會一直開著，再點一次收起）
+let buffPin = null;
+function buffShow(k) {
+  const el = k && $('buffs').querySelector(`[data-bf="${k}"]`), tip = $('buffTip');
+  for (const b of $('buffs').children) b.classList.toggle('on', b.dataset.bf === buffPin);
+  tip.hidden = !el; if (el) tip.innerHTML = `<b>${esc(el.firstChild.textContent.trim())}</b>：${esc(el.dataset.d)}`;
+}
+document.addEventListener('mouseover', (e) => { const b = e.target.closest && e.target.closest('[data-bf]'); if (b) buffShow(b.dataset.bf); });
+document.addEventListener('mouseout', (e) => { const b = e.target.closest && e.target.closest('[data-bf]'); if (b && !b.contains(e.relatedTarget)) buffShow(buffPin); });
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bf]'); if (!b) return; buffPin = buffPin === b.dataset.bf ? null : b.dataset.bf; buffShow(buffPin || b.dataset.bf); });
 function render(m) {
   const v = V, town = !!v.loc.town, trip = v.trip;
   // 頂端
@@ -302,7 +312,10 @@ function render(m) {
     if (w.wb) B.push(['wb', `世界的祝福${w.wb.m > 1 ? '・強' : ''}`, w.wb.min >= 60 ? `${Math.floor(w.wb.min / 60)} 時 ${w.wb.min % 60} 分` : `${w.wb.min} 分`, w.wb.d]);
     if (w.meal) B.push(['meal', w.meal, '', w.mealD]);
     if (w.perk) B.push(['perk', w.perk.n, '', w.perk.d]);
-    once('buffs', B, () => { $('buffs').innerHTML = B.map(([k, n, t, d]) => `<span class="bf ${k}" title="${esc(d || '')}">${esc(n)}${t ? ` <small>${esc(t)}</small>` : ''}</span>`).join(''); }); }
+    once('buffs', B, () => {
+      $('buffs').innerHTML = B.map(([k, n, t, d]) => `<span class="bf ${k}${buffPin === k ? ' on' : ''}" data-bf="${k}" data-d="${esc(d || '')}" tabindex="0">${esc(n)}${t ? ` <small>${esc(t)}</small>` : ''}</span>`).join('');
+      if (buffPin && !B.some(([k]) => k === buffPin)) buffPin = null;
+      buffShow(buffPin); }); }
   once('route', [v.loc, v.floors, v.stair && v.stair.pct, v.bx ? v.bx.alive : null], () => renderRoute(v));
   once('here', m.here, () => {
     $('hereN').textContent = m.here.length;

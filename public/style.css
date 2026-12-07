@@ -463,7 +463,9 @@ details.gsec:not([open]) { gap: 0; }
 
 /* 行動列：身上的加成 */
 .actbar .buffs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-left: 8px; min-width: 0; }
-.actbar .buffs .bf { font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 3px; color: var(--dim, #999); cursor: help; white-space: nowrap; }
+.actbar .buffs .bf { font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 3px; color: var(--dim, #999); cursor: pointer; white-space: nowrap; }
+.actbar .buffs .bf:hover, .actbar .buffs .bf.on { background: rgba(255,255,255,.06); }
+.actbar .bufftip { margin-top: -4px; padding: 6px 10px; border-left: 2px solid var(--gold, #d4a640); color: var(--text, #ddd); background: rgba(255,255,255,.03); line-height: 1.6; }
 .actbar .buffs .bf small { opacity: .75; }
 .actbar .buffs .bf.wb { color: var(--gold, #d4a640); border-color: var(--gold, #d4a640); }
 .actbar .buffs .bf.meal { color: var(--green, #5c9); }
