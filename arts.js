@@ -19,7 +19,7 @@ const GUARD_T = 3.5; // 防禦姿態維持幾秒
 const rnd = () => H.api.rnd();
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
-const log = (c, cls, s) => E.log(c, cls, s);
+const log = (c, cls, s, merge) => E.log(c, cls, s, merge);
 const { ARTS, SPELLS, STYLES, NODE, ELEM, TAGS, STATUS } = AD;
 
 // ---------------- 小工具 ----------------
@@ -44,7 +44,7 @@ function X(c, k, n = 1) {
 function CBt(c, k, s, sec) { const a = c.arts; if (a.cd['_l' + k] > 0) { a.cc = a.cc || {}; a.cc[k] = (a.cc[k] || 0) + 1; X(c, k); return; } a.cd['_l' + k] = sec; CB(c, k, s); }
 function CB(c, k, s) {
   const a = c.arts; a.cc = a.cc || {}; a.cc[k] = (a.cc[k] || 0) + 1;
-  log(c, 'combo', `◆ 組合技・${NODE[k].n}！${s || ''}`);
+  log(c, 'combo', `◆ 組合技・${NODE[k].n}！${s || ''}`, 'combo:' + k); // 同一招一分鐘內合併成一行（×N），不洗版
   X(c, k);
 }
 const on = (o, k) => !!(o && o[k] && o[k].t > 0);

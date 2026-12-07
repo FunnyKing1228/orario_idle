@@ -34,4 +34,18 @@ for (const k of ['chat', 'adv', 'den', 'w']) t(`聊天室開關 ${k}`, html.incl
 t('戰報的組合技開關', html.includes('data-f="combo"') && css.includes('#log.no-combo .combo') && /'combo', 'ally'/.test(app));
 const srv = fs.readFileSync(ROOT + '/server.js', 'utf8');
 t('server：廣播帶分類，預設 adv', /c: c \|\| 'adv'/.test(srv) && /setEmit\(\(s, c\) => say\('news', '', s, c\)\)/.test(srv));
+// 戰報：組合技同一招一分鐘內合併成一行（×N），內容不同也合併、顯示最新的
+{ const d = E.newChar('cb', 'cb', 'sword'); d.log = []; d.logSeq = 0;
+  E.log(d, 'combo', '◆ 組合技・血宴！樹精 流乾了血，你吸回 41 HP', 'combo:x');
+  E.log(d, 'combo', '◆ 組合技・修羅道！修羅道 10 層', 'combo:y');
+  E.log(d, 'loot', '擊倒 樹精');
+  E.log(d, 'combo', '◆ 組合技・血宴！曼陀羅草 流乾了血，你吸回 38 HP', 'combo:x');
+  const L = d.log.filter((l) => l.c === 'combo');
+  t('同一招合併：只剩 2 行組合技', L.length === 2, L.map((l) => l.s));
+  t('合併後寫最新內容和 ×2', L.some((l) => l.s.includes('曼陀羅草') && l.s.endsWith('（×2）')), L.map((l) => l.s));
+  t('合併的那行帶 rep（前端拿掉舊行）', d.log.at(-1).rep > 0);
+  d.log.at(-1).t -= 61000; E.log(d, 'combo', '◆ 組合技・血宴！樹精', 'combo:x');
+  t('超過一分鐘：另起一行', d.log.filter((l) => l.c === 'combo').length === 3);
+  const arts = fs.readFileSync(ROOT + '/arts.js', 'utf8');
+  t('組合技用招式當合併鍵', /'combo:' \+ k/.test(arts) && /const log = \(c, cls, s, merge\) => E\.log\(c, cls, s, merge\)/.test(arts)); }
 console.log(`chatf: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

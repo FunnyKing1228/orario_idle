@@ -105,16 +105,17 @@ const pow = (u) => u.atk * 1.5 + u.def * 2 + u.maxhp * .15 + u.spd * .05;
 
 // ---------------- 紀錄 ----------------
 // merge：一樣的句子 60 秒內又來，就把前一行改成「（×N）」移到最下面，不再多寫一行（PLAYTEST D10）
+// merge：一分鐘內、最近 12 行有同一句就合併成「（×N）」；merge 給字串時用它當合併的鍵（內容可以不同，顯示最新的那句）
 function log(c, cls, s, merge) {
   if (merge) {
-    const now = Date.now();
+    const now = Date.now(), key = typeof merge === 'string' ? merge : s;
     for (let j = c.log.length - 1; j >= Math.max(0, c.log.length - 12); j--) {
-      const o = c.log[j]; if (o.b !== s || now - o.t > 60000) continue;
+      const o = c.log[j]; if (o.b !== key || now - o.t > 60000) continue;
       c.log.splice(j, 1); o.n = (o.n || 1) + 1;
-      c.log.push({ i: ++c.logSeq, t: now, c: cls, s: `${s}（×${o.n}）`, b: s, n: o.n, rep: o.i });
+      c.log.push({ i: ++c.logSeq, t: now, c: cls, s: `${s}（×${o.n}）`, b: key, n: o.n, rep: o.i });
       return;
     }
-    c.log.push({ i: ++c.logSeq, t: now, c: cls, s, b: s });
+    c.log.push({ i: ++c.logSeq, t: now, c: cls, s, b: key });
     if (c.log.length > LOG_MAX) c.log.splice(0, c.log.length - LOG_MAX);
     return;
   }
