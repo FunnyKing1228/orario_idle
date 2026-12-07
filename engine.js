@@ -845,7 +845,7 @@ function claimQuest(c) {
   }
   const r = q.r;
   c.money += r.money || 0; addPot(c, r.pot || 0); c.tp = (c.tp || 0) + (r.tp || 0);
-  for (const [k, n] of Object.entries(r.ws || {})) c.ws[k] = (c.ws[k] || 0) + n;
+  for (const [k, n] of Object.entries(r.ws || {})) if (I.STONES[k]) c.ws[k] = (c.ws[k] || 0) + n;
   c.q = { i: c.q.i + 1, p: 0 }; c.invVer++;
   log(c, 'loot', `完成任務「${q.n}」，拿到 ${Q.rewardText(r, I.STONES)}。`);
   const nx = Q.cur(c); if (nx) { log(c, 'sys', `新任務：「${nx.n}」${nx.d}`); if (Q.done(c)) questReady(c); }
