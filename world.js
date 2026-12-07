@@ -760,11 +760,15 @@ function resolveNpcWar(w) {
   if (cand.length && rnd() < .4) { const n = pick(cand); n.fam = win; n.job = 'dun'; extra = `${n.n} 依照約定改宗到了${famN(win)}。`; }
   const upset = (winA ? w.p : 1 - w.p) < .4;
   addNews(`【戰爭遊戲結果】${famN(win)} 打敗了 ${famN(lose)}！${upset ? '大冷門！' : ''}${extra}`, 'war', true);
-  // 下注
+  settleBets(w, win);
+}
+// 下注結算：win 是贏的眷族（null＝不分勝負，退回本金）
+function settleBets(w, win) {
   for (const c of chars()) {
     const d = wdOf(c), bet = d.bets.find((x) => x.w === w.id); if (!bet) continue;
     d.bets = d.bets.filter((x) => x !== bet); d.ver++;
-    if ((bet.side === 'a') === winA) { const v = Math.round(bet.n * bet.odds); c.money += v; inbox(c, `【下注】${famN(win)}贏了！你押中了，拿到 ₣${fmt(v)}。`, 'loot ev'); }
+    if (!win) { c.money += bet.n; inbox(c, `【下注】${famN(w.a)} 對 ${famN(w.b)} 不分勝負，你押的 ₣${fmt(bet.n)} 退回來了。`); }
+    else if (w[bet.side] === win) { const v = Math.round(bet.n * bet.odds); c.money += v; inbox(c, `【下注】${famN(win)}贏了！你押中了，拿到 ₣${fmt(v)}。`, 'loot ev'); }
     else inbox(c, `【下注】${famN(win)}贏了……你押的 ₣${fmt(bet.n)} 沒了。`);
   }
 }
@@ -805,7 +809,8 @@ function pvpDeclare(c, b) {
   w.pvp = true; w.decl = c.id;
   const lvs = [...pcMembers(a), ...pcMembers(b)].map((o) => o.lv || 1);
   w.prize = Math.min(PVP.prizeMax, PVP.prizeLv * Math.max(...lvs));
-  w.score = { a: null, b: null }; w.went = [];
+  w.score = { a: null, b: null }; w.went = []; w.live = [];
+  w.odds = { a: r1(Math.max(1.05, .92 / w.p)), b: r1(Math.max(1.05, .92 / (1 - w.p))) };
   if (s) s.pvpCd = clock().day + PVP.cd;
   notifyFam(b, `【宣戰】${c.name} 代表${famN(a)}向你的眷族提出了戰爭遊戲（${w.ruleN}）！賭注 ₣${fmt(w.prize)}。一天內決定接受或拒絕。`);
   for (const o of pcMembers(a)) if (o !== c) inbox(o, `【宣戰】${c.name} 代表眷族向${famN(b)}宣戰了。賭注 ₣${fmt(w.prize)}。`, 'danger ev');
@@ -824,12 +829,14 @@ function pvpSnap(k) {
   top[top.length - 1].cap = true;
   return top;
 }
+function pvpLive(w, s) { (w.live = w.live || []).push({ t: clock().h, s }); if (w.live.length > 30) w.live.shift(); W.ver++; }
 function pvpSide(w, c) { const g = wdOf(c).god; return g === w.a ? 'a' : g === w.b ? 'b' : null; }
 function pvpScore(w, c, cleared) {
   const side = pvpSide(w, c); if (!side) return;
   const cur = w.score[side];
   if (!cur || cleared > cur.n) w.score[side] = { n: cleared, by: c.name, at: W.sec };
   A.log(c, 'sys', `【戰爭遊戲】你打倒了 ${cleared}/${PVP.n} 個對手。`);
+  pvpLive(w, cleared >= PVP.n ? `${c.name}（${famN(wdOf(c).god)}）打穿了整個鬥技場！看台上的眾神全站了起來。` : cleared ? `${c.name}（${famN(wdOf(c).god)}）連贏 ${cleared} 場之後倒下了。` : `${c.name}（${famN(wdOf(c).god)}）在第一場就倒下了。看台一片噓聲。`);
   const all = [...pcMembers(w.a), ...pcMembers(w.b)];
   if (all.every((o) => w.went.includes(o.id) && !(o.loc && o.loc.f === 0 && wx(o).arena))) pvpEnd(w);
 }
@@ -841,6 +848,7 @@ function pvpEnd(w) {
   else if (!sa) win = 'b'; else if (!sb) win = 'a';
   else win = sa.n !== sb.n ? (sa.n > sb.n ? 'a' : 'b') : sa.at <= sb.at ? 'a' : 'b';
   w.phase = 'done'; w.doneAt = W.sec; w.win = win ? w[win] : null;
+  settleBets(w, w.win);
   const S = (x) => (x ? `${x.n}/${PVP.n}（${x.by}）` : '沒有人出戰');
   if (!win) { addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)}：雙方都沒有人出戰，神會判定不分勝負。`, 'war', true); return; }
   const W_ = w[win], L_ = w[win === 'a' ? 'b' : 'a'];
@@ -2013,6 +2021,7 @@ H.on('kill', (c, m) => {
   if (f === 0) {
     if (c.loc.zone === 'philia') { d.phK++; if (W.philia) { W.philia.kills[c.id] = (W.philia.kills[c.id] || 0) + 1; W.philia.names[c.id] = c.name; } }
     if (x.arena && m.k === 'w_foe') {
+      { const pw = x.arena.mode === 'war' && W.wars.find((y) => y.id === x.arena.wid && y.pvp); const e = x.arena.list[x.arena.i]; if (pw && e) pvpLive(pw, `${c.name} 打倒了 ${e.n}${e.cap ? '（團長）' : ''}。`); }
       x.arena.i++;
       if (x.arena.i >= x.arena.list.length) x.arena.win = true;
       else A.log(c, 'sys ev', `勝利！還剩 ${x.arena.list.length - x.arena.i} 場。`);
@@ -2441,7 +2450,7 @@ function cmd(c, m) {
       return null;
     }
     case 'w_bet': {
-      const w = W.wars.find((x) => x.id === m.war && !x.pc && x.phase === 'bet'); if (!w) return '這場戰爭遊戲不能下注了。';
+      const w = W.wars.find((x) => x.id === m.war && ((!x.pc && x.phase === 'bet') || (x.pvp && (x.phase === 'ask' || x.phase === 'prep')))); if (!w) return '這場戰爭遊戲不能下注了。';
       if (d.bets.some((x) => x.w === w.id)) return '你已經下注過了。';
       const side = m.side === 'b' ? 'b' : 'a', v = num(m.n, 0, 10000);
       if (v < 100) return '至少押 ₣100（最多 ₣10,000）。'; if (c.money < v) return '法利不夠。';
@@ -2471,7 +2480,7 @@ function cmd(c, m) {
       if (pv) {
         if (pv.went.includes(c.id)) return '你這一場已經出陣過了。';
         const side = pvpSide(pv, c), foe = side === 'a' ? pv.b : pv.a;
-        pv.went.push(c.id);
+        pv.went.push(c.id); pvpLive(pv, `${c.name}（${famN(d.god)}）走進了鬥技場。`);
         return arenaStart(c, 'war', { wid: pv.id, fam: foe, list: pv.snap[side === 'a' ? 'b' : 'a'].map((e) => ({ ...e, mult: 1 })) });
       }
       const w = W.wars.find((x) => x.pc && x.b === d.god && x.phase === 'fight'); if (!w) return '現在沒有要打的戰爭遊戲。';
@@ -2782,7 +2791,8 @@ function heavyView(c) {
   o.date = d.date && npcById(d.date.id) ? npcById(d.date.id).n : null;
   o.wars = W.wars.map((w) => ({ id: w.id, a: w.a, b: w.b, aN: famN(w.a), bN: famN(w.b), pc: !!w.pc, phase: w.phase, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, odds: w.odds || null,
     left: Math.max(0, Math.round((w.until - W.sec) / 60)), win: w.win ? famN(w.win) : null, bet: d.bets.find((x) => x.w === w.id) || null, mine: !!g && (w.a === g || w.b === g), prize: w.prize || 0,
-    pa: g === 'hermes' ? Math.round(w.p * 100) : null }));
+    pa: g === 'hermes' ? Math.round(w.p * 100) : null, pvp: !!w.pvp, live: w.pvp ? (w.live || []).slice(-8) : null,
+    score: w.pvp && w.score ? { a: w.score.a && w.score.a.n, b: w.score.b && w.score.b.n } : null }));
   o.tension = Object.entries(W.tension).filter(([, t]) => t >= 20).map(([k, t]) => { const [a, b] = k.split('|'); return { a: famN(a), b: famN(b), t: Math.round(t) }; }).sort((x, y) => y.t - x.t).slice(0, 5);
   o.meals = Object.entries(WD.MEALS).filter(([, M]) => !M.gift).map(([k, M]) => ({ k, n: M.n, d: M.d, cost: M.cost, fam: M.fam || null, ok: !M.fam || M.fam === g }));
   o.shop = { pot: g === 'miach' ? 28 : repOf(c, 'miach') >= 40 ? 34 : null, hipot: g === 'dian' ? 360 : repOf(c, 'dian') >= 40 ? 600 : null,

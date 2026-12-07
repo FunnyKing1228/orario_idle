@@ -424,7 +424,16 @@
           h += `<div class="wwar ${w.phase}"><div class="wch"><b>${esc(w.aN)}</b><span class="dim">vs</span><b>${esc(w.bN)}</b><span class="sp"></span><span class="small">${esc(w.rule)}</span></div><div class="dim small">${esc(w.cause)}・${esc(w.ruleD)}</div>`;
           if (w.phase === 'done') h += w.win ? `<div class="small">結果：<b class="gold">${esc(w.win)}</b> 獲勝</div>` : '<div class="small dim">不分勝負</div>';
           else if (w.pc) h += `<div class="small red">${w.mine ? '你的眷族的戰爭！' : '牽涉到冒險者的戰爭遊戲'}・${{ ask: '等待回應', prep: '準備中', fight: '開戰中' }[w.phase]}・剩 ${mins(w.left)}・賭注 ₣${fmt(w.prize)}</div>`;
-          else {
+          if (w.pvp && w.phase !== 'done') {
+            if (w.score) h += `<div class="small">比分：${esc(w.aN)} <b>${w.score.a == null ? '—' : w.score.a + '/5'}</b> ／ ${esc(w.bN)} <b>${w.score.b == null ? '—' : w.score.b + '/5'}</b></div>`;
+            if (w.phase !== 'fight' && w.odds) {
+              h += `<div class="small">賠率：${esc(w.aN)} <b>${w.odds.a}</b> ／ ${esc(w.bN)} <b>${w.odds.b}</b>${w.pa != null ? `<span class="gold">（赫爾墨斯的內幕：${esc(w.aN)} 勝率 ${w.pa}%）</span>` : ''}・開戰就截止</div>`;
+              if (w.bet) h += `<div class="small green">你押了 ${esc(w.bet.side === 'a' ? w.aN : w.bN)} ₣${fmt(w.bet.n)}（賠率 ${w.bet.odds}）</div>`;
+              else h += `<div class="row"><input id="wBet${w.id}" type="number" min="100" max="10000" step="100" placeholder="₣" class="winp"><button class="btn small" data-wa="bet" data-wid="${w.id}" data-wk="a">押 ${esc(w.aN)}</button><button class="btn small" data-wa="bet" data-wid="${w.id}" data-wk="b">押 ${esc(w.bN)}</button></div>`;
+            } else if (w.bet) h += `<div class="small green">你押了 ${esc(w.bet.side === 'a' ? w.aN : w.bN)} ₣${fmt(w.bet.n)}</div>`;
+          }
+          if (w.live && w.live.length) h += `<div class="wlive small">${w.live.slice().reverse().map((e) => `<div><span class="dim">${String(e.t).padStart(2, '0')}時</span> ${esc(e.s)}</div>`).join('')}</div>`;
+          if (!w.pc && w.phase !== 'done') {
             h += `<div class="small">賠率：${esc(w.aN)} <b>${w.odds.a}</b> ／ ${esc(w.bN)} <b>${w.odds.b}</b>${w.pa != null ? `<span class="gold">（赫爾墨斯的內幕：${esc(w.aN)} 勝率 ${w.pa}%）</span>` : ''}・${mins(w.left)}後開打</div>`;
             if (w.bet) h += `<div class="small green">你押了 ${esc(w.bet.side === 'a' ? w.aN : w.bN)} ₣${fmt(w.bet.n)}（賠率 ${w.bet.odds}）</div>`;
             else h += `<div class="row"><input id="wBet${w.id}" type="number" min="100" max="10000" step="100" placeholder="₣" class="winp"><button class="btn small" data-wa="bet" data-wid="${w.id}" data-wk="a">押 ${esc(w.aN)}</button><button class="btn small" data-wa="bet" data-wid="${w.id}" data-wk="b">押 ${esc(w.bN)}</button></div>`;

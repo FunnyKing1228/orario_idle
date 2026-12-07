@@ -141,3 +141,4 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
   .wpick { grid-template-columns: 1fr; }
   .wtitle { font-size: 24px; }
 }
+.wlive { max-height: 9em; overflow-y: auto; border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 3px; }
