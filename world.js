@@ -685,15 +685,17 @@ function bountyHour() {
     if (!b.npc || (!here.some((n) => n.id === b.npc.id) && rnd() < .25)) b.npc = { id: pick(here).id, p: b.npc ? b.npc.p * .5 : 0 };
     const n = npcById(b.npc.id); if (!here.includes(n)) continue;
     if (b.npcAt && W.sec < b.npcAt) continue;
-    b.npc.p += b.kind === 'elite' ? (rnd() < .03 * n.lv ? 1 : 0) : b.n * (.04 + .03 * rnd());
+    b.npc.p += b.kind === 'elite' ? (rnd() < .03 * n.lv ? 1 : 0) : b.kind === 'lord' ? (rnd() < .01 * n.lv ? 1 : 0) : b.n * (.04 + .03 * rnd());
     if (b.npc.p >= b.n) {
       b.done = { npc: n.id }; n.money += b.rew;
+      if (b.kind === 'lord' && W.eco && W.eco[b.key]) { W.eco[b.key].p = 0; W.eco[b.key].lord = 0; }
       addNews(`${n.n}（${famN(n.fam)}）搶先完成了懸賞「${b.goal}」，拿走了 ₣${fmt(b.rew)}。`, 'bounty');
     }
   }
   // 結束超過半天的拿掉；補到 4 個
   W.bounties = W.bounties.filter((b) => !b.done || (b.doneAt = b.doneAt || W.sec) > W.sec - DAY / 2);
-  while (W.bounties.filter((b) => !b.done).length < 4) newBounty();
+  ecoBounty();
+  while (W.bounties.filter((b) => !b.done && b.kind !== 'lord').length < 4) newBounty();
 }
 function bountyDone(c, b) {
   const g = wdOf(c).god, k = g === 'ganesha' ? 1.3 : 1, v = Math.round(b.rew * k);
@@ -1204,6 +1206,7 @@ function daily(day) {
   famRecruitDaily();
   expDaily();
   anomDaily();
+  ecoDaily();
   pcWarCheck();
   // 市場：某個眷族大量收購
   if (rnd() < .5) {
@@ -1656,6 +1659,7 @@ function ecoKill(c, m) {
   const e = ecoOf(k);
   if (m.ecoLord) {
     e.p = 0; e.lord = 0;
+    m._ecoK = k; // 懸賞先算給打倒的人，其他的討伐懸賞在 kill 鉤子最後關掉
     addNews(`${c.name} 在 B${c.loc.f} 打倒了區域之主「${m.n.replace('區域之主・', '')}」。`, 'rare', true);
     A.log(c, 'loot q-named', `${m.n} 倒下了。這一帶的空氣一下子輕了起來。`);
     for (let i = 0; i < 2; i++) { const it = I.rollDrop(A.R, c.loc.f, true, 1); if (it) A.pickUp(c, it); }
@@ -1676,6 +1680,35 @@ function ecoSpawn(c, m) {
   m.n = '區域之主・' + m.n;
   A.log(c, 'danger ev', `${m.n} 從陰影裡走了出來。吃了太多魔石，身體大得不像話。`);
 }
+const ecoZoneN = (key) => { const [f, z] = key.split(':'); const a = D.areaOf(+f, z); return `B${f}「${a ? a.n : z}」`; };
+// 壓力最高的幾個區域（衰減過的）
+const ecoTop = (n = 3, min = 30) => Object.keys(W.eco || {}).map((k) => [k, ecoOf(k)]).filter(([, e]) => e.p >= min || e.lord).sort((a, b) => b[1].p - a[1].p).slice(0, n);
+function ecoRumor() {
+  const t = ecoTop(1)[0]; if (!t) return null;
+  const [k, e] = t, zn = ecoZoneN(k);
+  if (e.lord) return `有人在${zn}看到很大的影子在吃魔石。那東西……不是普通的強化種。`;
+  if (e.p >= 60) return `${zn}最近不對勁。地上的魔石被啃得乾乾淨淨，強化種一隻接一隻。`;
+  return `${zn}那一帶的怪好像變少了。獵得太兇了吧。`;
+}
+// 赫爾墨斯的情報：每天一次，壓力最高的區域
+function ecoDaily() {
+  const top = ecoTop(3); if (!top.length) return;
+  const s = top.map(([k, e]) => `${ecoZoneN(k)}${e.lord ? '（有大傢伙）' : e.p >= 60 ? '（很濃）' : '（開始變了）'}`).join('、');
+  for (const c of chars()) if (wdOf(c).god === 'hermes') inbox(c, `【赫爾墨斯的情報】「最近被獵得最兇的地方：${s}。要去收成，還是避開，自己決定囉。」`, 'rare ev');
+}
+// 懸賞：區域之主出現時公會會貼討伐懸賞
+function ecoBounty() {
+  for (const [k, e] of Object.entries(W.eco || {})) {
+    if (!e.lord || W.bounties.some((b) => !b.done && b.kind === 'lord' && b.key === k)) continue;
+    const f = +k.split(':')[0], zn = ecoZoneN(k);
+    const b = { id: 'b' + (++W.seq), f, key: k, fam: 'guild', who: '公會', kind: 'lord', n: 1, prog: {}, npc: null, done: null, until: W.sec + DAY * 2, npcAt: W.sec + DAY * .3, v2: 1 };
+    b.rew = Math.round(floorHourV(f) * 1.5 / 10) * 10; b.stone = 2;
+    b.txt = `公會告示：${zn}出現了吃太多魔石的怪物，已經有冒險者受傷。請有實力的眷族前往討伐。`;
+    b.goal = `討伐${zn}的區域之主`;
+    W.bounties.push(b);
+    addNews(`【公會】${zn}發現區域之主，懸賞討伐。`, 'bounty');
+  }
+}
 A.ecoP = ecoP; A.ecoRareK = (c) => 1 + ecoP(c) / 100; A.ecoSpawn = ecoSpawn;
 // 區域之主逃掉：之後還會再出來
 H.on('town', (c) => { const busy = chars().some((o) => (o.mons || []).some((m) => m.ecoLord)); if (!busy) for (const e of Object.values(W.eco || {})) if (e.lord === 2) e.lord = 1; });
@@ -1690,11 +1723,12 @@ H.on('kill', (c, m) => {
   // 懸賞進度
   for (const b of W.bounties) {
     if (b.done || b.kind === 'mat') continue;
-    const hit = b.kind === 'kill' ? m.k === b.k && f === b.f : m.elite && f >= b.f;
+    const hit = b.kind === 'kill' ? m.k === b.k && f === b.f : b.kind === 'lord' ? !!m.ecoLord && ecoKey(c) === b.key : m.elite && f >= b.f;
     if (!hit) continue;
     b.prog[c.id] = (b.prog[c.id] || 0) + 1;
     if (b.prog[c.id] >= b.n) { const v = bountyDone(c, b); d.bpay.push({ g: b.goal, v }); A.log(c, 'loot q-named', `【懸賞】「${b.goal}」完成了！回到地面領 ₣${fmt(v)}。`); }
   }
+  if (m._ecoK) for (const b of W.bounties) if (!b.done && b.kind === 'lord' && b.key === m._ecoK) { b.done = { exp: true }; b.doneAt = W.sec; }
   if (m.elite && d.god) famPts(d.god, 5);
   if (m.k === 'mino' && d.god) famPts(d.god, 60);
   // 決鬥贏了
@@ -2351,6 +2385,7 @@ function rumorText(c) {
   const hp = hostilePairs(), pair = hp.length ? pick(hp) : ['loki', 'freya'];
   // 有資料的優先：赫爾墨斯的人看得到異常
   if (W.anom && W.anom.st === 'soon' && rnd() < .5) { const S = WD.ANOM.find((x) => x.k === W.anom.k); return `我有預感……${S.n}。${S.d}。`; }
+  if (rnd() < (wdOf(c).god === 'hermes' ? .6 : .3)) { const s = ecoRumor(); if (s) return s; } // 地城的生態
   const t = pick(WD.RUMOR);
   return fill(t, { f: 3 + Math.floor(rnd() * 10), fam: famN(fam), god: godN(fam), n: n.n, a: famN(pair[0]), b: famN(pair[1]), m: t.includes('行情很差') ? lo : hi });
 }
@@ -2481,4 +2516,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
+module.exports = { clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk } };
