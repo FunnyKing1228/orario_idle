@@ -95,7 +95,7 @@ function buy(c, m) {
   return null;
 }
 function give(c, l) {
-  if (l.kind === 'gear') { const it = l.it; it.id = newItemId(); it.isNew = true; it.lock = false; c.inv.push(it); c.invVer++; }
+  if (l.kind === 'gear') { const it = l.it; I.c1Fix(it); it.id = newItemId(); it.isNew = true; it.lock = false; c.inv.push(it); c.invVer++; }
   else if (l.kind === 'mat') { c.mats = c.mats || {}; c.mats[l.name] = (c.mats[l.name] || 0) + l.q; }
   else { c.ws = c.ws || {}; c.ws[l.name] = (c.ws[l.name] || 0) + l.q; c.invVer++; }
 }
@@ -126,7 +126,7 @@ function deliver(c) {
   for (const [n, q] of Object.entries(p.mats)) { c.mats = c.mats || {}; c.mats[n] = (c.mats[n] || 0) + q; ch = true; }
   for (const [n, q] of Object.entries(p.ws)) { c.ws = c.ws || {}; c.ws[n] = (c.ws[n] || 0) + q; ch = true; c.invVer++; }
   p.mats = {}; p.ws = {};
-  while (p.items.length && c.inv.length < E.INV_MAX) { const it = p.items.shift(); it.isNew = true; c.inv.push(it); c.invVer++; ch = true; }
+  while (p.items.length && c.inv.length < E.INV_MAX) { const it = p.items.shift(); I.c1Fix(it); it.isNew = true; c.inv.push(it); c.invVer++; ch = true; }
   for (const s of p.note) E.log(c, 'loot', `【寄賣所】${s}`);
   if (p.note.length) ch = true;
   p.note = [];

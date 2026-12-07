@@ -85,7 +85,8 @@ const AFFIX = {
   evade:     { n: '迴避',       cat: 'defense', unit: 'pct',  v: [.05, .04, .03, .02, .01],   slots: ['armor', 'feet', 'head', 'ear'] },
   block:     { n: '格擋率',     cat: 'defense', unit: 'pct',  v: [.1, .08, .06, .04, .02],    slots: ['shield'] },
   dmgTaken:  { n: '減傷',       cat: 'defense', unit: 'pct',  v: [.08, .06, .045, .03, .015], slots: ['shield', 'armor', 'neck'] },
-  hp:        { n: 'HP',         cat: 'life',    unit: 'flat', v: [30, 22, 15, 10, 5],         scale: 1, slots: ['armor', 'head', 'feet', 'neck', 'ear', 'shield'] },
+  hp:        { n: 'HP',         cat: 'life',    unit: 'flat', v: [15, 11, 7.5, 5, 2.5], // 專家 C1（2026-12-07）：×0.5，頂裝也要顧血
+                        scale: 1, slots: ['armor', 'head', 'feet', 'neck', 'ear', 'shield'] },
   hpPct:     { n: 'HP',         cat: 'life',    unit: 'pct',  v: [.12, .09, .06, .04, .02],   slots: ['armor', 'head', 'neck', 'ear'] },
   regenPct:  { n: '自然回復',   cat: 'life',    unit: 'pct',  v: [.006, .0045, .003, .002, .001], slots: ['armor', 'neck', 'ear', 'head'] },
   killHeal:  { n: '擊殺回復',   cat: 'life',    unit: 'flat', v: [8, 6, 4, 3, 2],             scale: 1, slots: ['weapon', 'ring', 'neck', 'hands'] },
@@ -114,8 +115,11 @@ function rollLine(rnd, slot, b, exclude = [], cat = null) {
   const pool = Object.keys(AFFIX).filter((k) => AFFIX[k].slots.includes(slot) && !exclude.includes(k) && (!cat || AFFIX[k].cat === cat));
   if (!pool.length) return null;
   const s = pick(rnd, pool), tier = pickW(rnd, TIER_W) + 1;
-  return { s, tier, v: rollValue(rnd, s, tier, b) };
+  const l = { s, tier, v: rollValue(rnd, s, tier, b) }; if (s === 'hp') l.h2 = 1;
+  return l;
 }
+// C1 遷移：舊裝備的 HP 平屬性減半（新的 HP 詞條有 h2 記號）
+function c1Fix(it) { let n = 0; for (const l of (it && it.lines) || []) if (l.s === 'hp' && !l.h2) { l.v = Math.round(l.v * 5) / 10; l.h2 = 1; n++; } return n; }
 function rollLines(rnd, slot, b, n) {
   const out = [];
   for (let i = 0; i < n; i++) { const l = rollLine(rnd, slot, b, out.map((x) => x.s)); if (l) out.push(l); }
@@ -191,8 +195,8 @@ function rollDrop(rnd, f, rareMon, k = 1) {
 // 方向：武器 鋒利／快速／準確；防具 堅固／厚實／輕盈；飾品 活力／迅捷／致命
 const ENH_DIR = {
   sharp: { n: '鋒利', s: 'atkPct', v: .04 }, quick: { n: '快速', s: 'speedPct', v: .02 }, acc: { n: '準確', s: 'crit', v: .01 },
-  hard: { n: '堅固', s: 'defPct', v: .04 }, thick: { n: '厚實', s: 'hpPct', v: .025 }, light: { n: '輕盈', s: 'evade', v: .008 },
-  vital: { n: '活力', s: 'hpPct', v: .02 }, swift: { n: '迅捷', s: 'speedPct', v: .015 }, fatal: { n: '致命', s: 'critDmg', v: .05 },
+  hard: { n: '堅固', s: 'defPct', v: .04 }, thick: { n: '厚實', s: 'hpPct', v: .015 }, light: { n: '輕盈', s: 'evade', v: .008 },
+  vital: { n: '活力', s: 'hpPct', v: .012 }, swift: { n: '迅捷', s: 'speedPct', v: .015 }, fatal: { n: '致命', s: 'critDmg', v: .05 },
 };
 const dirsOf = (slot) => slot === 'weapon' ? ['sharp', 'quick', 'acc'] : ACC.has(slot) ? ['vital', 'swift', 'fatal'] : ['hard', 'thick', 'light'];
 const enhLimit = (it) => it.shop ? 0 : QUALITY[it.q].enh;
@@ -284,6 +288,6 @@ function itemStats(it) {
 
 module.exports = {
   SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, ARMOR_T, AFFIX, CATN, NAMED,
-  makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, breakRate,
+  c1Fix, makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, breakRate,
   STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE, mileOf, mileView, MILE,
 };

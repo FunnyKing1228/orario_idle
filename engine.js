@@ -75,7 +75,8 @@ function stats(c) {
     critDmg: .5 + g('critDmg'), pen: Math.min(.8, g('armorPen')), aoe: g('aoeDmg'),
     block: Math.min(.5, g('block') + (t.block || 0)), dr: Math.min(.5, g('dmgTaken')), potK: g('potionHeal'),
     gap: t.gap,
-    ev: g('evade'), regen: g('regenPct'), kheal: g('killHeal'),
+    ev: g('evade'), regen: Math.min(.012, g('regenPct')), // 專家 C1：自然回復每秒最多 1.2%
+    kheal: g('killHeal'),
     travel: Math.min(.6, g('travel')), lure: Math.min(.5, g('lure')), val: g('val'),
   };
 }
@@ -825,7 +826,7 @@ function migrate(c) {
   // 2026-12-05：裝備不要負面詞條，舊的一律拿掉
   const clean = (it) => { if (it) for (const k of Object.keys(it.fixed)) if (it.fixed[k] < 0) delete it.fixed[k]; };
   for (const it of [...Object.values(c.eq || {}), ...(c.inv || [])]) clean(it);
-  if (c.eq) { c.inv = c.inv || []; c.ws = c.ws || {}; c.filter = c.filter || defFilter(); c.invVer = c.invVer || 1; oldStones(c); return; }
+  if (c.eq) { c.inv = c.inv || []; c.ws = c.ws || {}; c.filter = c.filter || defFilter(); c.invVer = c.invVer || 1; oldStones(c); { let n = 0; for (const it of [...Object.values(c.eq), ...c.inv]) n += I.c1Fix(it); } return; }
   c.wt = D.WEAP[c.weapon] ? c.weapon : (D.GEAR[c.weapon] && D.GEAR[c.weapon].sub) || 'dagger';
   c.eq = {}; c.inv = []; c.ws = {}; c.filter = defFilter(); c.invVer = 1;
   const owned = c.owned || { [c.weapon]: 1, none: 1 }, want = [c.weapon, c.armor || 'none', ...(c.acc || [])].filter(Boolean);
