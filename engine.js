@@ -69,8 +69,8 @@ function stats(c) {
     dex: 45 + s.dex + g('dex'),
     crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)) + g('crit'),
     // 魔法攻擊：魔力＋武器的攻擊力（一部分）；精神力上限跟魔力掛鉤（系統 B）
-    matk: (5 + s.mag * .06) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * (1 + g('magPct')) * L,
-    maxmp: Math.round((20 + s.mag * .3) * (1 + g('mpPct'))),
+    matk: (5 + s.mag * .06) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * (1 + g('magPct')) * (t.magK || 1) * L, // 法杖 magK
+    maxmp: Math.round((20 + s.mag * .3) * (1 + g('mpPct')) * (t.mpK || 1)),
     restK: g('restK'), idleK: g('idleK'), masteryK: g('masteryK'),
     critDmg: .5 + g('critDmg'), pen: Math.min(.8, g('armorPen')), aoe: g('aoeDmg'),
     block: Math.min(.5, g('block') + (t.block || 0)), dr: Math.min(.5, g('dmgTaken')), potK: g('potionHeal'),

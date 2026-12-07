@@ -117,11 +117,18 @@ const ARTS = {
   p_brace:  { w: 'spear',  n: '槍陣',   m: 4000,  cd: 18, d: '架起長槍 8 秒：每次被攻擊都先反刺一下（×0.6）。' },
   p_impale: { w: 'spear',  n: '穿刺',   m: 8000,  cd: 12, d: '貫穿前兩隻（×1.2），讓牠們流血。' },
   p_star:   { w: 'spear',  n: '流星',   m: 14000, cd: 16, d: '連刺五下（每下 ×0.45），隨機打到眼前的怪。' },
+  // 法杖（2026-12-08 R1）：魔力打出去的招式，都算魔法傷害
+  t_bolt:   { w: 'staff',  n: '魔力箭', m: 100,   cd: 8,  d: '把魔力凝成一支箭射出去（魔法 ×1.5），可以打斷蓄力。', int: 1 },
+  t_burst:  { w: 'staff',  n: '魔力爆發', m: 1500, cd: 14, d: '杖尖炸開一圈魔力，打到全部的怪（魔法 ×0.7）。' },
+  t_focus:  { w: 'staff',  n: '冥想',   m: 4000,  cd: 24, d: '閉眼調息，精神力回復 25%。' },
+  t_ward:   { w: 'staff',  n: '魔力護壁', m: 8000, cd: 20, d: '張開一層護壁，10 秒內擋下最多 25% 最大 HP 的傷害。' },
+  t_nova:   { w: 'staff',  n: '星屑',   m: 14000, cd: 16, d: '灑出六顆光點（每顆魔法 ×0.4），隨機打到眼前的怪。' },
   // 流派：盾衛的盾牌猛擊（要盾，任何武器）
   g_bash:   { w: 'any',    n: '盾牌猛擊', m: 0,   cd: 14, d: '用盾撞過去（×0.6），暈 2 秒，可以打斷蓄力。要拿盾。', int: 1, node: 'g_bash' },
 };
 const ART_ORDER = { dagger: ['d_twin', 'd_pin', 'd_back', 'd_rend', 'd_blur'], sword: ['s_iron', 's_whirl', 's_stance', 's_pommel', 's_cross'],
-  heavy: ['h_quake', 'h_charge', 'h_sunder', 'h_wall', 'h_crush'], spear: ['p_lunge', 'p_sweep', 'p_brace', 'p_impale', 'p_star'] };
+  heavy: ['h_quake', 'h_charge', 'h_sunder', 'h_wall', 'h_crush'], spear: ['p_lunge', 'p_sweep', 'p_brace', 'p_impale', 'p_star'],
+  staff: ['t_bolt', 't_burst', 't_focus', 't_ward', 't_nova'] };
 
 // ---------------- 魔法（最多 3 格）----------------
 // t：hit 單體、aoe 範圍、heal 治療、buff 增益、shield 結界；k：威力（魔法攻擊的倍數）

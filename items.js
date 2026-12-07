@@ -35,7 +35,10 @@ const WEAPON_T = {
   sword:  { noun: '單手劍', atk: 1 },
   heavy:  { noun: '大劍', atk: 1.6, spd: -.08, twoHand: true },
   spear:  { noun: '長槍', atk: 1.1, dex: 20 },
+  staff:  { noun: '法杖', atk: .6, mag: true, twoHand: true }, // 2026-12-08 R1：魔法威力、精神力上限照階長
 };
+// 隨機掉落的武器種類：法杖從 B19 起才混進來（B1–18 的掉落照舊，紅線）；前期的法杖靠商店和訂做
+const DROP_SUBS = (slot, f) => slot === 'weapon' && !(f >= 19) ? Object.keys(WEAPON_T).filter((k) => k !== 'staff') : subsOf(slot);
 const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52]; for (let b = 9; b <= 25; b++) W_ATK[b] = Math.round(W_ATK[b - 1] * 1.12); // 帶 9 以後每帶 ×1.12
 const ARMOR_T = {
   heavy: { noun: '板甲', def: 1, spd: -.06 },
@@ -50,7 +53,7 @@ function baseStats(slot, sub, b) {
 }
 function rawBase(slot, sub, b) {
   switch (slot) {
-    case 'weapon': { const t = WEAPON_T[sub]; return { atk: Math.round(W_ATK[b] * t.atk), ...(t.spd ? { speedPct: t.spd } : {}), ...(t.crit ? { crit: t.crit } : {}), ...(t.dex ? { dex: t.dex } : {}) }; }
+    case 'weapon': { const t = WEAPON_T[sub]; return { atk: Math.round(W_ATK[b] * t.atk), ...(t.spd ? { speedPct: t.spd } : {}), ...(t.crit ? { crit: t.crit } : {}), ...(t.dex ? { dex: t.dex } : {}), ...(t.mag ? { magPct: Math.round((.04 + .012 * b) * 1000) / 1000, mpPct: Math.round((.04 + .008 * b) * 1000) / 1000 } : {}) }; }
     case 'shield': return { def: Math.round(A_DEF[b] * .5 * 10) / 10, block: .04 + .01 * Math.min(b, 12), speedPct: -.06 };
     case 'armor': { const t = ARMOR_T[sub]; return { def: Math.round(A_DEF[b] * t.def * 10) / 10, ...(t.spd ? { speedPct: t.spd } : {}), ...(t.evade ? { evade: t.evade } : {}) }; }
     case 'head': return { def: Math.round(A_DEF[b] * .3 * 10) / 10, hp: 4 * b };
@@ -183,7 +186,7 @@ function priceOf(it) {
 }
 function makeItem(rnd, { slot, sub, band, q, f }) {
   slot = slot || pick(rnd, SLOTS);
-  sub = sub ?? pick(rnd, subsOf(slot));
+  sub = sub ?? pick(rnd, DROP_SUBS(slot, f));
   const it = { id: newId(), slot, sub, band, q, f, n: baseName(slot, sub, band), fixed: baseStats(slot, sub, band), lines: [], tries: 0, plus: 0, enh: {}, isNew: true };
   const L = QUALITY[q].lines;
   if (L[1]) it.lines = rollLines(rnd, slot, band, L[0] + Math.floor(rnd() * (L[1] - L[0] + 1)));
@@ -191,7 +194,7 @@ function makeItem(rnd, { slot, sub, band, q, f }) {
 }
 function makeNamed(rnd, f) {
   const N = NAMED.find((x) => x.f === f); if (!N) return null;
-  const band = bandOf(f), sub = N.sub ?? pick(rnd, subsOf(N.slot));
+  const band = bandOf(f), sub = N.sub ?? pick(rnd, DROP_SUBS(N.slot, f));
   const fixed = { ...baseStats(N.slot, sub, band) };
   for (const [k, v] of Object.entries(N.fixed)) fixed[k] = (fixed[k] || 0) + v;
   return { id: newId(), slot: N.slot, sub, band, q: 'myth', pas: N.pas, f, n: N.n, d: N.d, fixed, lines: [], tries: 0, plus: 0, enh: {}, isNew: true };
@@ -273,7 +276,7 @@ function applyStone(rnd, it, k, li) {
 // ---------------- 數值 ----------------
 function fmtStat(s, v) {
   const A = AFFIX[s];
-  const n = A ? A.n : { dex: '命中', def: '防禦', block: '格擋率' }[s] || s;
+  const n = A ? A.n : { dex: '命中', def: '防禦', block: '格擋率', magPct: '魔法威力', mpPct: '精神力上限' }[s] || s;
   const unit = A ? A.unit : (s === 'dex' || s === 'def' || s === 'atk' || s === 'hp' ? 'flat' : 'pct');
   if (unit === 'flat') return `${n} ${v >= 0 ? '+' : ''}${Math.round(v * 10) / 10}`;
   return `${n} ${v >= 0 ? '+' : ''}${Math.round(v * 1000) / 10}%`;

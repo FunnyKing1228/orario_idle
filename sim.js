@@ -29,6 +29,7 @@ const STYLE_PLAN = {
   sword:  ['g_block', 'g_brace', 'g_auto', 'g_vigor', 'g_wall', 'g_last', 'g_grudge', 'g_bash', 'g_stagger', 'g_ks_fort', 'g_cap'],
   heavy:  ['b_thick', 'b_frenzy', 'b_lust', 'b_cleave', 'b_rage', 'b_charge', 'b_storm', 'b_numb', 'b_undying', 'b_ks_mad', 'b_cap'],
   spear:  ['r_herb', 'r_trap', 'r_pin', 'r_eye', 'r_kite', 'r_tempo', 'r_prey', 'r_hunt', 'r_scout', 'r_ks_volley', 'r_cap'],
+  staff:  ['c_focus', 'c_short', 'c_parallel', 'c_amp', 'c_well', 'c_over', 'c_chain', 'c_crit', 'c_ward', 'c_ks_free', 'c_cap'], // 法杖（R1）：詠唱流派
 };
 // --build 名字：比較兇的組合（看紅線用）。--tp N：多給 N 點（模擬任務做得比機器人多的玩家）
 const BUILDS = {
@@ -122,7 +123,7 @@ function mkBot(idx, weapon, world, now, bots) {
     if (!lvAt[c.lv]) lvAt[c.lv] = (t / 3600).toFixed(1);
     while (!E.claimQuest(c));
     for (const k of arg('nodes', '') ? arg('nodes').split(',') : arg('build', '') ? BUILDS[arg('build')] : CASTER ? ['c_focus', 'c_short', 'c_parallel', 'c_amp', 'c_well', 'c_over', 'c_chain', 'c_crit', 'c_ward', 'c_ks_free', 'c_cap'] : STYLE_PLAN[arg('style', c.wt)]) E.learnTalent(c, k);
-    if (CASTER) for (const k of ['spark', 'lance', 'blaze']) if (!c.arts.spells.includes(k) && c.arts.spells.length < 3 && c.money > AD.SPELLS[k].grim + 2000) E.command(c, { a: 'grim', k });
+    if (CASTER || c.wt === 'staff') for (const k of ['spark', 'lance', 'blaze']) if (!c.arts.spells.includes(k) && c.arts.spells.length < 3 && c.money > AD.SPELLS[k].grim + 2000) E.command(c, { a: 'grim', k });
     if (MAGIC && !c.arts.spells.includes('spark') && c.arts.spells.length < 3 && c.money > 12000) E.command(c, { a: 'grim', k: 'spark' });
     botGam(c);
     if (PARTY) { const e = E.command(c, { a: 'p_set', ids: PD.SIM_ALLIES.slice(0, PARTY).map((x) => x.id).filter((id) => !(c.party.down[id] > t)) }); if (e) throw new Error(e); }

@@ -182,11 +182,13 @@ function breakChant(c, why) {
 // ---------------- 出手：對一隻怪打一下（物理或魔法）----------------
 // o：el 屬性、mag 魔法、gk 成長倍率、crit 加暴擊、autoCrit、pen 加穿透、int 打斷、st {狀態: [機率, 秒]}、
 //    basic 普攻、art 武技、single 單體、spell 魔法（spellMp）、drain 吸血、noAct 不吃這次行動的加成（反擊用）、noGain
+// 法杖的普攻（魔力彈）和武技：用魔法攻擊力、不會被閃，成長給魔力（取代力量）。魔法（o.spell）照原本
+const staffB = (c, o) => !!((o.basic || o.art) && !o.mag && !o.spell && E.gw(c).t === 'staff');
 function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (!c.mons.includes(m) || m.hp <= 0) return 0;
   const a = c.arts, S = mst(m), tags = tagsOf(m);
   // 魔劍：普攻改成魔法傷害（成長照普攻）
-  const sword = !!(o.basic && !o.mag && has(c, 's_ks_magic')), mag = !!o.mag || sword;
+  const sword = !!(o.basic && !o.mag && has(c, 's_ks_magic')), mag = !!o.mag || sword || staffB(c, o);
   if (sword && !o.noGain) X(c, 's_ks_magic');
   // 狙擊：主要那一下的普攻 ×1.7、必中、可以打斷
   const snipe = !!(o.basic && !aoe && !o.noGain && has(c, 'r_ks_snipe'));
@@ -262,7 +264,8 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
   // 出手慢的武器每下長得多，每秒的成長跟快武器一樣（魔法的成長在施放時另外算）
   // 短刀靠速度：力量的成長分一部分給敏捷（總量不變）；長槍分一點點
-  if ((!mag || sword) && !o.noGain) { const ag = AGI_SPLIT[E.gw(c).t] || 0, gk2 = gk * 40 / (40 + c.st.agi * .12); /* 敏捷帶來的出手速度不多給成長（每秒的成長不變） */ E.gain(c, 'str', (1 - ag) * p.gap * gk2, r); if (ag) E.gain(c, 'agi', ag * p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); }
+  if (staffB(c, o) && !o.noGain) { const gk2 = gk * 40 / (40 + c.st.agi * .12); E.gain(c, 'mag', p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); } // 法杖的魔力彈：成長給魔力（取代力量）
+  else if ((!mag || sword) && !o.noGain) { const ag = AGI_SPLIT[E.gw(c).t] || 0, gk2 = gk * 40 / (40 + c.st.agi * .12); /* 敏捷帶來的出手速度不多給成長（每秒的成長不變） */ E.gain(c, 'str', (1 - ag) * p.gap * gk2, r); if (ag) E.gain(c, 'agi', ag * p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); }
   if (has(c, 'b_ks_thirst')) { c.hp = Math.min(p.maxhp, c.hp + d * .08 * M(c, 'b_ks_thirst')); if (!o.noAct) X(c, 'b_ks_thirst'); } // 血之渴望
   if (m.hp > 0) {
     if (o.int) interrupt(c, m);
@@ -564,6 +567,12 @@ const AFX = {
   p_brace: (c) => { c.arts.st.brace = { t: 8 }; log(c, 'me', '你把槍尾抵住地面，槍尖對著前方（槍陣，8 秒）。'); },
   p_impale: (c, p, tg) => { for (const m of [tg, ...others(c, tg)].slice(0, 2)) strike(c, p, m, 1.2, '一槍貫穿', true, { art: 1, st: { bleed: [1, 6] } }); },
   p_star: (c, p) => { for (let i = 0; i < 5 && c.mons.length; i++) strike(c, p, c.mons[Math.floor(rnd() * c.mons.length)], .45, '的槍尖像流星一樣落下', false, { art: 1, gk: .25 }); },
+  // 法杖（R1）：staffHit 讓這些招式用魔法攻擊力、成長給魔力
+  t_bolt: (c, p, tg) => strike(c, p, tg, 1.5, '的魔力箭射中', false, { art: 1, single: 1, int: 1 }),
+  t_burst: (c, p) => { for (const m of [...c.mons]) strike(c, p, m, .7, '杖尖炸開的魔力打中', true, { art: 1 }); },
+  t_focus: (c, p) => { const a = c.arts, before = a.mp; a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .25); log(c, 'me', `你閉上眼睛調息（精神力 +${Math.round(a.mp - before)}）。`); },
+  t_ward: (c, p) => { c.arts.st.shield = { t: 10, v: p.maxhp * .25 }; log(c, 'me', `杖尖畫了一個圈，一層淡淡的護壁張開了（可以擋 ${Math.round(p.maxhp * .25)} 點傷害）。`); },
+  t_nova: (c, p) => { for (let i = 0; i < 6 && c.mons.length; i++) strike(c, p, c.mons[Math.floor(rnd() * c.mons.length)], .4, '的星屑落下，打中', false, { art: 1, gk: .2 }); },
   g_bash: (c, p, tg) => strike(c, p, tg, .6, '用盾牌猛撞', false, { art: 1, single: 1, int: 1, st: { stun: [1, 2 * Math.max(.4, M(c, 'g_bash'))] } }),
 };
 
