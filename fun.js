@@ -184,8 +184,8 @@ function fire(c, p) {
         c.potions--; cnt(c, 'help');
         const fam = FAMILIA[Math.floor(X.rnd() * FAMILIA.length)];
         c.favor.push({ fam, v: Math.round(f * 70 * fk) });
-        X.log(c, 'sys ev', `【相遇】${fam}的冒險者受了傷靠在牆邊。你分了一瓶藥水給他。「謝了……回到地面一定答謝你。」`);
-      } else X.log(c, 'sys ev', '【相遇】一個受傷的冒險者靠在牆邊。你沒有多的藥水，只能告訴他往上的路。');
+        X.log(c, 'sys ev', `【相遇】${fam}的冒險者受了傷靠在牆邊。你分了一瓶藥水過去。「謝了……回到地面一定答謝你。」`);
+      } else X.log(c, 'sys ev', '【相遇】一個受傷的冒險者靠在牆邊。你沒有多的藥水，只能指給對方往上的路。');
       break;
     case 'spring':
       for (const x of crew(c)) {
@@ -224,7 +224,7 @@ function room(c, f, fk) {
       if (X.rnd() < .5) { const it = I.makeItem(X.R, { band: I.bandOf(f), q: X.rnd() < .25 ? 'named' : 'rare', f }); X.pickUp(x, it); }
     } else { // 古代冒險者的遺物
       const n = D.rmatName('gold'), q = D.rtierOfF(f); x.bag[n] = (x.bag[n] || 0) + q; x.invVer++;
-      X.log(x, 'loot ev', `【發現】${where}有一個隱藏的房間，裡面躺著一副很久以前的冒險者的骨骸。手裡握著一塊「${n}」。你替他闔上眼睛。`);
+      X.log(x, 'loot ev', `【發現】${where}有一個隱藏的房間，裡面躺著一副很久以前的冒險者的骨骸。手裡握著一塊「${n}」。你替這位前輩闔上了頭盔的面罩。`);
     }
   }
 }

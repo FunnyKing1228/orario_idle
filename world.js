@@ -344,7 +344,7 @@ function npcLevel(n) {
   addNews(fill(pick(WD.NEWS.lvup), { n: n.n, fam: famN(n.fam), lv: n.lv }), 'lvup', n.lv >= 3);
   W.denQ.push({ t: 'npc', id: n.id, lv: n.lv });
   famPts(n.fam, 150 * n.lv);
-  for (const c of chars()) if (affOf(c, n) >= 30) inbox(c, `你認識的 ${n.n} 升到了 Lv.${n.lv}！在酒館大概會聽到他的事。`, 'loot ev');
+  for (const c of chars()) if (affOf(c, n) >= 30) inbox(c, `你認識的 ${n.n} 升到了 Lv.${n.lv}！在酒館大概會聽到這個名字。`, 'loot ev');
 }
 function die(n, f, why) {
   n.st = 'dead'; n.died = clock().day; n.dieF = f; n.why = why; W.stat.deaths++;
@@ -361,7 +361,7 @@ function die(n, f, why) {
 const BIG_N = { loki: 60, freya: 60, ganesha: 45, ishtar: 35, hephaestus: 30 };
 const famTarget = (k) => BIG_N[k] || clamp(Math.round(3 + Math.sqrt((WD.FAMS[k] || {}).pts || 0) / 26), 3, 12);
 // 大眷族的老成員：世界載入時補到八成，等級多半 Lv.2～3（不發新聞，他們本來就在）
-const VET_INTRO = ['在眷族裡待了好幾年的老成員。', '團裡的中堅，負責帶新人下去。', '話不多，但遠征名單上總有他的名字。', '後勤出身，後來自己也拿起了武器。', '團長點名過的有望之人。'];
+const VET_INTRO = ['在眷族裡待了好幾年的老成員。', '團裡的中堅，負責帶新人下去。', '話不多，但遠征名單上總有這個名字。', '後勤出身，後來自己也拿起了武器。', '團長點名過的有望之人。'];
 const VET_STYLE = { dagger: '刀路乾淨，不多一步', sword: '劍架穩，守得住也砍得進', heavy: '一擊就把怪壓進地面', spear: '槍尖始終對著怪的喉嚨', bow: '箭從不浪費', staff: '詠唱又快又穩', fist: '拳腳跟著呼吸走' };
 function seedBig() {
   for (const [k, N] of Object.entries(BIG_N)) {
@@ -1041,7 +1041,7 @@ function philiaEnd() {
   P.st = 'done';
   for (const c of chars()) if (c.loc && c.loc.f === 0 && c.loc.zone === 'philia' && !c.trip) { A.log(c, 'sys ev', '怪物都抓回籠子裡了。怪物祭結束。'); A.toTown(c); }
   const top = Object.entries(P.kills).sort((a, b) => b[1] - a[1])[0];
-  addNews(`【怪物祭】怪物祭落幕了。${top ? `制伏最多怪物的是 ${P.names[top[0]] || '某位冒險者'}（${top[1]} 隻）！甘尼許大聲宣布了他的名字三次。` : '這次沒有冒險者參戰，甘尼許眷族自己收拾了殘局。'}`, 'philia', true);
+  addNews(`【怪物祭】怪物祭落幕了。${top ? `制伏最多怪物的是 ${P.names[top[0]] || '某位冒險者'}（${top[1]} 隻）！甘尼許大聲把這個名字喊了三次。` : '這次沒有冒險者參戰，甘尼許眷族自己收拾了殘局。'}`, 'philia', true);
   if (top) { const c = chars().find((o) => o.id === top[0]); if (c) { const v = 3000; c.money += v; addRep(c, 'ganesha', 8); addGuild(c, 4); inbox(c, `【怪物祭】你是這次制伏最多怪物的人！甘尼許眷族送來獎金 ₣${fmt(v)}。`, 'loot ev'); } }
 }
 
