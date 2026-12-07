@@ -381,6 +381,10 @@
           if (Nw.st === 'on' && Nw.went) h += `<div class="small">你打倒了 ${Nw.my}/5 個對手。</div>`;
           else if (Nw.st === 'on' || Nw.st === 'ann') h += `<div class="row">${Nw.st === 'on' ? `<button class="btn danger-b" data-wa="w_nwgo" ${dis(!town)}>出陣</button>` : ''}<button class="btn" data-wa="w_nwsign">${Nw.signed ? '取消報名' : '報名'}</button><span class="dim small">${Nw.signed ? '已報名：開打後回到地面就會出陣。' : `每個人一次，連打 5 場（最後是${war ? '將領' : '冠軍'}）`}</span></div>`;
           if (Nw.ppl.length) h += `<div class="dim small">出陣的人：${Nw.ppl.map((p) => `${esc(p.n)} ${p.best}/5`).join('、')}</div>`;
+          if (Nw.fam && Nw.fam.length) {
+            h += `<div class="small mt">${Nw.st === 'done' ? '出力最多的眷族' : '眷族的出力（打倒的人數）'}</div>` + Nw.fam.map((x, i) => `<div class="row small"><span class="wrkp">${i + 1}</span><b class="${x.me ? 'gold' : ''}">${esc(x.n)}</b><span class="sp"></span><span>${x.v}</span></div>`).join('');
+            if (Nw.st !== 'done' && Nw.myFam && Nw.myFam.pos > 5) h += `<div class="row small"><span class="wrkp">${Nw.myFam.pos}</span><b class="gold">${esc(Nw.myFam.n)}</b><span class="sp"></span><span>${Nw.myFam.v}</span></div>`;
+          }
           if (Nw.res) h += `<div class="small gold">${war ? (Nw.res.win ? '歐拉麗守住了！' : '歐拉麗吃了敗仗……') : Nw.res.champ ? `第一名：${esc(Nw.res.champ)}` : '沒有人參加。'}</div>`;
           h += '</div>';
         }
