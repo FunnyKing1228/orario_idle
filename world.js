@@ -3009,7 +3009,7 @@ function nwEnd(E_) {
       const c = chars().find((o) => o.id === id); if (!c) continue;
       const v = Math.round((2000 + 2500 * (c.lv || 1)) * (r.best / NW.n) * (win ? 1 : .5) + (i === 0 && r.best ? 5000 * (c.lv || 1) : 0));
       c.money += v; addGuild(c, r.best); if (wdOf(c).god) famPts(wdOf(c).god, 40 * r.best);
-      inbox(c, `【城外戰場】${win ? '歐拉麗贏了！' : '歐拉麗輸了……'}你打倒了 ${r.best} 個敵人${i === 0 && r.best ? '，是全城最多的' : ''}。公會發給你 ₣${fmt(v)}。`, 'loot ev');
+      inbox(c, `【城外戰場】${win ? '歐拉麗贏了！' : '歐拉麗輸了……'}${r.best ? `你打倒了 ${r.best} 個敵人${i === 0 ? '，是全城最多的' : ''}。公會發給你 ₣${fmt(v)}。` : '你衝上了戰場，可是一個敵人都沒能打倒。'}`, r.best ? 'loot ev' : 'sys ev');
     }
   } else {
     s.rel = clamp(s.rel + 5, -100, 100);
@@ -3019,7 +3019,7 @@ function nwEnd(E_) {
       const c = chars().find((o) => o.id === id); if (!c) continue;
       const v = Math.round((1500 + 1500 * (c.lv || 1)) * (r.best / NW.n) * (i === 0 ? 3 : 1));
       c.money += v; addRep(c, 'ganesha', 1);
-      inbox(c, `【切磋大會】你打倒了 ${r.best}/${NW.n} 個對手${i === 0 && r.best ? '，拿下了第一' : `，第 ${i + 1} 名`}。獎品 ₣${fmt(v)}。`, 'loot ev');
+      inbox(c, r.best ? `【切磋大會】你打倒了 ${r.best}/${NW.n} 個對手${i === 0 ? '，拿下了第一' : `，第 ${i + 1} 名`}。獎品 ₣${fmt(v)}。` : `【切磋大會】你第一場就輸了。${WD.NATIONS[E_.k].n}的戰士拍拍你的肩膀：「下次再來。」`, r.best ? 'loot ev' : 'sys ev');
     }
   }
 }
