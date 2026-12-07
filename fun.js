@@ -52,6 +52,7 @@ const EV = {
   bag:    { n: '遺落的背包', d: '', w: 20, f: 1 },
   hurt:   { n: '受傷的冒險者', d: '', w: 14, f: 1 },
   spring: { n: '隱藏的泉水', d: '', w: 10, f: 1 },
+  room:   { n: '隱藏房間', d: '', w: 8, f: 19 }, // 深層才有（G 收尾）
   mino:   { n: '牛頭人', d: '不該出現在上層的中層怪物。打倒牠是了不起的偉業，但也可能被牠打倒。', w: 6, f: 5, to: 9, maxLv: 1 },
 };
 const FAMILIA = ['米亞赫眷族', '戈布紐眷族', '迪安凱特眷族', '尼約爾德眷族', '塔納托斯眷族', '甘尼許眷族', '德米特眷族'];
@@ -183,6 +184,7 @@ function fire(c, p) {
         X.log(x, 'loot ev', `【發現】岩壁後面藏著一小池泉水，${x === c ? '' : '大家輪流'}喝了之後全身都輕了（+${Math.round(x.hp - before)} HP）。`);
       }
       break;
+    case 'room': room(c, f, fk); break;
     case 'mino':
       c.cnt.minoSeen = (c.cnt.minoSeen || 0) + 1;
       c.ev.ask = { k, t: 20 };
@@ -191,6 +193,29 @@ function fire(c, p) {
       for (const x of crew(c)) if (x !== c) X.log(x, 'danger ev', `隊長 ${c.name} 正在決定要迎戰還是逃跑……`);
       X.emit(`${c.name} 在 B${f} 遇到了不該出現在上層的牛頭人！`);
       break;
+  }
+}
+
+// 隱藏房間（B19 以後）：寶箱、強化種的巢、古代冒險者的遺物
+const ROOM_LOOK = { 19: '巨樹的根縫', 25: '瀑布後面', 28: '骸骨堆的後面', 37: '白色牆壁的裂縫', 38: '岩壁深處', 49: '荒野的岩洞' };
+const roomLook = (f) => { let s = '岩壁後面'; for (const [k, v] of Object.entries(ROOM_LOOK)) if (f >= +k) s = v; return s; };
+function room(c, f, fk) {
+  cnt(c, 'room');
+  const r = X.rnd(), where = roomLook(f);
+  if (r < .3) { // 強化種的巢：直接引出強化種（打倒照一般強化種算）
+    c.ev.cur = { k: 'elite', t: 60, spawned: false };
+    tell(c, 'rare ev', `【發現】${where}有一個隱藏的房間——地上堆滿了啃過的魔石。裡面的東西抬起了頭。`);
+    return;
+  }
+  for (const x of crew(c)) {
+    if (r < .8) { // 寶箱
+      const v = Math.round(f * 300 * fk * (1 + X.rnd())); x.money += v;
+      X.log(x, 'loot ev', `【發現】${where}有一個隱藏的房間，角落放著一個生鏽的寶箱。裡面有 ₣${fmt(v)}。`);
+      if (X.rnd() < .5) { const it = I.makeItem(X.R, { band: I.bandOf(f), q: X.rnd() < .25 ? 'named' : 'rare', f }); X.pickUp(x, it); }
+    } else { // 古代冒險者的遺物
+      const n = D.rmatName('gold'), q = D.rtierOfF(f); x.bag[n] = (x.bag[n] || 0) + q; x.invVer++;
+      X.log(x, 'loot ev', `【發現】${where}有一個隱藏的房間，裡面躺著一副很久以前的冒險者的骨骸。手裡握著一塊「${n}」。你替他闔上眼睛。`);
+    }
   }
 }
 
@@ -357,5 +382,5 @@ function view(c) {
   };
 }
 
-module.exports = { bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
+module.exports = { _room: (c, f) => room(c, f, D.floorK(f)), EV, bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
   onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };
