@@ -601,6 +601,7 @@ function perkStats(c, o) {
   else if (g === 'hermes') add('travel', .2);
   else if (g === 'njord') add('travel', .15);
   else if (g === 'apollo' && W) { const p = clock().part; if (p === '晨' || p === '午') add('atkPct', .06); }
+  { const F = g && WD.FAMS[g]; if (F && F.ps) for (const [k, v] of Object.entries(F.ps)) add(k, v); } // 新眷族的加成（N4）
   if (g && W) { const t = famState(g).home.training; if (t) add('defPct', .03 * t); }
   if (d.meal && WD.MEALS[d.meal.k]) for (const [k, v] of Object.entries(WD.MEALS[d.meal.k].s)) add(k, v);
 }
