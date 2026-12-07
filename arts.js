@@ -251,7 +251,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   const cz = mag ? E.areaHere(c).crystal : 0; // 晶石區：魔法被削弱，一部分彈回自己
   if (cz) d *= .7;
   const sk = m.co ? PA().CO().syncK(c) : 1; // 壓等：跟比自己弱很多的人組隊時
-  d *= H.mul('dealK', c, m, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, noAct: !!o.noAct }); // 流派分支（branches.js）
+  d *= H.mul('dealK', c, m, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, noAct: !!o.noAct, weak: weakHit, el: el || null }); // 流派分支（branches.js）
   d = Math.round(Math.min(d * sk, m.hp));
   m.hp -= d; m.lastEl = el || null;
   if (cz && d > 0) { const rb = Math.min(c.hp - 1, Math.round(d * cz)); if (rb > 0) { c.hp -= rb; tag += `（晶石彈回 ${fmt(rb)}）`; } }
@@ -262,7 +262,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   }
   c.sess.dealt += d;
   PA().onPlayerHit(c, m, d); // 仇恨、樓層主的傷害紀錄
-  if (!o.noAct && !o.br) H.run('dealt', c, m, d, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe });
+  if (!o.noAct && !o.br) H.run('dealt', c, m, d, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, weak: weakHit, el: el || null, p });
   log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
   // 出手慢的武器每下長得多，每秒的成長跟快武器一樣（魔法的成長在施放時另外算）
   // 短刀靠速度：力量的成長分一部分給敏捷（總量不變）；長槍分一點點
@@ -285,7 +285,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (o.basic && !o.noGain && has(c, 's_flow')) { a.mp = Math.min(p.maxmp, a.mp + M(c, 's_flow')); X(c, 's_flow'); }
   if (o.drain) c.hp = Math.min(p.maxhp, c.hp + d * o.drain);
   if (reso && m.hp > 0 && c.mons.includes(m)) strike(c, p, m, .8, `劍上的${ELEM[infEl]}共鳴，追擊`, false, { mag: 1, el: infEl, noGain: 1, noAct: 1 });
-  if (m.hp <= 0) {
+  if (m.hp <= 0 && c.mons.includes(m)) { // 追擊（共鳴、分支的影子）可能已經先把牠打倒了：不重複結算
     if (o.spell && X(c, 's_echo')) a.mp = Math.min(p.maxmp, a.mp + (o.spellMp || 0) * .5 * M(c, 's_echo'));
     if (m.ext) BO().defeat(c, null); else E.kill(c, m);
   }

@@ -41,7 +41,7 @@ const mon = (c) => { const m = E.spawn(c, Object.keys(D.MON)[0]); m.hp = m.maxhp
   t('磐石：姿態中 ×0.85', Math.abs(H.mul('takenK', c, m, { p: E.stats(c) }) - .85) < 1e-9); delete c.arts.st.guard; t('沒擺姿態 ×1', H.mul('takenK', c, m, { p: E.stats(c) }) === 1); }
 // 格擋：回擊、怒擊
 { const c = mk(); SN(c, 'gc_riposte', 'gc_wrath'); const m = mon(c); const p = E.stats(c);
-  H.run('taken', c, m, 10, { blk: true, p }); t('回擊：格擋後打回去', m.hp < 1e6, m.hp); t('怒擊：拿到加成', c.arts.st.gc_wrath && c.arts.st.gc_wrath.t > 0);
+  for (let i = 0; i < 10 && m.hp === 1e6; i++) { delete c.arts.st.gc_wrath; H.run('taken', c, m, 10, { blk: true, p }); } t('回擊：格擋後打回去（普攻可能被閃開，試幾次）', m.hp < 1e6, m.hp); t('怒擊：拿到加成', c.arts.st.gc_wrath && c.arts.st.gc_wrath.t > 0);
   t('怒擊：下一下 +40%', Math.abs(H.mul('dealK', c, m, {}) - 1.4) < 1e-9); t('怒擊：用掉了', H.mul('dealK', c, m, {}) === 1); }
 // 決鬥者
 { const c = mk(); SN(c, 'gc_ks_duel'); const m = mon(c); t('決鬥者：一隻 ×1.3', Math.abs(H.mul('dealK', c, m, {}) - 1.3) < 1e-9);
@@ -76,11 +76,30 @@ const mon = (c) => { const m = E.spawn(c, Object.keys(D.MON)[0]); m.hp = m.maxhp
 { const c = mk('heavy'); SN(c, 'bs_leech'); const m = mon(c); const p = E.stats(c); c.hp = 10; H.run('dealt', c, m, 1000, { basic: true, p }); t('吸血：回 3%', Math.abs(c.hp - 40) < 1e-6, c.hp); }
 { const c = mk('heavy'); SN(c, 'br_shout'); const L = [mon(c), mon(c), mon(c)]; H.run('combatTick', c, E.stats(c)); t('戰吼：全體緩速', L.every((m) => m.st && m.st.slow)); }
 { const c = mk('heavy'); SN(c, 'br_crush'); const m = mon(c); t('碾壓：沒被控 ×1', H.mul('dealK', c, m, {}) === 1); m.st = { slow: { t: 3 } }; t('碾壓：緩速中 ×1.25', Math.abs(H.mul('dealK', c, m, {}) - 1.25) < 1e-9); }
-{ const c = mk('heavy'); SN(c, 'br_ks_titan'); const m1 = mon(c), m2 = mon(c), m3 = mon(c); H.run('dealt', c, m1, 100, { basic: true, p: E.stats(c) }); t('巨人：餘勁波及其他的怪', m2.hp < 1e6 && m3.hp < 1e6 && m1.hp === 1e6); }
+{ const c = mk('heavy'); SN(c, 'br_ks_titan'); const m1 = mon(c), m2 = mon(c), m3 = mon(c); for (let i = 0; i < 10 && !(m2.hp < 1e6 && m3.hp < 1e6); i++) H.run('dealt', c, m1, 100, { basic: true, p: E.stats(c) }); t('巨人：餘勁波及其他的怪', m2.hp < 1e6 && m3.hp < 1e6 && m1.hp === 1e6); }
 { const c = mk('heavy'); SN(c, 'br_ks_warlord'); const m1 = mon(c), m2 = mon(c), m3 = mon(c); c.mons = c.mons.filter((x) => x !== m1); H.run('kill', c, m1); t('戰爭領主：殺一隻全體暈', m2.st && m2.st.stun && m3.st && m3.st.stun); }
 // 實戰：刺客、狂戰士的分支
 for (const [w, L] of [['dagger', ['a_slip', 'a_ambush', 'a_rend', 'a_shadow', 'a_exec', 'ap_coat', 'ap_needle', 'ap_spread', 'ap_ks_viper', 'ap_cap', 'as_after', 'as_twin', 'as_ghost', 'as_ks_army', 'as_cap']],
   ['heavy', ['b_thick', 'b_cleave', 'b_frenzy', 'b_lust', 'b_rage', 'bs_leech', 'bs_gorge', 'bs_second', 'bs_ks_vamp', 'bs_cap', 'br_shout', 'br_glare', 'br_rage2', 'br_terror', 'br_ks_titan', 'br_cap']]]) {
+  const c = mk(w); SN(c, ...L); const world = { chars: { [c.id]: c } }; E.goDungeon(c, 3, 'main'); c.trip = null; c.loc = { f: 3, zone: 'main' };
+  let err = null; try { for (let i = 0; i < 2400; i++) E.tick(world, Date.now()); } catch (e) { err = e.stack; }
+  t(`實戰（${w}）20 分鐘沒有錯誤`, !err, err); t(`實戰（${w}）有打倒怪`, c.sess.kills > 0, c.sess.kills);
+}
+// S2 第三段：魔法彈、連鎖、指定目標、燃燒
+{ const c = mk('staff'); SN(c, 'cs_wisp'); const m = mon(c); for (let i = 0; i < 9; i++) H.run('combatTick', c, E.stats(c)); t('光靈：每 4 秒撞一下', m.hp < 1e6, m.hp); }
+{ const c = mk('staff'); SN(c, 'ce_ks_cascade'); const m1 = mon(c), m2 = mon(c); H.run('dealt', c, m1, 50, { mag: true, p: E.stats(c) }); t('瀑流：魔法跳到另一隻', m2.hp < 1e6 && m1.hp === 1e6); }
+{ const c = mk('staff'); SN(c, 'ce_ks_cascade'); const m1 = mon(c); H.run('dealt', c, m1, 50, { mag: false, p: E.stats(c) }); t('瀑流：物理不跳', m1.hp === 1e6); }
+{ const c = mk('sword'); SN(c, 'be_flare'); const m = mon(c); H.run('dealt', c, m, 50, { weak: false, p: E.stats(c) }); t('閃焰：沒打中弱點不追擊', m.hp === 1e6);
+  H.run('dealt', c, m, 50, { weak: true, p: E.stats(c) }); t('閃焰：打中弱點追擊', m.hp < 1e6); }
+{ const c = mk('staff'); SN(c, 'ce_ks_focus'); const m = mon(c); t('單點：一隻 魔法 ×1.35', Math.abs(H.mul('dealK', c, m, { mag: true }) - 1.35) < 1e-9); t('單點：物理 ×1', H.mul('dealK', c, m, {}) === 1); }
+{ const c = mk('sword'); SN(c, 'rt_snare2'); const m1 = mon(c), m2 = mon(c); H.run('combatTick', c, E.stats(c)); t('套索：開戰套住第一隻', m1.st && m1.st.stun && !(m2.st && m2.st.stun)); }
+{ const c = mk('sword'); SN(c, 'rt_cap'); const L = [mon(c), mon(c), mon(c)]; H.run('combatTick', c, E.stats(c)); t('天羅地網：全體暈＋毒＋受傷', L.every((m) => m.st.stun && m.st.poison && m.hp < 1e6)); }
+{ const c = mk('staff'); SN(c, 'cs_hound'); const m = mon(c); for (let i = 0; i < 11; i++) H.run('combatTick', c, E.stats(c)); t('炎犬：撲咬＋燃燒', m.hp < 1e6 && m.st && m.st.burn, m.st); }
+{ const c = mk('sword'); SN(c, 'be_spark'); const m = mon(c); m.hp = 1; const p = E.stats(c); c.mons.forEach((x) => x !== m && (x.hp = 0));
+  let k0 = c.sess.kills; for (let i = 0; i < 40 && c.mons.includes(m); i++) A.strike(c, p, m, 1, '測試', false, { basic: 1 }); t('打倒只結算一次（追擊不重複給獎勵）', c.sess.kills - k0 <= 1, c.sess.kills - k0); }
+for (const [w, L] of [['sword', ['s_infuse', 's_quick', 's_flow', 's_edge', 's_echo', 'be_spark', 'be_conduct', 'be_flare', 'be_ks_brand', 'be_cap', 'bw_wave', 'bw_reach', 'bw_cross', 'bw_ks_sky', 'bw_cap']],
+  ['staff', ['c_focus', 'c_short', 'c_well', 'c_ultra', 'c_crit', 'cs_wisp', 'cs_hound', 'cs_flock', 'cs_ks_lord', 'cs_cap', 'ce_chain', 'ce_res', 'ce_fork', 'ce_ks_cascade', 'ce_cap']],
+  ['spear', ['r_scout', 'r_trap', 'r_herb', 'r_eye', 'r_pin', 'rb_knife', 'rb_volley2', 'rb_rain', 'rb_ks_storm', 'rb_cap', 'rt_spike', 'rt_mine', 'rt_snare2', 'rt_ks_field', 'rt_cap']]]) {
   const c = mk(w); SN(c, ...L); const world = { chars: { [c.id]: c } }; E.goDungeon(c, 3, 'main'); c.trip = null; c.loc = { f: 3, zone: 'main' };
   let err = null; try { for (let i = 0; i < 2400; i++) E.tick(world, Date.now()); } catch (e) { err = e.stack; }
   t(`實戰（${w}）20 分鐘沒有錯誤`, !err, err); t(`實戰（${w}）有打倒怪`, c.sess.kills > 0, c.sess.kills);

@@ -29,6 +29,7 @@ function cond(c, f, p) {
     case 'one': return (c.mons || []).filter((m) => m.hp > 0).length === 1;
     case 'many': return (c.mons || []).filter((m) => m.hp > 0).length >= 3;
     case 'allyLow': return allies(c).some((a) => a.hp < a.s.maxhp * .35);
+    case 'mpHigh': return !!(c.arts && p && p.maxmp && c.arts.mp >= p.maxmp * .5);
     case 'shield': return !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield');
     default: if (f.if.startsWith('buff:')) return on(c.arts.st, f.if.slice(5)); return true;
   }
@@ -45,6 +46,8 @@ function vsOk(f, m) {
     case 'ctl': return stOn(m, 'stun') || stOn(m, 'slow');
     case 'strong': return !!(m.rare || m.elite || m.boss || m.ext || m.lord || m.k === 'mino');
     case 'lowT': return m.hp < m.maxhp * .3;
+    case 'trapped': return !!m.trapped;
+    case 'free': return !stOn(m, 'stun') && !stOn(m, 'slow');
     default: return true;
   }
 }
@@ -61,6 +64,7 @@ function fire(c, k, f, ctx) {
   if (f.cd && a.cd[key] > 0) return;
   if (f.ch && A.rnd() >= f.ch) return;
   if (f.cd) a.cd[key] = f.cd;
+  if (f.tgt && !ctx.m) ctx = { ...ctx, m: c.mons.find((x) => x.hp > 0) }; // 時機沒有對象（新的一波、每秒）：打第一隻
   const mon = ctx.m && c.mons.includes(ctx.m) && ctx.m.hp > 0 ? ctx.m : null;
   if (f.vs && !vsOk(f, ctx.m)) return;
   if (f.heal) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * f.heal * m);
@@ -79,9 +83,17 @@ function fire(c, k, f, ctx) {
     if (f.bleed) AR().applyM(c, p, x, 'bleed', f.bleed);
     if (f.sunder) AR().applyM(c, p, x, 'sunder', f.sunder);
     if (f.poison) poison(c, p, x, f.poison, m);
+    if (f.burn) AR().applyM(c, p, x, 'burn', f.burn);
   }
   if (f.leech && ctx.d) c.hp = Math.min(p.maxhp, c.hp + ctx.d * f.leech * m);
-  if (f.dmgAll) { let n = 0; for (const x of [...c.mons]) if (x.hp > 0 && !x.ext) { const v = Math.min(x.hp, Math.round(p.atk * f.dmgAll * m)); x.hp -= v; n++; c.sess && (c.sess.dealt += v); } for (const x of [...c.mons]) if (x.hp <= 0) A.kill(c, x); }
+  if (f.dmgAll) { let n = 0; for (const x of [...c.mons]) if (x.hp > 0 && !x.ext) { const v = Math.min(x.hp, Math.round(p.atk * f.dmgAll * m)); x.hp -= v; n++; c.sess && (c.sess.dealt += v); } for (const x of [...c.mons]) if (x.hp <= 0 && !(ctx.inStrike && x === ctx.m)) A.kill(c, x); }
+  // 魔法彈：對象（bolt）或另一隻（boltOther）受到魔法攻擊 ×k；全體魔法傷害 dmgAllM
+  const zap = (x, k2) => { if (!x || !(x.hp > 0) || x.ext) return; const v = Math.min(x.hp, Math.round(p.matk * k2 * m * (.9 + A.rnd() * .2))); x.hp -= v; c.sess && (c.sess.dealt += v); };
+  if (f.bolt && mon) zap(mon, f.bolt);
+  if (f.boltOther) { const L = c.mons.filter((x) => x !== ctx.m && x.hp > 0); if (L.length) zap(L[Math.floor(A.rnd() * L.length)], f.boltOther); }
+  if (f.dmgAllM) for (const x of c.mons) zap(x, f.dmgAllM);
+  if (f.bolt || f.boltOther || f.dmgAllM) for (const x of [...c.mons]) if (x.hp <= 0 && x !== ctx.m) A.kill(c, x);
+  if (f.bolt && mon && mon.hp <= 0 && c.mons.includes(mon) && !ctx.inStrike) A.kill(c, mon);
   if (f.splash && ctx.m) for (const x of [...c.mons]) if (x !== ctx.m && x.hp > 0) AR().strike(c, p, x, f.splash * m, '的餘勁掃到', true, { noAct: 1, br: 1, gk: .2 });
   if (mon && (f.reflect || f.reflectRaw)) {
     const v = Math.min(mon.hp, Math.round((f.reflect ? ctx.d * f.reflect : (ctx.raw || ctx.d) * f.reflectRaw) * m));
@@ -108,7 +120,7 @@ H.on('takenK', (c, mon, o) => {
   for (const [k, f] of mine(c)) if (f.take && pass(f, o) && cond(c, f, o.p) && vsOk(f, mon)) { x *= Math.max(.05, 1 + f.take * sc(c, k, f)); AR().use(c, k); }
   return x;
 });
-H.on('dealt', (c, m, d, o) => run(c, 'dealt', { ...o, m, d }));
+H.on('dealt', (c, m, d, o) => run(c, 'dealt', { ...o, m, d, inStrike: 1 }));
 H.on('taken', (c, m, d, o) => run(c, 'taken', { ...o, m, d }));
 H.on('evaded', (c, m, p) => run(c, 'evaded', { m, p }));
 H.on('kill', (c, m) => { if (c.arts) { run(c, 'kill', { m }); if (!c.mons.length) c.arts._brWave = 0; } });
