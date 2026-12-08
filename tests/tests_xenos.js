@@ -104,5 +104,16 @@ t('信任夠：樓層主戰有異端兒幫忙', L.hp < 10000, L.hp);
   X.xenW().raid.until = 0; X.xenosRaidHour();
   t('高潮收尾新聞', X.xenW().raid.st === 'done' && W.news.some((n) => /東區的一夜/.test(n.s)));
 }
+// 信任里程碑稱號（看過的最高信任）
+{ c.wd.xenT = []; X.xenD(c).peak = 0; X.xenD(c).t = 5; X.xenTrustTitle(c);
+  t('信任 5 稱號', (c.wd.xenT || []).includes('地下的朋友') && c.log.some((l) => /地下的朋友/.test(l.s)));
+  X.xenD(c).t = 3; X.xenTrustTitle(c);
+  t('掉信任不丟稱號', (c.wd.xenT || []).includes('地下的朋友') && X.xenD(c).peak >= 5);
+  X.xenD(c).t = 10; X.xenTrustTitle(c);
+  t('信任 10 稱號', (c.wd.xenT || []).includes('縫隙那邊的人'));
+  const n = c.log.filter((l) => /縫隙那邊的人/.test(l.s)).length;
+  X.xenTrustTitle(c);
+  t('稱號不重複', c.wd.xenT.filter((x) => x === '縫隙那邊的人').length === 1 && c.log.filter((l) => /縫隙那邊的人/.test(l.s)).length === n);
+}
 console.log(`${pass} 通過，${fail} 失敗`);
 if (fail) process.exit(1);
