@@ -777,12 +777,14 @@
         const R = WH.b50; if (!R) return '<div class="dim">讀取中…</div>';
         const can = town || v.loc.f === 50;
         let h = `<div class="dim small">B50 遠征隊留下來的帳篷。大家一起捐錢、捐深層素材蓋設施：藥商帳篷讓藥水變便宜，休息帳讓在營地回血更快。${can ? '' : '<br>捐獻要在地面（公會代收）或人在 B50 營地。'}</div>`;
+        if (R.vibe) h += `<div class="small">${esc(R.vibe)}</div>`;
         if (R.first) h += `<div class="small">第一個抵達的人：<b class="gold">${esc(R.first.n)}</b><span class="dim">（第 ${R.first.day} 天）</span></div>`;
         if (R.titles && R.titles.length) h += `<div class="dim small">你的稱號：${R.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
         for (const f of R.fac) {
           const ok = f.done, mOk = f.m >= f.need, matOk = f.mats.every((x) => x.got >= x.q), give = f.mats.some((x) => x.got < x.q && x.have > 0);
           h += `<div class="card rvfac"><div class="row"><b>${esc(f.n)}</b>${ok ? ' <span class="green small">營業中</span>' : ''}<span class="sp"></span>${f.by.length ? `<span class="dim small">由 ${f.by.map(esc).join('、')} 捐建</span>` : ''}</div>
             <div class="small dim">${esc(f.d)}</div>
+            ${ok && f.mood ? `<div class="dim small">${esc(f.mood)}</div>` : ''}
             ${ok ? '' : `<div class="small">法利 ${bar(f.m, 0, f.need)} ₣${fmt(f.m)} / ₣${fmt(f.need)}</div>
             <div class="small">${f.mats.map((x) => `<span class="${x.got >= x.q ? 'green' : ''}">${esc(x.n)} ${x.got}/${x.q}</span>${x.got < x.q ? `<span class="dim">（有 ${x.have}）</span>` : ''}`).join('・')}</div>
             <div class="row">${mOk ? '' : [10000, 100000, 1000000].filter((n) => n <= f.need - f.m || n === 10000).map((n) => `<button class="btn small" data-wa="w_b50" data-wk="${f.k}" data-wn="${Math.min(n, f.need - f.m)}" ${!can ? 'disabled title="要在地面（公會代收）或 B50 營地才能捐"' : v.money < Math.min(n, f.need - f.m) ? `disabled title="手上的法利不夠（有 ₣${fmt(v.money)}）"` : ''}>捐 ₣${fmt(Math.min(n, f.need - f.m))}</button>`).join('')}
