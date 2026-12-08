@@ -24,7 +24,7 @@ let ws = null, V = null, tab = 'act', weapon = null, retry = 0, prevHp = null;
 const keys = {}; // 各區塊上次畫的內容，沒變就不重畫
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'hello', token })); };
+  ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'hello', token })); if (document.hidden) ws.send(JSON.stringify({ t: 'vis', h: true })); };
   ws.onmessage = (e) => onMsg(JSON.parse(e.data));
   ws.onclose = () => { $('conn').hidden = false; $('conn').textContent = '連線中斷，重新連線…'; setTimeout(connect, Math.min(8000, 1000 * ++retry)); };
 }
@@ -238,6 +238,7 @@ function renderMons(v) {
 let monArea = '', monMinH = 0, monNeed = 0;
 // 切回這個分頁：清掉背景期間沒演完的倒下卡片，預留的高度重新量
 document.addEventListener('visibilitychange', () => {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'vis', h: document.hidden })); // 背景時伺服器少推一點
   if (document.hidden) return;
   for (const f of document.querySelectorAll('.float')) f.remove(); // 背景期間沒飄完的數字
   const box = $('mons'); if (!box) return;

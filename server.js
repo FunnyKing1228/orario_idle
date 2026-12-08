@@ -201,6 +201,8 @@ wss.on('connection', (ws, req) => {
       ws.lastSay = now;
       return say('chat', c.name, txt, undefined, it);
     }
+    // 瀏覽器分頁切到背景／切回來：背景時每 5 秒才推一次畫面（紀錄照游標補，不會漏），切回來馬上補一次
+    if (m.t === 'vis') { ws.hid = !!m.h; if (!ws.hid && ws.key) push(ws); return; }
     if (m.t === 'cmd') {
       const c = world.chars[ws.key]; if (!c) return;
       if (m.a === 'preview') return send(ws, { t: 'preview', ...E.previewEquip(c, String(m.id), !!m.off) }); // 換裝預覽（給裝備頁比較用）
@@ -280,7 +282,7 @@ setInterval(() => {
   for (const c of Object.values(world.chars)) if (c.online) c.lastSeen = now;
   E.tick(world, now);
   H.run('worldTick', world, now);
-  for (const ws of socks) if (ws.key) push(ws);
+  for (const ws of socks) if (ws.key && (!ws.hid || (ws.hk = (ws.hk || 0) + 1) % 10 === 0)) push(ws);
 }, E.TICK * 1000);
 
 for (const { h, sv } of servers) sv.listen(PORT, h, () => console.log(`歐拉麗・文字掛機版：http://${h}:${PORT}/  （存檔：${DATA_DIR}）`));
