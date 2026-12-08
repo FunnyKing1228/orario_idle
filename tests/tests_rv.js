@@ -60,5 +60,14 @@ t('重建新聞', W.news.some((n) => /重建/.test(n.s)));
 t('藥水回到原價', PY.view((A.loc = { f: 18, zone: 'rivira' }, A)).rv.shop.find((s) => s.k === 'pot').price === Math.round(D.POTION.cost * 3.5));
 // 7. 畫面資料
 const hv = RV.rvView(A); t('rvView', hv.fac.length === R.fac.length && hv.fac[0].mats.length === 2);
+// 營業氣氛：全蓋好有 vibe；走進里維拉給一句日誌
+for (const F of R.fac) { W.rv.fac[F.k].done = true; W.rv.fac[F.k].m = F.m; }
+const hv2 = RV.rvView(A); t('營業氣氛 vibe', /真正的|蓋回來|燈/.test(hv2.vibe || '') && hv2.fac.every((f) => f.done && f.mood), hv2.vibe);
+A.rvMood = 0; A.loc = { f: 18, zone: 'rivira' }; A.log = [];
+RV.rvCampMood(A);
+t('里維拉氣氛日誌', A.rvMood === 1 && A.log.some((l) => /里維拉/.test(l.s)), A.log.map((l) => l.s));
+const nMood = A.log.length; RV.rvCampMood(A);
+t('氣氛不重複', A.log.length === nMood);
+H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);

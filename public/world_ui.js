@@ -761,11 +761,13 @@
         const R = WH.rv; if (!R) return '<div class="dim">讀取中…</div>';
         const can = town || v.loc.f === 18;
         let h = `<div class="dim small">安全樓層的冒險者城鎮。設施是大家一起捐錢、捐素材蓋起來的；被怪物踏平過 ${300 + R.n} 次，這幾次守住了 ${R.held} 次。${can ? '' : '<br>捐獻要在地面（公會代收）或里維拉。'}</div>`;
+        if (R.vibe) h += `<div class="small">${esc(R.vibe)}</div>`;
         if (R.raid) h += `<div class="wtile hot"><b class="red">${R.raid.st === 'on' ? `【遇襲中】擋下 ${R.raid.kills}/${R.raid.need} 隻・你 ${R.raid.me} 隻・剩約 ${mins(R.raid.left)}` : `【快來了】嘆息之壁那頭有地鳴（約 ${mins(R.raid.left)}後）`}</b><span class="dim small">在 B16–18 打倒的怪都算守城。沒守住的話，設施會被毀掉一部分。</span></div>`;
         for (const f of R.fac) {
           const ok = f.done, mOk = f.m >= f.need, matOk = f.mats.every((x) => x.got >= x.q), give = f.mats.some((x) => x.got < x.q && x.have > 0);
           h += `<div class="card rvfac"><div class="row"><b>${esc(f.n)}</b>${ok ? ' <span class="green small">營業中</span>' : ''}<span class="sp"></span>${f.by.length ? `<span class="dim small">由 ${f.by.map(esc).join('、')} 捐建</span>` : ''}</div>
             <div class="small dim">${esc(f.d)}</div>
+            ${ok && f.mood ? `<div class="dim small">${esc(f.mood)}</div>` : ''}
             ${ok ? '' : `<div class="small">法利 ${bar(f.m, 0, f.need)} ₣${fmt(f.m)} / ₣${fmt(f.need)}</div>
             <div class="small">${f.mats.map((x) => `<span class="${x.got >= x.q ? 'green' : ''}">${esc(x.n)} ${x.got}/${x.q}</span>${x.got < x.q ? `<span class="dim">（有 ${x.have}）</span>` : ''}`).join('・')}</div>
             <div class="row">${mOk ? '' : [10000, 100000, 1000000].filter((n) => n <= f.need - f.m || n === 10000).map((n) => `<button class="btn small" data-wa="w_build" data-wk="${f.k}" data-wn="${Math.min(n, f.need - f.m)}" ${!can ? 'disabled title="要在地面（公會代收）或里維拉才能捐"' : v.money < Math.min(n, f.need - f.m) ? `disabled title="手上的法利不夠（有 ₣${fmt(v.money)}）"` : ''}>捐 ₣${fmt(Math.min(n, f.need - f.m))}</button>`).join('')}
