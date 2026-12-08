@@ -56,27 +56,46 @@
   const ROLE_I = { front: '🛡', back: '✦', heal: '✚' };
   // 用名字／id 做出穩定但不整齊的座標（同一個人每回合不會亂跳）
   const wfHash = (s) => { let h = 0; s = String(s || ''); for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0; return Math.abs(h); };
-  function wfPos(u, foe, laneI) {
-    const h = wfHash((u.id || u.n) + ':' + laneI);
-    const row = u.row != null ? u.row : (u.role === 'heal' ? 2 : u.role === 'back' ? 1 : 0);
-    // 一整片場：左我右敵；三路是縱向帶，站位再加歪斜，避免排成格子
-    const band = laneI * 33.3;
-    const toward = foe ? (30 + row * 12) : (4 + (2 - Math.min(row, 2)) * 11);
-    const x = Math.max(1, Math.min(82, toward + (h % 13) - 6 + (u.me ? 3 : 0) + ((h >> 3) % 5) - 2));
-    const y = Math.max(2, Math.min(78, band + 4 + (h % 19) + row * 3 + (u.pool ? 8 : 0) + ((h >> 5) % 7)));
-    const rot = ((h % 7) - 3) * 0.7;
-    const delay = ((h % 17) * 0.12).toFixed(2) + 's';
-    return { left: x + '%', top: y + '%', rot: rot + 'deg', animationDelay: delay };
+  function wfLayout(F) {
+    // 每路內各自排開：左我右敵，避免芯片疊成一團
+    const placed = [];
+    const out = [];
+    const place = (u, foe, laneI) => {
+      const h = wfHash((u.id || u.n) + ':' + laneI);
+      const row = u.row != null ? u.row : (u.role === 'heal' ? 2 : u.role === 'back' ? 1 : 0);
+      const band = laneI * 33.3;
+      let x = foe ? (54 + row * 8 + (h % 7) - 2) : (2 + (2 - Math.min(row, 2)) * 7 + (h % 7));
+      if (u.me) x = Math.min(42, x + 4);
+      let y = band + 8 + (h % 10) + row;
+      if (u.pool) y += 4;
+      // 同側同路若太近就往下錯開
+      for (let t = 0; t < 8; t++) {
+        const hit = placed.some((p) => p.lane === laneI && p.foe === foe && Math.abs(p.x - x) < 11 && Math.abs(p.y - y) < 11);
+        if (!hit) break;
+        y = Math.min(band + 26, y + 9);
+        x += foe ? 2 : -1;
+      }
+      x = Math.max(1, Math.min(88, x));
+      y = Math.max(2, Math.min(88, y));
+      placed.push({ x, y, lane: laneI, foe });
+      const rot = ((h % 5) - 2) * 0.5;
+      const delay = ((h % 13) * 0.15).toFixed(2) + 's';
+      out.push({ u, foe, laneI, left: x + '%', top: y + '%', rot: rot + 'deg', animationDelay: delay });
+    };
+    for (const L of F.lanes) {
+      for (const u of L.b.cards) place(u, false, L.i);
+      for (const u of L.a.cards) place(u, true, L.i);
+    }
+    return out;
   }
-  function wfEnt(u, foe, laneI, flash) {
-    const pos = wfPos(u, foe, laneI);
+  function wfEnt(slot, flash) {
+    const { u, foe, left, top, rot, animationDelay } = slot;
     const cls = ['wfent', foe ? 'foe' : 'ally', u.me ? 'me' : '', u.hold ? 'hold' : '', u.cmd ? 'cmd' : '', u.pool ? 'pool' : '', u.role === 'heal' ? 'heal' : '', flash || ''].filter(Boolean).join(' ');
-    const dots = u.pool && u.n ? `<div class="dots" style="color:${foe ? 'var(--red,#d9534f)' : 'var(--cyan,#5bc0de)'}">${'<i></i>'.repeat(Math.min(8, Math.max(2, parseInt(String(u.n).replace(/\D/g, ''), 10) || 3)))}</div>` : '';
-    return `<div class="${cls}" style="left:${pos.left};top:${pos.top};--wfrot:${pos.rot};animation-delay:${pos.animationDelay}" data-id="${esc(u.id || u.n)}">
-      <div class="nm"><b>${u.me ? '★你・' : ''}${esc(u.n)}</b><span class="meta">Lv.${u.lv || '?'}${u.cmd ? '★' : ''}${u.hold ? '⚔' : ''}</span></div>
-      <div class="hpbar"><i style="width:${u.pct || 0}%"></i></div>
-      <div class="hpn">${u.hp}/${u.maxhp}</div>${dots}
-      <span class="role">${ROLE_I[u.role] || ''}${ROLE_N[u.role] || (u.pool ? '群' : '')}</span></div>`;
+    const dots = u.pool && u.n ? `<div class="dots" style="color:${foe ? 'var(--red,#d9534f)' : 'var(--cyan,#5bc0de)'}">${'<i></i>'.repeat(Math.min(6, Math.max(2, parseInt(String(u.n).replace(/\D/g, ''), 10) || 3)))}</div>` : '';
+    const mark = (u.me ? '★' : '') + (u.cmd ? '★' : '') + (u.hold ? '⚔' : '') + (ROLE_I[u.role] || (u.pool ? '群' : ''));
+    return `<div class="${cls}" style="left:${left};top:${top};--wfrot:${rot};animation-delay:${animationDelay}" data-id="${esc(u.id || u.n)}" title="${esc(u.n)} Lv.${u.lv || '?'} ${u.hp}/${u.maxhp}">
+      <div class="nm"><b>${esc(u.n)}</b><span class="meta">${mark}</span></div>
+      <div class="hpbar"><i style="width:${u.pct || 0}%"></i></div>${dots}</div>`;
   }
   function renderWarLive(v, w) {
     const F = w && w.warLive; wfp.hidden = !F; if (!F) return;
@@ -86,20 +105,16 @@
     const hitN = new Set((F.acts || []).map((a) => a.bn));
     const killN = new Set((F.acts || []).filter((a) => a.kill).map((a) => a.bn));
     const flashOf = (u) => killN.has(u.n) ? 'killed' : atkN.has(u.n) ? 'atk' : hitN.has(u.n) ? 'hit' : '';
-    const ents = F.lanes.flatMap((L) => [
-      ...L.b.cards.map((u) => wfEnt(u, false, L.i, flashOf(u))),
-      ...L.a.cards.map((u) => wfEnt(u, true, L.i, flashOf(u))),
-    ]).join('');
+    const ents = wfLayout(F).map((s) => wfEnt(s, flashOf(s.u))).join('');
     wfp.innerHTML = `<div class="wfieldh"><b>戰場・現場</b><span class="dim small">${esc(F.ruleN || '')}・第 ${F.r}/${F.maxR} 回合・${phase}</span><span class="sp"></span>
       <span class="small">我方「${esc((F.strat.b && F.strat.b.n) || '')}」對 對方「${esc((F.strat.a && F.strat.a.n) || '')}」</span>
       ${F.me ? `<span class="gold small">你在${esc((F.lanes[F.me.lane] || {}).n || '')}${F.me.hold ? '（對決中）' : ''}</span>` : ''}
       ${F.flag != null ? `<span class="dim small">旗子 ${F.flag}%</span>` : ''}</div>
       <div class="wfarena">
-        <span class="sideL">我方</span><span class="sideR">對方</span>
         <div class="clash"></div>
         <div class="wflanes">${F.lanes.map((L) => {
           const mine = meLane === L.i;
-          return `<div class="wflane${mine ? ' mine' : ''}${L.healB ? ' healB' : ''}${L.healA ? ' healA' : ''}" style="top:${L.i * 33.333}%"><span class="tag">${esc(L.n)}・${L.b.n} vs ${L.a.n}</span></div>`;
+          return `<div class="wflane${mine ? ' mine' : ''}${L.healB ? ' healB' : ''}${L.healA ? ' healA' : ''}" style="top:${L.i * 33.333}%"><span class="tag">${esc(L.n)}</span></div>`;
         }).join('')}</div>
         <div class="wffloor">${ents}</div>
       </div>
