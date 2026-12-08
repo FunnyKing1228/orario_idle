@@ -127,4 +127,17 @@ t('最多 4 人', typeof cmd(mk('m4'), { a: 'w_pexpj', id: 'gl3' }) === 'string'
   t('遠征稱號不重複', T5.wd.pexpT.filter((x) => x === '遠征課認得的人').length === 1 && T5.log.filter((l) => /遠征課認得的人/.test(l.s)).length === nTitle);
   const hv = X.pexpView(T5); t('pexpView 稱號', (hv.titles || []).includes('遠征課認得的人') && hv.pexpN >= 5, hv);
 }
+// 關結算畫面：成功／失敗各一句餘韻
+{ require(ROOT + '/boss')._state().alive = false;
+  const E1 = mk('pe1', 3, 20); cmd(E1, { a: 'w_pexp', to: 21, sup: 20 }); E1.loc = { f: 20, zone: 'x' }; E1.maxFloor = 21; X.pexpKill(E1);
+  t('成功有結算', E1.wd.pexpRes && E1.wd.pexpRes.ok); E1.log = [];
+  t('關結算成功餘韻', cmd(E1, { a: 'w_pexpok' }) === null && !E1.wd.pexpRes && E1.log.some((l) => /遠征回來|先去休息|回來了/.test(l.s)), E1.log.map((l) => l.s));
+  const E2 = mk('pe2', 5, 40); cmd(E2, { a: 'w_pexp', to: 42, sup: 30 }); E2.loc = { f: 41, zone: 'x' }; E2.maxFloor = 42; X.pexpKill(E2);
+  E2.log = []; cmd(E2, { a: 'w_pexpok' });
+  t('深層成功餘韻', E2.log.some((l) => /B42|潮氣/.test(l.s)), E2.log.map((l) => l.s));
+  const E3 = mk('pe3', 3, 20); cmd(E3, { a: 'w_pexp', to: 21, sup: 20 }); E3.loc = { f: 20, zone: 'x' }; X.pexpKill(E3); E3.loc = { town: true };
+  cmd(E3, { a: 'w_pexpq' }); // 可能已結束；改直接設失敗結算
+  E3.wd.pexpRes = { ok: false, to: 21, t: W.sec }; E3.log = [];
+  t('關結算失敗餘韻', cmd(E3, { a: 'w_pexpok' }) === null && !E3.wd.pexpRes && E3.log.some((l) => /半截地圖|沒有多說/.test(l.s)), E3.log.map((l) => l.s));
+}
 console.log(`pexp: ${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
