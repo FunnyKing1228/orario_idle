@@ -58,4 +58,12 @@ const mkWar = () => { const w = { id: 'tw' + Math.random(), a: 'apollo', b: kb, 
 // 4. 沒有家人：照舊棄權
 for (const m of W.npcs) if (m.fam === kb) m.fam = 'apollo';
 { const w = mkWar(); w.until = W.sec - 1; X.warHour(); t('沒有家人就棄權', w.phase === 'done' && w.win === 'apollo'); }
+// 代表戰看得到過程（使用者 12-08）：每一下誰打誰、血量、候場／場上／退場
+{ for (const m of W.npcs.filter((n) => n.st !== 'dead').slice(0, 3)) { m.fam = kb; m.lv = 3; m.st = 'idle'; m.trap = 0; }
+  const w = mkWar(); const r = X.famDuel(w, [1, 2, 3].map((i) => ({ n: 'foe' + i, lv: 2, tier: 1, cap: i === 3 })), true), S = r.scene;
+  t('代表戰：有過程', S && S.ln && S.ln[1] === '場上' && S.f.length > 4 && S.f.every((F) => F.h.length === S.u.length && F.l.length === S.u.length), S && S.f.length);
+  t('代表戰：倒下的人血量歸零、退場', S.f.every((F) => F.a.filter((x) => x[2] === 1).every((x) => F.h[x[1]] === 0)) && S.f[S.f.length - 1].h.some((h, i) => h === 0 && S.f[S.f.length - 1].l[i] === 2));
+  t('代表戰：每一行都寫了交手幾下', r.lines.every((l) => /\d+ 下/.test(l)), r.lines);
+  t('眷族頁看得到上一場代表戰', W.fam[kb].lastDuel && W.fam[kb].lastDuel.scene === S);
+  W.wars = []; }
 console.log(`famwar: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

@@ -384,6 +384,7 @@
           <div class="dim small">${C.led ? `帶過 ${C.led} 次隊` : '還沒帶過隊'}</div>${C.log.length >= 2 ? (() => { const vs = C.log.map((e) => e.v), lo = Math.min(...vs) - 1, hi = Math.max(...vs); return `<div class="wcspark" title="最近 ${vs.length} 次帶隊後的指揮">${vs.map((x) => `<i style="height:${Math.round(15 + 85 * (x - lo) / Math.max(1, hi - lo))}%"></i>`).join('')}<span class="small dim">${vs[0]} → <b>${vs[vs.length - 1]}</b></span></div>`; })() : ''}${C.log.length ? `<div class="wcmdlog small">${C.log.slice(-6).reverse().map((e) => `<div>第 ${e.d} 天・${esc(e.k)}<span class="${e.ok ? 'green' : 'red'}">${e.ok ? '成功' : '失利'}</span><span class="sp"></span>指揮 <b>${e.v}</b></div>`).join('')}</div>` : ''}</div>`;
       }
       if (my.lastMass) h += massHtml(my.lastMass);
+      if (my.lastDuel && my.lastDuel.scene) { const Dl = my.lastDuel; h += `<div class="cardh">上一場代表戰 <span class="dim small">第 ${Dl.day} 天・對 ${esc(Dl.aN)}</span></div>` + sceneHtml('dl' + Dl.id.replace(/\W/g, '_'), Dl.scene, { a: Dl.aN, b: Dl.bN }, 'b', '家人一個接一個上場：誰對上誰、誰打中了誰'); }
       h += whimHtml(v, town);
       if (WH.titles && WH.titles.length) h += `<div class="cardh">你的二つ名</div>` + WH.titles.map((t) => `<div class="small">Lv.${t.lv}：<b class="gold">『${esc(t.t)}』</b><span class="dim">（${esc(t.r)}）第 ${t.day} 天的神會</span></div>`).join('');
     } else if (famSub === 'mem') {
@@ -826,7 +827,7 @@
       <div class="bstick small" data-bst="${id}">${sceneTick(st)}</div></div>`;
   }
   function sceneField(st) {
-    const SC = st.SC, F = SC.f[st.f], LN = ['左翼', '中央', '右翼'];
+    const SC = st.SC, F = SC.f[st.f], LN = SC.ln || ['左翼', '中央', '右翼'];
     const act = new Map(), hit = new Map();
     for (const [a, b, k] of F.a) { act.set(a, Math.max(act.get(a) || 0, k === 2 ? .5 : 1)); hit.set(b, Math.max(hit.get(b) || 0, k)); }
     let h = '';
@@ -842,8 +843,8 @@
     return h + '<svg class="bsarrows"></svg>';
   }
   function sceneTick(st) {
-    const SC = st.SC, F = SC.f[st.f], LN = ['左翼', '中央', '右翼'];
-    if (!st.f) return `<div class="dim">雙方在${st.sides.length > 2 ? '古戰場上' : '戰場兩端'}排好了陣。</div>`;
+    const SC = st.SC, F = SC.f[st.f], LN = SC.ln || ['左翼', '中央', '右翼'];
+    if (!st.f) return `<div class="dim">${SC.ln ? '雙方的代表在場邊等著上場。' : `雙方在${st.sides.length > 2 ? '古戰場上' : '戰場兩端'}排好了陣。`}</div>`;
     const nm = (i) => { const u = SC.u[i], si = st.sides.indexOf(u.s); return `<span class="${SIDE_C[si]}">${u.c ? '★' : ''}${esc(u.n)}</span>`; };
     const L = [...F.a].sort((x, y) => y[2] % 2 - x[2] % 2);
     const kills = L.filter((x) => x[2] === 1), hits = L.filter((x) => x[2] === 0), heals = L.filter((x) => x[2] === 2);

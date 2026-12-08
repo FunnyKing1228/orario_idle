@@ -3287,13 +3287,29 @@ const famFit = (k, need) => npcMembers(k).filter((n) => n.st !== 'exp' && n.st !
 function famDuel(w, list, all) {
   const H_ = famFit(w.b, warNeed(list)).slice(0, 3);
   const left = [], lines = []; let i = 0;
-  for (const e of list) {
-    if ((e.cap && !all) || i >= H_.length) { left.push(e); continue; }
-    const n = H_[i], p = clamp(.5 + .06 * (warPow(n) - warFloor(e)), .1, .9);
-    if (rnd() < p) lines.push(`${n.n}（Lv.${n.lv}）上場，打倒了${e.n}（Lv.${e.lv}）。`);
-    else { lines.push(`${n.n}（Lv.${n.lv}）和${e.n}（Lv.${e.lv}）纏鬥到最後，先倒下了。`); i++; left.push(e); }
-  }
-  return { left, lines, helpers: H_ };
+  // 代表戰的過程（使用者 12-08：任何戰鬥都要看得到過程）：候場／場上／退場三排，一下一下記下來
+  const U = [...H_.map((n) => ({ n: n.n, s: 'b', lv: n.lv, r: n.role || 'front', c: 0, p: 0 })), ...list.map((e) => ({ n: e.n, s: 'a', lv: e.lv, r: 'front', c: e.cap ? 1 : 0, p: 0 }))];
+  const hp = U.map(() => 100), ln = U.map(() => 0), F = [], fr = (a) => F.push({ h: hp.slice(), l: ln.slice(), a });
+  fr([]);
+  list.forEach((e, ei) => {
+    if ((e.cap && !all) || i >= H_.length) { left.push(e); return; }
+    const n = H_[i], p = clamp(.5 + .06 * (warPow(n) - warFloor(e)), .1, .9), win = rnd() < p;
+    const bi = i, ai = H_.length + ei, W_ = win ? bi : ai, L_ = win ? ai : bi;
+    hp[bi] = 100; ln[bi] = ln[ai] = 1; fr([]); // 每一場之間喘口氣
+    const ex = 3 + Math.floor(rnd() * 4), keep = 15 + Math.floor(rnd() * 60); // 交手幾下、贏的人最後剩多少血
+    let wl = 100, ll = 100, k = 0;
+    for (let x = 0; x < ex; x++) {
+      const last = x === ex - 1, wHit = last || rnd() < .6;
+      if (wHit) { ll = last ? 0 : Math.max(8, ll - Math.round((100 / ex) * (.8 + rnd() * .6))); hp[L_] = ll; fr([[W_, L_, last ? 1 : 0]]); }
+      else { wl = Math.max(keep, wl - Math.round((100 - keep) / ex * (1 + rnd()))); hp[W_] = wl; fr([[L_, W_, 0]]); k++; }
+    }
+    ln[L_] = 2; fr([]);
+    if (win) { ln[W_] = 0; lines.push(`${n.n}（Lv.${n.lv}）上場，和${e.n}（Lv.${e.lv}）交手 ${ex} 下，${k ? `挨了 ${k} 下` : '一下都沒挨'}，打倒了對方。`); }
+    else { ln[W_] = 0; lines.push(`${n.n}（Lv.${n.lv}）和${e.n}（Lv.${e.lv}）纏鬥了 ${ex} 下，${ex - k > 1 ? `被打中 ${ex - k} 次，` : ''}先倒下了。`); i++; left.push(e); }
+  });
+  const scene = F.length > 1 ? { u: U, f: F, ln: ['候場', '場上', '退場'] } : null;
+  if (scene) { const s_ = famState(w.b); if (s_) s_.lastDuel = { id: w.id + ':' + clock().day + ':' + (all ? 'f' : 'p'), aN: famN(w.a), bN: famN(w.b), day: clock().day, scene }; }
+  return { left, lines, helpers: H_, scene };
 }
 const famAce = (k, foe) => famFit(k, warNeed(foe ? npcMembers(foe) : null))[0] || null;
 // 派家人出戰：自己不上場，交給眷族裡最強的家人帶頭（跟沒人出陣時一樣，連團長一起打）
@@ -3604,7 +3620,7 @@ function heavyView(c) {
       ...(() => { const i = WD.FRANK.findIndex(([r]) => r === rankOf(s.pts, g)); return { prev: WD.FRANK[i][1], next: (WD.FRANK[i + 1] || [null, null])[1], gate: gateMiss(g) }; })(), cap: memberCap(g),
       home: Object.entries(WD.HOME).map(([k, Hm]) => { const lv = s.home[k] || 0, max = k === 'hall' ? Hm.max : Math.min(Hm.max, s.home.hall + 1), nr = k === 'hall' && WD.HALL_RANK[lv + 1], rk = nr && rankIdx(s.pts, g) < rankIdx(WD.FRANK.find(([r]) => r === nr)[1]) ? nr : null;
         return { k, n: Hm.n, lv, rk, lvN: k === 'hall' ? Hm.lvN[lv] : `Lv.${lv}`, d: Hm.d(lv), nd: lv < Hm.max ? Hm.d(lv + 1) : '', cost: lv < Hm.max ? Hm.cost[lv] : null, can: lv < max && !rk, lock: lv < Hm.max && lv >= max, up: upOf(k, lv), upN: lv < Hm.max ? upOf(k, lv + 1) : null }; }),
-      cmdr: CMD().famCmdView(g), lastMass: s.lastMass || null,
+      cmdr: CMD().famCmdView(g), lastMass: s.lastMass || null, lastDuel: s.lastDuel || null,
       pcs: pcMembers(g).map((o2) => ({ n: o2.name, lv: o2.lv || 1, alias: o2.wd.alias, me: o2 === c, on: !!o2.online })),
       npcs: npcMembers(g).map((n) => ({ ...npcView(c, n), job: jobOf(n), role: n.role, rn: WD.ROLEN[n.role], pw: Object.values(npcStats(n)).reduce((a2, b2) => a2 + b2, 0),
         st6: npcStats(n), pwhy: partyWhy(c, n), inp: partyHas(c, n.id), inpO: !partyHas(c, n.id) && (inParty(n.id) || n.st === 'party'), trap: !!n.trap, nlv: NPC_NEED[n.lv] === Infinity ? null : Math.round(Math.min(1, n.exc / NPC_NEED[n.lv]) * 100) })),
