@@ -52,5 +52,13 @@ A.hp = h1; A.state = 'rest'; E.tickChar(A, Date.now()); const dWithout = A.hp - 
 t('休息帳回血約兩倍', dWith > 0 && Math.abs(dWith / dWithout - 2) < .05, JSON.stringify({ with: dWith, without: dWithout, maxhp: p.maxhp }));
 W.b50.fac.rest.done = true;
 const hv = B50.b50View(A); t('b50View', hv.fac.length === R.fac.length && hv.fac[0].mats.length === 2 && hv.fac[0].done);
+t('營業氣氛 vibe', /帳篷連成|真正的營地/.test(hv.vibe || '') && hv.fac.every((f) => f.done && f.mood), hv.vibe);
+// 走進營地：營業中給氣氛日誌（同一趟不重複）
+A.b50Mood = 0; A.loc = { f: 50, zone: 'camp' }; A.log = [];
+B50.b50CampMood(A);
+t('營地氣氛日誌', A.b50Mood === 1 && A.log.some((l) => /深層營地/.test(l.s) && /藥商|休息|營火/.test(l.s)), A.log.map((l) => l.s));
+const nMood = A.log.length; B50.b50CampMood(A);
+t('氣氛不重複', A.log.length === nMood);
+H.run('town', A, false); t('回地面清氣氛旗', A.b50Mood === 0);
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
