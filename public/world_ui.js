@@ -150,7 +150,7 @@
         modal.innerHTML = `<div class="mbox wbox"><div class="wh1">選擇你的主神</div>
           <div class="dim small">在歐拉麗，沒有神的恩惠就當不了冒險者。現在肯收你的，只有小眷族。</div>
           <div class="wpick">${w.pick.map((f) => `<button class="wcard" data-wa="w_pick" data-wk="${f.k}">
-            <div class="wch"><b>${esc(f.god)}</b><span class="dim small">${esc(f.dom)}</span><span class="sp"></span><span class="wrank">${f.rank}</span></div>
+            <div class="wch"><b>${esc(f.god)}</b><span class="dim small">${esc(f.dom)}</span><span class="sp"></span><span class="wrank ${f.rank === 'SS' ? 'ss' : ''}">${f.rank}</span></div>
             <div class="small">${esc(f.n)}・${esc(f.loc)}</div>
             <div class="wq">「${esc(f.line)}」</div>
             <div class="dim small">${esc(f.pers)}</div>
@@ -364,7 +364,7 @@
     const badge = { exp: (v.world && v.world.sos && v.world.sos.length) || my.exp ? '●' : '', mem: (my.apps || []).length ? (my.apps || []).length : '' };
     let h = `<div class="chips wsubs">${FSUBS.map(([k, n]) => `<button class="chip ${famSub === k ? 'on' : ''}" data-fsub="${k}">${n}${badge[k] ? `<sup class="gold">${badge[k]}</sup>` : ''}</button>`).join('')}</div>`;
     if (famSub === 'home') {
-      h += `<div class="wgod"><div class="wch"><span class="wgodn">${esc(my.god)}</span><span class="dim">${esc(my.dom)}之神</span><span class="sp"></span><span class="wrank big">${my.rank}</span></div>
+      h += `<div class="wgod"><div class="wch"><span class="wgodn">${esc(my.god)}</span><span class="dim">${esc(my.dom)}之神</span><span class="sp"></span><span class="wrank big ${my.rank === 'SS' ? 'ss' : ''}">${my.rank}</span></div>
         <div class="wq">「${esc(my.line)}」</div><div class="dim small">${esc(my.pers)}</div>
         <div class="wperk"><b>【${esc(my.perk.n)}】</b>${esc(my.perk.d)}</div></div>`;
       // 眷族概況
@@ -417,13 +417,14 @@
     let h = '';
     h += `<div class="cardh">對各眷族的聲望 <span class="dim small">公會評價 ${Math.round(WH.guild)}</span></div><div class="wrep">`;
     // 自己的眷族最上面，其他照眷族等級（點數）由高到低
-    for (const f of [...WH.fams].sort((a, b) => (my && b.k === my.k) - (my && a.k === my.k) || 'SABCDEFGHI'.indexOf(a.rank) - 'SABCDEFGHI'.indexOf(b.rank) || b.pts - a.pts)) {
+    const FRK = ['SS', 'S', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+    for (const f of [...WH.fams].sort((a, b) => (my && b.k === my.k) - (my && a.k === my.k) || FRK.indexOf(a.rank) - FRK.indexOf(b.rank) || b.pts - a.pts)) {
       const me = my && f.k === my.k;
       const act = me ? '<span class="green small">你的眷族</span>'
         : f.why == null ? `<button class="btn small" data-wa="w_convert" data-wk="${f.k}" ${town ? '' : NT}>改宗</button>`
         : f.trial && !f.passed && f.why === '要先通過入團考驗' ? `<button class="btn small danger-b" data-wa="w_trial" data-wk="${f.k}" ${town ? '' : NT}>入團考驗</button>`
         : `<span class="dim small">${esc(f.why)}</span>`;
-      h += `<div class="wrrow ${me ? 'me' : ''}"><div class="wrn"><b>${esc(f.n)}</b> <span class="wrank">${f.rank}</span>${f.homeN ? ` <span class="gold small">「${esc(f.homeN)}」</span>` : ''}<div class="dim small">${esc(f.god)}・${esc(f.dom)}・${esc(f.spec)}・${f.size} 人${f.exp === 'away' ? '・遠征中' : ''}</div>${f.pcs && f.pcs.length ? `<div class="small">${f.pcs.map((p) => `<b>${esc(p.n)}</b><span class="dim"> Lv.${p.lv}${p.on ? '・在線' : ''}</span>`).join('、')}</div>` : ''}</div>
+      h += `<div class="wrrow ${me ? 'me' : ''}"><div class="wrn"><b>${esc(f.n)}</b> <span class="wrank ${f.rank === 'SS' ? 'ss' : ''}">${f.rank}</span>${f.homeN ? ` <span class="gold small">「${esc(f.homeN)}」</span>` : ''}<div class="dim small">${esc(f.god)}・${esc(f.dom)}・${esc(f.spec)}・${f.size} 人${f.exp === 'away' ? '・遠征中' : ''}</div>${f.pcs && f.pcs.length ? `<div class="small">${f.pcs.map((p) => `<b>${esc(p.n)}</b><span class="dim"> Lv.${p.lv}${p.on ? '・在線' : ''}</span>`).join('、')}</div>` : ''}</div>
         <div class="wrv">${bar(f.rep)}<span class="small ${f.rep < 0 ? 'red' : f.rep >= 30 ? 'green' : ''}">${f.rep} ${repTxt(f.rep)}</span>${f.rel <= -30 ? '<span class="red small">（主神交惡）</span>' : f.rel >= 30 ? '<span class="green small">（主神交好）</span>' : ''}</div>
         <div class="wra"><div class="dim small">條件：${esc(f.join)}</div>${act}</div>
         <details class="wdet" data-dk="fam:${esc(f.k)}"><summary class="dim small">加成與主神</summary><div class="small"><b>【${esc(f.perk.n)}】</b>${esc(f.perk.d)}</div><div class="dim small">${esc(f.pers)}</div><div class="dim small">本部：${esc(f.loc)}</div></details></div>`;

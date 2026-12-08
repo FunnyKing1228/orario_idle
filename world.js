@@ -32,7 +32,7 @@ const hasMs = (s, at) => homeTotal(s) >= at;
 // V2 設施維護費（使用者 12-08）：每個世界日，每項設施收「蓋到現在花的錢」的 1%——越高級越貴。從眷族資金扣，
 // 不夠就記成欠款（s.due）；欠著的時候藥房、鍛冶場的每日配給停下來（設施不降級）。只有真人在的小眷族要付（大眷族的帳團長管）。
 const UPKEEP = { k: .01 };
-const TAX_R = { I: 0, H: 0, G: 0, F: .03, E: .03, D: .05, C: .05, B: .08, A: .08, S: .08 };
+const TAX_R = { I: 0, H: 0, G: 0, F: .03, E: .03, D: .05, C: .05, B: .08, A: .08, S: .08, SS: .08 };
 const upOf = (k, lv) => Math.round(WD.HOME[k].cost.slice(0, lv).reduce((a, b) => a + b, 0) * UPKEEP.k);
 const upkeepOf = (s) => Object.keys(WD.HOME).map((k) => ({ k, n: WD.HOME[k].n, lv: (s.home && s.home[k]) || 0, v: upOf(k, (s.home && s.home[k]) || 0) })).filter((x) => x.lv);
 function payUpkeep(k, day) {
@@ -535,7 +535,8 @@ const gateMiss = (k) => {
   return G.map((set) => set.filter(([lv, n]) => L.filter((x) => x >= lv).length < n).map(([lv, n]) => `${n} 位 Lv.${lv} 以上（現在 ${L.filter((x) => x >= lv).length}）`).join('、')).join('，或 ');
 };
 const famState = (k) => ensure().fam[k];
-function famPts(k, n) { const s = famState(k); if (!s) return; const before = s.rankSeen || rankOf(s.pts, k); s.pts = Math.max(0, Math.round(s.pts + n)); const after = rankOf(s.pts, k); s.rankSeen = after;
+function famPts(k, n) { const s = famState(k); if (!s) return; if (n > 0) n *= s.pts >= 50000 ? .4 : s.pts >= 24000 ? .6 : 1; // 越上面越難爬：A 以上的點數打折，S→SS 要很久
+  const before = s.rankSeen || rankOf(s.pts, k); s.pts = Math.max(0, Math.round(s.pts + n)); const after = rankOf(s.pts, k); s.rankSeen = after;
   if (after !== before && n > 0) addNews(`公會把${famN(k)}的等級從 ${before} 調升到 ${after}。`, 'fam', true); }
 const CMD = () => require('./command'); // W3 指揮
 const npcMembers = (k) => ensure().npcs.filter((n) => isMember(n, k));
@@ -2445,12 +2446,15 @@ H.on('here', (c) => {
   return out;
 });
 
+// SS 加入前的世界：洛基、芙蕾雅補到 SS（一次）
+function ssMig() { if (W.ssMig) return; W.ssMig = 1; for (const k of ['loki', 'freya']) { const s = W.fam[k], p0 = WD.FAMS[k].pts; if (s && s.pts < p0) s.pts = p0 + Math.max(0, s.pts - 52000); } }
 H.on('worldLoad', (dir, world) => {
   WORLD = world; LIVE = true;
   const file = path.join(dir, 'world.json');
   try { if (fs.existsSync(file)) { W = JSON.parse(fs.readFileSync(file, 'utf8')); normalize(W); } } catch (e) { console.error('world.json 讀不到，重新建立世界', e.message); W = null; }
   if (!W) freshWorld();
   seedBig();
+  ssMig();
   applyAnom();
   aliasBackfill();
   if (!W.bounties.filter((b) => !b.done).length) for (let i = 0; i < 4; i++) newBounty();
