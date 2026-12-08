@@ -1124,7 +1124,8 @@ function view(c) {
       drops: (D.DROPS[k] || []).map(([n]) => n),
       // 和戰鬥卡同一個條件：打倒 5 隻以上，或學了偵查，冊子上才記得牠的特性和弱點
       ...(((c.book && c.book[k]) || 0) >= 5 || AR().has(c, 'r_scout') ? { tags: (m.tags || []).map((t) => AD_().TAGS[t].n), weak: (m.weak || []).map((e) => AD_().ELEM[e]), res: (m.resist || []).map((e) => AD_().ELEM[e]) } : {}) })),
-    incH: c.sess && c.sess.secs > 60 ? Math.round(c.sess.val / c.sess.secs * 3600) : 0,
+    // 每小時收入：狩獵滿 5 分鐘才估（太早估會跳來跳去）
+    incH: c.sess && c.sess.secs >= 300 ? Math.round(c.sess.val / c.sess.secs * 3600) : 0,
     potCost: D.POTION.cost, matKeep: craftKeep(c),
     quest: (() => { const q = Q.cur(c); if (!q) return null; const p = Q.progress(c);
       return { i: c.q.i + 1, total: Q.QUESTS.length, n: q.n, d: q.d, goal: Q.goalText(q.g, D.MON), have: p.have, need: p.need, done: p.have >= p.need, reward: Q.rewardText(q.r, I.STONES) }; })(),
