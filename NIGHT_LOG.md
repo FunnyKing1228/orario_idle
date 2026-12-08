@@ -1391,3 +1391,11 @@
 - 改：測試固定叫該區第一種非稀有怪，並清掉精英標記。遊戲沒動。
 - 驗證：tests_econ2 連跑 30 次 0 失敗；node tests/run.js 98 檔 2756 項全部通過。
 - commit 9c32607
+
+## 2026-12-09 推送稽核＋「研究」頁補查
+- 推送時元素會不會被重建（UI_GUIDE「按鈕不閃、下拉不關、捲動不跳」）：8755 地面＋地城各走全頁，每頁標記後等 3 秒。只有城市頁在資料真的變時重畫（新聞數、錢、藥水），且 keepInputs 保留輸入值與焦點；穩定時 25 秒 0 次重建。不用改。
+- 發現前幾輪稽核漏了「戰技 › 研究」（切換鍵是 data-axtop）。補查武技／魔法／流派：
+  - 10 px 的字：.art .tag、.sn-tag、.sn-rk（arts.css）、.mlclash（world.css）→ 改成 --fs-xs（11 px）。
+  - 手機點擊目標太小：流派 .st-lg 25 px、組合 .chip-n 28 px → 30 px（chip-n 放 arts.css，因為它比 style.css 晚載入）。
+- inline 間距（UI_GUIDE）：清掉最後 5 處 style="margin-top…"，改用 .mt。
+- 驗證：改後研究三頁 375 px 無橫捲、<30 px 目標 0、<11 px 字 0、停用按鈕都有原因；node tests/run.js 98 檔 2756 項全部通過。mkboot 已還原。只改前端，重新整理就生效。

@@ -417,7 +417,7 @@ details.gsec:not([open]) { gap: 0; }
   input[type=range] { min-height: 30px; }
   .wjb { min-height: 32px; }
   .wlink { min-height: 30px; padding: 0 4px; }
-  .wnow, summary.sech { min-height: 30px; }
+  .wnow, summary.sech, .st-lg { min-height: 30px; }
   summary:not(.sech) { padding-block: 6px; } /* 收合的小標題：整條都好點 */
 }
 .wsubs sup, #drinkBtn sup { font-size: var(--fs-xs); }

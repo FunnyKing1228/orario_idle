@@ -48,7 +48,7 @@
 .art.lock { border-style: dashed; }
 .art .ah, .spell .ah { display: flex; gap: 6px; align-items: baseline; }
 .art.got .ah b { color: var(--gold); } .spell .ah b { color: var(--purple); }
-.art .tag { font-size: 10px; border: 1px solid var(--red); color: var(--red); padding: 0 4px; }
+.art .tag { font-size: var(--fs-xs); border: 1px solid var(--red); color: var(--red); padding: 0 4px; }
 .cdn { color: var(--orange); }
 .spell.empty { border-style: dashed; text-align: center; padding: 14px; }
 .spdmg { margin: 3px 0 2px; font-size: 12px; line-height: 1.35; }
@@ -93,7 +93,7 @@
 .snode.ks.can, .snode.cap.can { box-shadow: inset 0 2px 0 var(--orange); }
 .snode.sel { background: var(--sel-bg); outline: 1px solid var(--frame); outline-offset: 1px; }
 .snode:focus-visible { outline: 1px solid var(--gold); }
-.sn-tag { font-size: 10px; line-height: 14px; border: 1px solid var(--line); padding: 0 3px; color: var(--dim); align-self: flex-start; white-space: nowrap; }
+.sn-tag { font-size: var(--fs-xs); line-height: 14px; border: 1px solid var(--line); padding: 0 3px; color: var(--dim); align-self: flex-start; white-space: nowrap; }
 .sn-tag.ks { color: var(--orange); border-color: #6a4a20; } .sn-tag.cap { color: var(--gold); border-color: #6a5520; } .sn-tag.cb { color: var(--cyan); border-color: #2b5555; }
 .snode .sn-tag { position: absolute; top: 3px; right: 3px; }
 .snode.ks .sn-h, .snode.cap .sn-h, .snode.x .sn-h { padding-right: 30px; }
@@ -111,7 +111,7 @@
 .cbn .sn-h small { white-space: nowrap; }
 
 /* 熟練度、等級門檻、組合技 */
-.sn-rk { font-size: 10px; line-height: 13px; padding: 0 3px; border: 1px solid var(--line); color: var(--dim); font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; flex: none; }
+.sn-rk { font-size: var(--fs-xs); line-height: 13px; padding: 0 3px; border: 1px solid var(--line); color: var(--dim); font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; flex: none; }
 .sn-rk.r1 { color: var(--text); } .sn-rk.r2 { color: var(--cyan); border-color: #2b5555; } .sn-rk.r3 { color: var(--orange); border-color: #6a4a20; } .sn-rk.r4 { color: var(--gold); border-color: var(--gold); }
 .sn-lv { color: var(--orange); }
 .rk { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; }
@@ -122,6 +122,7 @@
 #log .combo { color: var(--cyan); border-left: 2px solid var(--cyan); padding-left: 6px; font-weight: 600; }
 @media (max-width: 700px) {
   .gam-row { grid-template-columns: 1.4em minmax(0, 1fr); }
+  .chip-n { min-height: 30px; }
   .gam-row .gc, .gam-row .ga, .gam-row .gb, .gam-row .gover { grid-column: 2; }
   .gam-row .gb { justify-content: flex-end; }
   .snode { padding: 4px 5px; }

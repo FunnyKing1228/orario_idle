@@ -304,7 +304,7 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .mlbar i { position: absolute; left: 0; top: 0; bottom: 0; background: currentColor; opacity: .85; transition: width .35s; }
 .mlsqn { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mlmid { display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; min-height: 2em; }
-.mlclash { display: flex; align-items: center; gap: 2px; font-size: 10px; opacity: .85; }
+.mlclash { display: flex; align-items: center; gap: 2px; font-size: var(--fs-xs); opacity: .85; }
 .mlclash i { width: 14px; height: 1px; background: currentColor; opacity: .55; }
 .mlclash.kill { color: var(--gold, #c9a227); opacity: 1; }
 .mlclash.kill i { height: 2px; opacity: .9; background: var(--gold, #c9a227); }

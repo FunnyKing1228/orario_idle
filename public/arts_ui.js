@@ -195,7 +195,7 @@
         return `<div class="mrow ${w === ax.wt ? 'cur' : ''}"><span>${esc(CAT.wtype[w])}</span><div class="mbar"><i data-mbar="${w}"></i></div><span class="small" data-mnum="${w}"></span></div>`;
       }).join('')}</div>
       <div class="dim small">手上的${esc(CAT.wtype[ax.wt])}用得越久，招式就越多。</div>
-      <div class="cardh" style="margin-top:8px">${esc(CAT.wtype[ax.wt])}的武技</div>
+      <div class="cardh mt">${esc(CAT.wtype[ax.wt])}的武技</div>
       <div class="arts">${L.map((k) => {
         const A = CAT.arts[k], got = artOk(ax, k);
         return `<div class="art ${got ? 'got' : 'lock'}"><div class="ah"><b>${got ? esc(A.n) : '？？？'}</b>${A.int && got ? '<span class="tag">打斷</span>' : ''}<span class="sp"></span>
@@ -251,15 +251,15 @@
         <div class="dim small">咒文傷害＝（白值＋魔攻）×倍率×熟練。要不要自動施放、保留多少精神力，到「出招」頁設定。</div>
         <div class="dim small">${town ? '點「收回書架」可拿掉不要的咒文，再從下面書架帶上。' : '現在在地下城：可以手動施放，但要換帶哪些魔法請先回地面——每張卡上的「收回書架」會提示。'}</div>
         <div class="spells">${slots.join('')}</div>
-        <div class="cardh" style="margin-top:10px">書架 <span class="dim small">會的魔法 ${book.length}</span></div>
+        <div class="cardh mt">書架 <span class="dim small">會的魔法 ${book.length}</span></div>
         ${shelf.map((k) => { const S = CAT.spells[k];
           const why = !town ? '回到地面才能換' : full ? '魔法欄滿了：先按上面的「收回書架」' : '';
           return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc((CAT.elem || {})[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div>${spDmgLine(ax, k)}</div>
             <div class="gact"><button class="btn small" data-axeq="${k}" ${town && !full ? '' : 'disabled'} title="${esc(why)}">帶上</button></div></div>`; }).join('') || '<div class="dim small">（書架是空的）</div>'}
-        <div class="cardh" style="margin-top:10px">魔導書店 <span class="dim small">${town ? '' : '回到地面才能買'}</span></div>
+        <div class="cardh mt">魔導書店 <span class="dim small">${town ? '' : '回到地面才能買'}</span></div>
         <div class="dim small">買回來才知道是哪一本。</div>
         ${shop}
-        <div class="cardh" style="margin-top:10px">魔法覺醒</div>
+        <div class="cardh mt">魔法覺醒</div>
         <div class="dim small">有些魔法不在書上，要靠經歷在恩惠裡長出來。</div>
         ${ax.aw.map((a) => `<div class="skill off"><span>？？？</span> <span class="dim small">${esc(a.hint)}</span>${a.pct >= 50 ? ` <span class="dim small">${a.pct}%</span>` : ''}</div>`).join('') || '<div class="dim small">（都覺醒了）</div>'}`;
     });
