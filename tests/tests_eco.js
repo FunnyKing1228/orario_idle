@@ -36,11 +36,20 @@ t('赫爾墨斯的情報', /被獵得最兇/.test(JSON.stringify(hw.inbox || [])
 const m0 = A.money;
 A.mons = [lord]; H.run('kill', A, lord); t('打倒歸零', W.eco[key].p === 0 && !W.eco[key].lord);
 t('懸賞算給打倒的人', lb[0].done && lb[0].done.cid === A.id, JSON.stringify(lb[0].done));
+t('第 1 隻之主稱號', A.wd.ecoN === 1 && (A.wd.ecoT || []).includes('趕走過區域之主的人') && A.log.some((l) => /趕走過區域之主的人/.test(l.s)));
 // 另一個區域：別人打倒 → 懸賞關掉
 { const k2 = '7:main'; W.eco[k2] = { p: 100, t: W.sec, lord: 1 }; X.ecoBounty(); const b2 = W.bounties.find((b) => b.key === k2 && !b.done);
   const G = mk('eg'); G.loc = { f: 7, zone: 'main' }; let L = null; for (let i = 0; i < 300 && !L; i++) { G.mons = []; E.spawn(G); L = G.mons.find((m) => m.ecoLord); }
   b2.prog = {}; delete b2.prog[G.id]; W.bounties.forEach((b) => { if (b !== b2 && !b.done && b.kind !== 'lord') b.done = { exp: true }; });
   H.run('kill', G, L); t('打倒的人拿到懸賞', b2.done && b2.done.cid === G.id, JSON.stringify(b2.done)); }
+// 第 5 隻之主稱號
+{ A.wd.ecoN = 4; A.wd.ecoT = ['趕走過區域之主的人']; A.log = []; A.loc = { f: 6, zone: 'main' };
+  H.run('kill', A, { ecoLord: 1, n: '區域之主・測試' });
+  t('第 5 隻之主稱號', A.wd.ecoN === 5 && (A.wd.ecoT || []).includes('壓力的剋星') && A.log.some((l) => /壓力的剋星/.test(l.s)));
+  const nTitle = A.log.filter((l) => /壓力的剋星/.test(l.s)).length;
+  A.wd.ecoN = 4; H.run('kill', A, { ecoLord: 1, n: '區域之主・測試2' });
+  t('之主稱號不重複', A.wd.ecoT.filter((x) => x === '壓力的剋星').length === 1 && A.log.filter((l) => /壓力的剋星/.test(l.s)).length === nTitle);
+}
 // 強化種的偉業上限
 const D = mk('ed'); D.ev = D.ev || {}; D.exc = 0; D.lv = 1;
 for (let i = 0; i < 6; i++) { E.spawn(D, 'goblin'); const m = D.mons.pop(); m.elite = true; F.onKill ? F.onKill(D, m) : H.run('kill', D, m); }
