@@ -1099,14 +1099,14 @@ function grimDrop(c) {
 const bookPool = (cat) => { const C = AD.BOOK_CAT[cat]; return C ? Object.keys(SPELLS).filter((k) => AD.SPELL_R[k] && (C.all || AD.SPELL_CAT(k, SPELLS[k]) === cat)) : []; };
 // 這一類要有那種裝幀最常出的稀有度才賣（召喚之書沒有普通的魔法，就沒有普通本）
 const tierOk = (cat, tier) => { const T = AD.BOOK_TIER[tier]; if (!T) return false; const mode = [1, 2, 3].reduce((b, x) => (T.w[x] > T.w[b] ? x : b), 1); return bookPool(cat).some((k) => AD.SPELL_R[k] === mode); };
-function drawBook(c, cat, tier) {
+function drawBook(c, cat, tier, free) {
   const a = c.arts, C = AD.BOOK_CAT[cat], T = AD.BOOK_TIER[tier];
   if (!C || !T) return '沒有這種書。';
-  if (!c.loc.town || c.trip) return '書店在地面上。';
-  const cost = Math.round(T.cost * C.k); if (c.money < cost) return `要 ₣${fmt(cost)}。`;
+  if (!free && (!c.loc.town || c.trip)) return '書店在地面上。';
+  const cost = Math.round(T.cost * C.k); if (!free && c.money < cost) return `要 ₣${fmt(cost)}。`;
   const pool = bookPool(cat);
   if (!pool.length || !tierOk(cat, tier)) return '這一類的書沒有這種裝幀。';
-  c.money -= cost;
+  if (!free) c.money -= cost;
   // 稀有度：照裝幀的機率；這一類沒有那個稀有度就往下找（再往上）
   // 稀有度：只在這一類有的稀有度之間照裝幀的比例抽
   const has_ = (q) => pool.some((k) => AD.SPELL_R[k] === q);
@@ -1115,8 +1115,8 @@ function drawBook(c, cat, tier) {
   if (T.pity && has_(3)) { a.pity++; if (a.pity >= T.pity) q = 3; if (q === 3) a.pity = 0; }
   const L = pool.filter((k) => AD.SPELL_R[k] === q), k = L[Math.floor(rnd() * L.length)], S = SPELLS[k];
   const rn = AD.R_N[q], cls = q >= 3 ? 'loot q-named' : q === 2 ? 'loot q-rare' : 'loot';
-  log(c, cls, `在書店買了一本${C.n}（${T.n}，₣${fmt(cost)}）。翻開一看——【${rn}】「${S.n}」！`);
-  if (q >= 3) H.api.emit(`${c.name} 在書店翻到了傳說的魔導書「${S.n}」！`);
+  log(c, cls, free ? `${free}：一本${C.n}（${T.n}）。翻開一看——【${rn}】「${S.n}」！` : `在書店買了一本${C.n}（${T.n}，₣${fmt(cost)}）。翻開一看——【${rn}】「${S.n}」！`);
+  if (q >= 3) H.api.emit(free ? `${c.name} 得到了傳說的魔導書「${S.n}」！` : `${c.name} 在書店翻到了傳說的魔導書「${S.n}」！`);
   if (a.book.includes(k)) { const x = AD.DUP_MXP[q]; log(c, 'loot', `你已經會「${S.n}」了。不過書上的註解和你學的版本不太一樣，對它更熟了（熟練 +${x}）。`); spGain(c, k, x); }
   else learnSpell(c, k, '書頁上的文字燒進腦子裡，學會了');
   c.invVer = (c.invVer || 0) + 1;
@@ -1370,7 +1370,9 @@ H.on('update', (c) => {
 H.on('view', view);
 H.on('command', command);
 
-module.exports = { spBase, _cast: cast,
+// 送的書（學術交流祭的謝禮）：這一類沒有那種裝幀就換「雜學全書」
+function freeBook(c, cat, tier, why) { const e = drawBook(c, cat, tier, why || '你收到了'); return e ? drawBook(c, 'all', tier, why || '你收到了') : null; }
+module.exports = { spBase, _cast: cast, _freeBook: freeBook,
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p),
   learnNode, resetStyle, unlearnNode, setGam, defGam, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
   CATALOG, spRank, spMp, rankK: M, use: X, runArt, artReady, artCond,

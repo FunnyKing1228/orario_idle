@@ -46,9 +46,13 @@ const r = E.command(c, { a: 'w_hire', id: app.id }); const n = W.npcs.find((x) =
 t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.potK === app.potK, r);
 // ---- 學區二：實習、模擬戰 ----
 { const sc = SC.S(); SC.dock(sc, A.clock().day); c.loc = { town: true }; c.intern = null;
-  const st = sc.stu[2]; st.lv = 1; st.aff = {};
+  for (const x of sc.stu) x.vis = 'loki'; const st = sc.stu[2]; st.lv = 1; st.aff = {}; st.vis = 'hestia';
+  t('不是來你家參訪的不能帶', E.command(c, { a: 'sch_intern', id: sc.stu[7].id }).includes('不是來你們家'));
   t('帶去實習', E.command(c, { a: 'sch_intern', id: st.id }) === null && c.intern && c.intern.cap === 5);
-  t('一次只能帶一個', E.command(c, { a: 'sch_intern', id: sc.stu[3].id }).includes('已經'));
+  sc.stu[3].vis = 'hestia';
+  t('出發前可以再加一個', E.command(c, { a: 'sch_intern', id: sc.stu[3].id }) === null && c.intern.sids.length === 2, c.intern.sids);
+  t('加過的不能再加', E.command(c, { a: 'sch_intern', id: sc.stu[3].id }).includes('隊上'));
+  c.intern.sids = [st.id]; c.intern.n = st.n; sc.stu[3].int = {}; sc.stu[3].vis = 'loki';
   c.loc = { f: 3, zone: 'main' }; for (let i = 0; i < 90; i++) H.run('kill', c, {});
   t('記打倒數', c.intern.kills === 90);
   t('實習途中學生有反應（不洗版）', ((n) => n === 5)(c.log.filter((l) => Object.values(INT_LINES()).some((x) => (l.s || '').endsWith(x))).length), c.log.map((l) => l.s));
@@ -56,16 +60,16 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   t('回地面結算：A、好感 +15、點數 +3', !c.intern && st.aff.sc === 15 && c.wd.schP === p0 + 3 && st.learn === 'sword', [st.aff, c.wd.schP]);
   t('同一天不能再帶同一個', E.command(c, { a: 'sch_intern', id: st.id }).includes('今天'));
   // 走太深：學生折返
-  const s2 = sc.stu[4]; s2.lv = 2; s2.aff = { sc: 30 };
+  const s2 = sc.stu[4]; s2.lv = 2; s2.aff = { sc: 30 }; s2.vis = 'hestia';
   E.command(c, { a: 'sch_intern', id: s2.id }); t('Lv2 可以到 B7', c.intern.cap === 7);
   c.loc = { f: 8, zone: 'x' }; H.run('kill', c, {}); t('走太深：學生折返、好感 −10', !c.intern && s2.aff.sc === 20, s2.aff);
   // 倒下：學生受傷、公會評價下降
-  const s3 = sc.stu[5]; s3.aff = { sc: 30 }; c.loc = { town: true }; E.command(c, { a: 'sch_intern', id: s3.id });
+  const s3 = sc.stu[5]; s3.aff = { sc: 30 }; s3.vis = 'hestia'; c.loc = { town: true }; E.command(c, { a: 'sch_intern', id: s3.id });
   const g0 = c.wd.guild; c.loc = { f: 2, zone: 'main' }; H.run('faint', c, {});
   t('倒下：好感 −15、公會 −3', !c.intern && s3.aff.sc === 15 && c.wd.guild === g0 - 3, [s3.aff, c.wd.guild, g0]);
   // 別人帶著的學生不能帶
-  const c2 = E.newChar('sd', 'sd', 'dagger'); c2.loc = { town: true }; world.chars.sd = c2; c2.wd = c2.wd || {}; WM._pvp.lightView(c2); c2.wd.god = 'loki';
-  const s4 = sc.stu[6]; E.command(c2, { a: 'sch_intern', id: s4.id }); c.loc = { town: true };
+  const c2 = E.newChar('sd', 'sd', 'dagger'); c2.loc = { town: true }; world.chars.sd = c2; c2.wd = c2.wd || {}; WM._pvp.lightView(c2); c2.wd.god = 'hestia';
+  const s4 = sc.stu[6]; s4.vis = 'hestia'; E.command(c2, { a: 'sch_intern', id: s4.id }); c.loc = { town: true };
   t('別人帶著的不能帶', E.command(c, { a: 'sch_intern', id: s4.id }).includes('別人'));
   // 開船時實習自動結束
   SC.SCH.npcJoin = 0; SC.leave(sc, A.clock().day); SC.SCH.npcJoin = .35; t('開船：實習結束', !c2.intern);
@@ -74,10 +78,15 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   t('模擬戰', E.command(c, { a: 'sch_mock' }) === null && c.wd.schP > p1 && sc.stu.filter((x) => (x.aff.sc || 0) > 0).length === 3);
   t('一天一次', E.command(c, { a: 'sch_mock' }).includes('今天'));
   // W6：想來你家的學生一次帶下去
-  { for (const x of sc.stu) { x.aff = {}; x.int = {}; } c.intern = null; c.loc = { town: true };
-    t('沒人想來：說明原因', E.command(c, { a: 'sch_intern', id: 'all' }).includes('好感 40'));
-    const want = sc.stu.slice(0, 5); for (const x of want) x.aff.sc = 50; want[0].lv = 2; want[1].lv = 1;
-    t('一次帶 5 個', E.command(c, { a: 'sch_intern', id: 'all' }) === null && c.intern.sids.length === 5, c.intern && c.intern.sids);
+  { for (const x of sc.stu) { x.aff = {}; x.int = {}; x.vis = 'loki'; } c.intern = null; c.loc = { town: true };
+    t('沒人來參訪：說明原因', E.command(c, { a: 'sch_intern', id: 'all' }).includes('參訪'));
+    const want = sc.stu.slice(0, 5); for (const x of want) { x.aff.sc = 50; x.vis = 'hestia'; } want[0].lv = 2; want[1].lv = 1;
+    want[4].vis = 'loki';
+    t('一次帶 4 個（來參訪的全部）', E.command(c, { a: 'sch_intern', id: 'all' }) === null && c.intern.sids.length === 4, c.intern && c.intern.sids);
+    want[4].vis = 'hestia'; t('畫面：還能加 1 個', H.merge('worldView', c).sch.wantN === 1);
+    t('再按一次把其他的也帶上', E.command(c, { a: 'sch_intern', id: 'all' }) === null && c.intern.sids.length === 5, c.intern.sids);
+    t('都帶了就說明', E.command(c, { a: 'sch_intern', id: 'all' }).includes('都已經在隊上'));
+    t('畫面：學生標在隊上', H.merge('worldView', c).sch.stu.filter((x) => x.inMine).length === 5);
     t('樓層照最低的', c.intern.cap === 5);
     { const PY = require(ROOT + '/party'); PY.depart(c); const L = c.party.mem.filter((a) => a.stu);
       t('出發：學生編進隊伍、有血條', L.length === 5 && L.every((a) => a.hp > 0 && a.s.maxhp > 0 && a.s.atk > 0), L.map((a) => [a.n, a.hp]));

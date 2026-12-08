@@ -181,3 +181,5 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wcspark i { width: 8px; background: var(--gold, #d4a017); opacity: .8; }
 .wcspark span { margin-left: 6px; align-self: center; }
 .wint { border: 1px solid var(--gold, #d4a017); padding: 4px 8px; margin: 6px 0; }
+.wacad .wacq { margin: .3em 0 .4em; padding-left: .4em; border-left: 2px solid var(--line, #444); }
+.wacad .wacq .row { flex-wrap: wrap; gap: .3em; }

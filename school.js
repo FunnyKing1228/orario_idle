@@ -155,37 +155,50 @@ const INT_BYE = { S: '「我……我以後也想變成這樣的冒險者！」'
 const MOCK = { n: 3, winAff: 5, loseAff: 8, winP: 2, loseP: 1 };
 const capOf = (s) => INT.cap[s.lv] || 5;
 const sp = (c, v) => { const d = X().wdOf(c); d.schP = (d.schP || 0) + v; d.ver++; };
-function intern(c, id) {
-  const A = X(), sc = S(), { day } = A.clock();
-  if (sc.st !== 'dock') return '學區的船不在港口。';
-  if (!c.loc || !c.loc.town) return '要在地面才能出發。';
-  if (!A.wdOf(c).god) return '要先加入眷族。';
-  if (c.intern) return '已經帶著一個學生了。';
-  const s = sc.stu.find((x) => x.id === id); if (!s) return '找不到這個學生。';
-  if ((s.int || {})[c.id] === day) return `${s.n} 今天已經跟你實習過了。`;
-  if (A.chars().some((o) => o !== c && o.intern && sidsOf(o.intern).includes(id))) return `${s.n} 正跟著別人實習。`;
-  c.intern = { sid: id, sids: [id], n: s.n, cap: capOf(s), kills: 0, d: day };
-  (s.int = s.int || {})[c.id] = day;
-  H.api.log(c, 'sys', `【學區】${s.n} 背著比自己還大的背包跑過來：「今天請多指教！」（實習：B${capOf(s)} 以內）`);
-  A.W.ver++; return null;
-}
-// W6（使用者 12-08）：想來你家的學生（好感 ≥ 40）不限人數，一次組成一隊帶下去。
-// 樓層照隊裡最低的上限；結算時每個人各自加好感；學區點數＝評分的點數 ×（1＋0.5×多出來的人數）。
+// 使用者 12-08：只有今天來參訪你家的學生能帶；出發前（人還在地面）可以一個一個加進來，也可以一次全帶。
 const sidsOf = (I) => I.sids || [I.sid];
-function internAll(c) {
-  const A = X(), sc = S(), { day } = A.clock();
-  if (sc.st !== 'dock') return '學區的船不在港口。';
-  if (!c.loc || !c.loc.town) return '要在地面才能出發。';
-  if (!A.wdOf(c).god) return '要先加入眷族。';
-  if (c.intern) return '已經帶著學生了。';
-  const busy = new Set(A.chars().filter((o) => o !== c && o.intern).flatMap((o) => sidsOf(o.intern)));
-  const L = sc.stu.filter((s) => !s.gone && (s.aff[c.id] || 0) >= SCH.need && (s.int || {})[c.id] !== day && !busy.has(s.id));
-  if (!L.length) return '今天沒有想跟你下去的學生（好感 40 以上、今天還沒跟你實習過）。';
-  const cap = Math.min(...L.map(capOf));
+function busyIds(c) { return new Set(X().chars().filter((o) => o !== c && o.intern).flatMap((o) => sidsOf(o.intern))); }
+function canTake(c, s, day, busy) {
+  const g = X().wdOf(c).god;
+  if (s.gone) return '這個學生已經不在學區了。';
+  if (!g || s.vis !== g) return `${s.n} 今天不是來你們家參訪的。`;
+  if (c.intern && sidsOf(c.intern).includes(s.id)) return `${s.n} 已經在你的隊上了。`;
+  if ((s.int || {})[c.id] === day) return `${s.n} 今天已經跟你實習過了。`;
+  if (busy.has(s.id)) return `${s.n} 正跟著別人實習。`;
+  return null;
+}
+function takeable(c) { const A = X(), sc = S(), { day } = A.clock(), busy = busyIds(c); return sc.stu.filter((s) => !canTake(c, s, day, busy)); }
+function addStu(c, L) {
+  const A = X(), { day } = A.clock();
   for (const s of L) (s.int = s.int || {})[c.id] = day;
-  c.intern = { sid: L[0].id, sids: L.map((s) => s.id), n: L.length > 1 ? `${L[0].n}等 ${L.length} 人` : L[0].n, cap, kills: 0, d: day };
-  H.api.log(c, 'sys', L.length > 1 ? `【學區】${L.map((s) => s.n).join('、')}——${L.length} 個學生背著背包排成一列：「今天請多指教！」（實習：B${cap} 以內）` : `【學區】${L[0].n} 背著比自己還大的背包跑過來：「今天請多指教！」（實習：B${cap} 以內）`);
-  A.W.ver++; return null;
+  const sc = S(), I = c.intern || { sids: [], kills: 0, d: day };
+  I.sids = [...sidsOf(I).filter(Boolean), ...L.map((s) => s.id)]; I.sid = I.sids[0];
+  const all = I.sids.map((id) => sc.stu.find((x) => x.id === id)).filter(Boolean);
+  I.cap = Math.min(...all.map(capOf)); I.n = all.length > 1 ? `${all[0].n}等 ${all.length} 人` : all[0].n;
+  const first = !c.intern; c.intern = I;
+  H.api.log(c, 'sys', L.length > 1 ? `【學區】${L.map((s) => s.n).join('、')}——${L.length} 個學生背著背包排成一列：「今天請多指教！」（實習：B${I.cap} 以內）`
+    : first ? `【學區】${L[0].n} 背著比自己還大的背包跑過來：「今天請多指教！」（實習：B${I.cap} 以內）` : `【學區】${L[0].n} 也跑過來排進隊伍裡：「我也要去！」（現在 ${all.length} 人・B${I.cap} 以內）`);
+  A.W.ver++; A.wdOf(c).ver++; return null;
+}
+function precheck(c) {
+  const A = X(), sc = S();
+  if (sc.st !== 'dock') return '學區的船不在港口。';
+  if (!c.loc || !c.loc.town || c.trip) return '要在地面才能帶學生。';
+  if (!A.wdOf(c).god) return '要先加入眷族。';
+  return null;
+}
+function intern(c, id) {
+  const e = precheck(c); if (e) return e;
+  const A = X(), sc = S(), { day } = A.clock();
+  const s = sc.stu.find((x) => x.id === id); if (!s) return '找不到這個學生。';
+  const why = canTake(c, s, day, busyIds(c)); if (why) return why;
+  return addStu(c, [s]);
+}
+function internAll(c) {
+  const e = precheck(c); if (e) return e;
+  const L = takeable(c);
+  if (!L.length) return c.intern ? '今天來你家參訪的學生都已經在隊上了。' : '今天沒有來你家參訪、還能帶的學生。';
+  return addStu(c, L);
 }
 function endIntern(c, why) {
   const A = X(), sc = S(), I = c.intern; if (!I) return; c.intern = null;
@@ -259,11 +272,11 @@ H.on('worldView', (c) => {
   const v = { st: sc.st, in: sc.at != null ? Math.max(0, sc.at - day) : null, left: sc.end ? Math.max(0, sc.end - day) : null, yr: sc.yr, need: SCH.need, every: SCH.every, stay: SCH.stay,
     host: Object.fromEntries(Object.entries(HOST).map(([k, T]) => [k, { n: T.n, aff: T.aff, cost: T.cost || 0 }])),
     stu: sc.stu.map((s) => ({ id: s.id, n: s.n, lv: s.lv, wt: wtN(s.wt), pers: (WD.PERS[s.pers] || {}).n || '', pot: POT[s.pot].n, potD: POT[s.pot].d, aff: Math.round(s.aff[c.id] || 0),
-      vis: s.vis ? A.famN(s.vis) : '', mine: !!g && s.vis === g, done: s.host[c.id] === day, same: c.wt === s.wt, back: s.back || 0, cap: capOf(s), intDone: (s.int || {})[c.id] === day, intBusy: A.chars().some((o) => o !== c && o.intern && sidsOf(o.intern).includes(s.id)) }))
+      vis: s.vis ? A.famN(s.vis) : '', mine: !!g && s.vis === g, done: s.host[c.id] === day, same: c.wt === s.wt, back: s.back || 0, cap: capOf(s), inMine: !!(c.intern && sidsOf(c.intern).includes(s.id)), canInt: !canTake(c, s, day, busyIds(c)), intDone: (s.int || {})[c.id] === day, intBusy: A.chars().some((o) => o !== c && o.intern && sidsOf(o.intern).includes(s.id)) }))
       // 今天來你家的排前面，再來是還沒陪過的、好感高的
       .sort((a, b) => (b.mine - a.mine) || (a.done - b.done) || (b.aff - a.aff)),
     hist: (sc.hist || []).slice(-1)[0] || null,
-    intern: internView(c), wantN: sc.stu.filter((s) => !s.gone && (s.aff[c.id] || 0) >= SCH.need && (s.int || {})[c.id] !== day).length, pts: (c.wd && c.wd.schP) || 0, mockDone: !!(c.wd && c.wd.schMock === day),
+    intern: internView(c), wantN: c.loc && c.loc.town ? takeable(c).length : 0, visN: g ? sc.stu.filter((s) => !s.gone && s.vis === g).length : 0, pts: (c.wd && c.wd.schP) || 0, mockDone: !!(c.wd && c.wd.schMock === day),
     teach: Object.entries(TEACH).map(([k, T]) => ({ k, n: T.n, who: T.who, d: T.d, p: T.p, m: T.m })), buff: c.schBuff && c.schBuff.until > Date.now() ? { n: TEACH[c.schBuff.k].n, min: Math.ceil((c.schBuff.until - Date.now()) / 60000) } : null,
     reset: !!(c.wd && c.wd.schReset), vet: { n: VET.n, d: VET.d, p: VET.p, done: !!(c.wd && c.wd.schVet === day), title: VET.title },
     fest: !!sc.fest, pin: { n: FEST.pin.n, p: FEST.pin.p, got: !!(c.wd && c.wd.schPin === sc.yr) }, titles: (c.wd && c.wd.schT) || [] };

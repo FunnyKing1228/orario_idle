@@ -199,12 +199,13 @@
     twn.hidden = !v.loc.town;
     if (twn.hidden) { mine.town = ''; return; }
     const war = w.war && w.war.phase === 'fight', prep = w.war && w.war.phase === 'prep';
-    own('town', [w.nwOn && [w.nwOn.went, w.nwOn.left, w.nwOn.signed], w.war && w.war.signed, w.wb && w.wb.min, w.whOn && [w.whOn.left, w.whOn.me], w.god, w.philia && w.philia.on, w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id, w.war && [w.war.phase, w.war.went, JSON.stringify(w.war.score)]], () => {
+    own('town', [!!w.acOn, w.nwOn && [w.nwOn.went, w.nwOn.left, w.nwOn.signed], w.war && w.war.signed, w.wb && w.wb.min, w.whOn && [w.whOn.left, w.whOn.me], w.god, w.philia && w.philia.on, w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id, w.war && [w.war.phase, w.war.went, JSON.stringify(w.war.score)]], () => {
       let h = '';
       if (w.raid && w.raid.st === 'on') h += `<div class="wtile hot"><b class="red">【里維拉遇襲】擋下 ${w.raid.kills}/${w.raid.need} 隻</b><span class="dim small">怪物湧上了 B18。在 B16–18 打倒的怪都算守城（剩約 ${mins(w.raid.left)}）。</span></div>`;
       if (w.philia && w.philia.on) h += `<div class="wtile hot"><b class="gold">【怪物祭】怪物逃到東大街了！</b><span class="dim small">甘尼許眷族在街上吆喝，懸賞每一隻逃出來的怪物。</span><button class="btn" data-wa="w_philia">參戰</button></div>`;
       if (w.nwOn) h += `<div class="wtile hot"><b class="${w.nwOn.kind === 'war' ? 'red' : 'gold'}">${w.nwOn.kind === 'war' ? `【城外戰場】${esc(w.nwOn.n)}軍來了` : `【切磋大會】${esc(w.nwOn.n)}`}</b><span class="dim small">剩 ${mins(w.nwOn.left)}</span>${w.nwOn.went ? '<span class="dim small">你已經出陣過了</span>' : `<button class="btn danger-b" data-wa="w_nwgo">出陣</button><button class="btn" data-wa="w_nwsign">${w.nwOn.signed ? '取消報名' : '報名'}</button>`}</div>`;
       if (w.whOn) h += `<button class="wtile hot" data-tabgo="world"><b class="gold">【野外大討伐】進行中</b><span class="dim small">剩 ${mins(w.whOn.left)}・你的戰果 ${fmt(w.whOn.me)}</span></button>`;
+      if (w.acOn) h += `<button class="wtile" data-tabgo="world"><b class="gold">📜 學術交流祭</b><span class="dim small">公會前的廣場・答辯、魔法展示、研究協力</span></button>`;
       if (w.schOn) h += `<button class="wtile" data-tabgo="city" data-wsub="school"><b class="gold">⚓ ${w.schOn.fest ? '學區祭' : '學區停靠中'}</b><span class="dim small">${w.schOn.fest ? '港邊大街擠滿了人' : `還有 ${w.schOn.left} 天開船・接待學生、實習、上課`}</span></button>`;
       if (w.wb) h += `<div class="wtile"><b class="gold">✦ 世界的祝福${w.wb.m > 1 ? '（強）' : ''}</b><span class="dim small">現實時間還有 ${w.wb.min} 分</span></div>`;
       const sc = w.war && w.war.score, S = (x) => (x ? `${x.n}/5` : '—');
@@ -481,6 +482,34 @@
     OI.once('x_world', [WH.ver, !!v.loc.town], () => keepInputs(el, () => { el.innerHTML = cityHtml(v, 'world'); }));
   }, 'gear');
 
+  // U4 學術交流祭（academy.js）
+  function acadHtml(Ac, town) {
+    const dm = (WH.cal && WH.cal.dayMin) || 30;
+    if (Ac.st !== 'on') {
+      let h = `<div class="dim small mt">${esc(Ac.n)}的學術交流祭：${Ac.st === 'ann' ? `<span class="gold">明天開始</span>` : `下一次約 ${mins(Ac.in * dm)}後`}</div>`;
+      if (Ac.hist) h += `<div class="dim small">上一次（第 ${Ac.hist.d} 天）：${Ac.hist.top.map((x, i) => `${i + 1}. ${esc(x.n)} ${x.v}`).join('　')}</div>`;
+      return h;
+    }
+    const M = Ac.me || {};
+    let h = `<div class="wnat wacad"><div class="cardh">${esc(Ac.n)}的學術交流祭 <span class="dim small">進行中・剩 ${mins(Ac.left * dm)}</span></div>`;
+    h += `<div class="dim small">公會前的廣場搭滿了帳篷。三個攤位各去一次；比的是知識和魔法。</div>`;
+    // 魔物學答辯
+    h += `<div class="small mt"><b>魔物學答辯</b>　<span class="dim">五題，答對一題 20 分</span></div>`;
+    if (!M.q) h += `<div class="row"><button class="btn small" data-wa="ac_open" ${dis(!town, '要在地面')}>走進魔物學的帳篷</button></div>`;
+    else h += M.q.map((Q, i) => `<div class="wacq"><div class="small">${i + 1}. ${esc(Q.q)}</div>${Q.ans
+      ? `<div class="small"><span class="${Q.ans.ok ? 'green' : 'red'}">${Q.ans.ok ? '✓' : '✗'} ${esc(Q.opts[Q.ans.pick])}</span>${Q.ans.ok ? '' : `<span class="dim">（正解：${esc(Q.opts[Q.ans.a])}）</span>`}</div><div class="dim small">${esc(Q.ans.note)}</div>`
+      : `<div class="row">${Q.opts.map((o, j) => `<button class="btn small" data-wa="ac_quiz" data-wid="${i}" data-wk="${j}" ${dis(!town, '要在地面')}>${esc(o)}</button>`).join('')}</div>`}</div>`).join('');
+    // 魔法展示
+    h += `<div class="small mt"><b>魔法展示</b>　<span class="dim">會的魔法、熟練、魔攻，最多 100 分</span></div>`;
+    h += M.demo ? `<div class="small">展示 <b>${M.demo.v}</b> 分<span class="dim">（${M.demo.n} 個魔法・魔攻 ${M.demo.matk}）</span></div>` : `<div class="row"><button class="btn small" data-wa="ac_demo" ${dis(!town, '要在地面')}>上台展示</button></div>`;
+    // 研究協力
+    h += `<div class="small mt"><b>研究協力</b>　<span class="dim">不同種類的素材各捐一個，一種 10 分（最多 10 種）</span></div>`;
+    h += M.res ? `<div class="small">研究 <b>${M.res.v}</b> 分<span class="dim">（${M.res.L.map(esc).join('、')}）</span></div>` : `<div class="row"><button class="btn small" data-wa="ac_res" data-wk="${Ac.mats || 0}" ${dis(!town || !Ac.mats, !town ? '要在地面' : '倉庫沒有素材')}>捐研究素材（${Math.min(10, Ac.mats || 0)} 種）</button></div>`;
+    h += `<div class="small mt">你的總分 <b class="gold">${M.tot || 0}</b>　<span class="dim">${Ac.prize.map((x) => `${x.n} 分以上：${esc(x.b)}`).join('・')}・第一名：${esc(Ac.top)}</span></div>`;
+    if (Ac.rank && Ac.rank.length) h += '<div class="small mt">目前的排名</div>' + Ac.rank.map((x, i) => `<div class="row small"><span class="wrkp">${i + 1}</span><b class="${x.me ? 'gold' : ''}">${esc(x.n)}</b><span class="sp"></span><span>${x.v}</span></div>`).join('');
+    if (Ac.titles && Ac.titles.length) h += `<div class="dim small mt">稱號：${Ac.titles.map(esc).join('、')}</div>`;
+    return h + '</div>';
+  }
   function cityHtml(v, sub = citySub) {
     const town = !!v.loc.town, C = WH.cal;
     switch (sub) {
@@ -490,6 +519,7 @@
           <span>怪物祭</span><span>第 ${C.philia} 天（約 ${mins(C.philiaIn)}後）・甘尼許眷族主辦，中午怪物會逃到街上</span>`;
         for (const e of C.exps) h += `<span>${esc(e.n)}</span><span>${e.st === 'idle' ? `下次遠征：第 ${e.at} 天左右${e.last ? `（上次抵達第 ${e.last.reached} 層）` : ''}` : e.st === 'gather' ? `募集後援中・明天出發（目標第 ${e.target} 層）` : `遠征中（${e.n2} 人，目標第 ${e.target} 層，第 ${e.at} 天左右回來）`}${e.sup ? ' <span class="green">你有出補給</span>' : ''}</span>`;
         { const Sc = WH.sch; if (Sc) h += `<span>學區</span><span>${Sc.st === 'dock' ? `<span class="gold">停靠中</span>・還有 ${Sc.left} 天開船${Sc.fest ? '・今天是學區祭' : ''}` : `第 ${C.day + Sc.in} 天靠岸（約 ${mins(Sc.in * C.dayMin)}後）・停 ${Sc.stay} 天，最後一天辦學區祭`}</span>`; }
+        { const Ac = WH.acad; if (Ac) h += `<span>學術交流祭</span><span>${Ac.st === 'on' ? `<span class="gold">進行中</span>・公會前的廣場` : Ac.st === 'ann' ? '明天開始' : `第 ${C.day + Ac.in} 天左右（約 ${mins(Ac.in * C.dayMin)}後）`}・${esc(Ac.n)}的學者團</span>`; }
         if (C.gol) h += `<span>樓層主</span><span>${esc(C.gol.n || '歌利亞')}（B17）：${C.gol.alive ? '<span class="red">活著，B18 以下過不去</span>' : `已被${C.gol.by ? esc(C.gol.by) : '某人'}打倒${C.gol.day ? `，第 ${C.gol.day} 天左右重生` : ''}`}${C.gol.trap ? `・<span class="orange">${C.gol.trap} 人被困在 B18 以下</span>` : ''}</span>`;
         if (C.anom) h += `<span>地城現象</span><span class="${C.anom.st === 'on' ? 'gold' : 'dim'}">${esc(C.anom.n)}：${esc(C.anom.d)}${C.anom.st === 'on' ? '（進行中）' : '（赫爾墨斯的情報：快來了）'}</span>`;
         h += `</div>`;
@@ -532,6 +562,7 @@
           if (Nw.res) h += `<div class="small gold">${war ? (Nw.res.win ? '歐拉麗守住了！' : '歐拉麗吃了敗仗……') : Nw.res.champ ? `第一名：${esc(Nw.res.champ)}` : '沒有人參加。'}</div>`;
           h += '</div>';
         }
+        if (WH.acad) h += acadHtml(WH.acad, town);
         const Wh = WH.wh;
         if (Wh) {
           if (Wh.st === 'on') {
@@ -565,7 +596,8 @@
           h += `<div class="dim small">接待：${Object.values(Sc.host).map((T) => esc(T.n)).join('、')}（每個學生一天一次）。學區點數 ${Sc.pts}</div>`;
           h += `<div class="small">實習：帶學生下地城一起打——學生會編進你的隊伍（隊伍欄看得到血條），照自己的職責出手、也會挨打；被打倒的學生這趟就退到牆邊。<b>在 B${Sc.intern ? Sc.intern.cap : '5–7'} 以內打怪</b>（走更深學生會折返），<b>回到地面就結算</b>：打倒越多評分越高（C／B 30 隻／A 80 隻／S 150 隻），好感和學區點數也越多。你倒下的話學生會受傷。</div>`;
           if (Sc.intern) { const I = Sc.intern; h += `<div class="small gold">實習中：${esc(I.n)} 跟著你・打倒 <b>${I.kills}</b> 隻・現在評分 <b>${I.g}</b>${I.next ? `，再 <b>${I.next.left}</b> 隻到 ${I.next.g}` : '（最高了）'}。在 B${I.cap} 以內繼續打，回地面結算。</div>`; }
-          else if (Sc.wantN) h += `<div class="row"><button class="btn small primary" data-wa="sch_intern" data-wid="all" ${dis(!town, '要在地面')}>帶想來我家的學生一起去（${Sc.wantN} 人）</button><span class="dim small">好感 ${Sc.need} 以上的學生</span></div>`;
+          if (Sc.wantN) h += `<div class="row"><button class="btn small primary" data-wa="sch_intern" data-wid="all" ${dis(!town, '要在地面')}>${Sc.intern ? `把其他來參訪的也帶上（${Sc.wantN} 人）` : `帶今天來參訪的學生一起去（${Sc.wantN} 人）`}</button><span class="dim small">出發前還可以一個一個加</span></div>`;
+          else if (!Sc.intern && !Sc.visN) h += `<div class="dim small">今天沒有學生來你家參訪。實習只能帶來你家參訪的學生。</div>`;
           h += `<div class="row"><button class="btn small" data-wa="sch_mock" ${dis(!town || Sc.mockDone, !town ? '要在地面' : '今天比過了')}>模擬戰（三個學生挑戰你）</button></div>`;
           if (Sc.fest) h += `<div class="cardh gold">學區祭 <span class="dim small">今天是停靠的最後一天</span></div><div class="row"><span class="small">${esc(Sc.pin.n)}（項鍊）</span><span class="sp"></span><button class="btn small" data-wa="sch_pin" ${dis(!town || Sc.pin.got || Sc.pts < Sc.pin.p, !town ? '要在地面' : Sc.pin.got ? '今年買過了' : '學區點數不夠')}>學區點數 ${Sc.pin.p}</button></div>`;
           h += `<div class="cardh">老師的課 ${Sc.buff ? `<span class="gold small">${esc(Sc.buff.n)}的效果還有 ${Sc.buff.min} 分</span>` : ''}${Sc.reset ? `<span class="gold small">${Sc.buff ? '・' : ''}下一次流派重置半價</span>` : ''}</div>`;
@@ -573,7 +605,7 @@
           h += `<div class="grow"><div><b>實戰指導</b> <span class="dim small">${esc(Sc.vet.n)}・${esc(Sc.vet.d)}</span></div><div class="gact"><button class="btn small" data-wa="sch_vet" ${dis(!town || Sc.vet.done || Sc.pts < Sc.vet.p, !town ? '要在地面' : Sc.vet.done ? '今天上過了' : '學區點數不夠')}>點數 ${Sc.vet.p}</button></div></div>`;
           h += Sc.stu.map((s) => `<div class="wfm"><div class="wch"><b>${esc(s.n)}</b><span class="dim small">Lv.${s.lv}・${esc(s.wt)}・${esc(s.pers)}${s.back ? '・上次也來過' : ''}</span><span class="sp"></span><span class="gold small" title="${esc(s.potD)}">${esc(s.pot)}</span></div>
             <div class="row small"><span class="dim">今天在${esc(s.vis)}參訪${s.mine ? '（你們家！）' : ''}</span><span class="sp"></span>${pbar(s.aff)}<span class="${s.aff >= Sc.need ? 'gold' : ''}">好感 ${s.aff}</span></div>
-            <div class="row">${s.intDone || s.intBusy || Sc.intern ? '' : `<button class="btn small primary" data-wa="sch_intern" data-wid="${s.id}" ${dis(!town, '要在地面')}>帶去實習（B${s.cap} 以內）</button>`}${s.done ? '<span class="dim small">今天陪過了。</span>' : Object.entries(Sc.host).map(([k, T]) => `<button class="btn small" data-wa="sch_host" data-wid="${s.id}" data-wk="${k}" ${dis(!town || (k === 'tour' && !s.mine) || (k === 'demo' && ((OI.V && OI.V.lv) || 1) <= s.lv), !town ? '要在地面' : k === 'tour' ? '只有今天來你們家參訪的學生' : '等級要比學生高')}>${esc(T.n)}${T.cost ? ` ₣${fmt(T.cost * s.lv)}` : ''}</button>`).join('')}</div></div>`).join('');
+            <div class="row">${s.inMine ? '<span class="gold small">在你的隊上</span>' : s.canInt ? `<button class="btn small primary" data-wa="sch_intern" data-wid="${s.id}" ${dis(!town, '要在地面')}>${Sc.intern ? '也帶上' : '帶去實習'}（B${s.cap} 以內）</button>` : ''}${s.done ? '<span class="dim small">今天陪過了。</span>' : Object.entries(Sc.host).map(([k, T]) => `<button class="btn small" data-wa="sch_host" data-wid="${s.id}" data-wk="${k}" ${dis(!town || (k === 'tour' && !s.mine) || (k === 'demo' && ((OI.V && OI.V.lv) || 1) <= s.lv), !town ? '要在地面' : k === 'tour' ? '只有今天來你們家參訪的學生' : '等級要比學生高')}>${esc(T.n)}${T.cost ? ` ₣${fmt(T.cost * s.lv)}` : ''}</button>`).join('')}</div></div>`).join('');
         }
         if (Sc.titles && Sc.titles.length) h += `<div class="dim small mt">學區給的稱號：${Sc.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
         if (Sc.hist) h += `<div class="cardh mt">上一次的學生（第 ${Sc.hist.yr} 次）</div><div class="dim small">${Sc.hist.stu.map((s) => `${esc(s.n)}${s.gone ? `→${esc(s.gone)}` : ''}`).join('、')}</div>`;
@@ -785,8 +817,10 @@
       case 'w_meal': case 'w_hipot': return cmd(a, { k: d.wk, n: +d.wk || 1 });
       case 'msw_buy': return cmd(a, { g: d.wk, el: d.wid });
       case 'sch_host': return cmd(a, { id: d.wid, k: d.wk });
-      case 'sch_intern': if (d.wid === 'all') { if (confirm('帶所有想來你家的學生一起去實習？\n樓層照隊裡最低的上限；走得更深學生會折返，你倒下的話學生都會受傷。回到地面時結算。')) cmd('sch_intern', { id: 'all' }); return; } if (confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;
+      case 'sch_intern': if (d.wid === 'all') { if (confirm('帶今天來你家參訪的學生一起去實習？\n樓層照隊裡最低的上限；走得更深學生會折返，你倒下的話學生都會受傷。回到地面時結算。')) cmd('sch_intern', { id: 'all' }); return; } if ((OI.V && OI.V.world && OI.V.world.intern) || confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;
       case 'sch_mock': case 'sch_vet': case 'sch_pin': return cmd(a);
+      case 'ac_quiz': return cmd(a, { i: +d.wid, pick: +d.wk });
+      case 'ac_res': if (confirm(`把倉庫裡 ${Math.min(10, +d.wk || 0)} 種素材各捐一個給阿爾提納的學院？\n挑存量最多的那幾種，捐了就拿不回來。`)) cmd(a); return;
       case 'sch_lesson': return cmd(a, { k: d.wk, how: d.wid });
       case 'mw_buy': { const sub = mwSub, G = mwV; const cost = G ? G.g[d.wk].cost[sub] : 0; if (!confirm(`買一把${G ? G.el[d.wid] : ''}之${G ? G.g[d.wk].n : '魔劍'}（${sub && G ? G.subs.find((x) => x.k === sub).n : ''}）？₣${fmt(cost)}`)) return; return cmd(a, { g: d.wk, el: d.wid, sub }); }
       case 'w_forge': if (confirm(`訂做${d.wl || '一件裝備'}？`)) cmd('w_forge', { slot: d.wk, src: d.wid }); return;
