@@ -415,7 +415,11 @@ function priceOf(name) {
 function tickChar(c, now) {
   foldFlush(c);
   safeStair(c);
-  if (c.loc && c.loc.town) { potRefill(c); deliverGuildGear(c); } else supply(c);
+  if (c.loc && c.loc.town) {
+    potRefill(c); deliverGuildGear(c);
+    // 在地面就是在家：上限變了（選種族、更新恩惠、換裝）血條也跟著是滿的
+    if (!c.trip) { const mh = stats(c).maxhp; if (c.hp !== mh) c.hp = mh; }
+  } else supply(c);
   if (c.trip) { tickTrip(c); return; }
   if (c.loc.town) return;
   // 斷線太久：退到安全的角落，不再打怪也不再成長
