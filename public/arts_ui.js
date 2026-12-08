@@ -83,9 +83,9 @@
   function magStrip(ax, opts = {}) {
     const smax = ax.smax || CAT.smax, advanced = !!opts.advanced, town = !!opts.town;
     let res = `<div class="slider"><span>戰術施法至少保留精神力</span><select data-axres="1">${resSel(ax)}</select></div>
-      <div class="dim small">留一點精神力；見底會當場昏倒。換帶哪些魔法在「魔法」分頁${town ? '' : '（要回地面）'}。</div>`;
+      <div class="dim small">留一點精神力；見底會當場昏倒。換帶哪些魔法在「研究 › 魔法」${town ? '' : '（要回地面）'}。</div>`;
     if (!ax.spells.length) return `<section class="gsec magbox"><div class="sech"><b>帶著的魔法</b><span class="dim small">0/${smax}</span></div>
-      <div class="dim small">魔法欄是空的，戰術清單不會施放咒文。到「魔法」分頁從書架帶上。</div>${res}</section>`;
+      <div class="dim small">魔法欄是空的，戰術清單不會施放咒文。到「研究 › 魔法」從書架帶上。</div>${res}</section>`;
     const cards = ax.spells.map((k) => {
       const S = CAT.spells[k]; if (!S) return '';
       const inGam = (ax.gam || []).some((g) => g.a === 'spell:' + k && !g.off);
@@ -214,7 +214,7 @@
     for (const s of body.querySelectorAll('[data-cdk]')) { const t = ax.cd[s.dataset.cdk]; s.textContent = t ? ` 冷卻中 ${t}s` : ''; }
   }
 
-  // 魔法：欄位換裝、書架、書店（精神力保留與戰術排程在「戰術」分頁）
+  // 魔法：欄位換裝、書架、書店（精神力保留與戰術排程在「出招」頁）
   function renderMag(v, ax, body, town) {
     const book = ax.book || ax.spells, smax = ax.smax || CAT.smax, B = CAT.books;
     OI.once('x_ax_mag', [ax.spells, book, smax, ax.pity, JSON.stringify(ax.mxp || {}), town, v.money, ax.aw.map((x) => Math.floor(x.pct / 10)), v.st.mag, ax.matk, ax.spb], () => {
@@ -248,7 +248,7 @@
           <div class="dim small">古代魔導書：${ax.pity || 0}/${B.tier.ancient.pity}</div>`;
       }
       body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}${ax.matk != null ? `・魔攻 ${ax.matk}${ax.spb ? `＋白值 ${ax.spb}` : ''}` : ''}</span></div>
-        <div class="dim small">咒文傷害＝（白值＋魔攻）×倍率×熟練。要不要自動施放、保留多少精神力，到「戰術」分頁設定。</div>
+        <div class="dim small">咒文傷害＝（白值＋魔攻）×倍率×熟練。要不要自動施放、保留多少精神力，到「出招」頁設定。</div>
         <div class="dim small">${town ? '點「收回書架」可拿掉不要的咒文，再從下面書架帶上。' : '現在在地下城：可以手動施放，但要換帶哪些魔法請先回地面——每張卡上的「收回書架」會提示。'}</div>
         <div class="spells">${slots.join('')}</div>
         <div class="cardh" style="margin-top:10px">書架 <span class="dim small">會的魔法 ${book.length}</span></div>
@@ -318,7 +318,7 @@
     const kw = got.filter((k) => !N[k].ks && !N[k].cap && N[k].s !== 'combo').map((k) => N[k].k);
     const warn = [];
     if (ax.sn.includes('g_bash') && !ax.shield) warn.push('「盾牌猛擊」要拿盾才用得了（現在副手沒有盾）。');
-    if (!ax.spells.length && got.some((k) => /^(s_|c_)/.test(k) || ['x_gs', 'x_as', 'x_bc', 'x_cr', 'x_cg', 'x_sr'].includes(k))) warn.push('你還不會魔法：魔法劍士、詠唱者的節點大多要有魔法才有用（看「魔法」分頁）。');
+    if (!ax.spells.length && got.some((k) => /^(s_|c_)/.test(k) || ['x_gs', 'x_as', 'x_bc', 'x_cr', 'x_cg', 'x_sr'].includes(k))) warn.push('你還不會魔法：魔法劍士、詠唱者的節點大多要有魔法才有用（看「研究 › 魔法」）。');
     if (ax.sn.includes('b_ks_thirst') && ax.gam.some((g) => g.a === 'guard' && !g.off)) warn.push('「血之渴望」不能擺防禦姿態：戰術清單裡的「防禦姿態」會被跳過。');
     if (ax.sn.includes('c_ks_flood') && ax.res < 15) warn.push(`「魔力傾注」會把保留量以上的精神力灌一半進去：保留量 ${ax.res}% 太低，容易 Mind Down。`);
     if (ax.sn.includes('a_feint') || ax.sn.includes('a_ambush')) {} // 沒有要提醒的

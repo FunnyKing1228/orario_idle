@@ -155,7 +155,7 @@ function init(c) {
   a.nm = a.nm || {}; a.cc = a.cc || {};   // 節點熟練度、組合技觸發次數（重置流派也留著）
   // 流派樹改版（等級門檻、熟練度）：現在學不起來的節點退回點數（可以重複呼叫，退過就不會再退）
   const lost = pruneNodes(c);
-  if (lost.length && c.log) log(c, 'sys', `流派樹改版了：${lost.length} 個節點現在要更高的等級或前置條件（${lost.map((k) => (NODE[k] || { n: k }).n).join('、')}），點數退回來了，到「戰技 › 流派」重新分配吧。`);
+  if (lost.length && c.log) log(c, 'sys', `流派樹改版了：${lost.length} 個節點現在要更高的等級或前置條件（${lost.map((k) => (NODE[k] || { n: k }).n).join('、')}），點數退回來了，到「戰技 › 研究 › 流派」重新分配吧。`);
   if (!Array.isArray(a.gam)) a.gam = defGam(c);
   // 2026-12-06：喝藥不再佔戰術清單的格子，改成生存設定的門檻；舊清單裡的喝藥搬過去
   const pg = a.gam.find((g) => g && g.a === 'potion');
@@ -1487,7 +1487,7 @@ H.on('levelUp', (c) => {
   if (!L.length) return;
   const mine = L.filter(([, N]) => (N.s === 'combo' ? N.ss.every((s) => inStyle(c, s) > 0) : inStyle(c, N.s) > 0)).map(([, N]) => N.n);
   const rest = L.length - mine.length;
-  log(c, 'feat', `✦ 新的流派節點解鎖了：${mine.length ? mine.slice(0, 10).join('、') + (mine.length > 10 ? ` 等 ${mine.length} 個` : '') + (rest ? `；其他流派還有 ${rest} 個` : '') : `${L.length} 個（Lv.${c.lv} 的節點）`}。到「戰技 › 流派」看看。`);
+  log(c, 'feat', `✦ 新的流派節點解鎖了：${mine.length ? mine.slice(0, 10).join('、') + (mine.length > 10 ? ` 等 ${mine.length} 個` : '') + (rest ? `；其他流派還有 ${rest} 個` : '') : `${L.length} 個（Lv.${c.lv} 的節點）`}。到「戰技 › 研究 › 流派」看看。`);
 });
 H.on('stats', (c, o) => {
   if (!c.arts) return;
