@@ -175,7 +175,7 @@
       ${S.how ? `<div class="small dim">${esc(S.how)}</div>` : ''}
       ${S.scout ? `<div class="small">🧭 ${S.scout.n} 個小隊分頭找往 B${S.scout.to} 的樓梯・已摸清 ${S.scout.pct}%</div>` : ''}
       ${S.boss ? `<div class="small"><b class="red">${esc(S.boss.n)}</b> ${pbar(S.boss.hp, 'r')}</div>` : ''}
-      <div class="wsqg">${S.squads.map((q) => `<div class="wsqc ${q.dk}${q.cover ? ' cover' : ''}"><div class="wch"><b>${esc(q.n)}</b>${q.cover ? '<span class="gold small">★守你</span>' : ''}<span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐' : ''}</span></div>
+      <div class="wsqg">${S.squads.map((q) => `<div class="wsqc sq-${q.dk}${q.cover ? ' cover' : ''}"><div class="wch"><b>${esc(q.n)}</b>${q.cover ? '<span class="gold small">★守你</span>' : ''}<span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐' : ''}</span></div>
         <div class="wmbar me"><i style="width:${q.hp}%;left:0;right:auto"></i></div>
         <div class="dim small">${q.mem.map((m) => `${ROLE_I[m.r] || ''}${esc(m.n)}<span class="dim">${m.lv}</span>`).join(' ')}</div>${S.boss && q.bd ? `<div class="small">對王 ${fmt(q.bd)}</div>` : ''}${q.kills ? `<div class="dim small">清怪 ${fmt(q.kills)}</div>` : ''}</div>`).join('')}</div>
       ${S.log.length ? `<div class="wsqlog small">${S.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}`;
