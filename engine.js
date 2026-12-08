@@ -659,11 +659,26 @@ function pickUp(c, it, reward = false) {
   }
   const qn = I.QUALITY[it.q].n;
   if (!reward && !wants(c, it)) { log(c, 'loot skip', `（沒撿：${qn}・${it.n}）`); return 'filtered'; }
-  if (c.inv.length >= INV_MAX) { if (!reward) log(c, 'danger', `背包滿了，${qn}「${it.n}」撿不起來。`); return 'full'; }
+  if (c.inv.length >= INV_MAX) {
+    const drop = !reward && bagSwap(c, it);
+    if (!drop) { if (!reward) log(c, 'danger', `背包滿了，${qn}「${it.n}」撿不起來。`); return 'full'; }
+    c.inv.splice(c.inv.indexOf(drop), 1);
+    log(c, 'loot', `背包滿了。你把${I.QUALITY[drop.q].n}「${drop.n}」留在原地，騰出位置。`);
+  }
   c.inv.push(it); c.invVer++;
   log(c, 'loot q-' + it.q, `撿到 ${qn}「${it.n}」${it.lines.length ? `（${it.lines.length} 條屬性）` : ''}！`);
   if (it.q === 'myth') emit(`${c.name} 在 B${it.f} 撿到了神匠的傳說裝備「${it.n}」！`); else if (it.q === 'named') emit(`${c.name} 在 B${it.f} 撿到了名品「${it.n}」！`);
   return 'bag';
+}
+// 背包滿時，撿到比包裡最差那件品質更高的：丟下最差的（沒鎖、沒強化；品質低→樓層淺→便宜先丟）。
+function bagSwap(c, it) {
+  const rk = (x) => I.QORDER.indexOf(x.q), r = rk(it);
+  let worst = null;
+  for (const x of c.inv) {
+    if (x.lock || x.plus > 0 || rk(x) >= r) continue;
+    if (!worst || rk(x) < rk(worst) || (rk(x) === rk(worst) && ((x.f || 0) < (worst.f || 0) || ((x.f || 0) === (worst.f || 0) && (x.cost || 0) < (worst.cost || 0))))) worst = x;
+  }
+  return worst;
 }
 // 已贏得的獎品與角色一起存檔；結算視窗不是領取憑證，也不會重新擲裝備。
 function giveReward(c, it) {
@@ -1116,7 +1131,7 @@ module.exports = { _explore: (c, f, p) => explore(c, f, p), lvGK, addPot, potRef
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   levelNow,
-  buildCraft, gearFx, gearView, itemView, explore, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
+  buildCraft, gearFx, gearView, itemView, explore, pickUp, bagSwap, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
   PAS, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, PAS, spawn, MON_GAP,
 };
