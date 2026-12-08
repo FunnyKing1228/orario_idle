@@ -88,7 +88,9 @@ function run(weapon, seed) {
   for (const b of [...bots].reverse()) b.restock();
   while (t < HOURS * 3600) {
     t += E.TICK;
+    const fl = DBG ? bots.map((b) => [b.c.faintN || 0, b.c.loc && b.c.loc.f, E.stats(b.c).maxhp, b.c.potions, Math.round((b.c.arts && b.c.arts.mp) || 0) + '/' + E.stats(b.c).maxmp, (b.c.mons || []).length]) : null;
     E.tick(world, 0);
+    if (DBG) bots.forEach((b, i) => { const c = b.c; if ((c.faintN || 0) > fl[i][0]) console.log(`FAINT ${c.wt} ${(t / 3600).toFixed(2)}h B${fl[i][1]} 最大HP${fl[i][2]} 剩藥${fl[i][3]} 精神力${fl[i][4]} 身邊${fl[i][5]}隻\n  ` + c.log.slice(-DBG).map((l) => l.s).join('\n  ')); }); // --dbg N：倒下時印最後 N 行
     for (const b of [...bots].reverse()) b.step(t);
   }
   return bots.map((b) => b.out());

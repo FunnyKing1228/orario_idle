@@ -472,7 +472,7 @@ function usable(c, p, act, tg) {
     case 'attack': return !!tg;
     case 'guard': return !on(c.arts.st, 'guard') && !on(c.arts.st, 'roar') && !has(c, 'b_ks_thirst');
     case 'potion': return c.potions > 0 && c.hp < p.maxhp && !(madOn(c, p) && c.hp >= p.maxhp * .25);
-    case 'flee': return !madOn(c, p);
+    case 'flee': return !madOn(c, p) && !c.arts.corner;
     case 'taunt': return !!c.mons.length && !(c.arts.cd.taunt > 0) && (PA().alive(c).length > 0 || c.mons.some((m) => m.ext || m.co) || !!(c.wd && c.wd.esc && c.wd.esc.on));
   }
   const [t, k] = act.split(':');
@@ -558,6 +558,7 @@ function weaponAct(c, p, magic, action) {
 }
 function doAct(c, p, act, tg, pin = null) {
   const a = c.arts;
+  if (act !== 'flee' && a.corner) a.corner = 0; // 被堵住以後先出手一次，之後才會再找退路
   switch (act) {
     case 'attack': return weaponAct(c, p, E.gw(c).t === 'staff' || has(c, 's_ks_magic'), () => attack(c, p, tg));
     case 'guard':
@@ -637,7 +638,7 @@ function flee(c, p) {
     log(c, 'sys', c.potions > 0 ? '你甩開怪物，退到安全的角落休息。' : 'HP 太低又沒有藥水，你甩開怪物，退到安全的角落休息。');
     c.mons = []; c.state = 'rest'; c.atb = 0; c.arts.chant = null;
     if (BO().inHall(c)) BO().retreat(c); // 在嘆息大廳撤退：退到大廳外
-  } else log(c, 'danger', '你想撤退，但被怪物擋住了去路！');
+  } else { log(c, 'danger', '你想撤退，但被怪物擋住了去路！'); c.arts.corner = 1; } // 下一個動作先打回去（不然沒藥時會一直撤、一直被打）
 }
 
 // ---------------- 武技 ----------------
