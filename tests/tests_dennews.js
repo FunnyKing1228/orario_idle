@@ -1,0 +1,23 @@
+'use strict';
+// 神會的新聞：有名的人一人一則，其他人合成一則（以前一次神會二十幾則，把新聞欄洗掉）
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_dennews_tmp';
+const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+require(ROOT + '/engine'); const Wm = require(ROOT + '/world');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+Wm.ensure(); const W = Wm.W;
+const L = W.npcs.filter((n) => !n.dead && n.fam !== 'thanatos' && n.st !== 'dead').slice(0, 14);
+t('有足夠的 NPC', L.length === 14, L.length);
+L.forEach((n, i) => { n.lv = i === 0 ? 5 : 2; n.alias = null; n.boss = false; });
+W.denQ = L.map((n) => ({ t: 'npc', id: n.id, lv: n.lv }));
+const n0 = W.news.length; const seq0 = W.seq;
+Wm._alias.denatus();
+const N = W.news.filter((x) => x.i > seq0).map((x) => x.s);
+const solo = N.filter((s) => /的二つ名：/.test(s)), merged = N.filter((s) => /其他命名/.test(s));
+t('開場一則', N.some((s) => /召開了神會/.test(s)));
+t('Lv.5 的有自己一則', solo.length === 1 && solo[0].includes(L[0].n), solo);
+t('其他 13 人合成一則', merged.length === 1 && /等 13 位/.test(merged[0]), merged);
+t('合成那則列出前 8 個名字', merged[0] && L.slice(1, 9).every((n) => merged[0].includes(n.n)));
+t('總共只有 3 則', N.length === 3, N.length);
+t('每個人都拿到了二つ名', L.every((n) => n.alias));
+console.log(`dennews: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

@@ -24,7 +24,8 @@ const den = out.filter((o) => o.c === 'den');
 t('神會的廣播都是 den', den.length === out.length, out.map((o) => o.c));
 t('聊天室只有 2 句（開會＋合併的名單）', out.length === 2, out.map((o) => o.s));
 t('合併那句列出前 6 位、寫總數', out[1] && out[1].s.includes(ns[0].n) && out[1].s.includes('等 9 位') && !out[1].s.includes(ns[8].n), out[1] && out[1].s);
-t('新聞欄仍然一人一則', W.news.length - nNews === 1 + 9, W.news.length - nNews);
+{ const star = ns.filter((n) => n.lv >= 4 || n.boss).length; // 12-09：有名的一人一則，其他合成一則（tests_dennews）
+  t('新聞欄：有名的一人一則、其他合成一則', W.news.length - nNews === 1 + star + (star < 9 ? 1 : 0), [W.news.length - nNews, star]); }
 // 只有 1 位：不寫「等」
 W.denQ = [{ t: 'npc', id: ns[0].id, lv: ns[0].lv }]; ns[0].alias = null; out.length = 0; WM._alias.denatus();
 t('只有 1 位：一句、沒有「等」', out.length === 2 && !out[1].s.includes('等'), out.map((o) => o.s));
