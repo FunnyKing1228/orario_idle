@@ -79,6 +79,9 @@ const CONDS = {
   // 組隊（有隊友時才會成立）
   allyHpLt: { n: '有隊友 HP <', p: 'pct' },
   allyHit:  { n: '有怪在打隊友' },
+  // 護衛委託人
+  escHpLt:  { n: '委託人 HP <', p: 'pct' },
+  escHit:   { n: '有怪在打委託人' },
 };
 // 行動：attack、guard、potion、flee，加上 art:<key>、spell:<key>
 const ACTS = {

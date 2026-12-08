@@ -1254,8 +1254,10 @@ function escNew() {
 }
 function escHour() {
   W.esc = escW().filter((e) => !e.taken && W.sec < e.until);
-  const cap = weekTheme(clock().day).k === 'esc' ? 3 : 2; // Z5 護衛日多一張
+  const escDay = weekTheme(clock().day).k === 'esc', cap = escDay ? 3 : 2; // Z5 護衛日多一張
+  const before = W.esc.length;
   while (W.esc.length < cap && chars().some((o) => (o.maxFloor || 1) >= 5)) { const n = W.esc.length; escNew(); if (W.esc.length === n) break; W.ver++; }
+  if (escDay && before < 3 && W.esc.length >= 3 && W.escSaid !== clock().day) { W.escSaid = clock().day; addNews('公會的懸賞板今天多貼了一張護衛委託。', 'bounty'); }
 }
 function escTake(c, id) {
   if (!c.loc.town || c.trip) return '要在地面的公會才能接。';
@@ -1796,7 +1798,7 @@ function offerTick(c) {
   if (o.t > 0) return;
   x.offer = null;
   if (o.k === 'xenos') { A.log(c, 'sys npc', `${XENOS[o.xi].n}等不到你的回答，悄悄地退回了黑暗裡。`); return; }
-  if (o.k === 'xenosG') { xenosGAnswer(c, o, 'refuse'); return; }
+  if (o.k === 'xenosG') { A.log(c, 'sys npc', '來人等不及，轉身走了。'); xenosGAnswer(c, o, 'refuse'); return; }
   if (o.k === 'ikelos') { xenD(c).intel = 0; A.log(c, 'sys npc', '男人等得不耐煩，走了。'); return; }
   const n = npcById(o.id); if (!alive(n)) return;
   if (o.k === 'duel') { addAff(c, n, -4); A.log(c, 'sys npc', `${n.n}：「哼，膽小鬼。」他轉身走了。`); }
@@ -2019,12 +2021,14 @@ function whimDone(c) {
   if (w.t === 'mat') { c.mats[w.m] -= w.n; if (c.mats[w.m] <= 0) delete c.mats[w.m]; c.invVer = (c.invVer || 0) + 1; }
   w.done = 1;
   let pts = WHIM_KIND[w.t].pts;
+  const bits = [];
   // Z8：同眷族玩家在同一層或同遠征 → 多 1 點
   const mates = chars().filter((o) => o !== c && o.wd && o.wd.god === d.god && o.loc && !o.loc.town && !o.trip
     && ((c.loc && !c.loc.town && o.loc.f === c.loc.f) || (pexpOf(c) && pexpOf(c) === pexpOf(o))));
-  if (mates.length) pts += 1;
+  if (mates.length) { pts += 1; bits.push('同眷族一起'); }
+  if (weekTheme(clock().day).k === 'whim') { pts += 1; bits.push('神意日'); }
   d.whimPts = (d.whimPts || 0) + pts; d.ver++;
-  A.log(c, 'loot q-named', `【神意】${godN(d.god)}看起來非常滿意。（神意點 +${pts}${mates.length ? '・同眷族一起' : ''}）`);
+  A.log(c, 'loot q-named', `【神意】${godN(d.god)}看起來非常滿意。（神意點 +${pts}${bits.length ? '・' + bits.join('・') : ''}）`);
 }
 // 失敗：從頭來過（不懲罰）
 function whimReset(c, why) {
@@ -2069,6 +2073,7 @@ function whimBuy(c, k) {
     const F = require('./fun'), old = c.dev.pop(), N = (F.DEV && F.DEV[old]) || { n: old };
     c.devPick = true;
     A.log(c, 'feat', `${godN(d.god)}的指尖抹過你的背：「${N.n}」的文字淡去了。選一個新的發展能力吧。（已做的鍛冶／調合成品不會回收）`);
+    inbox(c, `【神意】「${N.n}」已抹去。回地面恩惠選單挑一個新的發展能力。`, 'rare ev');
   }
   d.whimPts -= S.cost; d.ver++; W.ver++;
   return null;
@@ -2164,15 +2169,18 @@ function pexpStart(c, to, sup, corpsN, kit, ids, cx) { // ids：指定後援隊�
   const K = [...new Set((Array.isArray(kit) ? kit : []).map(String))].filter((k) => PEXP_KIT[k]);
   const supMax = PEXP.supMax + corpsN * CORPS.sup + (K.includes('porter') ? 50 : 0);
   if (!(sup >= 10 && sup <= supMax)) return `補給 10–${supMax} 份。`;
-  const cost = sup * PEXP.supCost + K.reduce((a, k) => a + kitCost(k, to), 0);
+  const sc = weekTheme(clock().day).k === 'pexp' ? Math.round(PEXP.supCost * .9) : PEXP.supCost; // 遠征日九折
+  const cost = sup * sc + K.reduce((a, k) => a + kitCost(k, to), 0);
   const paid = payFam(c, cost); if (!paid) return `眷族資金加上你身上的錢不夠（要 ₣${fmt(cost)}）。`;
   const corps = ids ? ids.map((id) => pool.find((n) => String(n.id) === String(id))).filter(Boolean).slice(0, corpsN) : pool.slice(0, corpsN); for (const n of corps) { n.st = 'exp'; n.sub = 0; }
   const days = PEXP.days + (K.includes('permit') ? 1 : 0);
+  const healN = corps.filter((n) => n.role === 'heal').length;
   d.pexp = { to, from: mf, sup, sup0: sup, until: W.sec + DAY * days, camp: null, at: null, day: clock().day, mem: [], corps: corps.map((n) => n.id), t0: W.sec, kills: 0, pot: 0, subs: 0,
     kit: Object.fromEntries(K.map((k) => [k, 1])), cost, paidF: paid[0] };
   soloSave(c); d.ver++; W.ver++;
   addNews(`${c.name}${d.god ? `（${famN(d.god)}）` : ''}組了一支${corps.length ? ` ${corps.length + 1 + ((c.party && c.party.ids) || []).length} 人的` : ''}遠征，目標 B${to}。`, 'exp', corps.length >= 8);
-  A.log(c, 'feat', `【遠征】目標 B${to}。補給 ${sup} 份裝上了推車${K.length ? `，還帶了${K.map((k) => PEXP_KIT[k].n).join('、')}` : ''}（₣${fmt(cost)}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。${corps.length ? `後援隊 ${corps.length} 人（${corps.slice(0, 4).map((n) => n.n).join('、')}${corps.length > 4 ? '……' : ''}）跟在後面。` : ''}期限 ${days} 個世界日（約現實 ${days * DAY / 60} 分鐘）。離線退到安全處後不耗補給，期限照走。`);
+  A.log(c, 'feat', `【遠征】目標 B${to}。補給 ${sup} 份裝上了推車${K.length ? `，還帶了${K.map((k) => PEXP_KIT[k].n).join('、')}` : ''}（₣${fmt(cost)}${sc < PEXP.supCost ? '・遠征日九折' : ''}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。${corps.length ? `後援隊 ${corps.length} 人（${corps.slice(0, 4).map((n) => n.n).join('、')}${corps.length > 4 ? '……' : ''}）跟在後面。` : ''}期限 ${days} 個世界日（約現實 ${days * DAY / 60} 分鐘）。離線退到安全處後不耗補給，期限照走。`);
+  if (corps.length >= 2 && healN === 0) A.log(c, 'sys', '【遠征】後援裡沒有治療——深層只能靠自然回血與換班。下次出發前，優先補治療。');
   return null;
 }
 // 加入朋友的遠征（可以順便捐補給）
@@ -2285,7 +2293,8 @@ function pexpGo(c) {
 }
 function pexpView(c) {
   const x = pexpOf(c), mf = expDepth(c), self = c.solo ? c.solo.mf : (c.maxFloor || 1);
-  const o = { can: (c.lv || 1) >= PEXP.minLv, mf, self, maxTo: Math.min(D.MAX_FLOOR, mf + PEXP.maxAhead), supCost: PEXP.supCost, supMax: PEXP.supMax, minLv: PEXP.minLv,
+  const th = weekTheme(clock().day), sc = th.k === 'pexp' ? Math.round(PEXP.supCost * .9) : PEXP.supCost;
+  const o = { can: (c.lv || 1) >= PEXP.minLv, mf, self, maxTo: Math.min(D.MAX_FLOOR, mf + PEXP.maxAhead), supCost: sc, themePexp: th.k === 'pexp', supMax: PEXP.supMax, minLv: PEXP.minLv,
     days: PEXP.days, dayMinutes: DAY / 60, heldGear: c.guildGear?.length || 0,
     corpsCap: corpsCap(c), corpsFree: corpsPool(c).length, corpsSup: CORPS.sup, corpsCamp: CORPS.camp,
     kit: Object.entries(PEXP_KIT).map(([k, K]) => ({ k, n: K.n, d: K.d, base: K.base })), fund: (() => { const d = wdOf(c); return d.god && !BIG.has(d.god) ? Math.floor(famState(d.god).fund) : 0; })() };
@@ -2971,24 +2980,29 @@ function cmd(c, m) {
 // V4 其他開銷（使用者 12-08）：都是自己決定要不要花的，先扣眷族資金、不夠再從自己。
 // 治療院：受傷的家人馬上康復（₣ 照等級和還要躺多久）；宴會：每 7 個世界日一次，全家對你的好感 +6（₣ 照人數）。
 const EXPN = { healK: 400, feastPer: 3000, feastMin: 10000, feastAff: 6, feastCd: 7 };
-const healCost = (n) => Math.round(EXPN.healK * (n.lv || 1) * Math.max(1, n.rest || 1) / 100) * 100;
+const healCost = (n) => {
+  let v = Math.round(EXPN.healK * (n.lv || 1) * Math.max(1, n.rest || 1) / 100) * 100;
+  if (weekTheme(clock().day).k === 'rest') v = Math.max(100, Math.round(v * .85 / 100) * 100); // 休養日八五折
+  return v;
+};
 const feastCost = (g) => Math.max(EXPN.feastMin, EXPN.feastPer * npcMembers(g).filter(alive).length);
+const feastCdOf = () => EXPN.feastCd - (weekTheme(clock().day).k === 'rest' ? 1 : 0);
 function expnCmd(c, a, m) {
   const d = wdOf(c), g = d.god; if (!g) return '你還沒有眷族。';
   if (!c.loc.town) return '要在地面。';
   if (BIG.has(g)) return '大眷族的事由團長安排。';
-  const s = famState(g), { day } = clock();
+  const s = famState(g), { day } = clock(), fcd = feastCdOf();
   if (a === 'w_heal') {
     const L = npcMembers(g).filter((n) => alive(n) && n.st === 'hurt' && (m.id == null || String(n.id) === String(m.id)));
     if (!L.length) return '沒有受傷的家人。';
     const v = L.reduce((t, n) => t + healCost(n), 0), paid = payFam(c, v); if (!paid) return `眷族資金加上你身上的錢不夠（要 ₣${fmt(v)}）。`;
     for (const n of L) { n.st = 'town'; n.rest = 0; addAff(c, n, 2); }
     s.spent = s.spent || []; s.spent.unshift({ d: day, k: '治療院', v }); s.spent = s.spent.slice(0, 8);
-    A.log(c, 'sys', `【${famN(g)}】把 ${L.map((n) => n.n).join('、')} 送去迪安凱特的治療院（₣${fmt(v)}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。傷口在藥水和治療師的手底下很快就合上了。`);
+    A.log(c, 'sys', `【${famN(g)}】把 ${L.map((n) => n.n).join('、')} 送去迪安凱特的治療院（₣${fmt(v)}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）${weekTheme(day).k === 'rest' ? '・休養日優惠' : ''}。傷口在藥水和治療師的手底下很快就合上了。`);
     d.ver++; W.ver++; return null;
   }
   if (a === 'w_feast') {
-    if (s.feastD && day - s.feastD < EXPN.feastCd) return `上次宴會才過 ${day - s.feastD} 天，再等 ${EXPN.feastCd - (day - s.feastD)} 天。`;
+    if (s.feastD && day - s.feastD < fcd) return `上次宴會才過 ${day - s.feastD} 天，再等 ${fcd - (day - s.feastD)} 天。`;
     const L = npcMembers(g).filter(alive); if (!L.length) return '家裡沒有人可以請。';
     const v = feastCost(g), paid = payFam(c, v); if (!paid) return `眷族資金加上你身上的錢不夠（要 ₣${fmt(v)}）。`;
     for (const n of L) addAff(c, n, EXPN.feastAff);
@@ -3156,9 +3170,20 @@ function lightView(c) {
   if (w) v.war = { id: w.id, a: foeK, aN: famN(foeK), god: godN(foeK), phase: w.pvp && w.a === d.god && w.phase === 'ask' ? 'wait' : w.phase, pvp: !!w.pvp, went: !!(w.went && w.went.includes(c.id)), signed: !!(w.sign && w.sign[c.id]), ace: !w.pvp && w.b === d.god && w.phase === 'fight' && !w.fighter ? (() => { const n = famAce(w.b, w.a); return n ? `${n.n}（Lv.${n.lv}）` : null; })() : null,
     score: w.score ? { me: w.score[w.a === d.god ? 'a' : 'b'], foe: w.score[w.a === d.god ? 'b' : 'a'] } : null, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
   if (x.offer) {
-    const n = npcById(x.offer.id), X = x.offer.k === 'xenos' ? XENOS[x.offer.xi] : null;
-    v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : (x.offer.k === 'xenosG' ? '異端兒的來人' : ''), p: x.offer.p, t: Math.ceil(x.offer.t), i: x.offer.i };
+    const n = npcById(x.offer.id), X = x.offer.k === 'xenos' ? XENOS[x.offer.xi] : null, G = x.offer.k === 'xenosG' ? XENOS_G[x.offer.i] : null;
+    v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : (G ? '異端兒的來人' : ''), p: x.offer.p, t: Math.ceil(x.offer.t), i: x.offer.i, line: G ? G.line : undefined };
   }
+  { const xd = xenD(c), XW = xenW();
+    if (xd.met || xd.t || (XW.pend || []).length) {
+      const tip = xd.t >= 3 ? '牠們記得你的好' : xd.t > 0 ? '見過幾面' : xd.t < 0 ? '被記恨了' : '打過交道';
+      v.xenos = { tip, pend: (XW.pend || []).length, trust: XW.trust, betray: XW.betray };
+    }
+  }
+  if (d.god && d.whim && !d.whim.done && !c.loc.town && !c.trip) {
+    v.whimCoop = chars().some((o) => o !== c && o.wd && o.wd.god === d.god && o.loc && !o.loc.town && !o.trip
+      && (o.loc.f === c.loc.f || (pexpOf(c) && pexpOf(c) === pexpOf(o))));
+  }
+  if (c.dev && c.dev.length) { const F = require('./fun'), k = c.dev[c.dev.length - 1]; v.devLast = (F.DEV && F.DEV[k] && F.DEV[k].n) || k; }
   if (x.xesc) v.xesc = { n: XENOS[x.xesc.i].n, t: Math.ceil(x.xesc.t) };
   if (x.help) { const n = npcById(x.help.id); v.help = { n: n ? n.n : '', t: Math.ceil(x.help.t), k: x.help.k }; }
   if (x.rescue) { const n = npcById(x.rescue.id); v.rescue = { n: n ? n.n : '', t: Math.ceil(x.rescue.t) }; }
@@ -3194,41 +3219,46 @@ function lightView(c) {
   v.now = nowTip(c, v);
   return v;
 }
-// Z3：頂部「現在該做什麼」一句（優先序固定）
+// Z3：頂部「現在該做什麼」一句（優先序固定；進行中危機高於軟提示）
 function nowTip(c, v) {
   const M = v.mlOn;
   if (M && M.can && !M.went && M.st !== 'on' && (!M.sign || (M.st === 'gather' && !M.ready)))
     return { t: M.sign ? '大亂戰：集合中，回到地面報到' : '大亂戰：還沒報名', tab: 'world' };
   const Wr = v.war;
   if (Wr && !Wr.went && !Wr.signed && (Wr.phase === 'fight' || Wr.phase === 'prep'))
-    return { t: `戰爭遊戲：對 ${Wr.aN}，還沒報名`, tab: 'city' };
+    return { t: `戰爭遊戲：對 ${Wr.aN}，還沒報名`, tab: 'city', sub: 'war' };
   const PX = v.pexp;
   if (PX && PX.cx && PX.cx.call && !PX.on)
-    return { t: `遠征：${(PX.cx.cm || '指揮官').replace(/（.*$/, '')}在召集`, tab: 'fam' };
+    return { t: `遠征：${(PX.cx.cm || '指揮官').replace(/（.*$/, '')}在召集`, tab: 'fam', fsub: 'exp' };
+  if (v.offer && v.offer.k === 'xenosG')
+    return { t: '地上：有人為異端兒的事來找你', tab: 'act' };
+  if (v.esc) {
+    const e = v.esc, low = e.max && e.hp < e.max * .35;
+    return { t: `護衛中：${e.who}${e.away ? '・亂跑中' : ''}${low ? '・血低' : ''}`, tab: 'act' };
+  }
   if (v.whim && !v.whim.done)
-    return { t: `神意進行中（${v.whim.prog}/${v.whim.n}）`, tab: 'fam' };
+    return { t: `神意進行中（${v.whim.prog}/${v.whim.n}）${v.whimCoop ? '・同眷族可加成' : ''}`, tab: 'fam', fsub: 'home' };
   try {
     const nm = require('./named').S();
     const live = (nm.list || []).find((N) => (c.maxFloor || 1) >= N.f);
-    if (live) return { t: `傳聞：特別種「${live.n}」在 B${live.f}`, tab: 'city' };
+    if (live) return { t: `傳聞：特別種「${live.n}」在 B${live.f}`, tab: 'city', sub: 'bounty' };
   } catch (_) { /* */ }
-  if (v.schOn) return { t: v.schOn.fest ? '學區祭進行中' : `學區停靠中（剩 ${v.schOn.left} 天）`, tab: 'city' };
-  if (v.esc) return { t: `護衛中：${v.esc.who}`, tab: 'act' };
-  // Z5 主題日（軟提示）
+  if (v.schOn) return { t: v.schOn.fest ? '學區祭進行中' : `學區停靠中（剩 ${v.schOn.left} 天）`, tab: 'city', sub: 'school' };
+  // Z5 主題日：寫出今天偏什麼、實際有什麼好處
   const theme = weekTheme(clock().day);
-  if (theme) return { t: `今天偏${theme.n}`, tab: theme.tab };
+  if (theme) return { t: `今天偏${theme.n}（${theme.tip}）`, tab: theme.tab, sub: theme.sub, fsub: theme.fsub };
   return null;
 }
 function weekTheme(day) {
-  // 世界日 % 7：護衛／鍛冶／傳聞／里維拉／學區休息節奏感
+  // 世界日 % 7：每種都有小幅加權（不只是標籤）
   const T = [
-    { n: '護衛日', tab: 'city', k: 'esc' },
-    { n: '鍛冶委託日', tab: 'city', k: 'order' },
-    { n: '傳聞日', tab: 'city', k: 'named' },
-    { n: '里維拉日', tab: 'city', k: 'rv' },
-    { n: '神意日', tab: 'fam', k: 'whim' },
-    { n: '遠征日', tab: 'fam', k: 'pexp' },
-    { n: '休養日', tab: 'city', k: 'rest' },
+    { n: '護衛日', tab: 'city', sub: 'bounty', k: 'esc', tip: '委託最多 3 張' },
+    { n: '鍛冶委託日', tab: 'city', sub: 'shop', k: 'order', tip: '公會鍛冶委託較勤' },
+    { n: '傳聞日', tab: 'city', sub: 'bounty', k: 'named', tip: '特別種傳聞較常出現' },
+    { n: '里維拉日', tab: 'city', sub: 'rv', k: 'rv', tip: '捐款進度多算一成' },
+    { n: '神意日', tab: 'fam', fsub: 'home', k: 'whim', tip: '完成神意多 1 點' },
+    { n: '遠征日', tab: 'fam', fsub: 'exp', k: 'pexp', tip: '補給單價九折' },
+    { n: '休養日', tab: 'fam', fsub: 'fund', k: 'rest', tip: '治療院八五折・宴會冷卻 −1 天' },
   ];
   return T[((day || 1) - 1) % 7];
 }
@@ -3824,7 +3854,7 @@ function heavyView(c) {
       })(),
       npcs: npcMembers(g).map((n) => ({ ...npcView(c, n), job: jobOf(n), role: n.role, rn: WD.ROLEN[n.role], pw: Object.values(npcStats(n)).reduce((a2, b2) => a2 + b2, 0),
         st6: npcStats(n), pwhy: partyWhy(c, n), inp: partyHas(c, n.id), inpO: !partyHas(c, n.id) && (inParty(n.id) || n.st === 'party'), trap: !!n.trap, nlv: NPC_NEED[n.lv] === Infinity ? null : Math.round(Math.min(1, n.exc / NPC_NEED[n.lv]) * 100) })),
-      expn: F.big ? null : { feast: feastCost(g), feastIn: s.feastD ? Math.max(0, EXPN.feastCd - (clock().day - s.feastD)) : 0, feastAff: EXPN.feastAff, hurt: npcMembers(g).filter((n) => alive(n) && n.st === 'hurt').map((n) => ({ id: n.id, n: n.n, lv: n.lv, rest: n.rest, v: healCost(n) })), spent: (s.spent || []).slice(0, 5) },
+      expn: F.big ? null : { feast: feastCost(g), feastIn: s.feastD ? Math.max(0, feastCdOf() - (clock().day - s.feastD)) : 0, feastAff: EXPN.feastAff, restDay: weekTheme(clock().day).k === 'rest', hurt: npcMembers(g).filter((n) => alive(n) && n.st === 'hurt').map((n) => ({ id: n.id, n: n.n, lv: n.lv, rest: n.rest, v: healCost(n) })), spent: (s.spent || []).slice(0, 5) },
       upkeep: F.big ? null : { list: upkeepOf(s), tot: upkeepOf(s).reduce((a, x) => a + x.v, 0), due: Math.round(s.due || 0), last: s.upLast || null, k: UPKEEP.k },
       tax: F.big ? null : (() => { const r = TAX_R[rankOf(s.pts, g)] * (hasMs(s, 20) ? .5 : 1), { day } = clock(), nd = day % 7 === 0 ? day + 7 : day + 7 - (day % 7); return { r, next: nd, inD: nd - day, est: Math.floor(s.fund * r), half: hasMs(s, 20), last: s.taxLast || null }; })(),
       mng: !F.big, jobs: WD.JOBS, roleN: WD.ROLEN, ledger: s.ledger.slice().reverse(), today: { dun: Math.round(s.today.dun), work: Math.round(s.today.work), mats: s.today.mats },
