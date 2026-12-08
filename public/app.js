@@ -353,8 +353,8 @@ function render(m) {
 
   // 中：行動頁
   const fn = (f) => f ? `B${f}` : '地面';
-  $('where').innerHTML = trip ? `<span class="fl">移動中</span> ・ <span class="an">${fn(trip.from)} → ${fn(trip.to)}</span>`
-    : town ? '<span class="fl">地面</span> ・ <span class="an">巴別塔廣場</span>' : `<span class="fl">${v.loc.f === 0 ? '地面' : `第 ${v.loc.f} 層`}</span> ・ <span class="an">${esc(v.area.n)}</span>`;
+  setH($('where'), trip ? `<span class="fl">移動中</span> ・ <span class="an">${fn(trip.from)} → ${fn(trip.to)}</span>`
+    : town ? '<span class="fl">地面</span> ・ <span class="an">巴別塔廣場</span>' : `<span class="fl">${v.loc.f === 0 ? '地面' : `第 ${v.loc.f} 層`}</span> ・ <span class="an">${esc(v.area.n)}</span>`);
   $('trait').textContent = trip ? `${trip.at > 0 && trip.at !== trip.from ? `正經過 B${trip.at}。` : ''}${trip.ev ? trip.ev : trip.to > trip.from ? '沿著樓梯往下走。' : '背著戰利品往上走。'}` : town ? '巴別塔下人來人往，冒險者的喧鬧聲從四面八方湧來。' : (v.area.d || '一般的地下城通道。') + (v.world && v.world.eco ? ' ' + v.world.eco : '') + (v.world && v.world.xenos && v.world.xenos.room ? ` ${v.world.xenos.room.who}說過：B${v.world.xenos.room.f}「${v.world.xenos.room.zn}」後面有縫。` : '') + (v.world && v.world.carry && v.world.carry.length ? ` 帶著：${v.world.carry.map((x) => `${x.n}×${x.q}`).join('、')}。` : '');
   const at = !town && !trip ? v.area.t : null, safe = at === 'safe';
   $('danger').textContent = trip ? '' : town ? '安全' : at === 'safe' ? '安全樓層' : at === 'boss' ? (v.bx && !v.bx.alive ? '樓層主（已討伐）' : '樓層主') : at === 'spring' ? '較安全' : at ? '危險' : '一般';

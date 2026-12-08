@@ -19,4 +19,8 @@ el.textContent = null; t('null 寫成空字串', el.textContent === '' && el.kid
 el.textContent = ''; t('空的再寫空的：照常（沒有節點可保留）', el.textContent === '');
 const m = new Node(1); m.kids = [Object.assign(new Node(3), { data: 'Lv' }), Object.assign(new Node(3), { data: '.1' })]; const w0 = m.writes;
 m.textContent = 'Lv.1'; t('原本是多個節點、字一樣：還是重寫成一個', m.writes === w0 + 1 && m.kids.length === 1, m.kids.length);
+// 每秒都會跑到的位置標題、時鐘：先比對再寫（不然整塊每秒拆掉重建）
+const wsrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'world_ui.js'), 'utf8');
+t('位置標題用 setH', /setH\(\$\('where'\)/.test(src) && !/\$\('where'\)\.innerHTML =/.test(src));
+t('世界時鐘用 setH', /setH\(clk,/.test(wsrc) && !/clk\.innerHTML =/.test(wsrc));
 console.log(`textkeep: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
