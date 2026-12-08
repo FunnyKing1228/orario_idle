@@ -109,4 +109,11 @@ t('隊員退出', cmd(F6, { a: 'w_pexpq' }) === null && !F6.wd.pexp && L3.wd.pex
 // 人數上限
 for (const id of ['m1', 'm2', 'm3']) cmd(mk(id), { a: 'w_pexpj', id: 'gl3' });
 t('最多 4 人', typeof cmd(mk('m4'), { a: 'w_pexpj', id: 'gl3' }) === 'string');
+// 遠征目標 B50：成功時銜接深層營地首達
+{ require(ROOT + '/boss')._state().alive = false;
+  const D50 = mk('pd50', 5, 49); D50.money = 1e7;
+  t('B50 遠征成立', cmd(D50, { a: 'w_pexp', to: 50, sup: 40 }) === null);
+  D50.loc = { f: 49, zone: 'main' }; D50.maxFloor = 50; X.pexpKill(D50);
+  t('B50 遠征成功銜接首達', !D50.wd.pexp && D50.b50Arr && (D50.wd.b50T || []).includes('深層營地的旅人') && D50.log.some((l) => /遠征走到了盡頭/.test(l.s)), JSON.stringify({ arr: D50.b50Arr, t: D50.wd && D50.wd.b50T }));
+}
 console.log(`pexp: ${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
