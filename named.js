@@ -42,7 +42,10 @@ function hour() {
   const deep = Math.max(0, ...A.chars().map((c) => c.maxFloor || 1));
   for (let b = 0; b <= bandOf(Math.min(D.MAX_FLOOR, deep)); b++) {
     if (sc.list.some((x) => bandOf(x.f) === b)) continue;
-    if (sc.next[b] == null) sc.next[b] = now + A.DAY * (NM.cdMin + A.rnd() * (NM.cdMax - NM.cdMin)) * .5;
+    // Z5 傳聞日：特別種較早出現
+    let wait = A.DAY * (NM.cdMin + A.rnd() * (NM.cdMax - NM.cdMin)) * .5;
+    try { const th = require('./world').weekTheme(A.clock().day); if (th && th.k === 'named') wait *= .55; } catch (_) { /* */ }
+    if (sc.next[b] == null) sc.next[b] = now + wait;
     if (now >= sc.next[b]) { birth(b); delete sc.next[b]; }
   }
 }

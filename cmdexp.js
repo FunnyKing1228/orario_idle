@@ -47,7 +47,10 @@ function judge(c) {
   const est = Math.round(real + bold * err + (A.rnd() - .5) * err);
   const mf = P.expDepth(c), hi = Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead, gateMax(c.lv || 1));
   if (hi <= mf) return { err: `${cm.n}：「公會不會讓你再往下了。先把等級提上來。」` };
-  const to = Math.max(mf + 1, Math.min(hi, est));
+  // 沒有治療：指揮官會明顯保守，並說出來
+  let aim = est;
+  if (heal === 0) aim = Math.min(aim, Math.max(mf + 1, Math.round(real - Math.max(1, err * .6))));
+  const to = Math.max(mf + 1, Math.min(hi, aim));
   // 補給：照要推進的層數和人數；指揮 50 以上會多帶信號彈（付得起的話）、人多帶乾糧
   let sup = Math.min(P.PEXP.supMax + team.length * P.CORPS.sup, CX.supBase + CX.supPer * (to - mf + 1) + Math.ceil(team.length / 2));
   const KIT = require('./world')._kit;
@@ -63,8 +66,8 @@ function judge(c) {
   if (cost > can) return { err: `${cm.n}算了算帳：「這次的補給要 ₣${A.fmt(cost)}，眷族現在付不出來。」` };
   // 他說的話
   const lvTxt = lvs[0] === lvs[lvs.length - 1] ? `清一色 Lv.${lvs[0]}` : `主力 Lv.${Math.round(avg)}、最高 Lv.${lvs[0]}`;
-  const read = est - Math.round(real), mood = read >= 2 ? '「我覺得還能再往下推一點。」' : read <= -2 ? '「保險起見，這次不要太深。」' : '「差不多就是這樣。」';
-  const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, est)}。」${est > hi ? `「不過公會只准我們到 B${hi}。」` : ''}${mood}`;
+  const read = aim - Math.round(real), mood = heal === 0 ? '「名單上沒有治療。這次不能推太深，靠換班硬撐。」' : read >= 2 ? '「我覺得還能再往下推一點。」' : read <= -2 ? '「保險起見，這次不要太深。」' : '「差不多就是這樣。」';
+  const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, aim)}。」${aim > hi ? `「不過公會只准我們到 B${hi}。」` : ''}${mood}`;
   return { low: low(c) ? 1 : 0, cm: cm.id, cmN: cm.n, cmd, to, sup, kit, cost, ids: team.map((n) => n.id), n: team.length, heal, why, mf, day: A.clock().day };
 }
 

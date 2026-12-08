@@ -53,6 +53,7 @@ function form(x) {
   return { cmdr: cm ? cm.id : null, squads, kills: 0, log: [], t: 0, swaps: 0, downs: 0 };
 }
 const sqLog = (S, s) => { S.log.push(s); if (S.log.length > 30) S.log.shift(); };
+const memHeal = (q) => { const A = px(); return q.ids.map(A.npcById).filter((n) => n && n.role === 'heal'); };
 
 function step(c, x) {
   const S = x.sq, f = c.loc.f || 1, deep = f >= DEEP ? DEEP_K.dmg : 1;
@@ -111,6 +112,8 @@ H.on('combatTick', (c) => {
     x.sq = form(x); if (!x.sq) return;
     const cm = x.sq.cmdr && A.npcById(x.sq.cmdr);
     sqLog(x.sq, `${cm ? cm.n : '後援隊'}把後援隊分成 ${x.sq.squads.length} 個小隊：${x.sq.squads.map((q) => `${q.n}（${DUTY[q.duty]}）`).join('、')}。`);
+    const healN0 = x.sq.squads.flatMap((q) => q.ids.map(A.npcById).filter((n) => n && n.role === 'heal')).length;
+    if (!healN0) sqLog(x.sq, '支援小隊沒有治療——只能靠自然回血與換班。');
     if ((c.loc.f || 0) >= SCOUT_MIN_F) sqLog(x.sq, '不打仗的小隊分頭去找往下的樓梯。');
     sqLog(x.sq, `你在前線（不佔小隊名額）——眼前的怪你來打；${DUTY.van}替你擋、${DUTY.atk}清周圍，支援補血、後備換班。`);
   }
@@ -163,9 +166,16 @@ function view(c) {
   const A = px(), cm = S.cmdr && A.npcById(S.cmdr);
   const van = S.squads.find((q) => q.duty === 'van' && q.st === 'ok');
   const atk = S.squads.find((q) => q.duty === 'atk' && q.st === 'ok');
+  const sup = S.squads.find((q) => q.duty === 'sup' && q.st === 'ok');
+  const all = S.squads.flatMap((q) => q.ids.map(A.npcById).filter(Boolean));
+  const healN = all.filter((n) => n.role === 'heal').length;
+  const mageN = all.filter((n) => n.role === 'back' || n.wt === 'staff').length;
+  const hard = S.squads.some((q) => q.hard);
+  const field = !!(sup && memHeal(sup).some((n) => n.lv >= 3));
   return {
     cmdr: cm ? { n: cm.n, cmd: CM().cmdOf(cm), r: CM().rankOf(CM().cmdOf(cm)) } : null,
     kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, log: S.log.slice(-6),
+    healN, mageN, field, hard,
     me: { front: true, cover: van ? van.n : null, tip: '你在前線（不佔小隊）。眼前的怪由你打；先鋒替你擋、主攻清周圍（戰果加總），支援補血、後備換班。' },
     how: van || atk
       ? `眼前這幾隻是你在打${van ? `・${van.n}守你` : ''}${atk ? `・${atk.n}清周圍` : ''}`

@@ -24,7 +24,11 @@
     else if (!CAT && Date.now() - lastReq > 3000) { lastReq = Date.now(); OI.cmd('artscat'); }
   });
 
-  const SUBS = [['gam', '戰術清單'], ['art', '武技'], ['mag', '魔法'], ['sty', '流派']];
+  // 兩層：出招＝戰術；研究＝武技／魔法／流派（減少戰鬥時資訊噪音）
+  const TOP = [['gam', '出招'], ['study', '研究']];
+  const STUDY = [['art', '武技'], ['mag', '魔法'], ['sty', '流派']];
+  let studySub = (() => { try { const s = localStorage.getItem('oi_axstudy'); return STUDY.some(([k]) => k === s) ? s : 'art'; } catch (_) { return 'art'; } })();
+  const topOf = (cur) => cur === 'gam' ? 'gam' : 'study';
   const el = OI.tab('arts', '戰技', render, 'forge'); // 獨立的分頁，放在「裝備」後面（原本是「設定」底下的子分頁）
   el.innerHTML = '<div class="dim">讀取中…</div>';
 
@@ -102,10 +106,20 @@
     const ax = v.ax;
     if (!ax || !CAT) { OI.once('x_ax_wait', 1, () => { delete OI.keys.x_ax_head; page.innerHTML = '<div class="dim">讀取中…</div>'; }); return; }
     const town = !!v.loc.town;
-    if (!OI.keys.x_ax_head) instinctSub = 'gam'; // 回到戰技先看戰術
-    const current = subFor(ax), supported = !!ax.instinct?.supported;
-    OI.once('x_ax_head', [current, supported, ax.wt], () => {
-      page.innerHTML = `<div class="ax-subs">${SUBS.map(([k, n]) => `<button class="btn small ${k === current ? 'on' : ''}" data-axsub="${k}">${supported && k === 'gam' ? esc(CAT.wtype[ax.wt]) + '戰術' : n}</button>`).join('')}</div><div class="ax-body"></div>`;
+    if (!OI.keys.x_ax_head) instinctSub = 'gam'; // 回到戰技先看出招
+    let current = subFor(ax);
+    if (current !== 'gam' && !STUDY.some(([k]) => k === current)) current = studySub;
+    if (current !== 'gam') studySub = current;
+    const top = topOf(current), supported = !!ax.instinct?.supported;
+    OI.once('x_ax_head', [top, current, supported, ax.wt], () => {
+      const topBtns = TOP.map(([k, n]) => {
+        const label = k === 'gam' && supported ? esc(CAT.wtype[ax.wt]) + '出招' : n;
+        return `<button class="btn small ${k === top ? 'on' : ''}" data-axtop="${k}">${label}</button>`;
+      }).join('');
+      const studyBtns = top === 'study'
+        ? `<div class="ax-subs ax-study">${STUDY.map(([k, n]) => `<button class="btn small ${k === current ? 'on' : ''}" data-axsub="${k}">${n}</button>`).join('')}</div>`
+        : '';
+      page.innerHTML = `<div class="ax-subs">${topBtns}</div>${studyBtns}<div class="ax-body"></div>`;
       for (const k in OI.keys) if (k.startsWith('x_ax_') && k !== 'x_ax_head') delete OI.keys[k];
     });
     const body = page.querySelector('.ax-body'); if (!body) return;
@@ -451,10 +465,17 @@
   document.body.addEventListener('click', (e) => {
     const jp = e.target.closest('[data-axjump]');
     if (jp) { const sec = document.querySelector(`[data-trunk="${jp.dataset.axjump}"]`); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    const b = e.target.closest('[data-axsub],[data-axmode],[data-axg],[data-axgspell],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axunlearn],[data-axcb]');
+    const b = e.target.closest('[data-axtop],[data-axsub],[data-axmode],[data-axg],[data-axgspell],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axunlearn],[data-axcb]');
     if (!b || b.disabled) return;
     const d = b.dataset;
+    if (d.axtop) {
+      const next = d.axtop === 'gam' ? 'gam' : studySub;
+      if (OI.V?.ax?.instinct?.supported) instinctSub = next;
+      else { sub = next; try { localStorage.setItem('oi_axsub', sub); } catch (_) {} }
+      return OI.rerender();
+    }
     if (d.axsub) {
+      studySub = d.axsub; try { localStorage.setItem('oi_axstudy', studySub); } catch (_) {}
       if (OI.V?.ax?.instinct?.supported) instinctSub = d.axsub;
       else { sub = d.axsub; try { localStorage.setItem('oi_axsub', sub); } catch (_) {} }
       return OI.rerender();

@@ -141,7 +141,10 @@ function odTick() {
   const M = MK().M, old = ods().filter((o) => t - o.at > OD_LIFE);
   if (old.length) { M.orders = ods().filter((o) => !old.includes(o)); for (const o of old) odBack(o, '貼了兩天沒有人接'); MK().bump(); }
   const S = smiths(); if (!S.length) return;
-  if (ods().filter((o) => o.npc).length >= NPC_MAX || t - (M.onpc || 0) < NPC_GAP) return;
+  // Z5 鍛冶委託日：NPC 單上限 +1、間隔縮短
+  let gap = NPC_GAP, maxN = NPC_MAX;
+  try { const th = require('./world').weekTheme(require('./world').clock().day); if (th && th.k === 'order') { gap = NPC_GAP * .5; maxN = NPC_MAX + 1; } } catch (_) { /* */ }
+  if (ods().filter((o) => o.npc).length >= maxN || t - (M.onpc || 0) < gap) return;
   M.onpc = t;
   const top = Math.max(...S.map((c) => c.maxFloor || 1)), band = I.bandOf(top);
   const L = Object.entries(D.GEAR).filter(([, g]) => g.src === 'craft' && g.b <= band); if (!L.length) return;
