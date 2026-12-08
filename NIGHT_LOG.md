@@ -1400,3 +1400,9 @@
 - inline 間距（UI_GUIDE）：清掉最後 5 處 style="margin-top…"，改用 .mt。
 - 驗證：改後研究三頁 375 px 無橫捲、<30 px 目標 0、<11 px 字 0、停用按鈕都有原因；node tests/run.js 98 檔 2756 項全部通過。mkboot 已還原。只改前端，重新整理就生效。
 - commit 5de189d
+
+## 2026-12-09 全介面自動爬查（tests/ui_crawl.js）
+- 前幾輪的稽核只走 5 種子分頁鍵；找出畫面上全部 19 種「切換」鍵，排除會花錢／改狀態的（捐獻 data-wk、組隊選人 data-pk、提示 data-d），其餘 16 種都走。
+- 375×812：1178 個畫面狀態——橫捲 0、<30px 可點 0、<11px 字 0、停用沒原因 0（前幾輪修的都生效）。1024×768：兩欄 260＋720，54 個子頁橫捲 0。
+- 這輪沒有要修的；把爬查腳本存成 tests/ui_crawl.js（瀏覽器 console 用，不會被 run.js 跑到），UI_AUDIT.md 補上近幾輪紀錄、「戰技分頁沒驗」劃掉、sess crash 那筆改已修（engine 早有防呆）。
+- 驗證：node --check 通過；node tests/run.js 98 檔 2759 項全部通過。mkboot 已還原。
