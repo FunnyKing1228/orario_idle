@@ -55,12 +55,24 @@ t('別的區域不會出現', (() => { const L = c.loc; c.loc = { f: N.f, zone: 
   t('牠不在了、留下紀錄', !sc.list.includes(N) && sc.hist.some((h) => h.by === c.name && h.n === N.n));
   t('新聞寫誰打倒的', W.news.some((n) => JSON.stringify(n).includes(`被${c.name}`)));
   t('不再找牠', c.nmHunt == null);
-  t('段落進入冷卻', sc.next[NM.bandOf(N.f)] > W.sec); }
+  t('段落進入冷卻', sc.next[NM.bandOf(N.f)] > W.sec);
+  t('第 1 隻特別種稱號', c.wd.nmN === 1 && (c.wd.nmT || []).includes('追傳聞的人') && c.log.some((l) => /追傳聞的人/.test(l.s))); }
 // 再殺一次（同一隻）不會再給
-{ const e0 = c.exc; H.run('kill', c, { named: N.id }); t('同一隻不會給第二次', c.exc === e0); }
+{ const e0 = c.exc, n0 = c.wd.nmN; H.run('kill', c, { named: N.id }); t('同一隻不會給第二次', c.exc === e0 && c.wd.nmN === n0); }
 
 // 6. 過期：離開＋傳聞
 { const L = sc.list[0]; L.until = W.sec - 1; const n0 = W.news.length; NM.hour();
   t('兩天沒人打倒就離開', !sc.list.includes(L));
   t('離開有傳聞', W.news.slice(n0).some((n) => JSON.stringify(n).includes('【傳聞】'))); }
+// 第 5 隻特別種稱號（模擬累積）
+{ c.wd.nmN = 4; c.wd.nmT = ['追傳聞的人']; c.log = [];
+  const fake = { id: 'nm5', f: 3, z: 'main', k: 'goblin', n: '「測試」五號', up: 1, until: W.sec + 1e6 };
+  sc.list.push(fake); H.run('kill', c, { named: fake.id, n: fake.n });
+  t('第 5 隻特別種稱號', c.wd.nmN === 5 && (c.wd.nmT || []).includes('特別種的剋星') && c.log.some((l) => /特別種的剋星/.test(l.s)));
+  const nTitle = c.log.filter((l) => /特別種的剋星/.test(l.s)).length;
+  c.wd.nmN = 4; const fake2 = { id: 'nm6', f: 3, z: 'main', k: 'goblin', n: '「測試」六號', up: 1, until: W.sec + 1e6 };
+  sc.list.push(fake2); H.run('kill', c, { named: fake2.id, n: fake2.n });
+  t('特別種稱號不重複', c.wd.nmT.filter((x) => x === '特別種的剋星').length === 1 && c.log.filter((l) => /特別種的剋星/.test(l.s)).length === nTitle);
+  const v = H.merge('worldView', c).named; t('畫面有稱號', (v.titles || []).includes('特別種的剋星') && v.nmN >= 5, v);
+}
 console.log(`named: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

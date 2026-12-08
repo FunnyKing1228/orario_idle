@@ -75,6 +75,11 @@ function spawned(c, m) {
   H.api.log(c, 'danger ev', fill(X().pick(LINES.meet), { n: N.n }));
 }
 H.on('spawned', (c, m) => spawned(c, m));
+const NM_TITLE = [[1, '追傳聞的人'], [5, '特別種的剋星']];
+function nmTitle(c, t) {
+  const d = X().wdOf(c); d.nmT = d.nmT || []; if (d.nmT.includes(t)) return false;
+  d.nmT.push(t); d.ver++; return true;
+}
 H.on('kill', (c, m) => {
   if (!m || !m.named) return;
   const A = X(), N = S().list.find((x) => x.id === m.named); if (!N) return;
@@ -82,6 +87,12 @@ H.on('kill', (c, m) => {
   const it = require('./items').rollDrop(H.api.R, N.f, true, 1); if (it) H.api.pickUp(c, it);
   A.addNews(`【傳聞】B${N.f} 的${N.n}被${c.name}${A.wdOf(c).god ? `（${A.famN(A.wdOf(c).god)}）` : ''}打倒了。`, 'bounty', true);
   gone(N, c);
+  // 打倒特別種累積稱號（同一隻不會再進這裡；不加成長）
+  const d = A.wdOf(c); d.nmN = (d.nmN || 0) + 1;
+  for (const [n, tn] of NM_TITLE) if (d.nmN === n && nmTitle(c, tn)) {
+    H.api.log(c, 'feat', `酒館裡有人把你的名字跟「傳聞中的怪物」寫在一起：「已經打倒 ${n} 隻了。」——你得到稱號「${tn}」。`);
+    A.inbox(c, `【傳聞】你得到稱號「${tn}」。`, 'loot ev');
+  }
 });
 
 // 去找牠：往那一層那一區走（要到過那一層）
@@ -97,8 +108,8 @@ function hunt(c, id) {
 }
 H.on('command', (c, m) => (m.a === 'nm_hunt' ? hunt(c, String(m.id)) : undefined));
 H.on('worldView', (c) => {
-  const A = X(), sc = S();
-  return { named: { list: sc.list.map((N) => ({ id: N.id, n: N.n, f: N.f, zn: zoneN(N.f, N.z), up: N.up, left: Math.max(0, Math.round((N.until - A.W.sec) / 60)), can: (c.maxFloor || 1) >= N.f, hunt: c.nmHunt === N.id })), hist: sc.hist.slice(-3).reverse() } };
+  const A = X(), sc = S(), d = A.wdOf(c);
+  return { named: { list: sc.list.map((N) => ({ id: N.id, n: N.n, f: N.f, zn: zoneN(N.f, N.z), up: N.up, left: Math.max(0, Math.round((N.until - A.W.sec) / 60)), can: (c.maxFloor || 1) >= N.f, hunt: c.nmHunt === N.id })), hist: sc.hist.slice(-3).reverse(), titles: (d.nmT || []).slice(), nmN: d.nmN || 0 } };
 });
 
-module.exports = { NM, S, birth, hour, gone, spawned, hunt, bandOf };
+module.exports = { NM, NM_TITLE, S, birth, hour, gone, spawned, hunt, bandOf };
