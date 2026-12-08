@@ -152,6 +152,7 @@ function addLog(list) {
 
 // ---------------- 跳數字 ----------------
 function float(el, text, cls = '') {
+  if (document.hidden) return; // 沒在看：計時器被暫停，數字會一直卡在畫面上
   const f = document.createElement('span');
   f.className = 'float ' + cls; f.textContent = text;
   el.appendChild(f); setTimeout(() => f.remove(), 950);
@@ -233,6 +234,7 @@ let monArea = '', monMinH = 0;
 // 切回這個分頁：清掉背景期間沒演完的倒下卡片，預留的高度重新量
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
+  for (const f of document.querySelectorAll('.float')) f.remove(); // 背景期間沒飄完的數字
   const box = $('mons'); if (!box) return;
   for (const el of box.querySelectorAll('.mon.dying')) el.remove();
   monMinH = 0; box.style.minHeight = '';
