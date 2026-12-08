@@ -39,6 +39,16 @@ t('上新聞', JSON.stringify(W.news || []).includes('抵達了 B22'));
 const B = mk('pb'); cmd(B, { a: 'w_pexp', to: 21, sup: 20 }); B.loc = { f: 20, zone: 'x' }; X.pexpKill(B); B.loc = { town: true }; X.pexpTown(B, true); t('倒下失敗', !B.wd.pexp);
 // 期限
 const C = mk('pc'); cmd(C, { a: 'w_pexp', to: 21, sup: 20 }); W.sec += 1800 * 3 + 10; X.pexpHour(); t('超過三天失敗', !C.wd.pexp);
+// 沒到目標但推進過：逾期／解散拿一半的推進報酬；倒下沒有；沒推進也沒有（12-08）
+{ const P1 = mk('pp1', 3, 20); cmd(P1, { a: 'w_pexp', to: 24, sup: 20 }); P1.loc = { f: 22, zone: 'x' }; X.pexpKill(P1); const m1 = P1.money; W.sec += 1800 * 3 + 10; X.pexpHour();
+  const r1 = P1.wd.pexpRes; t('逾期：推進 2 層有報酬', !P1.wd.pexp && r1 && r1.gain === 2 && r1.v > 0 && P1.money === m1 + r1.v, r1);
+  const P2 = mk('pp2', 3, 20); cmd(P2, { a: 'w_pexp', to: 24, sup: 20 }); P2.loc = { f: 21, zone: 'x' }; X.pexpKill(P2); P2.loc = { town: true }; const m2 = P2.money; cmd(P2, { a: 'w_pexpq' });
+  const r2 = P2.wd.pexpRes; t('解散：推進 1 層有報酬，是 2 層的一半', r2 && r2.gain === 1 && r2.v > 0 && Math.abs(r2.v * 2 - r1.v) <= 1 && P2.money === m2 + r2.v, [r2 && r2.v, r1 && r1.v]);
+  const P3 = mk('pp3', 3, 20); cmd(P3, { a: 'w_pexp', to: 24, sup: 20 }); P3.loc = { f: 23, zone: 'x' }; X.pexpKill(P3); P3.loc = { town: true }; const m3 = P3.money; X.pexpTown(P3, true);
+  t('倒下：沒有推進報酬', P3.money === m3 && !(P3.wd.pexpRes && P3.wd.pexpRes.v), P3.wd.pexpRes && P3.wd.pexpRes.v);
+  const P4 = mk('pp4', 3, 20); cmd(P4, { a: 'w_pexp', to: 24, sup: 20 }); P4.loc = { town: true }; const m4 = P4.money; cmd(P4, { a: 'w_pexpq' });
+  t('沒往下推：沒有', P4.money === m4 && !P4.wd.pexpRes.v);
+}
 // 第二個抵達不覆蓋紀錄
 const G = mk('pg', 3, 21); cmd(G, { a: 'w_pexp', to: 22, sup: 20 }); G.loc = { f: 21, zone: 'x' }; G.maxFloor = 22; X.pexpKill(G); t('紀錄留給第一個', W.deepRec[22].n === 'pa');
 // 解散
