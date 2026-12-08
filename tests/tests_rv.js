@@ -73,6 +73,24 @@ t('里維拉氣氛日誌', A.rvMood === 1 && A.log.some((l) => /里維拉/.test(
 const nMood = A.log.length; RV.rvCampMood(A);
 t('氣氛不重複', A.log.length === nMood);
 H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
+// 遇襲氣氛：走進 B18／B16 給一句；同趟不重複；回地面清旗
+{ W.rv.raid = { st: 'on', until: W.sec + 100, kills: {}, names: {}, npc: 0 };
+  A.rvRaidMood = 0; A.loc = { f: 18, zone: 'rivira' }; A.log = [];
+  RV.rvRaidMood(A);
+  t('遇襲氣氛日誌', A.rvRaidMood === 1 && A.log.some((l) => /里維拉遇襲/.test(l.s)), A.log.map((l) => l.s));
+  const nRaid = A.log.length; RV.rvRaidMood(A);
+  t('遇襲氣氛不重複', A.log.length === nRaid);
+  A.rvRaidMood = 0; A.loc = { f: 16, zone: 'main' }; A.log = [];
+  RV.rvRaidMood(A);
+  t('B16 遇襲氣氛', A.rvRaidMood === 1 && A.log.some((l) => /里維拉遇襲/.test(l.s)));
+  W.rv.raid = { st: 'soon', at: W.sec + 10, kills: {}, names: {}, npc: 0 };
+  A.rvRaidMood = 0; A.log = []; RV.rvRaidMood(A);
+  t('預告中不唸遇襲氣氛', !A.rvRaidMood && !A.log.length);
+  W.rv.raid = { st: 'on', until: W.sec + 100, kills: {}, names: {}, npc: 0 };
+  A.rvRaidMood = 1; H.run('town', A, false);
+  t('回地面清遇襲氣氛旗', A.rvRaidMood === 0);
+  W.rv.raid = null;
+}
 // 第 5 次守城稱號（直接模擬累積）
 { A.wd.rvHoldN = 4; A.wd.rvT = ['守過里維拉的人']; A.log = [];
   W.rv.raid = { st: 'on', until: W.sec + 10, kills: { [A.id]: 40 }, names: { [A.id]: A.name }, npc: 0 };
