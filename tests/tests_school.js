@@ -142,4 +142,22 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   t('學生清單：今天來你家的排前面', (() => { const L = H.merge('worldView', c).sch.stu; const i = L.findIndex((x) => !x.mine); return i < 0 || L.slice(i).every((x) => !x.mine); })());
   t('畫面：老師、稱號', (() => { const v = H.merge('worldView', c).sch; return v.teach.length === 3 && v.titles.length >= 2 && v.stu.some((x) => x.back); })());
 }
+// 實習累積稱號（平安結算才算）
+{ const sc = SC.S(); SC.dock(sc, A.clock().day); c.loc = { town: true }; c.intern = null; c.wd.schIntN = 2; c.wd.schT = (c.wd.schT || []).filter((x) => !SC.INT_TITLE.some(([, tn]) => tn === x));
+  for (const x of sc.stu) { x.vis = 'loki'; x.int = {}; }
+  const st = sc.stu[0]; st.vis = 'hestia'; st.aff = {};
+  E.command(c, { a: 'sch_intern', id: st.id }); c.intern.kills = 40; c.loc = { town: true }; c.log = []; H.run('town', c, false);
+  t('第 3 趟實習稱號', c.wd.schIntN === 3 && (c.wd.schT || []).includes('帶過實習生的人') && c.log.some((l) => /帶過實習生的人/.test(l.s)));
+  c.wd.schIntN = 9; const st2 = sc.stu[1]; st2.vis = 'hestia'; st2.aff = {}; st2.int = {};
+  E.command(c, { a: 'sch_intern', id: st2.id }); c.intern.kills = 40; c.log = []; H.run('town', c, false);
+  t('第 10 趟實習稱號', c.wd.schIntN === 10 && (c.wd.schT || []).includes('學區的實習老師'));
+  const nTitle = c.log.filter((l) => /學區的實習老師/.test(l.s)).length;
+  c.wd.schIntN = 9; const st3 = sc.stu[2]; st3.vis = 'hestia'; st3.aff = {}; st3.int = {};
+  E.command(c, { a: 'sch_intern', id: st3.id }); c.intern.kills = 40; H.run('town', c, false);
+  t('實習稱號不重複', c.wd.schT.filter((x) => x === '學區的實習老師').length === 1 && c.log.filter((l) => /學區的實習老師/.test(l.s)).length === nTitle);
+  // 折返不加次數
+  const n0 = c.wd.schIntN; const st4 = sc.stu[3]; st4.lv = 1; st4.vis = 'hestia'; st4.aff = { sc: 20 }; st4.int = {};
+  E.command(c, { a: 'sch_intern', id: st4.id }); c.loc = { f: 8, zone: 'x' }; H.run('kill', c, {});
+  t('折返不加實習次數', c.wd.schIntN === n0 && !c.intern);
+}
 console.log(`school: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

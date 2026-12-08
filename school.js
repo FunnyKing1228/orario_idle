@@ -152,6 +152,7 @@ const INT_TALK = {
   150: ' 喘著氣跟上來：「這、這就是冒險者的日常嗎……」',
 };
 const INT_BYE = { S: '「我……我以後也想變成這樣的冒險者！」', A: '「今天真的學到好多！」', B: '「謝謝你帶我下去。」', C: '「下次可以再帶我去嗎？」' };
+const INT_TITLE = [[3, '帶過實習生的人'], [10, '學區的實習老師']];
 const MOCK = { n: 3, winAff: 5, loseAff: 8, winP: 2, loseP: 1 };
 const capOf = (s) => INT.cap[s.lv] || 5;
 const sp = (c, v) => { const d = X().wdOf(c); d.schP = (d.schP || 0) + v; d.ver++; };
@@ -218,6 +219,12 @@ function endIntern(c, why) {
     add(G[2]); sp(c, Math.round(G[3] * (1 + .5 * Math.max(0, L.length - 1)))); for (const y of L) y.learn = c.wt;
     const own = (I.own || []).filter((a) => a.k > 0).sort((x, y) => y.k - x.k);
     A.inbox(c, `【學區】實習結束。${I.n} 跟著你打倒了 ${I.kills} 隻${own.length ? `（自己出手打倒的：${own.map((a) => `${a.n} ${a.k}`).join('、')}）` : ''}${(I.hurt || []).length ? `，${I.hurt.length} 人受了傷` : ''}，評分 ${G[1]}。學區點數 +${Math.round(G[3] * (1 + .5 * Math.max(0, L.length - 1)))}。${INT_BYE[G[1]]}`, 'loot ev');
+    // 平安結算的實習累積稱號（倒下／折返／開船不算）
+    const d = A.wdOf(c); d.schIntN = (d.schIntN || 0) + 1;
+    for (const [n, tn] of INT_TITLE) if (d.schIntN === n && title(c, tn)) {
+      H.api.log(c, 'feat', `學區的老師在名簿上畫了一個圈：「你已經平安帶完 ${n} 趟實習了。」——你得到稱號「${tn}」。`);
+      A.inbox(c, `【學區】你得到稱號「${tn}」。`, 'loot ev');
+    }
   }
   A.W.ver++;
 }
@@ -366,4 +373,4 @@ function festShow(c) {
 }
 H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : m.a === 'sch_show' ? festShow(c) : undefined));
 
-module.exports = { internView, internAll, INT_TALK, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };
+module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };
