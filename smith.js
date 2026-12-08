@@ -117,6 +117,7 @@ function odCancel(c, m) {
   MK().M.orders = ods().filter((x) => x !== o); odBack(o, '撤下了'); MK().bump(); MK().deliver(c);
   return null;
 }
+const OD_TITLE = [[3, '接過委託的鍛冶'], [10, '公會指名的鍛冶']];
 function odTake(c, m) {
   if (!has(c, 'smith')) return '只有恩惠上有「鍛冶」的人能接打造委託。';
   if (!c.loc.town || c.trip) return '要在地面才能打（爐子在工坊）。';
@@ -130,6 +131,12 @@ function odTake(c, m) {
     const p = MK().payOf(o.by); p.items.push(it); p.note.push(`${c.name}接了你的委託，打好了${odName(o)}，刻著「${c.name} 作」。`);
     X.log(c, 'loot', `你接下${o.bn}的委託，打好了${odName(o)}${pk}。工錢 ₣${X.fmt(o.pay)} 入帳，東西交給公會轉交。`);
     const b = require('./party').chars().find((x) => x.id === o.by); if (b && b.online) MK().deliver(b);
+  }
+  // 接單打完累積稱號（不加成長）
+  const d = c.wd || (c.wd = {}); d.odN = (d.odN || 0) + 1; d.odT = d.odT || [];
+  for (const [n, tn] of OD_TITLE) if (d.odN === n && !d.odT.includes(tn)) {
+    d.odT.push(tn); d.ver = (d.ver || 0) + 1;
+    X.log(c, 'feat', `工房的爐火邊，公會的人把你的名字寫進鍛冶名簿：「接完 ${n} 張委託了。」——你得到稱號「${tn}」。`);
   }
   MK().bump();
   return null;
@@ -154,7 +161,8 @@ function odTick() {
   MK().bump();
 }
 function odView(c) {
-  return { can: has(c, 'smith'), list: ods().map((o) => ({ id: o.id, bn: o.bn, npc: !!o.npc, mine: o.by === c.id, n: odName(o), q: o.q, picks: o.picks.map((s) => I.AFFIX[s].n), pay: o.pay, left: Math.max(0, Math.round((o.at + OD_LIFE - Date.now()) / 3600000)) })), max: OD_MAX };
+  const d = c.wd || {};
+  return { can: has(c, 'smith'), list: ods().map((o) => ({ id: o.id, bn: o.bn, npc: !!o.npc, mine: o.by === c.id, n: odName(o), q: o.q, picks: o.picks.map((s) => I.AFFIX[s].n), pay: o.pay, left: Math.max(0, Math.round((o.at + OD_LIFE - Date.now()) / 3600000)) })), max: OD_MAX, titles: (d.odT || []).slice(), odN: d.odN || 0 };
 }
 H.on('worldTick', () => { try { odTick(); } catch (e) { console.error('委託單', e.message); } });
 
@@ -171,4 +179,4 @@ H.on('command', (c, m) => {
   return undefined;
 });
 
-module.exports = { odPost, odCancel, odTake, odTick, odView, ods, _odReset: () => { lastOd = 0; }, MIX, mix, mixTick, mixOn, smithLines, smithDone, smithPicks, craftCost, has };
+module.exports = { odPost, odCancel, odTake, odTick, odView, ods, OD_TITLE, _odReset: () => { lastOd = 0; }, MIX, mix, mixTick, mixOn, smithLines, smithDone, smithPicks, craftCost, has };

@@ -26,6 +26,7 @@ const sm0 = S.money, sn0 = S.smithN || 0;
 t('接單', cmd(S, { a: 'od_take', id: o.id }) === null && S.money - sm0 === min && S.smithN === sn0 + 1);
 t('委託消失', MK.M.orders.length === 0);
 t('買家拿到（在線、在地面）', B.inv.some((it) => it.maker === S.name && it.lines[0].s === 'crit'), JSON.stringify(B.inv.map((i) => [i.maker, i.lines && i.lines.map((l) => l.s)])));
+t('接單計次', S.wd.odN === 1);
 // 撤下：退回
 for (const [n, q] of Object.entries(need.need)) B.mats[n] = q;
 const bm = B.money; cmd(B, { a: 'od_post', k: gk, q: 'fine', pay: min });
@@ -45,5 +46,22 @@ SM._odReset(); SM.odTick(); t('NPC 單有間隔（30 分鐘一張）', MK.M.orde
 H.run('worldSave', process.env.DATA_DIR); const j = JSON.parse(fs.readFileSync(process.env.DATA_DIR + '/market.json')); t('存檔有 orders', Array.isArray(j.orders));
 // view
 const v = H.merge('view', S); t('view od', v.od && v.od.can === true);
+// 接單累積稱號
+{ S.wd.odN = 2; S.wd.odT = []; S.log = [];
+  for (const [n, q] of Object.entries(need.need)) B.mats[n] = (B.mats[n] || 0) + q;
+  cmd(B, { a: 'od_post', k: gk, q: 'fine', pay: min });
+  t('第 3 張委託稱號', cmd(S, { a: 'od_take', id: MK.M.orders[0].id }) === null && S.wd.odN === 3 && (S.wd.odT || []).includes('接過委託的鍛冶') && S.log.some((l) => /接過委託的鍛冶/.test(l.s)));
+  S.wd.odN = 9; S.log = [];
+  for (const [n, q] of Object.entries(need.need)) B.mats[n] = (B.mats[n] || 0) + q;
+  cmd(B, { a: 'od_post', k: gk, q: 'fine', pay: min });
+  t('第 10 張委託稱號', cmd(S, { a: 'od_take', id: MK.M.orders[0].id }) === null && S.wd.odN === 10 && (S.wd.odT || []).includes('公會指名的鍛冶'));
+  const nTitle = S.log.filter((l) => /公會指名的鍛冶/.test(l.s)).length;
+  S.wd.odN = 9;
+  for (const [n, q] of Object.entries(need.need)) B.mats[n] = (B.mats[n] || 0) + q;
+  cmd(B, { a: 'od_post', k: gk, q: 'fine', pay: min });
+  cmd(S, { a: 'od_take', id: MK.M.orders[0].id });
+  t('委託稱號不重複', S.wd.odT.filter((x) => x === '公會指名的鍛冶').length === 1 && S.log.filter((l) => /公會指名的鍛冶/.test(l.s)).length === nTitle);
+  const ov = SM.odView(S); t('odView 稱號', (ov.titles || []).includes('公會指名的鍛冶') && ov.odN >= 10);
+}
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
