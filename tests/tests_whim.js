@@ -54,7 +54,9 @@ t('沒發展不能重選', typeof X.whimBuy(A, 'redev') === 'string');
   const killN = () => { E.spawn(A, 'goblin'); const m = A.mons.pop(); m.elite = true; A.cnt.kill = (A.cnt.kill || 0) + 1; H.run('kill', A, m); };
   A.wd.whim = { t: 'elite', n: 1, p: 0, f: 6, line: 'x', done: 0, wk: X.whimWk() };
   killN();
-  t('同眷族同層完成多 1 點', A.wd.whim.done && A.wd.whimPts === before + 3, [A.wd.whimPts, before, A.log.slice(-1)]);
+  const th = require(ROOT + '/world').weekTheme(require(ROOT + '/world').clock().day);
+  const expect = before + 2 + 1 + (th.k === 'whim' ? 1 : 0); // 基礎＋同眷族＋神意日
+  t('同眷族同層完成多 1 點', A.wd.whim.done && A.wd.whimPts === expect, [A.wd.whimPts, expect, th.k, A.log.slice(-1)]);
 }
 // 新的一週
 A.loc = { town: true }; W.sec += 1800 * 7; H.run('town', A, false); t('新的一週換新的', A.wd.whim.wk === X.whimWk() && !A.wd.whim.done);

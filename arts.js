@@ -445,6 +445,9 @@ function condTarget(c, p, g) {
     // 組隊：隊友 HP 低、怪物正在打隊友（回傳那隻怪）
     case 'allyHpLt': return PA().alive(c).some((y) => y.hp / y.s.maxhp * 100 < x) ? null : false;
     case 'allyHit': { const al = PA().alive(c); if (!al.length) return false; return find((m) => !m.ext && !!PA().topOf(c, m)); }
+    // 護衛：委託人血低／怪正在衝他（escHit 後 cd 表示剛被打）
+    case 'escHpLt': { const e = c.wd && c.wd.esc; return e && e.on && e.hp / e.max * 100 < x ? null : false; }
+    case 'escHit': { const e = c.wd && c.wd.esc; return e && e.on && (e.cd > 0 || e.away) ? null : false; }
   }
   return false;
 }
@@ -470,7 +473,7 @@ function usable(c, p, act, tg) {
     case 'guard': return !on(c.arts.st, 'guard') && !on(c.arts.st, 'roar') && !has(c, 'b_ks_thirst');
     case 'potion': return c.potions > 0 && c.hp < p.maxhp && !(madOn(c, p) && c.hp >= p.maxhp * .25);
     case 'flee': return !madOn(c, p);
-    case 'taunt': return !!c.mons.length && !(c.arts.cd.taunt > 0) && (PA().alive(c).length > 0 || c.mons.some((m) => m.ext || m.co));
+    case 'taunt': return !!c.mons.length && !(c.arts.cd.taunt > 0) && (PA().alive(c).length > 0 || c.mons.some((m) => m.ext || m.co) || !!(c.wd && c.wd.esc && c.wd.esc.on));
   }
   const [t, k] = act.split(':');
   if (t === 'art') return !!tg && artReady(c, k);

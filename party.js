@@ -191,7 +191,11 @@ function taunt(c, who) {
     ag[tkey(c, m, key)] = top * 1.2 + 30;
     m.taunt = 6;
   }
-  if (who === 'me') { c.arts.cd.taunt = PD.TAUNT.cd; log(c, 'me', '你大喝一聲，把怪物的注意力全部拉到自己身上！'); }
+  if (who === 'me') {
+    c.arts.cd.taunt = PD.TAUNT.cd;
+    const esc = c.wd && c.wd.esc && c.wd.esc.on;
+    log(c, 'me', esc ? `【護衛】你大喝一聲，把怪物從${c.wd.esc.who}身邊拉回來！` : '你大喝一聲，把怪物的注意力全部拉到自己身上！');
+  }
   else { who.cd.taunt = PD.TAUNT.cd; log(c, 'ally', `${who.n} 舉起武器大吼：「看這邊！」——怪物轉向了 ${who.n}。`); }
 }
 

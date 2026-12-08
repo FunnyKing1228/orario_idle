@@ -81,7 +81,12 @@ const tickAll = (n = 1) => { for (let i = 0; i < n; i++) { T += .5; E.tick(world
   m2.ag = null; A.setGam(c,[{ c: 'allyHit', a: 'taunt' }]); c.arts.cd = {};
   t('條件「有怪在打隊友」', A.condTarget(c, p, { c: 'allyHit' }) === m2);
   for (const a of c.party.mem) a.hp = a.s.maxhp * .3;
-  t('條件「有隊友 HP <」', A.condTarget(c, p, { c: 'allyHpLt', x: 50 }) === null && A.condTarget(c, p, { c: 'allyHpLt', x: 20 }) === false); }
+  t('條件「有隊友 HP <」', A.condTarget(c, p, { c: 'allyHpLt', x: 50 }) === null && A.condTarget(c, p, { c: 'allyHpLt', x: 20 }) === false);
+  // 護衛委託人條件
+  c.wd = c.wd || {}; c.wd.esc = { on: true, who: '學者', hp: 20, max: 100, cd: 0, away: 0 };
+  t('條件「委託人 HP <」', A.condTarget(c, p, { c: 'escHpLt', x: 40 }) === null && A.condTarget(c, p, { c: 'escHpLt', x: 10 }) === false);
+  c.wd.esc.cd = 3; t('條件「有怪在打委託人」', A.condTarget(c, p, { c: 'escHit' }) === null);
+  c.wd.esc = null; }
 
 // ---------------- 4. 隊友 AI：治療、打斷、倒下 ----------------
 { const c = mk(); c.loc = { town: true }; E.command(c, { a: 'p_set', ids: ['n1', 'n2', 'n3'] }); E.goDungeon(c, 5, 'main'); into(c, 5, 'main');

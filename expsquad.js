@@ -203,7 +203,8 @@ function settle(x) {
   const S = x && x.sq; if (!S) return null;
   const A = px();
   for (const q of S.squads) for (const n of q.ids.map(A.npcById).filter(Boolean)) if (n.sqDown) { n.sqDown = 0; if (n.st !== 'dead') { n.st = 'hurt'; n.rest = 6 + Math.floor(Math.random() * 10); } }
-  return { kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, best: [...S.squads].sort((a, b) => b.tank - a.tank)[0] };
+  const best = [...S.squads].sort((a, b) => b.tank - a.tank)[0];
+  return { kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, best: best ? best.n : null };
 }
 
 module.exports = { scoutN, SCOUT_MIN_F, form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, DUTY, SQ_CAP, SQ_RATE };

@@ -53,7 +53,10 @@
             <div class="hpbar thin"><i class="ahp"></i></div><div class="atbbar thin"><i class="aatb"></i></div><div class="line small"><span class="afx"></span><span class="sp"></span><span class="ahpt"></span></div></div>`;
         }
       }
-      if (E_) h += `<div class="member ally escm"><div class="line"><b>${esc(E_.who)}</b><span class="sp"></span><span class="role gold">委託人</span></div><div class="line small dim"><span class="edo"></span></div><div class="hpbar thin"><i class="ehp"></i></div><div class="line small"><span class="sp"></span><span class="ehpt"></span></div></div>`;
+      if (E_) {
+        const fs = (E_.friends || []).map((f) => `<button class="btn small" data-wa="w_eschand" data-wid="${esc(f.id)}" data-wn="${esc(f.n)}">交給${esc(f.n)}</button>`).join('');
+        h += `<div class="member ally escm"><div class="line"><b>${esc(E_.who)}</b><span class="sp"></span><span class="role gold">委託人</span></div><div class="line small dim"><span class="edo"></span></div><div class="hpbar thin"><i class="ehp"></i></div><div class="line small"><span class="sp"></span><span class="ehpt"></span></div>${fs ? `<div class="row small">${fs}</div>` : ''}</div>`;
+      }
       if ((px.down || []).length) h += `<div class="pdown small dim"></div>`;
       card.innerHTML = h;
     }
