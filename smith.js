@@ -61,6 +61,13 @@ function mix(c, k) {
   M.st[k] = (M.st[k] || 0) + o; c.mixN = (c.mixN || 0) + 1;
   X.log(c, 'loot', `你在爐子前守了一整個下午，調出${R.n} ×${o}。（現在有 ${M.st[k]} 瓶）`);
   if (MIX_STEP.includes(c.mixN)) X.log(c, 'feat', '手越來越穩了。同樣的素材，現在能多調出一瓶。');
+  // 調合累積稱號（不加成長）
+  const MIX_TITLE = [[5, '調過藥的人'], [20, '迪安凱特認得的藥師']];
+  const d = c.wd || (c.wd = {}); d.mixT = d.mixT || [];
+  for (const [n, tn] of MIX_TITLE) if (c.mixN === n && !d.mixT.includes(tn)) {
+    d.mixT.push(tn); d.ver = (d.ver || 0) + 1;
+    X.log(c, 'feat', `調合台邊，你把第 ${n} 瓶藥塞進袋子裡——「……已經調過這麼多次了。」——你得到稱號「${tn}」。`);
+  }
   c.invVer = (c.invVer || 0) + 1;
   return null;
 }
@@ -170,7 +177,7 @@ H.on('dungeonTick', (c, p) => mixTick(c, p));
 H.on('view', (c) => {
   const o = {};
   if (has(c, 'smith')) o.smith = { n: c.smithN || 0, picks: smithPicks(c), next: SMITH_STEP.find((n) => n > (c.smithN || 0)) || null };
-  if (has(c, 'mix') || (c.mix && Object.keys(c.mix.st).length)) o.mixv = { on: has(c, 'mix'), n: c.mixN || 0, st: (c.mix && c.mix.st) || {}, list: Object.entries(MIX).map(([k, R]) => ({ k, n: R.n, d: R.d, need: R.need, cost: R.cost, out: mixOut(c, R) })) };
+  if (has(c, 'mix') || (c.mix && Object.keys(c.mix.st).length)) o.mixv = { on: has(c, 'mix'), n: c.mixN || 0, st: (c.mix && c.mix.st) || {}, titles: ((c.wd && c.wd.mixT) || []).slice(), list: Object.entries(MIX).map(([k, R]) => ({ k, n: R.n, d: R.d, need: R.need, cost: R.cost, out: mixOut(c, R) })) };
   o.od = odView(c);
   return o;
 });
