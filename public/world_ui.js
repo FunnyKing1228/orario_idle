@@ -671,10 +671,10 @@
   }
 
   // ---------------- 「城市」分頁 ----------------
-  const SUBS = [['cal', '日曆'], ['news', '新聞'], ['bounty', '懸賞'], ['market', '市場'], ['roster', '名冊'], ['tavern', '酒館'], ['war', '戰爭遊戲'], ['shop', '店家'], ['rv', '里維拉'], ['school', '學區']];
+  const SUBS = [['cal', '日曆'], ['news', '新聞'], ['bounty', '懸賞'], ['market', '市場'], ['roster', '名冊'], ['tavern', '酒館'], ['war', '戰爭遊戲'], ['shop', '店家'], ['rv', '里維拉'], ['b50', '深層營地'], ['school', '學區']];
   OI.tab('city', '城市', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
-    const extra = citySub === 'rv' ? [v.money, v.loc.f, v.mats] : citySub === 'shop' || citySub === 'tavern' ? [v.money, v.potions] : citySub === 'market' ? [v.mats] : citySub === 'bounty' ? [v.mats] : [];
+    const extra = citySub === 'rv' || citySub === 'b50' ? [v.money, v.loc.f, v.mats] : citySub === 'shop' || citySub === 'tavern' ? [v.money, v.potions] : citySub === 'market' ? [v.mats] : citySub === 'bounty' ? [v.mats] : [];
     OI.once('x_city', [WH.ver, citySub, rosterF, selNpc, !!v.loc.town, extra], () => keepInputs(el, () => {
       el.innerHTML = `<div class="chips wsubs">${SUBS.map(([k, n]) => `<button class="chip ${citySub === k ? 'on' : ''}" data-wsub="${k}">${n}${k === 'news' && WH.inbox.length ? `<sup class="gold">${WH.inbox.length}</sup>` : ''}${k === 'war' && WH.wars.some((w) => w.phase !== 'done') ? '<sup class="red">●</sup>' : ''}</button>`).join('')}</div>` + cityHtml(v);
     }));
@@ -767,6 +767,21 @@
             <div class="small">${f.mats.map((x) => `<span class="${x.got >= x.q ? 'green' : ''}">${esc(x.n)} ${x.got}/${x.q}</span>${x.got < x.q ? `<span class="dim">（有 ${x.have}）</span>` : ''}`).join('・')}</div>
             <div class="row">${mOk ? '' : [10000, 100000, 1000000].filter((n) => n <= f.need - f.m || n === 10000).map((n) => `<button class="btn small" data-wa="w_build" data-wk="${f.k}" data-wn="${Math.min(n, f.need - f.m)}" ${!can || v.money < Math.min(n, f.need - f.m) ? 'disabled' : ''}>捐 ₣${fmt(Math.min(n, f.need - f.m))}</button>`).join('')}
               ${matOk ? '' : `<button class="btn small gold" data-wa="w_build" data-wk="${f.k}" data-wm="1" ${!can || !give ? 'disabled' : ''}>捐出手上的素材</button>`}</div>`}</div>`;
+        }
+        return h;
+      }
+      case 'b50': {
+        const R = WH.b50; if (!R) return '<div class="dim">讀取中…</div>';
+        const can = town || v.loc.f === 50;
+        let h = `<div class="dim small">B50 遠征隊留下來的帳篷。大家一起捐錢、捐深層素材，先把藥商帳篷立起來；蓋好之後營地藥水改賣地面的兩倍。${can ? '' : '<br>捐獻要在地面（公會代收）或人在 B50 營地。'}</div>`;
+        for (const f of R.fac) {
+          const ok = f.done, mOk = f.m >= f.need, matOk = f.mats.every((x) => x.got >= x.q), give = f.mats.some((x) => x.got < x.q && x.have > 0);
+          h += `<div class="card rvfac"><div class="row"><b>${esc(f.n)}</b>${ok ? ' <span class="green small">營業中</span>' : ''}<span class="sp"></span>${f.by.length ? `<span class="dim small">由 ${f.by.map(esc).join('、')} 捐建</span>` : ''}</div>
+            <div class="small dim">${esc(f.d)}</div>
+            ${ok ? '' : `<div class="small">法利 ${bar(f.m, 0, f.need)} ₣${fmt(f.m)} / ₣${fmt(f.need)}</div>
+            <div class="small">${f.mats.map((x) => `<span class="${x.got >= x.q ? 'green' : ''}">${esc(x.n)} ${x.got}/${x.q}</span>${x.got < x.q ? `<span class="dim">（有 ${x.have}）</span>` : ''}`).join('・')}</div>
+            <div class="row">${mOk ? '' : [10000, 100000, 1000000].filter((n) => n <= f.need - f.m || n === 10000).map((n) => `<button class="btn small" data-wa="w_b50" data-wk="${f.k}" data-wn="${Math.min(n, f.need - f.m)}" ${!can || v.money < Math.min(n, f.need - f.m) ? 'disabled' : ''}>捐 ₣${fmt(Math.min(n, f.need - f.m))}</button>`).join('')}
+              ${matOk ? '' : `<button class="btn small gold" data-wa="w_b50" data-wk="${f.k}" data-wm="1" ${!can || !give ? 'disabled' : ''}>捐出手上的素材</button>`}</div>`}</div>`;
         }
         return h;
       }
@@ -1199,6 +1214,7 @@
       case 'w_escq': if (confirm('放棄這個護衛委託？公會的評價會掉一點。')) cmd('w_escq'); return;
       case 'w_eschand': if (confirm(`把護衛交給${d.wn || '對方'}？\n委託人會跟上他。`)) cmd('w_eschand', { id: d.wid }); return;
       case 'w_build': return cmd('w_build', d.wm ? { k: d.wk, mat: 1 } : { k: d.wk, n: +d.wn });
+      case 'w_b50': return cmd('w_b50', d.wm ? { k: d.wk, mat: 1 } : { k: d.wk, n: +d.wn });
       case 'w_heal': return cmd(a, d.wid ? { id: d.wid } : {});
       default: return cmd(a);
     }
