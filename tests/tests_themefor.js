@@ -29,4 +29,9 @@ try {
     c.lv = 3; tip = nowTip(c, {}); t('Lv.3 在遠征日：「現在」寫遠征日', tip && /遠征日/.test(tip.t), tip);
   } else t('（時鐘接線測試跳過）', true);
 } finally { W.sec = day0; }
+// 任務辦完、人在地下城：「現在」提醒回公會；在地面不提醒（行動頁有領獎勵）
+{ const q = E.newChar('tq', 'tq', 'sword'); q.lv = 1; q.maxFloor = 2; q.dev = []; q.q = { i: 0, p: 999 };
+  q.loc = { f: 1, zone: 'main' }; let x = nowTip(q, { whim: { prog: 0, n: 3 } }); t('地下城裡任務辦完：提醒回地面領（神意進行中也優先）', x && /回地面領報酬/.test(x.t) && x.tab === 'act', x);
+  q.loc = { f: 0, town: true }; x = nowTip(q, {}); t('在地面：不提醒', !x || !/回地面領報酬/.test(x.t), x);
+  q.q = { i: 0, p: 0 }; q.loc = { f: 1, zone: 'main' }; x = nowTip(q, {}); t('還沒辦完：不提醒', !x || !/回地面領報酬/.test(x.t), x); }
 console.log(`themefor: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

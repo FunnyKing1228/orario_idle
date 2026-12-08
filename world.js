@@ -3787,6 +3787,8 @@ function nowTip(c, v) {
     const e = v.esc, low = e.max && e.hp < e.max * .35;
     return { t: `護衛中：${e.who}${e.away ? '・亂跑中' : ''}${low ? '・血低' : ''}`, tab: 'act' };
   }
+  // 公會的任務辦完了、人還在地下城：提醒回公會領（排在神意進度前：神意一直都在，不然這句永遠輪不到；在地面時行動頁本來就有「領獎勵」）
+  if (c.loc && !c.loc.town) { try { const Q = require('./quest'), q = Q.cur(c); if (q && Q.done(c)) return { t: `公會：「${q.n}」辦完了，回地面領報酬`, tab: 'act' }; } catch (_) { /* */ } }
   if (v.whim && !v.whim.done)
     return { t: `神意進行中（${v.whim.prog}/${v.whim.n}）${v.whimCoop ? '・同眷族可加成' : ''}`, tab: 'fam', fsub: 'home' };
   try {
