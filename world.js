@@ -3308,7 +3308,7 @@ function massUnits(k, extra) {
 const pcUnit = (o) => ({ id: 'pc:' + o.id, n: o.name, lv: o.lv || 1, tier: 0, role: PC_ROLE[o.wt] || 'front', pc: true });
 function applyMassResult(w, r, o2) {
   o2 = o2 || {};
-  w.mass = { mode: w.rule, win: r.win, rounds: r.rounds, strat: r.strat, log: r.log, snaps: r.snaps, acts: r.acts || [], units: r.units, hl: r.hl, mvp: r.mvp, flag: r.flag, at: W.sec };
+  w.mass = { scene: r.scene, mode: w.rule, win: r.win, rounds: r.rounds, strat: r.strat, log: r.log, snaps: r.snaps, acts: r.acts || [], units: r.units, hl: r.hl, mvp: r.mvp, flag: r.flag, at: W.sec };
   { const s_ = famState(w.b); if (s_) s_.lastMass = { ...w.mass, id: w.id, aN: famN(w.a), bN: famN(w.b), ruleN: w.ruleN, day: clock().day, won: r.win === 'b' }; }
   for (const u of r.units) if (u.down && !u.pc) { const n = npcById(u.id); if (n && alive(n) && n.st !== 'exp' && n.st !== 'party') { n.st = 'hurt'; n.rest = 3 + Math.floor(rnd() * 6); } }
   const hot = r.log.filter((l) => l.c === 'hot' || l.c === 'cmd').slice(0, 8).map((l) => l.s);

@@ -544,6 +544,8 @@
 
   // U4 學術交流祭（academy.js）
   // Y5 大亂戰
+  let meleeOpen = false;
+  document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('[data-mlopen]')) { meleeOpen = e.target.open; if (meleeOpen) requestAnimationFrame(() => { for (const id of Object.keys(SCN)) sceneArrows(id); }); } }, true);
   function meleeHtml(Ml, town) {
     if (!Ml || (!Ml.cur && !Ml.last && Ml.next == null)) return '';
     let h = '<div class="cardh">大亂戰 <span class="dim small">三到四個眷族同時上場・沒有盟友</span></div>';
@@ -556,6 +558,7 @@
       else h += '<div class="dim small">你的眷族這次不在名單上，參戰的眷族裡也沒有跟你有交情的。</div>';
       if (C.ppl.length) h += `<div class="dim small">上過場的冒險者：${C.ppl.map((p) => `${esc(p.n)}（${p.beat}）`).join('、')}</div>`;
     } else if (Ml.next != null) h += `<div class="dim small">下一場大約 ${Ml.next} 天後。</div>`;
+    if (Ml.last && Ml.last.scene) h += `<details class="mt" ${meleeOpen ? 'open' : ''} data-mlopen><summary class="small">觀看上一場的戰況</summary>${sceneHtml('ml' + Ml.last.id, Ml.last.scene, Ml.last.names, Ml.last.mine, '')}</details>`;
     if (Ml.last) h += `<div class="small mt">上一場（第 ${Ml.last.day} 天）：${Ml.last.rank.map((r, i) => `<span class="${r.me ? 'gold' : ''}">${i + 1}. ${esc(r.n)}</span>`).join('　')}${Ml.last.mvp ? `<span class="dim">・最亮眼：${esc(Ml.last.mvp)}</span>` : ''}</div>`;
     return h;
   }
@@ -807,6 +810,83 @@
     }
     return '';
   }
+  // ---------------- 戰場重播（兩方的戰爭遊戲、三到四方的大亂戰共用）----------------
+  // 使用者 12-08：「要看得到打鬥過程的場景，這時誰在哪處跟對方戰鬥、誰攻擊了誰」
+  // SC：{ u: [{ n, s 陣營, lv, r 位置, c 指揮官, p 冒險者 }], f: [{ h 血量%, l 哪一路, a: [[出手, 對象, 0 攻擊／1 打倒／2 治療]] }] }
+  const SCN = {}, SIDE_C = ['bs-c0', 'bs-c1', 'bs-c2', 'bs-c3'];
+  function sceneHtml(id, SC, names, mine, title) {
+    if (!SC || !SC.f || !SC.f.length) return '';
+    const st = SCN[id] && SCN[id].SC === SC ? SCN[id] : (SCN[id] = { SC, names, mine, f: 0, t: null, sides: [...new Set(SC.u.map((u) => u.s))].sort((x, y) => (x === mine ? -1 : y === mine ? 1 : 0)) });
+    st.names = names; st.mine = mine;
+    return `<div class="bscene" id="bs-${id}">${title ? `<div class="small dim">${esc(title)}</div>` : ''}<div class="bslegend small">${st.sides.map((k, i) => `<span class="${SIDE_C[i]}">■ ${esc(names[k] || k)}${k === mine ? '（我方）' : ''}</span>`).join('')}</div>
+      <div class="bsfield" data-bsf="${id}">${sceneField(st)}</div>
+      <div class="row bsctl"><button class="btn small" data-bsc="${id}:first" title="開戰">⏮</button><button class="btn small" data-bsc="${id}:prev">◀</button><button class="btn small primary" data-bsc="${id}:play">${st.t ? '⏸' : '▶'}</button><button class="btn small" data-bsc="${id}:next">▶|</button><button class="btn small" data-bsc="${id}:last" title="結果">⏭</button>
+        <input type="range" min="0" max="${SC.f.length - 1}" value="${st.f}" data-bsr="${id}" class="bsrange"><span class="dim small" data-bsn="${id}">${st.f ? `第 ${st.f} / ${SC.f.length - 1} 回合` : '布陣'}</span></div>
+      <div class="bstick small" data-bst="${id}">${sceneTick(st)}</div></div>`;
+  }
+  function sceneField(st) {
+    const SC = st.SC, F = SC.f[st.f], LN = ['左翼', '中央', '右翼'];
+    const act = new Map(), hit = new Map();
+    for (const [a, b, k] of F.a) { act.set(a, Math.max(act.get(a) || 0, k === 2 ? .5 : 1)); hit.set(b, Math.max(hit.get(b) || 0, k)); }
+    let h = '';
+    for (let ln = 0; ln < 3; ln++) {
+      h += `<div class="bslane"><div class="bsln">${LN[ln]}</div><div class="bssides">`;
+      st.sides.forEach((k, si) => {
+        const us = SC.u.map((u, i) => i).filter((i) => SC.u[i].s === k && F.l[i] === ln).sort((x, y) => (F.h[y] > 0) - (F.h[x] > 0) || (SC.u[y].lv - SC.u[x].lv));
+        h += `<div class="bsside ${SIDE_C[si]}">${us.map((i) => { const u = SC.u[i], hp = F.h[i], dn = hp <= 0, hk = hit.get(i);
+          return `<div class="bsu ${dn ? 'down' : ''} ${act.has(i) ? 'atk' : ''} ${hk === 1 ? 'killed' : hk === 2 ? 'healed' : hk === 0 ? 'hit' : ''} ${u.p ? 'pc' : ''}" data-bsi="${i}" title="${esc(u.n)} Lv.${u.lv}${u.c ? '・指揮官' : ''}"><span class="bsn">${u.c ? '★' : ''}${esc(u.n)}</span><span class="bslv">${u.lv}</span><i style="width:${hp}%"></i></div>`; }).join('') || '<span class="dim small">—</span>'}</div>`;
+      });
+      h += '</div></div>';
+    }
+    return h + '<svg class="bsarrows"></svg>';
+  }
+  function sceneTick(st) {
+    const SC = st.SC, F = SC.f[st.f], LN = ['左翼', '中央', '右翼'];
+    if (!st.f) return `<div class="dim">雙方在${st.sides.length > 2 ? '古戰場上' : '戰場兩端'}排好了陣。</div>`;
+    const nm = (i) => { const u = SC.u[i], si = st.sides.indexOf(u.s); return `<span class="${SIDE_C[si]}">${u.c ? '★' : ''}${esc(u.n)}</span>`; };
+    const L = [...F.a].sort((x, y) => y[2] % 2 - x[2] % 2);
+    const kills = L.filter((x) => x[2] === 1), hits = L.filter((x) => x[2] === 0), heals = L.filter((x) => x[2] === 2);
+    let h = kills.map(([a, b]) => `<div class="bsk">【${LN[F.l[a]]}】${nm(a)} 打倒了 ${nm(b)}！</div>`).join('');
+    h += hits.slice(0, 8).map(([a, b]) => `<div>【${LN[F.l[a]]}】${nm(a)} → ${nm(b)}</div>`).join('');
+    if (hits.length > 8) h += `<div class="dim">……還有 ${hits.length - 8} 下交手</div>`;
+    if (heals.length) h += `<div class="dim">${heals.slice(0, 3).map(([a, b]) => `${nm(a)} 治療了 ${nm(b)}`).join('、')}${heals.length > 3 ? ' 等' : ''}</div>`;
+    const alive = st.sides.map((k, si) => `<span class="${SIDE_C[si]}">${esc(st.names[k] || k)} ${SC.u.filter((u, i) => u.s === k && F.h[i] > 0).length}</span>`).join('・');
+    return h + `<div class="dim">還站著：${alive}</div>`;
+  }
+  // 箭頭：照名牌的位置畫出這回合誰打了誰
+  function sceneArrows(id) {
+    const st = SCN[id], box = document.querySelector(`[data-bsf="${id}"]`); if (!st || !box) return;
+    const svg = box.querySelector('.bsarrows'); if (!svg) return;
+    const R0 = box.getBoundingClientRect(), F = st.SC.f[st.f], pos = (i) => { const e = box.querySelector(`[data-bsi="${i}"]`); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2 - R0.left, r.top + r.height / 2 - R0.top]; };
+    svg.setAttribute('width', R0.width); svg.setAttribute('height', R0.height);
+    let h = '<defs><marker id="bsm0" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="currentColor"/></marker></defs>';
+    const L = [...F.a].sort((x, y) => (y[2] === 1) - (x[2] === 1)).slice(0, 30);
+    for (const [a, b, k] of L) { const p = pos(a), q = pos(b); if (!p || !q) continue; const si = st.sides.indexOf(st.SC.u[a].s);
+      h += `<line class="bsa ${SIDE_C[si]} ${k === 1 ? 'k' : k === 2 ? 'h' : ''}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" marker-end="url(#bsm0)"/>`; }
+    svg.innerHTML = h;
+  }
+  function sceneDraw(id) {
+    const st = SCN[id]; if (!st) return;
+    const f = document.querySelector(`[data-bsf="${id}"]`); if (!f) { clearInterval(st.t); st.t = null; return; }
+    f.innerHTML = sceneField(st);
+    const t = document.querySelector(`[data-bst="${id}"]`); if (t) t.innerHTML = sceneTick(st);
+    const r = document.querySelector(`[data-bsr="${id}"]`); if (r) r.value = st.f;
+    const n = document.querySelector(`[data-bsn="${id}"]`); if (n) n.textContent = st.f ? `第 ${st.f} / ${st.SC.f.length - 1} 回合` : '布陣';
+    const pb = document.querySelector(`[data-bsc="${id}:play"]`); if (pb) pb.textContent = st.t ? '⏸' : '▶';
+    requestAnimationFrame(() => sceneArrows(id));
+  }
+  function sceneStep(id, how) {
+    const st = SCN[id]; if (!st) return; const N = st.SC.f.length - 1;
+    if (how === 'play') { if (st.t) { clearInterval(st.t); st.t = null; } else { if (st.f >= N) st.f = 0; st.t = setInterval(() => { st.f++; if (st.f >= N) { st.f = N; clearInterval(st.t); st.t = null; } sceneDraw(id); }, 1100); } }
+    else { clearInterval(st.t); st.t = null; st.f = how === 'first' ? 0 : how === 'last' ? N : how === 'prev' ? Math.max(0, st.f - 1) : how === 'next' ? Math.min(N, st.f + 1) : Math.max(0, Math.min(N, +how)); }
+    sceneDraw(id);
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bsc]'); if (!b) return; const [id, how] = b.dataset.bsc.split(':'); sceneStep(id, how); });
+  document.addEventListener('input', (e) => { const r = e.target.closest && e.target.closest('[data-bsr]'); if (r) sceneStep(r.dataset.bsr, r.value); });
+  // 畫面重畫之後補上箭頭
+  new MutationObserver(() => { for (const id of Object.keys(SCN)) { const f = document.querySelector(`[data-bsf="${id}"]`); if (f && !f.dataset.drawn) { f.dataset.drawn = 1; requestAnimationFrame(() => sceneArrows(id)); } } }).observe(document.body, { childList: true, subtree: true });
+  OI.sceneHtml = sceneHtml;
+
   // ---------------- W4 全員戰的戰報（三路同時看，可以一回合一回合重播）----------------
   let massR = null, massT = null, massId = null;
   function massBody(M, r) {
@@ -847,8 +927,8 @@
     return `<div class="cardh">上一場戰爭遊戲 <span class="dim small">第 ${M.day} 天・${esc(M.ruleN)}・對 ${esc(M.aN)}</span><span class="sp"></span><b class="${M.won ? 'green' : 'red'}">${M.won ? '勝利' : '敗北'}</b></div>
       <div class="wmass"><div class="small">我方「${esc(M.strat.b.n)}」對 對方「${esc(M.strat.a.n)}」・${M.rounds} 回合${M.mvp ? `・MVP <b class="gold">${esc(M.mvp.n)}</b>（打倒 ${M.mvp.kills} 人）` : ''}</div>
       <div class="small dim wmhead"><span>我方 ${esc(M.bN)}</span><span class="sp"></span><span>${esc(M.aN)}</span></div>
-      <div id="wMassBody">${massBody(M, massR)}</div>
-      <div class="row"><button class="btn small" data-mass="play">▶ 重播</button><button class="btn small" data-mass="end">看結果</button><span class="dim small" id="wMassR">第 ${massR} / ${M.rounds} 回合</span></div></div>`;
+      ${M.scene ? sceneHtml('mass' + M.id, M.scene, { a: M.aN, b: M.bN }, 'b', '戰場重播：每一回合誰在哪一路、誰打了誰') + '<details class="small"><summary>文字戰報</summary>' : ''}<div id="wMassBody">${massBody(M, massR)}</div>
+      <div class="row"><button class="btn small" data-mass="play">▶ 重播</button><button class="btn small" data-mass="end">看結果</button><span class="dim small" id="wMassR">第 ${massR} / ${M.rounds} 回合</span></div>${M.scene ? '</details>' : ''}</div>`;
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-mass]'); if (!b) return;

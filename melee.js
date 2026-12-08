@@ -132,7 +132,7 @@ function resolve(E) {
   if (H1) A.addNews(H1.k === 'up' ? `【大亂戰】Lv.${un(H1.u).lv} 的${un(H1.u).n}打倒了 Lv.${un(H1.t).lv} 的${un(H1.t).n}！` : H1.k === '1vN' ? `【大亂戰】${un(H1.u).n}一個人擋住了 ${H1.n} 個人。` : `【大亂戰】${un(H1.u).n}殺進敵陣，打倒了指揮官${un(H1.t).n}。`, 'war');
   const hot = r.log.filter((l) => l.c === 'hot' || l.c === 'cmd').slice(0, 12).map((l) => l.s);
   for (const c of A.chars()) { const k = sideOf(c, E); if (k) A.inbox(c, `【大亂戰・${A.famN(k)}第 ${place(k) + 1} 名】\n${hot.join('\n')}`, 'ev'); }
-  S().last = { id: E.id, day: A.clock().day, rank: r.rank, hot, mvp: r.mvp, pcs: E.pcs };
+  S().last = { id: E.id, day: A.clock().day, rank: r.rank, hot, mvp: r.mvp, pcs: E.pcs, scene: r.scene, names: Object.fromEntries(E.fams.map((k) => [k, A.famN(k)])) };
   S().cur = null; S().next = A.clock().day + ML.every; A.W.ver++;
   return r;
 }
@@ -176,6 +176,7 @@ function light(c) {
   const P = E.pcs[c.id];
   return { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), sign: !!E.sign[c.id], went: P ? P.st : null, can: inL || !!g || !!h, host: g ? A.famN(g) : h ? A.famN(h.k) : null, n: E.fams.length };
 }
+const sideOfLast = (c, L) => { const P = (L.pcs || {})[c.id]; if (P) return P.k; const g = X().wdOf(c).god; return L.rank.includes(g) ? g : null; };
 function view(c) {
   const A = X(), s = S(), E = s.cur;
   const k = E ? sideOf(c, E) || A.wdOf(c).god : A.wdOf(c).god, own = A.wdOf(c).god;
@@ -185,7 +186,7 @@ function view(c) {
       fams: E.fams.map((kk) => { const U = E.plan ? E.plan[kk].units : fit(kk); return { n: A.famN(kk), cnt: U.length, avg: Math.round(avgLv(U) * 10) / 10, top: Math.max(1, ...U.map((u) => u.lv || 1)), me: kk === k }; }),
       ppl: Object.values(E.pcs).map((P) => ({ n: P.n, st: P.st, beat: P.beat })) };
   } else if (s.next != null) o.next = Math.max(0, s.next - A.clock().day);
-  if (s.last) o.last = { day: s.last.day, rank: s.last.rank.map((kk) => ({ n: A.famN(kk), me: kk === k })), mvp: s.last.mvp && s.last.mvp.n, hot: s.last.hot.slice(-5) };
+  if (s.last) o.last = { id: s.last.id, scene: s.last.scene || null, names: s.last.names || {}, mine: sideOfLast(c, s.last), day: s.last.day, rank: s.last.rank.map((kk) => ({ n: A.famN(kk), me: kk === k })), mvp: s.last.mvp && s.last.mvp.n, hot: s.last.hot.slice(-5) };
   return o;
 }
 H.on('worldView', (c) => ({ melee: view(c) }));
