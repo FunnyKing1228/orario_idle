@@ -1022,7 +1022,7 @@ function restTick(c, p) {
 }
 const canAct = (c) => (!c.arts.chant || has(c, 's_ks_chant') || has(c, 'c_parallel')) && !(c.arts.md > 0) && !on(c.arts.st, 'stun');
 const speedK = (c) => (on(c.arts.st, 'haste') ? 1.35 : 1) * (on(c.arts.st, 'slow') ? .7 : 1) * (madOn(c) ? 1 + .3 * M(c, 'b_ks_mad') : 1) * (has(c, 'r_ks_snipe') ? .7 : 1) * (on(c.arts.st, 'shura') ? 1 + .03 * c.arts.st.shura.n : 1);
-const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : (on(m.st, 'slow') ? .6 : 1) * (zerk(m) ? 1.3 : 1);
+const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : (on(m.st, 'slow') ? .6 : 1) * (zerk(m) ? 1.3 : 1) * (c.loc && c.loc.f >= 25 && !m.pvp ? 1.15 : 1); // W5：25 層以後怪物出手更快
 
 // ---------------- 新的怪出現 ----------------
 let spawning = false;

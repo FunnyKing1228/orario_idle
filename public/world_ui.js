@@ -43,6 +43,19 @@
   const ban = document.createElement('section'); ban.className = 'wban'; ban.hidden = true;
   const twn = document.createElement('section'); twn.className = 'wtown'; twn.hidden = true;
   { const ev = $('evBox'); if (ev) { ev.after(ban); const t = $('town'); (t || ev).after(twn); } }
+  // W5 遠征小隊：所有小隊一次看到（地下城裡、有後援隊的時候）
+  const sqp = document.createElement('div'); sqp.className = 'wsq'; sqp.hidden = true; ban.after(sqp);
+  const SQ_CLS = { van: 'red', atk: 'orange', sup: 'green', res: 'dim', back: 'cyan', down: 'red' };
+  const ROLE_I = { front: '🛡', back: '✦', heal: '✚' };
+  function renderSq(v, w) {
+    const S = w.sq, show = !!S && !v.loc.town && !v.trip;
+    sqp.hidden = !show; if (!show) return;
+    sqp.innerHTML = `<div class="wsqh"><b>遠征小隊</b>${S.cmdr ? `<span class="dim small">指揮官 ${esc(S.cmdr.n)}（指揮 ${S.cmdr.r} ${S.cmdr.cmd}）</span>` : ''}<span class="sp"></span><span class="dim small">打倒 ${fmt(S.kills)}・換班 ${S.swaps}</span></div>${S.boss ? `<div class="small"><b class="red">${esc(S.boss.n)}</b> ${pbar(S.boss.hp, 'r')}</div>` : ''}
+      <div class="wsqg">${S.squads.map((q) => `<div class="wsqc ${q.dk}"><div class="wch"><b>${esc(q.n)}</b><span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐' : ''}</span></div>
+        <div class="wmbar me"><i style="width:${q.hp}%;left:0;right:auto"></i></div>
+        <div class="dim small">${q.mem.map((m) => `${ROLE_I[m.r] || ''}${esc(m.n)}<span class="dim">${m.lv}</span>`).join(' ')}</div>${S.boss && q.bd ? `<div class="small">對王 ${fmt(q.bd)}</div>` : ''}</div>`).join('')}</div>
+      ${S.log.length ? `<div class="wsqlog small">${S.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}`;
+  }
 
   // ---------------- 遠征結算（12-08）----------------
   const pxm = document.createElement('div'); pxm.className = 'modal pmodal pres'; pxm.hidden = true; document.body.appendChild(pxm);
@@ -65,6 +78,7 @@
       ${r.ok ? `<div class="rloot"><div class="small dim">報酬</div><span class="gold">₣${fmt(r.v)}</span>${r.items.map((i) => `<span class="${QC[i.q] || ''}">${esc(i.n)}</span>`).join('')}</div>
       <div class="rexc">${r.fam ? `眷族點數 +${fmt(r.fam)}` : ''}${r.first ? `${r.fam ? '　・　' : ''}<span class="gold">B${r.to} 的第一個到達紀錄</span>` : ''}</div>` : `<div class="rexc">剩下的補給拿不回來了。</div>`}
       <div class="small dim">${r.pot ? `從補給拿了 ${r.pot} 瓶藥水` : ''}${r.pot && cps ? '　・　' : ''}${cps}</div>
+      ${r.sq ? `<div class="small">小隊一起打倒了 <b>${fmt(r.sq.kills)}</b> 隻・換班 ${r.sq.swaps} 次${r.sq.downs ? `・<span class="red">${r.sq.downs} 隊倒下</span>` : ''}${r.sq.best ? `・扛最多的是${esc(r.sq.best)}` : ''}</div>` : ''}
       <button class="btn primary" data-pxok>${r.ok ? '收下' : '回到地面'}</button></div>`;
     pxm.hidden = false;
   }
@@ -75,6 +89,7 @@
     const w = v.world; if (!w) return;
     if (v.wh) WH = v.wh;
     renderPexpRes(w);
+    renderSq(v, w);
     clk.innerHTML = w.day == null ? '' : `第 <b>${w.day}</b> 天・${esc(w.part)} ${String(w.h).padStart(2, '0')}時`;
     renderModal(w);
     renderBanner(v, w);
@@ -298,7 +313,7 @@
         <div class="row"><input id="wDon" type="number" min="100" step="100" placeholder="金額" class="winp"><button class="btn small" data-wa="donate">捐給眷族資金</button><span class="dim small">${my.donCap ? `今天還能捐 ₣${fmt(my.donLeft)}／₣${fmt(my.donCap)}・眷族的錢，大家一起賺。` : '眷族的錢，大家一起出。'}</span></div>`;
       if (my.cmdr) { const C = my.cmdr; // W3 指揮官與成長紀錄
         h += `<div class="cardh">指揮官</div><div class="wcmd"><div class="wch"><b class="wfn" data-wnpc="${C.id}">${esc(C.n)}</b><span class="sp"></span><span class="dim small">指揮</span> <b class="wrank">${C.cmdR}</b> <b>${C.cmd}</b></div>
-          <div class="dim small">${C.led ? `帶過 ${C.led} 次隊` : '還沒帶過隊'}</div>${C.log.length ? `<div class="wcmdlog small">${C.log.slice(-6).reverse().map((e) => `<div>第 ${e.d} 天・${esc(e.k)}<span class="${e.ok ? 'green' : 'red'}">${e.ok ? '成功' : '失利'}</span><span class="sp"></span>指揮 <b>${e.v}</b></div>`).join('')}</div>` : ''}</div>`;
+          <div class="dim small">${C.led ? `帶過 ${C.led} 次隊` : '還沒帶過隊'}</div>${C.log.length >= 2 ? (() => { const vs = C.log.map((e) => e.v), lo = Math.min(...vs) - 1, hi = Math.max(...vs); return `<div class="wcspark" title="最近 ${vs.length} 次帶隊後的指揮">${vs.map((x) => `<i style="height:${Math.round(15 + 85 * (x - lo) / Math.max(1, hi - lo))}%"></i>`).join('')}<span class="small dim">${vs[0]} → <b>${vs[vs.length - 1]}</b></span></div>`; })() : ''}${C.log.length ? `<div class="wcmdlog small">${C.log.slice(-6).reverse().map((e) => `<div>第 ${e.d} 天・${esc(e.k)}<span class="${e.ok ? 'green' : 'red'}">${e.ok ? '成功' : '失利'}</span><span class="sp"></span>指揮 <b>${e.v}</b></div>`).join('')}</div>` : ''}</div>`;
       }
       if (my.lastMass) h += massHtml(my.lastMass);
       h += whimHtml(v, town);

@@ -1,0 +1,62 @@
+'use strict';
+// W5 遠征小隊（使用者 12-08）：指揮官編隊、職責、撤退換班、領域回復、法師 buff、先鋒減傷、25 層以後怪物更兇
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_expsq_tmp';
+const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), X = require(ROOT + '/expsquad');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+const world = { chars: {} };
+const c = E.newChar('xs', 'xs', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = 3; c.maxFloor = 24; c.money = 1e7; world.chars.xs = c;
+H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure(); c.wd = c.wd || {}; WM._pvp.lightView(c); c.wd.god = 'hestia';
+const A = WM._api(), W = A.W, PX = WM._pexp;
+// 把象神眷族和洛基眷族的人搬進來當家人（有前衛、後衛、治療）
+for (const n of W.npcs.filter((x) => ['ganesha', 'loki', 'dian'].includes(x.fam) && x.st !== 'dead')) { n.fam = 'hestia'; n.st = 'town'; n.trap = 0; }
+{ const L = W.npcs.filter((x) => x.fam === 'hestia').sort((a, b) => b.lv - a.lv); for (const n of L.slice(2, 5)) { n.role = 'heal'; n.lv = Math.max(3, n.lv); } for (const n of L.slice(5, 7)) n.role = 'back'; }
+const pool = PX.corpsPool(c).length;
+t('有家人可以帶', pool >= 8, pool);
+const err = PX.pexpStart(c, 26, 50, Math.min(12, PX.corpsCap(c), pool));
+t('成立遠征', err === null, err);
+const x = PX.pexpOf(c);
+c.loc = { f: 26, zone: 'main' }; c.state = 'hunt'; c.mons = [{ n: '測試', hp: 1e9, maxhp: 1e9, k: 'x', st: {} }];
+const p = E.stats(c);
+H.run('combatTick', c, p);
+t('第一次戰鬥就編隊', x.sq && x.sq.squads.length >= 2, x.sq && x.sq.squads.length);
+const duties = x.sq.squads.map((q) => q.duty);
+t('有先鋒和支援', duties.includes('van') && duties.includes('sup'), duties);
+t('指揮官是後援隊裡指揮最高的', (() => { const L = PX.corpsOf(x); const best = Math.max(...L.map((n) => require(ROOT + '/command').cmdOf(n))); return require(ROOT + '/command').cmdOf(PX.npcById(x.sq.cmdr)) === best; })());
+t('編隊有戰報', x.sq.log[0].includes('小隊'));
+// 先鋒擋傷：受到的傷害 ×0.85，B25 以後 ×1.2
+const tk = H.mul('takenK', c, { n: 'm' }, {});
+t('B26：先鋒擋著，還是比較痛', Math.abs(tk - X.DEEP_K.dmg * X.VAN_K) < 1e-9, tk);
+c.loc.f = 10; const tk10 = H.mul('takenK', c, { n: 'm' }, {}); c.loc.f = 26;
+t('B10：只有先鋒的減傷', Math.abs(tk10 - X.VAN_K) < 1e-9, tk10);
+// 法師 buff
+const sup = x.sq.squads.find((q) => q.duty === 'sup'), hasMage = sup.ids.some((id) => { const n = PX.npcById(id); return n.role === 'back' || n.wt === 'staff'; });
+const st = E.stats(c);
+t('支援隊有法師的話有 buff', !hasMage || st.atk > p.atk * 0.999, [hasMage, st.atk, p.atk]);
+// 打很久：會換班、會回血
+c.loc.f = 55; c.hp = 1; for (let i = 0; i < 8000 && !(x.sq.swaps > 0 || x.sq.squads.some((q) => q.hard || q.st === 'down' || q.st === 'back')); i++) { H.run('combatTick', c, p); if (c.hp < 5) c.hp = 5; }
+for (let i = 0; i < 200; i++) H.run('combatTick', c, p);
+const V = X.view(c);
+t('畫面有所有小隊', V && V.squads.length === x.sq.squads.length && V.squads.every((q) => q.hp >= 0 && q.hp <= 100 && q.mem.length));
+t('B55 打久了有人換班或硬撐或倒下', x.sq.swaps > 0 || x.sq.squads.some((q) => q.hard || q.st === 'down' || q.st === 'back'), [x.sq.swaps, x.sq.log.slice(-3)]);
+t('小隊有戰果', x.sq.kills > 0);
+const healed = sup.heal > 0;
+t('支援隊有補血', healed || !x.sq.squads.find((q) => q.duty === 'sup'), sup.heal);
+const field = sup.ids.map(PX.npcById).some((n) => n.role === 'heal' && n.lv >= 3);
+t('有 Lv3 治療就有領域回復', !field || c.hp > 5, [field, c.hp]);
+// 輕鬆的樓層：不太會換班
+const s2 = X.form(x); x.sq = s2; c.loc.f = 3; for (let i = 0; i < 300; i++) H.run('combatTick', c, p);
+t('B3 輕鬆：沒人倒下', x.sq.downs === 0, x.sq.downs);
+t('B3 輕鬆：先鋒的血還很多', x.sq.squads.find((q) => q.duty === 'van').hp > x.sq.squads.find((q) => q.duty === 'van').mx * .7);
+// 打王：小隊一起砍王
+{ x.sq = X.form(x); c.loc.f = 25; const B = { n: '測試之王', hp: 100000, maxhp: 100000, ext: 1, st: {}, k: 'boss' }; c.mons = [B]; for (let i = 0; i < 120; i++) H.run('combatTick', c, p);
+  t('小隊對王有傷害', B.hp < 100000 && B.hp > 50000, B.hp);
+  const V2 = X.view(c); t('畫面顯示王的血和各隊對王的傷害', V2.boss && V2.boss.hp < 100 && V2.squads.some((q) => q.bd > 0));
+  t('戰報有指揮官的號令', x.sq.log.some((l) => /擋住測試之王/.test(l))); c.mons = [{ n: '測試', hp: 1e9, maxhp: 1e9, k: 'x', st: {} }]; }
+// 指揮好壞：撤退線
+const res = X.settle(x);
+t('結算有小隊戰果', res && res.kills >= 0 && 'swaps' in res);
+// B25 以後的怪出手更快
+const AR = require(ROOT + '/arts');
+console.log(`expsq: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

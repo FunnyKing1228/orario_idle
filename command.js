@@ -9,9 +9,10 @@ const PERS_CMD = { cold: 10, serious: 12, cunning: 15, proud: 6, gentle: 4, frie
 const hash = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
 // 經驗換算：前面長得快，後面慢（√）；帶 100 次大約 +30
 const XP_K = 3;
+const PALLUM = 12;
 function cmdOf(n) {
   if (!n) return 0;
-  const base = 6 * (n.lv || 1) + (PERS_CMD[n.pers] || 0) + Math.round(hash(n.id + 'cmd') * 16) - 4;
+  const base = 6 * (n.lv || 1) + (PERS_CMD[n.pers] || 0) + Math.round(hash(n.id + 'cmd') * 16) - 4 + (require('./race').npcRace(n) === 'pallum' ? PALLUM : 0); // 小人族天生會指揮（使用者 12-08：原作設定）
   return Math.max(1, Math.round(base + XP_K * Math.sqrt(n.cmdXp || 0)));
 }
 const RANKS = [[80, 'S'], [65, 'A'], [50, 'B'], [38, 'C'], [26, 'D'], [15, 'E'], [0, 'F']];
@@ -26,8 +27,8 @@ function commander(fam) {
 
 // 帶隊的經驗：kind＝war／exp／pexp；ok＝贏了／成功；big＝規模（人數）
 const KIND_N = { war: '戰爭遊戲', exp: '遠征', pexp: '遠征', boss: '討伐' };
-function lead(fam, kind, ok, big) {
-  const n = commander(fam); if (!n) return null;
+function lead(fam, kind, ok, big, who) {
+  const n = who || commander(fam); if (!n) return null; // who：實際帶隊的人（遠征的小隊指揮官不一定是眷族的指揮官）
   const v0 = cmdOf(n);
   const x = (ok ? 6 : 3) * (1 + Math.min(1, (big || 1) / 10)); // 輸了也學得到東西，只是少一點
   n.cmdXp = (n.cmdXp || 0) + x; n.cmdN = (n.cmdN || 0) + 1;

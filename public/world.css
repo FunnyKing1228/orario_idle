@@ -167,3 +167,16 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wmbar.me i { right: 0; background: var(--cyan, #5bc0de); }
 .wmbar.foe i { left: 0; background: var(--red, #d9534f); }
 .wmlog { border-top: 1px dashed var(--line); padding-top: 4px; min-height: 8em; }
+/* W5 遠征小隊 */
+.wsq { border: 1px solid var(--line); padding: 6px 8px; margin: 6px 0; display: flex; flex-direction: column; gap: 5px; }
+.wsqh { display: flex; gap: 8px; align-items: baseline; }
+.wsqg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }
+.wsqc { border: 1px solid var(--line); padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; }
+.wsqc.van { border-color: var(--red, #d9534f); }
+.wsqc.sup { border-color: var(--green, #5cb85c); }
+.wsqc.back { opacity: .75; }
+.wsqc.down { opacity: .4; }
+.wsqlog { border-top: 1px dashed var(--line); padding-top: 3px; }
+.wcspark { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
+.wcspark i { width: 8px; background: var(--gold, #d4a017); opacity: .8; }
+.wcspark span { margin-left: 6px; align-self: center; }

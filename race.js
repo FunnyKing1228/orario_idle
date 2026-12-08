@@ -10,7 +10,7 @@ const RACE = {
   halfelf: { n: '半精靈', g: { str: .95,  end: .95,  dex: 1.02, agi: 1,    mag: 1.08 }, s: { mpPct: .05, hpPct: .01 }, d: '帶一點精靈的魔力，身體也還算結實。' },
   dwarf:   { n: '矮人',   g: { str: 1.1,  end: 1.15, dex: 1,    agi: .85,  mag: .9   }, s: { hpPct: .06, def: 2 }, d: '耐久和力量長得快、血厚；腳程慢。' },
   beast:   { n: '獸人',   g: { str: 1.05, end: .95,  dex: 1,    agi: 1.15, mag: .85  }, s: { speedPct: .02 }, d: '敏捷長得快、反應快；不擅長魔法。' },
-  pallum:  { n: '小人族', g: { str: .85,  end: .9,   dex: 1.15, agi: 1.1,  mag: 1    }, s: { evade: .02 }, d: '靈巧和敏捷長得快、難以打中；力氣小。' },
+  pallum:  { n: '小人族', g: { str: .85,  end: .9,   dex: 1.15, agi: 1.1,  mag: 1    }, s: { evade: .02 }, d: '靈巧和敏捷長得快、難以打中；力氣小。天生會帶人。' },
   amazon:  { n: '亞馬遜', g: { str: 1.15, end: .9,   dex: 1,    agi: 1.1,  mag: .85  }, s: { atkPct: .02 }, d: '天生的戰士：力量和敏捷長得快；不太防守。' },
 };
 const ORDER = ['human', 'elf', 'halfelf', 'dwarf', 'beast', 'pallum', 'amazon'];

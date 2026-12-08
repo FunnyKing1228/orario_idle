@@ -169,6 +169,7 @@ function target(c, m, rel) {
   }
   let tg = topOf(c, m);
   if (!(m.taunt > 0) && rnd() < RAND_TG) { const r = Math.floor(rnd() * (al.length + 1)); tg = r < al.length ? al[r] : null; }
+  if (tg && !(m.taunt > 0) && c.loc && c.loc.f >= 25 && rnd() < .3) tg = null; // W5：25 層以後的怪更常衝著你來
   m.tgt = tg ? tg.id : 'me';
   return tg;
 }

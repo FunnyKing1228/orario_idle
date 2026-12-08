@@ -25,6 +25,7 @@ t('帶隊會成長', v1 > v0, [v0, v1]);
 t('成長紀錄', cm2.cmdLog.length === 12 && cm2.cmdLog.every((e) => e.k === 'war' && e.ok), cm2.cmdLog.length);
 t('次數', cm2.cmdN === 20);
 const xp = cm2.cmdXp; CM.lead('loki', 'war', false, 8); t('輸了也學得到，只是少', cm2.cmdXp - xp > 0 && cm2.cmdXp - xp < 12 * 8 / 8);
+t('小人族天生會指揮 +12', CM.cmdOf({ id: 'p1', lv: 3, pers: 'hot', race: 'pallum' }) - CM.cmdOf({ id: 'p1', lv: 3, pers: 'hot', race: 'human' }) === 12);
 t('排名字母', CM.rankOf(90) === 'S' && CM.rankOf(1) === 'F');
 // 玩家所在眷族：家書、view
 c.wd.god = 'loki'; c.wd.inbox = [];
