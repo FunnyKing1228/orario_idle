@@ -2,7 +2,9 @@
 // Y5 大亂戰（使用者 12-08：「大型戰爭遊戲（多個眷族間的群架）」「讓玩家更有機會找到高等的對手」「不希望總是看到互相秒殺」）
 // 每隔十來天，神會在城外的古戰場辦一場三到四個眷族同時上場的大亂戰（squad.js royal）。
 // - 預告半天：新聞、參戰眷族的家人收到信。家人（NPC）不夠三個人能上場的眷族不會被找。
-// - 開打後六個世界小時內：報了名的人一回到地面就上場。指揮官把你派到最吃緊的那一路，
+// - 預告結束後是集合時間（ML.gather 個世界小時）：報了名的人要在這段時間內回到地面報到。
+//   人到齊了（或集合時間到）才由指揮官帶隊出發；沒趕上的就不能上場（使用者 12-08：「時間內要回到地面，人集齊了才由指揮官帶隊去打」）。
+// - 出發後：指揮官把你派到最吃緊的那一路，
 //   那一路別的眷族衝過來的人（最多 4 個）在鬥技場裡跟你一個個打——帶頭的可能比你高一、兩級（照戰爭遊戲的偉業規則）；
 //   對手照鬥技場的規矩變耐打（不會互相秒殺）。贏了就留在陣裡，打倒的人從戰場上拿掉。
 // - 時間到：整場照陣型打完，排出名次。第一名眷族點數最多；陣裡打倒高等級的人也算偉業（每人 1，最多 3，同戰爭遊戲的亂戰）。
@@ -13,7 +15,7 @@ const M = () => require('./world')._ml;
 const SQ = () => require('./squad');
 const CMD = () => require('./command');
 
-const ML = { every: 10, first: 5, ann: .5, open: 6, sides: 4, p3: .35, minU: 3, near: 6, pts: [150, 70, 30, 0], pay: [3000, 1500, 800, 400], lvUp: 2, waitMax: 3, hurt: [3, 6], guestRep: -5, guestAff: 5 };
+const ML = { every: 10, first: 5, ann: .5, open: 6, gather: 4, fight: 2, sides: 4, p3: .35, minU: 3, near: 6, pts: [150, 70, 30, 0], pay: [3000, 1500, 800, 400], lvUp: 2, waitMax: 3, hurt: [3, 6], guestRep: -5, guestAff: 5 };
 const SIM = () => !!process.env.ORARIO_SIM;
 const LANES = ['左翼', '中央', '右翼'];
 function S() { const w = X().W; if (!w.melee) w.melee = { cur: null, seq: 0, next: null, last: null }; return w.melee; }
@@ -42,19 +44,45 @@ function announce() {
   const E = { id: ++s.seq, fams, st: 'ann', at: A.W.sec + A.DAY * ML.ann, sign: {}, pcs: {}, beat: [], wait: 0 };
   s.cur = E;
   const names = fams.map((k) => A.famN(k)).join('、');
-  A.addNews(`【大亂戰】神會決定：${names}，${fams.length} 個眷族半天後在城外的古戰場同時開戰。沒有盟友，最後還站著的眷族贏。`, 'war', true);
-  for (const c of A.chars()) if (fams.includes(A.wdOf(c).god)) A.inbox(c, `【大亂戰】${A.famN(A.wdOf(c).god)}也在名單上（${names}）。半天後開打，開打後六個小時內回到地面就能上場——要上的話，在地面的公告（或世界頁的大亂戰）報名。`, 'danger ev');
+  A.addNews(`【大亂戰】神會決定：${names}，${fams.length} 個眷族半天後在城外的古戰場同時開戰。沒有盟友，最後還站著的眷族贏。公會在巴別塔廣場貼出了報名告示（「世界」頁也看得到）。`, 'war', true);
+  for (const c of A.chars()) if (fams.includes(A.wdOf(c).god)) A.inbox(c, `【大亂戰】${A.famN(A.wdOf(c).god)}也在名單上（${names}）。半天後在古戰場外集合——要上的話，先在地面的公告（或世界頁的大亂戰）報名，集合時間內回到地面報到，人到齊了由指揮官帶隊出發。`, 'danger ev');
   return E;
 }
 // 開打：照當下的人排好陣（之後上場的玩家照這個站位）
 function open(E) {
-  const A = X(); E.st = 'on'; E.at = A.W.sec + A.HOUR * ML.open;
+  const A = X(); E.st = 'gather'; E.at = A.W.sec + A.HOUR * ML.gather; E.ready = {};
   const sides = E.fams.map((k) => { const cm = CMD().commander(k); return { k, units: fit(k), cmd: cm ? CMD().cmdOf(cm) : 0 }; });
   const P = SQ().royalPlan(sides, A.rnd);
   E.plan = Object.fromEntries(E.fams.map((k) => [k, { strat: P[k].strat, lanes: P[k].lanes, units: sides.find((x) => x.k === k).units, cmd: sides.find((x) => x.k === k).cmd }]));
-  A.addNews(`【大亂戰】古戰場上，${E.fams.map((k) => A.famN(k)).join('、')}的陣線排開了。看台上的神明們在下注。`, 'war');
+  A.addNews(`【大亂戰】${E.fams.map((k) => A.famN(k)).join('、')}的人開始在古戰場外集合。看台上的神明們在下注。`, 'war');
   A.W.ver++;
-  for (const c of A.chars()) auto(c);
+  for (const c of A.chars()) if (E.sign[c.id] && !(c.loc && c.loc.town)) H.api.log(c, 'danger ev', `【大亂戰】集合了！${A.famN(sideOf(c, E))}的人在古戰場外等你——約 ${Math.round(ML.gather * A.HOUR / 60)} 分鐘內回到地面報到，沒趕上的不能上場。`);
+  for (const c of A.chars()) arrive(c);
+  checkGo(E);
+}
+// 集合：報了名的人回到地面就算報到
+function arrive(c) {
+  const A = X(), E = S().cur; if (!E || E.st !== 'gather' || !E.sign[c.id] || E.ready[c.id]) return;
+  if (!c.loc || !c.loc.town || c.trip || M().wx(c).arena) return;
+  E.ready[c.id] = 1; A.W.ver++;
+  const k = sideOf(c, E), cm = CMD().commander(k), wait = Object.keys(E.sign).filter((id) => !E.ready[id]).length;
+  H.api.log(c, 'ev', `你趕到了古戰場外的集合地點。${cm ? cm.n : A.godN(k)}：「${wait ? `來了就好。還在等 ${wait} 個人。` : '人到齊了。'}」`);
+  checkGo(E);
+}
+function checkGo(E) { if (E.st === 'gather' && Object.keys(E.sign).every((id) => E.ready[id])) march(E); }
+// 出發：指揮官帶著到齊的人一起上古戰場；沒趕上的人這一場就沒份了
+function march(E) {
+  const A = X(); E.st = 'on'; E.at = A.W.sec + A.HOUR * ML.fight; A.W.ver++;
+  const here = (o) => o && o.loc && o.loc.town && !o.trip && !M().wx(o).arena;
+  for (const id of Object.keys(E.ready)) { const o = A.chars().find((x) => x.id === id); if (!here(o)) { delete E.ready[id]; if (o) H.api.log(o, 'danger ev', '【大亂戰】隊伍出發的時候你不在集合地點。'); } }
+  const go_ = Object.keys(E.ready).map((id) => A.chars().find((o) => o.id === id)).filter(Boolean);
+  for (const id of Object.keys(E.sign)) if (!E.ready[id]) { const o = A.chars().find((x) => x.id === id); if (o) H.api.log(o, 'danger ev', `【大亂戰】你沒趕上集合，${A.famN(sideOf(o, E))}的隊伍已經出發了。`); delete E.sign[id]; }
+  A.addNews(`【大亂戰】號角響起，${E.fams.map((k) => A.famN(k)).join('、')}的隊伍走進了古戰場。`, 'war');
+  for (const c of go_) {
+    const k = sideOf(c, E), cm = CMD().commander(k);
+    H.api.log(c, 'ev', `${cm ? cm.n : A.godN(k)}：「人齊了——跟我走！」`);
+    const e = go(c); if (e) H.api.log(c, 'sys', e);
+  }
 }
 // 你被派到哪一路：自己人對上別人最吃緊的那一路
 function myLane(E, k) {
@@ -89,11 +117,6 @@ function go(c) {
   H.api.log(c, 'ev', `${cm ? cm.n : A.godN(k)}：「${LANES[lane]}快撐不住了——你去。」`);
   H.api.log(c, 'danger ev', `衝著你來的有 ${list.length} 個人，帶頭的是 ${head.n}（Lv.${head.lv}）。`);
   return null;
-}
-function auto(c) {
-  const E = S().cur; if (!E || E.st !== 'on' || !E.sign[c.id] || E.pcs[c.id]) return;
-  if (!c.loc || !c.loc.town || c.trip || M().wx(c).arena) return;
-  const e = go(c); if (e) H.api.log(c, 'sys', e);
 }
 H.on('meleeArena', (c, won, n, a) => {
   const E = S().cur; if (!E || E.id !== a.ml || !E.pcs[c.id]) return;
@@ -145,6 +168,7 @@ H.on('worldDay', (day) => {
 H.on('worldHour', () => {
   if (SIM()) return; const A = X(), E = S().cur; if (!E) return;
   if (E.st === 'ann' && A.W.sec >= E.at) open(E);
+  else if (E.st === 'gather' && A.W.sec >= E.at) march(E);
   else if (E.st === 'on' && A.W.sec >= E.at) {
     const busy = Object.entries(E.pcs).some(([, P]) => P.st === 'in');
     if (busy && E.wait < ML.waitMax) { E.wait++; return; }
@@ -152,12 +176,14 @@ H.on('worldHour', () => {
     resolve(E);
   }
 });
-H.on('town', (c) => auto(c));
+H.on('town', (c) => arrive(c));
 function sign(c) {
   const A = X(), E = S().cur, g = A.wdOf(c).god;
   if (!E || E.st === 'done') return '現在沒有大亂戰。';
   if (!g) return '要先加入眷族。';
   if (E.pcs[c.id]) return '你這一場已經上過場了。';
+  if (E.st === 'on') return '隊伍已經出發了，這一場趕不上了。';
+  if (E.sign[c.id] && E.ready && E.ready[c.id]) return '你已經在集合地點了。';
   if (E.sign[c.id]) { delete E.sign[c.id]; if (E.guest) delete E.guest[c.id]; H.api.log(c, 'sys', '你取消了大亂戰的報名。'); A.wdOf(c).ver++; return null; }
   let k = g;
   if (!E.fams.includes(g)) { // 客將：替交情最好的參戰眷族助陣
@@ -165,8 +191,8 @@ function sign(c) {
     k = h.k; E.guest = E.guest || {}; E.guest[c.id] = k;
   }
   E.sign[c.id] = true;
-  H.api.log(c, 'sys', k === g ? `你跟${A.godN(k)}說了：「大亂戰，我上。」${E.st === 'on' ? '' : '開打後一回到地面，就會走上古戰場。'}` : `你去找了${A.famN(k)}：「這一場，讓我以客將的身分幫你們。」${A.godN(k)}笑著點頭。${E.st === 'on' ? '' : '開打後一回到地面，就會走上古戰場。'}`);
-  auto(c);
+  H.api.log(c, 'sys', k === g ? `你跟${A.godN(k)}說了：「大亂戰，我上。」集合時間內要回到地面報到，人到齊了就一起出發。` : `你去找了${A.famN(k)}：「這一場，讓我以客將的身分幫你們。」${A.godN(k)}笑著點頭。集合時間內要回到地面報到。`);
+  arrive(c);
   A.wdOf(c).ver++; return null;
 }
 H.on('command', (c, m) => (m.a === 'ml_sign' ? sign(c) : undefined));
@@ -175,7 +201,8 @@ function light(c) {
   const E = S().cur; if (!E || E.st === 'done') return null;
   const A = X(), own = A.wdOf(c).god, inL = E.fams.includes(own), g = (E.guest || {})[c.id], h = !inL && !g ? hostFor(c, E) : null;
   const P = E.pcs[c.id];
-  return { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), sign: !!E.sign[c.id], went: P ? P.st : null, can: inL || !!g || !!h, host: g ? A.famN(g) : h ? A.famN(h.k) : null, n: E.fams.length };
+  const rd = E.ready || {};
+  return { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), sign: !!E.sign[c.id], ready: !!rd[c.id], readyN: Object.keys(rd).length, signN: Object.keys(E.sign).length, went: P ? P.st : null, can: inL || !!g || !!h, host: g ? A.famN(g) : h ? A.famN(h.k) : null, n: E.fams.length };
 }
 const sideOfLast = (c, L) => { const P = (L.pcs || {})[c.id]; if (P) return P.k; const g = X().wdOf(c).god; return L.rank.includes(g) ? g : null; };
 function view(c) {
@@ -183,7 +210,7 @@ function view(c) {
   const k = E ? sideOf(c, E) || A.wdOf(c).god : A.wdOf(c).god, own = A.wdOf(c).god;
   const o = {};
   if (E) {
-    o.cur = { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), in: E.fams.includes(k), host: !E.fams.includes(own) ? (E.guest && E.guest[c.id] ? A.famN(E.guest[c.id]) : (hostFor(c, E) ? A.famN(hostFor(c, E).k) : null)) : null, sign: !!E.sign[c.id], me: E.pcs[c.id] ? { st: E.pcs[c.id].st, beat: E.pcs[c.id].beat, lane: LANES[E.pcs[c.id].lane] } : null,
+    o.cur = { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), in: E.fams.includes(k), host: !E.fams.includes(own) ? (E.guest && E.guest[c.id] ? A.famN(E.guest[c.id]) : (hostFor(c, E) ? A.famN(hostFor(c, E).k) : null)) : null, sign: !!E.sign[c.id], ready: !!(E.ready || {})[c.id], readyN: Object.keys(E.ready || {}).length, signN: Object.keys(E.sign).length, me: E.pcs[c.id] ? { st: E.pcs[c.id].st, beat: E.pcs[c.id].beat, lane: LANES[E.pcs[c.id].lane] } : null,
       fams: E.fams.map((kk) => { const U = E.plan ? E.plan[kk].units : fit(kk); return { n: A.famN(kk), cnt: U.length, avg: Math.round(avgLv(U) * 10) / 10, top: Math.max(1, ...U.map((u) => u.lv || 1)), me: kk === k }; }),
       ppl: Object.values(E.pcs).map((P) => ({ n: P.n, st: P.st, beat: P.beat })) };
   } else if (s.next != null) o.next = Math.max(0, s.next - A.clock().day);
@@ -192,4 +219,4 @@ function view(c) {
 }
 H.on('worldView', (c) => ({ melee: view(c) }));
 
-module.exports = { light, ML, S, pickFams, announce, open, go, sign, resolve, view, myLane, foesFor };
+module.exports = { light, ML, S, pickFams, announce, open, march, arrive, go, sign, resolve, view, myLane, foesFor };

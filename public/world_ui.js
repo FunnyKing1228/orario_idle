@@ -42,7 +42,8 @@
   // 行動頁的橫幅（相遇、決鬥、鬥技場）、地面的城市面板
   const ban = document.createElement('section'); ban.className = 'wban'; ban.hidden = true;
   const twn = document.createElement('section'); twn.className = 'wtown'; twn.hidden = true;
-  { const ev = $('evBox'); if (ev) { ev.after(ban); const t = $('town'); (t || ev).after(twn); } }
+  const twnHot = document.createElement('section'); twnHot.className = 'wtown whot'; twnHot.hidden = true; // 正在發生的事（遇襲、大亂戰、戰爭遊戲…）放在設施上面，不用往下捲（使用者 12-08）
+  { const ev = $('evBox'); if (ev) { ev.after(ban); const t = $('town'); (t || ev).after(twn); if (t) t.before(twnHot); else twn.before(twnHot); } }
   // W5 遠征小隊：所有小隊一次看到（地下城裡、有後援隊的時候）
   const sqp = document.createElement('div'); sqp.className = 'wsq'; sqp.hidden = true; ban.after(sqp);
   const inp = document.createElement('div'); inp.className = 'wint small'; inp.hidden = true; sqp.after(inp); // 學區實習（行動頁）
@@ -168,6 +169,9 @@
   OI.always((v) => {
     const w = v.world; if (!w) return;
     if (v.wh) WH = v.wh;
+    // 重要的事要看得見（使用者 12-08）：大亂戰找上你、還沒報名 → 「世界」分頁亮紅點
+    { const M = w.mlOn, need = !!(M && M.can && !M.went && M.st !== 'on' && (!M.sign || (M.st === 'gather' && !M.ready)));
+      for (const b of document.querySelectorAll('#tabs [data-tab=world], [data-subtab=world]')) { b.classList.toggle('tab-alert', need); b.title = need ? (M.sign ? '大亂戰：集合中，回到地面報到' : '大亂戰：還沒報名') : ''; } }
     renderPexpRes(w);
     renderSq(v, w);
     renderWarLive(v, w);
@@ -272,7 +276,7 @@
   // 地面：城市的捷徑（怪物祭參戰、戰爭遊戲出陣、眷族、城市）
   function renderTownPanel(v, w) {
     twn.hidden = !v.loc.town;
-    if (twn.hidden) { mine.town = ''; return; }
+    if (twn.hidden) { twnHot.hidden = true; mine.town = ''; return; }
     const war = w.war && w.war.phase === 'fight', prep = w.war && w.war.phase === 'prep';
     own('town', [w.mlOn && [w.mlOn.st, w.mlOn.sign, w.mlOn.went, w.mlOn.left, w.mlOn.host], !!w.acOn, w.nwOn && [w.nwOn.went, w.nwOn.left, w.nwOn.signed], w.war && w.war.signed, w.wb && w.wb.min, w.whOn && [w.whOn.left, w.whOn.me], w.god, w.philia && w.philia.on, w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id, w.war && [w.war.phase, w.war.went, JSON.stringify(w.war.score)]], () => {
       let h = '';
@@ -281,7 +285,7 @@
       if (w.nwOn) h += `<div class="wtile hot"><b class="${w.nwOn.kind === 'war' ? 'red' : 'gold'}">${w.nwOn.kind === 'war' ? `【城外戰場】${esc(w.nwOn.n)}軍來了` : `【切磋大會】${esc(w.nwOn.n)}`}</b><span class="dim small">剩 ${mins(w.nwOn.left)}</span>${w.nwOn.went ? '<span class="dim small">你已經出陣過了</span>' : `<button class="btn danger-b" data-wa="w_nwgo">出陣</button><button class="btn" data-wa="w_nwsign">${w.nwOn.signed ? '取消報名' : '報名'}</button>`}</div>`;
       if (w.whOn) h += `<button class="wtile hot" data-tabgo="world"><b class="gold">【野外大討伐】進行中</b><span class="dim small">剩 ${mins(w.whOn.left)}・你的戰果 ${fmt(w.whOn.me)}</span></button>`;
       if (w.mlOn) { const M = w.mlOn;
-        h += `<div class="wtile ${M.st === 'on' ? 'hot' : ''}"><b class="red">【大亂戰】${M.n} 個眷族在古戰場混戰</b><span class="dim small">${M.st === 'on' ? `開打中・剩 ${mins(M.left)}` : `${mins(M.left)}後開打`}${M.went ? `・${M.went === 'in' ? '你正在場上' : M.went === 'won' ? '你守住了那一路' : '你已經上過場了'}` : M.sign ? `・已報名${M.host ? `（${esc(M.host)}的客將）` : ''}` : ''}</span>${!M.went && M.can ? `<button class="btn ${M.sign ? '' : 'danger-b'}" data-wa="ml_sign">${M.sign ? '取消報名' : M.host ? `替${esc(M.host)}助陣` : '報名上場'}</button>` : ''}<button class="btn" data-tabgo="world">戰況</button></div>`; }
+        h += `<div class="wtile ${M.st === 'on' || (M.can && !M.went && M.st !== 'on' && !M.ready) ? 'hot' : ''}"><b class="red">【大亂戰】${M.n} 個眷族在古戰場混戰</b><span class="dim small">${M.st === 'on' ? `開打中・剩 ${mins(M.left)}` : M.st === 'gather' ? `集合中・剩 ${mins(M.left)}・到了 ${M.readyN}/${M.signN} 人${M.ready ? '・你已報到' : ''}` : `${mins(M.left)}後集合`}${M.went ? `・${M.went === 'in' ? '你正在場上' : M.went === 'won' ? '你守住了那一路' : '你已經上過場了'}` : M.sign ? `・已報名${M.host ? `（${esc(M.host)}的客將）` : ''}` : ''}</span>${!M.went && M.can && M.st !== 'on' && !M.ready ? `<button class="btn ${M.sign ? '' : 'danger-b'}" data-wa="ml_sign">${M.sign ? '取消報名' : M.host ? `替${esc(M.host)}助陣` : '報名上場'}</button>` : ''}<button class="btn" data-tabgo="world">戰況</button></div>`; }
       if (w.acOn) h += `<button class="wtile" data-tabgo="world"><b class="gold">📜 學術交流祭</b><span class="dim small">公會前的廣場・答辯、魔法展示、研究協力</span></button>`;
       if (w.schOn) h += `<button class="wtile" data-tabgo="city" data-wsub="school"><b class="gold">⚓ ${w.schOn.fest ? '學區祭' : '學區停靠中'}</b><span class="dim small">${w.schOn.fest ? '港邊大街擠滿了人' : `還有 ${w.schOn.left} 天開船・接待學生、實習、上課`}</span></button>`;
       if (w.wb) h += `<div class="wtile"><b class="gold">✦ 世界的祝福${w.wb.m > 1 ? '（強）' : ''}</b><span class="dim small">現實時間還有 ${w.wb.min} 分</span></div>`;
@@ -290,13 +294,14 @@
       if (w.war && w.war.phase === 'wait') h += `<div class="wtile"><b class="red">【宣戰】對 ${esc(w.war.aN)}</b><span class="dim small">等待對方回應・<span class="wl"></span></span></div>`;
       if (prep) h += `<div class="wtile"><b class="red">【戰爭遊戲】對 ${esc(w.war.aN)}</b><span class="dim small">準備中・<span class="wl"></span>後開戰${w.war.signed ? '・已報名' : ''}</span><button class="btn" data-wa="w_warsign">${w.war.signed ? '取消報名' : '報名'}</button></div>`;
       if (w.war && w.war.phase === 'ask' && hidden.war === w.war.id) h += `<div class="wtile hot"><b class="red">【宣戰】${esc(w.war.god)}的戰爭遊戲</b><button class="btn" data-wa="unhide">回應</button></div>`;
+      twnHot.innerHTML = h; twnHot.hidden = !h; h = '';
       h += `<button class="wtile" data-tabgo="fam"><b>⚑ ${w.godN ? esc(w.godN) + '的眷族' : '眷族'}</b><span class="dim small">本部・聲望・改宗</span></button>`;
       h += `<button class="wtile" data-tabgo="city" data-wsub="tavern"><b>☕ 醉鹿亭</b><span class="dim small">傳聞・請客・招募</span></button>`;
       h += `<button class="wtile" data-tabgo="city" data-wsub="bounty"><b>✎ 懸賞板</b><span class="dim small">公會的委託</span></button>`;
       h += `<button class="wtile" data-tabgo="city" data-wsub="shop"><b>⚕ 店家</b><span class="dim small">${w.meal ? '已吃：' + esc(w.meal) : '料理・藥・訂做'}${w.hipot ? `・高等藥 ${w.hipot}` : ''}</span></button>`;
       twn.innerHTML = h;
     });
-    const l = twn.querySelector('.wl'); if (l && w.war) l.textContent = mins(Math.ceil(w.war.left / 60));
+    const l = twnHot.querySelector('.wl') || twn.querySelector('.wl'); if (l && w.war) l.textContent = mins(Math.ceil(w.war.left / 60));
   }
 
   // ---------------- 「眷族」分頁 ----------------
@@ -402,6 +407,7 @@
     const badge = { exp: (v.world && v.world.sos && v.world.sos.length) || my.exp ? '●' : '', mem: (my.apps || []).length ? (my.apps || []).length : '' };
     let h = `<div class="chips wsubs">${FSUBS.map(([k, n]) => `<button class="chip ${famSub === k ? 'on' : ''}" data-fsub="${k}">${n}${badge[k] ? `<sup class="gold">${badge[k]}</sup>` : ''}</button>`).join('')}</div>`;
     if (famSub === 'home') {
+      { const Mc = WH.melee && WH.melee.cur; if (Mc && (Mc.in || Mc.host) && Mc.st !== 'done') h += `<button class="wtile hot" data-tabgo="world"><b class="red">【大亂戰】${Mc.in ? '眷族被神會點名了' : `可以替${esc(Mc.host)}助陣`}</b><span class="dim small">${Mc.st === 'on' ? '開打中' : Mc.st === 'gather' ? `集合中・剩 ${mins(Mc.left)}・到了 ${Mc.readyN}/${Mc.signN} 人` : `${mins(Mc.left)}後集合`}${Mc.ready ? '・你已報到' : Mc.sign ? (Mc.st === 'gather' ? '・快回地面報到' : '・已報名') : Mc.st === 'on' ? '' : '・到「世界」頁報名'}</span></button>`; }
       h += `<div class="wgod"><div class="wch"><span class="wgodn">${esc(my.god)}</span><span class="dim">${esc(my.dom)}之神</span><span class="sp"></span><span class="wrank big ${my.rank === 'SS' ? 'ss' : ''}">${my.rank}</span></div>
         <div class="wq">「${esc(my.line)}」</div><div class="dim small">${esc(my.pers)}</div>
         <div class="wperk"><b>【${esc(my.perk.n)}】</b>${esc(my.perk.d)}</div></div>`;
@@ -592,10 +598,12 @@
     let h = '<div class="cardh">大亂戰 <span class="dim small">三到四個眷族同時上場・沒有盟友</span></div>';
     const C = Ml.cur;
     if (C) {
-      h += `<div class="small">${C.st === 'ann' ? `<b>預告中</b>・約 ${mins(C.left)} 後在古戰場開打` : `<b class="warn-t">開打中</b>・約 ${mins(C.left)} 後整場打完`}</div>`;
+      h += `<div class="small">${C.st === 'ann' ? `<b>預告中</b>・約 ${mins(C.left)} 後開始集合` : C.st === 'gather' ? `<b class="warn-t">集合中</b>・約 ${mins(C.left)} 內要回到地面報到・到了 ${C.readyN}/${C.signN} 人（人到齊就出發）` : `<b class="warn-t">開打中</b>・約 ${mins(C.left)} 後整場打完`}</div>`;
       h += C.fams.map((f) => `<div class="row small"><b class="${f.me ? 'gold' : ''}">${esc(f.n)}</b><span class="sp"></span><span class="dim">${f.cnt ? `${f.cnt} 人・平均 Lv.${f.avg}・最高 Lv.${f.top}` : '家人沒有人能上場'}</span></div>`).join('');
       if (C.me) h += `<div class="small">${C.me.st === 'in' ? `你正在${esc(C.me.lane)}奮戰。` : C.me.st === 'won' ? `你守住了${esc(C.me.lane)}（打倒 ${C.me.beat} 人），留在陣裡等整場打完。` : `你在${esc(C.me.lane)}打倒 ${C.me.beat} 人後倒下了。`}</div>`;
-      else if (C.in || C.host) h += `<div class="row"><button class="btn ${C.sign ? '' : 'danger-b'}" data-wa="ml_sign">${C.sign ? '取消報名' : C.in ? '報名上場' : `以客將身分助陣（${esc(C.host)}）`}</button><span class="dim small">${C.sign ? `${C.host ? `以客將身分站在${esc(C.host)}那邊。` : ''}${C.st === 'on' ? '回到地面就上場。' : '開打後回到地面就上場。'}` : C.in ? '指揮官會把你派到最吃緊的那一路，那一路衝過來的人跟你一個個打。' : '你的眷族不在名單上，但跟你有交情的眷族願意讓你一起上場。'}</span></div>`;
+      else if (C.st === 'on') h += '<div class="dim small">隊伍已經出發了，這一場趕不上了。</div>';
+      else if (C.ready) h += `<div class="small green">你已經在古戰場外的集合地點了。人到齊（或集合時間到）就由指揮官帶隊出發。</div>`;
+      else if (C.in || C.host) h += `<div class="row"><button class="btn ${C.sign ? '' : 'danger-b'}" data-wa="ml_sign">${C.sign ? '取消報名' : C.in ? '報名上場' : `以客將身分助陣（${esc(C.host)}）`}</button><span class="dim small">${C.sign ? `${C.host ? `以客將身分站在${esc(C.host)}那邊。` : ''}${C.st === 'gather' ? '<b class="red">集合中：回到地面就算報到。</b>' : '集合時間內回到地面報到，人到齊了由指揮官帶隊出發。'}` : C.in ? '集合時間內回到地面報到，人到齊了由指揮官帶隊出發；指揮官會把你派到最吃緊的那一路。' : '你的眷族不在名單上，但跟你有交情的眷族願意讓你一起上場。'}</span></div>`;
       else h += '<div class="dim small">你的眷族這次不在名單上，參戰的眷族裡也沒有跟你有交情的。</div>';
       if (C.ppl.length) h += `<div class="dim small">上過場的冒險者：${C.ppl.map((p) => `${esc(p.n)}（${p.beat}）`).join('、')}</div>`;
     } else if (Ml.next != null) h += `<div class="dim small">下一場大約 ${Ml.next} 天後。</div>`;
@@ -800,6 +808,7 @@
       }
       case 'war': {
         let h = '<div class="dim small">眷族之間的火藥味濃到極點，就會打起戰爭遊戲。全城都在下注。</div>';
+        if (WH.melee && WH.melee.cur) h += meleeHtml(WH.melee, town); // 大亂戰：也放在這裡（使用者 12-08：到處都找不到怎麼參戰）
         if (!WH.wars.length) h += '<div class="dim">現在沒有戰爭遊戲。</div>';
         if (WH.pvp && WH.pvp.length) {
           const cd = WH.pvpCd > 0;

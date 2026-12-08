@@ -273,3 +273,8 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .bsrange { flex: 1; min-width: 80px; }
 .bstick { margin-top: 4px; max-height: 9em; overflow-y: auto; line-height: 1.5; }
 .bstick .bsk { color: var(--gold, #d4a017); }
+
+/* 分頁上的紅點：有重要的事還沒處理（大亂戰沒報名） */
+.tab-alert { position: relative; color: var(--red, #e55) !important; font-weight: bold; }
+.tab-alert::after { content: ''; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red, #e55); box-shadow: 0 0 6px var(--red, #e55); animation: tabpulse 1.4s ease-in-out infinite; }
+@keyframes tabpulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }

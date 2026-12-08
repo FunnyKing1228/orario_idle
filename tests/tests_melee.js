@@ -37,21 +37,29 @@ t('預告信寫了在哪裡報名', c.wd.inbox.some((i) => i.s.includes('地面�
 t('報名', H.first('command', c, { a: 'ml_sign' }) === null && Ev.sign[c.id]);
 t('地面的公告：已報名', ML.light(c).sign);
 t('畫面：預告、參戰眷族、已報名', (() => { const v = H.merge('worldView', c).melee; return v.cur.st === 'ann' && v.cur.sign && v.cur.fams.length === Ev.fams.length && v.cur.fams.some((f) => f.me); })());
-// 4. 開打：報了名、人在地面 → 上場
+// 4. 集合（使用者 12-08：時間內要回到地面，人集齊了才由指揮官帶隊去打）
 W.sec = Ev.at + 1; H.run('worldHour');
-t('開打了', Ev.st === 'on' && Ev.plan && Object.keys(Ev.plan).length === Ev.fams.length);
+t('預告結束：開始集合（還沒開打）', Ev.st === 'gather' && Ev.plan && Object.keys(Ev.plan).length === Ev.fams.length, Ev.st);
+t('人在地面：自動報到、還沒進場', Ev.ready[c.id] && !WM._ml.wx(c).arena && c.log.some((l) => /集合地點/.test(l.s || '')));
+t('客將還在地下城：收到「回地面報到」', o2.log.some((l) => /集合了！/.test(l.s || '')) && !Ev.ready[o2.id]);
+t('畫面：集合中、到了 1/2 人', (() => { const v = H.merge('worldView', c).melee.cur; return v.st === 'gather' && v.ready && v.readyN === 1 && v.signN === 2; })());
+t('地面公告：你已報到', ML.light(c).ready && ML.light(c).st === 'gather');
+t('集合中不能取消（已報到）', typeof H.first('command', c, { a: 'ml_sign' }) === 'string' && Ev.sign[c.id]);
+// 客將也回到地面 → 人齊了 → 指揮官帶隊出發，兩個人一起進場
+o2.loc = { town: true }; o2.trip = null; H.run('town', o2);
+t('人齊了：出發', Ev.st === 'on');
 const ar = WM._ml.wx(c).arena;
-t('自動上場（鬥技場、戰爭遊戲的規則）', ar && ar.mode === 'war' && ar.ml === Ev.id && Ev.pcs[c.id] && Ev.pcs[c.id].st === 'in', ar);
+t('一起上場（鬥技場、戰爭遊戲的規則）', ar && ar.mode === 'war' && ar.ml === Ev.id && Ev.pcs[c.id] && Ev.pcs[c.id].st === 'in', ar);
+t('指揮官帶隊', c.log.some((l) => /跟我走/.test(l.s || '')));
 t('對手 1–4 個、都是別的眷族', ar.list.length >= 1 && ar.list.length <= 4 && ar.list.every((e) => e.fam !== g && Ev.fams.includes(e.fam)), ar.list);
 t('帶頭的最多高兩級、其他最多高一級', ar.list[ar.list.length - 1].lv <= c.lv + 2 && ar.list.slice(0, -1).every((e) => e.lv <= c.lv + 1), ar.list.map((e) => e.lv));
 t('帶頭的排在最後（團長）', ar.list[ar.list.length - 1].cap && ar.list.slice(0, -1).every((e) => !e.cap));
 t('不能上第二次', typeof ML.go(c) === 'string');
+t('出發後不能再報名', typeof H.first('command', o2, { a: 'ml_sign' }) === 'string');
 // 5. 守住那一路
 const beatIds = ar.list.map((e) => e.id);
 WM._pvp.arenaEnd(c, true);
 t('守住了：留在陣裡、打倒的人記下', Ev.pcs[c.id].st === 'won' && beatIds.every((id) => Ev.beat.includes(id)));
-// 客將上場：站在助陣的那一家
-o2.loc = { town: true }; o2.trip = null; H.run('town', o2);
 { const a2 = WM._ml.wx(o2).arena; t('客將上場：對手不是助陣的那一家', a2 && a2.ml === Ev.id && Ev.pcs[o2.id].k === host && Ev.pcs[o2.id].guest === 1 && a2.list.every((e) => e.fam !== host), a2 && a2.list.map((e) => e.fam)); }
 WM._pvp.arenaEnd(o2, false);
 t('客將倒下', Ev.pcs[o2.id].st === 'down');
@@ -94,6 +102,14 @@ const scOk = (S) => S && Array.isArray(S.u) && S.u.length > 0 && S.f.length >= 2
 { const keep = fam.slice(0, 2); for (const n of fam.slice(2)) n.fam = 'miach'; for (const n of keep) n.st = 'town';
   t('家人 2＋冒險者 1：會被找', ML.pickFams().includes(g));
   for (const n of keep) n.fam = 'miach'; t('只剩冒險者 1 個：不會被找', !(ML.pickFams() || []).includes(g)); }
+// 8b. 集合時間到還沒回來：隊伍照樣出發，沒趕上的人不能上場
+{ const E2 = { id: 99, fams: fams.slice(), st: 'ann', at: W.sec, sign: {}, pcs: {}, beat: [], wait: 0 }; ML.S().cur = E2; if (E2.fams.includes(g)) { c.loc = { f: 4, zone: 'main' }; c.wd.ver = 0; H.first('command', c, { a: 'ml_sign' });
+    W.sec = E2.at + 1; H.run('worldHour'); t('集合中：人在地下城沒報到', E2.st === 'gather' && !E2.ready[c.id]);
+    W.sec = E2.at + 1; H.run('worldHour'); t('時間到：隊伍出發', E2.st === 'on');
+    t('沒趕上：不能上場、有通知', !E2.pcs[c.id] && !E2.sign[c.id] && c.log.some((l) => /沒趕上集合/.test(l.s || '')));
+    c.loc = { town: true }; H.run('town', c); t('出發後才回來也不會進場', !E2.pcs[c.id] && !WM._ml.wx(c).arena); }
+  else t('第二場有找到玩家的眷族', false, E2 && E2.fams);
+  ML.S().cur = null; }
 // 9. sim 裡不辦
 { process.env.ORARIO_SIM = '1'; ML.S().next = 0; H.run('worldDay', A.clock().day + 50); t('sim 不辦', !ML.S().cur); delete process.env.ORARIO_SIM; }
 console.log(`melee: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
