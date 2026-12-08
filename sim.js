@@ -164,7 +164,8 @@ function mkBot(idx, weapon, world, now, bots) {
   }
   // 每個 tick（引擎 tick 之後）：回城、補給、出發
   function tickBot() {
-    T();
+    T(); c._simT = t;
+    if (c._nm) { const R = c._nm, p = E.stats(c); R.min = Math.min(R.min, c.hp / p.maxhp); if (!c.mons.includes(R.m)) { R.secs = t - R.s0; R.res = (c.faintN || 0) > R.f0 ? '倒' : R.m.hp <= 0 ? '贏' : '走'; c._nm = null; } }
     if (c.loc.f) c.lastF = c.loc.f + (c.loc.zone || '');
     if (arg('arrive', '0') === '1' && c.maxFloor > (c._arrF || 1)) { c._arrF = c.maxFloor; const p = E.stats(c); console.log('ARRIVE', c.wt, c.maxFloor, (t / 3600).toFixed(1), JSON.stringify({ hp: p.maxhp, atk: +p.atk.toFixed(1), def: +p.def.toFixed(1), spd: Math.round(p.spd), dex: Math.round(p.dex), crit: +p.crit.toFixed(2), ev: +p.ev.toFixed(3), gap: p.gap, S: Math.round(E.STAT_KEYS.reduce((a, k) => a + c.st[k], 0)) })); } // 到新樓層時的戰力（難度校準用）
     if (c.party) downs = Math.max(downs, 0) + c.party.mem.filter((a) => a.ko && !a._cnt && (a._cnt = 1)).length;
@@ -189,6 +190,17 @@ function mkBot(idx, weapon, world, now, bots) {
 }
 
 
+// --named P：每次生怪有 P 的機率換成「特別種」（Y3 校準用：一場打多久、掉多少血、倒下幾次；不給偉業）
+const NAMED_P = Number(arg('named', 0)), NMR = [];
+if (NAMED_P > 0) {
+  const H_ = require('./hooks'), NMm = require('./named');
+  H_.on('spawned', (c, m) => {
+    if (c._nm || m.rare || m.elite || Math.random() > NAMED_P) return;
+    const up = NMR.length % 2 ? 2 : 1, N = { id: 'sim' + NMR.length, k: m.k, f: c.loc.f, z: c.loc.zone, up, n: '「模擬」' + m.n, until: 1e12 };
+    const sc = NMm.S(); sc.list.push(N); c.nmHunt = N.id; const p0 = NMm.NM.pHunt; NMm.NM.pHunt = 1; NMm.spawned(c, m); NMm.NM.pHunt = p0; sc.list = sc.list.filter((x) => x !== N); c.nmHunt = null;
+    if (m.named) { c._nm = { m, up, f: c.loc.f, lv: c.lv, s0: c._simT || 0, f0: c.faintN || 0, min: 1 }; NMR.push(c._nm); }
+  });
+}
 for (const w of WEAPONS) {
   console.log(`\n=== ${D.WEAP[w].n} ===  （每小時：最深層、這小時賣得的法利、這小時擊殺、能力總和；最後的力/耐/靈/敏/魔）`);
   for (let r = 0; r < RUNS; r++) {
@@ -198,4 +210,7 @@ for (const w of WEAPONS) {
     console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q} L${x.lv}偉${x.exc}技${x.sk}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）升級時間 ${JSON.stringify(lvAt)} 技能 ${c.skills.join(',')} 計數 ${JSON.stringify(c.cnt)} 流派 ${Object.keys(c.arts.sn).join(',')} 魔法 ${c.arts.spells.join(',')} 熟練 ${Math.floor(c.arts.mastery[c.wt])}${PARTY ? ` 隊友倒下 ${downs}` : ''} 節點熟練 ${JSON.stringify(Object.fromEntries(Object.keys(c.arts.sn).map((k) => [k, Math.floor((c.arts.nm || {})[k] || 0)])))} 組合 ${JSON.stringify(c.arts.cc || {})}`);
    }
   }
+  if (NAMED_P > 0) { const done = NMR.filter((R) => R.res); for (const up of [1, 2]) { const L = done.filter((R) => R.up === up), win = L.filter((R) => R.res === '贏'); if (!L.length) continue;
+    const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+    console.log(`特別種＋${up}：${L.length} 場  贏 ${win.length}  倒 ${L.filter((R) => R.res === '倒').length}  走 ${L.filter((R) => R.res === '走').length}  贏的平均 ${avg(win.map((R) => R.secs)).toFixed(0)} 秒  最低血量平均 ${(avg(L.map((R) => R.min)) * 100).toFixed(0)}%  樓層 ${[...new Set(L.map((R) => R.f))].sort((a, b) => a - b).join(',')}`); } NMR.length = 0; }
 }

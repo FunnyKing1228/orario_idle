@@ -835,6 +835,7 @@ function hitPlayer(c, m, p, rel) {
   if (rel && has(c, 'g_brace')) { k *= 1 - .35 * M(c, 'g_brace'); X(c, 'g_brace'); }
   if (a.chant && has(c, 'c_ward')) { k *= 1 - .4 * M(c, 'c_ward'); X(c, 'c_ward'); }
   d = Math.max(1, d * k);
+  if (m.hitCap) d = Math.min(d, p.maxhp * m.hitCap); // Y3 特別種：一擊最多打掉這麼多（不會被秒掉）
   const raw = d;
   let note = '';
   if (on(a.st, 'summon') && a.st.summon.kind === 'tank' && a.st.summon.hp > 0 && rnd() < .4) { // 冰之守衛

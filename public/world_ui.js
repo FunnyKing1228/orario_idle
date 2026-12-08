@@ -629,6 +629,10 @@
       }
       case 'bounty': {
         let h = '<div class="dim small">公會的懸賞板。別的冒險者也盯著這些委託。</div>';
+        { const Nm = WH.named; // Y3 傳聞中的特別個體
+          if (Nm && Nm.list.length) h += `<div class="cardh">傳聞中的個體</div>` + Nm.list.map((N) => `<div class="wbnt"><div class="wch"><b class="${N.up >= 2 ? 'red' : 'gold'}">${esc(N.n)}</b><span class="dim small">B${N.f}「${esc(N.zn)}」${N.up >= 2 ? '・遠遠超出這一層' : '・比同類強上一截'}</span><span class="sp"></span><span class="dim small">剩約 ${mins(N.left)}</span></div>
+            <div class="row">${N.hunt ? '<span class="gold small">你正在找牠</span>' : ''}<button class="btn small ${N.hunt ? '' : 'primary'}" data-wa="nm_hunt" data-wid="${N.id}" ${dis(!N.can, `還沒到過 B${N.f}`)}>${N.hunt ? '回到那裡' : '去找牠'}</button></div></div>`).join('');
+          if (Nm && Nm.hist.length) h += `<div class="dim small">${Nm.hist.map((x) => `B${x.f} ${esc(x.n)}${x.by ? `：${esc(x.by)}打倒` : '：不見了'}`).join('・')}</div>`; }
         const me = OI.V && OI.V.world && OI.V.world.esc;
         if (me) h += `<div class="wbnt"><div class="wch"><b>護衛中：${esc(me.who)}</b><span class="sp"></span><button class="btn small" data-wa="w_escq" ${town ? '' : NT}>放棄</button></div><div class="dim small">${esc(me.goal)}</div></div>`;
         if (WH.escs && WH.escs.length) h += `<div class="cardh">護衛委託</div>` + WH.escs.map((e) => `<div class="wbnt"><div class="wch"><b>【${esc(e.kn)}】${esc(e.goal)}</b><span class="sp"></span><b class="gold">₣${fmt(e.rew)}</b></div>
@@ -829,6 +833,7 @@
       case 'sch_host': return cmd(a, { id: d.wid, k: d.wk });
       case 'sch_intern': if (d.wid === 'all') { if (confirm('帶今天來你家參訪的學生一起去實習？\n樓層照隊裡最低的上限；走得更深學生會折返，你倒下的話學生都會受傷。回到地面時結算。')) cmd('sch_intern', { id: 'all' }); return; } if ((OI.V && OI.V.world && OI.V.world.intern) || confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;
       case 'sch_mock': case 'sch_vet': case 'sch_pin': return cmd(a);
+      case 'nm_hunt': return cmd(a, { id: d.wid });
       case 'cx_go': if (confirm('照指揮官的安排出發？\n費用先從眷族資金付，不夠的自己出。出發後全隊直接下到你到過最深的樓層。')) cmd(a); return;
       case 'ac_quiz': return cmd(a, { i: +d.wid, pick: +d.wk });
       case 'ac_res': if (confirm(`把倉庫裡 ${Math.min(10, +d.wk || 0)} 種素材各捐一個給阿爾提納的學院？\n挑存量最多的那幾種，捐了就拿不回來。`)) cmd(a); return;
