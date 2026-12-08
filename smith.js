@@ -9,6 +9,7 @@ const D = require('./data');
 const X = H.api;
 
 const TICK = 0.5;
+const pick = (L) => L[Math.floor(Math.random() * L.length)];
 const has = (c, k) => !!(c.dev && c.dev.includes(k));
 // 鍛冶：熟練度（打造次數）→ 能指定幾條
 const SMITH_STEP = [0, 10, 30]; // 0 次 1 條、10 次 2 條、30 次 3 條
@@ -145,6 +146,16 @@ function odTake(c, m) {
     d.odT.push(tn); d.ver = (d.ver || 0) + 1;
     X.log(c, 'feat', `工房的爐火邊，公會的人把你的名字寫進鍛冶名簿：「接完 ${n} 張委託了。」——你得到稱號「${tn}」。`);
   }
+  // 交單後公會／工房一句餘韻（不動成長）
+  X.log(c, 'sys', o.npc
+    ? pick([
+      '【委託】櫃檯把工錢袋推過來時，順口說：「那種單子能打完的人不多。」',
+      '【委託】爐火還熱著。旁邊的學徒偷看你打好的那一件，又假裝在掃灰。',
+    ])
+    : pick([
+      '【委託】公會的轉交箱蓋上時發出一聲悶響。櫃檯小姐點點頭：「會轉給委託人的。」',
+      '【委託】工房外有人朝裡探頭：「……打好了？那我下回也貼一張。」',
+    ]));
   MK().bump();
   return null;
 }

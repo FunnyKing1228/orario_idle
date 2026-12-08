@@ -24,6 +24,7 @@ const N = mk('nosmith'); t('沒鍛冶不能接', typeof cmd(N, { a: 'od_take', i
 S.loc = { f: 3, zone: 'main' }; t('地城裡不能接', typeof cmd(S, { a: 'od_take', id: o.id }) === 'string'); S.loc = { town: true };
 const sm0 = S.money, sn0 = S.smithN || 0;
 t('接單', cmd(S, { a: 'od_take', id: o.id }) === null && S.money - sm0 === min && S.smithN === sn0 + 1);
+t('交單餘韻', S.log.some((l) => /委託/.test(l.s) && /轉交|轉給委託人|下回也貼|學徒|工錢袋/.test(l.s)), S.log.map((l) => l.s));
 t('委託消失', MK.M.orders.length === 0);
 t('買家拿到（在線、在地面）', B.inv.some((it) => it.maker === S.name && it.lines[0].s === 'crit'), JSON.stringify(B.inv.map((i) => [i.maker, i.lines && i.lines.map((l) => l.s)])));
 t('接單計次', S.wd.odN === 1);
@@ -40,7 +41,8 @@ B.online = true; MK.deliver(B); t('上線領回', B.money === bm && !MK.M.pay[B.
 MK.M.orders = []; SM._odReset(); MK.M.onpc = 0; SM.odTick();
 const np = MK.M.orders.filter((x) => x.npc);
 t('有鍛冶的人時 NPC 下單', np.length === 1, JSON.stringify(MK.M.orders));
-if (np[0]) { const m0 = S.money; t('接 NPC 單', cmd(S, { a: 'od_take', id: np[0].id }) === null && S.money > m0); }
+if (np[0]) { const m0 = S.money; S.log = []; t('接 NPC 單', cmd(S, { a: 'od_take', id: np[0].id }) === null && S.money > m0);
+  t('NPC 交單餘韻', S.log.some((l) => /委託/.test(l.s) && /工錢袋|學徒|那種單子/.test(l.s)), S.log.map((l) => l.s)); }
 SM._odReset(); SM.odTick(); t('NPC 單有間隔（30 分鐘一張）', MK.M.orders.filter((x) => x.npc).length === 0);
 // 存檔：orders 跟著 market.json
 H.run('worldSave', process.env.DATA_DIR); const j = JSON.parse(fs.readFileSync(process.env.DATA_DIR + '/market.json')); t('存檔有 orders', Array.isArray(j.orders));
