@@ -627,7 +627,9 @@ function drinkPotion(c, p) {
   let h = E.potHeal(p);
   c.hp = Math.min(p.maxhp, c.hp + h); c.potions--; X(c, 'r_herb', 20);
   cnt(c, 'pot');
-  log(c, 'me', `喝藥 +${Math.round(c.hp - before)} HP（剩 ${c.potions}）`);
+  const k = c.potions > 0 ? `還剩 ${c.potions} 瓶` : '這是最後一瓶';
+  const lead = ['你拔開瓶塞一口灌下回復藥，傷口慢慢合了起來', '你退開半步，仰頭喝乾一瓶回復藥', '苦澀的藥水滑進喉嚨，身體輕了一點'][((c.cnt && c.cnt.pot) || 0) % 3]; // 用計數輪替，不動亂數
+  log(c, 'me', `${lead}（+${Math.round(c.hp - before)} HP，${k}）。`);
   E.afterPotion(c);
 }
 function flee(c, p) {
