@@ -773,7 +773,7 @@
       case 'b50': {
         const R = WH.b50; if (!R) return '<div class="dim">讀取中…</div>';
         const can = town || v.loc.f === 50;
-        let h = `<div class="dim small">B50 遠征隊留下來的帳篷。大家一起捐錢、捐深層素材，先把藥商帳篷立起來；蓋好之後營地藥水改賣地面的兩倍。${can ? '' : '<br>捐獻要在地面（公會代收）或人在 B50 營地。'}</div>`;
+        let h = `<div class="dim small">B50 遠征隊留下來的帳篷。大家一起捐錢、捐深層素材蓋設施：藥商帳篷讓藥水變便宜，休息帳讓在營地回血更快。${can ? '' : '<br>捐獻要在地面（公會代收）或人在 B50 營地。'}</div>`;
         if (R.first) h += `<div class="small">第一個抵達的人：<b class="gold">${esc(R.first.n)}</b><span class="dim">（第 ${R.first.day} 天）</span></div>`;
         if (R.titles && R.titles.length) h += `<div class="dim small">你的稱號：${R.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
         for (const f of R.fac) {

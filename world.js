@@ -1279,6 +1279,7 @@ function b50View(c) {
     first: w.first || null, titles: (d.b50T || []).slice(), arrived: !!c.b50Arr };
 }
 H.api.b50PotK = () => (W && b50Built('apot') ? 2 : 4);
+H.api.b50CampRegen = () => (W && b50Built('rest') ? 2 : 1);
 // 第一次抵達 B50：故事閉環（稱號＋日誌＋全服第一人新聞）；不加偉業／能力
 const B50_TITLE = '深層營地的旅人';
 function b50Title(c) {
