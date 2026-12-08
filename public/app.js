@@ -881,6 +881,8 @@ function enhRateC(it, n, b = 0) {
   const pen = ['rare', 'named', 'set', 'myth'].includes(it.q) ? .24 : it.q === 'fine' ? .12 : 0, p = it.plus;
   return Math.min(1, Math.min(Math.max(.6, .97 - .045 * p), Math.max(.3, .92 - .07 * p - pen) + .4 * (1 - Math.pow(.8, Math.max(1, n) - 1))) + .05 * b);
 }
+// 放到 100% 要幾顆祝福石（多放的只是浪費）
+function needB(it, n) { let b = 0; while (b < 40 && enhRateC(it, n, b) < 1 - 1e-9) b++; return b; }
 function renderForge(v) {
   once('forge', [v.invVer, sel, enhN, enhB, v.money, !!v.loc.town, !!CAT], () => {
     if (!G || !CAT) { $('tab-forge').innerHTML = '<div class="empty-s">讀取裝備中…</div>'; return; }
@@ -902,10 +904,10 @@ function forgeDetail(it, v, town, ws) {
   let h = `<div class="gdet q-${it.q}"><div class="ihead"><b>${iname(it)}</b><span class="qtag">${QN(it.q)}</span><span class="sp"></span><button class="x" data-act="desel" title="收起（Esc）" aria-label="收起">×</button></div>
     <div class="dim small">${esc(subN(it))}・${srcN(it)}${it.worn ? '・裝備中' : ''}</div>${attrBlock(it)}`;
   if (it.lim > it.tries) {
-    const hb = ws.bless || 0; if (enhB > hb) enhB = hb; const r = Math.round(enhRateC(it, enhN, enhB) * 100), okN = (ws.enh || 0) >= enhN, okM = v.money >= it.cost;
+    const hb = ws.bless || 0, nb = needB(it, enhN); if (enhB > hb) enhB = hb; if (enhB > nb) enhB = nb; const r = Math.round(enhRateC(it, enhN, enhB) * 100), okN = (ws.enh || 0) >= enhN, okM = v.money >= it.cost;
     h += `<div class="cmph">強化 <span class="dim">第 ${it.tries + 1}/${it.lim} 次・工錢 ₣${fmt(it.cost)}</span></div>
       <div class="row"><span class="small">放幾顆強化石</span><button class="btn small" data-enhn="-1" ${dis(enhN <= 1, '最少 1 顆')}>−</button><b>${enhN}</b><button class="btn small" data-enhn="1" ${dis(enhN >= 10, '最多 10 顆')}>＋</button><span class="dim small">有 ${ws.enh || 0}</span><span class="sp"></span><span>成功率 <b class="${r >= 80 ? 'up' : r < 50 ? 'down' : ''}">${r}%</b></span></div>
-      ${hb ? `<div class="row"><span class="small">放幾顆祝福石</span><button class="btn small" data-enhb="-1" ${dis(enhB <= 0, '已經是 0 顆')}>−</button><b>${enhB}</b><button class="btn small" data-enhb="1" ${dis(enhB >= hb, '祝福石不夠')}>＋</button><button class="btn small" data-enhb="all" ${dis(enhB >= hb, '已經全放了')}>全放</button><span class="dim small">有 ${hb}・每顆 +5%</span></div>` : ''}
+      ${hb ? `<div class="row"><span class="small">放幾顆祝福石</span><button class="btn small" data-enhb="-1" ${dis(enhB <= 0, '已經是 0 顆')}>−</button><b>${enhB}</b><button class="btn small" data-enhb="1" ${dis(enhB >= hb || enhB >= nb, enhB >= nb ? '已經 100% 了' : '祝福石不夠')}>＋</button><button class="btn small" data-enhb="all" ${dis(enhB >= Math.min(hb, nb), enhB >= nb ? '已經 100% 了' : '祝福石不夠')}>${hb >= nb ? '放到 100%' : '全放'}</button><span class="dim small">有 ${hb}・每顆 +5%</span></div>` : ''}
       ${!okN ? '<div class="note warn">強化石不夠（下面可以買）。</div>' : !okM ? '<div class="note warn">工錢不夠。</div>' : ''}
       <div class="dirs">${it.dirs.map((d) => `<button class="btn" data-act="enhance" data-id="${it.id}" data-dir="${d}" ${dis(!town || !okN || !okM, !town ? '要回到地面才能強化' : !okN ? '強化石不夠' : '工錢不夠')}><b>${esc(CAT.dirs[d].n)}</b><small>${esc(CAT.dirs[d].t)}</small></button>`).join('')}</div>`;
   } else h += '<div class="dim small">強化次數用完了。</div>';
@@ -1140,7 +1142,7 @@ document.body.addEventListener('click', (e) => {
   const ch = e.target.closest('[data-islot]'); if (ch) { invSlot = ch.dataset.islot; if (V) renderTab(V); return; }
   const co = e.target.closest('[data-cmpoff]'); if (co) { cmpOff = co.dataset.cmpoff === '1'; if (V) renderTab(V); return; }
   const sr = e.target.closest('[data-stat]'); if (sr) { statOpen = statOpen === sr.dataset.stat ? null : sr.dataset.stat; if (V) gearLive(V, true); return; }
-  const eb = e.target.closest('[data-enhb]'); if (eb) { const hb = (G && G.ws && G.ws.bless) || 0; enhB = eb.dataset.enhb === 'all' ? hb : Math.max(0, Math.min(hb, enhB + +eb.dataset.enhb)); if (V) renderTab(V); return; }
+  const eb = e.target.closest('[data-enhb]'); if (eb) { const hb = (G && G.ws && G.ws.bless) || 0; const it = sel && allItems().find((x) => x.id === sel), nb = it ? needB(it, enhN) : hb; enhB = eb.dataset.enhb === 'all' ? Math.min(hb, nb) : Math.max(0, Math.min(hb, nb, enhB + +eb.dataset.enhb)); if (V) renderTab(V); return; }
   const en = e.target.closest('[data-enhn]'); if (en) { enhN = Math.max(1, Math.min(10, enhN + +en.dataset.enhn)); if (V) renderTab(V); return; }
   const ac = e.target.closest('[data-act]');
   if (ac && !ac.disabled) {

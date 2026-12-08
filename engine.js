@@ -818,7 +818,9 @@ function enhance(c, id, dir, n, b) {
   n = clamp(Math.floor(Number(n)) || 1, 1, 10);
   if ((c.ws.enh || 0) < n) return `強化石不夠（要 ${n} 顆）。`;
   const cost = I.enhCost(it); if (!Number.isFinite(cost)) return '這件不能強化。'; if (c.money < cost) return '工錢不夠。';
-  b = Math.max(0, Math.floor(Number(b)) || 0); if ((c.ws.bless || 0) < b) return `祝福石不夠（要 ${b} 顆）。`;
+  b = Math.max(0, Math.floor(Number(b)) || 0);
+  { let nb = 0; while (nb < b && I.enhRate(it, n, nb) < 1 - 1e-9) nb++; b = nb; } // 已經 100% 的話，多放的祝福石不收
+  if ((c.ws.bless || 0) < b) return `祝福石不夠（要 ${b} 顆）。`;
   const rate = I.enhRate(it, n, b);
   c.ws.enh -= n; if (b) c.ws.bless -= b; c.money -= cost; it.tries++; c.invVer++;
   if (Q.onAct(c, 'enhance')) questReady(c);
