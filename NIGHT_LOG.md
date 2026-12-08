@@ -1440,3 +1440,9 @@
 - 測試：tests_topup.js 72 項（五種武器 × 全部種族：HP、精神力都滿；server.js 有呼叫）。
 - 驗證：node tests/run.js 100 檔 2843 項全部通過。mkboot 已還原。server.js／engine.js 有改，8742 要使用者重啟才生效（只影響新創的角色）。
 - commit d905b20
+
+## 2026-12-09 壞字串掃描（sim --scan 1）
+- sim.js 加 --scan 1：每個 tick 檢查新紀錄、每小時把 E.view 和城市 heavyView 整棵走一遍，抓 undefined／NaN／null／[object／Infinity（字串）和非有限數字。結束時列出種類和第一次出現的時間。只在 --scan 時跑。
+- 跑了：五種武器各 8h；組隊 3 人、真人 2 人、迎戰牛頭人、樓層特別種、雙持短刀、法師 caster。結果全部 0 種壞字串。
+- 先用臨時副本把規則換成「眷族」確認紀錄和 view 兩條路都真的有在檢查（抓到 23 種），再刪掉副本。
+- 驗證：sim 預設輸出不變（Σ 757.667，同上一輪）；node tests/run.js 100 檔 2843 項全部通過。沒改遊戲。

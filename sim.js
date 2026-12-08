@@ -15,6 +15,8 @@ const POT_STOCK = Number(arg('pots', 8));
 const GEAR = arg('gear', '1') === '1';
 const MAGIC = arg('magic', '1') === '1';
 const DBG = Number(arg('dbg', 0));
+const SCAN = arg('scan', '0') === '1', BADTXT = /undefined|NaN|null|\[object|Infinity/, SCANHIT = new Map(); // --scan 1：抓紀錄裡壞掉的字串
+process.on('exit', () => { if (SCAN) { console.log(`SCAN ${SCANHIT.size} 種壞字串`); for (const v of SCANHIT.values()) console.log('  ' + v); } });
 const CASTER = arg('caster', '0') === '1';
 // --nolv 1：拿掉流派節點的等級門檻（只用來量熟練度的累積速度）
 if (arg('nolv', '0') === '1') for (const N of Object.values(AD.NODE)) N.lv = 1;
@@ -92,6 +94,8 @@ function run(weapon, seed) {
     E.tick(world, 0);
     if (DBG) bots.forEach((b, i) => { const c = b.c; if ((c.faintN || 0) > fl[i][0]) console.log(`FAINT ${c.wt} ${(t / 3600).toFixed(2)}h B${fl[i][1]} 最大HP${fl[i][2]} 剩藥${fl[i][3]} 精神力${fl[i][4]} 身邊${fl[i][5]}隻\n  ` + c.log.slice(-DBG).map((l) => l.s).join('\n  ')); }); // --dbg N：倒下時印最後 N 行
     for (const b of [...bots].reverse()) b.step(t);
+    if (SCAN && t % 3600 < E.TICK) for (const b of bots) { const seen = new Set(); const walk = (o, path, d) => { if (d > 8 || o == null) return; if (typeof o === 'number') { if (!isFinite(o)) SCANHIT.set('view:' + path.replace(/\.\d+/g, '.#'), `${b.c.wt} ${(t / 3600).toFixed(0)}h view ${path} = ${o}`); return; } if (typeof o === 'string') { if (BADTXT.test(o)) SCANHIT.set('viewS:' + path.replace(/\.\d+/g, '.#'), `${b.c.wt} ${(t / 3600).toFixed(0)}h view ${path} = ${o.slice(0, 80)}`); return; } if (typeof o !== 'object' || seen.has(o)) return; seen.add(o); for (const [k, v] of Object.entries(o)) walk(v, path + '.' + k, d + 1); }; try { walk(E.view(b.c), 'v', 0); walk(require('./world')._pvp.heavyView(b.c), 'wh', 0); } catch (e) { SCANHIT.set('viewErr', `${b.c.wt} view 例外 ${e.message}`); } }
+    if (SCAN) for (const b of bots) { const L = b.c.log, from = b._scanI || 0; for (const l of L) if (l.i > from && BADTXT.test(l.s)) SCANHIT.set(l.s.replace(/\d+/g, '#'), `${b.c.wt} ${(t / 3600).toFixed(2)}h ${l.s}`); b._scanI = L.length ? L[L.length - 1].i : from; }
   }
   return bots.map((b) => b.out());
 }
