@@ -22,8 +22,9 @@ const mkWar = () => { const w = { id: 'tw' + Math.random(), a: 'apollo', b: kb, 
   t('家人會打倒對手（Lv.4 對 Lv.2 大多會贏）', cleared > 200 * 2.5, cleared);
   t('出陣時團長留給冒險者', !capHit); }
 // 2. 出陣：剩下的對手變少
-{ const w = mkWar(); const err = H.first('command', c, { a: 'w_wargo' });
-  const a = WM._wx(c).arena;
+// 家人那一場有輸有贏（對方是真的阿波羅團員）：最多試 8 次，看「家人贏了以後剩下的人變少」
+{ let err, a;
+  for (let k = 0; k < 8; k++) { WM._wx(c).arena = null; c.loc = { town: true }; c.mons = []; W.wars = []; mkWar(); err = H.first('command', c, { a: 'w_wargo' }); a = WM._wx(c).arena; if (err || (a && a.list.length < 5)) break; }
   t('出陣成功', err === null || err === undefined, err);
   t('鬥技場裡的對手少於 5 個、最後是團長', a && a.list.length < 5 && a.list[a.list.length - 1].cap, a && a.list.map((e) => e.n));
   t('紀錄裡有家人出戰', c.log.some((l) => /上場|纏鬥/.test(JSON.stringify(l))));
