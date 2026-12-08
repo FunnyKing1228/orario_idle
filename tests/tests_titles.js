@@ -12,11 +12,11 @@ const hv = () => WM._pvp.heavyView(c);
 t('沒有稱號時是空清單', Array.isArray(hv().allT) && hv().allT.length === 0, hv().allT);
 const d = c.wd;
 d.b50T = ['深層營地的旅人']; d.escT = ['可靠的護衛']; d.xenT = ['地下的朋友', '帶禮物下來的人']; d.rivalT = ['黑角的對手'];
-d.whimDT = ['聽懂神意的人']; d.whimT = ['爐火的孩子']; d.acT = ['阿爾提納的客座講師']; d.schT = ['學區教官認可']; d.ver++;
+d.whimDT = ['聽懂神意的人']; d.whimT = ['爐火的孩子']; d.acT = ['阿爾提納的客座講師']; d.schT = ['學區教官認可']; d.rvT = ['守過里維拉的人']; d.ver++;
 const L = hv().allT;
-t('八個欄位的稱號全部列出', L.length === 9, L);
+t('九個欄位的稱號全部列出', L.length === 10, L);
 t('每個都有來源', L.every((x) => x.t && x.n));
-t('來源對得上', L.find((x) => x.t === '黑角的對手').n === '黑角' && L.find((x) => x.t === '帶禮物下來的人').n === '異端兒' && L.find((x) => x.t === '學區教官認可').n === '學區', L);
+t('來源對得上', L.find((x) => x.t === '黑角的對手').n === '黑角' && L.find((x) => x.t === '帶禮物下來的人').n === '異端兒' && L.find((x) => x.t === '守過里維拉的人').n === '里維拉', L);
 { const P = E.H.api.plate(c); t('名牌：Lv 和全部稱號', /^Lv\.1/.test(P) && P.includes('黑角的對手') && P.includes('爐火的孩子') && P.includes('學區教官認可'), P);
   d.alias = '白兔'; t('名牌：有二つ名時寫出來', E.H.api.plate(c).includes('『白兔』'), E.H.api.plate(c)); d.alias = '';
   const c2 = E.newChar('tt2', '沒稱號', 'spear'); t('名牌：沒稱號就只有 Lv', E.H.api.plate(c2) === 'Lv.1', E.H.api.plate(c2)); }
