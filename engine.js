@@ -1147,7 +1147,7 @@ module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, lvGK, addPot,
   levelNow,
   buildCraft, gearFx, gearView, itemView, explore, pickUp, bagSwap, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
-  PAS, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, PAS, spawn, MON_GAP,
+  PAS, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, MON_GAP,
 };
 
 // 外部模組（世界事件、求救、里維拉遇襲…）叫怪：黑角一對一時不准別的怪加進來（rival 自己除外）

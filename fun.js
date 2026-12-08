@@ -441,4 +441,4 @@ function view(c) {
 }
 
 module.exports = { WB, wbuff, wbExplore, _room: (c, f) => room(c, f, D.floorK(f)), EV, bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
-  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, firstVictory, migrateVictory, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };
+  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, firstVictory, migrateVictory, addExc, tier, tierOf, SKILLS, DEV, LV_NEED, MID_LV };
