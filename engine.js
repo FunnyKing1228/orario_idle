@@ -255,7 +255,8 @@ function reward(c, m) {
   const it = I.rollDrop(R, f, m.rare, (1 + (gearSum(c).dropK || 0)) * (az.dropK || 1) * ak);
   if (it) pickUp(c, it);
   rareMat(c, m, f, az);
-  if (rnd() < (m.boss ? .1 : m.elite ? .04 : m.rare ? .02 : az.den ? .005 : 0)) { c.ws.bless = (c.ws.bless || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 倒下的地方，有一顆微微發著暖光的石頭——祝福石。`); }
+  // 2026-12-09：普通怪本來就不掉；稀有／強化種機率略提高（掛整晚比較不會空手）
+  if (rnd() < (m.boss ? .12 : m.elite ? .08 : m.rare ? .05 : az.den ? .008 : 0)) { c.ws.bless = (c.ws.bless || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 倒下的地方，有一顆微微發著暖光的石頭——祝福石。`); }
   if (az.den && rnd() < .04) { c.ws.enh = (c.ws.enh || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 的殘骸裡滾出一顆強化石！`); } // 凶地的稀有掉落
   if (Q.onKill(c, m.k, f)) questReady(c);
   F.onKill(c, m);
