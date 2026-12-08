@@ -1082,7 +1082,7 @@ function view(c) {
     loc: c.loc, maxFloor: c.maxFloor, state: c.state, hunt: c.hunt, tactic: c.tactic,
     gone: goneOf(c),
     mons: c.mons.map((m) => ({ id: m.id, n: m.n, lv: m.lv || 1, alv: m.alv || 0, tier: m.tier || 0, rare: !!m.rare, elite: !!m.elite, boss: m.k === 'mino' || !!m.boss, ext: !!m.ext, hp: Math.ceil(m.hp), maxhp: m.maxhp, atb: Math.min(1, m.atb) })),
-    stair: c.maxFloor < D.MAX_FLOOR ? { f: c.maxFloor, lord: lordGate(c, c.maxFloor), lock: F.stairLocked(c, c.maxFloor), pct: Math.min(99, Math.floor((c.explore && c.explore[c.maxFloor] || 0) / D.exploreNeed(c.maxFloor) * 100)) } : null,
+    stair: c.maxFloor < D.MAX_FLOOR ? { f: c.maxFloor, lord: lordGate(c, c.maxFloor), lock: F.stairLocked(c, c.maxFloor), pct: Math.min(99, Math.floor((c.explore && c.explore[c.maxFloor] || 0) / D.exploreNeed(c.maxFloor) * 100)), map: !!(c.mapFl && c.mapFl[c.maxFloor] && !c.solo) } : null,
     area: c.loc.town || c.trip ? null : (({ n, d, t }) => ({ n, d, t: t || '' }))(areaHere(c)),
     trip: c.trip && { from: c.trip.from, to: c.trip.to, at: c.trip.at == null ? c.trip.from : c.trip.at, left: Math.ceil(c.trip.left), total: Math.round(c.trip.total), ev: c.trip.ev || '' },
     mats: c.mats || {},

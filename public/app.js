@@ -276,7 +276,7 @@ function render(m) {
   }
   const st = v.stair;
   $('expBar').style.width = (st ? st.pct : 100) + '%';
-  $('expTxt').textContent = st && st.lord ? (st.lord.found ? `B${st.f} 找到了${st.lord.room}。${st.lord.n}擋在往下的路上——打倒牠才能下去。` : `B${st.f} ${st.pct < 30 ? '大半還沒走過' : st.pct < 70 ? '摸熟了一半' : `快找到${st.lord.room}了`}`) : st ? (st.pct >= 99 ? (st.lock ? `B${st.f} 往下的樓梯找到了，但公會不准 Lv.1 進中層。` : `B${st.f} 往下的樓梯找到了。`) : `B${st.f} ${st.pct < 30 ? '大半還沒走過' : st.pct < 70 ? '摸熟了一半' : '快找到往下的樓梯了'}`) : '整座地下城都走遍了。';
+  $('expTxt').textContent = (st && st.map && st.pct < 99 ? '照著遠征的地圖・' : '') + (st && st.lord ? (st.lord.found ? `B${st.f} 找到了${st.lord.room}。${st.lord.n}擋在往下的路上——打倒牠才能下去。` : `B${st.f} ${st.pct < 30 ? '大半還沒走過' : st.pct < 70 ? '摸熟了一半' : `快找到${st.lord.room}了`}`) : st ? (st.pct >= 99 ? (st.lock ? `B${st.f} 往下的樓梯找到了，但公會不准 Lv.1 進中層。` : `B${st.f} 往下的樓梯找到了。`) : `B${st.f} ${st.pct < 30 ? '大半還沒走過' : st.pct < 70 ? '摸熟了一半' : '快找到往下的樓梯了'}`) : '整座地下城都走遍了。');
   $('expTxt').title = st ? `探索 ${st.pct}%` : '';
   $('incH').textContent = v.incH ? `+₣${fmt(v.incH)}/h` : '';
   // 偉業：兩個條件都要（偉業夠、至少一項能力到 D）
