@@ -12,6 +12,7 @@
 .wq { color: var(--text); font-style: italic; margin: 4px 0; padding-left: 8px; border-left: 2px solid var(--line); font-size: 13px; }
 .wrank { display: inline-block; min-width: 1.6em; text-align: center; border: 1px solid var(--orange); color: var(--orange); font-size: 12px; padding: 0 3px; }
 .wrank.ss { border-color: var(--gold, #d4a017); color: var(--gold, #d4a017); font-weight: bold; box-shadow: 0 0 4px var(--gold, #d4a017); }
+.wtop { letter-spacing: .1em; text-shadow: 0 0 4px var(--gold, #d4a017); }
 .wrank.big { font-size: 18px; padding: 0 8px; }
 .wch { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .wperk { font-size: 12px; margin-top: 4px; } .wperk b { color: var(--gold); font-weight: 600; }
