@@ -1561,3 +1561,4 @@
 - 8755 實測：8 個側欄欄位選取後 2 秒仍在；下地下城後 HP、背包數字照常更新。新測試 tests_textkeep（8 項）。
 - node tests/run.js：103 檔、2908 項全部通過（中途 tests_instinct_ui 在沒有 DOM 的環境載入 app.js 失敗，已加 typeof Node 防護）。
 - 只動 public/，使用者重新整理頁面即可，不用重啟 8742。
+- commit 06cd732
