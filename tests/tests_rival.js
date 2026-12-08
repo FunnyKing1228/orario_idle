@@ -48,7 +48,7 @@ t('第二次比第一次強', m2.maxhp > m.maxhp, [m2.maxhp, m.maxhp]);
 { const e0 = c.exc || 0, k0 = c.rival.k; c.hp = st.maxhp; m2.hp = 0;
   const r = H.first('rivalDown', c, m2);
   t('rivalDown 攔下（牠不會死）', r === true && !has());
-  t('贏了：偉業 6（第一次多 2）', Math.abs((c.exc || 0) - e0 - (P.exc + P.firstExc)) < .01, [c.exc, e0]);
+  t('贏了：偉業照等級和牠的強度（Lv2、第一次）', Math.abs((c.exc || 0) - e0 - RV.winExc(2, true, k0)) < .01 && (c.exc || 0) - e0 > P.exc + P.firstExc, [c.exc, e0, RV.winExc(2, true, k0)]);
   t('紀錄：一勝一放過', c.rival.w === 1 && c.rival.l === 1 && c.rival.n === 2, c.rival);
   t('輸了以後牠練得更兇（+8%）', Math.abs(c.rival.k / k0 - (1 + P.growLose)) < 1e-6, c.rival.k / k0);
   t('偉業紀錄有寫', (c.excLog || []).some((x) => x.why.includes('黑角'))); }
@@ -65,4 +65,10 @@ H.run('town', c); t('回城：算退開', c.rival.on === 0 && c.rival.n === 3 &&
 // 10. sim 裡預設不出現（紅線數字不變）
 { process.env.ORARIO_SIM = '1'; c.rival.last = null; hunt(5); kill(); t('sim 預設不出現', !has()); delete process.env.ORARIO_SIM; }
 P.p = p0;
+// 偉業的算法（12-08 照提案）：Lv1 照舊；Lv2 起 × 門檻比例 × 牠的成長（最多 ×2）
+t('Lv1：第一次 6、之後 4，不受牠的強度影響', RV.winExc(1, true, 1) === 6 && RV.winExc(1, false, 1.8) === 4);
+t('Lv3：基準 32、第一次 48', RV.winExc(3, false, 1) === 32 && RV.winExc(3, true, 1) === 48);
+t('牠越強給越多，最多 ×2', RV.winExc(3, false, 1.5) === 48 && RV.winExc(3, false, 5) === 64);
+t('Lv4 約一級的 8%', RV.winExc(4, false, 1) === 96);
+t('超過表的等級照最高一級算', RV.winExc(6, false, 1) === RV.winExc(4, false, 1));
 console.log(`rival: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
