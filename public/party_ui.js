@@ -236,7 +236,7 @@ OI.openPartyForm = () => openForm();
       <button class="btn small" data-rv="rv_buy" data-k="${esc(it.k)}" ${v.money < it.price ? 'disabled title="法利不夠"' : ''}>買 ₣${fmt(it.price)}</button></div>`).join('');
     const d = r.deal, b = r.boss || {};
     rvBox.innerHTML = `<div class="rvh"><b>${esc(r.n)}</b><span class="sp"></span><span class="small dim">不會有怪物出現</span></div>
-      <div class="small dim rvd">${esc(r.d)}</div>
+      <div class="small dim rvd">${esc(r.d)}${r.fav ? '・你有護衛商人給的熟客木牌（九折）' : ''}</div>
       <div class="rvg">
         <div class="rvc"><div class="rvt">${esc(r.shops[0] || '道具屋')}</div>${shop}</div>
         <div class="rvc"><div class="rvt">${esc(r.shops[2] || '收購站')}</div>

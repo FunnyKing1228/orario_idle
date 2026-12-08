@@ -1024,6 +1024,13 @@ const MEALS = {
 };
 const TAVERN = { n: '醉鹿亭', d: '巴別塔廣場往西兩條街。招牌上的鹿看起來永遠是醉的。老闆娘的燉肉是都市第一（自稱）。' };
 
+// 帶進地城給異端兒的小禮物（K2 換物；不當 buff、不進倉庫）
+const XENOS_GIFT = {
+  food:   { n: '乾糧', d: '分給地城裡的朋友。拉烏爾會開心。', cost: 120, order: 0 },
+  flower: { n: '小花束', d: '芙蘿拉花店的一小束。蕾和菲亞喜歡。', cost: 200, order: 1 },
+  book:   { n: '圖畫書', d: '給想聽地上故事的人。信任更深才會收下。', cost: 400, order: 2, needT: 5 },
+};
+
 // ======================================================================
 // 組隊：每位 NPC 的職責（front 前衛、back 後衛、heal 治療）。治療很少，所以很珍貴。
 // 沒列在這裡的（公會新人）由 world.js 依武器和個性決定。
@@ -1167,4 +1174,4 @@ const FAME = {
   4: ['你走過北大街，好幾個冒險者停下來跟你點頭。{n} 也在裡面，臉有點紅。', '公會職員把你的文件直接拿到最前面：「{a}的手續，優先處理。」', '一個年輕的冒險者鼓起勇氣問你，要怎麼樣才能變得跟你一樣強。', '吟遊詩人在廣場上唱著某個 Lv.4 冒險者的事。歌詞裡的那個人，好像是你。', '小吃攤的老闆不收你的錢：「上次怪物祭，是你擋下來的吧？」', '{n} 一路跟在你後面走了兩條街，最後還是沒敢開口。', '別的眷族的主神在路上停下來，饒有興味地打量你。', '有新人在公會門口抄你的裝備搭配，抄得很認真。'],
   5: ['你一走進廣場，喧鬧聲就小了一截。有人小聲說：「是『{a}』……第一級冒險者。」', '別的眷族的團長遠遠地跟你打了招呼。{n} 站在他後面，不敢抬頭。', '酒館老闆把你最常坐的位子擦得特別乾淨，誰都不准坐。', '巴別塔前圍了一圈人，只是為了看你一眼。{fam}的名字被喊得很響。', '公會長親自出來跟你握手，手心全是汗。', '{n} 把自己的武器擦得發亮，就為了在你經過時看起來像樣一點。', '街上的吟遊詩人換了新歌，主角叫「{a}」。你假裝沒聽到。', '你去買藥水，店裡其他的客人全部自動往旁邊讓開。'],
 };
-module.exports = { HOME_MS, DONATE, FRANK_GATE, NEWFAMS, NATIONS, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN };
+module.exports = { HOME_MS, DONATE, FRANK_GATE, NEWFAMS, NATIONS, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN, XENOS_GIFT };
