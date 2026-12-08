@@ -79,6 +79,10 @@ t('指揮官長了經驗', (fam[0].cmdN || 0) >= 1);
 c.trip = null; c.loc = { town: true }; c.wd.inbox = [];
 let called = false; for (let d = 100; d < 108; d++) { H.run('worldDay', d); if (c.wd.cxCall) { called = true; break; } }
 t('一週內會召集', called && c.wd.inbox.some((i) => i.s.includes('名單')), c.wd.inbox);
+{ c.wd.cxCall = null; c.wd.pexpDay = 300; let early = false; for (let d = 300; d < 307; d++) { H.run('worldDay', d); if (c.wd.cxCall) early = true; }
+  t('剛遠征回來 7 天內不召集', !early, c.wd.cxCall);
+  let later = false; for (let d = 307; d < 315; d++) { H.run('worldDay', d); if (c.wd.cxCall) { later = true; break; } }
+  t('7 天後照常召集', later); c.wd.pexpDay = null; }
 // 10. Lv.3 以下：不能自己找他帶頭；召集時可以報名跟著走（12-08 使用者）
 { c.lv = 2; c.maxFloor = 10; c.expMax = 0; c.wd.cxCall = null; c.wd.cxPlan = null; c.wd.pexp = null; c.trip = null; c.loc = { town: true };
   for (const n of fam) { n.st = 'town'; n.sub = 0; }

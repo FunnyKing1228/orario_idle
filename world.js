@@ -2118,7 +2118,7 @@ function pexpLeave(c, why) {
 function pexpEnd(c, ok, why, by, back) {
   const r = pexpRoot(c); if (!r) return;
   const { L, x } = r, all = pexpMembers(L, x);
-  for (const o of all) { wdOf(o).pexp = null; wdOf(o).ver++; H.run('charDirty', o); }
+  for (const o of all) { wdOf(o).pexp = null; wdOf(o).pexpDay = clock().day; wdOf(o).ver++; H.run('charDirty', o); } // pexpDay：指揮官召集的冷卻
   W.ver++;
   const sqR = (() => { try { return require('./expsquad').settle(x); } catch (e) { return null; } })(); // W5 小隊的戰果
   const cps = corpsOf(x); corpsRelease(x, ok);

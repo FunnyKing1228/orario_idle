@@ -123,6 +123,7 @@ H.on('worldDay', (day) => {
   const A = X();
   for (const c of A.chars()) {
     const d = A.wdOf(c), g = d.god; if (!g || d.pexp) continue;
+    if (d.pexpDay != null && day - d.pexpDay < CX.call) continue; // 剛遠征回來：大家還在休整，這週不召集（12-08 使用者：才剛回來）
     if ((day + Math.floor(hash(g) * CX.call)) % CX.call) continue;
     const cm = CMD().commander(g); if (!cm) continue;
     d.cxCall = day + CX.callKeep; d.ver++;
