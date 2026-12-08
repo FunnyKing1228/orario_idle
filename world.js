@@ -3162,9 +3162,10 @@ function joinFam(c, k, first) {
   for (const [o, rv] of Object.entries(F.rel || {})) d.rep[o] = r1(clamp((d.rep[o] || 0) + rv * .25 - (old ? ((WD.FAMS[old].rel || {})[o] || 0) * .25 : 0), -100, 100));
   d.god = k; d.rep[k] = Math.max(d.rep[k] || 0, 20); d.trial[k] = false; d.exp = null; d.ver++;
   famPts(k, 20);
-  A.log(c, 'feat', `✦ ${F.god}：「${pick(F.lines)}」——你成為了${F.n}的一員。`);
+  const hi = F.hi || pick(F.lines);
+  A.log(c, 'feat', `✦ ${F.god}：「${hi}」——你成為了${F.n}的一員。`);
   A.log(c, 'sys', `【眷族加成：${F.perk.n}】${F.perk.d}`);
-  if (first) addNews(`${c.name} 加入了${F.n}。${F.god}：「${pick(F.lines)}」`, 'fam', true);
+  if (first) addNews(`${c.name} 加入了${F.n}。${F.god}：「${hi}」`, 'fam', true);
 }
 function rumorText(c) {
   const ns = W.npcs.filter(alive), n = pick(ns) || { n: '某人' }, fam = pick(Object.keys(WD.FAMS).filter((k) => k !== 'thanatos'));
