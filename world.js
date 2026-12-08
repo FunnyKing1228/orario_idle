@@ -1035,7 +1035,7 @@ function expDaily() {
       addNews(`${famN(k)}宣布明天出發遠征，目標是第 ${e.target} 層。正在募集補給。`, 'exp', true);
       for (const c of pcMembers(k)) inbox(c, `【遠征】${famN(k)}明天出發遠征。Lv.2 以上的成員可以出 10 瓶藥水當後援補給，回來時分戰利品。`, 'sys ev');
     } else if (e.st === 'gather' && day >= e.at) {
-      e.st = 'away'; e.at = day + 3 + Math.floor(rnd() * 3); e.g17 = false; e.passAt = W.sec + HOUR * (3 + Math.floor(rnd() * 5));
+      e.st = 'away'; e.at = day + 3 + Math.floor(rnd() * 3); e.g17 = false; e.golNews = null; e.passAt = W.sec + HOUR * (3 + Math.floor(rnd() * 5));
       e.who = W.npcs.filter((n) => alive(n) && n.st !== 'hurt' && !n.trap && !inParty(n.id) && n.lv >= 3 && (n.fam === k || (k === 'loki' && n.fam === 'hephaestus' && rnd() < .5))).map((n) => n.id);
       for (const id of e.who) { const n = npcById(id); n.st = 'exp'; }
       addNews(`${famN(k)}的遠征隊（${e.who.length} 人）從巴別塔出發了。街上的人揮手送行。`, 'exp', true);
@@ -1043,11 +1043,19 @@ function expDaily() {
   }
 }
 // 遠征隊經過 B17 的嘆息大廳：歌利亞活著就順手打倒（P 的 boss.killByNpc）
-function golKill(k, back) {
+function golKill(k, back, e) {
   const b = bossApi(); if (!b || !golAlive() || typeof b.killByNpc !== 'function') return false;
   let ok;
   try { ok = b.killByNpc(GOL_F, famN(k)); } catch (e) { console.error('killByNpc 失敗', e.message); return false; }
-  if (ok === false) { if (!back) addNews(`${famN(k)}的遠征隊在嘆息大廳前停下來等——裡面有冒險者正在跟歌利亞打。`, 'boss'); return false; }
+  if (ok === false) {
+    // 每支遠征同一種情況只上一次新聞（以前每三小時重試都發一則，新聞欄被洗掉）；剛重生的窗口不發
+    const why = b.npcNo, seen = e ? (e.golNews = e.golNews || {}) : {};
+    if (!back && why && why !== 'grace' && !seen[why]) {
+      seen[why] = 1;
+      addNews(why === 'busy' ? `${famN(k)}的遠征隊在嘆息大廳前停下來等——裡面有冒險者正在跟歌利亞打。` : `${famN(k)}的遠征隊在嘆息大廳被歌利亞逼退了，在大廳外紮營，打算過幾個小時再闖。`, 'boss');
+    }
+    return false;
+  }
   famPts(k, 300);
   addNews(back ? `【討伐】${famN(k)}的遠征隊在回程又碰上重生的歌利亞——順手把牠打倒了。` : `【討伐】${famN(k)}的遠征隊在 B17 嘆息大廳擊敗了歌利亞！通往里維拉的路暫時通了。`, 'boss', true);
   golHour();
@@ -1056,7 +1064,7 @@ function golKill(k, back) {
 function expHour() {
   // 有玩家正在打的話 killByNpc 會拒絕：過幾個小時再試（最多等到遠征回來）
   for (const [k, e] of Object.entries(W.exp)) if (e.st === 'away' && !e.g17 && W.sec >= (e.passAt || 0)) {
-    if (!golAlive() || golKill(k, false)) e.g17 = true; else e.passAt = W.sec + HOUR * 3;
+    if (!golAlive() || golKill(k, false, e)) e.g17 = true; else e.passAt = W.sec + HOUR * 3;
   }
   // 深層（G-3）：遠征隊經過你正在狩獵的樓層（每支遠征對每個人最多一次）
   for (const [k, e] of Object.entries(W.exp)) {

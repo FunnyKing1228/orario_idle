@@ -341,10 +341,13 @@ const api = {
     lastKiller: S.lastKiller, lastDay: S.lastDay, kills: S.kills, hp: S.alive ? Math.round((M ? M.hp : S.hp) / S.maxhp * 100) : 0, fighting: S.alive ? parts().length : 0 }),
   // 大眷族的遠征經過：有人正在打的時候不搶（回 false，W 之後再試）
   killByNpc: (f, fam) => {
-    if (Number(f) !== F || !S.alive || parts().length) return false;
+    // 不成的原因留在 api.npcNo（W 寫新聞用）：busy＝有冒險者正在打、grace＝剛重生的窗口、lose＝打不過
+    api.npcNo = null;
+    if (Number(f) !== F || !S.alive) return false;
+    if (parts().length) { api.npcNo = 'busy'; return false; }
     // 重生後頭幾天各眷族還在準備：給玩家一段公平的討伐窗口；之後遠征隊也不一定打得過（W 會晚點再試）
-    if (P.now() - (S.bornAt ?? -1e12) < NPC_GRACE * DAY) return false;
-    if (rnd() >= NPC_WIN) return false;
+    if (P.now() - (S.bornAt ?? -1e12) < NPC_GRACE * DAY) { api.npcNo = 'grace'; return false; }
+    if (rnd() >= NPC_WIN) { api.npcNo = 'lose'; return false; }
     S.alive = false; S.hp = 0; S.respawnAt = P.now() + RESP; S.left = RESP; S.kills++;
     S.lastKiller = String(fam || '某個眷族'); S.lastDay = P.today(); S.fight = null; S.signup = []; S.got = {};
     S.hist.push({ day: S.lastDay, by: S.lastKiller, names: [S.lastKiller], secs: 0 }); S.hist = S.hist.slice(-10);
