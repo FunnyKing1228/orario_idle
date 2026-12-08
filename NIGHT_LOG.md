@@ -1687,3 +1687,9 @@
 - 驗證：tests_rvnpc.js 8 通過；全部 116 檔只有 tests_instant.js 2 項失敗——HEAD（不含我的改動）也一樣失敗，來自 13f5f8a（五種主武器自動出招），不是這次造成的。
 - 要問的：眷族頁空白要等使用者重整後看畫面上的錯誤字，才能修根本原因。tests_instant 的 2 項失敗要不要我修（別人的提交）？
 - commit 6f84279
+
+## 2026-12-09 第 29 輪＋眷族頁根因
+- 眷族頁空白的根因：使用者重整後頁面顯示「Can't find variable: my（pexpHtml）」。遠征子頁裡「眷族缺治療」那行用了 famHtml 裡的 my，但 pexpHtml 自己沒有；只有 Lv.3 以後能帶隊才會走到這行，所以 8755 的 Lv.1 測試角色重現不了。改成讀 WH.my。用 eslint no-undef 掃過 public/*.js，沒有別處。新測試 tests_famexp（2，舊版會抓到）。只動 public/，瀏覽器會自動重整。
+- tests_instant 的 2 項失敗：d1f1331「挨打當下灌藥」讓測試角色被秒後馬上回血，數字對不上。量傷害上限的兩項先把藥清空，另補一項確認挨打當下會灌藥。遊戲行為沒改。
+- node tests/run.js：118 檔、3100 項全部通過。
+- commit 484ed8d（眷族頁）、ee9f277（tests_instant）
