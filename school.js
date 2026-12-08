@@ -134,7 +134,7 @@ function host(c, id, k) {
   A.W.ver++; A.wdOf(c).ver++;
   return null;
 }
-H.on('command', (c, m) => (m.a === 'sch_host' ? host(c, String(m.id), String(m.k)) : m.a === 'sch_intern' ? intern(c, String(m.id)) : m.a === 'sch_mock' ? mock(c) : undefined));
+H.on('command', (c, m) => (m.a === 'sch_host' ? host(c, String(m.id), String(m.k)) : m.a === 'sch_intern' ? (String(m.id) === 'all' ? internAll(c) : intern(c, String(m.id))) : m.a === 'sch_mock' ? mock(c) : undefined));
 
 // ---------------- 學區二：實習、模擬戰 ----------------
 // 實習：帶一個學生下地城（Lv.1 的到 B5、Lv.2 的到 B7）。學生跟在後面看你打；回到地面時照打倒的數量評分。
@@ -163,16 +163,34 @@ function intern(c, id) {
   if (c.intern) return '已經帶著一個學生了。';
   const s = sc.stu.find((x) => x.id === id); if (!s) return '找不到這個學生。';
   if ((s.int || {})[c.id] === day) return `${s.n} 今天已經跟你實習過了。`;
-  if (A.chars().some((o) => o !== c && o.intern && o.intern.sid === id)) return `${s.n} 正跟著別人實習。`;
-  c.intern = { sid: id, n: s.n, cap: capOf(s), kills: 0, d: day };
+  if (A.chars().some((o) => o !== c && o.intern && sidsOf(o.intern).includes(id))) return `${s.n} 正跟著別人實習。`;
+  c.intern = { sid: id, sids: [id], n: s.n, cap: capOf(s), kills: 0, d: day };
   (s.int = s.int || {})[c.id] = day;
   H.api.log(c, 'sys', `【學區】${s.n} 背著比自己還大的背包跑過來：「今天請多指教！」（實習：B${capOf(s)} 以內）`);
   A.W.ver++; return null;
 }
+// W6（使用者 12-08）：想來你家的學生（好感 ≥ 40）不限人數，一次組成一隊帶下去。
+// 樓層照隊裡最低的上限；結算時每個人各自加好感；學區點數＝評分的點數 ×（1＋0.5×多出來的人數）。
+const sidsOf = (I) => I.sids || [I.sid];
+function internAll(c) {
+  const A = X(), sc = S(), { day } = A.clock();
+  if (sc.st !== 'dock') return '學區的船不在港口。';
+  if (!c.loc || !c.loc.town) return '要在地面才能出發。';
+  if (!A.wdOf(c).god) return '要先加入眷族。';
+  if (c.intern) return '已經帶著學生了。';
+  const busy = new Set(A.chars().filter((o) => o !== c && o.intern).flatMap((o) => sidsOf(o.intern)));
+  const L = sc.stu.filter((s) => !s.gone && (s.aff[c.id] || 0) >= SCH.need && (s.int || {})[c.id] !== day && !busy.has(s.id));
+  if (!L.length) return '今天沒有想跟你下去的學生（好感 40 以上、今天還沒跟你實習過）。';
+  const cap = Math.min(...L.map(capOf));
+  for (const s of L) (s.int = s.int || {})[c.id] = day;
+  c.intern = { sid: L[0].id, sids: L.map((s) => s.id), n: L.length > 1 ? `${L[0].n}等 ${L.length} 人` : L[0].n, cap, kills: 0, d: day };
+  H.api.log(c, 'sys', L.length > 1 ? `【學區】${L.map((s) => s.n).join('、')}——${L.length} 個學生背著背包排成一列：「今天請多指教！」（實習：B${cap} 以內）` : `【學區】${L[0].n} 背著比自己還大的背包跑過來：「今天請多指教！」（實習：B${cap} 以內）`);
+  A.W.ver++; return null;
+}
 function endIntern(c, why) {
   const A = X(), sc = S(), I = c.intern; if (!I) return; c.intern = null;
-  const s = sc.stu.find((x) => x.id === I.sid);
-  const add = (v) => { if (s) s.aff[c.id] = Math.max(0, Math.min(100, (s.aff[c.id] || 0) + v)); };
+  const L = sidsOf(I).map((id) => sc.stu.find((x) => x.id === id)).filter(Boolean), s = L[0];
+  const add = (v) => { for (const y of L) y.aff[c.id] = Math.max(0, Math.min(100, (y.aff[c.id] || 0) + v)); };
   if (why === 'faint') {
     add(-INT.faintAff); A.addGuild(c, -INT.faintGuild);
     A.inbox(c, `【學區】實習中你倒下了，${I.n} 也受了傷，被抬回船上。學區的老師把你叫去談了很久。`, 'danger ev');
@@ -183,8 +201,8 @@ function endIntern(c, why) {
     H.api.log(c, 'sys', `【學區】船要開了，${I.n} 匆匆跑回港口。`);
   } else {
     const G = INT.grade.find(([n]) => I.kills >= n);
-    add(G[2]); sp(c, G[3]); if (s) s.learn = c.wt;
-    A.inbox(c, `【學區】實習結束。${I.n} 跟著你打倒了 ${I.kills} 隻，評分 ${G[1]}。學區點數 +${G[3]}。${INT_BYE[G[1]]}`, 'loot ev');
+    add(G[2]); sp(c, Math.round(G[3] * (1 + .5 * Math.max(0, L.length - 1)))); for (const y of L) y.learn = c.wt;
+    A.inbox(c, `【學區】實習結束。${I.n} 跟著你打倒了 ${I.kills} 隻，評分 ${G[1]}。學區點數 +${Math.round(G[3] * (1 + .5 * Math.max(0, L.length - 1)))}。${INT_BYE[G[1]]}`, 'loot ev');
   }
   A.W.ver++;
 }
@@ -212,16 +230,22 @@ function mock(c) {
   A.W.ver++; return null;
 }
 
+// 實習的狀況（行動頁即時顯示）：現在的評分、離下一個評分還差幾隻
+function internView(c) {
+  const I = c.intern; if (!I) return null;
+  const G = INT.grade.find(([n]) => I.kills >= n), i = INT.grade.indexOf(G), N = i > 0 ? INT.grade[i - 1] : null;
+  return { n: I.n, k: sidsOf(I).length, cap: I.cap, kills: I.kills, g: G[1], next: N ? { g: N[1], left: N[0] - I.kills } : null };
+}
 H.on('worldView', (c) => {
   const A = X(), sc = S(), { day } = A.clock(), g = c.wd && c.wd.god;
   const v = { st: sc.st, in: sc.at != null ? Math.max(0, sc.at - day) : null, left: sc.end ? Math.max(0, sc.end - day) : null, yr: sc.yr, need: SCH.need, every: SCH.every, stay: SCH.stay,
     host: Object.fromEntries(Object.entries(HOST).map(([k, T]) => [k, { n: T.n, aff: T.aff, cost: T.cost || 0 }])),
     stu: sc.stu.map((s) => ({ id: s.id, n: s.n, lv: s.lv, wt: wtN(s.wt), pers: (WD.PERS[s.pers] || {}).n || '', pot: POT[s.pot].n, potD: POT[s.pot].d, aff: Math.round(s.aff[c.id] || 0),
-      vis: s.vis ? A.famN(s.vis) : '', mine: !!g && s.vis === g, done: s.host[c.id] === day, same: c.wt === s.wt, back: s.back || 0, cap: capOf(s), intDone: (s.int || {})[c.id] === day, intBusy: A.chars().some((o) => o !== c && o.intern && o.intern.sid === s.id) }))
+      vis: s.vis ? A.famN(s.vis) : '', mine: !!g && s.vis === g, done: s.host[c.id] === day, same: c.wt === s.wt, back: s.back || 0, cap: capOf(s), intDone: (s.int || {})[c.id] === day, intBusy: A.chars().some((o) => o !== c && o.intern && sidsOf(o.intern).includes(s.id)) }))
       // 今天來你家的排前面，再來是還沒陪過的、好感高的
       .sort((a, b) => (b.mine - a.mine) || (a.done - b.done) || (b.aff - a.aff)),
     hist: (sc.hist || []).slice(-1)[0] || null,
-    intern: c.intern ? { n: c.intern.n, cap: c.intern.cap, kills: c.intern.kills } : null, pts: (c.wd && c.wd.schP) || 0, mockDone: !!(c.wd && c.wd.schMock === day),
+    intern: internView(c), wantN: sc.stu.filter((s) => !s.gone && (s.aff[c.id] || 0) >= SCH.need && (s.int || {})[c.id] !== day).length, pts: (c.wd && c.wd.schP) || 0, mockDone: !!(c.wd && c.wd.schMock === day),
     teach: Object.entries(TEACH).map(([k, T]) => ({ k, n: T.n, who: T.who, d: T.d, p: T.p, m: T.m })), buff: c.schBuff && c.schBuff.until > Date.now() ? { n: TEACH[c.schBuff.k].n, min: Math.ceil((c.schBuff.until - Date.now()) / 60000) } : null,
     reset: !!(c.wd && c.wd.schReset), vet: { n: VET.n, d: VET.d, p: VET.p, done: !!(c.wd && c.wd.schVet === day), title: VET.title },
     fest: !!sc.fest, pin: { n: FEST.pin.n, p: FEST.pin.p, got: !!(c.wd && c.wd.schPin === sc.yr) }, titles: (c.wd && c.wd.schT) || [] };
@@ -290,4 +314,4 @@ function buyPin(c) {
 }
 H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : undefined));
 
-module.exports = { INT_TALK, TEACH, VET, FEST, lesson, vet, buyPin, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };
+module.exports = { internView, internAll, INT_TALK, TEACH, VET, FEST, lesson, vet, buyPin, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };

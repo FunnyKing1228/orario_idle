@@ -180,3 +180,4 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wcspark { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
 .wcspark i { width: 8px; background: var(--gold, #d4a017); opacity: .8; }
 .wcspark span { margin-left: 6px; align-self: center; }
+.wint { border: 1px solid var(--gold, #d4a017); padding: 4px 8px; margin: 6px 0; }

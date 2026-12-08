@@ -45,6 +45,12 @@
   { const ev = $('evBox'); if (ev) { ev.after(ban); const t = $('town'); (t || ev).after(twn); } }
   // W5 遠征小隊：所有小隊一次看到（地下城裡、有後援隊的時候）
   const sqp = document.createElement('div'); sqp.className = 'wsq'; sqp.hidden = true; ban.after(sqp);
+  const inp = document.createElement('div'); inp.className = 'wint small'; inp.hidden = true; sqp.after(inp); // 學區實習（行動頁）
+  function renderIntern(v, w) {
+    const I = w.intern; inp.hidden = !I; if (!I) return;
+    const deep = v.loc && v.loc.f > I.cap;
+    inp.innerHTML = `<b class="gold">【實習】</b>${esc(I.n)}跟著你・打倒 <b>${I.kills}</b> 隻・評分 <b>${I.g}</b>${I.next ? `（再 <b>${I.next.left}</b> 隻到 ${I.next.g}）` : ''}・<span class="${deep ? 'red' : 'dim'}">B${I.cap} 以內</span>${v.loc && v.loc.town ? '' : '・回到地面就結算'}`;
+  }
   const SQ_CLS = { van: 'red', atk: 'orange', sup: 'green', res: 'dim', back: 'cyan', down: 'red' };
   const ROLE_I = { front: '🛡', back: '✦', heal: '✚' };
   function renderSq(v, w) {
@@ -90,6 +96,7 @@
     if (v.wh) WH = v.wh;
     renderPexpRes(w);
     renderSq(v, w);
+    renderIntern(v, w);
     clk.innerHTML = w.day == null ? '' : `第 <b>${w.day}</b> 天・${esc(w.part)} ${String(w.h).padStart(2, '0')}時`;
     renderModal(w);
     renderBanner(v, w);
@@ -556,7 +563,9 @@
         else {
           h += `<div class="cardh">學區停靠中 <span class="dim small">第 ${Sc.yr} 次・還有 ${Sc.left} 天開船</span></div>`;
           h += `<div class="dim small">接待：${Object.values(Sc.host).map((T) => esc(T.n)).join('、')}（每個學生一天一次）。學區點數 ${Sc.pts}</div>`;
-          if (Sc.intern) h += `<div class="small gold">實習中：${esc(Sc.intern.n)} 跟著你（B${Sc.intern.cap} 以內）・打倒 ${Sc.intern.kills} 隻。回到地面就結算。</div>`;
+          h += `<div class="small">實習：帶學生下地城，讓他們在旁邊看你打。<b>在 B${Sc.intern ? Sc.intern.cap : '5–7'} 以內打怪</b>（走更深學生會折返），<b>回到地面就結算</b>：打倒越多評分越高（C／B 30 隻／A 80 隻／S 150 隻），好感和學區點數也越多。你倒下的話學生會受傷。</div>`;
+          if (Sc.intern) { const I = Sc.intern; h += `<div class="small gold">實習中：${esc(I.n)} 跟著你・打倒 <b>${I.kills}</b> 隻・現在評分 <b>${I.g}</b>${I.next ? `，再 <b>${I.next.left}</b> 隻到 ${I.next.g}` : '（最高了）'}。在 B${I.cap} 以內繼續打，回地面結算。</div>`; }
+          else if (Sc.wantN) h += `<div class="row"><button class="btn small primary" data-wa="sch_intern" data-wid="all" ${dis(!town, '要在地面')}>帶想來我家的學生一起去（${Sc.wantN} 人）</button><span class="dim small">好感 ${Sc.need} 以上的學生</span></div>`;
           h += `<div class="row"><button class="btn small" data-wa="sch_mock" ${dis(!town || Sc.mockDone, !town ? '要在地面' : '今天比過了')}>模擬戰（三個學生挑戰你）</button></div>`;
           if (Sc.fest) h += `<div class="cardh gold">學區祭 <span class="dim small">今天是停靠的最後一天</span></div><div class="row"><span class="small">${esc(Sc.pin.n)}（項鍊）</span><span class="sp"></span><button class="btn small" data-wa="sch_pin" ${dis(!town || Sc.pin.got || Sc.pts < Sc.pin.p, !town ? '要在地面' : Sc.pin.got ? '今年買過了' : '學區點數不夠')}>學區點數 ${Sc.pin.p}</button></div>`;
           h += `<div class="cardh">老師的課 ${Sc.buff ? `<span class="gold small">${esc(Sc.buff.n)}的效果還有 ${Sc.buff.min} 分</span>` : ''}${Sc.reset ? `<span class="gold small">${Sc.buff ? '・' : ''}下一次流派重置半價</span>` : ''}</div>`;
@@ -776,7 +785,7 @@
       case 'w_meal': case 'w_hipot': return cmd(a, { k: d.wk, n: +d.wk || 1 });
       case 'msw_buy': return cmd(a, { g: d.wk, el: d.wid });
       case 'sch_host': return cmd(a, { id: d.wid, k: d.wk });
-      case 'sch_intern': if (confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;
+      case 'sch_intern': if (d.wid === 'all') { if (confirm('帶所有想來你家的學生一起去實習？\n樓層照隊裡最低的上限；走得更深學生會折返，你倒下的話學生都會受傷。回到地面時結算。')) cmd('sch_intern', { id: 'all' }); return; } if (confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;
       case 'sch_mock': case 'sch_vet': case 'sch_pin': return cmd(a);
       case 'sch_lesson': return cmd(a, { k: d.wk, how: d.wid });
       case 'mw_buy': { const sub = mwSub, G = mwV; const cost = G ? G.g[d.wk].cost[sub] : 0; if (!confirm(`買一把${G ? G.el[d.wid] : ''}之${G ? G.g[d.wk].n : '魔劍'}（${sub && G ? G.subs.find((x) => x.k === sub).n : ''}）？₣${fmt(cost)}`)) return; return cmd(a, { g: d.wk, el: d.wid, sub }); }

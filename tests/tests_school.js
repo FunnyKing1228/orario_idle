@@ -73,6 +73,18 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   SC.dock(sc, A.clock().day); for (const x of sc.stu) x.aff = {}; c.wd.schMock = null; const p1 = c.wd.schP;
   t('模擬戰', E.command(c, { a: 'sch_mock' }) === null && c.wd.schP > p1 && sc.stu.filter((x) => (x.aff.sc || 0) > 0).length === 3);
   t('一天一次', E.command(c, { a: 'sch_mock' }).includes('今天'));
+  // W6：想來你家的學生一次帶下去
+  { for (const x of sc.stu) { x.aff = {}; x.int = {}; } c.intern = null; c.loc = { town: true };
+    t('沒人想來：說明原因', E.command(c, { a: 'sch_intern', id: 'all' }).includes('好感 40'));
+    const want = sc.stu.slice(0, 5); for (const x of want) x.aff.sc = 50; want[0].lv = 2; want[1].lv = 1;
+    t('一次帶 5 個', E.command(c, { a: 'sch_intern', id: 'all' }) === null && c.intern.sids.length === 5, c.intern && c.intern.sids);
+    t('樓層照最低的', c.intern.cap === 5);
+    const iv = SC.internView(c); t('行動頁看得到評分和還差幾隻', iv.k === 5 && iv.g === 'C' && iv.next.g === 'B' && iv.next.left === 30, iv);
+    c.loc = { f: 3, zone: 'main' }; for (let i = 0; i < 35; i++) H.run('kill', c, {});
+    t('過了 30 隻變 B、下一個是 A', SC.internView(c).g === 'B' && SC.internView(c).next.left === 45);
+    const p2 = c.wd.schP || 0; c.loc = { town: true }; H.run('town', c, false);
+    t('結算：每個人都加好感、點數照人數多給', !c.intern && want.every((x) => x.aff.sc === 60) && c.wd.schP === p2 + Math.round(2 * 3), [want.map((x) => x.aff.sc), c.wd.schP - p2]);
+  }
   const v2 = H.merge('worldView', c).sch; t('畫面：點數、模擬戰', v2.pts === c.wd.schP && v2.mockDone && v2.stu[0].cap >= 5, v2.pts);
 }
 // ---- 學區三：老師、實戰指導、學區祭、明年回來 ----

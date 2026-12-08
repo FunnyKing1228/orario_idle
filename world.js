@@ -2993,6 +2993,7 @@ function lightView(c) {
   if (d.god && d.whim) { const w = d.whim; v.whim = { god: godN(d.god), line: w.line, prog: Math.min(w.n, whimProg(c)), n: w.n, done: !!w.done, left: Math.max(0, (whimWk() + 1) * 7 + 1 - day), trip: w.t === 'trip', mat: w.t === 'mat' }; }
   v.whimPts = d.whimPts || 0; v.whimT = d.whimT || [];
   v.pexp = pexpView(c);
+  { const iv = require('./school').internView(c); if (iv) v.intern = iv; } // 學區實習（行動頁即時）
   { const sq = require('./expsquad').view(c); if (sq) v.sq = sq; } // W5 遠征小隊（即時）
   v.pexpRes = wdOf(c).pexpRes || null;
   v.sos = sosView(c);
