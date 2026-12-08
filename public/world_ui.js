@@ -453,8 +453,11 @@
     if (!my) return '<div class="warn">你還沒有主神。</div>' + repHtml(v, my, town);
     if (!FSUBS.some(([k]) => k === famSub)) famSub = 'home';
     const badge = { exp: (v.world && v.world.sos && v.world.sos.length) || my.exp ? '●' : '', mem: (my.apps || []).length ? (my.apps || []).length : '' };
-    let h = `<div class="chips wsubs">${FSUBS.map(([k, n]) => `<button class="chip ${famSub === k ? 'on' : ''}" data-fsub="${k}">${n}${badge[k] ? `<sup class="gold">${badge[k]}</sup>` : ''}</button>`).join('')}</div>`;
+    const PX = v.world && v.world.pexp, CXc = PX && PX.cx && PX.cx.call && !PX.on ? PX.cx : null; // 指揮官在召集遠征
+    const cxWho = CXc ? (CXc.cm ? CXc.cm.replace(/（.*$/, '') : '指揮官') : '';
+    let h = `<div class="chips wsubs">${FSUBS.map(([k, n]) => `<button class="chip ${famSub === k ? 'on' : ''}${k === 'exp' && CXc ? ' tab-alert' : ''}" ${k === 'exp' && CXc ? `title="${esc(cxWho)}在召集遠征"` : ''} data-fsub="${k}">${n}${badge[k] ? `<sup class="gold">${badge[k]}</sup>` : ''}</button>`).join('')}</div>`;
     if (famSub === 'home') {
+      if (CXc) h += `<button class="wtile hot" data-fsub="exp"><b class="red">【遠征】${esc(cxWho)}在召集</b><span class="dim small">${town ? '去「遠征」看他的安排，點頭就出發。' : '回到地面，到「遠征」找他。'}</span></button>`;
       { const Mc = WH.melee && WH.melee.cur; if (Mc && (Mc.in || Mc.host) && Mc.st !== 'done') h += `<button class="wtile hot" data-tabgo="world"><b class="red">【大亂戰】${Mc.in ? '眷族被神會點名了' : `可以替${esc(Mc.host)}助陣`}</b><span class="dim small">${Mc.st === 'on' ? '開打中' : Mc.st === 'gather' ? `集合中・剩 ${mins(Mc.left)}・到了 ${Mc.readyN}/${Mc.signN} 人` : `${mins(Mc.left)}後集合`}${Mc.ready ? '・你已報到' : Mc.sign ? (Mc.st === 'gather' ? '・快回地面報到' : '・已報名') : Mc.st === 'on' ? '' : '・到「世界」頁報名'}</span></button>`; }
       h += `<div class="wgod"><div class="wch"><span class="wgodn">${esc(my.god)}</span><span class="dim">${esc(my.dom)}之神</span><span class="sp"></span><span class="wrank big ${my.rank === 'SS' ? 'ss' : ''}">${my.rank}</span></div>
         <div class="wq">「${esc(my.line)}」</div><div class="dim small">${esc(my.pers)}</div>
