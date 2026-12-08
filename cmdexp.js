@@ -106,6 +106,8 @@ function lead(c) {
   // 深層的樓層主擋路：全隊圍上去
   const LD = D.LORDS[f];
   if (LD && f === c.maxFloor && !(c.lords && c.lords[f]) && c.lordHint && c.lordHint[f] && c.loc.zone !== LD.zone) { say(`「${D.MON[LD.k].n}就在前面。前衛擋住牠，其他人跟我上！」`); E.goDungeon(c, f, LD.zone); return; }
+  // B17 的歌利亞擋在嘆息大廳：全隊進大廳討伐（使用者 12-08：樓層主擋在路上，打完才能下去）
+  if (f === D.BOSS_FLOOR && f === c.maxFloor && c.lordHint && c.lordHint[f] && !require('./boss').passable() && c.loc.zone !== 'hall') { say('「歌利亞擋在大廳裡。不打倒牠，誰都過不去——全員，進大廳！」'); E.goDungeon(c, f, 'hall'); return; }
   // 往下：在這一層磨練夠了，而且樓梯已經找到
   if (f < c.maxFloor && f < x.to && x.cmd.fk[f] >= CX.train) { const n = f + 1; say(n >= (x.to || n) ? `「下一層就是 B${n}。最後一段了。」` : `「這一層夠了。往 B${n}。」`); E.goDungeon(c, n, D.FLOORS[n].areas[0].k); }
 }

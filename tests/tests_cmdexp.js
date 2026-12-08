@@ -60,6 +60,13 @@ t('紀錄有他的命令', c.log.some((l) => (l.s || '').includes(`【${fam[0].n
 c.trip = null; c.loc = { f: 21, zone: D.FLOORS[21].areas[0].k }; c.maxFloor = 22; c.mons = [{ hp: 10 }];
 for (let i = 0; i < 10; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); }
 t('還有怪的時候不下令', !c.trip); c.mons = [];
+// 6b. B17 歌利亞擋路：指揮官帶全隊進嘆息大廳
+{ const BS = require(ROOT + '/boss'); const al0 = BS._state().alive, mf0 = c.maxFloor, lh0 = c.lordHint; BS._state().alive = true;
+  c.trip = null; c.mons = []; c.maxFloor = 17; c.lordHint = { 17: 1 }; c.loc = { f: 17, zone: 'main' }; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
+  const toHall = (c.trip && c.trip.zone === 'hall') || (c.loc.f === 17 && c.loc.zone === 'hall');
+  t('歌利亞擋路：指揮官帶大家進大廳', toHall, [c.trip, c.loc]);
+  t('他的命令有寫', c.log.some((l) => (l.s || '').includes('進大廳')));
+  BS._state().alive = al0; c.maxFloor = mf0; c.lordHint = lh0; c.trip = null; c.loc = { f: 21, zone: D.FLOORS[21].areas[0].k }; c.mons = []; }
 // 7. 撤退：補給見底、HP 低、沒藥
 x.sup = 0; c.potions = 0; c.hp = 1; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
 t('撐不住：撤退', c.trip && c.trip.to === 0, c.trip); c.trip = null; c.loc = { f: 21, zone: 'main' }; x.sup = 30; c.hp = 100;
