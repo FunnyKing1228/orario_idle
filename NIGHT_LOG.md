@@ -1406,3 +1406,4 @@
 - 375×812：1178 個畫面狀態——橫捲 0、<30px 可點 0、<11px 字 0、停用沒原因 0（前幾輪修的都生效）。1024×768：兩欄 260＋720，54 個子頁橫捲 0。
 - 這輪沒有要修的；把爬查腳本存成 tests/ui_crawl.js（瀏覽器 console 用，不會被 run.js 跑到），UI_AUDIT.md 補上近幾輪紀錄、「戰技分頁沒驗」劃掉、sess crash 那筆改已修（engine 早有防呆）。
 - 驗證：node --check 通過；node tests/run.js 98 檔 2759 項全部通過。mkboot 已還原。
+- commit c43e605
