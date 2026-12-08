@@ -151,13 +151,25 @@ function setOnline(key) {
   if (on) { c.lastSeen = Date.now(); if (c.state === 'away') { c.state = 'rest'; E.log(c, 'sys', '你回來了，先在角落把 HP 補滿。'); } }
 }
 
+// 程式出錯：記下來（同一種錯一分鐘只印一次），伺服器繼續跑——一個指令的 bug 不該讓所有人斷線
+const oopsT = new Map(), BAD_KEY = new Set(['__proto__', 'constructor', 'prototype']);
+function oops(where, e) {
+  const k = where + ':' + (e && e.message), now = Date.now();
+  if (now - (oopsT.get(k) || 0) < 60000) return;
+  oopsT.set(k, now); console.error(`[出錯] ${where}：`, e && e.stack || e);
+}
 wss.on('connection', (ws, req) => {
   const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   ws.key = null; ws.lastLog = 0;
   const tsReady = new Promise((res) => whois(ip, res));
   socks.add(ws);
-  ws.on('message', async (buf) => {
+  ws.on('error', (e) => oops('ws', e)); // 壞掉的封包：沒有人接的話整台伺服器會掛掉
+  ws.on('message', (buf) => onMsg(buf).catch((e) => { oops('msg', e); send(ws, { t: 'err', s: '這個動作出了點問題，沒有執行。' }); }));
+  const onMsg = async (buf) => {
     let m; try { m = JSON.parse(String(buf)); } catch (_) { return; }
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+    // 指令裡的字串會拿去查表（FAMS[k]、MEALS[k]…）：__proto__ 這類名字會查到物件原型、繞過「沒有這個」的檢查
+    if (m.t === 'cmd' && Object.values(m).some((x) => typeof x === 'string' && BAD_KEY.has(x))) return send(ws, { t: 'err', s: '沒有這個。' });
     if (m.t === 'hello') {
       send(ws, { t: 'build', v: BUILD });
       const ts = await tsReady;
@@ -220,7 +232,7 @@ wss.on('connection', (ws, req) => {
       dirty.add(c.id);
       for (const s of socks) if (s.key === ws.key) push(s);
     }
-  });
+  };
   ws.on('close', () => { socks.delete(ws); if (ws.key) { setOnline(ws.key); dirty.add(ws.key); } });
 });
 
@@ -280,9 +292,9 @@ function push(ws, full) {
 setInterval(() => {
   const now = Date.now();
   for (const c of Object.values(world.chars)) if (c.online) c.lastSeen = now;
-  E.tick(world, now);
-  H.run('worldTick', world, now);
-  for (const ws of socks) if (ws.key && (!ws.hid || (ws.hk = (ws.hk || 0) + 1) % 10 === 0)) push(ws);
+  try { E.tick(world, now); } catch (e) { oops('tick', e); }
+  try { H.run('worldTick', world, now); } catch (e) { oops('worldTick', e); }
+  for (const ws of socks) if (ws.key && (!ws.hid || (ws.hk = (ws.hk || 0) + 1) % 10 === 0)) { try { push(ws); } catch (e) { oops('push', e); } } // 一個人的畫面出錯，不影響其他人
 }, E.TICK * 1000);
 
 for (const { h, sv } of servers) sv.listen(PORT, h, () => console.log(`歐拉麗・文字掛機版：http://${h}:${PORT}/  （存檔：${DATA_DIR}）`));

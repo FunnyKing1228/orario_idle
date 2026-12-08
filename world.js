@@ -707,7 +707,7 @@ function perkStats(c, o) {
   else if (g === 'apollo' && W) { const p = clock().part; if (p === '晨' || p === '午') add('atkPct', .06); }
   { const F = g && WD.FAMS[g]; if (F && F.ps) for (const [k, v] of Object.entries(F.ps)) add(k, v); } // 新眷族的加成（N4）
   if (g && W) { const t = famState(g).home.training; if (t) add('defPct', .03 * t); }
-  if (d.meal && WD.MEALS[d.meal.k]) for (const [k, v] of Object.entries(WD.MEALS[d.meal.k].s)) add(k, v);
+  if (d.meal && Object.hasOwn(WD.MEALS, d.meal.k)) for (const [k, v] of Object.entries(WD.MEALS[d.meal.k].s)) add(k, v);
 }
 const keepFrac = (c) => { const d = c.wd; if (!d || !d.god) return 0; return Math.min(.8, (d.god === 'hestia' ? .5 : 0) + .15 * homeLv(c, 'storage')); };
 
@@ -2939,7 +2939,7 @@ function cmd(c, m) {
     }
     case 'w_meal': {
       const e = inTownOnly(c); if (e) return e;
-      const k = String(m.k), M = WD.MEALS[k]; if (!M || M.gift) return '沒有這道菜。';
+      const k = String(m.k), M = Object.hasOwn(WD.MEALS, k) ? WD.MEALS[k] : null; if (!M || M.gift) return '沒有這道菜。';
       if (M.fam && d.god !== M.fam) return `只有${famN(M.fam)}的成員才吃得到。`;
       if (c.money < M.cost) return '法利不夠。';
       c.money -= M.cost; d.meal = { k, used: false };
