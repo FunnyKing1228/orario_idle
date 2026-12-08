@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const D = require('./data');
 const PD = require('./partydata');
+const Instant = require('./instant');
 const H = require('./hooks');
 const E = require('./engine');
 const P = require('./party');
@@ -189,7 +190,7 @@ function tele(k, L) {
   M.ch = T.ch;
   say(L, 'danger tele', mv.tell.replace('{t}', mv.t));
 }
-function relOf(mv) { return { n: mv.n, verb: mv.verb, k: mv.k, st: mv.st, mag: mv.mag, aoe: mv.aoe, tg: mv.tg, boss: 1 }; }  // M.atk 已經含階段倍率
+function relOf(mv) { return { n: mv.n, verb: mv.verb, k: mv.k, st: mv.st, mag: mv.mag, aoe: mv.aoe, tg: mv.tg, warned: mv.t >= Instant.REACTION_SECONDS && !!mv.int, boss: 1 }; }  // M.atk 已經含階段倍率
 function release(k, L) {
   const mv = G.moves[k];
   if (!L.length) return;

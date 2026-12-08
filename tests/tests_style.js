@@ -147,7 +147,8 @@ const p0 = (c) => E.stats(c);
   E.command(c, { a: 'gam', list: [{ c: 'always', a: 'spell:lance' }, { c: 'always', a: 'attack' }] }); E.playerAct(c);
   t('戰吟：詠唱中還能出手', !!c.arts.chant && A.canAct(c));
   const t0 = c.arts.chant.t; E.playerAct(c); t('戰吟：普攻讓詠唱 −1 秒', c.arts.chant && Math.abs(c.arts.chant.t - (t0 - 1)) < 1e-9);
-  E.playerAct(c); E.playerAct(c); t('戰吟：砍夠了就放出來', !c.arts.chant && /焰槍/.test(c.log.map((l) => l.s).join()), last(c, 2)); }
+  A.fightTick(c,p0(c)); E.playerAct(c); A.fightTick(c,p0(c)); E.playerAct(c);
+  t('戰吟：砍夠了、對手也有打斷時間才放出來', !c.arts.chant && /焰槍/.test(c.log.map((l) => l.s).join()), last(c, 2)); }
 // 殘響法陣
 { const c = mk('sword'); SN(c, 'c_cap'); c.arts.spells = ['lance']; c.arts.mp = 50; R = 0.5; const m = spawn(c, 'orc'); m.hp = m.maxhp = 9999; m.atb = -99;
   A.cast(c, p0(c), 'lance', m); const h = m.hp; E.tickChar(c, 0); t('殘響法陣：放完留下法陣，每秒扣血', c.arts.st.circle && m.hp < h, `${h} → ${m.hp}`); }
@@ -250,7 +251,9 @@ const p0 = (c) => E.stats(c);
 // 三重奏：陷阱＋弱點＋暴擊 → 處決
 { const c = mk('dagger'); SN(c, 't_arb'); const p = p0(c); const m = spawn(c, 'frog'); m.hp = m.maxhp = 99999; m.dex = 0; m.trapped = 1; R = 0.001;
   E.strike(c, p, m, 1, '測試', false, { mag: 1, el: 'ice', autoCrit: 1 });
-  t('三重奏：陷阱＋弱點＋暴擊 → 處決', m.hp <= 0 && c.arts.cc.t_arb === 1, last(c, 3)); }
+  t('三重奏：瞬發處決對滿血目標只能重創', m.hp > 0 && c.arts.cc.t_arb === 1, last(c, 3));
+  E.strike(c, p, m, 1, '測試', false, { mag: 1, el: 'ice', autoCrit: 1 });
+  t('三重奏：下一次出手仍能處決受傷目標', m.hp <= 0 && c.arts.cc.t_arb === 2, last(c, 3)); }
 // 要塞術陣：防禦姿態 → 術陣、怪物緩速
 { const c = mk('sword'); SN(c, 't_grc'); const p = p0(c); const m = spawn(c, 'orc'); m.hp = 9999;
   E.command(c, { a: 'gam', list: [{ c: 'always', a: 'guard' }] }); E.playerAct(c); A.fightTick(c, p);

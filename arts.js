@@ -7,6 +7,7 @@ const AGI_SPLIT = { dagger: Number(process.env.AGI_D ?? .35), spear: Number(proc
 const D = require('./data');
 const AD = require('./artsdata');
 const H = require('./hooks');
+const Instant = require('./instant');
 const Q = require('./quest');
 const F = require('./fun');
 const E = require('./engine'); // engine 在 module.exports 之後才 require 這裡，拿得到完整的工具
@@ -195,6 +196,10 @@ function breakChant(c, why) {
 // 法杖的普攻（魔力彈）和武技：用魔法攻擊力、不會被閃，成長給魔力（取代力量）。魔法（o.spell）照原本
 const staffB = (c, o) => !!((o.basic || o.art) && !o.mag && !o.spell && E.gw(c).t === 'staff');
 function strike(c, p, m, mul, verb, aoe, o = {}) {
+  if (!o.spell && (o.mag || staffB(c, o) || (o.basic && has(c, 's_ks_magic')))) return Instant.run(c, () => strikeHit(c, p, m, mul, verb, aoe, o));
+  return strikeHit(c, p, m, mul, verb, aoe, o);
+}
+function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (!c.mons.includes(m) || m.hp <= 0) return 0;
   const a = c.arts, S = mst(m), tags = tagsOf(m);
   // 魔劍：普攻改成魔法傷害（成長照普攻）
@@ -254,7 +259,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   // 三重奏：同一隻怪踩過陷阱、被打中弱點、被暴擊
   if (has(c, 't_arb') && m.trapped && (weakHit || m.wk) && crit && !o.trio) {
     if (m.ext) { d *= 1 + 2 * M(c, 't_arb'); CB(c, 't_arb', `陷阱、弱點、暴擊——${m.n} 受到 ×${(1 + 2 * M(c, 't_arb')).toFixed(1)} 的一擊！`); }
-    else if (rnd() < M(c, 't_arb')) { d = m.hp; CB(c, 't_arb', `陷阱、弱點、暴擊——${m.n} 被一擊處決！`); }
+    else if (rnd() < M(c, 't_arb')) { d = m.hp; CB(c, 't_arb', Instant.limit(c, m, d) < d ? `陷阱、弱點、暴擊——${m.n} 受到重創！` : `陷阱、弱點、暴擊——${m.n} 被一擊處決！`); }
   }
   if (weakHit) m.wk = 1;
   if (o.basic && !aoe && a.rev > 0 && E.gw(c).t === 'spear' && E.PAS(c, 'scale')) { d += a.rev * 2; tag += `（逆鱗 +${fmt(a.rev * 2)}）`; a.rev = 0; } // 神匠：逆鱗
@@ -263,13 +268,13 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (cz) d *= .7;
   const sk = m.co ? PA().CO().syncK(c) : 1; // 壓等：跟比自己弱很多的人組隊時
   d *= H.mul('dealK', c, m, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, noAct: !!o.noAct, weak: weakHit, el: el || null }); // 流派分支（branches.js）
-  d = Math.round(Math.min(d * sk, m.hp));
+  d = Instant.limit(c, m, Math.round(Math.min(d * sk, m.hp)));
   m.hp -= d; m.lastEl = el || null;
   if (cz && d > 0) { const rb = Math.min(c.hp - 1, Math.round(d * cz)); if (rb > 0) { c.hp -= rb; tag += `（晶石彈回 ${fmt(rb)}）`; } }
-  if (m.hp > 0 && m.hp < m.maxhp * .2 && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec')) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑
+  if (m.hp > 0 && m.hp < m.maxhp * .2 && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec') && Instant.limit(c, m, m.hp) >= m.hp) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑
   { // 神匠：收割（打倒時）、餘燼（暴擊時）——波及場上其他的怪，但不會因此倒下
     const sp = (m.hp <= 0 && E.PAS(c, 'reap') ? m.maxhp * .15 : 0) + (crit && E.PAS(c, 'ember') ? d * .3 : 0);
-    if (sp > 0) { let hit = 0; for (const o2 of c.mons || []) if (o2 !== m && o2.hp > 1 && !o2.ext) { o2.hp -= Math.min(o2.hp - 1, Math.round(sp)); hit++; } if (hit) tag += m.hp <= 0 && E.PAS(c, 'reap') ? '（收割）' : '（餘燼）'; }
+    if (sp > 0) { let hit = 0; for (const o2 of c.mons || []) if (o2 !== m && o2.hp > 1 && !o2.ext) { o2.hp -= Instant.limit(c, o2, Math.min(o2.hp - 1, Math.round(sp))); hit++; } if (hit) tag += m.hp <= 0 && E.PAS(c, 'reap') ? '（收割）' : '（餘燼）'; }
   }
   c.sess.dealt += d;
   PA().onPlayerHit(c, m, d); // 仇恨、樓層主的傷害紀錄
@@ -449,10 +454,15 @@ function playerAct(c, p) {
     if (tg) doAct(c, p, 'attack', tg);
   } finally { a.actK = 1; shura(c, p); }
 }
+function weaponAct(c, p, magic, action) {
+  c.arts.shu = 1;
+  if (!magic) return action();
+  return Instant.run(c, () => { try { return action(); } finally { shura(c, p); } });
+}
 function doAct(c, p, act, tg) {
   const a = c.arts;
   switch (act) {
-    case 'attack': a.shu = 1; return attack(c, p, tg);
+    case 'attack': return weaponAct(c, p, E.gw(c).t === 'staff' || has(c, 's_ks_magic'), () => attack(c, p, tg));
     case 'guard':
       if (has(c, 'b_roar')) {
         const n = has(c, 'x_gb') ? 4 : 3, pct = Math.round(40 * M(c, 'b_roar'));
@@ -470,7 +480,7 @@ function doAct(c, p, act, tg) {
     case 'taunt': PA().taunt(c, 'me'); if (has(c, 'x_gr') && a.cd.taunt) a.cd.taunt /= 2; return;
   }
   const [t, k] = act.split(':');
-  if (t === 'art') { a.shu = 1; return runArt(c, p, k, tg); }
+  if (t === 'art') return weaponAct(c, p, E.gw(c).t === 'staff', () => runArt(c, p, k, tg));
   if (t === 'spell') return startSpell(c, p, k, tg);
 }
 function attack(c, p, tg) {
@@ -643,22 +653,31 @@ function startSpell(c, p, k, tg) {
   else if (t > 0 && on(a.st, 'qcast')) { t = 0; delete a.st.qcast; a.gsc = 1; CB(c, 'x_gs', '擋下的那股力道還在手上——魔法瞬間成形！'); } // 魔力格擋
   if (t > 0 && a.qb) { t = Math.max(.5, t - a.qb); a.qb = 0; }
   if (t > 0 && has(c, 'x_bc')) { const n = Math.floor(clamp(1 - c.hp / p.maxhp, 0, 1) * 10); if (n) { t *= 1 - .06 * n * M(c, 'x_bc'); CBt(c, 'x_bc', `傷越重，咒文唸得越快（詠唱 −${Math.round(6 * n * M(c, 'x_bc'))}%）。`, 30); } } // 狂詠
-  if (t > 0 && has(c, 'x_cg')) { a.st.guard = { t: t + 1 }; }       // 聖壁：詠唱中擺著防禦姿態
   if (t <= 0) {
     log(c, 'me spell', `「${S.chant}」`);
-    cast(c, p, k, tg, false, ultra);
-    if (has(c, 's_double') && c.mons.length && a.md <= 0 && rnd() < M(c, 's_double')) { X(c, 's_double'); E.basicAttack(c, p, defTarget(c), {}); }
-    return;
+    return Instant.run(c, () => {
+      resolveCast(c, p, k, tg, false, ultra);
+      if (has(c, 's_double') && c.mons.length && a.md <= 0 && rnd() < M(c, 's_double')) { X(c, 's_double'); E.basicAttack(c, p, defTarget(c), {}); }
+    });
   }
-  a.chant = { k, t, total: t, tg: tg ? tg.id : null, cg: has(c, 'x_cg') ? 1 : 0 };
+  if (S.t === 'hit' || S.t === 'aoe') t = Math.max(t, Instant.REACTION_SECONDS);
+  if (has(c, 'x_cg')) a.st.guard = { t: t + 1 }; // 聖壁：詠唱中擺著防禦姿態
+  a.chant = { k, t, total: t, elapsed: 0, tg: tg ? tg.id : null, cg: has(c, 'x_cg') ? 1 : 0 };
   log(c, 'me spell', `你開始詠唱「${S.n}」：「${S.chant}」`);
 }
 // 詠唱完成（聖壁：完成時回血）
 function chantDone(c, p, ch) {
-  cast(c, p, ch.k, c.mons.find((m) => m.id === ch.tg) || defTarget(c));
+  const type = SPELLS[ch.k].t;
+  if ((type === 'hit' || type === 'aoe') && (ch.elapsed ?? ch.total) < Instant.REACTION_SECONDS) {
+    ch.t = Instant.REACTION_SECONDS - (ch.elapsed ?? ch.total); c.arts.chant = ch; return;
+  }
+  resolveCast(c, p, ch.k, c.mons.find((m) => m.id === ch.tg) || defTarget(c));
   if (ch.cg && has(c, 'x_cg') && c.hp > 0) { const h = p.maxhp * .05 * M(c, 'x_cg'); c.hp = Math.min(p.maxhp, c.hp + h); CBt(c, 'x_cg', `詠唱完成，光包住了你（+${Math.round(h)} HP）。`, 20); }
 }
 function cast(c, p, k, tg, free, ultra) {
+  return Instant.run(c, () => resolveCast(c, p, k, tg, free, ultra));
+}
+function resolveCast(c, p, k, tg, free, ultra) {
   const S = SPELLS[k], a = c.arts;
   if ((S.t === 'hit' || S.t === 'aoe' || S.t === 'debuff') && !c.mons.length) { log(c, 'sys', `「${S.n}」沒有目標，魔力散掉了。`); return; }
   const endless = has(c, 'c_ks_free');
@@ -744,11 +763,11 @@ function monAct(c, m, p) {
   const T = teleOf(m);
   let rel = null;
   m.acted = 1;
-  if (m.ch) { rel = m.ch; m.ch = null; }
+  if (m.ch) { rel = { ...m.ch, warned: !m.ch.noInt && m.ch.atAge != null && m.age - m.ch.atAge >= Instant.REACTION_SECONDS }; m.ch = null; }
   else if (T) {
     m.acts = (m.acts || 0) + 1;
     if (m.acts >= T.every) {
-      m.acts = 0; m.ch = { ...T };
+      m.acts = 0; m.ch = { ...T, atAge: m.age || 0 };
       if (has(c, 'r_scout')) { m.atb -= .3 * M(c, 'r_scout'); X(c, 'r_scout'); }
       for (const x of PA().aoeOf(c, m)) log(x, 'danger tele', `${m.n} ${T.cast ? '開始詠唱' : '開始'}「${T.n}」……（蓄力中${T.aoe ? '・全隊' : T.tg === 'weak' ? '・瞄準最虛弱的人' : ''}）`);
       return;
@@ -855,6 +874,7 @@ function hitPlayer(c, m, p, rel) {
   if (E.PAS(c, 'shell')) d = Math.min(d, p.maxhp * .12); // 神匠：硬殼
   d *= H.mul('takenK', c, m, { blk, guard, crit, mag, rel: !!rel, p });
   d = Math.round(d);
+  if (mag && !rel.warned) d = Instant.single(p.maxhp, d);
   if (E.PAS(c, 'tide') && d > 0) a.tide = Math.min(3, (a.tide || 0) + 1); // 神匠：潮汐（存起來）
   if (E.PAS(c, 'mirror') && d > 0 && !m.ext && c.mons.includes(m) && m.hp > 0) { const rf = Math.min(m.hp, Math.round(d * .15)); m.hp -= rf; note += `（鏡晶彈回 ${fmt(rf)}）`; if (m.hp <= 0) E.kill(c, m); } // 神匠：鏡晶
   if (E.PAS(c, 'scale') && d > 0) a.rev = Math.min(p.maxhp * 1.5, (a.rev || 0) + d); // 神匠：逆鱗（存起來）
@@ -955,6 +975,7 @@ function fightTick(c, p) {
     return;
   }
   // 詠唱
+  if (a.chant) a.chant.elapsed = (a.chant.elapsed ?? Math.max(0, (a.chant.total || 0) - a.chant.t)) + TICK;
   if (a.chant && a.md <= 0 && !on(a.st, 'stun') && (!has(c, 's_ks_chant') || has(c, 'c_parallel'))) {
     a.chant.t -= TICK * speedK(c);
     if (a.chant.t <= 0) {

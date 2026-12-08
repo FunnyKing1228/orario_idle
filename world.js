@@ -8,6 +8,7 @@ const H = require('./hooks');
 const D = require('./data');
 const I = require('./items');
 const WD = require('./worlddata');
+const Instant = require('./instant');
 const A = H.api;
 
 // ---------------- 常數 ----------------
@@ -1290,7 +1291,8 @@ function escHit(c, m, rel) {
   const d = c.wd, e = d && d.esc; if (!e || !e.on || m.ext || m.co || !c.loc || c.loc.town || (m.taunt > 0)) return false;
   if ((c.arts && c.arts.st && c.arts.st.guard && c.arts.st.guard.t > 0) && rnd() < .5) return false; // 防禦姿態：守在他前面
   if (rnd() >= ESC_TG * e.tk) return false;
-  const dm = Math.max(1, Math.round(m.atk * (rel ? rel.k : 1) * (.85 + rnd() * .3) * .8));
+  let dm = Math.max(1, Math.round(m.atk * (rel ? rel.k : 1) * (.85 + rnd() * .3) * .8));
+  if (rel && rel.mag && !rel.warned) dm = Instant.single(e.max, dm);
   e.hp -= dm;
   A.log(c, 'danger', `${m.n} 衝向${e.who}！${rel ? `「${rel.n}」` : ''}打中了他（${fmt(dm)}）。${e.hp > 0 ? (e.pers === '膽小' ? '「哇啊啊！」' : '') : ''}`);
   if (e.hp <= 0) escFail(c, `${e.who}倒下了，被路過的冒險者抬回地面。`);
@@ -1545,7 +1547,8 @@ function helpTick(c) {
   }
   if (!c.mons.length || rnd() > .16 + .03 * n.lv) return;
   const m = pick(c.mons), frac = clamp(.15 + .1 * n.lv - .012 * c.loc.f, .1, .9);
-  const dmg = Math.max(1, Math.round(m.maxhp * frac * (.8 + rnd() * .4)));
+  let dmg = Math.max(1, Math.round(m.maxhp * frac * (.8 + rnd() * .4)));
+  if (n.wt === 'staff') dmg = Instant.single(m.maxhp, dmg);
   m.hp -= dmg;
   A.log(c, 'me ally', `${n.n} ${pick(WD.WEAPV[n.wt] || WD.WEAPV.sword)}，${m.n} 受到 ${fmt(Math.min(dmg, dmg + m.hp))} 點傷害。`);
   if (m.hp <= 0) { m.hp = 0; h.k++; A.kill(c, m); }

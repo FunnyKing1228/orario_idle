@@ -155,10 +155,10 @@
           <div class="dim small">古代魔導書：${ax.pity || 0}/${B.tier.ancient.pity}</div>`;
       }
       body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}${ax.matk ? `・魔攻 ${ax.matk}${ax.spb ? `＋白值 ${ax.spb}` : ''}` : ''}</span></div>
-        <div class="dim small">精神力見底的話，人會當場昏過去。</div>
+        <div class="dim small">瞬發適合補刀：暴擊和立即追擊加起來，最多打掉對手九成的最大 HP。重咒至少要唱一秒才有機會一擊制敵，中途可以打斷。</div>
         <div class="spells">${slots.join('')}</div>
         <div class="slider"><span>戰術清單施法時，至少保留精神力</span><select data-axres="1">${res}</select></div>
-        <div class="dim small">留一點精神力，就不會被自己的魔法拖垮。</div>
+        <div class="dim small">留一點精神力；精神力見底的話，人會當場昏過去。</div>
         <div class="cardh" style="margin-top:10px">書架 <span class="dim small">會的魔法 ${book.length}</span></div>
         ${shelf.map((k) => { const S = CAT.spells[k];
           return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）${dmgOf(k, S) ? '・' + dmgOf(k, S) : ''}</div></div>

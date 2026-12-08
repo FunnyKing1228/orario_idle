@@ -12,6 +12,7 @@
 const D = require('./data');
 const PD = require('./partydata');
 const H = require('./hooks');
+const Instant = require('./instant');
 const E = require('./engine'); // engine 在 module.exports 之後才 require 這裡
 let A = null; const AR = () => A || (A = require('./arts'));
 let B = null; const BO = () => B || (B = require('./boss'));
@@ -290,6 +291,10 @@ function skill(c, a, p, S, tg) {
   a.doing = `【${S.n}】`;
   log(c, 'ally art', `${a.n}：【${S.n}】！`);
   const list = S.aoe ? [...c.mons] : [tg];
+  if (S.mag) return Instant.run(a, () => skillHits(c, a, S, list));
+  skillHits(c, a, S, list);
+}
+function skillHits(c, a, S, list) {
   for (const m of list) for (let i = 0; i < (S.hits || 1); i++) {
     const t = c.mons.includes(m) && m.hp > 0 ? m : (S.aoe ? null : c.mons.find((x) => x.hp > 0));
     if (!t) break;
@@ -318,6 +323,7 @@ function strike(c, a, m, mul, verb, o = {}) {
   if (crit) d *= 1.5;
   if (o.mag && E.areaHere(c).crystal) d *= .7; // 晶石區
   d = Math.round(Math.min(d, m.hp));
+  if (o.mag) d = Instant.limit(a, m, Instant.single(m.maxhp, d));
   m.hp -= d; a.dmg += d; m.lastEl = o.el || null;
   addThreat(c, m, a.id, d * PD.ROLE[a.role].threat);
   if (m.ext) BO().credit(c, a, d);
@@ -384,6 +390,7 @@ function hitAlly(c, m, a, rel) {
   let d = Math.max(1, (m.atk * (rel ? rel.k : 1) * AR().monAtkK(m)) * (.85 + rnd() * .3) - (mag ? 0 : s.def * .5));
   if (a.role === 'front' && !mag) d *= .85; // 前衛會用武器和身體擋
   d = Math.round(d);
+  if (mag && !rel.warned) d = Instant.single(s.maxhp, d);
   a.hp -= d;
   if (rel) log(c, 'ally hurt', `${m.n} ${rel.verb}——${a.n} 受到 ${fmt(d)} 點傷害。`);
   else log(c, 'ally ah', `${m.n} 攻擊 ${a.n}，${a.n} 受到 ${fmt(d)} 點傷害。`);

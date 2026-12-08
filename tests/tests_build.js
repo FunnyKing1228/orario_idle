@@ -1,7 +1,7 @@
 'use strict';
 // 前端更新時已連線的瀏覽器自動重新整理：伺服器在 hello 回版本，public/ 的檔案變了（穩定兩次輪詢）就廣播新版本
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
-const ROOT = path.join(__dirname, '..'), TMP = path.join(__dirname, 'P_build_tmp'), PUB = path.join(TMP, 'pub'), DATA = path.join(TMP, 'data'), PORT = 8791;
+const ROOT = path.join(__dirname, '..'), TMP = path.join(__dirname, 'P_build_tmp'), PUB = path.join(TMP, 'pub'), DATA = path.join(TMP, 'data'), PORT = Number(process.env.ORARIO_BUILD_TEST_PORT || 8791);
 fs.rmSync(TMP, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });
 fs.cpSync(path.join(ROOT, 'public'), PUB, { recursive: true });
 const WS = require(path.join(ROOT, 'node_modules', 'ws'));
