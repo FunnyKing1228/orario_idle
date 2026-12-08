@@ -162,6 +162,7 @@ const monEls = new Map(), goneSeen = new Map(); // goneSeen：id → 時間（�
 // 倒下：血條掉到 0，停一下再淡出（太快會看不到）
 // 背景分頁的計時器會被暫停：另外記下倒下的時間，每次更新時把過期的卡片清掉
 function die(el) {
+  if (document.hidden) { el.remove(); return; } // 沒在看就不演倒下（計時器被暫停，卡片會一直堆著）
   el.querySelector('.hpbar i').style.width = '0%';
   el.classList.add('dying'); el.dataset.dieAt = Date.now();
   setTimeout(() => el.classList.add('dead'), 550); setTimeout(() => el.remove(), 1000);
@@ -225,9 +226,17 @@ function renderMons(v) {
   // 預留位子：同一個區域裡，怪物欄只長高、不縮回去（怪一出一倒，下面的普攻條、路線才不會跟著跳）；換區域才重算
   const ak = v.loc ? `${v.loc.f}:${v.loc.zone}` : '';
   if (monArea !== ak) { monArea = ak; monMinH = 0; box.style.minHeight = ''; }
-  const h = box.offsetHeight; if (h > monMinH) { monMinH = h; box.style.minHeight = h + 'px'; }
+  // 還有卡片在淡出時先不量（一次倒一堆時位子會被撐到很大、縮不回來）
+  if (!box.querySelector('.mon.dying')) { const h = box.offsetHeight; if (h > monMinH) { monMinH = h; box.style.minHeight = h + 'px'; } }
 }
 let monArea = '', monMinH = 0;
+// 切回這個分頁：清掉背景期間沒演完的倒下卡片，預留的高度重新量
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  const box = $('mons'); if (!box) return;
+  for (const el of box.querySelectorAll('.mon.dying')) el.remove();
+  monMinH = 0; box.style.minHeight = '';
+});
 
 // ---------------- 畫面 ----------------
 function renderBag(v) {
