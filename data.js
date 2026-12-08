@@ -584,8 +584,8 @@ Object.assign(GEAR, {
   balorring:   { slot: 'ring',   n: '獨眼巨魔之眼', fixed: { crit: .09 },           cost: 10000000, b: 24, src: 'craft', need: { '獨眼巨魔的眼': 1, '夜蛾的鱗粉': 4 } },
 });
 for (const [k, g] of Object.entries(GEAR)) { g.k = k; g.sub = g.sub || ''; g.b = g.b || bandOfCost(g.cost); g.need = g.need || null; }
-// 移動：每層要走幾秒（回地面、下樓都要走）
-const TRAVEL_PER_FLOOR = 15;
+// 移動：每層要走幾秒（回地面、下樓都要走）。2026-12-09 朋友回饋：自己人玩等太久 → 15→8
+const TRAVEL_PER_FLOOR = 8;
 
 const POTION = { n: "回復藥水", cost: 40, flat: 12, pct: .22 }; // 原本 30＋35%：一瓶回三分之二條，太強（2026-12-06）
 // 魔石與素材的價格倍率：掛機打得到的怪比動作版多，單價要壓低（用 sim.js 對照動作版的每小時收入 incH）

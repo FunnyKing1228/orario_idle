@@ -58,12 +58,12 @@ function poison(c, p, m, secs, k) {
   S.poison = { t: Math.max(secs, cur && cur.t > 0 ? cur.t : 0), d: Math.max(d, (cur && cur.d) || 0) };
 }
 
-// 一個觸發型效果
+// 一個觸發型效果（機率、數值都乘熟練度：I 40% … V 100%）
 function fire(c, k, f, ctx) {
   const a = c.arts, A = H.api, E = require('./engine');
   const p = ctx.p || E.stats(c), m = sc(c, k, f), key = '_br' + k + (f.tag || '');
   if (f.cd && a.cd[key] > 0) return;
-  if (f.ch && A.rnd() >= f.ch) return;
+  if (f.ch && A.rnd() >= f.ch * m) return;
   if (f.cd) a.cd[key] = f.cd;
   if (f.tgt && !ctx.m) ctx = { ...ctx, m: c.mons.find((x) => x.hp > 0) }; // 時機沒有對象（新的一波、每秒）：打第一隻
   const mon = ctx.m && c.mons.includes(ctx.m) && ctx.m.hp > 0 ? ctx.m : null;
@@ -142,6 +142,20 @@ H.on('combatTick', (c, p) => {
     fire(c, k, f, { p });
   }
 });
+// 純被動（只有 p: 加成、不會自己觸發 use）照 u 練熟練：導魔／調和＝施法，凝神＝暴擊，箭袋／間合＝出手，工具包＝喝藥
+const PASSIVE_U = new Set(['施法', '出手', '暴擊', '喝藥']);
+function trainPassive(c, u) {
+  if (!c.arts || !c.arts.sn) return;
+  for (const [k, f] of mine(c)) {
+    if (!f.p || f.on || f.deal != null || f.take != null) continue;
+    const N = AD.NODE[k]; if (!N || N.u !== u || !PASSIVE_U.has(u)) continue;
+    AR().use(c, k);
+  }
+}
+H.on('spellCast', (c) => trainPassive(c, '施法'));
+H.on('basicHit', (c) => trainPassive(c, '出手'));
+H.on('crit', (c) => trainPassive(c, '暴擊'));
+H.on('potion', (c) => trainPassive(c, '喝藥'));
 // 回城：下一趟重新算一波
 H.on('town', (c) => { if (c.arts) c.arts._brWave = 0; });
-module.exports = { FX, cond, vsOk };
+module.exports = { FX, cond, vsOk, trainPassive };

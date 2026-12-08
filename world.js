@@ -2413,10 +2413,10 @@ H.on('dungeonTick', (c, p) => {
   // 倒下時保住一部分：先記下背包
   if (keepFrac(c) > 0) x.snap = { s: c.stones, n: c.stoneN, b: { ...c.bag } };
   // 武御雷：熟練度 +25% 改由 stats 鉤子的 masteryK 處理（arts.js 支援）
-  // 迪安凱特的高等回復藥：HP 25% 以下自動喝
+  // 迪安凱特的高等回復藥：HP 25% 以下自動喝（CD 8→3：挨打當下更快灌）
   if (x.hipCd > 0) x.hipCd -= TICK;
   if (d.hipot > 0 && c.hp > 0 && c.hp < p.maxhp * .25 && !(x.hipCd > 0)) {
-    const before = c.hp; c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .6); d.hipot--; x.hipCd = 8; d.ver++;
+    const before = c.hp; c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .6); d.hipot--; x.hipCd = 3; d.ver++;
     A.log(c, 'me', `你咬開高等回復藥的瓶塞一口喝乾（+${Math.round(c.hp - before)} HP，剩 ${d.hipot}）`);
   }
   if (x.warWatch) { tickLiveWars(); if (!W.wars.some((y) => y.id === x.warWatch && y.live && !y.live.done)) { x.warWatch = null; if (!x.arena) A.toTown(c); } return; }
