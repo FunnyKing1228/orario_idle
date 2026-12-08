@@ -42,7 +42,7 @@ function announce() {
   s.cur = E;
   const names = fams.map((k) => A.famN(k)).join('、');
   A.addNews(`【大亂戰】神會決定：${names}，${fams.length} 個眷族半天後在城外的古戰場同時開戰。沒有盟友，最後還站著的眷族贏。`, 'war', true);
-  for (const c of A.chars()) if (fams.includes(A.wdOf(c).god)) A.inbox(c, `【大亂戰】${A.famN(A.wdOf(c).god)}也在名單上（${names}）。半天後開打，開打後六個小時內回到地面就能上場——要上的話先在眷族頁報名。`, 'danger ev');
+  for (const c of A.chars()) if (fams.includes(A.wdOf(c).god)) A.inbox(c, `【大亂戰】${A.famN(A.wdOf(c).god)}也在名單上（${names}）。半天後開打，開打後六個小時內回到地面就能上場——要上的話，在地面的公告（或世界頁的大亂戰）報名。`, 'danger ev');
   return E;
 }
 // 開打：照當下的人排好陣（之後上場的玩家照這個站位）
@@ -169,6 +169,13 @@ function sign(c) {
   A.wdOf(c).ver++; return null;
 }
 H.on('command', (c, m) => (m.a === 'ml_sign' ? sign(c) : undefined));
+// 地面的公告用（輕量）：有大亂戰的時候才有
+function light(c) {
+  const E = S().cur; if (!E || E.st === 'done') return null;
+  const A = X(), own = A.wdOf(c).god, inL = E.fams.includes(own), g = (E.guest || {})[c.id], h = !inL && !g ? hostFor(c, E) : null;
+  const P = E.pcs[c.id];
+  return { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), sign: !!E.sign[c.id], went: P ? P.st : null, can: inL || !!g || !!h, host: g ? A.famN(g) : h ? A.famN(h.k) : null, n: E.fams.length };
+}
 function view(c) {
   const A = X(), s = S(), E = s.cur;
   const k = E ? sideOf(c, E) || A.wdOf(c).god : A.wdOf(c).god, own = A.wdOf(c).god;
@@ -183,4 +190,4 @@ function view(c) {
 }
 H.on('worldView', (c) => ({ melee: view(c) }));
 
-module.exports = { ML, S, pickFams, announce, open, go, sign, resolve, view, myLane, foesFor };
+module.exports = { light, ML, S, pickFams, announce, open, go, sign, resolve, view, myLane, foesFor };

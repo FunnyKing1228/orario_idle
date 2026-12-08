@@ -106,7 +106,11 @@ const pow = (u) => u.atk * 1.5 + u.def * 2 + u.maxhp * .15 + u.spd * .05;
 // ---------------- 紀錄 ----------------
 // merge：一樣的句子 60 秒內又來，就把前一行改成「（×N）」移到最下面，不再多寫一行（PLAYTEST D10）
 // merge：一分鐘內、最近 12 行有同一句就合併成「（×N）」；merge 給字串時用它當合併的鍵（內容可以不同，顯示最新的那句）
+// 戰鬥中的紅字（怪物蓄力、打中你、打斷詠唱、暈眩、狂暴…）只標了 danger：歸到「敵方」，篩選才藏得掉（使用者 12-08）
+// 事件（ev）、偉業（feat）、已經有分類的不動
+const LOG_CAT = /\b(me|enemy|loot|rare|sys|combo|ally|ab|ev|feat|lvup)\b/;
 function log(c, cls, s, merge) {
+  if (cls && !LOG_CAT.test(cls) && (/\btele\b/.test(cls) || (/\bdanger\b/.test(cls) && c && (c.mons || []).length))) cls += ' enemy'; // 怪物的蓄力預告一律算（同隊的跟隨者身上不一定有怪）
   if (merge) {
     const now = Date.now(), key = typeof merge === 'string' ? merge : s;
     for (let j = c.log.length - 1; j >= Math.max(0, c.log.length - 12); j--) {

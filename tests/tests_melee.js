@@ -32,7 +32,10 @@ t('不在名單上、也沒有交情：不能報名', /交情/.test(H.first('com
 const host = Ev.fams.find((k) => k !== g); o2.wd.rep[host] = 10; o2.loc = { f: 3, zone: 'main' };
 t('畫面：可以當客將（交情最好的那家）', H.merge('worldView', o2).melee.cur.host === A.famN(host));
 t('客將報名', H.first('command', o2, { a: 'ml_sign' }) === null && Ev.guest[o2.id] === host && o2.log.some((l) => (l.s || '').includes('客將')));
+t('地面的公告：有大亂戰、可以報名', (() => { const L = ML.light(c); return L && L.st === 'ann' && L.can && !L.sign && L.n === Ev.fams.length; })());
+t('預告信寫了在哪裡報名', c.wd.inbox.some((i) => i.s.includes('地面的公告')));
 t('報名', H.first('command', c, { a: 'ml_sign' }) === null && Ev.sign[c.id]);
+t('地面的公告：已報名', ML.light(c).sign);
 t('畫面：預告、參戰眷族、已報名', (() => { const v = H.merge('worldView', c).melee; return v.cur.st === 'ann' && v.cur.sign && v.cur.fams.length === Ev.fams.length && v.cur.fams.some((f) => f.me); })());
 // 4. 開打：報了名、人在地面 → 上場
 W.sec = Ev.at + 1; H.run('worldHour');
