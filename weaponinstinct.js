@@ -10,17 +10,43 @@ const INT = {
 };
 function hasBuff(c, k) { return c.arts.st?.[k]?.t > 0; }
 function after(c, k) { return c.arts.la?.t > 0 && c.arts.la.k === k; }
+// 範圍咒：倍率矮要 3 隻才划算，一般 2 隻起
+const aoeMin = (S) => (S && S.k < .85 ? 3 : 2);
+// 粗估這次施法的「傷害／時間」，並看弱點；只用來在可放的咒文裡挑較好的
+function spellScore(k, p, n, tg) {
+  const S = SPELLS[k]; if (!S || !(S.k > 0)) return 0;
+  const base = (p.matk || 0) + 8; // 白值粗估（等級細節不在這裡算，夠用來比較）
+  let mult = S.k * (S.t === 'aoe' ? Math.max(1, n) : 1);
+  if (S.el && tg) {
+    if ((tg.weak || []).includes(S.el)) mult *= 1.5;
+    else if ((tg.resist || []).includes(S.el)) mult *= .5;
+  }
+  const time = Math.max(S.ch || 0, S.ch === 0 ? .55 : 1);
+  return (base * mult) / time;
+}
+function pickSpell(c, p, tg, usable, n) {
+  let best = null, bestS = 0;
+  const basic = (p.matk || 0) / Math.max(.8, p.gap || 1.1);
+  for (const k of c.arts.spells || []) {
+    const S = SPELLS[k];
+    if (!S || !['hit', 'aoe'].includes(S.t)) continue;
+    if (S.t === 'aoe' && n < aoeMin(S)) continue;
+    if (!usable('spell:' + k, tg)) continue;
+    const s = spellScore(k, p, n, tg);
+    if (s > bestS) { bestS = s; best = k; }
+  }
+  // 比普攻魔力彈好一點才放，避免為了放而放
+  return bestS > basic * 1.05 ? best : null;
+}
 function choose(c, p, tg, o) {
   const { wt, favorite: fav, ready, usable, strong, tags, breaths, sweepOK } = o;
   if (!tg || !INT[wt]) return null;
   const act = (a, m = tg) => ({ a, tg: m });
   const art = (k, m = tg) => act('art:' + k, m);
+  const crowdN = () => (c.mons || []).filter(m => m.hp > 0).length;
   const basic = () => {
     if (wt === 'staff') {
-      const spell = c.arts.spells.find(k => {
-        const s = SPELLS[k];
-        return s && ['hit', 'aoe'].includes(s.t) && usable('spell:' + k, tg);
-      });
+      const spell = pickSpell(c, p, tg, usable, crowdN());
       if (spell) return act('spell:' + spell);
     }
     return act('attack');
@@ -126,6 +152,13 @@ function choose(c, p, tg, o) {
     offer('t_nova', lasting && wounded);
     offer('t_bolt', lasting && (wounded || tg.acted));
     offer('st_drain', c.arts.mp < p.maxmp * .7 && lasting);
+    // 已裝備咒文：範圍要怪夠多；弱點／圍毆時優先塞進候選
+    const sp = pickSpell(c, p, tg, usable, crowd);
+    if (sp) {
+      const S = SPELLS[sp], hot = (S.el && (tg.weak || []).includes(S.el)) || (S.t === 'aoe' && crowd >= aoeMin(S));
+      if (hot) choices.unshift(act('spell:' + sp));
+      else choices.push(act('spell:' + sp));
+    }
   }
 
   const preferred = choices.find(x => x.a === 'art:' + fav);

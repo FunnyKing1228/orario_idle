@@ -97,6 +97,14 @@ function takePin(c) {
 }
 
 // ---------------- 角色資料（新角色和舊存檔都會呼叫，可以重複呼叫）----------------
+// 範圍咒：倍率矮的要 3 隻才划算，一般 2 隻起
+const aoeMin = (S) => (S && S.k < .85 ? 3 : 2);
+// 粗估咒文輸出密度（只排預設清單用；實際傷害另算弱點／暴擊）
+const spellPace = (k) => {
+  const S = SPELLS[k]; if (!S || !(S.k > 0)) return 0;
+  const t = Math.max(S.ch || 0, S.ch === 0 ? .6 : 1);
+  return S.k / t;
+};
 function defGam(c) {
   const a = c.arts || {}, wt = E.gw(c).t;
   const known = (AD.ART_ORDER[wt] || []).filter(k => (a.mastery?.[wt] || 0) >= ARTS[k].m);
@@ -105,12 +113,14 @@ function defGam(c) {
   const interrupt = known.find(k => ARTS[k].int);
   const quickSpell = equipped.find(k => SPELLS[k].int && !SPELLS[k].ch);
   if (interrupt || quickSpell) rules.push({ c: 'tgInterrupt', x: null, a: interrupt ? 'art:' + interrupt : 'spell:' + quickSpell });
-  // 法杖使用帶在身上的咒文，不替物理武器擅自加入輸出魔法。
+  // 法杖：治療 → 單體（精神力夠）→ 範圍（怪夠多）→ 武技；不替物理武器擅自塞輸出魔法。
   if (wt === 'staff') {
     const heal = equipped.find(k => SPELLS[k].t === 'heal');
     if (heal) rules.push({ c: 'hpLt', x: 55, a: 'spell:' + heal });
-    const attack = equipped.find(k => ['hit', 'aoe'].includes(SPELLS[k].t));
-    if (attack) rules.push({ c: 'mpGt', x: 25, a: 'spell:' + attack });
+    const hits = equipped.filter(k => SPELLS[k].t === 'hit').sort((a, b) => spellPace(b) - spellPace(a));
+    const aoes = equipped.filter(k => SPELLS[k].t === 'aoe').sort((a, b) => spellPace(b) - spellPace(a));
+    for (const k of hits.slice(0, 2)) rules.push({ c: 'mpGt', x: 25, a: 'spell:' + k });
+    for (const k of aoes.slice(0, 2)) rules.push({ c: 'foes', x: aoeMin(SPELLS[k]), a: 'spell:' + k });
   }
   for (const k of known) if (k !== interrupt) rules.push({ c: ARTS[k].int ? 'tgInterrupt' : 'always', x: null, a: 'art:' + k });
   return [...rules.slice(0, AD.GAM_MAX - 1), { c: 'always', x: null, a: 'attack' }];
