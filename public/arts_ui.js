@@ -85,8 +85,10 @@
     const cards = ax.spells.map((k) => {
       const S = CAT.spells[k]; if (!S) return '';
       const inGam = (ax.gam || []).some((g) => g.a === 'spell:' + k && !g.off);
+      const tip = inGam ? '清單裡已有' : ax.gam.length >= CAT.gmax ? '清單滿了'
+        : S.t === 'aoe' ? `加進戰術（敵人數 ≥ ${S.k < .85 ? 3 : 2} 才放）` : S.t === 'heal' ? '加進戰術（低血時治療）' : '加進戰術（精神力夠就放）';
       const add = advanced && ['hit', 'aoe', 'heal', 'buff', 'shield', 'debuff', 'ench', 'summon'].includes(S.t)
-        ? `<button class="btn small" data-axgspell="${k}" ${ax.gam.length >= CAT.gmax || inGam ? 'disabled' : ''} title="${inGam ? '清單裡已有' : ax.gam.length >= CAT.gmax ? '清單滿了' : '加進戰術清單'}">${inGam ? '已在清單' : '＋戰術'}</button>` : '';
+        ? `<button class="btn small" data-axgspell="${k}" ${ax.gam.length >= CAT.gmax || inGam ? 'disabled' : ''} title="${esc(tip)}">${inGam ? '已在清單' : '＋戰術'}</button>` : '';
       return `<div class="spell compact"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc(CAT.elem[S.el] || '')}</span><span class="sp"></span>
         <span class="dim small">${S.ch ? `詠唱 ${S.ch}s` : '瞬發'}・精 ${Math.max(1, Math.round(S.mp * (1 - (CAT.spRankK || 0) * (spRank(ax, k).r - 1))))}</span></div>
         ${spDmgLine(ax, k)}<div class="small dim">${esc(S.d)}</div>${add ? `<div class="row">${add}</div>` : ''}</div>`;
@@ -469,6 +471,7 @@
       editGam((L, ax) => {
         if (L.length >= CAT.gmax || L.some((g) => g.a === 'spell:' + k)) return;
         if (S.t === 'heal') L.push({ c: 'hpLt', x: 55, a: 'spell:' + k });
+        else if (S.t === 'aoe') L.push({ c: 'foes', x: S.k < .85 ? 3 : 2, a: 'spell:' + k });
         else L.push({ c: 'mpGt', x: 40, a: 'spell:' + k });
       });
       return;
