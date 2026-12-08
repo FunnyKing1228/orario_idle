@@ -44,4 +44,23 @@ const pickN = (k) => W.npcs.find((n) => n.fam === k && n.st !== 'dead' && n.st !
   const R = (H.run('partyRoster', c) || []).filter((r) => r.src === 'sos');
   const err = H.first('command', c, { a: 'p_set', ids: R.map((r) => r.id) });
   t('跨眷族的人編得進隊伍', !err && c.party.ids.length === R.length && R.length > 0, err); }
+// 6. 走進求救樓層給氣氛；同人同層不重複；回地面清旗；別層不唸
+{ const n = pickN(other); S.sosStart(n, 11, '怪物群');
+  c.sosMoodId = 0; c.sosMoodF = 0; c.loc = { f: 11, zone: 'main' }; c.log = [];
+  S.sosFloorMood(c);
+  t('求救樓層氣氛', c.sosMoodId === n.id && c.sosMoodF === 11 && c.log.some((l) => /求救/.test(l.s)), c.log.map((l) => l.s));
+  const nMood = c.log.length; S.sosFloorMood(c);
+  t('氣氛不重複', c.log.length === nMood);
+  c.loc = { f: 10, zone: 'main' }; c.log = []; S.sosFloorMood(c);
+  t('別層不唸', !c.log.length);
+  H.run('town', c, false);
+  t('回地面清求救氣氛旗', !c.sosMoodId && !c.sosMoodF);
+  n.st = 'town'; n.sosF = null;
+}
+{ const n = pickN(mine); S.sosStart(n, 12, '崩落');
+  c.sosMoodId = 0; c.sosMoodF = 0; c.loc = { f: 12, zone: 'main' }; c.log = [];
+  S.sosFloorMood(c);
+  t('自家人求救氣氛', c.log.some((l) => /家人/.test(l.s)), c.log.map((l) => l.s));
+  n.st = 'town'; n.sosF = null;
+}
 console.log(`${pass} 通過，${fail} 失敗`);
