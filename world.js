@@ -1282,6 +1282,8 @@ H.api.b50PotK = () => (W && b50Built('apot') ? 2 : 4);
 H.api.b50CampRegen = () => (W && b50Built('rest') ? 2 : 1);
 // 第一次抵達 B50：故事閉環（稱號＋日誌＋全服第一人新聞）；不加偉業／能力
 const B50_TITLE = '深層營地的旅人';
+// 稱號存在 c.wd 的各個欄位裡；眷族頁一次列出來（新系統加稱號時，把欄位補進來）
+const ALL_T = [['b50T', '深層營地'], ['escT', '護衛'], ['xenT', '異端兒'], ['rivalT', '黑角'], ['whimDT', '神意'], ['whimT', '神意'], ['acT', '學術交流祭'], ['schT', '學區']];
 function b50Title(c) {
   const d = wdOf(c); d.b50T = d.b50T || []; if (d.b50T.includes(B50_TITLE)) return false;
   d.b50T.push(B50_TITLE); d.ver++; return true;
@@ -4194,6 +4196,7 @@ function heavyView(c) {
       exp: W.exp[g] && W.exp[g].st === 'gather' ? { ok: (c.lv || 1) >= 2 && d.exp !== W.exp[g].id, done: d.exp === W.exp[g].id, target: W.exp[g].target } : null };
   }
   o.titles = d.titles;
+  o.allT = ALL_T.flatMap(([k, n]) => (d[k] || []).map((t) => ({ t, n }))); // 各系統拿到的稱號（二つ名另外列）
   o.whimShop = WD.WHIM_SHOP;
   o.pvp = pvpTargets(c).map((k) => ({ k, n: famN(k), pcs: pcMembers(k).map((x) => x.name), busy: busy(k) })); { const fs = d.god && famState(d.god); o.pvpCd = fs && fs.pvpCd > clock().day ? fs.pvpCd : 0; }
   o.escs = escW().filter((e) => !e.taken).map((e) => ({ id: e.id, kind: e.kind, kn: ESC_KIND[e.kind].n, who: e.who, pers: e.pers, goal: e.goal, f: e.f, rew: e.rew, left: Math.max(0, Math.round((e.until - W.sec) / 60)), mem: (W.escMem || {})[e.who] || 0 }));
