@@ -21,6 +21,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 const world = { chars: {}, chat: [], news: [] };  // 角色、聊天、廣播（聊天和廣播只放記憶體）
 let chatSeq = 0;
 const dirty = new Set();
+H.on('charDirty', (c) => { dirty.add(c.id); }); // 離線待在城裡的隊員也可能收到遠征／討伐獎品
 const fileOf = (key) => path.join(DATA_DIR, key.replace(/[^a-zA-Z0-9_-]/g, '_') + '.json');
 for (const f of fs.readdirSync(DATA_DIR)) {
   // 只讀角色存檔：檔名一定是 tok_xxx.json（瀏覽器 token）或 ts_xxx.json（Tailscale），world.json 之類的世界狀態不是角色
@@ -52,9 +53,10 @@ function save(key) {
     const out = { ...c, online: false, log: c.log.slice(-60) };
     fs.writeFileSync(file + '.tmp', JSON.stringify(out));
     fs.renameSync(file + '.tmp', file);
+    return true;
   } catch (e) { console.error('存檔失敗', key, e.message); }
 }
-function saveAll() { for (const k of dirty) save(k); dirty.clear(); H.run('worldSave', DATA_DIR, world); }
+function saveAll() { for (const k of dirty) if (!world.chars[k] || save(k)) dirty.delete(k); H.run('worldSave', DATA_DIR, world); }
 setInterval(() => { for (const c of Object.values(world.chars)) if (!c.loc.town || c.online) dirty.add(c.id); saveAll(); }, 30000);
 
 // ---------------- 身分：Tailscale 查連進來的裝置；本機測試用瀏覽器的 token ----------------

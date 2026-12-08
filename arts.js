@@ -62,11 +62,20 @@ const cnt = (c, k, n = 1) => { c.cnt = c.cnt || {}; c.cnt[k] = (c.cnt[k] || 0) +
 
 // ---------------- 角色資料（新角色和舊存檔都會呼叫，可以重複呼叫）----------------
 function defGam(c) {
-  const t = c.tactic || {};
-  return [
-    { c: 'hpLt', x: t.fleeAt == null ? 30 : t.fleeAt, a: 'flee' },
-    { c: 'always', x: null, a: 'attack' },
-  ];
+  const a = c.arts || {}, wt = E.gw(c).t;
+  const known = (AD.ART_ORDER[wt] || []).filter(k => (a.mastery?.[wt] || 0) >= ARTS[k].m);
+  const equipped = (a.spells || []).filter(k => SPELLS[k]);
+  const rules = [{ c: 'hpLt', x: c.tactic?.fleeAt ?? 30, a: 'flee' }];
+  const interrupt = known.find(k => ARTS[k].int);
+  const quickSpell = equipped.find(k => SPELLS[k].int && !SPELLS[k].ch);
+  if (interrupt || quickSpell) rules.push({ c: 'tgInterrupt', x: null, a: interrupt ? 'art:' + interrupt : 'spell:' + quickSpell });
+  // 普通攻擊維持原來的節奏，不替物理武器擅自加入輸出魔法。
+  if (wt === 'staff' && equipped.includes('spark')) rules.push({ c: 'mpGt', x: 25, a: 'spell:spark' });
+  for (const k of known) if (k !== interrupt) rules.push({ c: ARTS[k].int ? 'tgInterrupt' : 'always', x: null, a: 'art:' + k });
+  return [...rules.slice(0, AD.GAM_MAX - 1), { c: 'always', x: null, a: 'attack' }];
+}
+function refreshPreset(c) {
+  if (c.arts && !c.arts.custom) c.arts.gam = defGam(c);
 }
 function init(c) {
   const a = c.arts = c.arts || {};
@@ -103,10 +112,10 @@ function init(c) {
     a.starter = 1;
     if (!a.book.length) {
       a.book.push('spark'); a.spells.push('spark');
-      if (!a.gam.some((g) => g.a === 'spell:spark')) a.gam.splice(Math.min(1, a.gam.length), 0, { c: 'mpGt', x: 25, a: 'spell:spark' });
       if (c.log) log(c, 'sys', '你會的第一個咒文是「火花」——念一個字，指尖就彈出火來。精神力夠的時候，你會順手放出去。');
     }
   }
+  refreshPreset(c);
   a.v = 2;
   return c;
 }
@@ -360,6 +369,7 @@ function condTarget(c, p, g) {
     case 'tgHpLt': return find((m) => m.hp / m.maxhp * 100 < x);
     case 'tgHpGt': return find((m) => m.hp / m.maxhp * 100 >= x);
     case 'tgCharge': return find((m) => !!m.ch);
+    case 'tgInterrupt': return find((m) => m.ch && !m.ch.noInt);
     case 'tgStrong': return find(isStrong);
     case 'tgWeak': { const el = g.x === 'act' ? elOfAct(g.a) : g.x; return el ? find((m) => weakOf(m).includes(el)) : false; }
     case 'tgStun': return find((m) => on(m.st, 'stun'));
@@ -540,15 +550,7 @@ function addMastery(c, p, n = 1) {
 function unlockArt(c, k) {
   const A = ARTS[k];
   log(c, 'feat', `✦ 武技熟練：你學會了【${A.n}】——${A.d}`);
-  if (!c.arts.custom) autoAdd(c, k);
-}
-// 沒動過戰術清單的新手：新學會的武技自動排到「總是→普攻」前面
-function autoAdd(c, k) {
-  const g = c.arts.gam, act = 'art:' + k, A = ARTS[k];
-  if (g.some((x) => x.a === act) || g.length >= AD.GAM_MAX) return;
-  const at = g.findIndex((x) => x.c === 'always' && x.a === 'attack');
-  const rule = { c: A.int ? 'tgCharge' : 'always', x: null, a: act };
-  if (at >= 0) g.splice(at, 0, rule); else g.push(rule);
+  refreshPreset(c);
 }
 function runArt(c, p, k, tg) {
   const A = ARTS[k];
@@ -1101,7 +1103,7 @@ function learnSpell(c, k, why) {
   const a = c.arts, S = SPELLS[k];
   if (!a.book.includes(k)) a.book.push(k);
   const on = !a.spells.includes(k) && a.spells.length < smaxOf(c);
-  if (on) a.spells.push(k);
+  if (on) { a.spells.push(k); refreshPreset(c); }
   log(c, 'feat', `✦ ${why}魔法【${S.n}】（${ELEM[S.el]}）：${S.d}${on || a.spells.includes(k) ? '' : '（魔法欄滿了，先收在書架上）'}`);
   H.api.emit(`${c.name} 學會了魔法「${S.n}」。`);
 }
@@ -1322,6 +1324,7 @@ function command(c, m) {
       if (!town) return '要回到地面才能換魔法。';
       a.spells = a.spells.filter((x) => x !== k);
       a.gam = a.gam.filter((g) => g.a !== 'spell:' + k);
+      refreshPreset(c);
       log(c, 'sys', `你把「${SPELLS[k].n}」收回書架。魔法欄空出一格。`);
       return null;
     }
@@ -1331,7 +1334,7 @@ function command(c, m) {
       if (a.spells.includes(k)) return '已經帶在身上了。';
       if (!town) return '要回到地面才能換魔法。';
       if (a.spells.length >= smaxOf(c)) return `魔法欄只有 ${smaxOf(c)} 格，先收一個回書架。`;
-      a.spells.push(k); log(c, 'sys', `你把「${SPELLS[k].n}」帶在身上了。`);
+      a.spells.push(k); refreshPreset(c); log(c, 'sys', `你把「${SPELLS[k].n}」帶在身上了。`);
       return null;
     }
     case 'grimdraw': return drawBook(c, String(m.cat), String(m.tier));
@@ -1396,6 +1399,6 @@ H.on('command', command);
 function freeBook(c, cat, tier, why) { const e = drawBook(c, cat, tier, why || '你收到了'); return e ? drawBook(c, 'all', tier, why || '你收到了') : null; }
 module.exports = { spBase, _cast: cast, _freeBook: freeBook,
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p),
-  learnNode, resetStyle, unlearnNode, setGam, defGam, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
+  learnNode, resetStyle, unlearnNode, setGam, defGam, refreshPreset, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
   CATALOG, spRank, spMp, rankK: M, use: X, runArt, artReady, artCond,
 };

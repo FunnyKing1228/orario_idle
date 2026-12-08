@@ -389,7 +389,7 @@
     if (d.axstyreset) { const ax = OI.V && OI.V.ax; if (ax && confirm(`重置全部流派節點？\n${ax.used} 點全部退回，花 ₣${fmt(ax.used * CAT.reset)}。`)) OI.cmd('styreset'); return; }
     if (d.axg) {
       const i = +d.i;
-      if (d.axg === 'reset') { if (confirm('戰術清單恢復成預設（喝藥、撤退、普攻）？')) OI.cmd('gamreset'); return; }
+      if (d.axg === 'reset') { if (confirm('依目前武器、武技和已裝備的魔法重建預設戰術？低血先求生，可打斷時優先打斷。這會取代自訂清單。')) OI.cmd('gamreset'); return; }
       editGam((L, ax) => {
         if (d.axg === 'add') L.push({ c: 'always', x: null, a: 'attack' });
         else if (d.axg === 'del') L.splice(i, 1);

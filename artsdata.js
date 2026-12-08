@@ -69,6 +69,7 @@ const CONDS = {
   tgHpLt:   { n: '目標 HP <', p: 'pct' },
   tgHpGt:   { n: '目標 HP ≥', p: 'pct' },
   tgCharge: { n: '目標正在蓄力／詠唱' },
+  tgInterrupt: { n: '目標的蓄力可以打斷' },
   tgStrong: { n: '目標是強化種／稀有／Boss' },
   tgWeak:   { n: '目標弱', p: 'el' },
   tgStun:   { n: '目標暈眩中' },

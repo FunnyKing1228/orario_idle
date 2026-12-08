@@ -208,6 +208,7 @@ OI.openPartyForm = () => openForm();
         <div><small>最後一擊</small><b class="${r.lastMe ? 'gold' : ''}">${esc(r.last)}</b></div>
       </div>
       <div class="rboard">${board}</div>
+      ${r.lastInterrupt ? `<div class="small">關鍵打斷：${esc(r.lastInterrupt.who)} 打斷了歌利亞的「${esc(r.lastInterrupt.move)}」。</div>` : ''}
       <div class="rloot"><div class="small dim">戰利品</div>${(r.loot || []).map((l) => `<span class="q-named">${esc(l.n)}×${l.q}</span>`).join('')}${r.item ? `<span class="q-rare">${esc(r.item)}</span>` : ''}</div>
       <div class="rexc">經驗 +${r.exc}　・　第 ${r.kills} 次討伐　・　約第 ${r.day} 天重生</div>
       <button class="btn primary" data-rok>收下</button></div>`;
