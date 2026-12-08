@@ -429,17 +429,18 @@ function tickChar(c, now) {
   }
   if (c.state === 'away') return;
   const p = stats(c);
+  const campR = (c.loc && c.loc.f === 50 && typeof H.api.b50CampRegen === 'function') ? H.api.b50CampRegen() : 1;
   if (c.state === 'rest') {
-    c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .02 * areaHere(c).regen * (1 + p.restK) * TICK);
+    c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .02 * areaHere(c).regen * (1 + p.restK) * campR * TICK);
     AR().restTick(c, p); // 精神力、冷卻、狀態慢慢退掉
-    PY().restTick(c, p, .02 * areaHere(c).regen); // 隊友一起休息
+    PY().restTick(c, p, .02 * areaHere(c).regen * campR); // 隊友一起休息
     if (c.hp >= p.maxhp && c.hunt && PY().restDone(c)) { c.state = 'hunt'; log(c, 'sys', PY().alive(c).length ? '大家的 HP 都回滿了，繼續狩獵。' : 'HP 回滿了，繼續狩獵。'); }
     return;
   }
   // 沒在狩獵、身邊也沒怪：站著喘口氣；異常事態照樣走完（不然宴會的倒數會卡在 0）
   if (!c.hunt && !c.mons.length) {
     if (c.ev && (c.ev.cur || c.ev.ask)) F.tick(c, p);
-    if (!c.mons.length) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * TICK);
+    if (!c.mons.length) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * campR * TICK);
     return;
   }
   if (!c.sess) c.sess = newSess(); // 舊存檔或手寫存檔可能沒有 sess
