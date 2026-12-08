@@ -222,6 +222,56 @@ function chooseFloor(n) {
   const f = Math.round(lo + u * (hi - lo));
   return golBlock() ? Math.min(f, GOL_F) : f;
 }
+// NPC 結伴（使用者 12-09）：越深的樓層越常結伴；同眷族、常一起下去的人（羈絆 W.bond）優先；
+// 高傲的人比較少找伴，少數「獨行」的人（看 id 決定、不耗亂數）從不結伴——深層一個人單挑的多半是他們
+const PAL = { p0: .08, pf: .028, max: .85, proud: .3, bondMax: 20, bondKeep: 4000 };
+const idHash = (s) => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+const isLone = (n) => idHash(n.id) % 100 < (n.pers === 'proud' ? 45 : 4);
+const palChance = (n, f) => (isLone(n) ? 0 : Math.min(PAL.max, PAL.p0 + PAL.pf * f) * (n.pers === 'proud' ? PAL.proud : 1));
+const bondKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
+const bondOf = (a, b) => (W.bond && W.bond[bondKey(a.id, b.id)]) || 0;
+function palFree(m, n, f) {
+  if (m === n || !alive(m) || isLone(m) || m.fam === 'thanatos' || m.trap || inParty(m.id)) return false;
+  if (m.st !== 'town' && m.st !== 'tav') return false;
+  if (jobOf(m) !== 'dun') return false;
+  const [lo, hi] = rangeOf(m); return f >= lo - 1 && f <= hi + (m.fam === n.fam || f >= 25 ? 2 : 1); // 同眷族的前輩會帶程度差一點的家人下去；深層人少，也會找程度稍差的人搭檔
+}
+function formGroup(n) {
+  n.grp = null;
+  if (n.fam === 'thanatos' || n.trap || rnd() >= palChance(n, n.f)) return [];
+  const want = 1 + (n.f >= 13 ? 1 : 0) + (n.f >= 25 && rnd() < .5 ? 1 : 0);
+  const C = W.npcs.filter((m) => palFree(m, n, n.f)), got = [];
+  for (let i = 0; i < want && C.length; i++) {
+    const wts = C.map((m) => (m.fam === n.fam ? 4 : 1) * (1 + bondOf(n, m) / 2) * (m.pers === 'proud' ? .4 : 1));
+    let r = rnd() * wts.reduce((a, b) => a + b, 0), j = 0;
+    for (; j < C.length - 1; j++) { r -= wts[j]; if (r <= 0) break; }
+    got.push(C.splice(j, 1)[0]);
+  }
+  if (!got.length) return [];
+  n.grp = n.id;
+  for (const m of got) { m.st = 'dun'; m.f = n.f; m.left = n.left; m.grp = n.id; }
+  W.bond = W.bond || {}; const all = [n, ...got];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const k = bondKey(all[i].id, all[j].id); W.bond[k] = Math.min(PAL.bondMax, (W.bond[k] || 0) + 1); }
+  { const ks = Object.keys(W.bond); if (ks.length > PAL.bondKeep) for (const k of ks) if (W.bond[k] <= 1) delete W.bond[k]; }
+  return got;
+}
+// 同伴（同一隊、還在地城裡的人）
+const palTag = (n) => { const P = palsOf(n); return P.length ? `・和${P[0].n}${P.length > 1 ? `等 ${P.length} 人` : ''}結伴` : isLone(n) && n.f >= 20 ? '・獨自一人' : ''; };
+const palNames = (L) => (L.length <= 2 ? L.map((m) => m.n).join('和') : `${L.slice(0, -1).map((m) => m.n).join('、')}和${L[L.length - 1].n}`);
+const palsOf = (n) => (n && n.grp ? W.npcs.filter((m) => m !== n && m.grp === n.grp && m.st === 'dun') : []);
+// 每小時收尾：隊員跟著隊長走（同一層、同時收工）；隊長回去了，隊員也跟著收工；剩一個人就散隊
+function palSync() {
+  const L = new Map(); for (const n of W.npcs) if (n.grp && n.grp === n.id) L.set(n.id, n);
+  for (const n of W.npcs) {
+    if (!n.grp) continue;
+    if (n.st !== 'dun') { n.grp = null; continue; }
+    const ld = L.get(n.grp); if (n === ld) continue;
+    if (!ld || ld.st !== 'dun') { n.grp = null; n.left = Math.min(n.left, 1); continue; }
+    n.f = ld.f; n.left = ld.left;
+  }
+  const cnt = {}; for (const n of W.npcs) if (n.grp) cnt[n.grp] = (cnt[n.grp] || 0) + 1;
+  for (const n of W.npcs) if (n.grp && cnt[n.grp] < 2) n.grp = null;
+}
 // 採集：在自己程度的最上面幾層
 function gatherFloor(n) { const [lo] = rangeOf(n); return clamp(lo + Math.floor(rnd() * 3), 1, Math.min(D.MAX_FLOOR, golBlock() ? GOL_F : 99)); }
 const npcById = (id) => ensure().npcs.find((n) => n.id === id);
@@ -269,6 +319,7 @@ function jobHour(n, job, h, s) {
 function npcHour() {
   const { h } = clock();
   golHour();
+  const grpN = {}; for (const n of W.npcs) if (n.grp && n.st === 'dun') grpN[n.grp] = (grpN[n.grp] || 0) + 1;
   for (const n of W.npcs) {
     if (n.st === 'sos') { sosHour(n); continue; }
     if (n.st === 'dead' || n.st === 'exp') continue;
@@ -282,8 +333,9 @@ function npcHour() {
     if (n.st === 'dun') {
       const gath = job === 'gather' && !n.trap;
       const [lo, hi] = rangeOf(n), x = clamp((n.f - lo) / Math.max(1, hi - lo), 0, 1.3);
-      const pDie = gath ? 0 : .000017 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1);
-      const pHurt = .006 * (.5 + 1.5 * x) * P.risk * (gath ? .3 : 1) * (mng ? 1 - .1 * (s.home.forge || 0) : 1);
+      const duo = n.grp && grpN[n.grp] >= 2; // 有同伴：互相照應，比較不會出事
+      const pDie = gath ? 0 : .000017 * (.4 + 2.2 * x * x) * P.risk * (n.lv >= 4 ? .45 : 1) * (n.fam === 'thanatos' ? 0 : 1) * (duo ? .6 : 1);
+      const pHurt = .006 * (.5 + 1.5 * x) * P.risk * (gath ? .3 : 1) * (mng ? 1 - .1 * (s.home.forge || 0) : 1) * (duo ? .8 : 1);
       const r = rnd();
       if (r < pDie) { const why = pick(['怪物群', '強化種', '突然崩落的通道', '來不及逃走的怪物宴會']); if (rnd() < SOS.p) sosStart(n, n.f, why); else die(n, n.f, why); continue; }
       if (r < pDie + pHurt) {
@@ -308,7 +360,7 @@ function npcHour() {
         } else if (s && n.fam !== 'thanatos') { const t = Math.round(v * TITHE); s.fund += t; n.money += v - t; } else n.money += v;
       }
       if (n.f <= D.MAX_FLOOR) for (const m of F_MATS[n.f] || []) W.mkt[m] = Math.max(.6, (W.mkt[m] || 1) - .004);
-      if (n.f > n.best) { n.best = n.f; if (n.lv >= 3 && rnd() < .3) addNews(fill(pick(WD.NEWS.deep), { n: n.n, fam: famN(n.fam), f: n.f }), 'deep'); }
+      if (n.f > n.best) { n.best = n.f; if (n.lv >= 3 && (!n.grp || n.grp === n.id) && rnd() < .3) { const P = palsOf(n); addNews(P.length ? `【深層】${famN(n.fam)}的 ${palNames([n, ...P])} 結伴推進到了第 ${n.f} 層。` : isLone(n) ? `【深層】${famN(n.fam)}的 ${n.n} 一個人闖到了第 ${n.f} 層。公會的人聽了直搖頭。` : fill(pick(WD.NEWS.deep), { n: n.n, fam: famN(n.fam), f: n.f }), 'deep'); } }
       if (rnd() < .15) {
         const top = n.trap ? rangeOf(n)[1] + 2 : golBlock() ? Math.min(GOL_F, rangeOf(n)[1] + 2) : rangeOf(n)[1] + 2;
         n.f = clamp(n.f + (rnd() < .5 ? -1 : 1), n.trap ? GOL_F + 1 : 1, Math.max(n.trap ? GOL_F + 1 : 1, top));
@@ -325,7 +377,7 @@ function npcHour() {
       n.st = rnd() < (eve ? P.tav * .6 : .05) ? 'tav' : 'town'; continue;
     }
     const goP = night ? .06 : eve ? .14 : .32;
-    if (n.fam !== 'thanatos' && rnd() < goP) { n.st = 'dun'; n.f = chooseFloor(n); n.left = 3 + Math.floor(rnd() * 8); continue; }
+    if (n.fam !== 'thanatos' && rnd() < goP) { n.st = 'dun'; n.f = chooseFloor(n); n.left = 3 + Math.floor(rnd() * 8); formGroup(n); continue; }
     if (n.fam === 'thanatos') {
       n.st = rnd() < .3 ? 'dun' : 'town';
       if (n.st === 'dun') {
@@ -337,6 +389,7 @@ function npcHour() {
     }
     n.st = rnd() < (eve ? P.tav : night ? P.tav * .3 : P.tav * .2) ? 'tav' : 'town';
   }
+  palSync();
 }
 // 歌利亞：每小時看一次牠的死活。重生時 B18 以下的 NPC 被困住；被打倒時放出來
 function golHour() {
@@ -1813,9 +1866,9 @@ function encounter(c, p) {
   // 洛基眷族：常常遇到自家前輩
   if (d.god === 'loki' && rnd() < .3) { const ls = W.npcs.filter((n) => isMember(n, 'loki') && n.st !== 'exp' && n.st !== 'hurt'); if (ls.length) { const n = pick(ls); n.st = 'dun'; n.f = c.loc.f; n.left = Math.max(n.left, 2); cs = [n]; } }
   const n = pick(cs);
-  n.f = c.loc.f;
+  n.f = c.loc.f; const pals = palsOf(n); for (const m of pals) m.f = c.loc.f;
   const first = meet(c, n);
-  if (first) A.log(c, 'sys npc', `你遇到了 ${npcDesc(n)}（Lv.${n.lv}・${famN(n.fam)}・${WD.WEAPN[n.wt]}）。「${n.intro}」`);
+  if (first) A.log(c, 'sys npc', `你遇到了 ${npcDesc(n)}（Lv.${n.lv}・${famN(n.fam)}・${WD.WEAPN[n.wt]}）${pals.length ? `，跟${pals.map((m) => m.n).join('、')}結伴` : ''}。「${n.intro}」`);
   if (d.date && d.date.id === n.id) { d.date = null; d.ver++; A.log(c, 'sys npc', `${n.n} 照約定在 B${c.loc.f} 等你。「來了啊，走吧！」`); cohunt(c, n, 120); return; }
   const a = affOf(c, n), P = WD.PERS[n.pers], g = d.god;
   const hostile = a < -15 || relGod(c, n.fam) <= -30 || n.fam === 'thanatos';
@@ -1836,13 +1889,17 @@ function encounter(c, p) {
 }
 function greet(c, n) {
   if (n.fam === 'thanatos') { A.log(c, 'danger npc', `通道的另一頭站著一個披著灰色兜帽的人影。你眨了一下眼——人影不見了。（${n.n}）`); return; }
-  A.log(c, 'sys npc', `${n.n} ${pick(WD.WEAPV[n.wt] || WD.WEAPV.sword)}，打倒了一隻怪物。${pick(['他朝你點了點頭。', '「喲。」', '他擦了擦汗，往更深處走去。', '你們擦身而過。'])}`);
+  const pals = palsOf(n);
+  if (pals.length) A.log(c, 'sys npc', `${n.n} ${pick(WD.WEAPV[n.wt] || WD.WEAPV.sword)}，${pick(pals).n}從旁補上一擊，打倒了一隻怪物。${pick([`${palNames([n, ...pals])}朝你點了點頭。`, '「喲。」', '他們擦了擦汗，往更深處走去。', `${pick(pals).n}回頭喊了一聲：「走了！」`])}`);
+  else if (isLone(n) && n.f >= 20) A.log(c, 'sys npc', `${n.n} 一個人站在怪物的殘骸中間，${pick(['連看都沒看你一眼。', '甩掉武器上的血，往更深處走去。', '「……別擋路。」', '身上沒有一道新傷。'])}`);
+  else A.log(c, 'sys npc', `${n.n} ${pick(WD.WEAPV[n.wt] || WD.WEAPV.sword)}，打倒了一隻怪物。${pick(['他朝你點了點頭。', '「喲。」', '他擦了擦汗，往更深處走去。', '你們擦身而過。'])}`);
   addAff(c, n, 1);
 }
 function cohunt(c, n, t) {
   const x = wx(c);
   x.help = { id: n.id, t, st0: c.stones, k: 0 };
-  A.log(c, 'sys npc ev', `【相遇】${n.n}（Lv.${n.lv}）：「${npcLine(n, 'hunt')}」——一起狩獵一陣子。`);
+  const pals = palsOf(n);
+  A.log(c, 'sys npc ev', `【相遇】${n.n}（Lv.${n.lv}）${pals.length ? `和同伴${pals.map((m) => m.n).join('、')}` : ''}：「${npcLine(n, 'hunt')}」——一起狩獵一陣子。`);
 }
 function helpTick(c) {
   const x = wx(c), h = x.help, n = npcById(h.id);
@@ -1863,7 +1920,8 @@ function helpTick(c) {
   let dmg = Math.max(1, Math.round(m.maxhp * frac * (.8 + rnd() * .4)));
   if (n.wt === 'staff') dmg = Instant.single(m.maxhp, dmg);
   m.hp -= dmg;
-  A.log(c, 'me ally', `${n.n} ${pick(WD.WEAPV[n.wt] || WD.WEAPV.sword)}，${m.n} 受到 ${fmt(Math.min(dmg, dmg + m.hp))} 點傷害。`);
+  { const who = ((P) => (P.length && rnd() < .5 ? pick(P) : n))(palsOf(n)); // 同伴也會出手（傷害照原本算，只是換人說）
+    A.log(c, 'me ally', `${who.n} ${pick(WD.WEAPV[who.wt] || WD.WEAPV.sword)}，${m.n} 受到 ${fmt(Math.min(dmg, dmg + m.hp))} 點傷害。`); }
   if (m.hp <= 0) { m.hp = 0; h.k++; A.kill(c, m); }
 }
 function rescue(c, n) {
@@ -3120,7 +3178,7 @@ H.on('levelUp', (c) => {
 H.on('here', (c) => {
   if (!W || !c.loc || c.trip || c.loc.f === 0) return [];
   const d = wdOf(c), out = [];
-  const st = (n) => ({ dun: n.trap ? `B${n.f}（被困）` : jobOf(n) === 'gather' ? `B${n.f} 採集中` : `B${n.f} 狩獵中`, tav: `在${WD.TAVERN.n}`, town: '在街上', hurt: '養傷中', exp: '遠征中', sos: `B${n.sosF} 受困` })[n.st] || '';
+  const st = (n) => ({ dun: n.trap ? `B${n.f}（被困）` : jobOf(n) === 'gather' ? `B${n.f} 採集中` : `B${n.f} 狩獵中${palTag(n)}`, tav: `在${WD.TAVERN.n}`, town: '在街上', hurt: '養傷中', exp: '遠征中', sos: `B${n.sosF} 受困` })[n.st] || '';
   const L = c.loc.town ? W.npcs.filter((n) => n.st === 'tav' || n.st === 'town') : W.npcs.filter((n) => n.st === 'dun' && n.f === c.loc.f);
   // 你在街上：先列街上的人，再列酒館裡的
   L.sort((a, b) => (b.st === 'town') - (a.st === 'town') || (d.met[b.id] ? 1 : 0) - (d.met[a.id] ? 1 : 0) || b.lv - a.lv);
@@ -4507,7 +4565,7 @@ function pcView(c, p) {
 function npcView(c, n) {
   const d = wdOf(c), known = !!d.met[n.id] || (!!d.god && n.fam === d.god);
   const gath = n.st === 'dun' && jobOf(n) === 'gather';
-  const st = { dun: n.trap ? `B${n.f}（被困在里維拉）` : gath ? `B${n.f} 採集中` : `B${n.f}`, tav: WD.TAVERN.n, town: '街上', hurt: '養傷中', exp: '遠征中', sos: `B${n.sosF}（受困，等待救援）`, dead: `殉職（第 ${n.died} 天・B${n.dieF}）`,
+  const st = { dun: n.trap ? `B${n.f}（被困在里維拉）` : gath ? `B${n.f} 採集中` : `B${n.f}${palTag(n)}`, tav: WD.TAVERN.n, town: '街上', hurt: '養傷中', exp: '遠征中', sos: `B${n.sosF}（受困，等待救援）`, dead: `殉職（第 ${n.died} 天・B${n.dieF}）`,
     work: `在${(WD.WORKPLACE[n.pers] || ['城裡'])[Math.floor(hashK(n.id) * (WD.WORKPLACE[n.pers] || ['']).length)]}打工`, guard: '駐守本部', train: '在訓練場特訓', party: '跟冒險者同行' }[n.st] || '';
   if (!known) return { id: n.id, known: false, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), lv: null, st: n.st === 'dead' ? st : '', dead: n.st === 'dead', wt: WD.WEAPN[n.wt] };
   return { id: n.id, known: true, n: n.n, alias: n.alias, ruby: n.ruby, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), famK: n.fam, lv: n.lv, tier: npcTier(n), wt: WD.WEAPN[n.wt], pers: WD.PERS[n.pers].n, style: n.style, intro: n.intro,
@@ -4525,4 +4583,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { _need: NPC_NEED, _expn: { EXPN, healCost, feastCost: (g) => feastCost(g) }, _kit: { PEXP_KIT, kitCost, payFam: (c, v) => payFam(c, v) }, _up: { UPKEEP, TAX_R, upOf, upkeepOf, payUpkeep: (k, d) => payUpkeep(k, d) }, _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, weekTheme, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c), declareWar: (a, b, pc) => declareWar(a, b, pc), wx: (c) => wx(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _ml: { arenaStart: (c, m, o) => arenaStart(c, m, o), massUnits: (k, e) => massUnits(k, e), pcUnit: (o) => pcUnit(o), famPts: (k, n) => famPts(k, n), npcById: (id) => npcById(id), wx: (c) => wx(c) }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w, b, k) => pexpEnd(c, ok, w, b, k), PEXP, PEXP_TITLE, pexpStart: (c, t, s, n, k, ids, cx) => pexpStart(c, t, s, n, k, ids, cx), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), expDepth, soloSave, soloBack, CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c), pexpOf: (c) => pexpOf(c), pexpRoot: (c) => pexpRoot(c), corpsOf: (x) => corpsOf(x), pexpMembers: (L, x) => pexpMembers(L, x), npcById: (id) => npcById(id), npcStats: (n) => npcStats(n), rosterOf: (n, s) => rosterOf(n, s) }, _theme: { themeFor, nowTip: (c, v) => nowTip(c, v) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), whimDone: (c) => whimDone(c), whimEcho: (c) => whimEcho(c), WHIM_KIND, WHIM_DONE_TITLE, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour(), ECO_LORD_TITLE }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, escHand, ESC_KIND, ESC_TITLE }, _anom: { anomFloorMood, anomHour, anomDaily, applyAnom, ANOM_MOOD }, _philia: { philiaHour, philiaEnd, philiaEcho }, _funer: { funeralEcho }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView, rvCampMood, rvRaidMood, rvRaidEcho, RV_HOLD_TITLE }, _b50: { b50W, b50Donate, b50View, b50Built, b50Arrive, b50CampMood, B50_TITLE }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk, xenosTown, xenosGAnswer, XENOS_G, xenosRoomTip, xenosRoomNudge, xenosTrade, xenosTradeOk, carryOf, xenosRaidStart, xenosRaidEnd, xenosRaidAnswer, xenosRaidHour, XEN_TITLE, xenTrustTitle }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView, sosFloorMood }, _pack: { dropPack, packKill, packTown, packCoopCarry, packV, PACK_NEED, PACK_LIFE, PACK_MAX, PACK_TITLE } };
+module.exports = { _need: NPC_NEED, _pals: { PAL, isLone, palChance, formGroup, palsOf, palSync, palTag, bondOf, npcHour: () => npcHour() }, _expn: { EXPN, healCost, feastCost: (g) => feastCost(g) }, _kit: { PEXP_KIT, kitCost, payFam: (c, v) => payFam(c, v) }, _up: { UPKEEP, TAX_R, upOf, upkeepOf, payUpkeep: (k, d) => payUpkeep(k, d) }, _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, weekTheme, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c), declareWar: (a, b, pc) => declareWar(a, b, pc), wx: (c) => wx(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _ml: { arenaStart: (c, m, o) => arenaStart(c, m, o), massUnits: (k, e) => massUnits(k, e), pcUnit: (o) => pcUnit(o), famPts: (k, n) => famPts(k, n), npcById: (id) => npcById(id), wx: (c) => wx(c) }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w, b, k) => pexpEnd(c, ok, w, b, k), PEXP, PEXP_TITLE, pexpStart: (c, t, s, n, k, ids, cx) => pexpStart(c, t, s, n, k, ids, cx), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), expDepth, soloSave, soloBack, CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c), pexpOf: (c) => pexpOf(c), pexpRoot: (c) => pexpRoot(c), corpsOf: (x) => corpsOf(x), pexpMembers: (L, x) => pexpMembers(L, x), npcById: (id) => npcById(id), npcStats: (n) => npcStats(n), rosterOf: (n, s) => rosterOf(n, s) }, _theme: { themeFor, nowTip: (c, v) => nowTip(c, v) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), whimDone: (c) => whimDone(c), whimEcho: (c) => whimEcho(c), WHIM_KIND, WHIM_DONE_TITLE, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour(), ECO_LORD_TITLE }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, escHand, ESC_KIND, ESC_TITLE }, _anom: { anomFloorMood, anomHour, anomDaily, applyAnom, ANOM_MOOD }, _philia: { philiaHour, philiaEnd, philiaEcho }, _funer: { funeralEcho }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView, rvCampMood, rvRaidMood, rvRaidEcho, RV_HOLD_TITLE }, _b50: { b50W, b50Donate, b50View, b50Built, b50Arrive, b50CampMood, B50_TITLE }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk, xenosTown, xenosGAnswer, XENOS_G, xenosRoomTip, xenosRoomNudge, xenosTrade, xenosTradeOk, carryOf, xenosRaidStart, xenosRaidEnd, xenosRaidAnswer, xenosRaidHour, XEN_TITLE, xenTrustTitle }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView, sosFloorMood }, _pack: { dropPack, packKill, packTown, packCoopCarry, packV, PACK_NEED, PACK_LIFE, PACK_MAX, PACK_TITLE } };
