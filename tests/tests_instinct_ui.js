@@ -129,7 +129,7 @@ test('舊手排直接顯示原順序；來回切模式都不送清單，進階�
   assert.equal(JSON.stringify(f.v.ax.gam), old);
 });
 test('短刀仍能開武技子頁，再進戰技回到戰術', () => {
-  const f = fixture(); f.open('arts'); f.tick(catalog()); f.event('click', 'axsub', 'art');
+  const f = fixture(); f.open('arts'); f.tick(catalog()); f.event('click', 'axtop', 'study'); f.event('click', 'axsub', 'art'); // Z：武技、魔法、流派收進「研究」
   assert.match(f.html(), /短刀的武技/); f.tick(); assert.match(f.html(), /短刀的武技/);
   f.open('sess'); f.open('arts'); assert.match(f.html(), /我的拿手技/);
 });
@@ -147,8 +147,8 @@ test('長劍也走自動出招；進階清單可編排，子頁記憶仍在', ()
   f.v.ax.instinct = { supported: true, active: true, favorite: null, savedCustom: false };
   f.v.ax.mastery = { sword: 1500, dagger: 0 };
   f.open('arts'); f.tick(catalog()); assert.match(f.html(), /劍自動出招|我的拿手技/);
-  f.event('click', 'axsub', 'art'); assert.match(f.html(), /劍的武技/);
-  f.event('click', 'axsub', 'gam'); assert.match(f.html(), /我的拿手技/);
+  f.event('click', 'axtop', 'study'); f.event('click', 'axsub', 'art'); assert.match(f.html(), /劍的武技/);
+  f.event('click', 'axtop', 'gam'); assert.match(f.html(), /我的拿手技/);
   f.event('click', 'axmode', 'advanced'); f.v.ax.instinct.active = false; f.tick();
   assert.match(f.html(), /data-gx/);
   f.event('change', 'gx', 'a', 'flee', 0); assert.equal(f.sent.at(-1).list[0].a, 'flee');
