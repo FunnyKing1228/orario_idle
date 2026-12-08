@@ -201,7 +201,7 @@ function spawn(c, forceK) {
   if (H.api.ecoSpawn && !forceK) H.api.ecoSpawn(c, m); // 地城的生態：區域之主
   if (!forceK) H.run('spawned', c, m); // Y3 樓層的特別種（named.js）
   if (m.elite || m.k === 'mino' || m.named || b.hidden) {} // 強化種、牛頭人在 fun.js 另外寫紀錄；特別種在 named.js
-  else if (m.rare) { log(c, 'rare', `稀有怪物 ${m.n} 出現了！`, 1); emit(`${c.name} 在 B${f} 遇到了稀有怪物「${m.n}」。`); }
+  else if (m.rare) log(c, 'rare', `稀有怪物 ${m.n} 出現了！`, 1); // 不廣播（使用者 12-08：稀有怪不要佔頻道）
   else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));
   AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
   // 長槍：新的怪一出現就先刺一下
@@ -238,7 +238,6 @@ function reward(c, m) {
   c.sess.kills++; c.sess.val += m.val;
   c.book = c.book || {}; c.book[m.k] = (c.book[m.k] || 0) + 1;
   { const p = stats(c); if (p.kheal) c.hp = Math.min(p.maxhp, c.hp + p.kheal); }
-  if (m.rare) emit(`${c.name} 在 B${c.loc.f} 打倒了稀有怪物「${m.n}」！`);
   if (m.lord) lordDown(c, m);
   { const z = areaHere(c); if (z && z.frenzy) { const L = c.mons.filter((o) => o !== m && o.hp > 0 && !o.frenzy); for (const o of L) { o.frenzy = 1; o.atk *= 1.3; o.atb = Math.max(o.atb, .6); } if (L.length) log(c, 'enemy hit', '石英柱旁的怪物全都停下了進食，朝你撲了過來！'); } }
   const f = c.loc.f;
