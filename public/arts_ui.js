@@ -60,6 +60,40 @@
     else if (p === 'skill') { opts = skillList(ax).map((k) => [k, (CAT.arts[k] || CAT.spells[k]).n]); if (!opts.some(([k]) => k === g.x)) opts.push([g.x, ((CAT.arts[g.x] || CAT.spells[g.x] || {}).n || g.x) + '（不能用）']); }
     return `<select data-gx="x" data-i="${i}">${opts.map(([k, n]) => `<option value="${esc(k)}" ${String(k) === String(g.x) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
   }
+  // 魔法共用：熟練、估計傷害、精神力保留
+  const spRank = (ax, k) => {
+    const RK = CAT.rank || [0], x = (ax.mxp || {})[k] || 0; let r = 1;
+    for (let i = 1; i < RK.length; i++) if (x >= RK[i]) r = i + 1;
+    return { r, x, nx: RK[r], k: 1 + (CAT.spRankK || 0) * (r - 1) };
+  };
+  const spDmgLine = (ax, k) => {
+    const S = CAT.spells[k]; if (!S || !(S.k > 0) || !['hit', 'aoe', 'summon'].includes(S.t)) return '';
+    const R = spRank(ax, k), matk = ax.matk || 0, spb = ax.spb || 0;
+    const base = S.t === 'summon' ? matk : matk + spb, est = Math.round(base * S.k * R.k);
+    const who = S.t === 'summon' ? '每下' : S.t === 'aoe' ? '每隻' : '';
+    const expr = S.t === 'summon' ? `魔攻 ${matk} × ${S.k}` : `(白值 ${spb} ＋ 魔攻 ${matk}) × ${S.k}`;
+    return `<div class="spdmg"><b>${who}約 ${fmt(est)} 點</b><span class="dim"> ＝ ${expr}${R.r > 1 ? ` × 熟練 ${R.k.toFixed(2)}` : ''}（未算弱點／暴擊／怪防）</span></div>`;
+  };
+  const resSel = (ax) => { let o = ''; for (let x = 0; x <= 60; x += 5) o += `<option value="${x}" ${x === ax.res ? 'selected' : ''}>${x}%</option>`; return o; };
+  // 戰術頁上的「帶著的魔法」：傷害、精神力保留、一鍵排進清單
+  function magStrip(ax, opts = {}) {
+    const smax = ax.smax || CAT.smax, advanced = !!opts.advanced, town = !!opts.town;
+    let res = `<div class="slider"><span>戰術施法至少保留精神力</span><select data-axres="1">${resSel(ax)}</select></div>
+      <div class="dim small">留一點精神力；見底會當場昏倒。換帶哪些魔法在「魔法」分頁${town ? '' : '（要回地面）'}。</div>`;
+    if (!ax.spells.length) return `<section class="gsec magbox"><div class="sech"><b>帶著的魔法</b><span class="dim small">0/${smax}</span></div>
+      <div class="dim small">魔法欄是空的，戰術清單不會施放咒文。到「魔法」分頁從書架帶上。</div>${res}</section>`;
+    const cards = ax.spells.map((k) => {
+      const S = CAT.spells[k]; if (!S) return '';
+      const inGam = (ax.gam || []).some((g) => g.a === 'spell:' + k && !g.off);
+      const add = advanced && ['hit', 'aoe', 'heal', 'buff', 'shield', 'debuff', 'ench', 'summon'].includes(S.t)
+        ? `<button class="btn small" data-axgspell="${k}" ${ax.gam.length >= CAT.gmax || inGam ? 'disabled' : ''} title="${inGam ? '清單裡已有' : ax.gam.length >= CAT.gmax ? '清單滿了' : '加進戰術清單'}">${inGam ? '已在清單' : '＋戰術'}</button>` : '';
+      return `<div class="spell compact"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc(CAT.elem[S.el] || '')}</span><span class="sp"></span>
+        <span class="dim small">${S.ch ? `詠唱 ${S.ch}s` : '瞬發'}・精 ${Math.max(1, Math.round(S.mp * (1 - (CAT.spRankK || 0) * (spRank(ax, k).r - 1))))}</span></div>
+        ${spDmgLine(ax, k)}<div class="small dim">${esc(S.d)}</div>${add ? `<div class="row">${add}</div>` : ''}</div>`;
+    }).join('');
+    return `<section class="gsec magbox"><div class="sech"><b>帶著的魔法</b><span class="dim small">${ax.spells.length}/${smax}${ax.matk != null ? `・魔攻 ${ax.matk}${ax.spb ? `＋白值 ${ax.spb}` : ''}` : ''}</span></div>
+      <div class="spells">${cards}</div>${res}</section>`;
+  }
 
   // ---------------- 畫面 ----------------
   function render(v, page) {
@@ -92,22 +126,22 @@
   function renderGam(v, ax, body) {
     const ins = ax.instinct?.supported ? ax.instinct : null;
     const weapon = ins && esc(CAT.wtype[ax.wt]);
+    const town = !!v.loc.town;
     if (ins?.active) {
       const moves = favorites(ax);
-      const spells = ax.wt === 'staff' ? ax.spells.map((k) => CAT.spells[k]?.n).filter(Boolean) : null;
-      OI.once('x_ax_gam', ['auto', ins.favorite, ins.savedCustom, moves, spells], () => {
+      OI.once('x_ax_gam', ['auto', ins.favorite, ins.savedCustom, moves, ax.spells, ax.res, ax.matk, ax.spb, town], () => {
         body.innerHTML = `<section class="gsec"><div class="sech"><b>${weapon}自動出招</b></div>
-          <div class="small">${approach[ax.wt] || ''}只會用已學會的招式。拿手技只在合適時優先，不指定也會自己出招。</div>
-          ${spells ? `<div class="dim small">${spells.length ? '已裝備魔法：' + spells.map(esc).join('、') : '魔法欄是空的，不會施放咒文。'}</div>` : ''}
+          <div class="small">${approach[ax.wt] || ''}只會用已學會的招式。拿手技只在合適時優先，不指定也會自己出招。帶著的攻擊咒文在節奏合適時也會放。</div>
           <div class="slider"><label for="axFavorite">我的拿手技</label><select id="axFavorite" data-axfavorite data-axwt="${esc(ax.wt)}">
           <option value="" ${moves.includes(ins.favorite) ? '' : 'selected'}>不指定</option>${moves.map((k) => `<option value="${esc(k)}" ${k === ins.favorite ? 'selected' : ''}>${esc(OI.artName(k))}</option>`).join('')}</select></div>
           ${moves.length ? '' : `<div class="dim small">現在還沒有${weapon}招式。用${weapon}戰鬥，提高熟練度就能學會。</div>`}
-          <div><button class="btn small" data-axmode="advanced" data-axwt="${esc(ax.wt)}">改用進階戰術</button>${ins.savedCustom ? ' <span class="dim small">已保留你手排的清單。</span>' : ''}</div></section>`;
+          <div><button class="btn small" data-axmode="advanced" data-axwt="${esc(ax.wt)}">改用進階戰術</button>${ins.savedCustom ? ' <span class="dim small">已保留你手排的清單。</span>' : ''}</div></section>
+          ${magStrip(ax, { town })}`;
       });
       return;
     }
     const acts = actList(ax);
-    OI.once('x_ax_gam', ['rules', ax.gam, ax.slots, acts, ax.res, v.lv, ins?.savedCustom], () => {
+    OI.once('x_ax_gam', ['rules', ax.gam, ax.slots, acts, ax.res, v.lv, ins?.savedCustom, ax.spells, ax.matk, ax.spb, town], () => {
       const rows = ax.gam.map((g, i) => {
         const cond = Object.entries(CAT.conds).map(([k, c]) => `<option value="${k}" ${k === g.c ? 'selected' : ''}>${esc(c.n)}</option>`).join('');
         const al = acts.includes(g.a) ? acts : [...acts, g.a];
@@ -124,8 +158,9 @@
       body.innerHTML = (ins ? `<section class="gsec"><div class="sech"><b>${weapon}進階戰術</b></div>
         <div class="small">${ins.savedCustom ? '正在照你手排的清單出招。' : '正在照下方的戰術清單出招。'}切換自動出招會保留這份清單。</div>
         <div><button class="btn small" data-axmode="auto" data-axwt="${esc(ax.wt)}">改用${weapon}自動出招</button></div></section>` : '') +
-        `<div class="dim small">每次輪到你出手，從上往下檢查，<b>第一條「條件成立、而且行動用得了」</b>的就做（冷卻中、精神力不夠、沒藥就跳過）。都不成立就普攻。
-        格數：Lv.1 有 ${CAT.gmin} 格，每升一級 +1，最多 ${CAT.gmax} 格（目前 <b>${ax.slots}</b> 格）。</div>
+        `${magStrip(ax, { advanced: true, town })}
+        <div class="dim small">每次輪到你出手，從上往下檢查，<b>第一條「條件成立、而且行動用得了」</b>的就做（冷卻中、精神力不夠、沒藥就跳過）。都不成立就普攻。
+        格數：Lv.1 有 ${CAT.gmin} 格，每升一級 +1，最多 ${CAT.gmax} 格（目前 <b>${ax.slots}</b> 格）。行動可選「魔法・某某」。</div>
         <div class="gam">${rows || '<div class="dim">清單是空的：只會普攻。</div>'}</div>
         <div class="row"><button class="btn small" data-axg="add" ${ax.gam.length >= CAT.gmax ? 'disabled' : ''}>＋ 加一格</button><button class="btn small" data-axg="reset">恢復預設</button></div>
         `;
@@ -163,41 +198,31 @@
     for (const s of body.querySelectorAll('[data-cdk]')) { const t = ax.cd[s.dataset.cdk]; s.textContent = t ? ` 冷卻中 ${t}s` : ''; }
   }
 
-  // 魔法：魔法欄、精神力、魔導書、覺醒提示
+  // 魔法：欄位換裝、書架、書店（精神力保留與戰術排程在「戰術」分頁）
   function renderMag(v, ax, body, town) {
     const book = ax.book || ax.spells, smax = ax.smax || CAT.smax, B = CAT.books;
-    OI.once('x_ax_mag', [ax.spells, book, smax, ax.pity, JSON.stringify(ax.mxp || {}), town, v.money, ax.res, ax.aw.map((x) => Math.floor(x.pct / 10)), v.st.mag, ax.matk, ax.spb], () => {
+    OI.once('x_ax_mag', [ax.spells, book, smax, ax.pity, JSON.stringify(ax.mxp || {}), town, v.money, ax.aw.map((x) => Math.floor(x.pct / 10)), v.st.mag, ax.matk, ax.spb], () => {
       const RC = ['', '', 'q-rare', 'q-named'];
-      const RK = CAT.rank || [0], RN = ['', 'I', 'II', 'III', 'IV', 'V'];
-      const rank = (k) => { const x = (ax.mxp || {})[k] || 0; let r = 1; for (let i = 1; i < RK.length; i++) if (x >= RK[i]) r = i + 1; return { r, x, nx: RK[r] }; };
-      const rkTag = (k) => { const R = rank(k); return `<span class="rkt" title="${R.nx ? `熟練 ${R.x}/${R.nx}` : '熟練到頂了'}">熟練 ${RN[R.r]}</span>`; };
-      const mpOf = (k, S) => Math.max(1, Math.round(S.mp * (1 - (CAT.spRankK || 0) * (rank(k).r - 1))));
-      // 估計傷害：直接寫出算式（白值＋魔攻）×倍率×熟練；不含弱點、暴擊、怪防
-      const dmgOf = (k, S) => {
-        if (!(S.k > 0 && ['hit', 'aoe', 'summon'].includes(S.t))) return '';
-        const rk = 1 + (CAT.spRankK || 0) * (rank(k).r - 1);
-        const matk = ax.matk || 0, spb = ax.spb || 0;
-        const base = S.t === 'summon' ? matk : matk + spb;
-        const est = Math.round(base * S.k * rk);
-        const who = S.t === 'summon' ? '每下' : S.t === 'aoe' ? '每隻' : '';
-        const expr = S.t === 'summon' ? `魔攻 ${matk} × ${S.k}` : `(白值 ${spb} ＋ 魔攻 ${matk}) × ${S.k}`;
-        const rkPart = rank(k).r > 1 ? ` × 熟練 ${rk.toFixed(2)}` : '';
-        return `<div class="spdmg"><b>${who}約 ${fmt(est)} 點</b><span class="dim"> ＝ ${expr}${rkPart}（未算弱點／暴擊／怪防）</span></div>`;
-      };
+      const RN = ['', 'I', 'II', 'III', 'IV', 'V'];
+      const rkTag = (k) => { const R = spRank(ax, k); return `<span class="rkt" title="${R.nx ? `熟練 ${R.x}/${R.nx}` : '熟練到頂了'}">熟練 ${RN[R.r]}</span>`; };
+      const mpOf = (k, S) => Math.max(1, Math.round(S.mp * (1 - (CAT.spRankK || 0) * (spRank(ax, k).r - 1))));
       const rtag = (S) => B ? `<span class="rtag ${RC[S.r] || ''}">${esc(B.rn[S.r] || '')}</span>` : '';
       const slots = [];
       for (let i = 0; i < smax; i++) {
         const k = ax.spells[i], S = k && CAT.spells[k];
+        const btns = S ? [
+          !town ? `<button class="btn small" data-axuse="spell:${k}">手動施放</button>` : '',
+          `<button class="btn small" data-axforget="${k}" ${town ? '' : 'disabled'} title="${town ? '放回書架，空出一格' : '回到地面才能換魔法'}">收回書架</button>`,
+        ].filter(Boolean).join('') : '';
         slots.push(S ? `<div class="spell"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<span class="sp"></span>
             <span class="dim small">精神力 ${mpOf(k, S)}・${S.ch ? `詠唱 ${S.ch} 秒` : '超短文（瞬發）'}</span></div>
-            ${dmgOf(k, S)}
+            ${spDmgLine(ax, k)}
             <div class="small">${esc(S.d)}</div>
-            <div class="row">${!town ? `<button class="btn small" data-axuse="spell:${k}">手動施放</button>` : ''}${town ? `<button class="btn small" data-axforget="${k}">收回書架</button>` : ''}</div></div>`
+            <div class="row">${btns}</div></div>`
           : `<div class="spell empty dim">（空的魔法欄）</div>`);
       }
       const shelf = book.filter((k) => !ax.spells.includes(k) && CAT.spells[k]);
       const full = ax.spells.length >= smax;
-      let res = ''; for (let x = 0; x <= 60; x += 5) res += `<option value="${x}" ${x === ax.res ? 'selected' : ''}>${x}%</option>`;
       let shop = '';
       if (B) {
         const cats = Object.entries(B.cat), tiers = Object.entries(B.tier);
@@ -207,15 +232,14 @@
           <div class="dim small">古代魔導書：${ax.pity || 0}/${B.tier.ancient.pity}</div>`;
       }
       body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}${ax.matk != null ? `・魔攻 ${ax.matk}${ax.spb ? `＋白值 ${ax.spb}` : ''}` : ''}</span></div>
-        <div class="dim small">咒文傷害＝（白值＋魔攻）×倍率×熟練。魔力還低時主要靠白值（跟著等級長）；法杖另有魔法威力加成。每個咒文下面會寫出你現在的算式。</div>
-        <div class="dim small">瞬發適合補刀：暴擊和立即追擊加起來，最多打掉對手九成的最大 HP。重咒至少要唱一秒才有機會一擊制敵，中途可以打斷。</div>
+        <div class="dim small">咒文傷害＝（白值＋魔攻）×倍率×熟練。要不要自動施放、保留多少精神力，到「戰術」分頁設定。</div>
+        <div class="dim small">${town ? '點「收回書架」可拿掉不要的咒文，再從下面書架帶上。' : '現在在地下城：可以手動施放，但要換帶哪些魔法請先回地面——每張卡上的「收回書架」會提示。'}</div>
         <div class="spells">${slots.join('')}</div>
-        <div class="slider"><span>戰術清單施法時，至少保留精神力</span><select data-axres="1">${res}</select></div>
-        <div class="dim small">留一點精神力；精神力見底的話，人會當場昏過去。</div>
         <div class="cardh" style="margin-top:10px">書架 <span class="dim small">會的魔法 ${book.length}</span></div>
         ${shelf.map((k) => { const S = CAT.spells[k];
-          return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div>${dmgOf(k, S)}</div>
-            <div class="gact"><button class="btn small" data-axeq="${k}" ${town && !full ? '' : 'disabled'} title="${!town ? '回到地面才能換' : full ? '魔法欄滿了' : ''}">帶上</button></div></div>`; }).join('') || '<div class="dim small">（書架是空的）</div>'}
+          const why = !town ? '回到地面才能換' : full ? '魔法欄滿了：先按上面的「收回書架」' : '';
+          return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div>${spDmgLine(ax, k)}</div>
+            <div class="gact"><button class="btn small" data-axeq="${k}" ${town && !full ? '' : 'disabled'} title="${esc(why)}">帶上</button></div></div>`; }).join('') || '<div class="dim small">（書架是空的）</div>'}
         <div class="cardh" style="margin-top:10px">魔導書店 <span class="dim small">${town ? '' : '回到地面才能買'}</span></div>
         <div class="dim small">買回來才知道是哪一本。</div>
         ${shop}
@@ -425,7 +449,7 @@
   document.body.addEventListener('click', (e) => {
     const jp = e.target.closest('[data-axjump]');
     if (jp) { const sec = document.querySelector(`[data-trunk="${jp.dataset.axjump}"]`); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    const b = e.target.closest('[data-axsub],[data-axmode],[data-axg],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axunlearn],[data-axcb]');
+    const b = e.target.closest('[data-axsub],[data-axmode],[data-axg],[data-axgspell],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axunlearn],[data-axcb]');
     if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.axsub) {
@@ -440,6 +464,15 @@
     }
     if (d.axsty) { styleSel = d.axsty; nodeSel = null; return OI.rerender(); }
     if (d.axcb) { styleSel = 'combo'; nodeSel = d.axcb; OI.rerender(); return showSel(); }
+    if (d.axgspell) {
+      const k = d.axgspell, S = CAT.spells[k]; if (!S) return;
+      editGam((L, ax) => {
+        if (L.length >= CAT.gmax || L.some((g) => g.a === 'spell:' + k)) return;
+        if (S.t === 'heal') L.push({ c: 'hpLt', x: 55, a: 'spell:' + k });
+        else L.push({ c: 'mpGt', x: 40, a: 'spell:' + k });
+      });
+      return;
+    }
     if (d.axuse) return OI.cmd('use', { k: d.axuse });
     if (d.axforget) return OI.cmd('forget', { k: d.axforget });
     if (d.axeq) return OI.cmd('spequip', { k: d.axeq });
