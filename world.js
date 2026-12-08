@@ -1220,13 +1220,16 @@ function rvHour() {
     addNews(`【里維拉遇襲】怪物從嘆息之壁湧上了安全樓層！B16–18 的冒險者，能打的都來幫忙守住里維拉！`, 'boss', true);
     for (const c of chars()) if ((c.maxFloor || 0) >= 13) inbox(c, '【里維拉遇襲】怪物湧上了 B18。在 B16–18 打倒的怪都算守城。', 'danger ev');
   } else if (r.st === 'on') {
-    const near = W.npcs.filter((n) => alive(n) && n.st === 'dun' && n.f >= 16 && n.f <= 18).length;
-    r.npc = Math.min(R.npcMax, r.npc + Math.min(3, near));
+    const near = W.npcs.filter((n) => alive(n) && n.st === 'dun' && n.f >= 16 && n.f <= 18).length, t0 = rvKillsAll(r);
+    // 附近的 NPC 冒險者幫忙擋；里維拉的老闆們自己也拿起武器（每 townEvery 小時擋下一隻）——人少的伺服器也守得住，只是要中層有人
+    r.npc = Math.min(R.npcMax, r.npc + Math.min(R.npcHr || 3, near));
+    r.h = (r.h || 0) + 1; if (r.h % (R.townEvery || 2) === 0) r.town = (r.town || 0) + 1;
+    { const t1 = rvKillsAll(r); if (t0 < R.need && t1 >= R.need) addNews(`【里維拉】${near ? '中層的冒險者們' : '里維拉的老闆們'}守住了街口，湧上來的怪物少了一大半，戰線穩住了！（擋下 ${t1} 隻）`, 'boss'); }
     if (W.sec >= r.until) rvEnd();
   }
   W.ver++;
 }
-const rvKillsAll = (r) => Object.values(r.kills).reduce((a, b) => a + b, 0) + r.npc;
+const rvKillsAll = (r) => Object.values(r.kills).reduce((a, b) => a + b, 0) + r.npc + (r.town || 0);
 // 守城累積稱號（有參與且守住才算；不加成長）
 const RV_HOLD_TITLE = [[1, '守過里維拉的人'], [5, '里維拉信得過的人']];
 function rvHoldTitle(c, t) {

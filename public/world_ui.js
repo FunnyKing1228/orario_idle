@@ -400,7 +400,10 @@
   // ---------------- 「眷族」分頁 ----------------
   OI.tab('fam', '眷族', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
-    OI.once('x_fam', [famSub, WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, v.invN >= v.invMax, JSON.stringify(v.world && v.world.pexp), JSON.stringify(v.world && v.world.sos), JSON.stringify(v.px && v.px.ids), ((v.px && v.px.roster) || []).length], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
+    OI.once('x_fam', [famSub, WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, v.invN >= v.invMax, JSON.stringify(v.world && v.world.pexp), JSON.stringify(v.world && v.world.sos), JSON.stringify(v.px && v.px.ids), ((v.px && v.px.roster) || []).length], () => keepInputs(el, () => {
+      // 畫不出來時不要整頁空白：留下錯誤（也回報伺服器），其他分頁照常
+      let h; try { h = famHtml(v); } catch (e) { OI.uiErr('fam:' + famSub, e); h = `<div class="wtile"><b class="red">這一頁畫不出來</b><div class="dim small">${esc(String(e && e.message || e))}（${esc(((e && e.stack) || '').split('\n')[1] || '').trim().slice(0, 120)}）</div></div>`; }
+      el.innerHTML = h; }));
   }, 'gear');
 
   const JOB_ORDER = ['dun', 'gather', 'work', 'guard', 'train'];
