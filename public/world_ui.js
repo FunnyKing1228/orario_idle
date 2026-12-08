@@ -179,7 +179,7 @@
       ].join('') || '<div class="dim">戰線正在成形…</div>'}</div>`;
   }
 
-  const SQ_CLS = { van: 'red', atk: 'orange', sup: 'green', res: 'dim', back: 'cyan', down: 'red' };
+  const SQ_CLS = { van: 'red', atk: 'orange', jr: 'gold', sup: 'green', res: 'dim', back: 'cyan', down: 'red' };
   const sqOpen = () => { try { return localStorage.getItem('oi_wsq') === '1'; } catch (_) { return false; } };
   function renderSq(v, w) {
     const S = w.sq, show = !!S && !v.loc.town && !v.trip;
