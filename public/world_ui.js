@@ -321,7 +321,7 @@
   function renderBanner(v, w) {
     const inDun = !v.loc.town && !v.trip;
     const k = w.offer ? 'offer' : w.xesc ? 'xesc' : w.arena ? 'arena' : w.duel ? 'duel' : w.rescue ? 'rescue' : w.help ? 'help' : w.philia && w.philia.here ? 'philia' : w.esc && (w.esc.on || w.esc.st === 'find') ? 'esc' : w.intel != null ? 'intel' : '';
-    const show = !!k && (inDun || !!(w.offer && (w.offer.k === 'ikelos' || w.offer.k === 'xenosG')));
+    const show = !!k && (inDun || !!(w.offer && (w.offer.k === 'ikelos' || w.offer.k === 'xenosG' || w.offer.k === 'xenosRaid')));
     // 地下城裡事件結束時：同一個區域內保留橫幅的位子（看不見但還佔著），下面的怪物欄才不會往上跳
     const ak = v.loc ? `${v.loc.f}:${v.loc.zone}` : '';
     if (!show) { const keep = inDun && banArea === ak && ban.innerHTML; ban.hidden = !keep; ban.style.visibility = keep ? 'hidden' : ''; if (!keep) banArea = ''; mine.ban = ''; return; }
@@ -334,6 +334,8 @@
         <div class="row"><button class="btn danger-b" data-wa="w_offer" data-wk="1">賣</button><button class="btn" data-wa="w_offer" data-wk="0">不賣</button></div>`;
       else if (k === 'offer' && w.offer.k === 'xenosG') ban.innerHTML = `<div><b class="gold">【異端兒・地上】</b>${esc(w.offer.line || '有人為了深層的「會說話的存在」來找你。')}<span class="wt"></span></div>
         <div class="row"><button class="btn" data-wa="w_offer" data-wk="1" data-wch="shelter" title="信任上升・₣800">包庇會面</button><button class="btn" data-wa="w_offer" data-wk="1" data-wch="move" title="信任上升較多">協助轉移</button><button class="btn" data-wa="w_offer" data-wk="0" data-wch="refuse" title="可能扣公會評價">拒絕</button></div>`;
+      else if (k === 'offer' && w.offer.k === 'xenosRaid') ban.innerHTML = `<div><b class="gold">【異端兒・東區】</b>倉庫外圍在圍捕會說話的怪物。你要選邊站。<span class="wt"></span></div>
+        <div class="row"><button class="btn" data-wa="w_offer" data-wk="1" data-wch="shelter" title="信任上升">幫忙藏匿</button><button class="btn danger-b" data-wa="w_offer" data-wk="1" data-wch="catch" title="₣25000・出賣上升">協助圍捕</button><button class="btn" data-wa="w_offer" data-wk="0" data-wch="refuse">袖手旁觀</button></div>`;
       else if (k === 'xesc') ban.innerHTML = `<div><b class="gold">【護送】</b>擋住怪物，讓${esc(w.xesc.n)}逃走！<span class="wt"></span></div>`;
       else if (k === 'offer' && w.offer.k === 'trade') ban.innerHTML = `<div><b>【交易】</b>${esc(w.offer.n)} 想用 <b class="gold">₣${w.offer.p}</b> 跟你買一瓶藥水。<span class="wt"></span></div>
         <div class="row"><button class="btn" data-wa="w_offer" data-wk="1">賣給他</button><button class="btn" data-wa="w_offer" data-wk="0">不賣</button></div>`;
@@ -362,10 +364,12 @@
     twn.hidden = !v.loc.town;
     if (twn.hidden) { twnHot.hidden = true; mine.town = ''; return; }
     const war = w.war && w.war.phase === 'fight', prep = w.war && w.war.phase === 'prep';
-    own('town', [w.mlOn && [w.mlOn.st, w.mlOn.sign, w.mlOn.went, w.mlOn.left, w.mlOn.host, w.mlOn.live], !!w.meleeLive, !!w.acOn, w.nwOn && [w.nwOn.went, w.nwOn.left, w.nwOn.signed], w.war && w.war.signed, w.wb && w.wb.min, w.whOn && [w.whOn.left, w.whOn.me], w.god, w.philia && w.philia.on, w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id, w.war && [w.war.phase, w.war.went, JSON.stringify(w.war.score)]], () => {
+    own('town', [w.mlOn && [w.mlOn.st, w.mlOn.sign, w.mlOn.went, w.mlOn.left, w.mlOn.host, w.mlOn.live], !!w.meleeLive, !!w.acOn, w.nwOn && [w.nwOn.went, w.nwOn.left, w.nwOn.signed], w.war && w.war.signed, w.wb && w.wb.min, w.whOn && [w.whOn.left, w.whOn.me], w.god, w.philia && w.philia.on, w.xenos && w.xenos.raid && [w.xenos.raid.left, w.xenos.raid.did], w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id, w.war && [w.war.phase, w.war.went, JSON.stringify(w.war.score)]], () => {
       let h = '';
       if (w.raid && w.raid.st === 'on') h += `<div class="wtile hot"><b class="red">【里維拉遇襲】擋下 ${w.raid.kills}/${w.raid.need} 隻</b><span class="dim small">怪物湧上了 B18。在 B16–18 打倒的怪都算守城（剩約 ${mins(w.raid.left)}）。</span></div>`;
       if (w.philia && w.philia.on) h += `<div class="wtile hot"><b class="gold">【怪物祭】怪物逃到東大街了！</b><span class="dim small">甘尼許眷族在街上吆喝，懸賞每一隻逃出來的怪物。</span><button class="btn" data-wa="w_philia">參戰</button></div>`;
+      if (w.xenos && w.xenos.raid && !w.xenos.raid.did) h += `<div class="wtile hot"><b class="gold">【異端兒】東區倉庫在圍捕</b><span class="dim small">約 ${mins(w.xenos.raid.left)}・藏匿或圍捕，你選邊</span></div>`;
+      else if (w.xenos && w.xenos.raid) h += `<div class="wtile"><b class="gold">【異端兒】東區的一夜</b><span class="dim small">你已選過邊・約 ${mins(w.xenos.raid.left)}</span></div>`;
       if (w.nwOn) h += `<div class="wtile hot"><b class="${w.nwOn.kind === 'war' ? 'red' : 'gold'}">${w.nwOn.kind === 'war' ? `【城外戰場】${esc(w.nwOn.n)}軍來了` : `【切磋大會】${esc(w.nwOn.n)}`}</b><span class="dim small">剩 ${mins(w.nwOn.left)}</span>${w.nwOn.went ? '<span class="dim small">你已經出陣過了</span>' : `<button class="btn danger-b" data-wa="w_nwgo">出陣</button><button class="btn" data-wa="w_nwsign">${w.nwOn.signed ? '取消報名' : '報名'}</button>`}</div>`;
       if (w.whOn) h += `<button class="wtile hot" data-tabgo="world"><b class="gold">【野外大討伐】進行中</b><span class="dim small">剩 ${mins(w.whOn.left)}・你的戰果 ${fmt(w.whOn.me)}</span></button>`;
       if (w.mlOn) { const M = w.mlOn;

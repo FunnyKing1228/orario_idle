@@ -1461,6 +1461,7 @@ function hourly() {
   pexpHour();
   packHour();
   xenosArc();
+  xenosRaidHour();
   expHour();
   whHour();
   nwHour();
@@ -1854,13 +1855,72 @@ function xenosArc() {
     if (!XW.done[i] && ok()) {
       XW.done[i] = 1; XW.arc++; addNews(s, 'deep', true); W.ver++;
       if (!XW.pend.includes(i)) XW.pend.push(i);
+      if ((i === 2 || i === 3) && !(XW.raid && (XW.raid.st === 'on' || XW.raid.st === 'done'))) xenosRaidStart();
     }
   });
 }
-// 回到地面：有劇情待回應時，給見過異端兒的人可選事件
+// 高潮：被逼上地面——歐拉麗選邊站（藏匿／圍捕／袖手），約 6 世界小時
+function xenosRaidStart() {
+  const XW = xenW();
+  if (XW.raid && (XW.raid.st === 'on' || XW.raid.st === 'done')) return;
+  XW.raid = { st: 'on', until: (W.sec || 1) + HOUR * 6, help: {}, hunt: {}, seen: {}, names: {} };
+  addNews('【異端兒】東區倉庫外圍出現了會說話的怪物。伊可洛斯在圍捕，甘尼許在勸大家別動手——歐拉麗要選邊站了。', 'deep', true);
+  W.ver++;
+}
+function xenosRaidHour() {
+  const R = xenW().raid; if (!R || R.st !== 'on') return;
+  if ((W.sec || 0) < R.until) return;
+  xenosRaidEnd();
+}
+function xenosRaidEnd() {
+  const XW = xenW(), R = XW.raid; if (!R || R.st !== 'on') return;
+  R.st = 'done';
+  const helpN = Object.keys(R.help || {}).length, huntN = Object.keys(R.hunt || {}).length;
+  let s;
+  if (helpN > huntN) { XW.trust += 5; s = `有 ${helpN} 人出手藏匿。伊可洛斯的貨車空著離開東區。甘尼許鬆了一口氣。`; }
+  else if (huntN > helpN) { XW.betray += 5; s = `有 ${huntN} 人協助圍捕。籠子被抬上貨車，東區安靜得可怕。`; }
+  else s = helpN || huntN ? '兩邊的人差不多多——場面僵持到天亮，誰也沒徹底贏。' : '幾乎沒有冒險者插手。天亮時東區已經空了，誰也不知道牠們去了哪。';
+  addNews(`【異端兒】東區的一夜結束了。${s}`, 'deep', true);
+  W.ver++;
+}
+function xenosRaidTown(c) {
+  const XW = xenW(), R = XW.raid, xd = xenD(c), x = wx(c);
+  if (!R || R.st !== 'on' || !c.loc || !c.loc.town || x.offer) return;
+  if (!(xd.met || xd.t)) return;
+  if (R.help[c.id] || R.hunt[c.id] || (R.seen && R.seen[c.id])) return;
+  R.seen = R.seen || {}; R.seen[c.id] = 1;
+  x.offer = { k: 'xenosRaid', t: 90 };
+  A.log(c, 'danger ev', '【異端兒・地上】東區倉庫外圍吵成一團。伊可洛斯的人在拉籠子，甘尼許的人在擋路——縫裡有誰正看著你。');
+}
+function xenosRaidAnswer(c, ch) {
+  const XW = xenW(), R = XW.raid, xd = xenD(c), d = wdOf(c);
+  if (!R || R.st !== 'on') return '場面已經散了。';
+  if (R.help[c.id] || R.hunt[c.id]) return '你已經選過邊了。';
+  if (ch === 'shelter' || ch === 'help') {
+    R.help[c.id] = 1; R.names[c.id] = c.name;
+    xd.t += 4; XW.trust += 3; d.ver++; W.ver++;
+    A.log(c, 'feat', '【異端兒】你把牠們帶進偏巷的地窖，把門閂上。外頭的腳步聲遠了。「……謝謝。」（信任上升）');
+    inbox(c, '【異端兒】有人在門縫塞進一張紙條：「我們還在。」', 'rare ev');
+  } else if (ch === 'catch' || ch === 'hunt') {
+    R.hunt[c.id] = 1; R.names[c.id] = c.name;
+    xd.t = Math.max(-10, xd.t - 5); XW.betray += 3; c.money += 25000;
+    XW.hide = XW.hide || {};
+    const until = (W.sec || 1) + DAY * 3, mf = Math.max(19, c.maxFloor || 19);
+    for (let f = 19; f <= Math.min(D.MAX_FLOOR, mf); f++) if (rnd() < .45) XW.hide[f] = Math.max(XW.hide[f] || 0, until);
+    d.ver++; W.ver++;
+    A.log(c, 'loot', '【異端兒】你把路線指給伊可洛斯的人。籠子關上的聲音很響。男人丟給你一袋錢：₣25,000。「合作愉快。」');
+    addNews(`${c.name} 被看見站在伊可洛斯的貨車旁邊。`, 'deep');
+  } else {
+    A.log(c, 'sys npc', '你沒有插手。東區的喧鬧聲被你丟在身後。');
+  }
+  return null;
+}
+// 回到地面：高潮優先；再來有劇情待回應時，給見過異端兒的人可選事件
 function xenosTown(c) {
   const XW = xenW(), xd = xenD(c), x = wx(c);
-  if (!c.loc || !c.loc.town || x.offer || !(XW.pend || []).length) return;
+  if (!c.loc || !c.loc.town || x.offer) return;
+  xenosRaidTown(c); if (x.offer) return;
+  if (!(XW.pend || []).length) return;
   if (!(xd.met || xd.t)) return; // 沒見過的人不會被找上
   const i = XW.pend[0], G = XENOS_G[i]; if (!G) { XW.pend.shift(); return; }
   xd.gSeen = xd.gSeen || {};
@@ -1893,6 +1953,7 @@ function offerTick(c) {
   x.offer = null;
   if (o.k === 'xenos') { A.log(c, 'sys npc', `${XENOS[o.xi].n}等不到你的回答，悄悄地退回了黑暗裡。`); return; }
   if (o.k === 'xenosG') { A.log(c, 'sys npc', '來人等不及，轉身走了。'); xenosGAnswer(c, o, 'refuse'); return; }
+  if (o.k === 'xenosRaid') { A.log(c, 'sys npc', '你站太久，東區的人潮把你沖開了。'); xenosRaidAnswer(c, 'refuse'); return; }
   if (o.k === 'ikelos') { xenD(c).intel = 0; A.log(c, 'sys npc', '男人等得不耐煩，走了。'); return; }
   const n = npcById(o.id); if (!alive(n)) return;
   if (o.k === 'duel') { addAff(c, n, -4); A.log(c, 'sys npc', `${n.n}：「哼，膽小鬼。」他轉身走了。`); }
@@ -1903,6 +1964,7 @@ function answerOffer(c, yes, ch) {
   x.offer = null;
   if (o.k === 'xenos') return xenosAnswer(c, o, ch || (yes ? 'spare' : 'spare'));
   if (o.k === 'xenosG') return xenosGAnswer(c, o, ch || (yes ? 'shelter' : 'refuse'));
+  if (o.k === 'xenosRaid') return xenosRaidAnswer(c, ch || (yes ? 'shelter' : 'refuse'));
   if (o.k === 'ikelos') return ikelosAnswer(c, o, yes);
   const n = npcById(o.id); if (!alive(n)) return null;
   if (o.k === 'trade') {
@@ -3081,7 +3143,7 @@ function cmd(c, m) {
       A.log(c, 'loot', `你買了${G.n}（₣${G.cost}）。帶進地城，也許能跟深處的「朋友」換東西。`);
       return null;
     }
-    case 'w_offer': return answerOffer(c, !!m.yes, ['spare', 'help', 'kill', 'trade', 'shelter', 'move', 'refuse'].includes(m.ch) ? m.ch : null);
+    case 'w_offer': return answerOffer(c, !!m.yes, ['spare', 'help', 'kill', 'trade', 'shelter', 'move', 'refuse', 'catch'].includes(m.ch) ? m.ch : null);
     case 'w_report': {
       const e = inTownOnly(c); if (e) return e;
       const p = d.passed.find((x) => x.id === m.id); if (!p) return '沒有可以檢舉的事。';
@@ -3304,15 +3366,16 @@ function lightView(c) {
     score: w.score ? { me: w.score[w.a === d.god ? 'a' : 'b'], foe: w.score[w.a === d.god ? 'b' : 'a'] } : null, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
   if (x.offer) {
     const n = npcById(x.offer.id), X = x.offer.k === 'xenos' ? XENOS[x.offer.xi] : null, G = x.offer.k === 'xenosG' ? XENOS_G[x.offer.i] : null;
-    v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : (G ? '異端兒的來人' : ''), p: x.offer.p, t: Math.ceil(x.offer.t), i: x.offer.i, line: G ? G.line : undefined, trade: x.offer.k === 'xenos' && xenosTradeOk(c) };
+    v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : (G ? '異端兒的來人' : x.offer.k === 'xenosRaid' ? '東區倉庫' : ''), p: x.offer.p, t: Math.ceil(x.offer.t), i: x.offer.i, line: G ? G.line : undefined, trade: x.offer.k === 'xenos' && xenosTradeOk(c) };
   }
-  { const xd = xenD(c), XW = xenW();
-    if (xd.met || xd.t || xd.room || (XW.pend || []).length || (XW.hide && Object.keys(XW.hide).length)) {
+  { const xd = xenD(c), XW = xenW(), raid = XW.raid && XW.raid.st === 'on';
+    if (xd.met || xd.t || xd.room || raid || (XW.pend || []).length || (XW.hide && Object.keys(XW.hide).length)) {
       const tip = xd.t >= 3 ? '牠們記得你的好' : xd.t > 0 ? '見過幾面' : xd.t < 0 ? '被記恨了' : '打過交道';
       v.xenos = { tip, pend: (XW.pend || []).length, trust: XW.trust, betray: XW.betray };
       if (xd.room) v.xenos.room = { f: xd.room.f, zn: xd.room.zn, who: xd.room.who };
       const quiet = Object.keys(XW.hide || {}).filter((f) => xenosHideLeft(+f)).map(Number).sort((a, b) => a - b);
       if (quiet.length) v.xenos.quiet = quiet.slice(0, 4);
+      if (raid) v.xenos.raid = { left: Math.max(0, Math.round((XW.raid.until - W.sec) / 60)), did: !!(XW.raid.help[c.id] || XW.raid.hunt[c.id]) };
     }
   }
   { const cr = carryOf(c), n = (cr.food || 0) + (cr.flower || 0) + (cr.book || 0);
@@ -4068,4 +4131,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { _need: NPC_NEED, _expn: { EXPN, healCost, feastCost: (g) => feastCost(g) }, _kit: { PEXP_KIT, kitCost, payFam: (c, v) => payFam(c, v) }, _up: { UPKEEP, TAX_R, upOf, upkeepOf, payUpkeep: (k, d) => payUpkeep(k, d) }, _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, weekTheme, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c), declareWar: (a, b, pc) => declareWar(a, b, pc), wx: (c) => wx(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _ml: { arenaStart: (c, m, o) => arenaStart(c, m, o), massUnits: (k, e) => massUnits(k, e), pcUnit: (o) => pcUnit(o), famPts: (k, n) => famPts(k, n), npcById: (id) => npcById(id), wx: (c) => wx(c) }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w, b, k) => pexpEnd(c, ok, w, b, k), PEXP, pexpStart: (c, t, s, n, k, ids, cx) => pexpStart(c, t, s, n, k, ids, cx), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), expDepth, soloSave, soloBack, CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c), pexpOf: (c) => pexpOf(c), pexpRoot: (c) => pexpRoot(c), corpsOf: (x) => corpsOf(x), pexpMembers: (L, x) => pexpMembers(L, x), npcById: (id) => npcById(id), npcStats: (n) => npcStats(n), rosterOf: (n, s) => rosterOf(n, s) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, escHand, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk, xenosTown, xenosGAnswer, XENOS_G, xenosRoomTip, xenosRoomNudge, xenosTrade, xenosTradeOk, carryOf }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView }, _pack: { dropPack, packKill, packTown, packCoopCarry, packV, PACK_NEED, PACK_LIFE, PACK_MAX } };
+module.exports = { _need: NPC_NEED, _expn: { EXPN, healCost, feastCost: (g) => feastCost(g) }, _kit: { PEXP_KIT, kitCost, payFam: (c, v) => payFam(c, v) }, _up: { UPKEEP, TAX_R, upOf, upkeepOf, payUpkeep: (k, d) => payUpkeep(k, d) }, _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, weekTheme, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c), declareWar: (a, b, pc) => declareWar(a, b, pc), wx: (c) => wx(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _ml: { arenaStart: (c, m, o) => arenaStart(c, m, o), massUnits: (k, e) => massUnits(k, e), pcUnit: (o) => pcUnit(o), famPts: (k, n) => famPts(k, n), npcById: (id) => npcById(id), wx: (c) => wx(c) }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w, b, k) => pexpEnd(c, ok, w, b, k), PEXP, pexpStart: (c, t, s, n, k, ids, cx) => pexpStart(c, t, s, n, k, ids, cx), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), expDepth, soloSave, soloBack, CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c), pexpOf: (c) => pexpOf(c), pexpRoot: (c) => pexpRoot(c), corpsOf: (x) => corpsOf(x), pexpMembers: (L, x) => pexpMembers(L, x), npcById: (id) => npcById(id), npcStats: (n) => npcStats(n), rosterOf: (n, s) => rosterOf(n, s) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, escHand, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk, xenosTown, xenosGAnswer, XENOS_G, xenosRoomTip, xenosRoomNudge, xenosTrade, xenosTradeOk, carryOf, xenosRaidStart, xenosRaidEnd, xenosRaidAnswer, xenosRaidHour }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView }, _pack: { dropPack, packKill, packTown, packCoopCarry, packV, PACK_NEED, PACK_LIFE, PACK_MAX } };
