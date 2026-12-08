@@ -267,8 +267,44 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .bs-c0 { color: #5cc8e8; } .bs-c1 { color: #e86060; } .bs-c2 { color: #e8a040; } .bs-c3 { color: #b080e8; }
 .bsarrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
 .bsa { stroke: currentColor; stroke-width: 1.2; opacity: .7; }
+.bsa.bsa-sq { stroke-width: 2.4; opacity: .85; }
 .bsa.k { stroke: var(--gold, #d4a017); stroke-width: 2.6; opacity: 1; }
 .bsa.h { stroke: #4c4; stroke-dasharray: 3 2; }
+
+/* 大亂戰現場：小隊卡＋少數交火指示（簡淨） */
+.mlfield { gap: 8px; }
+.mlfield.mlflash { box-shadow: 0 0 0 1px var(--gold, #c9a227); }
+.mllegend { display: flex; flex-wrap: wrap; gap: 10px 14px; margin: 0 0 2px; }
+.mllegend span { display: inline-flex; align-items: center; gap: 4px; }
+.mllegend i { width: 8px; height: 8px; border-radius: 2px; background: currentColor; opacity: .9; }
+.ml-c0 { color: #5cc8e8; } .ml-c1 { color: #e87070; } .ml-c2 { color: #e8a040; } .ml-c3 { color: #b080e8; }
+.mlarena { display: flex; flex-direction: column; gap: 6px; border: 1px dashed var(--line); padding: 6px; background: linear-gradient(180deg, rgba(20,28,34,.5), rgba(12,14,18,.35)); }
+.mllane { display: grid; grid-template-columns: 2.4em 1fr 2.2em 1fr; gap: 6px; align-items: center; min-height: 3.4em; padding: 4px 2px; border-radius: 4px; }
+.mllane.mine { background: rgba(201,162,39,.06); }
+.mlln { font-size: 11px; color: var(--dim); writing-mode: vertical-rl; text-orientation: mixed; justify-self: center; letter-spacing: .1em; }
+.mlside { display: flex; flex-wrap: wrap; gap: 4px; align-items: stretch; }
+.mlside.mine { justify-content: flex-start; }
+.mlside.foe { justify-content: flex-end; }
+.mlsq { min-width: 5.6em; max-width: 8.5em; flex: 1 1 5.6em; padding: 4px 6px 5px; border: 1px solid currentColor; border-radius: 4px; background: rgba(0,0,0,.32); font-size: 12px; line-height: 1.25; }
+.mlsq.mine { background: rgba(20,36,44,.55); }
+.mlsq.me { box-shadow: 0 0 0 1px var(--gold, #c9a227); border-style: solid; }
+.mlsq.hold { box-shadow: inset 0 0 0 1px rgba(91,192,222,.4); }
+.mlsq.out { opacity: .35; }
+.mlsqh { display: flex; gap: 6px; align-items: baseline; }
+.mlsqh b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mlbar { margin-top: 3px; height: 4px; background: #1a1a1a; border-radius: 2px; overflow: hidden; position: relative; }
+.mlbar i { position: absolute; left: 0; top: 0; bottom: 0; background: currentColor; opacity: .85; transition: width .35s; }
+.mlsqn { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mlmid { display: flex; flex-direction: column; gap: 3px; align-items: center; justify-content: center; min-height: 2em; }
+.mlclash { display: flex; align-items: center; gap: 2px; font-size: 10px; opacity: .85; }
+.mlclash i { width: 14px; height: 1px; background: currentColor; opacity: .55; }
+.mlclash.kill { color: var(--gold, #c9a227); opacity: 1; }
+.mlclash.kill i { height: 2px; opacity: .9; background: var(--gold, #c9a227); }
+.mlvoid { width: 14px; height: 1px; background: rgba(140,130,90,.2); }
+@media (max-width: 720px) {
+  .mllane { grid-template-columns: 1.6em 1fr 1.6em 1fr; gap: 4px; }
+  .mlsq { min-width: 4.8em; font-size: 11px; }
+}
 .bsctl { gap: 4px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .bsrange { flex: 1; min-width: 80px; }
 .bstick { margin-top: 4px; max-height: 9em; overflow-y: auto; line-height: 1.5; }

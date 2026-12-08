@@ -70,6 +70,42 @@ function arrive(c) {
   checkGo(E);
 }
 function checkGo(E) { if (E.st === 'gather' && Object.keys(E.sign).every((id) => E.ready[id])) march(E); }
+const LIVE_MS = { duel: 1400, field: 900 };
+// 出發時開現場局（含所有上場冒險者），一進場就能看到三路小隊交戰
+function openLive(E, pcs) {
+  const A = X();
+  const sides = E.fams.map((k) => {
+    const pl = E.plan[k], units = pl.units.map((u) => ({ ...u })), lanes = { ...pl.lanes };
+    for (const c of pcs) {
+      if (sideOf(c, E) !== k) continue;
+      const lane = myLane(E, k), u = M().pcUnit(c);
+      units.push(u); lanes[u.id] = lane;
+    }
+    const cm = CMD().commander(k);
+    return { k, n: A.famN(k), units, cmd: pl.cmd, lead: cm && units.some((u) => u.id === cm.id) ? cm.n : (cm && cm.n), strat: pl.strat, lanes };
+  });
+  const R = SQ().openRoyal({ sides, rnd: A.rnd, pre: ['號角響起——古戰場上三路同時殺開。你這邊的小隊會跟對面咬住；衝著你來的人要你親手解決。'] });
+  E.live = { R, phase: 'duel', nextAt: Date.now() + 500, duels: {}, done: false };
+  return E.live;
+}
+function tickLive(now) {
+  now = now || Date.now();
+  const E = S().cur; if (!E || !E.live || E.live.done || !E.live.R) return;
+  const L = E.live;
+  if (L.R.done) { finishLive(E); return; }
+  const step = LIVE_MS[L.phase] || LIVE_MS.field;
+  let n = 0;
+  while (L.nextAt <= now && !L.R.done && n < 3) { SQ().tickRoyal(L.R); L.nextAt += step; n++; }
+  if (L.R.done) finishLive(E);
+}
+function finishLive(E) {
+  const L = E.live; if (!L || L.done) return null;
+  if (!L.R.done) { while (!L.R.done) SQ().tickRoyal(L.R); }
+  const r = SQ().closeRoyal(L.R);
+  L.done = true; E.live = null;
+  for (const o of X().chars()) { const x = M().wx(o); if (x.mlWatch === E.id) x.mlWatch = null; }
+  return applyResult(E, r);
+}
 // 出發：指揮官帶著到齊的人一起上古戰場；沒趕上的人這一場就沒份了
 function march(E) {
   const A = X(); E.st = 'on'; E.at = A.W.sec + A.HOUR * ML.fight; A.W.ver++;
@@ -78,6 +114,7 @@ function march(E) {
   const go_ = Object.keys(E.ready).map((id) => A.chars().find((o) => o.id === id)).filter(Boolean);
   for (const id of Object.keys(E.sign)) if (!E.ready[id]) { const o = A.chars().find((x) => x.id === id); if (o) H.api.log(o, 'danger ev', `【大亂戰】你沒趕上集合，${A.famN(sideOf(o, E))}的隊伍已經出發了。`); delete E.sign[id]; }
   A.addNews(`【大亂戰】號角響起，${E.fams.map((k) => A.famN(k)).join('、')}的隊伍走進了古戰場。`, 'war');
+  openLive(E, go_);
   for (const c of go_) {
     const k = sideOf(c, E), cm = CMD().commander(k);
     H.api.log(c, 'ev', `${cm ? cm.n : A.godN(k)}：「人齊了——跟我走！」`);
@@ -110,37 +147,51 @@ function go(c) {
   if (E.pcs[c.id]) return '你這一場已經上過場了。';
   const lane = myLane(E, k), list = foesFor(E, c, lane);
   if (!list.length) return '戰場上已經沒有對手了。';
+  if (!E.live) openLive(E, [c]);
   const head = list[list.length - 1];
+  const meId = 'pc:' + c.id;
+  const holdIds = [meId, ...list.map((e) => e.id)];
+  SQ().setHold(E.live.R, holdIds, true);
+  E.live.duels[c.id] = { meId, ids: list.map((e) => e.id), lane };
+  E.live.phase = 'duel';
   const e = M().arenaStart(c, 'war', { ml: E.id, fam: head.fam, list, laneN: LANES[lane] }); if (e) return e;
   E.pcs[c.id] = { n: c.name, k, lane, st: 'in', beat: 0, guest: k !== A.wdOf(c).god ? 1 : 0 }; delete E.sign[c.id];
   const cm = CMD().commander(k);
   H.api.log(c, 'ev', `${cm ? cm.n : A.godN(k)}：「${LANES[lane]}快撐不住了——你去。」`);
-  H.api.log(c, 'danger ev', `衝著你來的有 ${list.length} 個人，帶頭的是 ${head.n}（Lv.${head.lv}）。`);
+  H.api.log(c, 'danger ev', `衝著你來的有 ${list.length} 個人，帶頭的是 ${head.n}（Lv.${head.lv}）。三路的小隊戰況會一直跳。`);
   return null;
 }
 H.on('meleeArena', (c, won, n, a) => {
   const E = S().cur; if (!E || E.id !== a.ml || !E.pcs[c.id]) return;
   const P = E.pcs[c.id]; P.st = won ? 'won' : 'down'; P.beat = n;
-  E.beat.push(...a.list.slice(0, n).map((e) => e.id));
-  H.api.log(c, won ? 'feat' : 'danger', won ? `你守住了${LANES[P.lane]}，打倒了衝過來的 ${n} 個人。剩下的，交給整個戰場。` : n ? `你在${LANES[P.lane]}打倒了 ${n} 個人，最後還是倒下了。` : `你在${LANES[P.lane]}一照面就倒下了。`);
+  const ids = a.list.slice(0, n).map((e) => e.id);
+  E.beat.push(...ids);
+  const L = E.live, D = L && L.duels[c.id];
+  if (L && L.R && D) {
+    L.R.say(L.R.r || 1, won
+      ? `${c.name}在${LANES[P.lane]}打倒了衝過來的 ${n} 個人，守住了這一路。`
+      : n ? `${c.name}在${LANES[P.lane]}打倒了 ${n} 個人，最後還是倒下了。` : `${c.name}在${LANES[P.lane]}一照面就倒下了。`, 'hot');
+    for (const id of ids) SQ().dropUnit(L.R, id, c.name);
+    const left = (D.ids || []).filter((id) => !ids.includes(id));
+    SQ().setHold(L.R, left, false);
+    if (won) { const me = SQ().findUnit(L.R, D.meId); if (me) me.hold = false; }
+    else SQ().dropUnit(L.R, D.meId, null);
+    delete L.duels[c.id];
+    L.phase = Object.keys(L.duels).length ? 'duel' : 'field';
+    L.nextAt = Date.now() + 400;
+    const x = M().wx(c); x.arena = null; x.mlWatch = E.id;
+    if (c.loc) { c.loc.f = 0; c.loc.zone = 'arena'; c.loc.town = false; }
+    if (L.R.done || L.R.r >= SQ().MAX_R) finishLive(E);
+  }
+  H.api.log(c, won ? 'feat' : 'danger', won ? `你守住了${LANES[P.lane]}，打倒了衝過來的 ${n} 個人。戰場上的廝殺還在繼續——看著各路小隊的血條。` : n ? `你在${LANES[P.lane]}打倒了 ${n} 個人，最後還是倒下了。` : `你在${LANES[P.lane]}一照面就倒下了。`);
 });
-// 整場打完
-function resolve(E) {
-  const A = X(), beat = new Set(E.beat);
-  const sides = E.fams.map((k) => {
-    const pl = E.plan[k], units = pl.units.filter((u) => !beat.has(u.id)), lanes = { ...pl.lanes };
-    for (const [id, P] of Object.entries(E.pcs)) if (P.k === k && P.st === 'won') { const o = A.chars().find((x) => x.id === id); if (o) { const u = M().pcUnit(o); units.push(u); lanes[u.id] = P.lane; } }
-    const cm = CMD().commander(k);
-    return { k, n: A.famN(k), units, cmd: pl.cmd, lead: cm && units.some((u) => u.id === cm.id) ? cm.n : null, strat: pl.strat, lanes };
-  });
-  const pre = Object.values(E.pcs).map((P) => `${P.n}（${A.famN(P.k)}）在${LANES[P.lane]}打倒了 ${P.beat} 個人${P.st === 'won' ? '，守住了那一路' : '，然後倒下了'}。`);
-  const r = SQ().royal({ sides, rnd: A.rnd, pre });
+// 把現場／一次結算的結果寫進名次、賞金、新聞
+function applyResult(E, r) {
+  const A = X();
   E.st = 'done'; E.res = r;
   const place = (k) => r.rank.indexOf(k);
   for (const k of E.fams) { const p = place(k); if (ML.pts[p]) M().famPts(k, ML.pts[p]); }
-  // 倒下的家人躺幾個小時
   for (const u of r.units) if (u.down && !u.pc) { const n = M().npcById(u.id); if (n && n.st !== 'dead' && n.st !== 'exp' && n.st !== 'party') { n.st = 'hurt'; n.rest = ML.hurt[0] + Math.floor(A.rnd() * ML.hurt[1]); } }
-  // 上過場的人：名次的報酬；陣裡打倒高等級的人＝偉業（每人 1，最多 3）
   for (const [id, P] of Object.entries(E.pcs)) {
     const o = A.chars().find((x) => x.id === id); if (!o) continue;
     const p = place(P.k), pay = Math.round(ML.pay[p] * (o.lv || 1));
@@ -159,6 +210,19 @@ function resolve(E) {
   S().last = { id: E.id, day: A.clock().day, rank: r.rank, hot, mvp: r.mvp, pcs: E.pcs, scene: r.scene, names: Object.fromEntries(E.fams.map((k) => [k, A.famN(k)])) };
   S().cur = null; S().next = A.clock().day + ML.every; A.W.ver++;
   return r;
+}
+// 整場打完（沒有現場局時一次算；有現場則收束現場）
+function resolve(E) {
+  if (E.live && E.live.R && !E.live.done) return finishLive(E);
+  const A = X(), beat = new Set(E.beat);
+  const sides = E.fams.map((k) => {
+    const pl = E.plan[k], units = pl.units.filter((u) => !beat.has(u.id)), lanes = { ...pl.lanes };
+    for (const [id, P] of Object.entries(E.pcs)) if (P.k === k && P.st === 'won') { const o = A.chars().find((x) => x.id === id); if (o) { const u = M().pcUnit(o); units.push(u); lanes[u.id] = P.lane; } }
+    const cm = CMD().commander(k);
+    return { k, n: A.famN(k), units, cmd: pl.cmd, lead: cm && units.some((u) => u.id === cm.id) ? cm.n : null, strat: pl.strat, lanes };
+  });
+  const pre = Object.values(E.pcs).map((P) => `${P.n}（${A.famN(P.k)}）在${LANES[P.lane]}打倒了 ${P.beat} 個人${P.st === 'won' ? '，守住了那一路' : '，然後倒下了'}。`);
+  return applyResult(E, SQ().royal({ sides, rnd: A.rnd, pre }));
 }
 H.on('worldDay', (day) => {
   if (SIM()) return; const s = S();
@@ -202,7 +266,8 @@ function light(c) {
   const A = X(), own = A.wdOf(c).god, inL = E.fams.includes(own), g = (E.guest || {})[c.id], h = !inL && !g ? hostFor(c, E) : null;
   const P = E.pcs[c.id];
   const rd = E.ready || {};
-  return { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), sign: !!E.sign[c.id], ready: !!rd[c.id], readyN: Object.keys(rd).length, signN: Object.keys(E.sign).length, went: P ? P.st : null, can: inL || !!g || !!h, host: g ? A.famN(g) : h ? A.famN(h.k) : null, n: E.fams.length };
+  const live = !!(E.live && E.live.R && !E.live.done);
+  return { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), sign: !!E.sign[c.id], ready: !!rd[c.id], readyN: Object.keys(rd).length, signN: Object.keys(E.sign).length, went: P ? P.st : null, can: inL || !!g || !!h, host: g ? A.famN(g) : h ? A.famN(h.k) : null, n: E.fams.length, live };
 }
 const sideOfLast = (c, L) => { const P = (L.pcs || {})[c.id]; if (P) return P.k; const g = X().wdOf(c).god; return L.rank.includes(g) ? g : null; };
 function view(c) {
@@ -211,6 +276,7 @@ function view(c) {
   const o = {};
   if (E) {
     o.cur = { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), in: E.fams.includes(k), host: !E.fams.includes(own) ? (E.guest && E.guest[c.id] ? A.famN(E.guest[c.id]) : (hostFor(c, E) ? A.famN(hostFor(c, E).k) : null)) : null, sign: !!E.sign[c.id], ready: !!(E.ready || {})[c.id], readyN: Object.keys(E.ready || {}).length, signN: Object.keys(E.sign).length, me: E.pcs[c.id] ? { st: E.pcs[c.id].st, beat: E.pcs[c.id].beat, lane: LANES[E.pcs[c.id].lane] } : null,
+      live: !!(E.live && E.live.R && !E.live.done),
       fams: E.fams.map((kk) => { const U = E.plan ? E.plan[kk].units : fit(kk); return { n: A.famN(kk), cnt: U.length, avg: Math.round(avgLv(U) * 10) / 10, top: Math.max(1, ...U.map((u) => u.lv || 1)), me: kk === k }; }),
       ppl: Object.values(E.pcs).map((P) => ({ n: P.n, st: P.st, beat: P.beat })) };
   } else if (s.next != null) o.next = Math.max(0, s.next - A.clock().day);
@@ -219,4 +285,14 @@ function view(c) {
 }
 H.on('worldView', (c) => ({ melee: view(c) }));
 
-module.exports = { light, ML, S, pickFams, announce, open, march, arrive, go, sign, resolve, view, myLane, foesFor };
+function liveFrame(c) {
+  const E = S().cur; if (!E || !E.live || !E.live.R || E.live.done) return null;
+  tickLive();
+  if (!E.live || E.live.done) return null;
+  const mine = sideOf(c, E) || X().wdOf(c).god;
+  const meId = (E.live.duels[c.id] && E.live.duels[c.id].meId) || (E.pcs[c.id] ? 'pc:' + c.id : null);
+  const F = SQ().liveRoyalFrame(E.live.R, meId, mine);
+  if (F) { F.phase = E.live.phase; F.ruleN = '大亂戰'; }
+  return F;
+}
+module.exports = { light, ML, S, pickFams, announce, open, march, arrive, go, sign, resolve, view, myLane, foesFor, tickLive, liveFrame, openLive, finishLive };

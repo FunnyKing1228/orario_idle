@@ -1821,7 +1821,9 @@ function specialTick(c, p, x) {
   if (c.ev) c.ev.cd = Math.max(c.ev.cd || 0, 30);
   const zone = c.loc.zone;
   if (x.arena && x.arena.mass) tickLiveWars();
+  if (x.arena && x.arena.ml) require('./melee').tickLive();
   if (x.warWatch) { tickLiveWars(); return; }
+  if (x.mlWatch) { require('./melee').tickLive(); return; }
   for (const m of c.mons) {
     if (m.wsc) continue;
     if (m.k === 'w_foe' && x.arena) { const e = x.arena.list[x.arena.i] || x.arena.list[x.arena.list.length - 1]; scaleFoe(c, m, { ...e, adv: true }); if (x.arena.mode === 'war' || x.arena.mode === 'nat') warToughen(c, m, x.arena.i, x.arena.list.length, e); pvpBuff(m); A.log(c, 'danger ev', `【第 ${x.arena.i + 1}/${x.arena.list.length} 戰】${m.n}（Lv.${e.lv}）${x.arena.mode === 'nat' ? (x.arena.cup ? '走上了比武場。' : '衝了上來。') : x.arena.ml ? '從人群裡殺了過來。' : '走進了鬥技場。'}`); }
@@ -1858,11 +1860,12 @@ function arenaEnd(c, won, why) {
     else { d.trialCd = W.sec + DAY; A.log(c, 'danger ev', `【入團考驗】失敗了。${why || ''}一天後可以再挑戰。`); }
   }
   d.ver++;
-  if (won && c.loc.f === 0 && !c.trip && !wx(c).warWatch) A.toTown(c);
+  if (won && c.loc.f === 0 && !c.trip && !wx(c).warWatch && !wx(c).mlWatch) A.toTown(c);
 }
 function leaveSpecial(c, why) {
   const x = wx(c), d = wdOf(c);
   if (x.warWatch) { const w = W.wars.find((y) => y.id === x.warWatch); if (w && w.live) finishLiveWar(w); x.warWatch = null; }
+  if (x.mlWatch) { require('./melee').tickLive(); const E = require('./melee').S().cur; if (E && E.live) require('./melee').finishLive(E); x.mlWatch = null; }
   if (x.arena) arenaEnd(c, false, why);
   if (d.phK) {
     const tier = clamp(c.maxFloor || 1, 1, D.MAX_FLOOR), k = d.god === 'ganesha' ? 1.5 : 1;
@@ -1894,6 +1897,7 @@ H.on('dungeonTick', (c, p) => {
     A.log(c, 'me', `你咬開高等回復藥的瓶塞一口喝乾（+${Math.round(c.hp - before)} HP，剩 ${d.hipot}）`);
   }
   if (x.warWatch) { tickLiveWars(); if (!W.wars.some((y) => y.id === x.warWatch && y.live && !y.live.done)) { x.warWatch = null; if (!x.arena) A.toTown(c); } return; }
+  if (x.mlWatch) { const ML = require('./melee'); ML.tickLive(); const E = ML.S().cur; if (!E || !E.live || E.live.done) { x.mlWatch = null; if (!x.arena) A.toTown(c); } return; }
   if (c.loc.f === 0) { specialTick(c, p, x); return; }
   if (x.arena) arenaEnd(c, false, '離開了鬥技場');
   if (x.help) helpTick(c);
@@ -2282,6 +2286,7 @@ H.on('kill', (c, m) => {
       { const e = x.arena.list[x.arena.i]; if (x.arena.mode === 'war' && e) { const gap = (e.lv || 1) - (c.lv || 1); if (gap > 0) A.addExc(c, gap >= 2 ? 6 : 3, `在戰爭遊戲打倒了 Lv.${e.lv} 的${e.n}`); else if (gap === 0 && e.cap) A.addExc(c, 1, `在戰爭遊戲打倒了${famN(x.arena.fam)}的團長`); } }
       { const pw = x.arena.mode === 'war' && W.wars.find((y) => y.id === x.arena.wid && y.pvp); const e = x.arena.list[x.arena.i]; if (pw && e) pvpLive(pw, `${c.name} 打倒了 ${e.n}${e.cap ? '（團長）' : ''}。`); }
       { const e = x.arena.list[x.arena.i]; const ww = x.arena.mode === 'war' && W.wars.find((y) => y.id === x.arena.wid); if (ww && ww.live && ww.live.B && e && e.id) SQ().dropUnit(ww.live.B, e.id, c.name); }
+      { const e = x.arena.list[x.arena.i]; const ml = require('./melee').S().cur; if (x.arena.ml && ml && ml.live && ml.live.R && e && e.id) SQ().dropUnit(ml.live.R, e.id, c.name); }
       x.arena.i++;
       if (x.arena.i >= x.arena.list.length) x.arena.win = true;
       else A.log(c, 'sys ev', `勝利！還剩 ${x.arena.list.length - x.arena.i} 場。`);
@@ -2386,6 +2391,7 @@ H.on('faint', (c) => {
   if (x.rescue) rescueFail(c, '你倒下了');
   x.help = null; x.offer = null; x.duel = null;
   if (x.warWatch) { const w = W.wars.find((y) => y.id === x.warWatch); if (w && w.live) { const me = SQ().findUnit(w.live.B, w.live.meId); if (me && me.hp > 0) SQ().dropUnit(w.live.B, w.live.meId, null); w.live.phase = 'field'; } }
+  if (x.mlWatch) { const ML = require('./melee'), E = ML.S().cur; if (E && E.live && E.live.R) { const D = E.live.duels[c.id]; const me = SQ().findUnit(E.live.R, (D && D.meId) || ('pc:' + c.id)); if (me && me.hp > 0) SQ().dropUnit(E.live.R, me.id, null); E.live.phase = 'field'; } }
   if (x.arena) arenaEnd(c, false, '在鬥技場倒下了');
   if (c.loc.f === 0) leaveSpecial(c, '倒下了');
 });
@@ -3045,6 +3051,11 @@ function lightView(c) {
       v.warLive.phase = ww.live.phase; v.warLive.ruleN = ww.ruleN;
       if (x.warWatch) v.warWatch = true;
     }
+  }
+  { const ML = require('./melee'); ML.tickLive();
+    const mf = ML.liveFrame(c);
+    if (mf) { v.meleeLive = mf; if (x.mlWatch) v.mlWatch = true; }
+    else if (x.mlWatch) { x.mlWatch = null; if (!x.arena && c.loc && c.loc.f === 0 && !c.trip) A.toTown(c); }
   }
   if (W.rv && W.rv.raid) { const r = W.rv.raid; v.raid = { st: r.st, near: rvNear(c) && c.loc.f >= 16, kills: rvKillsAll(r), need: RVF().raid.need, left: Math.max(0, Math.round(((r.st === 'on' ? r.until : r.at) - W.sec) / 60)) }; }
   if (d.esc) { const e = d.esc; v.esc = { who: e.who, goal: e.goal, st: e.st, on: e.on, hp: Math.max(0, Math.round(e.hp)), max: e.max, t: Math.round(e.t), stay: ESC_KIND.scholar.stay }; }

@@ -112,4 +112,21 @@ const scOk = (S) => S && Array.isArray(S.u) && S.u.length > 0 && S.f.length >= 2
   ML.S().cur = null; }
 // 9. sim 裡不辦
 { process.env.ORARIO_SIM = '1'; ML.S().next = 0; H.run('worldDay', A.clock().day + 50); t('sim 不辦', !ML.S().cur); delete process.env.ORARIO_SIM; }
+// 10. 上場即有現場（小隊幀）；守住後留陣觀戰
+{ process.env.DATA_DIR = __dirname + '/P_melee_live'; fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+  const world2 = { chars: {} }; const c4 = E.newChar('ml4', 'ml4', 'sword'); c4.online = true; c4.lastSeen = Date.now(); c4.loc = { town: true }; c4.lv = 2; c4.maxFloor = 12; world2.chars.ml4 = c4;
+  H.run('worldLoad', process.env.DATA_DIR, world2); WM.ensure();
+  const W2 = WM.W; c4.wd.god = 'hestia';
+  for (const n of W2.npcs) if (n.fam === 'hestia') n.fam = 'miach';
+  W2.npcs.filter((n) => n.fam !== 'hestia' && n.st !== 'dead' && n.fam !== 'miach').slice(0, 6).forEach((n, i) => { n.fam = 'hestia'; n.lv = i < 2 ? 3 : 2; n.st = 'town'; n.trap = 0; n.role = i % 3 === 2 ? 'heal' : 'front'; });
+  const Ev2 = ML.announce(); H.first('command', c4, { a: 'ml_sign' }); W2.sec = Ev2.at + 1; H.run('worldHour');
+  t('上場即有現場局', Ev2.st === 'on' && Ev2.live && Ev2.live.R && Ev2.pcs[c4.id] && Ev2.pcs[c4.id].st === 'in');
+  const fr = ML.liveFrame(c4);
+  t('現場幀：三路都有小隊卡', !!(fr && fr.lanes && fr.lanes.length === 3 && fr.lanes.every((L) => L.squads && L.squads.length)));
+  t('公告標 live', ML.light(c4).live === true);
+  const r0 = Ev2.live.R.r; WM._pvp.arenaEnd(c4, true);
+  t('守住後留陣觀戰', WM._wx(c4).mlWatch === Ev2.id && Ev2.live && Ev2.live.phase === 'field');
+  for (let i = 0; i < 6; i++) { if (!Ev2.live) break; Ev2.live.nextAt = 0; ML.tickLive(); }
+  t('觀戰會推進', !Ev2.live || Ev2.live.R.r > r0 || Ev2.st === 'done');
+}
 console.log(`melee: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
