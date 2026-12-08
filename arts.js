@@ -299,7 +299,8 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (cz) d *= .7;
   const sk = m.co ? PA().CO().syncK(c) : 1; // 壓等：跟比自己弱很多的人組隊時
   d *= H.mul('dealK', c, m, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, noAct: !!o.noAct, weak: weakHit, el: el || null }); // 流派分支（branches.js）
-  d = Instant.limit(c, m, Math.round(Math.min(d * sk, m.hp)));
+  // 流血、再生會留下小數 HP。取整的是出手威力，不是目標餘血；最後 0.3 HP 也能被打掉。
+  d = Instant.limit(c, m, Math.min(Math.round(d * sk), m.hp));
   m.hp -= d; m.lastEl = el || null;
   if (cz && d > 0) { const rb = Math.min(c.hp - 1, Math.round(d * cz)); if (rb > 0) { c.hp -= rb; tag += `（晶石彈回 ${fmt(rb)}）`; } }
   if (m.hp > 0 && m.hp < m.maxhp * .2 && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec') && Instant.limit(c, m, m.hp) >= m.hp) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑
