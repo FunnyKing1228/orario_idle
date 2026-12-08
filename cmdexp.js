@@ -6,6 +6,7 @@
 // 遠征中：他決定什麼時候往下、在哪一層磨練幾隻、什麼時候圍攻樓層主、什麼時候撤退；抵達目標後帶大家回地面。
 // 指揮越高，估得越準（低指揮會太保守或太冒進，性格決定偏哪邊）。每 7 天左右他也會自己召集。
 // 遠征本身照 K8／W5 的規則（Lv.3 以後、補給、營地、後援小隊）；這裡不改任何數值。
+// 使用者 12-08：Lv.3 以後才能自己找他帶頭；Lv.3 以下只能等他召集（召集的兩天內去找他，跟著他走）。
 const H = require('./hooks');
 const D = require('./data');
 const X = () => require('./world')._api();
@@ -25,10 +26,12 @@ function depthOf(lv) {
 }
 
 // 指揮官的判斷：回 { err } 或計畫
+const called = (c) => { const d = X().wdOf(c); return !!(d.cxCall && d.cxCall >= X().clock().day); };
+const low = (c) => (c.lv || 1) < PX().PEXP.minLv;
 function judge(c) {
   const A = X(), P = PX(), d = A.wdOf(c), g = d.god;
   if (!g) return { err: '要先加入眷族。' };
-  if ((c.lv || 1) < P.PEXP.minLv) return { err: `要 Lv.${P.PEXP.minLv} 才能參加遠征。` };
+  if (low(c) && !called(c)) return { err: `Lv.${P.PEXP.minLv} 以後才能請指揮官帶頭；在那之前，要等他召集。` };
   const cm = CMD().commander(g); if (!cm) return { err: '眷族裡沒有能帶隊的人。' };
   const pool = P.corpsPool(c);
   if (!pool.some((n) => n.id === cm.id)) return { err: `指揮官${cm.n}現在沒辦法帶隊（${cm.st === 'hurt' ? '在養傷' : cm.st === 'exp' ? '在遠征' : '不在城裡'}）。` };
@@ -62,7 +65,7 @@ function judge(c) {
   const lvTxt = lvs[0] === lvs[lvs.length - 1] ? `清一色 Lv.${lvs[0]}` : `主力 Lv.${Math.round(avg)}、最高 Lv.${lvs[0]}`;
   const read = est - Math.round(real), mood = read >= 2 ? '「我覺得還能再往下推一點。」' : read <= -2 ? '「保險起見，這次不要太深。」' : '「差不多就是這樣。」';
   const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, est)}。」${est > hi ? `「不過公會只准我們到 B${hi}。」` : ''}${mood}`;
-  return { cm: cm.id, cmN: cm.n, cmd, to, sup, kit, cost, ids: team.map((n) => n.id), n: team.length, heal, why, mf, day: A.clock().day };
+  return { low: low(c) ? 1 : 0, cm: cm.id, cmN: cm.n, cmd, to, sup, kit, cost, ids: team.map((n) => n.id), n: team.length, heal, why, mf, day: A.clock().day };
 }
 
 function ask(c) {
@@ -78,7 +81,8 @@ function go(c) {
   const A = X(), d = A.wdOf(c), J = d.cxPlan;
   if (!J) return '先找指揮官商量。';
   if (J.day !== A.clock().day) { d.cxPlan = null; d.ver++; return '那是昨天的計畫了，再問一次。'; }
-  const e = PX().pexpStart(c, J.to, J.sup, J.ids.length, J.kit, J.ids); if (e) return e;
+  if (J.low && !called(c)) { d.cxPlan = null; d.ver++; return '召集已經結束了。'; }
+  const e = PX().pexpStart(c, J.to, J.sup, J.ids.length, J.kit, J.ids, !!J.low); if (e) return e;
   const x = PX().pexpOf(c); x.cmd = { id: J.cm, n: J.cmN, fk: {}, t: 0 };
   d.cxPlan = null; d.cxCall = null;
   H.api.log(c, 'feat', `【遠征】${J.cmN}：「出發。跟緊我。」——全隊直接往 B${J.mf} 下去。`);
@@ -112,22 +116,22 @@ H.on('pexpDone', (L, x, all) => {
   for (const o of all) { H.api.log(o, 'feat', `【${x.cmd.n}】「到了。今天就到這裡——全員，回家。」`); if (!o.loc.town && !o.trip) require('./engine').toTown(o); }
 });
 
-// 指揮官自己召集：每 7 天左右（照眷族固定錯開），寄信給 Lv.3 以上、沒在遠征的人；兩天內在遠征頁點頭就出發
+// 指揮官自己召集：每 7 天左右（照眷族固定錯開），寄信給沒在遠征的家人（Lv.3 以下也收得到）；兩天內在遠征頁點頭就出發
 H.on('worldDay', (day) => {
   const A = X();
   for (const c of A.chars()) {
-    const d = A.wdOf(c), g = d.god; if (!g || (c.lv || 1) < PX().PEXP.minLv || d.pexp) continue;
+    const d = A.wdOf(c), g = d.god; if (!g || d.pexp) continue;
     if ((day + Math.floor(hash(g) * CX.call)) % CX.call) continue;
     const cm = CMD().commander(g); if (!cm) continue;
     d.cxCall = day + CX.callKeep; d.ver++;
-    A.inbox(c, `【遠征】${cm.n}：「我在整理遠征的名單。回到地面來找我——要去哪裡，我來判斷。」`, 'sys ev');
+    A.inbox(c, low(c) ? `【遠征】${cm.n}：「這次的遠征，你也來。跟緊我就好——兩天內回到地面來找我。」` : `【遠征】${cm.n}：「我在整理遠征的名單。回到地面來找我——要去哪裡，我來判斷。」`, 'sys ev');
   }
 });
 
 function view(c) {
   const A = X(), d = A.wdOf(c), g = d.god; if (!g) return null;
   const cm = CMD().commander(g), x = PX().pexpOf(c), day = A.clock().day;
-  const o = { cm: cm ? `${cm.n}（指揮 ${CMD().cmdOf(cm)}）` : null, call: !!(d.cxCall && d.cxCall >= day) };
+  const o = { cm: cm ? `${cm.n}（指揮 ${CMD().cmdOf(cm)}）` : null, call: !!(d.cxCall && d.cxCall >= day), low: low(c) ? 1 : 0, minLv: PX().PEXP.minLv };
   const J = d.cxPlan; if (J && J.day === day) o.plan = { to: J.to, sup: J.sup, n: J.n, heal: J.heal, cost: J.cost, why: J.why, kit: J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n) };
   if (x && x.cmd) o.on = { n: x.cmd.n };
   return o;

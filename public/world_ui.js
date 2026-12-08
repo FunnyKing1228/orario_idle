@@ -233,6 +233,12 @@
   const ROLE_CLS = { front: 'rf', back: 'rb', heal: 'rh' };
   const pbar = (pct, cls = '') => `<span class="wpb ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
   // 玩家的遠征（Lv3 以後）
+  function cxBody(CX, town, ask) {
+    if (CX.plan) { const J = CX.plan;
+      return `<div class="small">${esc(J.why)}</div><div class="small">目標 <b>B${J.to}</b>・後援 ${J.n} 人（治療 ${J.heal}）・補給 ${J.sup} 份${J.kit.length ? `・${J.kit.map(esc).join('、')}` : ''}・<b class="gold">₣${fmt(J.cost)}</b><span class="dim">（先從眷族資金付）</span></div>
+        <div class="row"><button class="btn small primary" data-wa="cx_go" ${dis(!town, '要在地面')}>照他的安排出發</button><button class="btn small" data-wa="cx_no">再想想</button></div>`; }
+    return `<div class="dim small">他會看名單，判斷這個隊伍走得到哪、定目標和補給，帶全眷族能下去的人一起走。路上什麼時候往下、在哪裡磨練、什麼時候撤退，都由他決定。</div><div class="row"><button class="btn small primary" data-wa="cx_ask" ${dis(!town, '要在地面')}>${ask}</button></div>`;
+  }
   function pexpHtml(v, town) {
     const P = v.world && v.world.pexp; if (!P) return '';
     let h = `<div class="cardh">遠征 <span class="dim small">${P.can ? `到過最深 B${P.mf}` : `Lv.${P.minLv} 以後才能帶隊`}</span></div>`;
@@ -246,13 +252,11 @@
         ${o.corps && o.corps.length ? `<div class="small">後援隊 <b>${o.corps.filter((n) => n.st === '後援' || n.st === '前線').length}</b>/${o.corps.length} 人：<span class="dim">${o.corps.map((n) => `${esc(n.n)}（Lv.${n.lv}${n.st ? '・' + esc(n.st) : ''}）`).join('、')}</span></div>` : ''}
         ${o.kit && o.kit.length ? `<div class="dim small">帶著：${o.kit.map(esc).join('、')}${o.flare ? `（信號彈${esc(o.flare)}）` : ''}</div>` : ''}
         ${o.mem && o.mem.length > 1 ? `<div class="dim small">隊伍：${o.mem.map(esc).join('、')}${o.lead ? '' : `（隊長 ${esc(o.leadN)}）`}</div>` : ''}</div>`;
+    } else if (!P.can) {
+      if (CX && CX.cm) h += `<div class="wbnt wcx"><div class="wch"><b>跟著指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在召集遠征</span>' : ''}</div>` + (CX.call ? cxBody(CX, town, '報名，跟他走') : `<div class="dim small">Lv.${CX.minLv} 以前不能自己帶隊。指揮官大約每週會召集一次遠征，到時候會寄信來，兩天內回地面找他就能一起去。</div>`) + '</div>';
     } else if (P.can) {
       if (CX && CX.cm) {
-        h += `<div class="wbnt wcx"><div class="wch"><b>交給指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在召集遠征</span>' : ''}</div>`;
-        if (CX.plan) { const J = CX.plan;
-          h += `<div class="small">${esc(J.why)}</div><div class="small">目標 <b>B${J.to}</b>・後援 ${J.n} 人（治療 ${J.heal}）・補給 ${J.sup} 份${J.kit.length ? `・${J.kit.map(esc).join('、')}` : ''}・<b class="gold">₣${fmt(J.cost)}</b><span class="dim">（先從眷族資金付）</span></div>
-            <div class="row"><button class="btn small primary" data-wa="cx_go" ${dis(!town, '要在地面')}>照他的安排出發</button><button class="btn small" data-wa="cx_no">再想想</button></div>`;
-        } else h += `<div class="dim small">他會看名單，判斷這個隊伍走得到哪、定目標和補給，帶全眷族能下去的人一起走。路上什麼時候往下、在哪裡磨練、什麼時候撤退，都由他決定。</div><div class="row"><button class="btn small primary" data-wa="cx_ask" ${dis(!town, '要在地面')}>交給指揮官</button></div>`;
+        h += `<div class="wbnt wcx"><div class="wch"><b>交給指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在召集遠征</span>' : ''}</div>` + cxBody(CX, town, '交給指揮官');
         h += '</div><div class="dim small mt">或者自己組：</div>';
       }
       const px = v.px || {}, R = px.roster || [], ids = px.ids || [];

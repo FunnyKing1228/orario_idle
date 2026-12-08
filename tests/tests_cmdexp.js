@@ -72,4 +72,17 @@ t('指揮官長了經驗', (fam[0].cmdN || 0) >= 1);
 c.trip = null; c.loc = { town: true }; c.wd.inbox = [];
 let called = false; for (let d = 100; d < 108; d++) { H.run('worldDay', d); if (c.wd.cxCall) { called = true; break; } }
 t('一週內會召集', called && c.wd.inbox.some((i) => i.s.includes('名單')), c.wd.inbox);
+// 10. Lv.3 以下：不能自己找他帶頭；召集時可以報名跟著走（12-08 使用者）
+{ c.lv = 2; c.maxFloor = 10; c.wd.cxCall = null; c.wd.cxPlan = null; c.wd.pexp = null; c.trip = null; c.loc = { town: true };
+  for (const n of fam) { n.st = 'town'; n.sub = 0; }
+  t('Lv2 沒召集：不能請他帶頭', /召集/.test(cmd({ a: 'cx_ask' }) || ''), cmd({ a: 'cx_ask' }));
+  t('畫面：標出 Lv2、沒在召集', (() => { const v = CX.view(c); return v.low === 1 && !v.call; })());
+  c.wd.inbox = []; let got = false; for (let d = 200; d < 208; d++) { H.run('worldDay', d); if (c.wd.cxCall) { got = true; break; } }
+  t('召集也會寄給 Lv2', got && c.wd.inbox.some((i) => i.s.includes('你也來')), c.wd.inbox.map((i) => i.s));
+  c.wd.cxCall = A.clock().day + 1;
+  t('召集時可以報名', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan && c.wd.cxPlan.low === 1, c.wd.cxPlan);
+  t('目標不超過公會門檻（Lv2 最深 B18）', c.wd.cxPlan.to > 10 && c.wd.cxPlan.to <= 15, c.wd.cxPlan.to);
+  t('出發', cmd({ a: 'cx_go' }) === null, c.wd.pexp);
+  const y = P.pexpOf(c); t('Lv2 跟著指揮官出發了', y && y.cmd && y.cmd.id === fam[0].id && y.corps.length >= 2);
+  t('自己組還是不行（Lv2）', typeof P.pexpStart({ ...c, wd: { ver: 0 }, loc: { town: true } }, 12, 20, 0, [], null) === 'string'); }
 console.log(`cmdexp: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
