@@ -1135,7 +1135,9 @@ function view(c) {
   };
 }
 
-module.exports = { _explore: (c, f, p) => explore(c, f, p), lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
+// 剛登錄的冒險者：選完武器、種族後 HP 和精神力是滿的（法杖、精靈的精神力上限比 20 高）
+function topUp(c) { const p = stats(c); c.hp = p.maxhp; if (c.arts) c.arts.mp = p.maxmp; }
+module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
   TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,

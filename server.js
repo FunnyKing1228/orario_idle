@@ -200,6 +200,7 @@ wss.on('connection', (ws, req) => {
       if (Object.values(world.chars).some((c) => c.name === name)) return send(ws, { t: 'err', s: '這個名字已經有人用了。' });
       const c = E.newChar(ws.key, name, m.weapon);
       if (m.race) E.command(c, { a: 'race', k: String(m.race) }); // W2 開局選的種族
+      E.topUp(c);
       c.online = true; c.lastSeen = Date.now();
       E.log(c, 'sys', `${name}，歡迎來到迷宮都市歐拉麗。先去地下城的第 1 層看看吧。`);
       world.chars[ws.key] = c; save(ws.key);

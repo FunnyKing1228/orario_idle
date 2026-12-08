@@ -454,7 +454,8 @@ details.gsec:not([open]) { gap: 0; }
 /* 魔導書店 */
 .rtag { font-size: 11px; margin-left: 6px; color: var(--q, var(--dim)); } .rtag.q-rare, .rtag.q-named { color: var(--q); }
 .bshop { display: grid; gap: 6px; margin: 6px 0; } .bcat { border: 1px solid var(--line, #333); border-radius: 6px; padding: 6px 8px; } .bcat .row { margin-top: 4px; flex-wrap: wrap; }
-#wtype { white-space: nowrap; }
+#wtype, #name { white-space: nowrap; }
+.line:has(> #name) { flex-wrap: wrap; row-gap: 0; } /* 角色卡：名字長或欄窄時，「法杖」・種族 整塊換到下一行，名字不會被拆開 */
 .rkt { font-size: 11px; margin-left: 6px; color: var(--dim); }
 .rseg { margin: 2px 0; }
 .rseg > summary.rsegh { cursor: pointer; color: var(--gold, #c9a24a); font-weight: 700; padding: 4px 0; border-bottom: 1px solid var(--line); list-style-position: inside; }
