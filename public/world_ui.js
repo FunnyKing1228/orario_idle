@@ -414,6 +414,14 @@
       }
       h += '</div>';
     }
+    // V4 其他開銷：治療院、宴會（自己決定要不要花）
+    if (my.expn) {
+      const X = my.expn, tot = X.hurt.reduce((a, n) => a + n.v, 0);
+      h += `<div class="cardh">其他開銷 <span class="dim small">先從眷族資金付，不夠再從你身上</span></div>`;
+      h += `<div class="grow"><div><b>宴會</b> <span class="dim small">在醉鹿亭包下整層樓，全家對你的好感 +${X.feastAff}。每 7 天一次。</span></div><div class="gact"><button class="btn small" data-wa="w_feast" ${dis(!town || X.feastIn > 0 || !my.npcs.length, !town ? '要在地面' : !my.npcs.length ? '家裡還沒有人' : `${X.feastIn} 天後才能再辦`)}>辦宴會 ₣${fmt(X.feast)}</button></div></div>`;
+      h += `<div class="grow"><div><b>治療院</b> <span class="dim small">把受傷的家人送去迪安凱特的治療院，馬上康復。價錢看等級和還要躺多久。</span>${X.hurt.length ? X.hurt.map((n) => `<div class="row small"><span>${esc(n.n)}（Lv.${n.lv}・還要躺 ${n.rest} 小時）</span><span class="sp"></span><button class="btn small" data-wa="w_heal" data-wid="${esc(n.id)}" ${dis(!town, '要在地面')}>₣${fmt(n.v)}</button></div>`).join('') : '<div class="dim small">現在沒有人受傷。</div>'}</div>${X.hurt.length > 1 ? `<div class="gact"><button class="btn small" data-wa="w_heal" ${dis(!town, '要在地面')}>全部 ₣${fmt(tot)}</button></div>` : ''}</div>`;
+      if (X.spent.length) h += `<div class="dim small">最近：${X.spent.map((e) => `第 ${e.d} 天 ${esc(e.k)} ₣${fmt(e.v)}`).join('・')}</div>`;
+    }
     if (!my.big && (my.ledger.length || my.npcs.length)) {
       h += `<div class="cardh">家計簿 <span class="dim small">每個世界日結算一次</span></div><div class="wledger">`;
       h += `<div class="wlrow now"><span class="dim">今天</span><span>狩獵 <b class="gold">₣${fmt(my.today.dun)}</b></span><span>打工 <b class="gold">₣${fmt(my.today.work)}</b></span><span>素材 <b>${my.today.mats}</b></span></div>`;
@@ -727,6 +735,7 @@
       case 'w_esc': return cmd('w_esc', { id: d.wid });
       case 'w_escq': if (confirm('放棄這個護衛委託？公會的評價會掉一點。')) cmd('w_escq'); return;
       case 'w_build': return cmd('w_build', d.wm ? { k: d.wk, mat: 1 } : { k: d.wk, n: +d.wn });
+      case 'w_heal': return cmd(a, d.wid ? { id: d.wid } : {});
       default: return cmd(a);
     }
   });

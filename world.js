@@ -2626,6 +2626,7 @@ function cmd(c, m) {
     case 'w_build': return rvDonate(c, m);
     case 'w_esc': return escTake(c, String(m.id));
     case 'w_escq': { if (!d.esc) return null; if (!c.loc.town) return '要回到地面才能放棄。'; escFail(c, `你向公會退掉了委託。`); return null; }
+    case 'w_heal': case 'w_feast': return expnCmd(c, a, m);
     case 'w_job': case 'w_jobauto': case 'w_recruit': case 'w_scout': case 'w_hire': case 'w_reject': case 'w_dismiss': case 'w_store':
       return famCmd(c, d, a, m, n);
     case 'w_pot': {
@@ -2802,6 +2803,36 @@ function cmd(c, m) {
   return '不知道要做什麼。';
 }
 // 眷族的管理：指派工作、招募、送走、領倉庫
+// V4 其他開銷（使用者 12-08）：都是自己決定要不要花的，先扣眷族資金、不夠再從自己。
+// 治療院：受傷的家人馬上康復（₣ 照等級和還要躺多久）；宴會：每 7 個世界日一次，全家對你的好感 +6（₣ 照人數）。
+const EXPN = { healK: 400, feastPer: 3000, feastMin: 10000, feastAff: 6, feastCd: 7 };
+const healCost = (n) => Math.round(EXPN.healK * (n.lv || 1) * Math.max(1, n.rest || 1) / 100) * 100;
+const feastCost = (g) => Math.max(EXPN.feastMin, EXPN.feastPer * npcMembers(g).filter(alive).length);
+function expnCmd(c, a, m) {
+  const d = wdOf(c), g = d.god; if (!g) return '你還沒有眷族。';
+  if (!c.loc.town) return '要在地面。';
+  if (BIG.has(g)) return '大眷族的事由團長安排。';
+  const s = famState(g), { day } = clock();
+  if (a === 'w_heal') {
+    const L = npcMembers(g).filter((n) => alive(n) && n.st === 'hurt' && (m.id == null || String(n.id) === String(m.id)));
+    if (!L.length) return '沒有受傷的家人。';
+    const v = L.reduce((t, n) => t + healCost(n), 0), paid = payFam(c, v); if (!paid) return `眷族資金加上你身上的錢不夠（要 ₣${fmt(v)}）。`;
+    for (const n of L) { n.st = 'town'; n.rest = 0; addAff(c, n, 2); }
+    s.spent = s.spent || []; s.spent.unshift({ d: day, k: '治療院', v }); s.spent = s.spent.slice(0, 8);
+    A.log(c, 'sys', `【${famN(g)}】把 ${L.map((n) => n.n).join('、')} 送去迪安凱特的治療院（₣${fmt(v)}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。傷口在藥水和治療師的手底下很快就合上了。`);
+    d.ver++; W.ver++; return null;
+  }
+  if (a === 'w_feast') {
+    if (s.feastD && day - s.feastD < EXPN.feastCd) return `上次宴會才過 ${day - s.feastD} 天，再等 ${EXPN.feastCd - (day - s.feastD)} 天。`;
+    const L = npcMembers(g).filter(alive); if (!L.length) return '家裡沒有人可以請。';
+    const v = feastCost(g), paid = payFam(c, v); if (!paid) return `眷族資金加上你身上的錢不夠（要 ₣${fmt(v)}）。`;
+    for (const n of L) addAff(c, n, EXPN.feastAff);
+    s.feastD = day; s.spent = s.spent || []; s.spent.unshift({ d: day, k: '宴會', v }); s.spent = s.spent.slice(0, 8);
+    A.log(c, 'loot ev', `【${famN(g)}】在${WD.TAVERN.n}包下了整層樓（₣${fmt(v)}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。${pick(L).n} 喝醉了站上桌子唱歌，${famN(g).replace('眷族', '')}笑到停不下來。全家對你的好感 +${EXPN.feastAff}。`);
+    d.ver++; W.ver++; return null;
+  }
+  return undefined;
+}
 function famCmd(c, d, a, m, n) {
   const g = d.god; if (!g) return '你還沒有眷族。';
   const s = famState(g);
@@ -3414,6 +3445,7 @@ function heavyView(c) {
       pcs: pcMembers(g).map((o2) => ({ n: o2.name, lv: o2.lv || 1, alias: o2.wd.alias, me: o2 === c, on: !!o2.online })),
       npcs: npcMembers(g).map((n) => ({ ...npcView(c, n), job: jobOf(n), role: n.role, rn: WD.ROLEN[n.role], pw: Object.values(npcStats(n)).reduce((a2, b2) => a2 + b2, 0),
         st6: npcStats(n), pwhy: partyWhy(c, n), inp: partyHas(c, n.id), inpO: !partyHas(c, n.id) && (inParty(n.id) || n.st === 'party'), trap: !!n.trap, nlv: NPC_NEED[n.lv] === Infinity ? null : Math.round(Math.min(1, n.exc / NPC_NEED[n.lv]) * 100) })),
+      expn: F.big ? null : { feast: feastCost(g), feastIn: s.feastD ? Math.max(0, EXPN.feastCd - (clock().day - s.feastD)) : 0, feastAff: EXPN.feastAff, hurt: npcMembers(g).filter((n) => alive(n) && n.st === 'hurt').map((n) => ({ id: n.id, n: n.n, lv: n.lv, rest: n.rest, v: healCost(n) })), spent: (s.spent || []).slice(0, 5) },
       upkeep: F.big ? null : { list: upkeepOf(s), tot: upkeepOf(s).reduce((a, x) => a + x.v, 0), due: Math.round(s.due || 0), last: s.upLast || null, k: UPKEEP.k },
       tax: F.big ? null : (() => { const r = TAX_R[rankOf(s.pts, g)] * (hasMs(s, 20) ? .5 : 1), { day } = clock(), nd = day % 7 === 0 ? day + 7 : day + 7 - (day % 7); return { r, next: nd, inD: nd - day, est: Math.floor(s.fund * r), half: hasMs(s, 20), last: s.taxLast || null }; })(),
       mng: !F.big, jobs: WD.JOBS, roleN: WD.ROLEN, ledger: s.ledger.slice().reverse(), today: { dun: Math.round(s.today.dun), work: Math.round(s.today.work), mats: s.today.mats },
@@ -3487,4 +3519,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { _kit: { PEXP_KIT, kitCost, payFam: (c, v) => payFam(c, v) }, _up: { UPKEEP, TAX_R, upOf, upkeepOf, payUpkeep: (k, d) => payUpkeep(k, d) }, _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s, n) => pexpStart(c, t, s, n), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView } };
+module.exports = { _expn: { EXPN, healCost, feastCost: (g) => feastCost(g) }, _kit: { PEXP_KIT, kitCost, payFam: (c, v) => payFam(c, v) }, _up: { UPKEEP, TAX_R, upOf, upkeepOf, payUpkeep: (k, d) => payUpkeep(k, d) }, _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s, n) => pexpStart(c, t, s, n), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView } };
