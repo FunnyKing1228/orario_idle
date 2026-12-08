@@ -300,6 +300,7 @@
         h += `<div class="cardh">指揮官</div><div class="wcmd"><div class="wch"><b class="wfn" data-wnpc="${C.id}">${esc(C.n)}</b><span class="sp"></span><span class="dim small">指揮</span> <b class="wrank">${C.cmdR}</b> <b>${C.cmd}</b></div>
           <div class="dim small">${C.led ? `帶過 ${C.led} 次隊` : '還沒帶過隊'}</div>${C.log.length ? `<div class="wcmdlog small">${C.log.slice(-6).reverse().map((e) => `<div>第 ${e.d} 天・${esc(e.k)}<span class="${e.ok ? 'green' : 'red'}">${e.ok ? '成功' : '失利'}</span><span class="sp"></span>指揮 <b>${e.v}</b></div>`).join('')}</div>` : ''}</div>`;
       }
+      if (my.lastMass) h += massHtml(my.lastMass);
       h += whimHtml(v, town);
       if (WH.titles && WH.titles.length) h += `<div class="cardh">你的二つ名</div>` + WH.titles.map((t) => `<div class="small">Lv.${t.lv}：<b class="gold">『${esc(t.t)}』</b><span class="dim">（${esc(t.r)}）第 ${t.day} 天的神會</span></div>`).join('');
     } else if (famSub === 'mem') {
@@ -668,6 +669,38 @@
     }
     return '';
   }
+  // ---------------- W4 全員戰的戰報（三路同時看，可以一回合一回合重播）----------------
+  let massR = null, massT = null, massId = null;
+  function massBody(M, r) {
+    const S = M.snaps[Math.max(0, Math.min(M.snaps.length - 1, r - 1))] || { lanes: [{ a: 0, b: 0 }, { a: 0, b: 0 }, { a: 0, b: 0 }] };
+    const LN = ['左翼', '中央', '右翼'], A0 = M.units.filter((u) => u.side === 'a'), B0 = M.units.filter((u) => u.side === 'b');
+    const tot = (L, i) => L.filter((u) => u.lane === i).reduce((x, u) => x + u.maxhp, 0) || 1;
+    let h = `<div class="wmlanes">${S.lanes.map((l, i) => {
+      const ha = r ? Math.round((l.ah || 0) / tot(A0, i) * 100) : 100, hb = r ? Math.round((l.bh || 0) / tot(B0, i) * 100) : 100;
+      return `<div class="wml"><span class="dim small">${LN[i]}</span><div class="wmbar me"><i style="width:${hb}%"></i></div><b class="${l.b < l.a / 2 ? 'red' : ''}">${r ? l.b : B0.filter((u) => u.lane === i).length}</b><span class="dim">對</span><b class="${l.a < l.b / 2 ? 'green' : ''}">${r ? l.a : A0.filter((u) => u.lane === i).length}</b><div class="wmbar foe"><i style="width:${ha}%"></i></div></div>`;
+    }).join('')}</div>`;
+    if (M.mode === 'siege') h += `<div class="small dim">城堡的旗子 ${pbar(S.flag == null ? 100 : S.flag, 'o')}</div>`;
+    const L = M.log.filter((l) => l.r <= r).slice(-8);
+    h += `<div class="wmlog small">${L.map((l) => `<div class="${l.c === 'hot' ? 'gold' : l.c === 'cmd' ? 'cyan' : ''}">${l.r ? `<span class="dim">${l.r}</span> ` : ''}${esc(l.s)}</div>`).join('')}</div>`;
+    return h;
+  }
+  function massHtml(M) {
+    if (massId !== M.id) { massId = M.id; massR = M.rounds; }
+    return `<div class="cardh">上一場戰爭遊戲 <span class="dim small">第 ${M.day} 天・${esc(M.ruleN)}・對 ${esc(M.aN)}</span><span class="sp"></span><b class="${M.won ? 'green' : 'red'}">${M.won ? '勝利' : '敗北'}</b></div>
+      <div class="wmass"><div class="small">我方「${esc(M.strat.b.n)}」對 對方「${esc(M.strat.a.n)}」・${M.rounds} 回合${M.mvp ? `・MVP <b class="gold">${esc(M.mvp.n)}</b>（打倒 ${M.mvp.kills} 人）` : ''}</div>
+      <div class="small dim wmhead"><span>我方 ${esc(M.bN)}</span><span class="sp"></span><span>${esc(M.aN)}</span></div>
+      <div id="wMassBody">${massBody(M, massR)}</div>
+      <div class="row"><button class="btn small" data-mass="play">▶ 重播</button><button class="btn small" data-mass="end">看結果</button><span class="dim small" id="wMassR">第 ${massR} / ${M.rounds} 回合</span></div></div>`;
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-mass]'); if (!b) return;
+    const M = WH && WH.my && WH.my.lastMass; if (!M) return;
+    clearInterval(massT);
+    const draw = () => { const el = document.getElementById('wMassBody'); if (el) el.innerHTML = massBody(M, massR); const t = document.getElementById('wMassR'); if (t) t.textContent = `第 ${massR} / ${M.rounds} 回合`; };
+    if (b.dataset.mass === 'end') { massR = M.rounds; draw(); return; }
+    massR = 0; draw();
+    massT = setInterval(() => { massR++; draw(); if (massR >= M.rounds) clearInterval(massT); }, 700);
+  });
   function npcCard(n, town, tav) {
     return `<div class="wncard ${n.dead ? 'dead' : ''}"><div class="wch"><b>${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}</div>
       <div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}${n.cmd != null ? `・指揮 ${n.cmdR}` : ''}</div>

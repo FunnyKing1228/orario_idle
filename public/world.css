@@ -156,3 +156,14 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 /* W3 指揮官 */
 .wcmd { border: 1px solid var(--line); padding: 7px 9px; margin-bottom: 8px; }
 .wcmdlog > div { display: flex; gap: 6px; border-top: 1px dashed var(--line); padding: 2px 0; }
+/* W4 全員戰的戰報 */
+.wmass { border: 1px solid var(--line); padding: 7px 9px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 5px; }
+.wmhead { display: flex; }
+.wmlanes { display: flex; flex-direction: column; gap: 4px; }
+.wml { display: grid; grid-template-columns: 3em 1fr 2em auto 2em 1fr; align-items: center; gap: 6px; }
+.wml b { text-align: center; }
+.wmbar { height: 8px; background: var(--line); position: relative; overflow: hidden; }
+.wmbar i { position: absolute; top: 0; bottom: 0; transition: width .5s; }
+.wmbar.me i { right: 0; background: var(--cyan, #5bc0de); }
+.wmbar.foe i { left: 0; background: var(--red, #d9534f); }
+.wmlog { border-top: 1px dashed var(--line); padding-top: 4px; min-height: 8em; }
