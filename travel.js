@@ -12,6 +12,9 @@ const FLAVOR = {
   10: ['霧氣從腳邊漫上來。', '樹根把通道撐得歪七扭八。'],
   13: ['岩壁的顏色變深了，這裡是中層。', '地面殘留著巨大的爪痕。'],
   18: ['頭頂的水晶發出柔和的光——安全樓層到了。'],
+  37: ['白色的石柱一排排立著——白宮。', '腳下的石板涼得像骨頭。'],
+  49: ['荒野的風從裂縫灌進來。', '遠處，一座山的正中間睜著一隻眼睛……不，那是回憶。'],
+  50: ['帳篷的燈火在黑暗裡搖晃——深層營地。', '空氣終於靜了一點，遠征隊留下的痕跡還在。'],
 };
 const flavor = (f) => { let k = 1; for (const x of Object.keys(FLAVOR).map(Number)) if (f >= x) k = x; const L = FLAVOR[k]; return L[Math.floor(H.api.rnd() * L.length)]; };
 const fmt = (n) => Math.round(n).toLocaleString('en-US');

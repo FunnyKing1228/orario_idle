@@ -554,6 +554,7 @@ function enterArea(c, f, zone) {
   c.state = 'hunt';
   const a = D.areaOf(f, zone);
   log(c, 'sys', `你來到 B${f}・${a.n}。${a.d ? a.d + '。' : ''}`);
+  H.run('enterFloor', c, f, zone);
 }
 function arriveTown(c, fainted) {
   c.loc = { town: true }; c.mons = []; c.state = 'town'; c.trip = null;

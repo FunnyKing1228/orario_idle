@@ -774,6 +774,8 @@
         const R = WH.b50; if (!R) return '<div class="dim">讀取中…</div>';
         const can = town || v.loc.f === 50;
         let h = `<div class="dim small">B50 遠征隊留下來的帳篷。大家一起捐錢、捐深層素材，先把藥商帳篷立起來；蓋好之後營地藥水改賣地面的兩倍。${can ? '' : '<br>捐獻要在地面（公會代收）或人在 B50 營地。'}</div>`;
+        if (R.first) h += `<div class="small">第一個抵達的人：<b class="gold">${esc(R.first.n)}</b><span class="dim">（第 ${R.first.day} 天）</span></div>`;
+        if (R.titles && R.titles.length) h += `<div class="dim small">你的稱號：${R.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
         for (const f of R.fac) {
           const ok = f.done, mOk = f.m >= f.need, matOk = f.mats.every((x) => x.got >= x.q), give = f.mats.some((x) => x.got < x.q && x.have > 0);
           h += `<div class="card rvfac"><div class="row"><b>${esc(f.n)}</b>${ok ? ' <span class="green small">營業中</span>' : ''}<span class="sp"></span>${f.by.length ? `<span class="dim small">由 ${f.by.map(esc).join('、')} 捐建</span>` : ''}</div>
