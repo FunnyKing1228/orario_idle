@@ -192,42 +192,65 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wacad .wacq { margin: .3em 0 .4em; padding-left: .4em; border-left: 2px solid var(--line, #444); }
 .wacad .wacq .row { flex-wrap: wrap; gap: .3em; }
 
-/* W4 戰爭遊戲現場戰場 */
-.wfield { border: 1px solid var(--line); padding: 7px 9px; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; background: linear-gradient(180deg, rgba(20,28,36,.35), transparent); }
+/* W4 戰爭遊戲現場戰場：一整片場地，每人／每群是一張浮動個體卡（像戰鬥區的 .mon） */
+.wfield { border: 1px solid var(--line); padding: 8px; margin: 6px 0; display: flex; flex-direction: column; gap: 8px; background:
+  radial-gradient(ellipse at 50% 120%, rgba(80,60,20,.18), transparent 55%),
+  linear-gradient(180deg, #14181e, #10141a 60%, #0e1218); }
 .wfieldh { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.wflanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-@media (max-width: 720px) { .wflanes { grid-template-columns: 1fr; } }
-.wflane { border: 1px solid var(--line); padding: 5px; display: flex; flex-direction: column; gap: 4px; position: relative; min-height: 8em; }
-.wflane.mine { box-shadow: inset 0 0 0 1px var(--cyan, #5bc0de); }
-.wflane.healB::before, .wflane.healA::after { content: ''; pointer-events: none; position: absolute; inset: 2px; border-radius: 4px; }
-.wflane.healB::before { box-shadow: inset 0 0 18px rgba(80, 180, 120, .35); }
-.wflane.healA::after { box-shadow: inset 0 0 18px rgba(200, 80, 80, .28); }
-.wfln { font-size: .86em; display: flex; justify-content: space-between; gap: 4px; }
-.wfside { display: flex; flex-direction: column; gap: 3px; }
-.wfside .tag { font-size: .75em; opacity: .8; }
-.wfside.me .tag { color: var(--cyan, #5bc0de); }
-.wfside.foe .tag { color: var(--red, #d9534f); }
-.wfcard { border: 1px solid var(--line); padding: 3px 5px; display: flex; flex-direction: column; gap: 2px; background: rgba(0,0,0,.12); }
-.wfcard.me { border-color: var(--gold, #c9a227); background: rgba(201,162,39,.12); }
-.wfcard.hold { opacity: .75; outline: 1px dashed var(--cyan, #5bc0de); }
-.wfcard.cmd { border-left: 2px solid var(--gold, #c9a227); }
-.wfcard.pool { opacity: .85; font-style: italic; }
-.wfcard.heal { border-color: var(--green, #5cb85c); }
-.wfcard .top { display: flex; gap: 4px; align-items: baseline; font-size: .86em; }
-.wfcard .hpbar { height: 7px; background: var(--line); position: relative; overflow: hidden; }
-.wfcard .hpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--cyan, #5bc0de); }
-.wfside.foe .hpbar i { background: var(--red, #d9534f); }
-.wfcard.me .hpbar i { background: var(--gold, #c9a227); }
-.wfrows { display: flex; gap: 2px; font-size: .7em; opacity: .7; }
-.wfrows b { opacity: 1; }
+.wfarena { position: relative; min-height: 320px; border: 1px solid rgba(90,80,50,.4); overflow: hidden; background:
+  repeating-linear-gradient(-18deg, transparent, transparent 13px, rgba(255,255,255,.012) 13px, rgba(255,255,255,.012) 14px),
+  linear-gradient(90deg, rgba(40,90,110,.14), transparent 38%, transparent 62%, rgba(120,40,40,.14)),
+  linear-gradient(180deg, #12161c, #0f1319); }
+.wfarena .clash { position: absolute; left: 50%; top: 6%; bottom: 6%; width: 0; border-left: 1px dashed rgba(180,160,80,.28); transform: translateX(-50%); pointer-events: none; z-index: 0; }
+.wfarena .sideL, .wfarena .sideR { position: absolute; top: 8px; font-size: 11px; color: var(--dim); opacity: .7; z-index: 1; pointer-events: none; letter-spacing: .08em; }
+.wfarena .sideL { left: 10px; color: var(--cyan, #5bc0de); }
+.wfarena .sideR { right: 10px; color: #e8a0a0; }
+.wflanes { position: absolute; inset: 28px 0 8px; z-index: 0; pointer-events: none; }
+.wflane { position: absolute; left: 0; right: 0; height: 33.333%; border-top: 1px dashed rgba(120,110,80,.18); }
+.wflane:first-child { border-top: none; }
+.wflane .tag { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); font-size: 10px; color: rgba(180,170,140,.45); letter-spacing: .12em; }
+.wflane.mine { box-shadow: inset 0 0 0 1px rgba(201,162,39,.22), inset 0 0 40px rgba(201,162,39,.06); }
+.wflane.healB::before, .wflane.healA::after { content: ''; position: absolute; top: 12%; bottom: 12%; width: 38%; border-radius: 50%; pointer-events: none; }
+.wflane.healB::before { left: 6%; box-shadow: inset 0 0 32px rgba(70,180,110,.26); }
+.wflane.healA::after { right: 6%; box-shadow: inset 0 0 32px rgba(200,70,70,.2); }
+.wffloor { position: absolute; inset: 28px 4px 6px; z-index: 2; }
+/* 個體卡：沿用怪物卡語彙，再加一點歪斜／浮動，避免排成表格 */
+.wfent { position: absolute; width: 8.2em; padding: 5px 8px 6px; border: 1px dashed #6a5a2a; background: #1b1810;
+  box-shadow: 0 3px 0 rgba(0,0,0,.4); z-index: 1; --wfrot: 0deg;
+  animation: wffloat 3.6s ease-in-out infinite; transition: box-shadow .25s, opacity .3s, filter .3s; }
+.wfent.foe { border-color: #6a3a3a; background: #1b1212; }
+.wfent.me { border-color: var(--gold, #c9a227); border-style: solid; background: #241e10;
+  box-shadow: 0 0 0 2px rgba(201,162,39,.45), 0 3px 0 rgba(0,0,0,.4); z-index: 6; animation-duration: 2.8s; }
+.wfent.cmd { border-style: solid; }
+.wfent.heal { border-color: #3a6a4a; }
+.wfent.hold { outline: 1px dashed var(--cyan, #5bc0de); outline-offset: 2px; }
+.wfent.pool { border-style: solid; border-color: #555; opacity: .9; min-width: 8.6em; }
+.wfent.atk { z-index: 7; filter: brightness(1.15); box-shadow: 0 0 10px rgba(201,162,39,.35), 0 3px 0 rgba(0,0,0,.4); }
+.wfent.hit { animation: wfshake .45s; }
+.wfent.killed { animation: wfshake .45s; background: rgba(120,30,30,.55); filter: grayscale(.45); }
+@keyframes wffloat { 0%,100% { transform: translateY(0) rotate(var(--wfrot)); } 50% { transform: translateY(-3px) rotate(var(--wfrot)); } }
+@keyframes wfshake { 0%,100% { transform: translateX(0) rotate(var(--wfrot)); } 30% { transform: translateX(-3px) rotate(var(--wfrot)); } 70% { transform: translateX(3px) rotate(var(--wfrot)); } }
+.wfent .nm { display: flex; gap: 4px; align-items: baseline; font-size: .82em; line-height: 1.2; }
+.wfent .nm b { color: var(--gold, #c9a227); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 6.8em; }
+.wfent.foe .nm b { color: #e8a0a0; }
+.wfent .meta { margin-left: auto; color: var(--dim, #999); font-size: 10px; flex: none; }
+.wfent .hpbar { margin-top: 4px; height: 6px; background: #262626; position: relative; overflow: hidden; }
+.wfent .hpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--cyan, #5bc0de); transition: width .4s; }
+.wfent.foe .hpbar i { background: var(--red, #d9534f); }
+.wfent.me .hpbar i { background: var(--gold, #c9a227); }
+.wfent .hpn { font-size: 10px; color: var(--dim, #999); margin-top: 1px; }
+.wfent .role { position: absolute; right: 4px; bottom: 3px; font-size: 10px; opacity: .5; }
+.wfent .dots { display: flex; gap: 2px; margin-top: 3px; flex-wrap: wrap; }
+.wfent .dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .7; }
 .wffeed { border-top: 1px dashed var(--line); padding-top: 4px; font-size: .86em; max-height: 7.5em; overflow: auto; }
 .wffeed .hot { color: var(--gold, #c9a227); }
 .wffeed .move { color: var(--cyan, #5bc0de); }
 .wffeed .heal { color: var(--green, #5cb85c); }
-.wfsq { height: 6px; background: var(--line); margin-top: 2px; position: relative; overflow: hidden; }
-.wfsq i { position: absolute; left: 0; top: 0; bottom: 0; }
-.wfside.me .wfsq i { background: var(--cyan, #5bc0de); }
-.wfside.foe .wfsq i { background: var(--red, #d9534f); }
+@media (max-width: 720px) {
+  .wfent { width: 7em; font-size: .92em; }
+  .wfarena { min-height: 380px; }
+}
+
 /* 戰場重播 */
 .bscene { margin: 6px 0; padding: 6px; border: 1px solid var(--line, #444); border-radius: 6px; background: rgba(0,0,0,.18); }
 .bslegend { display: flex; gap: 10px; flex-wrap: wrap; margin: 2px 0 4px; }
