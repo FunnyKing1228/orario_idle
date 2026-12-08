@@ -64,6 +64,6 @@ t('玩家留在陣裡', w2.mass && w2.mass.units.some((u) => u.pc));
 // 偉業：在鬥技場打倒高等級的人
 { const w3 = WM._nw.declareWar('apollo', 'hestia', true); w3.rule = 'annihilate'; w3.ruleN = '殲滅戰'; w3.phase = 'fight'; w3.prize = 1000; for (const n of W.npcs.filter((x) => x.st === 'hurt')) n.st = 'town';
   c.lv = 1; c.exc = 0; E.toTown(c); c.loc = { town: true }; c.trip = null; const e3 = WM._nw.warGo(c); const ar3 = WM._nw.wx(c).arena;
-  if (e3 === null && ar3) { ar3.i = ar3.list.length - 1; const foe = ar3.list[ar3.i]; const m = { k: 'w_foe', n: foe.n, hp: 0, maxhp: 1, lv: foe.lv }; c.loc = { f: 0, zone: 'arena' }; H.run('kill', c, m);
+  if (e3 === null && ar3) { ar3.i = ar3.list.reduce((b, x, i, a) => (x.lv > a[b].lv ? i : b), 0); const foe = ar3.list[ar3.i]; if (!(foe.lv > 1)) foe.lv = 3; /* 隨機名單偶爾全是 Lv1：固定成高等級，測的是偉業不是抽籤 */ const m = { k: 'w_foe', n: foe.n, hp: 0, maxhp: 1, lv: foe.lv }; c.loc = { f: 0, zone: 'arena' }; H.run('kill', c, m);
     t('打倒高等級的人有偉業', foe.lv > 1 && c.exc >= 3, [foe.lv, c.exc]); } else t('第三場出陣', false, e3); }
 console.log(`mass: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
