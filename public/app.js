@@ -844,7 +844,7 @@ function renderGearTab(v) {
     const newN = G.inv.filter((x) => x.isNew).length;
     h += `<section class="gsec"><div class="sech"><b>背包</b><span class="dim small ${G.inv.length >= G.max ? 'down' : G.inv.length >= G.max * .9 ? 'warn-t' : ''}">${G.inv.length}/${G.max}</span>${newN ? `<span class="new">新 ${newN}</span>` : ''}<span class="sp"></span>${newN ? '<button class="btn small" data-act="seen">全部看過</button>' : ''}
       <label class="sort dim small">排序<select id="iSort">${Object.entries(SORTS).map(([k, n]) => `<option value="${k}" ${invSort === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-      <div class="chips">${['all', ...CAT.slots].map((s) => { const n = cnt(s); return `<button class="chip ${invSlot === s ? 'on' : ''}" data-islot="${s}" ${n || s === 'all' || invSlot === s ? '' : 'disabled'}>${s === 'all' ? '全部' : esc(SN(s))}<i>${n}</i></button>`; }).join('')}</div>
+      <div class="chips">${['all', ...CAT.slots].map((s) => { const n = cnt(s); return `<button class="chip ${invSlot === s ? 'on' : ''}" data-islot="${s}" ${dis(!(n || s === 'all' || invSlot === s), `背包裡沒有${s === 'all' ? '' : SN(s)}`)}>${s === 'all' ? '全部' : esc(SN(s))}<i>${n}</i></button>`; }).join('')}</div>
       <div class="ilist">`;
     h += list.length ? list.map((it) => invRow(it) + (cur && cur.id === it.id ? gearDetail(it, town) : '')).join('')
       : `<div class="empty-s">${G.inv.length ? `背包裡沒有${esc(SN(invSlot))}。<button class="btn small" data-islot="all">看全部</button>` : '背包是空的。打怪會掉裝備，商店也買得到。'}</div>`;
