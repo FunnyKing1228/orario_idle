@@ -93,6 +93,7 @@ function run(weapon, seed) {
 function mkBot(idx, weapon, world, now, bots) {
   const id = idx ? 'bot' + (idx + 1) : 'bot';
   const c = E.newChar(id, id, weapon);
+  if (process.env.RACE) c.race = process.env.RACE; // W2 種族 sim
   world.chars[id] = c;
   const lead = () => !c.coop || PY.CO().grp(c) && String(PY.CO().grp(c).lead) === String(c.id);
   const leadC = () => { const g = PY.CO().grp(c); return g ? world.chars[g.lead] : c; };

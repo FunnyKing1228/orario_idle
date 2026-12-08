@@ -198,7 +198,8 @@ function npcStats(n) {
   const sum = (NPC_SUM[lv] + NPC_SPAN[lv] * prog) * (n.pers === 'lazy' ? .93 : 1) * (.95 + hashK(n.id) * .1);
   const w = { ...(ST_W[n.wt] || ST_W.sword) }, pm = ST_P[n.pers] || {};
   if (n.role === 'heal') { w.mag = Math.max(w.mag, .4); w.end += .04; }
-  for (const k of Object.keys(w)) w[k] *= (pm[k] || 1) * (.92 + hashK(n.id + k) * .16);
+  const rg = require('./race').raceG(require('./race').npcRace(n)); // W2 種族的偏重
+  for (const k of Object.keys(w)) w[k] *= (pm[k] || 1) * (.92 + hashK(n.id + k) * .16) * (rg[k] || 1);
   const tot = Object.values(w).reduce((a, b) => a + b, 0), st = {};
   for (const k of Object.keys(w)) st[k] = Math.round(sum * w[k] / tot);
   // 升過 N 次級＝每一級都有一項練到 D（500）：主能力至少 500×(Lv−1)，再加上這一級練到哪裡（使用者 12-08：Lv.4 卻沒有一項過 1500 不合理）
@@ -3507,7 +3508,7 @@ function npcView(c, n) {
     work: `在${(WD.WORKPLACE[n.pers] || ['城裡'])[Math.floor(hashK(n.id) * (WD.WORKPLACE[n.pers] || ['']).length)]}打工`, guard: '駐守本部', train: '在訓練場特訓', party: '跟冒險者同行' }[n.st] || '';
   if (!known) return { id: n.id, known: false, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), lv: null, st: n.st === 'dead' ? st : '', dead: n.st === 'dead', wt: WD.WEAPN[n.wt] };
   return { id: n.id, known: true, n: n.n, alias: n.alias, ruby: n.ruby, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), famK: n.fam, lv: n.lv, tier: npcTier(n), wt: WD.WEAPN[n.wt], pers: WD.PERS[n.pers].n, style: n.style, intro: n.intro,
-    st, stK: n.st, dead: n.st === 'dead', aff: Math.round(affOf(c, n)), best: n.best, mine: n.fam === d.god, rn: WD.ROLEN[n.role] || '', role: n.role };
+    st, stK: n.st, dead: n.st === 'dead', aff: Math.round(affOf(c, n)), best: n.best, mine: n.fam === d.god, rn: WD.ROLEN[n.role] || '', role: n.role, race: (require('./race').RACE[require('./race').npcRace(n)] || {}).n || '' };
 }
 H.on('view', (c) => {
   if (!c.wd) return {};

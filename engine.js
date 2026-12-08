@@ -153,7 +153,7 @@ function gain(c, k, base, ratio) {
   if (!c.sess) return;
   const cur = c.st[k] + c.pend[k];
   if (cur >= 999) return;
-  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1) * (D.WTYPE[gw(c).t].gk || 1) * lvGK(c.lv); // gk：四種武器 8 小時的成長拉平（sim 校準）
+  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1) * (D.WTYPE[gw(c).t].gk || 1) * lvGK(c.lv) * H.mul('gainK', c, k); // gainK：種族的成長偏重（race.js）。gk：四種武器 8 小時的成長拉平（sim 校準）
   c.pend[k] = Math.min(999 - c.st[k], c.pend[k] + g);
   // 全身鍛鍊：身體能力（力、耐、靈、敏）的成長，有一部分會分給落後太多的身體能力（不到最高的 40%）。
   // 落後越多分得越多；總量從係數扣回來（GAIN_K 跟著調），所以不會比較快，只是比較平均。
@@ -1077,4 +1077,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './msword', './mwep', './accfx', './school', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./race', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './msword', './mwep', './accfx', './school', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

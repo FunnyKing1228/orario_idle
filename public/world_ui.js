@@ -365,7 +365,7 @@
       h += `<div class="wfm ${hurt ? 'hurt' : ''} ${n.inp ? 'inp' : ''}">
         <div class="wch"><b class="wfn" data-wnpc="${n.id}">${esc(n.n)}</b><span class="wrole ${ROLE_CLS[n.role] || ''}">${esc(n.rn)}</span><span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}</div>
         ${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}
-        <div class="dim small">${esc(n.wt)}・${esc(n.pers)}・<span class="${hurt ? 'red' : n.inp ? 'cyan' : n.trap ? 'orange' : ''}">${esc(n.st)}</span></div>
+        <div class="dim small">${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}・${esc(n.pers)}・<span class="${hurt ? 'red' : n.inp ? 'cyan' : n.trap ? 'orange' : ''}">${esc(n.st)}</span></div>
         <div class="small wfst" title="力/耐/靈/敏/魔 ${n.st6.str}/${n.st6.end}/${n.st6.dex}/${n.st6.agi}/${n.st6.mag}">能力 Σ${fmt(n.pw)} ${n.nlv != null ? `<span class="dim">偉業</span>${pbar(n.nlv, 'g')}` : ''}</div>
         ${my.mng ? `<div class="wjobs">${JOB_ORDER.map((k) => `<button class="wjb ${n.job === k ? 'on' : ''}" data-wa="w_job" data-wid="${n.id}" data-wk="${k}" ${k === 'train' && !my.training ? 'disabled title="要先蓋訓練場"' : `title="${esc(my.jobs[k].d)}"`}>${esc(my.jobs[k].n)}</button>`).join('')}</div>` : ''}
         <div class="small wfp">${n.inp ? '<span class="cyan">正跟你同行</span>' : n.pwhy ? `<span class="dim">組隊：${esc(n.pwhy)}</span>` : '<span class="green">可以組隊</span>'}${my.mng && town && !n.inp ? `<span class="sp"></span><button class="wlink" data-wa="w_dismiss" data-wid="${n.id}" data-wk="${esc(n.n)}">送走</button>` : ''}</div>
@@ -594,7 +594,7 @@
         h += `<div class="wroster">${L.map((n) => n.pc
           ? `<div class="wnpc known wpc ${n.me ? 'me' : ''}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, 0)} <span class="green small">${n.me ? '你' : '冒險者'}</span></div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="dim small">最深 B${n.best}</div></div>`
           : n.known
-          ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
+          ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
           : `<div class="wnpc ${n.dead ? 'dead' : ''}"><div><b class="dim">？？？</b></div><div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.dead ? '・' + esc(n.st) : ''}</div></div>`).join('')}</div>`;
         return h + '<div class="dim small">在地下城碰面、在酒館聊上幾句，認識的人就多了。</div>';
       }
@@ -666,7 +666,7 @@
   }
   function npcCard(n, town, tav) {
     return `<div class="wncard ${n.dead ? 'dead' : ''}"><div class="wch"><b>${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}</div>
-      <div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}</div>
+      <div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}</div>
       <div class="small">${esc(n.style)}</div><div class="wq">「${esc(n.intro)}」</div>
       <div class="small">好感度 ${bar(n.aff)} <b class="${n.aff < 0 ? 'red' : n.aff >= 60 ? 'green' : ''}">${n.aff}</b> ${affTxt(n.aff)}${n.mine ? ' <span class="green">家人</span>' : ''}</div>
       ${n.dead ? '' : `<div class="row">${tav ? `<button class="btn small" data-wa="w_treat" data-wid="${n.id}">請喝一杯（₣80）</button><button class="btn small" data-wa="w_treat" data-wid="${n.id}" data-wk="gift">送禮（₣600）</button><button class="btn small" data-wa="w_invite" data-wid="${n.id}" ${dis(n.aff < 60 || n.mine, n.mine ? '已經是家人了' : '好感度 60 以上才能邀請')}>邀請入團</button>` : ''}

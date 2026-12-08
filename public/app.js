@@ -42,7 +42,7 @@ function reloadSoon() {
 function onMsg(m) {
   if (m.t === 'build') { if (buildV && m.v !== buildV) reloadSoon(); else buildV = m.v; return; }
   $('conn').hidden = true;
-  if (m.t === 'create') return showCreate(m.weapons);
+  if (m.t === 'create') return showCreate(m.weapons, m.races);
   if (m.t === 'err') { if (!$('create').hidden) { $('cErr').textContent = m.s; $('cGo').disabled = false; return; } return toast(m.s); }
   if (m.t === 'chat') return addChat(m.l, m.full);
   if (m.t === 'preview') return onPreview(m);
@@ -63,18 +63,23 @@ function onMsg(m) {
 const once = (k, val, fn) => { const s = typeof val === 'string' ? val : JSON.stringify(val); if (keys[k] === s) return; keys[k] = s; fn(); };
 
 // ---------------- 創角 ----------------
-function showCreate(weapons) {
+let race = 'human';
+const RACE_ST = { str: '力', end: '耐', dex: '靈', agi: '敏', mag: '魔' };
+const raceGrow = (g) => Object.entries(g).filter(([, v]) => v !== 1).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${RACE_ST[k]}${v > 1 ? '↑' : '↓'}`).join(' ') || '五項平均';
+function showCreate(weapons, races) {
   $('game').hidden = true; $('create').hidden = false;
   $('cWeapons').innerHTML = weapons.map((w) => `<button class="btn" data-w="${w.k}" role="radio" aria-checked="${weapon === w.k}"><b>${esc(w.type)}</b><span class="dim small">${esc(w.n)}</span><small>${esc(w.d)}</small></button>`).join('');
   const pickW = (b) => { weapon = b.dataset.w; for (const x of $('cWeapons').children) { x.classList.toggle('sel', x === b); x.setAttribute('aria-checked', x === b); } $('cErr').textContent = ''; };
   $('cWeapons').onclick = (e) => { const b = e.target.closest('[data-w]'); if (b) pickW(b); };
+  $('cRaces').innerHTML = (races || []).map((r) => `<button class="btn${race === r.k ? ' sel' : ''}" data-r="${r.k}" role="radio" aria-checked="${race === r.k}"><b>${esc(r.n)}</b><span class="dim small">${esc(raceGrow(r.g))}</span><small>${esc(r.d)}</small></button>`).join('');
+  $('cRaces').onclick = (e) => { const b = e.target.closest('[data-r]'); if (!b) return; race = b.dataset.r; for (const x of $('cRaces').children) { x.classList.toggle('sel', x === b); x.setAttribute('aria-checked', x === b); } };
   const go = () => {
     const name = $('cName').value.trim();
     if (!name) { $('cName').focus(); return ($('cErr').textContent = '先取個名字。'); }
     if (/\s|[<>&"']/.test(name)) { $('cName').focus(); return ($('cErr').textContent = '名字不能有空白和 < > & " \' 這些符號。'); }
     if (!weapon) return ($('cErr').textContent = '選一種武器。');
     $('cErr').textContent = ''; $('cGo').disabled = true; setTimeout(() => { $('cGo').disabled = false; }, 1500);
-    ws.send(JSON.stringify({ t: 'create', name, weapon }));
+    ws.send(JSON.stringify({ t: 'create', name, weapon, race }));
   };
   $('cGo').onclick = go;
   $('cName').onkeydown = (e) => { if (e.key === 'Enter') go(); };
@@ -250,7 +255,7 @@ function render(m) {
   once('w', m.w, () => { $('wstat').innerHTML = `在線 <b>${m.w.online}</b> ・ 狩獵中 <b>${m.w.hunting}</b> ・ 冒險者 <b>${m.w.total}</b><span class="front">最前線：B ${m.w.deepest}</span>`; });
 
   // 左：角色卡
-  $('name').textContent = v.name; $('wtype').textContent = `「${v.wtype}」`; $('lv').textContent = v.lv;
+  $('name').textContent = v.name; $('wtype').textContent = `「${v.wtype}」${v.raceN ? '・' + v.raceN : ''}`; $('lv').textContent = v.lv;
   const pct = v.hp / v.maxhp;
   $('hpBar').style.width = (pct * 100) + '%';
   $('hpWrap').classList.toggle('low', pct < .3);
@@ -577,6 +582,7 @@ function cmpTarget(it, off) {
 const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知</b><span class="sp"></span><input id="rulesQ" type="search" class="winp" placeholder="找條目…" aria-label="搜尋冒險者須知" style="width:10em"></div><div id="rulesNone" class="dim small" hidden>沒有寫到這個的條目。</div>' + [
   ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。升級要兩個條件：偉業夠多、至少一項能力到 D。Lv3 以後，在比自己等級低的人待的樓層（B1–18 是 Lv2 以下、B19–36 是 Lv3 以下……）拿到的偉業只算四分之一，想往上爬就得去夠深的地方找強敵。等級越高，身體越不容易再長：Lv1 照常，Lv2 起每次打怪累積的能力是 Lv1 時的八成，Lv3 七成，之後每升一級再少一成（最低一成）；其他冒險者也一樣，越往上升級越慢。側欄的升級描述把滑鼠移上去可以看到精確數字。升級後能力從頭累積，之前的會留在身上；之後每次更新恩惠，過去每一級也會跟著長：往回第一級拿這次成長的 25%，第二級 50%，以此類推（每一級每項最多 999）。在「設定」勾「暫緩升級」，就能留在這一級多練，想升的時候再到主神那裡升。'],
   ['戰術清單', '條件由上往下檢查，第一個成立的就執行。「目標正在蓄力／詠唱」可以接能打斷的武技或「防禦姿態」；「敵人數 ≥ 2」適合範圍武技；「自己 HP &lt; 45%」適合喝藥。目標類的條件會讓行動打向符合條件的那隻怪。「手動使用」會插隊成為下一次出手。'],
+  ['種族', '冒險者生下來就有種族，登錄時選，之後不能換（以前登錄、還沒選的，到「設定 › 恩惠」選一次）。種族決定身體往哪裡長：五項能力的成長倍率加起來一樣，只是偏重不同（最多 ±15%），不會讓誰練得比較快。另外每個種族有一點天生的長處。人類：五項平均，HP +3%。精靈：魔力 ↑、耐久 ↓，精神力 +10%。半精靈：偏魔力，精神力 +5%、HP +1%。矮人：耐久、力量 ↑，敏捷 ↓，HP +6%、防禦 +2。獸人：敏捷 ↑、魔力 ↓，速度 +2%。小人族：靈巧、敏捷 ↑，力量 ↓，迴避 +2%。亞馬遜：力量、敏捷 ↑，耐久、魔力 ↓，攻擊 +2%。其他冒險者也各有種族，名冊上看得到。'],
   ['探索與樓梯', '在你到過最深的那層狩獵、打倒怪物，探索度會累積（側欄的「探索 %」），滿了就找到往下的樓梯。有些樓梯公會規定要到某個等級才准下去，找到了也要等升級。B18 的安全樓層是冒險者自己的城市，往下的路大家都知道：一到里維拉就算找到了。'],
   ['身上的加成', '行動列「⚙」旁邊會列出現在身上的加成：世界的祝福（還剩多久）、吃過的餐點、眷族的加成。滑鼠移上去可以看到內容。戰鬥中的狀態（戰意、中毒…）在左邊的角色卡上。'],
   ['武技熟練度', '用某種武器出手一次，那種武器的熟練度 +1，到了門檻就學會新招。換武器類型，招式和流派都要重練。'],
@@ -1026,7 +1032,7 @@ function renderTab0(v) {
   if (tab === 'gear') { renderGearTab(v); pvSync(v); }
   else if (tab === 'forge') renderForge(v);
   else if (tab === 'shop') { renderShop(v); pvSync(v); }
-  if (tab === 'tactic') once('tactic', [v.tactic, v.potCost, G && G.filter], () => {
+  if (tab === 'tactic') once('tactic', [v.tactic, v.potCost, G && G.filter, v.race], () => {
     const t = v.tactic, page = $('tab-tactic'), top = page.scrollTop;
     page.innerHTML = `<section class="gsec"><div class="sech"><b>生存設定</b></div>
       <div class="slider"><label for="tPot">HP 低於 <b id="tPotV">${t.potAt ?? 45}%</b> 就喝藥</label><input type="range" min="0" max="90" step="5" id="tPot" value="${t.potAt ?? 45}"></div>
@@ -1036,7 +1042,9 @@ function renderTab0(v) {
       <div class="slider"><label for="tMino">遇到牛頭人（異常事態）來不及決定時</label><select id="tMino"><option value="flee" ${t.mino !== 'fight' ? 'selected' : ''}>逃跑</option><option value="fight" ${t.mino === 'fight' ? 'selected' : ''}>迎戰</option></select></div></section>
       <section class="gsec"><div class="sech"><b>恩惠</b></div>
       <label class="check"><input type="checkbox" id="tHold" ${t.lvHold ? 'checked' : ''}><span></span>暫緩升級</label>
-      <div class="dim small">更新恩惠時只加能力、不升級。想升的時候再到主神那裡說一聲。</div></section>
+      <div class="dim small">更新恩惠時只加能力、不升級。想升的時候再到主神那裡說一聲。</div>${v.races ? `
+      <div class="slider"><label for="tRace">種族</label><select id="tRace">${v.races.map((r) => `<option value="${r.k}">${esc(r.n)}（${esc(raceGrow(r.g))}）</option>`).join('')}</select> <button class="btn" id="tRaceGo">就是這個</button></div>
+      <div class="dim small" id="tRaceD">${esc(v.races[0].d)}</div>` : `<div class="dim small">種族：${esc(v.raceN || '')}</div>`}</section>
       <section class="gsec"><div class="sech"><b>戰術清單</b></div>
       <div class="small">每次輪到你出手要做什麼（撤退、武技、魔法…）在「戰術清單」裡排：從上往下檢查，第一條成立的就做。</div>
       <div><button class="btn" data-tabgo="arts">編輯戰術清單 ›</button></div></section>` + filterHtml();
@@ -1047,6 +1055,7 @@ function renderTab0(v) {
     const commit = () => cmd('tactic', { potAt: +$('tPot').value, engageAt: +$('tEng').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
     $('tMino').onchange = commit;
     $('tHold').onchange = () => cmd('tactic', { lvHold: $('tHold').checked });
+    if ($('tRace')) { $('tRace').onchange = () => { const r = v.races.find((x) => x.k === $('tRace').value); $('tRaceD').textContent = r ? r.d : ''; }; $('tRaceGo').onclick = () => { const r = v.races.find((x) => x.k === $('tRace').value); if (r && confirm(`${r.n}：${r.d}\n種族選了就不能換。確定？`)) cmd('race', { k: r.k }); }; }
     $('tEng').oninput = upd; $('tEng').onchange = commit;
     $('tPot').oninput = () => { $('tPotV').textContent = $('tPot').value + '%'; }; $('tPot').onchange = commit;
     $('tStop').onchange = commit;

@@ -166,7 +166,7 @@ wss.on('connection', (ws, req) => {
       if (old && old !== ws.key) setOnline(old); // 同一條連線換了身分：舊的角色要標成離線
       setOnline(ws.key);
       const c = world.chars[ws.key];
-      if (!c) return send(ws, { t: 'create', weapons: Object.entries(D.WEAP).map(([k, w]) => ({ k, n: w.n, type: D.WTYPE[w.t].n, d: D.WEAP_DESC[k] })) });
+      if (!c) return send(ws, { t: 'create', weapons: Object.entries(D.WEAP).map(([k, w]) => ({ k, n: w.n, type: D.WTYPE[w.t].n, d: D.WEAP_DESC[k] })), races: require('./race').list() });
       ws.lastLog = 0;
       send(ws, { t: 'chat', l: world.chat, full: true });
       send(ws, CATALOG);
@@ -179,6 +179,7 @@ wss.on('connection', (ws, req) => {
       if (!name) return send(ws, { t: 'err', s: '名字不能是空的。' });
       if (Object.values(world.chars).some((c) => c.name === name)) return send(ws, { t: 'err', s: '這個名字已經有人用了。' });
       const c = E.newChar(ws.key, name, m.weapon);
+      if (m.race) E.command(c, { a: 'race', k: String(m.race) }); // W2 開局選的種族
       c.online = true; c.lastSeen = Date.now();
       E.log(c, 'sys', `${name}，歡迎來到迷宮都市歐拉麗。先去地下城的第 1 層看看吧。`);
       world.chars[ws.key] = c; save(ws.key);
