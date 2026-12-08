@@ -186,6 +186,9 @@ function tick(c, p) {
 
 function fire(c, p) {
   const f = c.loc.f, z = X.area(c);
+  // 異端兒說過「後面有縫」：人到位就一定找到（K2→G-2）
+  const tip = c.wd && c.wd.xen && c.wd.xen.room;
+  if (tip && tip.f === f && tip.zone === (c.loc && c.loc.zone) && f >= 19) { room(c, f, D.floorK(f), tip); return; }
   const ok = Object.entries(EV).filter(([k, v]) => f >= v.f && (!v.to || f <= v.to) && (!v.maxLv || c.lv <= v.maxLv)
     && !(k === 'party' && z.cap <= 1) && !(k === 'mino' && c.cnt.minoSeen && X.rnd() < .5));
   const H_ = require('./hooks'), ep = H_.api.ecoP ? H_.api.ecoP(c) : 0; // 地城的生態：壓力高，強化種的比例變高（事件總頻率不變）
@@ -234,24 +237,28 @@ function fire(c, p) {
 // 隱藏房間（B19 以後）：寶箱、強化種的巢、古代冒險者的遺物
 const ROOM_LOOK = { 19: '巨樹的根縫', 25: '瀑布後面', 28: '骸骨堆的後面', 37: '白色牆壁的裂縫', 38: '岩壁深處', 49: '荒野的岩洞' };
 const roomLook = (f) => { let s = '岩壁後面'; for (const [k, v] of Object.entries(ROOM_LOOK)) if (f >= +k) s = v; return s; };
-function room(c, f, fk) {
+function room(c, f, fk, tip) {
+  tip = tip || (c.wd && c.wd.xen && c.wd.xen.room && c.wd.xen.room.f === f && c.wd.xen.room.zone === (c.loc && c.loc.zone) ? c.wd.xen.room : null);
   cnt(c, 'room');
-  const r = X.rnd(), where = roomLook(f);
-  if (r < .3) { // 強化種的巢：直接引出強化種（打倒照一般強化種算）
+  const guided = !!tip, who = tip && tip.who, r = X.rnd(), where = guided && tip.zn ? tip.zn : roomLook(f);
+  if (guided && c.wd && c.wd.xen) { c.wd.xen.room = null; if (c.wd.ver != null) c.wd.ver++; }
+  const lead = guided ? `照著${who}說的，你摸到了「${where}」後面的縫——` : `${where}有一個隱藏的房間`;
+  if (!guided && r < .3) { // 強化種的巢：直接引出強化種（打倒照一般強化種算）；照提示來的不當陷阱
     c.ev.cur = { k: 'elite', t: 60, spawned: false };
-    tell(c, 'rare ev', `【發現】${where}有一個隱藏的房間——地上堆滿了啃過的魔石。裡面的東西抬起了頭。`);
+    tell(c, 'rare ev', `【發現】${lead}——地上堆滿了啃過的魔石。裡面的東西抬起了頭。`);
     return;
   }
   for (const x of crew(c)) {
-    if (r < .8) { // 寶箱
-      const v = Math.round(f * 300 * fk * (1 + X.rnd())); x.money += v;
-      X.log(x, 'loot ev', `【發現】${where}有一個隱藏的房間，角落放著一個生鏽的寶箱。裡面有 ₣${fmt(v)}。`);
-      if (X.rnd() < .5) { const it = I.makeItem(X.R, { band: I.bandOf(f), q: X.rnd() < .25 ? 'named' : 'rare', f }); X.pickUp(x, it); }
+    if (guided ? r < .7 : r < .8) { // 寶箱（照提示：錢稍好、比較常有裝備）
+      const v = Math.round(f * 300 * fk * (1 + X.rnd()) * (guided ? 1.35 : 1)); x.money += v;
+      X.log(x, 'loot ev', `【發現】${lead}${guided ? '裡面' : '，角落'}放著一個生鏽的寶箱。裡面有 ₣${fmt(v)}。`);
+      if (X.rnd() < (guided ? .7 : .5)) { const it = I.makeItem(X.R, { band: I.bandOf(f), q: X.rnd() < (guided ? .35 : .25) ? 'named' : 'rare', f }); X.pickUp(x, it); }
     } else { // 古代冒險者的遺物
       const n = D.rmatName('gold'), q = D.rtierOfF(f); x.bag[n] = (x.bag[n] || 0) + q; x.invVer++;
-      X.log(x, 'loot ev', `【發現】${where}有一個隱藏的房間，裡面躺著一副很久以前的冒險者的骨骸。手裡握著一塊「${n}」。你替這位前輩闔上了頭盔的面罩。`);
+      X.log(x, 'loot ev', `【發現】${lead}${guided ? '裡面' : '，裡面'}躺著一副很久以前的冒險者的骨骸。手裡握著一塊「${n}」。你替這位前輩闔上了頭盔的面罩。`);
     }
   }
+  if (guided) tell(c, 'sys ev', `${who}沒有說錯。縫隙在你身後合上了。`);
 }
 
 // 遺落的背包（組隊時每個人各一份）
