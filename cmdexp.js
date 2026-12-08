@@ -1,0 +1,137 @@
+'use strict';
+// Y2 交給指揮官（使用者 12-08）：「交給指揮官安排」「跟著他走、聽他的安排」「組織大團隊」
+// 「交給指揮官判斷這個團隊大概能走到哪，決定要去什麼樓層」
+// 遠征頁按「交給指揮官」→ 眷族的指揮官看名單（你、能下去的家人、治療），估這個團隊走得到哪，
+// 定目標、補給、後援隊（大團隊），說出理由；你點頭就出發。
+// 遠征中：他決定什麼時候往下、在哪一層磨練幾隻、什麼時候圍攻樓層主、什麼時候撤退；抵達目標後帶大家回地面。
+// 指揮越高，估得越準（低指揮會太保守或太冒進，性格決定偏哪邊）。每 7 天左右他也會自己召集。
+// 遠征本身照 K8／W5 的規則（Lv.3 以後、補給、營地、後援小隊）；這裡不改任何數值。
+const H = require('./hooks');
+const D = require('./data');
+const X = () => require('./world')._api();
+const PX = () => require('./world')._pexp;
+const CMD = () => require('./command');
+
+const CX = { lvDepth: [[1, 8], [2, 16], [3, 26], [4, 38], [5, 47], [6, 52]], errMax: 5, train: 6, gap: 20, call: 7, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50 };
+// 公會的等級門檻（fun.js GATE）：B13 Lv2、B19 Lv3、B37 Lv4、B49 Lv5
+const GATE = [[49, 5], [37, 4], [19, 3], [13, 2]];
+const gateMax = (lv) => { let m = D.MAX_FLOOR; for (const [f, need] of GATE) if (lv < need) m = Math.min(m, f - 1); return m; };
+const BOLD = { proud: 1, hot: 1, greedy: .6, cunning: .3, friendly: 0, gentle: -.3, serious: -.2, cold: 0, lazy: -.6, timid: -1 };
+const hash = (s) => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967296; };
+function depthOf(lv) {
+  const T = CX.lvDepth; if (lv <= T[0][0]) return T[0][1];
+  for (let i = 1; i < T.length; i++) if (lv <= T[i][0]) { const [a, fa] = T[i - 1], [b, fb] = T[i]; return fa + (fb - fa) * (lv - a) / (b - a); }
+  return T[T.length - 1][1];
+}
+
+// 指揮官的判斷：回 { err } 或計畫
+function judge(c) {
+  const A = X(), P = PX(), d = A.wdOf(c), g = d.god;
+  if (!g) return { err: '要先加入眷族。' };
+  if ((c.lv || 1) < P.PEXP.minLv) return { err: `要 Lv.${P.PEXP.minLv} 才能參加遠征。` };
+  const cm = CMD().commander(g); if (!cm) return { err: '眷族裡沒有能帶隊的人。' };
+  const pool = P.corpsPool(c);
+  if (!pool.some((n) => n.id === cm.id)) return { err: `指揮官${cm.n}現在沒辦法帶隊（${cm.st === 'hurt' ? '在養傷' : cm.st === 'exp' ? '在遠征' : '不在城裡'}）。` };
+  const cap = P.corpsCap(c), team = [cm, ...pool.filter((n) => n.id !== cm.id)].slice(0, cap);
+  if (team.length < 2) return { err: `${cm.n}看了看名單，搖頭：「人太少了。」` };
+  const lvs = team.map((n) => n.lv || 1).sort((a, b) => b - a), top = lvs.slice(0, 6), avg = top.reduce((a, b) => a + b, 0) / top.length;
+  const heal = team.filter((n) => n.role === 'heal').length;
+  const teamLv = .5 * lvs[0] + .5 * avg + .15 * Math.log2(team.length + 1) + .1 * Math.min(3, heal);
+  const realLv = .6 * (c.lv || 1) + .4 * teamLv, real = depthOf(realLv);
+  // 指揮越高，誤差越小；偏哪邊看性格（每個人固定）
+  const cmd = CMD().cmdOf(cm), err = CX.errMax * (1 - Math.min(90, cmd) / 90);
+  const bold = (BOLD[cm.pers] || 0) * .6 + (hash(cm.id + 'bold') - .5) * .8;
+  const est = Math.round(real + bold * err + (A.rnd() - .5) * err);
+  const mf = c.maxFloor || 1, hi = Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead, gateMax(c.lv || 1));
+  if (hi <= mf) return { err: `${cm.n}：「公會不會讓你再往下了。先把等級提上來。」` };
+  const to = Math.max(mf + 1, Math.min(hi, est));
+  // 補給：照要推進的層數和人數；指揮 50 以上會多帶信號彈（付得起的話）、人多帶乾糧
+  let sup = Math.min(P.PEXP.supMax + team.length * P.CORPS.sup, CX.supBase + CX.supPer * (to - mf + 1) + Math.ceil(team.length / 2));
+  const KIT = require('./world')._kit;
+  const kit = [];
+  if (team.length >= 8) kit.push('ration');
+  if (cmd >= CX.flareCmd) kit.push('flare');
+  const costOf = (s, K) => s * P.PEXP.supCost + K.reduce((a, k) => a + KIT.kitCost(k, to), 0);
+  const fund = g && A.famState(g) ? Math.floor(A.famState(g).fund || 0) : 0, can = fund + (c.money || 0);
+  while (kit.length && costOf(sup, kit) > can) kit.pop();
+  while (sup > 10 && costOf(sup, kit) > can) sup -= 5;
+  sup = Math.max(10, sup);
+  const cost = costOf(sup, kit);
+  if (cost > can) return { err: `${cm.n}算了算帳：「這次的補給要 ₣${A.fmt(cost)}，眷族現在付不出來。」` };
+  // 他說的話
+  const lvTxt = lvs[0] === lvs[lvs.length - 1] ? `清一色 Lv.${lvs[0]}` : `主力 Lv.${Math.round(avg)}、最高 Lv.${lvs[0]}`;
+  const read = est - Math.round(real), mood = read >= 2 ? '「我覺得還能再往下推一點。」' : read <= -2 ? '「保險起見，這次不要太深。」' : '「差不多就是這樣。」';
+  const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, est)}。」${est > hi ? `「不過公會只准我們到 B${hi}。」` : ''}${mood}`;
+  return { cm: cm.id, cmN: cm.n, cmd, to, sup, kit, cost, ids: team.map((n) => n.id), n: team.length, heal, why, mf, day: A.clock().day };
+}
+
+function ask(c) {
+  const A = X(), d = A.wdOf(c);
+  if (!c.loc || !c.loc.town || c.trip) return '要在地面才能找指揮官商量。';
+  if (d.pexp) return '已經有一支遠征了。';
+  const J = judge(c); if (J.err) return J.err;
+  d.cxPlan = J; d.ver++;
+  H.api.log(c, 'sys', `【遠征】${J.why}目標 B${J.to}，補給 ${J.sup} 份${J.kit.length ? `，帶${J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n).join('、')}` : ''}（₣${A.fmt(J.cost)}）。`);
+  return null;
+}
+function go(c) {
+  const A = X(), d = A.wdOf(c), J = d.cxPlan;
+  if (!J) return '先找指揮官商量。';
+  if (J.day !== A.clock().day) { d.cxPlan = null; d.ver++; return '那是昨天的計畫了，再問一次。'; }
+  const e = PX().pexpStart(c, J.to, J.sup, J.ids.length, J.kit, J.ids); if (e) return e;
+  const x = PX().pexpOf(c); x.cmd = { id: J.cm, n: J.cmN, fk: {}, t: 0 };
+  d.cxPlan = null; d.cxCall = null;
+  H.api.log(c, 'feat', `【遠征】${J.cmN}：「出發。跟緊我。」——全隊直接往 B${J.mf} 下去。`);
+  const f = Math.min(c.maxFloor || 1, J.mf), z = D.FLOORS[f].areas[0].k;
+  const er = require('./engine').goDungeon(c, f, z);
+  if (er) H.api.log(c, 'sys', `【遠征】${J.cmN}：「……先等等。」（${er}）`);
+  A.W.ver++; d.ver++; return null;
+}
+function cancel(c) { const d = X().wdOf(c); d.cxPlan = null; d.ver++; return null; }
+
+// 遠征中：每打倒一隻怪看一次（戰鬥中不動）
+function lead(c) {
+  const P = PX(), x = P.pexpOf(c); if (!x || !x.cmd || !c.loc || c.loc.town || c.trip || !c.loc.f) return;
+  if ((c.mons || []).length) return;
+  const A = X(), sec = A.W.sec || 0; if (sec - (x.cmd.t || 0) < CX.gap) return;
+  const f = c.loc.f, say = (s) => { H.api.log(c, 'ev', `【${x.cmd.n}】${s}`); x.cmd.t = sec; };
+  x.cmd.fk[f] = (x.cmd.fk[f] || 0) + 1;
+  const E = require('./engine'), hp = E.stats(c).maxhp;
+  // 撤退：補給見底、你也撐不住
+  if (x.sup < 1 && (c.potions || 0) <= 0 && c.hp < hp * .4) { say('「撤退！營地留著，下次再來。」'); E.toTown(c); return; }
+  // 深層的樓層主擋路：全隊圍上去
+  const LD = D.LORDS[f];
+  if (LD && f === c.maxFloor && !(c.lords && c.lords[f]) && c.lordHint && c.lordHint[f] && c.loc.zone !== LD.zone) { say(`「${D.MON[LD.k].n}就在前面。前衛擋住牠，其他人跟我上！」`); E.goDungeon(c, f, LD.zone); return; }
+  // 往下：在這一層磨練夠了，而且樓梯已經找到
+  if (f < c.maxFloor && f < x.to && x.cmd.fk[f] >= CX.train) { const n = f + 1; say(n >= (x.to || n) ? `「下一層就是 B${n}。最後一段了。」` : `「這一層夠了。往 B${n}。」`); E.goDungeon(c, n, D.FLOORS[n].areas[0].k); }
+}
+H.on('kill', (c) => { try { lead(c); } catch (e) { /* 遠征結束的瞬間 */ } });
+// 抵達目標：指揮官帶大家回去
+H.on('pexpDone', (L, x, all) => {
+  if (!x.cmd) return;
+  for (const o of all) { H.api.log(o, 'feat', `【${x.cmd.n}】「到了。今天就到這裡——全員，回家。」`); if (!o.loc.town && !o.trip) require('./engine').toTown(o); }
+});
+
+// 指揮官自己召集：每 7 天左右（照眷族固定錯開），寄信給 Lv.3 以上、沒在遠征的人；兩天內在遠征頁點頭就出發
+H.on('worldDay', (day) => {
+  const A = X();
+  for (const c of A.chars()) {
+    const d = A.wdOf(c), g = d.god; if (!g || (c.lv || 1) < PX().PEXP.minLv || d.pexp) continue;
+    if ((day + Math.floor(hash(g) * CX.call)) % CX.call) continue;
+    const cm = CMD().commander(g); if (!cm) continue;
+    d.cxCall = day + CX.callKeep; d.ver++;
+    A.inbox(c, `【遠征】${cm.n}：「我在整理遠征的名單。回到地面來找我——要去哪裡，我來判斷。」`, 'sys ev');
+  }
+});
+
+function view(c) {
+  const A = X(), d = A.wdOf(c), g = d.god; if (!g) return null;
+  const cm = CMD().commander(g), x = PX().pexpOf(c), day = A.clock().day;
+  const o = { cm: cm ? `${cm.n}（指揮 ${CMD().cmdOf(cm)}）` : null, call: !!(d.cxCall && d.cxCall >= day) };
+  const J = d.cxPlan; if (J && J.day === day) o.plan = { to: J.to, sup: J.sup, n: J.n, heal: J.heal, cost: J.cost, why: J.why, kit: J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n) };
+  if (x && x.cmd) o.on = { n: x.cmd.n };
+  return o;
+}
+H.on('command', (c, m) => (m.a === 'cx_ask' ? ask(c) : m.a === 'cx_go' ? go(c) : m.a === 'cx_no' ? cancel(c) : undefined));
+
+module.exports = { CX, judge, ask, go, lead, view, depthOf, gateMax };

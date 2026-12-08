@@ -1,0 +1,75 @@
+'use strict';
+// Y2 交給指揮官：判斷樓層、組大團隊、跟著他走（往下、圍攻樓層主、抵達後回家）、定期召集
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_cmdexp_tmp';
+const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), CX = require(ROOT + '/cmdexp'), CMD = require(ROOT + '/command'), D = require(ROOT + '/data');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+const world = { chars: {} };
+const c = E.newChar('cx', 'cx', 'sword'); c.online = true; c.lastSeen = Date.now(); c.loc = { town: true }; c.lv = 3; c.maxFloor = 20; c.money = 5e6; world.chars.cx = c;
+H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
+const W = WM.W, A = WM._api(), P = WM._pexp;
+const g = 'hestia'; c.wd.god = g;
+for (const n of W.npcs) if (n.fam === g) n.fam = 'apollo';
+const fam = W.npcs.filter((n) => n.fam !== g && n.st !== 'dead' && n.fam !== 'apollo').slice(0, 12);
+fam.forEach((n, i) => { n.fam = g; n.lv = i === 0 ? 4 : 3; n.st = 'town'; n.trap = 0; n.role = i % 4 === 3 ? 'heal' : 'front'; n.cmdXp = 0; });
+fam[0].pers = 'serious'; fam[0].cmdXp = 2000; // 指揮官
+const cmd = (m) => H.first('command', c, m);
+
+// 1. 深度表、門檻
+t('Lv3 走得到 B26 左右', Math.round(CX.depthOf(3)) === 26);
+t('門檻：Lv3 最深 B36、Lv2 最深 B18', CX.gateMax(3) === 36 && CX.gateMax(2) === 18);
+// 2. 判斷
+{ const cm = CMD.commander(g); t('指揮官是 fam[0]', cm && cm.id === fam[0].id, cm && cm.n);
+  const J = CX.judge(c);
+  t('有計畫', !J.err, J.err);
+  t('目標比你到過的深、不超過 +5、不超過門檻', J.to > 20 && J.to <= 25, J.to);
+  t('大團隊：照眷族大小帶滿（4＋家人×0.5）', J.n === P.corpsCap(c) && J.n === 10, J.n);
+  t('指揮官在名單裡', J.ids[0] === fam[0].id);
+  t('說出理由', J.why.includes('走得到') && J.why.includes(fam[0].n), J.why);
+  t('有補給與費用', J.sup >= 10 && J.cost > 0);
+  t('指揮高：帶信號彈', J.kit.includes('flare'), J.kit); }
+// 3. 指揮越高越準
+{ const spread = (xp) => { fam[0].cmdXp = xp; const L = []; for (let i = 0; i < 200; i++) { c.maxFloor = 1; c.lv = 6; const J = CX.judge(c); L.push(J.why.match(/走得到 B(\d+)/)[1] * 1); } c.lv = 3; c.maxFloor = 20; const m = L.reduce((a, b) => a + b, 0) / L.length; return Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length); };
+  const lo = spread(0), hi = spread(5000); fam[0].cmdXp = 2000;
+  t('指揮高的判斷比較穩', hi < lo, [hi, lo]); }
+// 4. 擋下來的情況
+{ c.lv = 2; t('Lv2 不能遠征', typeof CX.judge(c).err === 'string'); c.lv = 3;
+  c.maxFloor = 36; t('到了門檻：公會不准', /公會/.test(CX.judge(c).err || ''), CX.judge(c).err); c.maxFloor = 20;
+  fam[0].st = 'hurt'; t('指揮官在養傷', /養傷/.test(CX.judge(c).err || '')); fam[0].st = 'town'; }
+// 5. 商量 → 出發
+t('在地城不能商量', (() => { c.loc = { f: 3, zone: 'main' }; const r = cmd({ a: 'cx_ask' }); c.loc = { town: true }; return typeof r === 'string'; })());
+t('商量', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan);
+{ const v = WM._pvp.lightView(c); t('畫面：遠征頁有計畫', v.pexp && v.pexp.cx && v.pexp.cx.plan && v.pexp.cx.plan.to === c.wd.cxPlan.to, v.pexp && v.pexp.cx); }
+require(ROOT + '/boss')._state().alive = false; // 歌利亞已經被打倒（不然到不了 B18 以下）
+const to = c.wd.cxPlan.to, m0 = c.money + (A.famState(g).fund || 0);
+t('出發', cmd({ a: 'cx_go' }) === null, cmd({ a: 'cx_go' }));
+const x = P.pexpOf(c);
+t('遠征成立、指揮官帶隊', x && x.cmd && x.cmd.id === fam[0].id && x.to === to);
+t('後援隊 10 人、指揮官在裡面、都在遠征', x.corps.length === 10 && x.corps.includes(fam[0].id) && x.corps.every((id) => P.npcById(id).st === 'exp'));
+t('付了錢', c.money + (A.famState(g).fund || 0) < m0);
+t('直接往最深的樓層走', c.trip && c.trip.to === 20, c.trip);
+// 6. 跟著走：抵達 B20，找到樓梯後磨練 6 隻就往下
+c.trip = null; c.loc = { f: 20, zone: D.FLOORS[20].areas[0].k }; c.mons = []; c.state = 'hunt';
+for (let i = 0; i < 10; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); }
+t('樓梯還沒找到：留在 B20', c.loc.f === 20 && !c.trip);
+c.maxFloor = 21; for (let i = 0; i < 3; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); }
+t('找到樓梯：指揮官下令往 B21', c.trip && c.trip.to === 21, c.trip);
+t('紀錄有他的命令', c.log.some((l) => (l.s || '').includes(`【${fam[0].n}】`)));
+// 戰鬥中不動
+c.trip = null; c.loc = { f: 21, zone: D.FLOORS[21].areas[0].k }; c.maxFloor = 22; c.mons = [{ hp: 10 }];
+for (let i = 0; i < 10; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); }
+t('還有怪的時候不下令', !c.trip); c.mons = [];
+// 7. 撤退：補給見底、HP 低、沒藥
+x.sup = 0; c.potions = 0; c.hp = 1; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
+t('撐不住：撤退', c.trip && c.trip.to === 0, c.trip); c.trip = null; c.loc = { f: 21, zone: 'main' }; x.sup = 30; c.hp = 100;
+// 8. 抵達目標：帶大家回家
+c.maxFloor = to; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
+t('抵達：遠征成功', !c.wd.pexp && c.wd.pexpRes && c.wd.pexpRes.ok, c.wd.pexpRes);
+t('指揮官帶大家回地面', c.trip && c.trip.to === 0, c.trip);
+t('指揮官長了經驗', (fam[0].cmdN || 0) >= 1);
+// 9. 召集
+c.trip = null; c.loc = { town: true }; c.wd.inbox = [];
+let called = false; for (let d = 100; d < 108; d++) { H.run('worldDay', d); if (c.wd.cxCall) { called = true; break; } }
+t('一週內會召集', called && c.wd.inbox.some((i) => i.s.includes('名單')), c.wd.inbox);
+console.log(`cmdexp: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

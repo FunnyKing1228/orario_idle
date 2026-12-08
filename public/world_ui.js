@@ -236,8 +236,10 @@
   function pexpHtml(v, town) {
     const P = v.world && v.world.pexp; if (!P) return '';
     let h = `<div class="cardh">遠征 <span class="dim small">${P.can ? `到過最深 B${P.mf}` : `Lv.${P.minLv} 以後才能帶隊`}</span></div>`;
+    const CX = P.cx;
     if (P.on) {
       const o = P.on;
+      if (CX && CX.on) h += `<div class="small gold">全隊跟著${esc(CX.on.n)}走：往下、磨練、圍攻樓層主、撤退，都聽他的。</div>`;
       h += `<div class="wbnt"><div class="wch"><b>目標 B${o.to}</b><span class="sp"></span><span class="dim small">剩約 ${Math.floor(o.left / 60)} 小時 ${o.left % 60} 分</span></div>
         <div class="row small"><span>補給 <b>${o.sup}</b>/${o.sup0}</span>${pbar(o.sup / o.sup0 * 100, 'o')}<span class="dim">${o.camp ? `・營地 B${o.camp}` : o.at ? `・最遠到 B${o.at}` : ''}</span></div>
         <div class="row">${o.camp ? `<button class="btn small primary" data-wa="w_pexpgo" ${dis(!town || o.sup < o.go, !town ? '要在地面' : '補給不夠')}>回營地（補給 −${o.go}）</button>` : ''}<button class="btn small" data-wa="w_pexpq" data-wk="${o.lead ? 1 : 0}" ${dis(!town, '要在地面')}>${o.lead ? '解散' : '退出'}</button></div>
@@ -245,6 +247,14 @@
         ${o.kit && o.kit.length ? `<div class="dim small">帶著：${o.kit.map(esc).join('、')}${o.flare ? `（信號彈${esc(o.flare)}）` : ''}</div>` : ''}
         ${o.mem && o.mem.length > 1 ? `<div class="dim small">隊伍：${o.mem.map(esc).join('、')}${o.lead ? '' : `（隊長 ${esc(o.leadN)}）`}</div>` : ''}</div>`;
     } else if (P.can) {
+      if (CX && CX.cm) {
+        h += `<div class="wbnt wcx"><div class="wch"><b>交給指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在召集遠征</span>' : ''}</div>`;
+        if (CX.plan) { const J = CX.plan;
+          h += `<div class="small">${esc(J.why)}</div><div class="small">目標 <b>B${J.to}</b>・後援 ${J.n} 人（治療 ${J.heal}）・補給 ${J.sup} 份${J.kit.length ? `・${J.kit.map(esc).join('、')}` : ''}・<b class="gold">₣${fmt(J.cost)}</b><span class="dim">（先從眷族資金付）</span></div>
+            <div class="row"><button class="btn small primary" data-wa="cx_go" ${dis(!town, '要在地面')}>照他的安排出發</button><button class="btn small" data-wa="cx_no">再想想</button></div>`;
+        } else h += `<div class="dim small">他會看名單，判斷這個隊伍走得到哪、定目標和補給，帶全眷族能下去的人一起走。路上什麼時候往下、在哪裡磨練、什麼時候撤退，都由他決定。</div><div class="row"><button class="btn small primary" data-wa="cx_ask" ${dis(!town, '要在地面')}>交給指揮官</button></div>`;
+        h += '</div><div class="dim small mt">或者自己組：</div>';
+      }
       const px = v.px || {}, R = px.roster || [], ids = px.ids || [];
       const who = ids.map((id) => { const n = R.find((r) => r.id === id); return n ? `${n.n}（Lv.${n.lv}・${n.rn || ''}）` : ''; }).filter(Boolean);
       h += `<div class="row small"><span>隊員：${who.length ? `<b>${esc(who.join('、'))}</b>` : '<span class="warn-t">只有你一個人</span>'}</span><span class="sp"></span><button class="btn small" data-wa="w_party" ${dis(!town, '要在地面')}>前線隊員（${ids.length}/${px.max || 3}）</button></div>
@@ -819,6 +829,7 @@
       case 'sch_host': return cmd(a, { id: d.wid, k: d.wk });
       case 'sch_intern': if (d.wid === 'all') { if (confirm('帶今天來你家參訪的學生一起去實習？\n樓層照隊裡最低的上限；走得更深學生會折返，你倒下的話學生都會受傷。回到地面時結算。')) cmd('sch_intern', { id: 'all' }); return; } if ((OI.V && OI.V.world && OI.V.world.intern) || confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;
       case 'sch_mock': case 'sch_vet': case 'sch_pin': return cmd(a);
+      case 'cx_go': if (confirm('照指揮官的安排出發？\n費用先從眷族資金付，不夠的自己出。出發後全隊直接下到你到過最深的樓層。')) cmd(a); return;
       case 'ac_quiz': return cmd(a, { i: +d.wid, pick: +d.wk });
       case 'ac_res': if (confirm(`把倉庫裡 ${Math.min(10, +d.wk || 0)} 種素材各捐一個給阿爾提納的學院？\n挑存量最多的那幾種，捐了就拿不回來。`)) cmd(a); return;
       case 'sch_lesson': return cmd(a, { k: d.wk, how: d.wid });
