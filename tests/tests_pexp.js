@@ -35,8 +35,9 @@ const s3 = A.wd.pexp.sup; const gr = X.pexpGo(A); t('回營地', gr === null && 
 A.trip = null; A.loc = { f: 21, zone: 'x' }; A.maxFloor = 22; const mm = A.money; X.pexpKill(A);
 t('抵達成功', !A.wd.pexp && A.money > mm && W.deepRec[22] && W.deepRec[22].n === 'pa');
 t('上新聞', JSON.stringify(W.news || []).includes('抵達了 B22'));
+t('第 1 次遠征稱號', A.wd.pexpN === 1 && (A.wd.pexpT || []).includes('遠征的腳印') && A.log.some((l) => /遠征的腳印/.test(l.s)));
 // 倒下失敗
-const B = mk('pb'); cmd(B, { a: 'w_pexp', to: 21, sup: 20 }); B.loc = { f: 20, zone: 'x' }; X.pexpKill(B); B.loc = { town: true }; X.pexpTown(B, true); t('倒下失敗', !B.wd.pexp);
+const B = mk('pb'); cmd(B, { a: 'w_pexp', to: 21, sup: 20 }); B.loc = { f: 20, zone: 'x' }; X.pexpKill(B); B.loc = { town: true }; X.pexpTown(B, true); t('倒下失敗', !B.wd.pexp && !(B.wd.pexpN > 0));
 // 期限
 const C = mk('pc'); cmd(C, { a: 'w_pexp', to: 21, sup: 20 }); W.sec += 1800 * 3 + 10; X.pexpHour(); t('超過三天失敗', !C.wd.pexp);
 // 沒到目標但推進過：逾期／解散拿一半的推進報酬；倒下沒有；沒推進也沒有（12-08）
@@ -115,5 +116,15 @@ t('最多 4 人', typeof cmd(mk('m4'), { a: 'w_pexpj', id: 'gl3' }) === 'string'
   t('B50 遠征成立', cmd(D50, { a: 'w_pexp', to: 50, sup: 40 }) === null);
   D50.loc = { f: 49, zone: 'main' }; D50.maxFloor = 50; X.pexpKill(D50);
   t('B50 遠征成功銜接首達', !D50.wd.pexp && D50.b50Arr && (D50.wd.b50T || []).includes('深層營地的旅人') && D50.log.some((l) => /遠征走到了盡頭/.test(l.s)), JSON.stringify({ arr: D50.b50Arr, t: D50.wd && D50.wd.b50T }));
+}
+// 第 5 次遠征稱號
+{ require(ROOT + '/boss')._state().alive = false;
+  const T5 = mk('pt5', 3, 20); T5.wd.pexpN = 4; T5.wd.pexpT = ['遠征的腳印']; T5.log = [];
+  cmd(T5, { a: 'w_pexp', to: 21, sup: 20 }); T5.loc = { f: 20, zone: 'x' }; T5.maxFloor = 21; X.pexpKill(T5);
+  t('第 5 次遠征稱號', T5.wd.pexpN === 5 && (T5.wd.pexpT || []).includes('遠征課認得的人') && T5.log.some((l) => /遠征課認得的人/.test(l.s)));
+  const nTitle = T5.log.filter((l) => /遠征課認得的人/.test(l.s)).length;
+  T5.wd.pexpN = 4; T5.loc = { town: true }; cmd(T5, { a: 'w_pexp', to: 22, sup: 20 }); T5.loc = { f: 21, zone: 'x' }; T5.maxFloor = 22; X.pexpKill(T5);
+  t('遠征稱號不重複', T5.wd.pexpT.filter((x) => x === '遠征課認得的人').length === 1 && T5.log.filter((l) => /遠征課認得的人/.test(l.s)).length === nTitle);
+  const hv = X.pexpView(T5); t('pexpView 稱號', (hv.titles || []).includes('遠征課認得的人') && hv.pexpN >= 5, hv);
 }
 console.log(`pexp: ${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

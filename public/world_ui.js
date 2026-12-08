@@ -455,6 +455,7 @@
         <input id="wPxJ${esc(e.id)}" type="number" min="0" max="${P.supMax}" value="0" class="winp" style="width:4em" title="多帶幾份補給"><button class="btn small" data-wa="w_pexpj" data-wid="${esc(e.id)}" ${dis(!town || !e.ok, !town ? '要在地面' : '跟不上這支遠征，或人滿了')}>加入</button></div>`).join('');
     }
     if (P.rec && P.rec.length) h += `<div class="dim small">到達紀錄：${P.rec.map((r) => `B${r.f} ${esc(r.n)}${r.fam ? `（${esc(r.fam)}）` : ''}`).join('・')}</div>`;
+    if (P.titles && P.titles.length) h += `<div class="dim small">你的稱號：${P.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}${P.pexpN ? `・抵達 ${P.pexpN} 次` : ''}</div>`;
     return h;
   }
   // 遠征選配的價錢：目標、補給、勾選一變就重算
