@@ -75,9 +75,9 @@ const SPT = { hit: '攻擊', aoe: '範圍攻擊', buff: '強化', heal: '治療'
 function spNote(k) { const S = AD.SPELLS[k]; return `「${S.n}」：${elN(S.el)}屬性的${SPT[S.t] || ''}魔法。詠唱「${S.chant}」${S.d}`; }
 function mkSQ(kind, k, rnd) {
   const S = AD.SPELLS[k], others = (f) => shuffle(Object.keys(AD.SPELLS).filter((o) => o !== k && f(AD.SPELLS[o])), rnd);
-  if (kind === 'el') { const bad = shuffle(ELK.filter((e) => e !== S.el), rnd).slice(0, 2); const opts = shuffle([S.el, ...bad], rnd); return { q: `魔法「${S.n}」是哪一種屬性？`, opts: opts.map(elN), a: opts.indexOf(S.el), note: spNote(k) }; }
-  if (kind === 'chant') { const o = others((x) => x.chant && x.n !== S.n).slice(0, 2); if (o.length < 2) return null; const opts = shuffle([k, ...o], rnd); return { q: `「${S.chant}」——這是哪一個魔法的詠唱？`, opts: opts.map((x) => AD.SPELLS[x].n), a: opts.indexOf(k), note: spNote(k) }; }
-  if (kind === 'type') { const bad = shuffle(Object.keys(SPT).filter((x) => x !== S.t), rnd).slice(0, 2); const opts = shuffle([S.t, ...bad], rnd); return { q: `魔法「${S.n}」是哪一類的魔法？`, opts: opts.map((x) => SPT[x]), a: opts.indexOf(S.t), note: spNote(k) }; }
+  if (kind === 'el') { const bad = shuffle(ELK.filter((e) => e !== S.el), rnd).slice(0, 2); const opts = shuffle([S.el, ...bad], rnd); return { q: `魔法「${S.n}」是哪一種屬性？`, opts: opts.map(elN), a: opts.indexOf(S.el), note: spNote(k), sp: 1 }; }
+  if (kind === 'chant') { const o = others((x) => x.chant && x.n !== S.n).slice(0, 2); if (o.length < 2) return null; const opts = shuffle([k, ...o], rnd); return { q: `「${S.chant}」——這是哪一個魔法的詠唱？`, opts: opts.map((x) => AD.SPELLS[x].n), a: opts.indexOf(k), note: spNote(k), sp: 1 }; }
+  if (kind === 'type') { const bad = shuffle(Object.keys(SPT).filter((x) => x !== S.t), rnd).slice(0, 2); const opts = shuffle([S.t, ...bad], rnd); return { q: `魔法「${S.n}」是哪一類的魔法？`, opts: opts.map((x) => SPT[x]), a: opts.indexOf(S.t), note: spNote(k), sp: 1 }; }
   return null;
 }
 // 打過的怪優先（實戰的知識），不夠再從還沒見過的怪裡補；另外出幾題魔法（自己會的魔法優先）

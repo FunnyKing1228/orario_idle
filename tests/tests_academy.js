@@ -19,7 +19,7 @@ c.book = { goblin: 50, kobold: 30, armored: 4 };
   t('二十題', Q.length === 20, Q.length);
   t('每題三個選項、正解有效', Q.every((q) => q.opts.length === 3 && q.a >= 0 && q.a < 3 && new Set(q.opts).size === 3), JSON.stringify(Q[0]));
   t('有講解', Q.every((q) => q.note && q.note.length > 5));
-  const mag = Q.filter((q) => q.q.includes('魔法') || q.q.includes('詠唱'));
+  const mag = Q.filter((q) => q.sp); // 魔物題的題目也可能提到「魔法」（怕什麼魔法），用標記分
   t('六題魔法', mag.length === 6, mag.length);
   t('會的魔法優先（法杖會火花）', mag.some((q) => q.note.includes('火花')), mag.map((q) => q.q));
   { let bad = 0; const AD = require(ROOT + '/artsdata'); for (const k of Object.keys(AD.SPELLS)) for (const kd of ['el', 'chant', 'type']) { const q = AC.mkSQ(kd, k, Math.random); if (q && (q.a < 0 || q.opts.length !== 3 || new Set(q.opts).size !== 3)) bad++; } t('魔法題正解都在選項裡、選項不重複', bad === 0, bad); }

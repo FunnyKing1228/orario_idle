@@ -1041,7 +1041,7 @@ function view(c) {
       const f = i + 1;
       return { f, n: D.FLOORS[f].n, open: f <= c.maxFloor, areas: D.FLOORS[f].areas.map((a) => {
         const z = D.areaOf(f, a.k), lvs = a.mons.map((k) => D.MON[k].lv + z.lv);
-        if (!lvs.length) lvs.push(a.lvShow || 0); // 樓層主的房間、里維拉：沒有一般的怪
+        if (!lvs.length) lvs.push(a.lvShow || (D.LORDS[f] && a.k === D.LORDS[f].zone && D.MON[D.LORDS[f].k] ? D.MON[D.LORDS[f].k].lv : 0)); // 樓層主的房間（照樓層主的等級）、里維拉：沒有一般的怪
         return { k: a.k, n: a.n, s: D.TRAITS[a.t || ''].s, d: D.TRAITS[a.t || ''].d, lo: Math.min(...lvs), hi: Math.max(...lvs), rare: !!a.rare, safe: !!z.safe, boss: a.t === 'boss' };
       }) };
     }),

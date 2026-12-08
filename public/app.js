@@ -466,6 +466,7 @@ function renderRoute(v) {
 document.addEventListener('toggle', (e) => { const d = e.target; if (d && d.matches && d.matches('details.rseg')) { segOpen[d.dataset.seg] = d.open; routeH = ''; } }, true);
 
 // ---------------- 裝備（SAO 式九格）、背包、比較、角色數值 ----------------
+const stoneLi = {}; // 磨石這類要挑屬性的：記住你上次挑的那一條（用完不要跳回第一條）
 let G = null, sel = null, invSlot = 'all', enhN = 1, enhB = 0, invSort = store('oi_isort', 'q'), cmpOff = false, statOpen = null;
 // 等級徽章：Lv.N ＋ 同一級裡的成熟度（0 白 → 1 綠 → 2 藍 → 3 紫 → 4 金，星星 1–5）
 const TIERN = ['剛升上這一級', '開始站穩', '這一級的中堅', '這一級的好手', '這一級的頂尖'];
@@ -913,7 +914,7 @@ function forgeDetail(it, v, town, ws) {
   } else h += '<div class="dim small">強化次數用完了。</div>';
   h += '<div class="cmph">魔石</div>';
   if (it.stone) h += `<div class="dim small">${esc(it.stone)}</div>`;
-  else h += Object.entries(CAT.stones).filter(([k, s]) => k !== 'enh' && k !== 'bless' && (s.cost != null || ws[k] > 0)).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div>${s.pick && it.lines.length ? `<select class="small" data-stoneli="${k}">${it.lines.map((l, i) => `<option value="${i}">${esc(l.t)}</option>`).join('')}</select>` : ''}</div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${dis(!town || !(ws[k] > 0) || (s.pick && !it.lines.length), !town ? '要回到地面才能用' : !(ws[k] > 0) ? `沒有${s.n}${s.cost != null ? '（下面可以買）' : ''}` : '沒有額外屬性')}>用</button></div></div>`).join('');
+  else h += Object.entries(CAT.stones).filter(([k, s]) => k !== 'enh' && k !== 'bless' && (s.cost != null || ws[k] > 0)).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div>${s.pick && it.lines.length ? `<select class="small" data-stoneli="${k}" data-sid="${it.id}">${it.lines.map((l, i) => `<option value="${i}" ${stoneLi[it.id + ':' + k] === i ? 'selected' : ''}>${esc(l.t)}</option>`).join('')}</select>` : ''}</div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${dis(!town || !(ws[k] > 0) || (s.pick && !it.lines.length), !town ? '要回到地面才能用' : !(ws[k] > 0) ? `沒有${s.n}${s.cost != null ? '（下面可以買）' : ''}` : '沒有額外屬性')}>用</button></div></div>`).join('');
   return h + '</div>';
 }
 function filterHtml() {
@@ -1170,7 +1171,7 @@ document.body.addEventListener('click', (e) => {
       case 'seen': return cmd('seen');
       case 'toshop': { sel = d.id; $('tabs').querySelector('[data-tab=forge]').click(); const r = document.querySelector(`#tab-forge [data-item="${sel}"]`); if (r) r.scrollIntoView({ block: 'start' }); return; }
       case 'enhance': { const b = enhB; enhB = 0; return cmd('enhance', { id: d.id, dir: d.dir, n: enhN, b }); }
-      case 'stone': { const ls = document.querySelector(`select[data-stoneli="${d.k}"]`); return cmd('stone', { id: d.id, k: d.k, li: ls ? +ls.value : null }); }
+      case 'stone': { const ls = document.querySelector(`select[data-stoneli="${d.k}"]`); if (ls) stoneLi[d.id + ':' + d.k] = +ls.value; return cmd('stone', { id: d.id, k: d.k, li: ls ? +ls.value : null }); }
       case 'buystone': return cmd('buystone', { k: d.k, n: +d.n });
       case 'fpreset': return cmd('filter', { preset: d.k });
       case 'quest': return cmd('quest');
@@ -1257,3 +1258,4 @@ function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; c
 window.addEventListener('load', () => { subtabs(); tabFade(); connect(); });
 // Y1：點側欄的恩惠文字，展開／收起最近的偉業
 document.getElementById('excTxt').addEventListener('click', () => { const e = document.getElementById('excLog'); e.hidden = !e.hidden; });
+document.addEventListener('change', (e) => { const ls = e.target.closest && e.target.closest('select[data-stoneli]'); if (ls) stoneLi[ls.dataset.sid + ':' + ls.dataset.stoneli] = +ls.value; });
