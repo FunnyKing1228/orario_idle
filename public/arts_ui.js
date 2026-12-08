@@ -4,11 +4,18 @@
   const { $, esc, fmt } = OI;
   let CAT = null, lastReq = 0;
   let sub = (() => { try { return localStorage.getItem('oi_axsub') || 'gam'; } catch (_) { return 'gam'; } })();
+  let instinctSub = 'gam';
   let styleSel = null;
+  const subFor = (ax) => ax?.instinct?.supported ? instinctSub : sub;
+  OI.artName = (k) => CAT?.arts[k]?.n || '';
 
   // 目錄（條件、行動、武技、魔法、流派）：跟伺服器要一次
   OI.always((v) => {
-    if (v.artsCat) { CAT = v.artsCat; if (!el.hidden) OI.rerender(); }
+    if (v.artsCat) {
+      CAT = v.artsCat;
+      delete OI.keys.sess; // 本趟可能比招式目錄先到
+      if (!el.hidden || OI.curTab === 'sess') OI.rerender();
+    }
     else if (!CAT && Date.now() - lastReq > 3000) { lastReq = Date.now(); OI.cmd('artscat'); }
   });
 
@@ -52,23 +59,40 @@
   // ---------------- 畫面 ----------------
   function render(v, page) {
     const ax = v.ax;
-    if (!ax || !CAT) { OI.once('x_ax_wait', 1, () => { page.innerHTML = '<div class="dim">讀取中…</div>'; }); return; }
+    if (!ax || !CAT) { OI.once('x_ax_wait', 1, () => { delete OI.keys.x_ax_head; page.innerHTML = '<div class="dim">讀取中…</div>'; }); return; }
     const town = !!v.loc.town;
-    OI.once('x_ax_head', [sub], () => {
-      page.innerHTML = `<div class="ax-subs">${SUBS.map(([k, n]) => `<button class="btn small ${k === sub ? 'on' : ''}" data-axsub="${k}">${n}</button>`).join('')}</div><div class="ax-body"></div>`;
+    if (!OI.keys.x_ax_head) instinctSub = 'gam'; // 回到戰技先看戰術；其他武器仍記住上次的子頁
+    const current = subFor(ax), supported = !!ax.instinct?.supported;
+    OI.once('x_ax_head', [current, supported], () => {
+      page.innerHTML = `<div class="ax-subs">${SUBS.map(([k, n]) => `<button class="btn small ${k === current ? 'on' : ''}" data-axsub="${k}">${supported && k === 'gam' ? '短刀戰術' : n}</button>`).join('')}</div><div class="ax-body"></div>`;
       for (const k in OI.keys) if (k.startsWith('x_ax_') && k !== 'x_ax_head') delete OI.keys[k];
     });
     const body = page.querySelector('.ax-body'); if (!body) return;
-    if (sub === 'gam') renderGam(v, ax, body);
-    else if (sub === 'art') renderArts(v, ax, body, town);
-    else if (sub === 'mag') renderMag(v, ax, body, town);
+    if (current === 'gam') renderGam(v, ax, body);
+    else if (current === 'art') renderArts(v, ax, body, town);
+    else if (current === 'mag') renderMag(v, ax, body, town);
     else renderStyle(v, ax, body, town);
   }
 
+  // 拿手技是長期偏好：只列主手已學的短刀招式，暫時冷卻不會把選項洗掉。
+  const favorites = (ax) => (CAT.order[ax.wt] || []).filter((k) => artOk(ax, k));
   // 戰術清單：只在設定變了才重畫（下拉選單才不會在 0.5 秒的更新裡被換掉）
   function renderGam(v, ax, body) {
+    const ins = ax.instinct?.supported ? ax.instinct : null;
+    if (ins?.active) {
+      const moves = favorites(ax);
+      OI.once('x_ax_gam', ['auto', ins.favorite, ins.savedCustom, moves], () => {
+        body.innerHTML = `<section class="gsec"><div class="sech"><b>短刀自動出招</b></div>
+          <div class="small">平時用普攻周旋；敵人露出破綻，就用學過的短刀招式。拿手技只在合適時優先，不指定也會自己出招。</div>
+          <div class="slider"><label for="axFavorite">我的拿手技</label><select id="axFavorite" data-axfavorite>
+          <option value="" ${moves.includes(ins.favorite) ? '' : 'selected'}>不指定</option>${moves.map((k) => `<option value="${esc(k)}" ${k === ins.favorite ? 'selected' : ''}>${esc(OI.artName(k))}</option>`).join('')}</select></div>
+          ${moves.length ? '' : '<div class="dim small">現在還沒有短刀招式。用短刀戰鬥，熟練後就能在這裡選。</div>'}
+          <div><button class="btn small" data-axmode="advanced">改用進階戰術</button>${ins.savedCustom ? ' <span class="dim small">已保留你手排的清單。</span>' : ''}</div></section>`;
+      });
+      return;
+    }
     const acts = actList(ax);
-    OI.once('x_ax_gam', [ax.gam, ax.slots, acts, ax.res, v.lv], () => {
+    OI.once('x_ax_gam', ['rules', ax.gam, ax.slots, acts, ax.res, v.lv, ins?.savedCustom], () => {
       const rows = ax.gam.map((g, i) => {
         const cond = Object.entries(CAT.conds).map(([k, c]) => `<option value="${k}" ${k === g.c ? 'selected' : ''}>${esc(c.n)}</option>`).join('');
         const al = acts.includes(g.a) ? acts : [...acts, g.a];
@@ -82,7 +106,10 @@
           ${over ? `<span class="gover dim small">要 Lv.${i - ax.slots + 1 + v.lv} 才會用到這一格</span>` : ''}
         </div>`;
       }).join('');
-      body.innerHTML = `<div class="dim small">每次輪到你出手，從上往下檢查，<b>第一條「條件成立、而且行動用得了」</b>的就做（冷卻中、精神力不夠、沒藥就跳過）。都不成立就普攻。
+      body.innerHTML = (ins ? `<section class="gsec"><div class="sech"><b>進階戰術</b></div>
+        <div class="small">${ins.savedCustom ? '正在照你手排的清單出招。' : '正在照下方的戰術清單出招。'}切換自動出招會保留這份清單。</div>
+        <div><button class="btn small" data-axmode="auto">改用短刀自動出招</button></div></section>` : '') +
+        `<div class="dim small">每次輪到你出手，從上往下檢查，<b>第一條「條件成立、而且行動用得了」</b>的就做（冷卻中、精神力不夠、沒藥就跳過）。都不成立就普攻。
         格數：Lv.1 有 ${CAT.gmin} 格，每升一級 +1，最多 ${CAT.gmax} 格（目前 <b>${ax.slots}</b> 格）。</div>
         <div class="gam">${rows || '<div class="dim">清單是空的：只會普攻。</div>'}</div>
         <div class="row"><button class="btn small" data-axg="add" ${ax.gam.length >= CAT.gmax ? 'disabled' : ''}>＋ 加一格</button><button class="btn small" data-axg="reset">恢復預設</button></div>
@@ -372,10 +399,15 @@
   document.body.addEventListener('click', (e) => {
     const jp = e.target.closest('[data-axjump]');
     if (jp) { const sec = document.querySelector(`[data-trunk="${jp.dataset.axjump}"]`); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-    const b = e.target.closest('[data-axsub],[data-axg],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axunlearn],[data-axcb]');
+    const b = e.target.closest('[data-axsub],[data-axmode],[data-axg],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axunlearn],[data-axcb]');
     if (!b || b.disabled) return;
     const d = b.dataset;
-    if (d.axsub) { sub = d.axsub; try { localStorage.setItem('oi_axsub', sub); } catch (_) {} delete OI.keys.x_ax_head; return OI.rerender(); }
+    if (d.axsub) {
+      if (OI.V?.ax?.instinct?.supported) instinctSub = d.axsub;
+      else { sub = d.axsub; try { localStorage.setItem('oi_axsub', sub); } catch (_) {} }
+      return OI.rerender();
+    }
+    if (d.axmode && OI.V?.ax?.instinct?.supported) return OI.cmd('instinctMode', { on: d.axmode === 'auto' });
     if (d.axsty) { styleSel = d.axsty; nodeSel = null; return OI.rerender(); }
     if (d.axcb) { styleSel = 'combo'; nodeSel = d.axcb; OI.rerender(); return showSel(); }
     if (d.axuse) return OI.cmd('use', { k: d.axuse });
@@ -389,7 +421,11 @@
     if (d.axstyreset) { const ax = OI.V && OI.V.ax; if (ax && confirm(`重置全部流派節點？\n${ax.used} 點全部退回，花 ₣${fmt(ax.used * CAT.reset)}。`)) OI.cmd('styreset'); return; }
     if (d.axg) {
       const i = +d.i;
-      if (d.axg === 'reset') { if (confirm('依目前武器、武技和已裝備的魔法重建預設戰術？低血先求生，可打斷時優先打斷。這會取代自訂清單。')) OI.cmd('gamreset'); return; }
+      if (d.axg === 'reset') {
+        const prompt = OI.V?.ax?.instinct?.supported ? '恢復短刀預設？會取代手排清單、清除拿手技，並改用自動出招。'
+          : '依目前武器、武技和已裝備的魔法重建預設戰術？低血先求生，可打斷時優先打斷。這會取代自訂清單。';
+        if (confirm(prompt)) OI.cmd('gamreset'); return;
+      }
       editGam((L, ax) => {
         if (d.axg === 'add') L.push({ c: 'always', x: null, a: 'attack' });
         else if (d.axg === 'del') L.splice(i, 1);
@@ -401,9 +437,14 @@
   });
   // 詳細卡捲到看得到的地方
   function showSel() { const d = nodeSel && document.querySelector(`[data-sndet="${nodeSel}"]`); if (d) d.scrollIntoView({ block: 'nearest' }); }
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nodeSel && !el.hidden && sub === 'sty') { nodeSel = null; OI.rerender(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nodeSel && !el.hidden && subFor(OI.V?.ax) === 'sty') { nodeSel = null; OI.rerender(); } });
   document.body.addEventListener('change', (e) => {
-    const s = e.target.closest('[data-gx],[data-axres]'); if (!s) return;
+    const s = e.target.closest('[data-gx],[data-axres],[data-axfavorite]'); if (!s) return;
+    if (s.dataset.axfavorite !== undefined) {
+      const ax = OI.V?.ax;
+      if (ax?.instinct?.supported && ax.instinct.active && (!s.value || favorites(ax).includes(s.value))) OI.cmd('instinctFavorite', { k: s.value });
+      return;
+    }
     if (s.dataset.axres) return OI.cmd('mpres', { v: +s.value });
     const i = +s.dataset.i, f = s.dataset.gx;
     editGam((L, ax) => {
