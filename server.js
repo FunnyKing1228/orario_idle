@@ -27,7 +27,8 @@ for (const f of fs.readdirSync(DATA_DIR)) {
   // 只讀角色存檔：檔名一定是 tok_xxx.json（瀏覽器 token）或 ts_xxx.json（Tailscale），world.json 之類的世界狀態不是角色
   if (!/^(tok|ts)_[a-zA-Z0-9_-]+\.json$/.test(f)) continue;
   try {
-    const c = JSON.parse(fs.readFileSync(path.join(DATA_DIR, f), 'utf8'));
+    const c = require('./safeio').readJSON(path.join(DATA_DIR, f), f, (x) => { if (!x || !x.loc || !x.id) throw new Error('內容不完整'); }); // 主檔壞了用 .bak
+    if (!c) continue;
     c.online = false;
     // 舊存檔：safe/danger 改成新的區域代號
     if (c.loc.trip && !c.trip) c.loc = { town: true };

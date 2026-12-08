@@ -160,7 +160,7 @@ H.on('worldTick', () => {
 H.on('town', (c) => { if (M && c.online) deliver(c); }); // 離線的角色在地面不會存檔，等他上線再給
 H.on('worldLoad', (dir) => {
   const file = path.join(dir, 'market.json');
-  try { if (fs.existsSync(file)) M = Object.assign(fresh(), JSON.parse(fs.readFileSync(file, 'utf8'))); } catch (e) { console.error('market.json 讀不到，寄賣所重新開始', e.message); M = null; }
+  if (fs.existsSync(file) || fs.existsSync(file + '.bak')) { const v = require('./safeio').readJSON(file, 'market.json', (x) => { if (!x || typeof x !== 'object' || !Array.isArray(x.list)) throw new Error('內容不完整'); }); M = v ? Object.assign(fresh(), v) : null; } // 主檔壞了用 .bak；沒有存檔就沿用現在的
   ensure();
   // 蒼晶、金核不再分級：舊的掛單和待領的素材換成顆數
   const D = require('./data');

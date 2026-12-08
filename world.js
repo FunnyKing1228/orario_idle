@@ -2700,7 +2700,11 @@ function ssMig() { if (W.ssMig) return; W.ssMig = 1; for (const k of ['loki', 'f
 H.on('worldLoad', (dir, world) => {
   WORLD = world; LIVE = true;
   const file = path.join(dir, 'world.json');
-  try { if (fs.existsSync(file)) { W = JSON.parse(fs.readFileSync(file, 'utf8')); normalize(W); } } catch (e) { console.error('world.json 讀不到，重新建立世界', e.message); W = null; }
+  // 主檔壞了用 .bak；沒有存檔就沿用記憶體裡的世界（跟以前一樣），兩個都壞才重新建立
+  if (fs.existsSync(file) || fs.existsSync(file + '.bak')) {
+    W = require('./safeio').readJSON(file, 'world.json', (v) => { if (!v || typeof v !== 'object' || !v.fam) throw new Error('內容不完整'); });
+    try { if (W) normalize(W); } catch (e) { console.error('world.json 內容有問題，重新建立世界', e.message); W = null; }
+  }
   if (!W) freshWorld();
   seedBig();
   ssMig();
