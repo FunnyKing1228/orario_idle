@@ -1318,7 +1318,7 @@ H.api.b50CampRegen = () => (W && b50Built('rest') ? 2 : 1);
 // 第一次抵達 B50：故事閉環（稱號＋日誌＋全服第一人新聞）；不加偉業／能力
 const B50_TITLE = '深層營地的旅人';
 // 稱號存在 c.wd 的各個欄位裡；眷族頁一次列出來（新系統加稱號時，把欄位補進來）
-const ALL_T = [['b50T', '深層營地'], ['escT', '護衛'], ['xenT', '異端兒'], ['rivalT', '黑角'], ['whimDT', '神意'], ['whimT', '神意'], ['acT', '學術交流祭'], ['schT', '學區'], ['rvT', '里維拉'], ['pexpT', '遠征'], ['nmT', '特別種'], ['packT', '遺落背包'], ['odT', '鍛冶委託'], ['ecoT', '生態'], ['mixT', '調合']];
+const ALL_T = [['b50T', '深層營地'], ['escT', '護衛'], ['xenT', '異端兒'], ['rivalT', '黑角'], ['whimDT', '神意'], ['whimT', '神意'], ['acT', '學術交流祭'], ['schT', '學區'], ['rvT', '里維拉'], ['pexpT', '遠征'], ['nmT', '特別種'], ['packT', '遺落背包'], ['odT', '鍛冶委託'], ['ecoT', '生態'], ['mixT', '調合'], ['warT', '戰爭']];
 // 名牌（「這裡的人」滑過去的提示）：Lv、二つ名、稱號——別人看得到你拿過什麼名字
 function plateOf(c) { const d = c.wd || {}; const T = ALL_T.flatMap(([k]) => d[k] || []); return [`Lv.${c.lv || 1}`, d.alias ? `『${d.alias}』` : '', T.length ? `稱號：${T.join('、')}` : ''].filter(Boolean).join('・'); }
 H.api.plate = (c) => plateOf(c);
@@ -2241,6 +2241,11 @@ function arenaStart(c, mode, o) {
     : `【入團考驗】${godN(o.fam)}：「讓咱看看你有幾兩重。」連戰 ${o.list.length} 場。`);
   return null;
 }
+const WAR_ARENA_TITLE = [[1, '走過鬥技場的人'], [5, '戰爭遊戲的常客']];
+function warArenaTitle(c, t) {
+  const d = wdOf(c); d.warT = d.warT || []; if (d.warT.includes(t)) return false;
+  d.warT.push(t); d.ver++; return true;
+}
 function arenaEnd(c, won, why) {
   const x = wx(c), a = x.arena; if (!a) return;
   x.arena = null;
@@ -2255,6 +2260,14 @@ function arenaEnd(c, won, why) {
   else if (a.mode === 'trial') {
     if (won) { d.trial[a.fam] = true; A.log(c, 'feat', `【入團考驗】通過了！${godN(a.fam)}：「不錯嘛。想來的話，咱家的門是開著的。」（現在可以改宗到${famN(a.fam)}）`); addRep(c, a.fam, 10); }
     else { d.trialCd = W.sec + DAY; A.log(c, 'danger ev', `【入團考驗】失敗了。${why || ''}一天後可以再挑戰。`); }
+  }
+  // 戰爭遊戲／外國戰爭／大亂戰：出陣過就算（入團考驗不算；不加成長）
+  if (a.mode === 'war' || a.mode === 'nat' || a.ml) {
+    d.warN = (d.warN || 0) + 1;
+    for (const [n, tn] of WAR_ARENA_TITLE) if (d.warN === n && warArenaTitle(c, tn)) {
+      A.log(c, 'feat', `鬥技場的石階上，你的名字被旁邊的人認了出來：「……第 ${n} 次出陣了。」——你得到稱號「${tn}」。`);
+      inbox(c, `【戰爭】你得到稱號「${tn}」。`, 'loot ev');
+    }
   }
   d.ver++;
   if (won && c.loc.f === 0 && !c.trip && !wx(c).warWatch && !wx(c).mlWatch) A.toTown(c);
