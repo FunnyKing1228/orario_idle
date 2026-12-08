@@ -74,5 +74,20 @@ t('信任夠：樓層主戰有異端兒幫忙', L.hp < 10000, L.hp);
   t('到位發現房間', !X.xenD(c).room && (c.money > m0 || (c.bag['金核'] || 0) > g0 || (c.ev.cur && c.ev.cur.k === 'elite') || c.log.slice(n0).some((l) => /隱藏的房間|後面的縫|沒有說錯/.test(l.s))), c.log.slice(n0).map((l) => l.s).join('|'));
   t('文案提到提示', c.log.slice(n0).some((l) => /照著|沒有說錯|後面的縫/.test(l.s)), c.log.slice(n0).map((l) => l.s).join('|'));
 }
+// 地面禮物交換
+{
+  const cmd = (m) => H.first('command', c, m);
+  c.loc = { town: true }; c.money = 10000; X.xenD(c).t = 4; X.xenD(c).tradeAt = 0; X.carryOf(c).food = 0;
+  t('地面買乾糧', cmd({ a: 'w_carry', k: 'food' }) === null && X.carryOf(c).food === 1);
+  c.loc = { f: 20, zone: 'main' }; x.offer = { k: 'xenos', xi: 5, t: 30 }; // 拉烏爾
+  const b0 = c.bag['蒼晶'] || 0, t0 = X.xenD(c).t;
+  t('可交換', X.xenosTradeOk(c));
+  X.answerOffer(c, true, 'trade');
+  t('換到蒼晶、信任 +1、乾糧 −1', (c.bag['蒼晶'] || 0) > b0 && X.xenD(c).t === t0 + 1 && X.carryOf(c).food === 0);
+  t('冷卻中不能再換', !X.xenosTradeOk(c) && typeof X.xenosTrade(c, X.XENOS[0]) === 'string');
+  X.xenD(c).tradeAt = 0; X.carryOf(c).book = 1; X.xenD(c).t = 4;
+  t('圖畫書要信任 5', !X.xenosTradeOk(c));
+  X.xenD(c).t = 5; t('圖畫書信任夠', X.xenosTradeOk(c));
+}
 console.log(`${pass} 通過，${fail} 失敗`);
 if (fail) process.exit(1);

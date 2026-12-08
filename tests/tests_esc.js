@@ -24,6 +24,7 @@ for (let i = 0; i < 1210; i++) X.escTick(A, E.stats(A));
 t('記錄完成', A.wd.esc.st === 'back');
 const m0 = A.money; A.loc = { town: true }; H.run('town', A, false);
 t('回地面完成', !A.wd.esc && A.money - m0 === e.rew, A.money - m0);
+t('學者給怪物筆記', A.book && Object.values(A.book).some((n) => n >= 5), JSON.stringify(A.book));
 // 被打倒＝失敗
 e = mkE('scholar', 6); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 6, zone: 'main' };
 const g0 = A.wd.guild; const mon = { k: 'goblin', n: '哥布林', atk: 99999, hp: 10 };
@@ -52,11 +53,14 @@ t('玩家倒下失敗', !A.wd.esc);
 // 商人：到里維拉就完成
 e = mkE('merchant', 18); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 18, zone: 'rivira' }; const m1 = A.money; X.escTick(A, E.stats(A));
 t('商人到里維拉完成', !A.wd.esc && A.money > m1);
+t('商人給熟客木牌', A.wd.rvFav >= WM.clock().day + 3, A.wd.rvFav);
 // 救援：要先找到，才跟著
 A.loc = { town: true }; e = mkE('rescue', 7); cmd(A, { a: 'w_esc', id: e.id });
 t('救援一開始不在身邊', A.wd.esc.on === false && !X.escHit(A, mon, null));
 A.loc = { f: 7, zone: 'main' }; for (let i = 0; i < 2000 && A.wd.esc.st === 'find'; i++) X.escTick(A, E.stats(A));
 t('找到了', A.wd.esc.st === 'back' && A.wd.esc.on);
+{ const h0 = A.wd.hipot || 0; A.loc = { town: true }; H.run('town', A, false);
+  t('救援給高等藥', !A.wd.esc && (A.wd.hipot || 0) === h0 + 1, A.wd.hipot); }
 // 還沒到過的層不能接
 A.loc = { town: true }; A.wd.esc = null; e = mkE('scholar', 30);
 t('沒到過不能接', typeof cmd(A, { a: 'w_esc', id: e.id }) === 'string');

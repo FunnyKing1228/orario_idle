@@ -489,12 +489,17 @@ function onTown(c, fainted) {
 const inRivira = (c) => !!(c.loc && c.loc.f === D.SAFE_FLOOR && E.areaHere(c).safe && !c.trip);
 const MOD = () => (H.api.rvMods ? H.api.rvMods() : {});
 const rvBuyK = () => MOD().buyK || PD.RIVIRA.buyK;
-const rvInn = (c) => Math.round((PD.RIVIRA.inn.base + PD.RIVIRA.inn.perAlly * alive(c).length) * (MOD().innK || 1));
-function rvPrice(it) {
-  if (it.price) return it.price;
-  if (it.base === 'potion' && MOD().potK) return Math.round(D.POTION.cost * MOD().potK) * (it.qty || 1);
-  const base = it.base === 'potion' ? D.POTION.cost : require('./items').STONES.enh.cost;
-  return Math.round(base * it.mul) * (it.qty || 1);
+function rvFavK(c) { return c.wd && c.wd.rvFav && c.wd.rvFav >= today() ? .9 : 1; }
+const rvInn = (c) => Math.round((PD.RIVIRA.inn.base + PD.RIVIRA.inn.perAlly * alive(c).length) * (MOD().innK || 1) * rvFavK(c));
+function rvPrice(it, c) {
+  let v;
+  if (it.price) v = it.price;
+  else if (it.base === 'potion' && MOD().potK) v = Math.round(D.POTION.cost * MOD().potK) * (it.qty || 1);
+  else {
+    const base = it.base === 'potion' ? D.POTION.cost : require('./items').STONES.enh.cost;
+    v = Math.round(base * it.mul) * (it.qty || 1);
+  }
+  return Math.round(v * (c ? rvFavK(c) : 1));
 }
 function rvDeal() {
   const R = PD.RIVIRA, d = today();
@@ -511,12 +516,13 @@ function rivira(c, m) {
   switch (m.a) {
     case 'rv_buy': {
       const it = R.shop.find((x) => x.k === String(m.k)); if (!it) return '沒有賣這個。';
-      const v = rvPrice(it); if (c.money < v) return `法利不夠（₣${fmt(v)}）。`;
+      const v = rvPrice(it, c); if (c.money < v) return `法利不夠（₣${fmt(v)}）。`;
       c.money -= v;
-      if (it.base === 'potion') { E.addPot(c, it.qty || 1); log(c, 'loot', `在里維拉買了${it.n}（₣${fmt(v)}）。老闆：「地面的價錢？這裡是第 18 層啊。」`); }
-      else if (it.base === 'stone') { c.ws.enh = (c.ws.enh || 0) + 1; c.invVer++; log(c, 'loot', `在里維拉買了一顆強化石（₣${fmt(v)}）。`); }
-      else if (it.k === 'mind') { c.arts.mp = p.maxmp; c.arts.md = 0; log(c, 'loot', `你一口氣喝乾了精神藥（₣${fmt(v)}），腦袋清楚多了。`); }
-      else if (it.k === 'meal') { c.hp = p.maxhp; c.arts.st.might = { t: 120 }; log(c, 'loot', `迷宮特製燉肉（₣${fmt(v)}）：不知道是什麼肉，但很好吃（HP 回滿，戰意 2 分鐘）。`); }
+      const fav = rvFavK(c) < 1 ? '（熟客九折）' : '';
+      if (it.base === 'potion') { E.addPot(c, it.qty || 1); log(c, 'loot', `在里維拉買了${it.n}（₣${fmt(v)}${fav}）。老闆：「地面的價錢？這裡是第 18 層啊。」`); }
+      else if (it.base === 'stone') { c.ws.enh = (c.ws.enh || 0) + 1; c.invVer++; log(c, 'loot', `在里維拉買了一顆強化石（₣${fmt(v)}${fav}）。`); }
+      else if (it.k === 'mind') { c.arts.mp = p.maxmp; c.arts.md = 0; log(c, 'loot', `你一口氣喝乾了精神藥（₣${fmt(v)}${fav}），腦袋清楚多了。`); }
+      else if (it.k === 'meal') { c.hp = p.maxhp; c.arts.st.might = { t: 120 }; log(c, 'loot', `迷宮特製燉肉（₣${fmt(v)}${fav}）：不知道是什麼肉，但很好吃（HP 回滿，戰意 2 分鐘）。`); }
       return null;
     }
     case 'rv_sell': {
@@ -573,7 +579,8 @@ function riviraView(c) {
   const n = c.stoneN + L.reduce((a, [, q]) => a + q, 0), kept = Object.keys(c.bag).filter((k) => KEEP.has(k));
   const rum = []; for (let i = 0; i < 3; i++) rum.push(R.rumors[(day * 5 + i * 7 + (c.id ? String(c.id).length : 0)) % R.rumors.length]);
   return { n: R.n, d: R.d, shops: R.shops, deeper: R.deeper,
-    shop: R.shop.map((it) => ({ k: it.k, n: it.n, d: it.d.replace('{base}', fmt(it.base === 'potion' ? D.POTION.cost : 0)), price: rvPrice(it), ground: it.base === 'potion' ? D.POTION.cost * (it.qty || 1) : it.base === 'stone' ? require('./items').STONES.enh.cost : null })),
+    shop: R.shop.map((it) => ({ k: it.k, n: it.n, d: it.d.replace('{base}', fmt(it.base === 'potion' ? D.POTION.cost : 0)), price: rvPrice(it, c), ground: it.base === 'potion' ? D.POTION.cost * (it.qty || 1) : it.base === 'stone' ? require('./items').STONES.enh.cost : null })),
+    fav: rvFavK(c) < 1,
     sellV: Math.round(v), sellN: n, kept, inn: { n: R.inn.n, d: R.inn.d, price: rvInn(c) }, buyPct: Math.round(rvBuyK() * 100), ship: !!MOD().ship,
     lords: MOD().tower ? Object.entries(D.LORDS).filter(([f]) => c.lords && c.lords[f]).map(([f, L]) => ({ f: +f, n: (D.MON[L.k] || {}).n || L.k, left: Math.max(0, Math.round((L.resp - (now() - c.lords[f])) / 60)) })) : null,
     deal: { m: d.m, n: d.n, k: d.k, have: c.bag[d.m] || 0, done: !!(c.party.deal && c.party.deal.day === d.day), v: Math.round(H.api.priceOf(d.m) * d.n * d.k * (1 + p.val)) },

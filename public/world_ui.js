@@ -326,10 +326,10 @@
     const ak = v.loc ? `${v.loc.f}:${v.loc.zone}` : '';
     if (!show) { const keep = inDun && banArea === ak && ban.innerHTML; ban.hidden = !keep; ban.style.visibility = keep ? 'hidden' : ''; if (!keep) banArea = ''; mine.ban = ''; return; }
     ban.hidden = false; ban.style.visibility = ''; banArea = ak;
-    own('ban', [k, w.offer && w.offer.k, w.offer && w.offer.n, w.arena && w.arena.i, (w.help || w.rescue || w.duel || {}).n, w.esc && k === 'esc' && [w.esc.hp, w.esc.st, w.esc.away, Math.floor(w.esc.t / 10), (w.esc.friends || []).map((f) => f.id).join(',')]], () => {
+    own('ban', [k, w.offer && w.offer.k, w.offer && w.offer.n, w.offer && w.offer.trade, w.arena && w.arena.i, (w.help || w.rescue || w.duel || {}).n, w.esc && k === 'esc' && [w.esc.hp, w.esc.st, w.esc.away, Math.floor(w.esc.t / 10), (w.esc.friends || []).map((f) => f.id).join(',')]], () => {
       ban.className = 'wban ' + k;
       if (k === 'offer' && w.offer.k === 'xenos') ban.innerHTML = `<div><b class="gold">【異端兒】</b>${esc(w.offer.n)}縮在角落看著你。<span class="wt"></span></div>
-        <div class="row"><button class="btn" data-wa="w_offer" data-wk="1" data-wch="spare">放過牠</button><button class="btn" data-wa="w_offer" data-wk="1" data-wch="help">帶牠離開</button><button class="btn danger-b" data-wa="w_offer" data-wk="1" data-wch="kill">打倒牠</button></div>`;
+        <div class="row"><button class="btn" data-wa="w_offer" data-wk="1" data-wch="spare">放過牠</button><button class="btn" data-wa="w_offer" data-wk="1" data-wch="help">帶牠離開</button>${w.offer.trade ? '<button class="btn" data-wa="w_offer" data-wk="1" data-wch="trade">給牠東西</button>' : ''}<button class="btn danger-b" data-wa="w_offer" data-wk="1" data-wch="kill">打倒牠</button></div>`;
       else if (k === 'offer' && w.offer.k === 'ikelos') ban.innerHTML = `<div><b class="red">【伊可洛斯眷族】</b>眼罩男想用 <b class="gold">₣${fmt(w.offer.p)}</b> 買異端兒的情報。<span class="wt"></span></div>
         <div class="row"><button class="btn danger-b" data-wa="w_offer" data-wk="1">賣</button><button class="btn" data-wa="w_offer" data-wk="0">不賣</button></div>`;
       else if (k === 'offer' && w.offer.k === 'xenosG') ban.innerHTML = `<div><b class="gold">【異端兒・地上】</b>${esc(w.offer.line || '有人為了深層的「會說話的存在」來找你。')}<span class="wt"></span></div>
@@ -937,6 +937,10 @@
         let h = town ? '' : '<div class="warn">要在地面才能去店家。</div>';
         h += `<div class="cardh">料理 <span class="dim small">吃飽了再下去，撐得到回來為止。</span></div>`;
         h += WH.meals.map((m) => `<div class="grow"><div><b>${esc(m.n)}</b><div class="dim small">${esc(m.d)}${m.fam ? '・限德米特眷族' : ''}</div></div><div class="gact"><button class="btn small" data-wa="w_meal" data-wk="${m.k}" ${dis(!town || !m.ok || v.money < m.cost, !town ? '要在地面才能吃' : !m.ok ? '只有德米特眷族的成員能點' : '法利不夠')}>吃 ₣${fmt(m.cost)}</button></div></div>`).join('');
+        if (WH.xenosGifts) {
+          h += `<div class="cardh">帶下去的小禮物 <span class="dim small">給地城深處認得你的朋友。每種最多 3 份。</span></div>`;
+          h += WH.xenosGifts.map((g) => `<div class="grow"><div><b>${esc(g.n)}</b>${g.have ? ` <span class="gold small">×${g.have}</span>` : ''}<div class="dim small">${esc(g.d)}</div></div><div class="gact"><button class="btn small" data-wa="w_carry" data-wk="${g.k}" ${dis(!town || v.money < g.cost || g.have >= 3, !town ? '要在地面才能買' : g.have >= 3 ? '最多帶 3 份' : '法利不夠')}>買 ₣${fmt(g.cost)}</button></div></div>`).join('');
+        }
         h += `<div class="cardh">米亞赫藥草堂</div>` + (S.pot ? `<div class="grow"><div><b>回復藥水</b> <span class="dim small">₣${S.pot}（一般店 ₣40）</span></div><div class="gact"><input id="wPotN" type="number" min="1" value="10" class="winp"><button class="btn small" data-wa="pot" ${town ? '' : NT}>買</button></div></div>` : '<div class="dim small">只賣給米亞赫眷族的成員和聲望 40 以上的熟客。</div>');
         h += `<div class="cardh">迪安凱特治療院</div>` + (S.hipot ? `<div class="grow"><div><b>高等回復藥</b> <span class="dim small">₣${fmt(S.hipot)}${S.hipotK === 'm' ? '（成員價）' : S.hipotK === 'f' ? '（熟客價）' : ''}・HP 25% 以下自動喝、回 60%・最多帶 10 瓶</span></div><div class="gact"><button class="btn small" data-wa="w_hipot" data-wk="1" ${town ? '' : 'disabled title="要在地面才能買"'}>買 1 瓶 ₣${fmt(S.hipot)}</button><button class="btn small" data-wa="w_hipot" data-wk="3" ${town ? '' : 'disabled title="要在地面才能買"'}>3 瓶 ₣${fmt(S.hipot * 3)}</button></div></div>` : '<div class="dim small">高等回復藥只賣給迪安凱特眷族的成員和聲望 40 以上的熟客。</div>');
         const forge = (src, k, q, base) => k ? `<div class="dim small">${q}・第 ${S.band} 帶・每件 ₣${fmt(base * S.band * k * (1 - S.disc))}${S.disc ? `（本部鍛冶場折扣 ${S.disc * 100}%）` : ''}${src === 'heph' ? '・8% 機率打出名品' : ''}</div><div class="wforge">${S.slots.map((s) => `<button class="btn small" data-wa="w_forge" data-wk="${s}" data-wid="${src}" data-wl="${esc(`${S.slotN[s]}（${q}）・₣${fmt(base * S.band * k * (1 - S.disc))}`)}" ${dis(!town || v.money < base * S.band * k * (1 - S.disc), !town ? '要在地面才能訂做' : '法利不夠')}>${esc(S.slotN[s])}</button>`).join('')}</div>` : '';
@@ -1170,7 +1174,7 @@
       case 'w_wargo': if (confirm('出陣？\n在鬥技場連打 5 場（最後一場是團長），倒下或離開就算輸。')) cmd('w_wargo'); return;
       case 'w_offer': return cmd('w_offer', { yes: d.wk === '1', ch: d.wch });
       case 'w_seen': return cmd('w_seen', { k: d.wk });
-      case 'w_meal': case 'w_hipot': return cmd(a, { k: d.wk, n: +d.wk || 1 });
+      case 'w_meal': case 'w_hipot': case 'w_carry': return cmd(a, { k: d.wk, n: +d.wk || 1 });
       case 'msw_buy': return cmd(a, { g: d.wk, el: d.wid });
       case 'sch_host': return cmd(a, { id: d.wid, k: d.wk });
       case 'sch_intern': if (d.wid === 'all') { if (confirm('帶今天來你家參訪的學生一起去實習？\n樓層照隊裡最低的上限；走得更深學生會折返，你倒下的話學生都會受傷。回到地面時結算。')) cmd('sch_intern', { id: 'all' }); return; } if ((OI.V && OI.V.world && OI.V.world.intern) || confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;
