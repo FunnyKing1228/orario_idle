@@ -23,7 +23,7 @@
       h += `<div class="mkrow"><div class="mkm"><div><b class="q-${it.q} qn">${esc(it.n)}</b> <span class="dim small">${esc(QN(it.q))}・${esc(SN(it.slot))}・可強化 ${it.lim} 次</span></div><div class="small mkst">${esc(st)}</div><button class="btn small" data-btc="${esc(x.id)}">${open === x.id ? '收起比較' : '跟身上的比較'}</button></div>
         <div class="mkp"><button class="btn small ${armed === x.id ? 'gold' : 'primary'}" data-bt="${esc(x.id)}" ${why ? `disabled title="${why}"` : ''}>${armed === x.id ? `確定買？₣${fmt(x.price)}` : `買 ₣${fmt(x.price)}`}</button></div></div>${open === x.id ? `<div class="gdet q-${it.q}">${OI.cmpBox(it)}</div>` : ''}`;
     }
-    h += `<div class="mt"><button class="btn small" data-btr="1" ${!town || v.money < F.reroll ? 'disabled' : ''}>請店員換一批（₣${fmt(F.reroll)}）</button></div>`;
+    h += `<div class="mt"><button class="btn small" data-btr="1" ${!town ? 'disabled title="要回到地面才找得到店員"' : v.money < F.reroll ? `disabled title="手上的法利不夠（有 ₣${fmt(v.money)}）"` : ''}>請店員換一批（₣${fmt(F.reroll)}）</button></div>`;
     return h;
   }
   el.addEventListener('click', (e) => {

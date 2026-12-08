@@ -765,8 +765,8 @@
             <div class="small dim">${esc(f.d)}</div>
             ${ok ? '' : `<div class="small">法利 ${bar(f.m, 0, f.need)} ₣${fmt(f.m)} / ₣${fmt(f.need)}</div>
             <div class="small">${f.mats.map((x) => `<span class="${x.got >= x.q ? 'green' : ''}">${esc(x.n)} ${x.got}/${x.q}</span>${x.got < x.q ? `<span class="dim">（有 ${x.have}）</span>` : ''}`).join('・')}</div>
-            <div class="row">${mOk ? '' : [10000, 100000, 1000000].filter((n) => n <= f.need - f.m || n === 10000).map((n) => `<button class="btn small" data-wa="w_build" data-wk="${f.k}" data-wn="${Math.min(n, f.need - f.m)}" ${!can || v.money < Math.min(n, f.need - f.m) ? 'disabled' : ''}>捐 ₣${fmt(Math.min(n, f.need - f.m))}</button>`).join('')}
-              ${matOk ? '' : `<button class="btn small gold" data-wa="w_build" data-wk="${f.k}" data-wm="1" ${!can || !give ? 'disabled' : ''}>捐出手上的素材</button>`}</div>`}</div>`;
+            <div class="row">${mOk ? '' : [10000, 100000, 1000000].filter((n) => n <= f.need - f.m || n === 10000).map((n) => `<button class="btn small" data-wa="w_build" data-wk="${f.k}" data-wn="${Math.min(n, f.need - f.m)}" ${!can ? 'disabled title="要在地面（公會代收）或里維拉才能捐"' : v.money < Math.min(n, f.need - f.m) ? `disabled title="手上的法利不夠（有 ₣${fmt(v.money)}）"` : ''}>捐 ₣${fmt(Math.min(n, f.need - f.m))}</button>`).join('')}
+              ${matOk ? '' : `<button class="btn small gold" data-wa="w_build" data-wk="${f.k}" data-wm="1" ${!can ? 'disabled title="要在地面（公會代收）或里維拉才能捐"' : !give ? 'disabled title="手上沒有這裡還缺的素材"' : ''}>捐出手上的素材</button>`}</div>`}</div>`;
         }
         return h;
       }
@@ -782,8 +782,8 @@
             <div class="small dim">${esc(f.d)}</div>
             ${ok ? '' : `<div class="small">法利 ${bar(f.m, 0, f.need)} ₣${fmt(f.m)} / ₣${fmt(f.need)}</div>
             <div class="small">${f.mats.map((x) => `<span class="${x.got >= x.q ? 'green' : ''}">${esc(x.n)} ${x.got}/${x.q}</span>${x.got < x.q ? `<span class="dim">（有 ${x.have}）</span>` : ''}`).join('・')}</div>
-            <div class="row">${mOk ? '' : [10000, 100000, 1000000].filter((n) => n <= f.need - f.m || n === 10000).map((n) => `<button class="btn small" data-wa="w_b50" data-wk="${f.k}" data-wn="${Math.min(n, f.need - f.m)}" ${!can || v.money < Math.min(n, f.need - f.m) ? 'disabled' : ''}>捐 ₣${fmt(Math.min(n, f.need - f.m))}</button>`).join('')}
-              ${matOk ? '' : `<button class="btn small gold" data-wa="w_b50" data-wk="${f.k}" data-wm="1" ${!can || !give ? 'disabled' : ''}>捐出手上的素材</button>`}</div>`}</div>`;
+            <div class="row">${mOk ? '' : [10000, 100000, 1000000].filter((n) => n <= f.need - f.m || n === 10000).map((n) => `<button class="btn small" data-wa="w_b50" data-wk="${f.k}" data-wn="${Math.min(n, f.need - f.m)}" ${!can ? 'disabled title="要在地面（公會代收）或 B50 營地才能捐"' : v.money < Math.min(n, f.need - f.m) ? `disabled title="手上的法利不夠（有 ₣${fmt(v.money)}）"` : ''}>捐 ₣${fmt(Math.min(n, f.need - f.m))}</button>`).join('')}
+              ${matOk ? '' : `<button class="btn small gold" data-wa="w_b50" data-wk="${f.k}" data-wm="1" ${!can ? 'disabled title="要在地面（公會代收）或 B50 營地才能捐"' : !give ? 'disabled title="手上沒有這裡還缺的素材"' : ''}>捐出手上的素材</button>`}</div>`}</div>`;
         }
         return h;
       }
