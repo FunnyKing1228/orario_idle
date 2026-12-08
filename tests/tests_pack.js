@@ -29,6 +29,7 @@ t('別人找到', W.lost[0].by === B.id);
 const s0 = B.stones; B.loc = { town: true }; H.run('town', B, false);
 t('撿到的人拿兩成', B.stones - s0 === 200, B.stones - s0);
 t('背包從地城消失', W.lost.length === 0);
+t('第 1 次送回稱號', B.wd.packN === 1 && (B.wd.packT || []).includes('找回背包的人') && B.log.some((l) => /找回背包的人/.test(l.s)));
 H.run('town', A, false);
 t('物主拿八成', A.stones === 800 && A.bag['狗頭人的爪子'] === 3, `${A.stones} ${JSON.stringify(A.bag)}`);
 // 4. 自己撿：全拿回
@@ -36,11 +37,14 @@ here(A, 4, 'main'); A.stones = 500; A.stoneN = 5; A.bag = {}; faint(A);
 here(A, 4, 'main'); for (let i = 0; i < 25; i++) H.run('kill', A, m);
 A.loc = { town: true }; H.run('town', A, false);
 t('自己撿回全部', A.stones === 500, A.stones);
-// 5. 撿到又倒下：背包回原位
+t('自己撿也算送回次數', A.wd.packN === 1 && (A.wd.packT || []).includes('找回背包的人'));
+// 5. 撿到又倒下：背包回原位（不加次數）
+const bN = B.wd.packN;
 here(A, 5, 'main'); A.stones = 300; faint(A);
 here(B, 5, 'main'); for (let i = 0; i < 25; i++) H.run('kill', B, m);
 B.loc = { town: true }; B.stones = 0; B.bag = {}; H.run('town', B, true);
 t('撿到又倒下：背包回到地城', W.lost.length === 1 && !W.lost[0].by);
+t('倒下不加送回次數', B.wd.packN === bN);
 // 6. 過期
 const oldId = W.lost[0].id; W.lost[0].at = W.sec - WM.DAY * 7; WM._hourly();
 t('過期就不見', !W.lost.some((x) => x.id === oldId)); // 同一小時 NPC 可能掉新的背包，只看過期的那個
@@ -67,6 +71,17 @@ t('同一個人最多留 3 個', W.lost.filter((p) => p.owner === A.id).length =
   t('隊友交還：自己不拿謝禮', D.stones === sD, D.stones - sD);
   H.run('town', C, false);
   t('物主拿回全部', C.stones === 2000 && C.bag['狗頭人的爪子'] === 5, `${C.stones} ${JSON.stringify(C.bag)}`);
+  t('組隊交還也算', D.wd.packN === 1 && (D.wd.packT || []).includes('找回背包的人'));
+}
+// 第 5 次送回稱號
+{ B.wd.packN = 4; B.wd.packT = ['找回背包的人']; B.log = [];
+  W.lost.push({ id: 'pt5', owner: A.id, on: A.name, f: 3, zone: 'main', zn: '主', s: 100, n: 0, b: {}, at: W.sec, prog: {}, by: B.id, hint: {} });
+  B.loc = { town: true }; H.run('town', B, false);
+  t('第 5 次送回稱號', B.wd.packN === 5 && (B.wd.packT || []).includes('公會認得的拾荒者') && B.log.some((l) => /公會認得的拾荒者/.test(l.s)));
+  const nTitle = B.log.filter((l) => /公會認得的拾荒者/.test(l.s)).length;
+  B.wd.packN = 4; W.lost.push({ id: 'pt6', owner: A.id, on: A.name, f: 3, zone: 'main', zn: '主', s: 100, n: 0, b: {}, at: W.sec, prog: {}, by: B.id, hint: {} });
+  H.run('town', B, false);
+  t('背包稱號不重複', B.wd.packT.filter((x) => x === '公會認得的拾荒者').length === 1 && B.log.filter((l) => /公會認得的拾荒者/.test(l.s)).length === nTitle);
 }
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
