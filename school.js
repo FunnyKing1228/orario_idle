@@ -103,11 +103,23 @@ function onDay(day) {
   if (sc.st === 'ann' && day >= sc.at) dock(sc, day);
   else if (sc.st === 'dock') {
     if (day >= sc.end) leave(sc, day);
-    else { visitDay(sc, day); if (day >= sc.end - 1 && !sc.fest) { sc.fest = true; A.addNews('【學區祭】學區停靠的最後一天，港口辦起了學區祭！攤販、展示、學生的成果發表——整條港邊大街都是人。', 'w', true); } }
+    else { visitDay(sc, day); if (day >= sc.end - 1 && !sc.fest) {
+      sc.fest = true; A.addNews('【學區祭】學區停靠的最後一天，港口辦起了學區祭！攤販、展示、學生的成果發表——整條港邊大街都是人。', 'w', true);
+      for (const c of A.chars()) if (c.loc && c.loc.town) schFestMood(c);
+    } }
   }
   A.W.ver++;
 }
 H.on('worldDay', (day) => onDay(day));
+// 學區祭進行中回地面／祭開始時在地面：給一句氣氛（每屆一次）
+function schFestMood(c) {
+  const sc = S(); if (!sc || sc.st !== 'dock' || !sc.fest) return;
+  if (!c || !c.loc || !c.loc.town) return;
+  if (c.schFestYr === sc.yr) return;
+  c.schFestYr = sc.yr;
+  H.api.log(c, 'sys', '【學區祭】港邊攤販的燈從船舷一路掛到大街。學生們把制服袖子捲起來，在烤串攤和展示牌之間穿梭。');
+}
+H.on('town', (c) => { schFestMood(c); });
 
 function host(c, id, k) {
   const A = X(), sc = S(), { day } = A.clock();
@@ -373,4 +385,4 @@ function festShow(c) {
 }
 H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : m.a === 'sch_show' ? festShow(c) : undefined));
 
-module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };
+module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock, schFestMood };

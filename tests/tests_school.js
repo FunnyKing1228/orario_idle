@@ -160,4 +160,15 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   E.command(c, { a: 'sch_intern', id: st4.id }); c.loc = { f: 8, zone: 'x' }; H.run('kill', c, {});
   t('折返不加實習次數', c.wd.schIntN === n0 && !c.intern);
 }
+// 學區祭氣氛：祭開始／回地面給一句；每屆一次
+{ const sc = SC.S(); SC.dock(sc, A.clock().day); sc.end = A.clock().day + 1; sc.fest = false; c.schFestYr = 0; c.loc = { town: true }; c.log = [];
+  SC.onDay(sc.end - 1);
+  t('祭開始氣氛', sc.fest && c.schFestYr === sc.yr && c.log.some((l) => /學區祭/.test(l.s) && /港邊|攤販|船舷/.test(l.s)), c.log.map((l) => l.s).filter((s) => /學區祭/.test(s)));
+  const nFest = c.log.filter((l) => /港邊|船舷/.test(l.s)).length; H.run('town', c, false);
+  t('氣氛不重複', c.log.filter((l) => /港邊|船舷/.test(l.s)).length === nFest);
+  c.schFestYr = 0; c.loc = { f: 3, zone: 'main' }; c.log = []; SC.schFestMood(c);
+  t('地城不唸祭氣氛', !c.schFestYr && !c.log.length);
+  c.loc = { town: true }; H.run('town', c, false);
+  t('回地面補唸', c.schFestYr === sc.yr && c.log.some((l) => /港邊|船舷/.test(l.s)));
+}
 console.log(`school: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
