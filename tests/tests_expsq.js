@@ -76,4 +76,8 @@ const AR = require(ROOT + '/arts');
   const mf = c.maxFloor; c.maxFloor = 26; c.explore = { 26: 0 }; c.loc = { f: 26, zone: 'main' }; E._explore ? E._explore(c, 26, 10) : null;
   if (E._explore) t('實際累積的探索有乘上去', Math.abs(c.explore[26] - 10 * (1 + up)) < 1e-6, c.explore[26]);
   c.maxFloor = mf; }
+{ const mf = c.maxFloor; c.maxFloor = 26; c.loc = { f: 26, zone: 'main' }; c.explore = { 26: 1000 };
+  const V = X.view(c); t('畫面：最深那層顯示分頭找路', V.scout && V.scout.n > 0 && V.scout.to === 27 && V.scout.pct >= 0, V.scout);
+  c.loc = { f: 25, zone: 'main' }; t('畫面：不是最深那層不顯示', !X.view(c).scout);
+  c.maxFloor = 18; c.loc = { f: 18, zone: 'main' }; t('畫面：B18 不顯示', !X.view(c).scout); c.maxFloor = mf; c.loc = { f: 26, zone: 'main' }; }
 console.log(`expsq: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

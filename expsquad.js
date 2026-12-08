@@ -170,6 +170,12 @@ function view(c) {
     how: van || atk
       ? `眼前這幾隻是你在打${van ? `・${van.n}守你` : ''}${atk ? `・${atk.n}清周圍` : ''}`
       : '眼前的怪由你打；先鋒／主攻暫時不在前線',
+    scout: (() => { // 分頭找路：只在最深、還沒找到往下的路的那一層
+      const f = c.loc && c.loc.f, n = scoutN(c), D = require('./data');
+      if (!f || f < SCOUT_MIN_F || f !== c.maxFloor || f >= D.MAX_FLOOR || !n) return null;
+      const need = D.exploreNeed(f), cur = (c.explore && c.explore[f]) || 0;
+      return { n, to: f + 1, pct: Math.min(99, Math.floor(cur / need * 100)) };
+    })(),
     boss: (() => { const b = (c.mons || []).find((m) => m.ext && m.hp > 0); return b ? { n: b.n, hp: Math.round(b.hp / b.maxhp * 100) } : null; })(),
     squads: S.squads.map((q) => ({
       n: q.n, bd: Math.round(q.boss || 0),
