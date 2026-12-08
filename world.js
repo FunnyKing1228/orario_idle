@@ -1536,7 +1536,7 @@ function escHand(c, toId) {
 function escTick(c, p) {
   const d = c.wd, e = d && d.esc; if (!e) return;
   const f = c.loc.f, az = A.area(c);
-  if (e.st === 'find' && f === e.f && rnd() < .02) { e.st = 'back'; e.on = true; A.log(c, 'ev', `你在岩壁的陰影裡找到了${e.who}。他靠著你的肩膀站起來：「……得救了。」（帶他回地面）`); }
+  if (e.st === 'find' && f === e.f && rnd() < .02) { e.st = 'back'; e.on = true; A.log(c, 'ev', `你在岩壁的陰影裡找到了${e.who}。他靠著你的肩膀站起來：「……得救了。」接下來得把他平安帶回地面。`); }
   if (e.st === 'go' && e.kind === 'merchant' && f === D.SAFE_FLOOR && az.safe) { escDone(c); return; }
   if (e.st === 'go' && e.kind === 'scholar' && f === e.f) { e.t += TICK; if (e.t >= ESC_KIND.scholar.stay) { e.st = 'back'; A.log(c, 'ev', `${e.who}啪地闔上筆記本：「記好了！回去吧。」`); } }
   if (!e.on) return;
@@ -2357,7 +2357,7 @@ function arenaEnd(c, won, why) {
     else if (a.ml) H.run('meleeArena', c, won, won ? a.list.length : a.i, a);
   } else if (a.mode === 'nat') nwScore(c, won ? a.list.length : a.i);
   else if (a.mode === 'trial') {
-    if (won) { d.trial[a.fam] = true; A.log(c, 'feat', `【入團考驗】通過了！${godN(a.fam)}：「不錯嘛。想來的話，咱家的門是開著的。」（現在可以改宗到${famN(a.fam)}）`); addRep(c, a.fam, 10); }
+    if (won) { d.trial[a.fam] = true; A.log(c, 'feat', `【入團考驗】通過了！${godN(a.fam)}：「不錯嘛。想來的話，咱家的門是開著的。」從今天起，${famN(a.fam)}的大門也為你敞開了。`); addRep(c, a.fam, 10); }
     else { d.trialCd = W.sec + DAY; A.log(c, 'danger ev', `【入團考驗】失敗了。${why || ''}一天後可以再挑戰。`); }
   }
   // 戰爭遊戲／外國戰爭／大亂戰：出陣過就算（入團考驗不算；不加成長）
