@@ -97,11 +97,11 @@ const findNpc = (x, id, out = []) => { if (x && typeof x === 'object') { if (x.i
   t('隊員不能切換狩獵', /隊長/.test(await B.err('hunt', { on: false })));
   t('已在隊伍的人不能再被邀請', /已經在/.test(await D.err('c_inv', { n: B.name })));
 
-  // 出發：B、C 跟著 A 一起走（路上的秒數一樣）
+  // 出發：B、C 跟著 A 一起走（路上的秒數一樣；三個用戶端收到畫面的時間可能跨過一秒，剩餘秒數差 1 以內都算）
   A.cmd('go', { f: 1, zone: 'main' }); D.cmd('go', { f: 1, zone: 'main' }); Fs.cmd('go', { f: 1, zone: 'main' });
   await sleep(900);
   for (let i = 0; i < 20 && !(A.v.trip && B.v.trip && C.v.trip); i++) await sleep(100); // 三個用戶端收到畫面的時間不同
-  t('B、C 跟著 A 出發，秒數對齊', B.v.trip && C.v.trip && A.v.trip && Math.abs(B.v.trip.left - A.v.trip.left) < .6 && Math.abs(C.v.trip.left - A.v.trip.left) < .6, JSON.stringify([A.v.trip, B.v.trip, C.v.trip]));
+  t('B、C 跟著 A 出發，秒數對齊', B.v.trip && C.v.trip && A.v.trip && [B, C].every((X) => X.v.trip.total === A.v.trip.total && X.v.trip.to === A.v.trip.to && Math.abs(X.v.trip.left - A.v.trip.left) <= 1), JSON.stringify([A.v.trip, B.v.trip, C.v.trip]));
   t('E 跟著 D 出發', !!Ee.v.trip);
   if (npc) {
     D.wh = null; for (let i = 0; i < 16 && !D.wh; i++) await sleep(500);

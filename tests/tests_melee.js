@@ -86,7 +86,10 @@ const scOk = (S) => S && Array.isArray(S.u) && S.u.length > 0 && S.f.length >= 2
   let R = 0; const won = {}, N = 80;
   for (let i = 0; i < N; i++) { const r = SQ.royal({ sides: ['a', 'b', 'c', 'd'].map((k) => ({ k, units: mk(k, 8, 2) })) }); R += r.rounds; won[r.rank[0]] = (won[r.rank[0]] || 0) + 1; }
   t('平均要打 10 回合以上', R / N >= 10, R / N);
-  t('實力一樣時誰都可能贏（沒有固定的贏家）', ['a', 'b', 'c', 'd'].every((k) => won[k] > 0 && won[k] < N * .5), won); }
+  t('實力一樣時誰都可能贏（沒有固定的贏家）', ['a', 'b', 'c', 'd'].every((k) => won[k] > 0 && won[k] < N * .5), won);
+  // 排在名單前面的眷族不吃虧（12-08 查到：舊的洗牌和同分挑目標偏向後面兩家，c、d 拿走 77%）
+  { const w2 = {}; for (let i = 0; i < 400; i++) { const r = SQ.royal({ sides: ['a', 'b', 'c', 'd'].map((k) => ({ k, units: mk(k, 8, 2) })) }); w2[r.rank[0]] = (w2[r.rank[0]] || 0) + 1; }
+    t('四家一樣強：每家都贏 15%–35%', ['a', 'b', 'c', 'd'].every((k) => w2[k] > 60 && w2[k] < 140), w2); } }
 // 家人只有兩個也行：眷族裡的冒險者也算人數
 { const keep = fam.slice(0, 2); for (const n of fam.slice(2)) n.fam = 'miach'; for (const n of keep) n.st = 'town';
   t('家人 2＋冒險者 1：會被找', ML.pickFams().includes(g));

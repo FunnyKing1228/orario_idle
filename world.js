@@ -1503,6 +1503,7 @@ function encGap(c) {
   return wdOf(c).god === 'loki' ? g * .9 : g;
 }
 function encounter(c, p) {
+  if (c.rival && c.rival.on) return; // 黑角一對一：路過的冒險者不來插手
   const d = wdOf(c), x = wx(c);
   let cs = candidates(c);
   if (d.date) { const dn = npcById(d.date.id); if (alive(dn) && dn.st !== 'exp' && dn.st !== 'hurt' && dn.st !== 'party' && !dn.trap && !inParty(dn.id)) { dn.st = 'dun'; dn.f = c.loc.f; dn.left = Math.max(dn.left, 3); cs = [dn]; } }

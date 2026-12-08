@@ -7,6 +7,8 @@
 // 某一路的敵人倒光了：殲滅戰往人最多的那一路支援（從側面殺進去，傷害 +20%）；攻城戰攻方去砍旗，守方回防。
 // 等級差：力量 1.8^(Lv−1)，HP 和攻擊都照這個長，所以高一級大約抵得過兩、三個人——以多打少、以強打多都會發生。
 'use strict';
+// Fisher–Yates
+const shuf = (L, rnd) => { for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
 
 const LANES = ['左翼', '中央', '右翼'];
 const HPK = 4;            // 戰爭遊戲裡血量大幅翻倍（拉鋸戰）
@@ -113,7 +115,7 @@ function tickBattle(B) {
       seen.add(`lane${i}:${la.length}:${lb.length}`); say(r, `${LANES[i]}：${la.length} 對 ${lb.length}，${la.length > lb.length ? nm.a : nm.b}壓上去了。`);
     }
   }
-  const act = all.filter(canAct).sort(() => rnd() - .5);
+  const act = shuf(all.filter(canAct), rnd); // 真的洗牌（sort 亂數比較會讓 a 方固定比較常先出手）
   for (const u of act) {
     if (!canAct(u)) continue;
     const foeSide = side[u.side === 'a' ? 'b' : 'a'];
@@ -309,10 +311,10 @@ function royal(o) {
       const me = sideU[sd.k].filter((u) => alive(u) && u.lane === i), them = all.filter((u) => alive(u) && u.side !== sd.k && u.lane === i);
       if (me.length === 1 && them.length >= 4 && !seen.has('1v' + me[0].id)) { seen.add('1v' + me[0].id); say(r, `${LANES[i]}：${me[0].n}（Lv.${me[0].lv}・${nm[sd.k]}）一個人擋在 ${them.length} 個人面前。`, 'hot'); hl.push({ r, k: '1vN', u: me[0].id, n: them.length, side: sd.k }); }
     }
-    const act = all.filter(alive).sort(() => rnd() - .5);
+    const act = shuf(all.filter(alive), rnd); // 真的洗牌（sort 亂數比較會讓排在後面的眷族固定先／後出手）
     for (const u of act) {
       if (!alive(u)) continue;
-      const foes = all.filter((f) => alive(f) && f.side !== u.side); if (!foes.length) break;
+      const foes = shuf(all.filter((f) => alive(f) && f.side !== u.side), rnd); if (!foes.length) break; // 先洗過：血量一樣時不會總是挑排在前面的那家
       let lane = u.lane, here = foes.filter((f) => f.lane === lane);
       if (u.role === 'heal') {
         const L = sideU[u.side].filter((m) => alive(m) && m.lane === lane && m.hp < m.maxhp);
