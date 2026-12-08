@@ -2062,6 +2062,7 @@ function soloBack(c) {
   for (let f = S.mf; f < reached; f++) if (!c.mapFl[f]) { c.mapFl[f] = 1; L.push(f); }
   c.maxFloor = S.mf; c.explore = c.explore || {};
   for (const f of Object.keys(c.explore)) if (+f >= S.mf) c.explore[f] = S.ex[f] || 0;
+  { const R = wdOf(c).pexpRes; if (R && R.t === W.sec && L.length) R.map = [L[0], L[L.length - 1]]; } // 結算畫面
   if (L.length) A.log(c, 'sys', `【遠征】這趟畫下的地圖：B${L[0]}${L.length > 1 ? `–B${L[L.length - 1]}` : ''}。自己一個人走的時候，這幾層的樓梯好找得多——不過腳程還是得一層一層走下去。`);
   if (!c.loc.town && !c.trip && (c.loc.f || 0) > S.mf) { A.log(c, 'sys', '【遠征】隊伍散了。一個人待在這麼深的地方太危險，你跟著最後一批人往回走。'); require('./engine').toTown(c); }
 }

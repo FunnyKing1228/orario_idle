@@ -201,6 +201,7 @@
       </div>
       ${r.ok ? `<div class="rloot"><div class="small dim">報酬</div><span class="gold">₣${fmt(r.v)}</span>${r.items.map((i) => `<span class="${QC[i.q] || ''}">${esc(i.n)}${i.status === 'held' ? '（公會代保管，回地面空出裝備格後領回）' : i.status === 'converted' ? '（已換為金核）' : i.status === 'bag' ? '（已入袋）' : ''}</span>`).join('')}</div>
       <div class="rexc">${r.fam ? `眷族點數 +${fmt(r.fam)}` : ''}${r.first ? `${r.fam ? '　・　' : ''}<span class="gold">B${r.to} 的第一個到達紀錄</span>` : ''}</div>` : `${r.v ? `<div class="rloot"><div class="small dim">推進的報酬（比出發時深了 ${r.gain} 層）</div><span class="gold">₣${fmt(r.v)}</span></div>` : ''}<div class="rexc">剩下的補給拿不回來了。</div>`}
+      ${r.map ? `<div class="small">🗺 畫下了 B${r.map[0]}${r.map[1] > r.map[0] ? `–B${r.map[1]}` : ''} 的地圖：自己走的時候，這幾層的樓梯好找得多。</div>` : ''}
       <div class="small dim">${r.pot ? `從補給拿了 ${r.pot} 瓶藥水` : ''}${r.pot && cps ? '　・　' : ''}${cps}</div>
       ${r.sq ? `<div class="small">小隊一起打倒了 <b>${fmt(r.sq.kills)}</b> 隻・換班 ${r.sq.swaps} 次${r.sq.downs ? `・<span class="red">${r.sq.downs} 隊倒下</span>` : ''}${r.sq.best ? `・扛最多的是${esc(r.sq.best)}` : ''}</div>` : ''}
       <button class="btn primary" data-pxok>關閉戰報</button></div>`;
