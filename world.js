@@ -417,7 +417,7 @@ function sosHelpers(c) {
 const sosView = (c) => sosList().map((n) => ({ n: n.n, fam: famN(n.fam), mine: n.fam === wdOf(c).god, f: n.sosF, h: n.sosT, lv: n.lv, help: n.fam !== wdOf(c).god && n.fam !== 'thanatos' && repOf(c, n.fam) >= 0 }));
 // 走進有人求救的那一層：給一句氣氛（同一人同一層不重複；回地面清旗）
 function sosFloorMood(c) {
-  if (!c || !c.loc || c.loc.town) return;
+  if (!W || !c || !c.loc || c.loc.town) return; // 測試或剛開服、世界還沒建好
   const f = c.loc.f; if (!f) return;
   const n = sosList().find((y) => y.sosF === f); if (!n) return;
   if (c.sosMoodId === n.id && c.sosMoodF === f) return;
@@ -1142,7 +1142,7 @@ function philiaEnd() {
 }
 // 落幕後第一次回地面：給一句餘韻（當場被送回的人不重複唸）
 function philiaEcho(c) {
-  const P = W.philia; if (!P || P.st !== 'done' || !P.echo) return;
+  const P = W && W.philia; if (!P || P.st !== 'done' || !P.echo) return;
   if (c.phEchoDay === P.day) return;
   c.phEchoDay = P.day;
   const k = (P.kills && P.kills[c.id]) || 0;
@@ -1290,7 +1290,7 @@ function rvCampMood(c) {
 }
 // 遇襲中走進 B16–18：給一句守城氣氛（同一趟不重複；回地面清旗）
 function rvRaidMood(c) {
-  if (!c || !c.loc || c.loc.town) return;
+  if (!W || !c || !c.loc || c.loc.town) return;
   const f = c.loc.f; if (f < 16 || f > 18) return;
   const r = W.rv && W.rv.raid; if (!r || r.st !== 'on') return;
   if (c.rvRaidMood) return;
@@ -1309,7 +1309,7 @@ function rvRaidMood(c) {
 }
 // 遇襲結束後第一次走進里維拉：給一句餘韻（每人每場一次）
 function rvRaidEcho(c) {
-  if (!c || !c.loc || c.loc.town || c.loc.f !== 18) return;
+  if (!W || !c || !c.loc || c.loc.town || c.loc.f !== 18) return;
   const zone = c.loc.zone; if (zone !== 'rivira' && zone !== 'camp') return;
   const w = W.rv; if (!w || !w.echo) return;
   if (c.rvEchoN === w.echoN) return;
@@ -1593,7 +1593,7 @@ const ANOM_MOOD = {
   dragon: '岩壁上傳來幼龍的尖叫。B11–12 的空氣發燙——目擊情報不是謠言。',
 };
 function anomFloorMood(c) {
-  if (!c || !c.loc || c.loc.town) return;
+  if (!W || !c || !c.loc || c.loc.town) return;
   const an = W.anom; if (!an || an.st !== 'on') return;
   const S = WD.ANOM.find((x) => x.k === an.k); if (!S || !(S.fl || []).includes(c.loc.f)) return;
   if (c.anomMood === an.k) return;
