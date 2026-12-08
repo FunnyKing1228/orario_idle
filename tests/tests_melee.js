@@ -27,7 +27,11 @@ t('預告：家人收到信', c.wd.inbox.some((i) => i.s.includes('【大亂戰�
 t('預告階段不能上場', typeof ML.go(c) === 'string');
 // 3. 報名（不在名單上的人不行）
 o2.wd.god = Object.keys(require(ROOT + '/worlddata').FAMS).find((k) => k !== 'thanatos' && !Ev.fams.includes(k));
-t('不在名單上：不能報名', /名單/.test(H.first('command', o2, { a: 'ml_sign' }) || ''));
+o2.wd.rep = {}; for (const k of Ev.fams) o2.wd.rep[k] = -20;
+t('不在名單上、也沒有交情：不能報名', /交情/.test(H.first('command', o2, { a: 'ml_sign' }) || ''));
+const host = Ev.fams.find((k) => k !== g); o2.wd.rep[host] = 10; o2.loc = { f: 3, zone: 'main' };
+t('畫面：可以當客將（交情最好的那家）', H.merge('worldView', o2).melee.cur.host === A.famN(host));
+t('客將報名', H.first('command', o2, { a: 'ml_sign' }) === null && Ev.guest[o2.id] === host && o2.log.some((l) => (l.s || '').includes('客將')));
 t('報名', H.first('command', c, { a: 'ml_sign' }) === null && Ev.sign[c.id]);
 t('畫面：預告、參戰眷族、已報名', (() => { const v = H.merge('worldView', c).melee; return v.cur.st === 'ann' && v.cur.sign && v.cur.fams.length === Ev.fams.length && v.cur.fams.some((f) => f.me); })());
 // 4. 開打：報了名、人在地面 → 上場
@@ -43,6 +47,11 @@ t('不能上第二次', typeof ML.go(c) === 'string');
 const beatIds = ar.list.map((e) => e.id);
 WM._pvp.arenaEnd(c, true);
 t('守住了：留在陣裡、打倒的人記下', Ev.pcs[c.id].st === 'won' && beatIds.every((id) => Ev.beat.includes(id)));
+// 客將上場：站在助陣的那一家
+o2.loc = { town: true }; o2.trip = null; H.run('town', o2);
+{ const a2 = WM._ml.wx(o2).arena; t('客將上場：對手不是助陣的那一家', a2 && a2.ml === Ev.id && Ev.pcs[o2.id].k === host && Ev.pcs[o2.id].guest === 1 && a2.list.every((e) => e.fam !== host), a2 && a2.list.map((e) => e.fam)); }
+WM._pvp.arenaEnd(o2, false);
+t('客將倒下', Ev.pcs[o2.id].st === 'down');
 // 6. 時間到：還有人在鬥技場就等一下
 const c3 = E.newChar('ml3', 'ml3', 'bow'); c3.online = true; c3.loc = { town: true }; world.chars.ml3 = c3; c3.wd = c3.wd || {}; // 名單外的人不影響
 Ev.pcs.fake = { n: 'x', k: g, lane: 1, st: 'in', beat: 0 };
@@ -50,6 +59,7 @@ W.sec = Ev.at + 1; H.run('worldHour');
 t('還有人在打：多等一小時', ML.S().cur === Ev && Ev.wait === 1);
 delete Ev.pcs.fake;
 // 7. 結算
+const mo2 = o2.money, r2 = o2.wd.rep[host]; o2.wd.inbox = [];
 const m0 = c.money, p0 = A.famState(g).pts || 0, e0 = c.exc || 0; c.wd.inbox = [];
 const fams = Ev.fams.slice();
 W.sec = Ev.at + 1; H.run('worldHour');
@@ -60,6 +70,7 @@ t('賞金', c.money > m0, [m0, c.money]);
 { const pl = last.rank.indexOf(g); t('眷族點數照名次', pl === 3 || (A.famState(g).pts || 0) > p0, [pl, p0, A.famState(g).pts]); }
 t('戰報寄到', c.wd.inbox.some((i) => i.s.includes('【大亂戰・')));
 t('上新聞（名次）', W.news.some((x) => JSON.stringify(x).includes('1. ')));
+t('客將：賞金、交情、戰報', o2.money > mo2 && o2.wd.rep[host] > r2 && o2.wd.inbox.some((i) => i.s.includes(A.famN(host))), [o2.money - mo2, o2.wd.rep[host], r2]);
 t('偉業最多 +3', (c.exc || 0) - e0 <= 3.01);
 t('倒下的家人在養傷', Ev.res.units.filter((u) => u.down && !u.pc).every((u) => { const n = WM._ml.npcById(u.id); return !n || n.st === 'hurt' || n.st === 'dead'; }));
 t('下一場排好了', ML.S().next > A.clock().day);
@@ -70,6 +81,10 @@ t('畫面：上一場的名次', (() => { const v = H.merge('worldView', c).mele
   for (let i = 0; i < N; i++) { const r = SQ.royal({ sides: ['a', 'b', 'c', 'd'].map((k) => ({ k, units: mk(k, 8, 2) })) }); R += r.rounds; won[r.rank[0]] = (won[r.rank[0]] || 0) + 1; }
   t('平均要打 10 回合以上', R / N >= 10, R / N);
   t('實力一樣時誰都可能贏（沒有固定的贏家）', ['a', 'b', 'c', 'd'].every((k) => won[k] > 0 && won[k] < N * .5), won); }
+// 家人只有兩個也行：眷族裡的冒險者也算人數
+{ const keep = fam.slice(0, 2); for (const n of fam.slice(2)) n.fam = 'miach'; for (const n of keep) n.st = 'town';
+  t('家人 2＋冒險者 1：會被找', ML.pickFams().includes(g));
+  for (const n of keep) n.fam = 'miach'; t('只剩冒險者 1 個：不會被找', !(ML.pickFams() || []).includes(g)); }
 // 9. sim 裡不辦
 { process.env.ORARIO_SIM = '1'; ML.S().next = 0; H.run('worldDay', A.clock().day + 50); t('sim 不辦', !ML.S().cur); delete process.env.ORARIO_SIM; }
 console.log(`melee: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

@@ -506,8 +506,8 @@
       h += `<div class="small">${C.st === 'ann' ? `<b>預告中</b>・約 ${mins(C.left)} 後在古戰場開打` : `<b class="warn-t">開打中</b>・約 ${mins(C.left)} 後整場打完`}</div>`;
       h += C.fams.map((f) => `<div class="row small"><b class="${f.me ? 'gold' : ''}">${esc(f.n)}</b><span class="sp"></span><span class="dim">${f.cnt ? `${f.cnt} 人・平均 Lv.${f.avg}・最高 Lv.${f.top}` : '家人沒有人能上場'}</span></div>`).join('');
       if (C.me) h += `<div class="small">${C.me.st === 'in' ? `你正在${esc(C.me.lane)}奮戰。` : C.me.st === 'won' ? `你守住了${esc(C.me.lane)}（打倒 ${C.me.beat} 人），留在陣裡等整場打完。` : `你在${esc(C.me.lane)}打倒 ${C.me.beat} 人後倒下了。`}</div>`;
-      else if (C.in) h += `<div class="row"><button class="btn ${C.sign ? '' : 'danger-b'}" data-wa="ml_sign">${C.sign ? '取消報名' : '報名上場'}</button><span class="dim small">${C.sign ? (C.st === 'on' ? '回到地面就上場。' : '開打後回到地面就上場。') : '指揮官會把你派到最吃緊的那一路，那一路衝過來的人跟你一個個打。'}</span></div>`;
-      else h += '<div class="dim small">你的眷族這次不在名單上。</div>';
+      else if (C.in || C.host) h += `<div class="row"><button class="btn ${C.sign ? '' : 'danger-b'}" data-wa="ml_sign">${C.sign ? '取消報名' : C.in ? '報名上場' : `以客將身分助陣（${esc(C.host)}）`}</button><span class="dim small">${C.sign ? `${C.host ? `以客將身分站在${esc(C.host)}那邊。` : ''}${C.st === 'on' ? '回到地面就上場。' : '開打後回到地面就上場。'}` : C.in ? '指揮官會把你派到最吃緊的那一路，那一路衝過來的人跟你一個個打。' : '你的眷族不在名單上，但跟你有交情的眷族願意讓你一起上場。'}</span></div>`;
+      else h += '<div class="dim small">你的眷族這次不在名單上，參戰的眷族裡也沒有跟你有交情的。</div>';
       if (C.ppl.length) h += `<div class="dim small">上過場的冒險者：${C.ppl.map((p) => `${esc(p.n)}（${p.beat}）`).join('、')}</div>`;
     } else if (Ml.next != null) h += `<div class="dim small">下一場大約 ${Ml.next} 天後。</div>`;
     if (Ml.last) h += `<div class="small mt">上一場（第 ${Ml.last.day} 天）：${Ml.last.rank.map((r, i) => `<span class="${r.me ? 'gold' : ''}">${i + 1}. ${esc(r.n)}</span>`).join('　')}${Ml.last.mvp ? `<span class="dim">・最亮眼：${esc(Ml.last.mvp)}</span>` : ''}</div>`;
