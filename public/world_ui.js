@@ -446,7 +446,7 @@
       const who = ids.map((id) => { const n = R.find((r) => r.id === id); return n ? `${n.n}（Lv.${n.lv}・${n.rn || ''}）` : ''; }).filter(Boolean);
       h += `<div class="row small"><span>隊員：${who.length ? `<b>${esc(who.join('、'))}</b>` : '<span class="warn-t">只有你一個人</span>'}</span><span class="sp"></span><button class="btn small" data-wa="w_party" ${dis(!town, '要在地面')}>前線隊員（${ids.length}/${px.max || 3}）</button></div>
         ${P.corpsCap ? `<div class="row small"><span>後援隊</span><input id="wPxCorps" type="number" min="0" max="${Math.min(P.corpsCap, P.corpsFree)}" value="${Math.min(P.corpsCap, P.corpsFree, 6)}" class="winp" style="width:4em"><span class="dim">人（最多 ${P.corpsCap}，現在能下去的家人 ${P.corpsFree} 位）</span></div>` : ''}
-        ${my && my.comp && my.comp.needHeal ? '<div class="small gold">眷族缺治療——這次遠征深層會缺回血，建議先去「找人」。</div>' : ''}
+        ${WH && WH.my && WH.my.comp && WH.my.comp.needHeal ? '<div class="small gold">眷族缺治療——這次遠征深層會缺回血，建議先去「找人」。</div>' : ''}
         ${P.themePexp ? '<div class="dim small">遠征日：補給單價九折。</div>' : ''}
         <div class="dim small">前線 ${px.max || 3} 位跟你一起打；後援隊搬補給（每人補給上限 +${P.corpsSup || 10}）、${P.corpsCamp || 4} 人以上替你紮營，前線有人倒下就補上。有別的眷族在求救時，他們的人也願意跟你走。朋友（真人）的遠征在下面加入。</div>`;
       let opt = ''; for (let f = P.mf + 1; f <= P.maxTo; f++) opt += `<option value="${f}">B${f}</option>`;
