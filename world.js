@@ -1284,6 +1284,9 @@ H.api.b50CampRegen = () => (W && b50Built('rest') ? 2 : 1);
 const B50_TITLE = '深層營地的旅人';
 // 稱號存在 c.wd 的各個欄位裡；眷族頁一次列出來（新系統加稱號時，把欄位補進來）
 const ALL_T = [['b50T', '深層營地'], ['escT', '護衛'], ['xenT', '異端兒'], ['rivalT', '黑角'], ['whimDT', '神意'], ['whimT', '神意'], ['acT', '學術交流祭'], ['schT', '學區']];
+// 名牌（「這裡的人」滑過去的提示）：Lv、二つ名、稱號——別人看得到你拿過什麼名字
+function plateOf(c) { const d = c.wd || {}; const T = ALL_T.flatMap(([k]) => d[k] || []); return [`Lv.${c.lv || 1}`, d.alias ? `『${d.alias}』` : '', T.length ? `稱號：${T.join('、')}` : ''].filter(Boolean).join('・'); }
+H.api.plate = (c) => plateOf(c);
 function b50Title(c) {
   const d = wdOf(c); d.b50T = d.b50T || []; if (d.b50T.includes(B50_TITLE)) return false;
   d.b50T.push(B50_TITLE); d.ver++; return true;

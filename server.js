@@ -288,7 +288,7 @@ function push(ws, full) {
   if (log.length) ws.lastLog = log[log.length - 1].i;
   const all = Object.values(world.chars);
   const here = all.filter((o) => o.online && o !== c && (c.loc.town ? o.loc.town : !c.trip && !o.trip && o.loc.f === c.loc.f && o.loc.zone === c.loc.zone)) // 路上的人不算「在這裡」
-    .map((o) => ({ n: o.name, st: o.state }))
+    .map((o) => ({ n: o.name, st: o.state, tip: E.H.api.plate ? E.H.api.plate(o) : '' }))
     .concat(H.run('here', c, world) || []); // NPC 冒險者等：[{ n, st, sub? }]
   const w = { online: all.filter((o) => o.online).length, hunting: all.filter((o) => o.online && !o.loc.town).length,
     total: all.length, deepest: Math.max(1, ...all.map((o) => o.maxFloor || 1)) };

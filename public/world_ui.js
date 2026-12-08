@@ -260,7 +260,7 @@
     renderTownPanel(v, w);
     // 名字旁邊加上二つ名和眷族
     // 名字旁邊：有二つ名就顯示二つ名（武器和眷族放到提示）
-    const t = $('wtype'); if (t) { if (w.alias) { t.textContent = `『${w.alias}』`; t.title = `${w.ruby || ''}${w.famN ? '・' + w.famN : ''}・${v.wtype || ''}`; } else if (w.famN) t.title = w.famN; }
+    const t = $('wtype'); if (t) { if (w.alias) { t.textContent = `『${w.alias}』`; t.title = [w.ruby, w.famN, v.wtype].filter(Boolean).join('・'); } else if (w.famN) t.title = w.famN; }
   });
 
   function renderModal(w) {

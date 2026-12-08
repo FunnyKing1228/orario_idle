@@ -17,6 +17,11 @@ const L = hv().allT;
 t('八個欄位的稱號全部列出', L.length === 9, L);
 t('每個都有來源', L.every((x) => x.t && x.n));
 t('來源對得上', L.find((x) => x.t === '黑角的對手').n === '黑角' && L.find((x) => x.t === '帶禮物下來的人').n === '異端兒' && L.find((x) => x.t === '學區教官認可').n === '學區', L);
+{ const P = E.H.api.plate(c); t('名牌：Lv 和全部稱號', /^Lv\.1/.test(P) && P.includes('黑角的對手') && P.includes('爐火的孩子') && P.includes('學區教官認可'), P);
+  d.alias = '白兔'; t('名牌：有二つ名時寫出來', E.H.api.plate(c).includes('『白兔』'), E.H.api.plate(c)); d.alias = '';
+  const c2 = E.newChar('tt2', '沒稱號', 'spear'); t('名牌：沒稱號就只有 Lv', E.H.api.plate(c2) === 'Lv.1', E.H.api.plate(c2)); }
+t('伺服器「這裡的人」帶名牌', /tip: E\.H\.api\.plate/.test(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8')));
+t('畫面：名牌放在 title', /p\.tip \? ` title=/.test(fs.readFileSync(path.join(__dirname, '..', 'public/app.js'), 'utf8')));
 t('二つ名不混進來', !L.some((x) => x.t === (d.alias || '__')));
 // 防呆：程式裡所有「d.xxxT = d.xxxT || []」的稱號欄位都要在總表裡
 const ROOT = path.join(__dirname, '..'), src = fs.readdirSync(ROOT).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');

@@ -386,7 +386,7 @@ function render(m) {
   once('route', [v.loc, v.floors, v.stair && v.stair.pct, v.bx ? v.bx.alive : null], () => renderRoute(v));
   once('here', m.here, () => {
     $('hereN').textContent = m.here.length;
-    $('here').innerHTML = m.here.length ? m.here.map((p) => `<div class="person"><span>${esc(p.n)}</span><span class="sp"></span><span class="dim">${esc(p.sub || STATE[p.st] || '')}</span></div>`).join('') : '<div class="dim small">沒有其他人。</div>';
+    $('here').innerHTML = m.here.length ? m.here.map((p) => `<div class="person"${p.tip ? ` title="${esc(p.tip)}"` : ''}><span>${esc(p.n)}</span><span class="sp"></span><span class="dim">${esc(p.sub || STATE[p.st] || '')}</span></div>`).join('') : '<div class="dim small">沒有其他人。</div>';
   });
   try { renderTab(v); } catch (e) { uiErr('tab:' + tab, e); }
   for (const f of EXT.always) try { f(v, m); } catch (e) { uiErr('always', e); }
