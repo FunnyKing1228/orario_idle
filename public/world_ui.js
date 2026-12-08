@@ -4,6 +4,10 @@
 (() => {
   const { $, esc, fmt, cmd } = OI;
   let WH = null;                 // 重的資料（快取）
+  // 新聞分類（城市 › 新聞的篩選）：沒列到的種類都算「大事」
+  const NEWS_G = { adv: ['lvup', 'rookie', 'hurt', 'deep', 'fight', 'fam'], mkt: ['mkt', 'bounty'] };
+  const newsG = (k) => (NEWS_G.adv.includes(k) ? 'adv' : NEWS_G.mkt.includes(k) ? 'mkt' : 'big');
+  let newsF = (() => { try { return localStorage.getItem('oi_newsf') || 'all'; } catch (_) { return 'all'; } })();
   let citySub = (() => { try { return localStorage.getItem('oi_citysub') || 'cal'; } catch (_) { return 'cal'; } })(), rosterF = 'all', selNpc = null;
   const mine = {};               // 這個模組自己的 once（彈窗、橫幅不受換分頁影響）
   const own = (k, val, fn) => { const s = JSON.stringify(val); if (mine[k] === s) return; mine[k] = s; fn(); };
@@ -679,7 +683,7 @@
   OI.tab('city', '城市', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
     const extra = citySub === 'rv' || citySub === 'b50' ? [v.money, v.loc.f, v.mats] : citySub === 'shop' || citySub === 'tavern' ? [v.money, v.potions] : citySub === 'market' ? [v.mats] : citySub === 'bounty' ? [v.mats] : [];
-    OI.once('x_city', [WH.ver, citySub, rosterF, selNpc, !!v.loc.town, extra], () => keepInputs(el, () => {
+    OI.once('x_city', [WH.ver, citySub, rosterF, newsF, selNpc, !!v.loc.town, extra], () => keepInputs(el, () => {
       el.innerHTML = `<div class="chips wsubs">${SUBS.map(([k, n]) => `<button class="chip ${citySub === k ? 'on' : ''}" data-wsub="${k}">${n}${k === 'news' && WH.inbox.length ? `<sup class="gold">${WH.inbox.length}</sup>` : ''}${k === 'war' && WH.wars.some((w) => w.phase !== 'done') ? '<sup class="red">●</sup>' : ''}</button>`).join('')}</div>` + cityHtml(v);
     }));
   }, 'gear');
@@ -870,7 +874,10 @@
       case 'news': {
         let h = '';
         if (WH.inbox.length) h += `<div class="cardh">給你的消息 <button class="btn small" data-wa="w_seen" data-wk="inbox">清除</button></div>` + WH.inbox.map((n) => `<div class="wnews me"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
-        h += `<div class="cardh">歐拉麗新聞</div>` + WH.news.map((n) => `<div class="wnews k-${n.k}"><span class="dim small">第 ${n.d} 天 ${String(n.h).padStart(2, '0')}時</span> ${esc(n.s)}</div>`).join('');
+        const NF = [['all', '全部'], ['big', '大事'], ['adv', '冒險者'], ['mkt', '市場・懸賞']], cnt = (g) => (g === 'all' ? WH.news.length : WH.news.filter((n) => newsG(n.k) === g).length);
+        const L = newsF === 'all' ? WH.news : WH.news.filter((n) => newsG(n.k) === newsF);
+        h += `<div class="cardh">歐拉麗新聞</div><div class="chips">${NF.map(([k, n]) => `<button class="chip ${newsF === k ? 'on' : ''}" data-nf="${k}">${n}<i>${cnt(k)}</i></button>`).join('')}</div>`
+          + (L.length ? L.map((n) => `<div class="wnews k-${n.k}"><span class="dim small">第 ${n.d} 天 ${String(n.h).padStart(2, '0')}時</span> ${esc(n.s)}</div>`).join('') : '<div class="dim small">最近沒有這類的消息。</div>');
         return h;
       }
       case 'bounty': {
@@ -1161,6 +1168,7 @@
       else { const tb = document.querySelector('#tabs [data-tab=world]'); if (tb) tb.click(); }
       return;
     }
+    const nf = e.target.closest('[data-nf]'); if (nf) { newsF = nf.dataset.nf; try { localStorage.setItem('oi_newsf', newsF); } catch (_) { /* */ } OI.rerender(); return; }
     const sub = e.target.closest('[data-wsub]');
     if (sub) { citySub = sub.dataset.wsub; try { localStorage.setItem('oi_citysub', citySub); } catch (_) {} OI.rerender(); return; }
     const fs_ = e.target.closest('[data-fsub]');

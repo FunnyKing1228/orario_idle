@@ -28,7 +28,7 @@
   };
   const vis = (a) => [...document.querySelectorAll('main [' + a + ']')].filter((x) => x.offsetParent && !x.disabled).map((x) => x.getAttribute(a));
   const SUB = ['data-ssub', 'data-subtab', 'data-wsub', 'data-fsub', 'data-axtop', 'data-axsub'];
-  const FIL = ['data-axsty', 'data-cq', 'data-islot', 'data-mkk', 'data-mks', 'data-mksk', 'data-sform', 'data-sslot', 'data-wrf', 'data-cmpoff'];
+  const FIL = ['data-axsty', 'data-cq', 'data-islot', 'data-mkk', 'data-mks', 'data-mksk', 'data-sform', 'data-sslot', 'data-wrf', 'data-cmpoff', 'data-nf'];
   const click = (a, v) => { const e = [...document.querySelectorAll('main [' + a + ']')].find((x) => x.getAttribute(a) === v && x.offsetParent); if (e) { e.click(); return true; } return false; };
   const filters = async (name) => { for (const a of FIL) for (const v of [...new Set(vis(a))]) if (click(a, v)) { await W(350); chk(name + '>' + a.slice(5) + '=' + v); } };
   const subs = async (name, depth) => {
