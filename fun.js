@@ -359,9 +359,17 @@ function onEvade(c) { cnt(c, 'ev'); }
 function onHit(c) { cnt(c, 'hit'); }
 function clear(c) { c.ev.cur = null; c.ev.ask = null; }
 
-// 出怪上限和速度：怪物宴會時大增
-function capAdd(c) { return c.ev.cur && c.ev.cur.k === 'party' && c.ev.cur.t > 0 ? 3 : 0; }
-function rateK(c) { return c.ev.cur && c.ev.cur.k === 'party' && c.ev.cur.t > 0 ? .15 : 1; }
+// 出怪上限和速度：怪物宴會時大增；遠征小隊在場也多塞、出得密一點
+function capAdd(c) {
+  let n = c.ev.cur && c.ev.cur.k === 'party' && c.ev.cur.t > 0 ? 3 : 0;
+  try { n += require('./expsquad').capAdd(c) || 0; } catch (e) { /* */ }
+  return n;
+}
+function rateK(c) {
+  let k = c.ev.cur && c.ev.cur.k === 'party' && c.ev.cur.t > 0 ? .15 : 1;
+  try { const r = require('./expsquad').rateK(c); if (r != null && r !== 1) k *= r; } catch (e) { /* */ }
+  return k;
+}
 // 正在等玩家決定的時候不出新的怪
 const paused = (c) => !!c.ev.ask || (c.ev.cur && c.ev.cur.k === 'mino');
 
