@@ -288,13 +288,15 @@ function plan(o) {
   return { strat: { a: { k: a1.k, read: a1.read }, b: { k: b1.k, read: b1.read } }, A, B };
 }
 
-// Y5 大亂戰：3–4 眷族同時上場。可逐步：openRoyal → tickRoyal* → closeRoyal；royal() 一次打完。
-// o：{ sides: [{ k, n, units, cmd, lead, strat?, lanes? }], rnd, hpK, pre }
+// Y5 大亂戰：多眷族上場。可帶 team（紅／藍）：同隊不互打，剩一隊就結束。
+// o：{ sides: [{ k, n, units, cmd, lead, strat?, lanes?, team? }], rnd, hpK, pre }
+const teamOf = (u) => u.team || u.side;
 function openRoyal(o) {
   const rnd = o.rnd || Math.random, S = o.sides;
-  const sideU = {}, nm = {}, strat = {};
+  const sideU = {}, nm = {}, strat = {}, team = {};
   for (const sd of S) {
-    const U = sd.units.map((u) => mkUnit(u, sd.k, o.hpK)); sideU[sd.k] = U; nm[sd.k] = sd.n || sd.k;
+    const U = sd.units.map((u) => { const m = mkUnit(u, sd.k, o.hpK); m.team = sd.team || sd.k; return m; });
+    sideU[sd.k] = U; nm[sd.k] = sd.n || sd.k; team[sd.k] = sd.team || sd.k;
     const st = sd.strat ? { k: sd.strat } : pickStrat(U, sd.cmd, null, rnd); strat[sd.k] = { k: st.k };
     deploy(U, st.k); if (sd.lanes) for (const u of U) if (sd.lanes[u.id] != null) u.lane = sd.lanes[u.id];
   }
@@ -304,23 +306,23 @@ function openRoyal(o) {
   const say = (r, s, cls) => log.push({ r, s, c: cls || '' });
   for (const l of o.pre || []) say(0, l, 'hot');
   for (const sd of S) say(0, `${sd.lead ? sd.lead + '（' + nm[sd.k] + '）下令' : nm[sd.k]}：「${STRAT[strat[sd.k].k].n}」，${sideU[sd.k].length} 人上場。`, 'cmd');
-  return { rnd, S, sideU, nm, strat, all, rec, log, snaps, hl, out, say, seen: new Set(), r: 0, rank: null, roundActs: [], roundMoves: [], done: false };
+  return { rnd, S, sideU, nm, strat, team, all, rec, log, snaps, hl, out, say, seen: new Set(), r: 0, rank: null, winTeam: null, roundActs: [], roundMoves: [], done: false };
 }
 function canActR(u) { return alive(u) && !u.hold; }
 function tickRoyal(R) {
   if (R.done || R.rank) return R;
-  const liveN = () => R.S.filter((sd) => R.sideU[sd.k].some(alive)).length;
-  if (R.r >= MAX_R || liveN() <= 1) { closeRoyal(R); return R; }
+  const liveTeams = () => { const T = new Set(); for (const u of R.all) if (alive(u)) T.add(teamOf(u)); return T.size; };
+  if (R.r >= MAX_R || liveTeams() <= 1) { closeRoyal(R); return R; }
   const { rnd, S, sideU, nm, strat, all, rec, say, seen, out } = R;
   R.r += 1; const r = R.r; R.roundActs = []; R.roundMoves = [];
   for (let i = 0; i < 3; i++) for (const sd of S) {
-    const me = sideU[sd.k].filter((u) => canActR(u) && u.lane === i), them = all.filter((u) => canActR(u) && u.side !== sd.k && u.lane === i);
+    const me = sideU[sd.k].filter((u) => canActR(u) && u.lane === i), them = all.filter((u) => canActR(u) && teamOf(u) !== (R.team[sd.k] || sd.k) && u.lane === i);
     if (me.length === 1 && them.length >= 4 && !seen.has('1v' + me[0].id)) { seen.add('1v' + me[0].id); say(r, `${LANES[i]}：${me[0].n}（Lv.${me[0].lv}・${nm[sd.k]}）一個人擋在 ${them.length} 個人面前。`, 'hot'); R.hl.push({ r, k: '1vN', u: me[0].id, n: them.length, side: sd.k }); }
   }
   const act = shuf(all.filter(canActR), rnd);
   for (const u of act) {
     if (!canActR(u)) continue;
-    const foes = shuf(all.filter((f) => canActR(f) && f.side !== u.side), rnd); if (!foes.length) break;
+    const foes = shuf(all.filter((f) => canActR(f) && teamOf(f) !== teamOf(u)), rnd); if (!foes.length) break;
     let lane = u.lane, here = foes.filter((f) => f.lane === lane);
     if (u.role === 'heal') {
       const L = sideU[u.side].filter((m) => alive(m) && !m.hold && m.lane === lane && m.hp < m.maxhp);
@@ -358,22 +360,39 @@ function tickRoyal(R) {
   for (const sd of S) if (!out.includes(sd.k) && !sideU[sd.k].some(alive)) { out.push(sd.k); say(r, `${nm[sd.k]}全員倒下，退出戰場。`, 'hot'); }
   rec.frame();
   R.snaps.push({ r, lanes: [0, 1, 2].map((i) => Object.fromEntries(S.map((sd) => [sd.k, sideU[sd.k].filter((u) => alive(u) && u.lane === i).length]))) });
-  if (liveN() <= 1 || R.r >= MAX_R) closeRoyal(R);
+  if (liveTeams() <= 1 || R.r >= MAX_R) closeRoyal(R);
   return R;
 }
 function closeRoyal(R) {
   if (R.done) return R.result;
-  const { S, sideU, nm, strat, all, rec, say, out, snaps, hl, log } = R;
-  const hpR = (k) => sideU[k].reduce((a, u) => a + u.hp / u.maxhp, 0) / Math.max(1, sideU[k].length);
-  const standing = S.map((sd) => sd.k).filter((k) => !out.includes(k)).sort((a, b) => hpR(b) - hpR(a));
-  const rank = [...standing, ...out.slice().reverse()];
-  R.rank = rank;
-  if (standing.length > 1) say(MAX_R, `時間到。眾神看了看還站著的人——${nm[rank[0]]}留下最多人。`, 'hot');
-  else if (rank[0]) say(R.r || 1, `${nm[rank[0]]}是最後還站著的眷族！`, 'hot');
-  const mvp = all.filter((u) => u.side === rank[0]).sort((p, q) => (q.kills.length * 1000 + q.dealt + q.healed) - (p.kills.length * 1000 + p.dealt + p.healed))[0] || null;
+  const { S, sideU, nm, strat, team, all, rec, say, out, snaps, hl, log } = R;
+  const hpR = (k) => sideU[k].reduce((a, u) => a + Math.max(0, u.hp) / u.maxhp, 0) / Math.max(1, sideU[k].length);
+  const tOf = (k) => (team && team[k]) || k;
+  const teams = [...new Set(S.map((sd) => tOf(sd.k)))];
+  const teamScore = (t) => all.filter((u) => teamOf(u) === t).reduce((a, u) => a + Math.max(0, u.hp) / u.maxhp, 0);
+  const teamAlive = (t) => all.some((u) => teamOf(u) === t && alive(u));
+  let winTeam = null, rank;
+  if (teams.length === 2) {
+    const standingT = teams.filter(teamAlive).sort((a, b) => teamScore(b) - teamScore(a));
+    winTeam = standingT[0] || [...teams].sort((a, b) => teamScore(b) - teamScore(a))[0];
+    const winF = S.map((sd) => sd.k).filter((k) => tOf(k) === winTeam).sort((a, b) => hpR(b) - hpR(a));
+    const loseF = S.map((sd) => sd.k).filter((k) => tOf(k) !== winTeam).sort((a, b) => hpR(b) - hpR(a));
+    rank = [...winF, ...loseF];
+    const TN = { red: '紅方', blue: '藍方' };
+    if (standingT.length > 1) say(MAX_R, `時間到。眾神看了看還站著的人——${TN[winTeam] || winTeam}留下最多人。`, 'hot');
+    else say(R.r || 1, `${TN[winTeam] || winTeam}壓制了全場！`, 'hot');
+  } else {
+    const standing = S.map((sd) => sd.k).filter((k) => !out.includes(k)).sort((a, b) => hpR(b) - hpR(a));
+    rank = [...standing, ...out.slice().reverse()];
+    if (standing.length > 1) say(MAX_R, `時間到。眾神看了看還站著的人——${nm[rank[0]]}留下最多人。`, 'hot');
+    else if (rank[0]) say(R.r || 1, `${nm[rank[0]]}是最後還站著的眷族！`, 'hot');
+  }
+  R.rank = rank; R.winTeam = winTeam;
+  const mvpPool = winTeam ? all.filter((u) => teamOf(u) === winTeam) : all.filter((u) => u.side === rank[0]);
+  const mvp = mvpPool.sort((p, q) => (q.kills.length * 1000 + q.dealt + q.healed) - (p.kills.length * 1000 + p.dealt + p.healed))[0] || null;
   R.done = true;
-  R.result = { scene: rec.sc, rank, rounds: snaps.length, strat: Object.fromEntries(S.map((sd) => [sd.k, { k: strat[sd.k].k, n: STRAT[strat[sd.k].k].n }])), log, snaps, hl, mvp: mvp && { id: mvp.id, n: mvp.n, kills: mvp.kills.length, side: mvp.side },
-    units: all.map((u) => ({ id: u.id, n: u.n, side: u.side, lv: u.lv, role: u.role, lane: u.lane, hp: Math.round(Math.max(0, u.hp)), maxhp: u.maxhp, down: u.down, kills: u.kills, dealt: Math.round(u.dealt), healed: Math.round(u.healed), pc: !!u.pc, cmd: !!u.cmd })) };
+  R.result = { scene: rec.sc, rank, winTeam, rounds: snaps.length, strat: Object.fromEntries(S.map((sd) => [sd.k, { k: strat[sd.k].k, n: STRAT[strat[sd.k].k].n }])), log, snaps, hl, mvp: mvp && { id: mvp.id, n: mvp.n, kills: mvp.kills.length, side: mvp.side, team: teamOf(mvp) },
+    units: all.map((u) => ({ id: u.id, n: u.n, side: u.side, team: teamOf(u), lv: u.lv, role: u.role, lane: u.lane, hp: Math.round(Math.max(0, u.hp)), maxhp: u.maxhp, down: u.down, kills: u.kills, dealt: Math.round(u.dealt), healed: Math.round(u.healed), pc: !!u.pc, cmd: !!u.cmd })) };
   return R.result;
 }
 function royal(o) {
@@ -384,15 +403,17 @@ function royal(o) {
 // 現場畫面：以「同路小隊」為單位（每眷族每路一張卡），交手合併成少數粗線
 function liveRoyalFrame(R, meId, mine) {
   if (!R) return null;
-  const sides = R.S.map((sd, i) => ({ k: sd.k, n: R.nm[sd.k], i, mine: sd.k === mine }));
+  const myTeam = (() => { const u = meId && R.all.find((x) => x.id === meId); if (u) return teamOf(u); const sd = R.S.find((x) => x.k === mine); return sd ? (R.team[sd.k] || sd.k) : mine; })();
+  const sides = R.S.map((sd, i) => ({ k: sd.k, n: R.nm[sd.k], i, mine: sd.k === mine, team: R.team[sd.k] || sd.k, ally: (R.team[sd.k] || sd.k) === myTeam }));
   const packSq = (k, lane) => {
     const U = R.sideU[k].filter((u) => u.lane === lane), live = U.filter(alive);
     if (!U.length) return null;
     const hp = live.reduce((s, u) => s + Math.max(0, u.hp), 0), maxhp = U.reduce((s, u) => s + u.maxhp, 0) || 1;
     const top = [...live].sort((a, b) => (b.cmd ? 2 : 0) + (b.pc ? 2 : 0) + b.P - a.P).slice(0, 2);
     const hold = live.some((u) => u.hold), me = !!(meId && live.some((u) => u.id === meId));
+    const tm = R.team[k] || k;
     return { k, n: R.nm[k], lane, cnt: live.length, down: U.length - live.length, pct: Math.round(hp / maxhp * 100),
-      top: top.map((u) => ({ n: u.n, lv: u.lv, cmd: !!u.cmd, me: u.id === meId })), hold, me, mine: k === mine, out: live.length === 0 };
+      top: top.map((u) => ({ n: u.n, lv: u.lv, cmd: !!u.cmd, me: u.id === meId })), hold, me, mine: k === mine, ally: tm === myTeam, team: tm, out: live.length === 0 };
   };
   // 合併本回合交手：同路 (出手眷族→目標眷族)
   const clashMap = new Map();
@@ -403,7 +424,7 @@ function liveRoyalFrame(R, meId, mine) {
   }
   const clashes = [...clashMap.values()];
   return {
-    r: R.r, maxR: MAX_R, done: !!R.done, rank: R.rank, mine,
+    r: R.r, maxR: MAX_R, done: !!R.done, rank: R.rank, winTeam: R.winTeam, mine, myTeam,
     names: { ...R.nm },
     sides,
     strat: Object.fromEntries(R.S.map((sd) => [sd.k, { k: R.strat[sd.k].k, n: STRAT[R.strat[sd.k].k].n }])),

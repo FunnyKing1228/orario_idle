@@ -115,7 +115,7 @@
   function renderMeleeLive(F) {
     const si = (k) => Math.max(0, (F.sides || []).findIndex((s) => s.k === k));
     const phase = F.phase === 'field' ? '陣中觀戰' : '你正在交手';
-    const legend = (F.sides || []).map((s) => `<span class="${SIDE_TONE[s.i % 4]}"><i></i>${esc(s.n)}${s.mine ? '（我方）' : ''}</span>`).join('');
+    const legend = (F.sides || []).map((s) => `<span class="${SIDE_TONE[s.i % 4]}"><i></i>${esc(s.n)}${s.team === 'red' || s.team === 'blue' ? `・${s.team === 'red' ? '紅' : '藍'}` : ''}${s.ally || s.mine ? '（我方）' : ''}</span>`).join('');
     const sqCard = (q) => {
       const tone = SIDE_TONE[si(q.k) % 4];
       const who = (q.top || []).map((t) => `${t.me ? '★' : ''}${esc(t.n)}`).join('・') || '—';
@@ -125,8 +125,8 @@
         <div class="dim small mlsqn">${who}</div></div>`;
     };
     const laneRow = (L) => {
-      const mine = (L.squads || []).filter((q) => q.mine);
-      const foes = (L.squads || []).filter((q) => !q.mine);
+      const mine = (L.squads || []).filter((q) => q.ally || q.mine);
+      const foes = (L.squads || []).filter((q) => !(q.ally || q.mine));
       const clash = (L.clashes || []).slice(0, 3).map((c) => {
         const kill = c.kill ? ' kill' : '';
         return `<div class="mlclash${kill}" title="${c.n} 下"><span class="${SIDE_TONE[si(c.a) % 4]}">◆</span><i></i><span class="${SIDE_TONE[si(c.b) % 4]}">◆</span>${c.kill ? '<b>!</b>' : ''}</div>`;
@@ -186,24 +186,34 @@
     sqp.hidden = !show; if (!show) return;
     const cover = S.me && S.me.cover, healTxt = S.healN > 0 ? `支援有治療×${S.healN}` : '⚠無治療', tags = [];
     if (S.boss) tags.push(`王${S.boss.hp}%`);
+    if (S.buff) tags.push(`援護＋${S.buff.pct}%`);
     if (S.field) tags.push('領域');
+    if (S.hold) tags.push('邊打邊回');
     if (S.hard) tags.push('硬撐');
     if (S.downs) tags.push(`倒下${S.downs}`);
     const lo = Math.min(100, ...((S.squads || []).filter((q) => q.dk !== 'down').map((q) => q.hp).concat([100])));
     if (lo < 40) tags.push(`最低${lo}%`);
     const sum = `★前線${cover ? `・${esc(cover)}守你` : ''}・${healTxt}・換班 ${S.swaps}${tags.length ? `・${tags.join('・')}` : ''}`;
-    const crisis = !!(S.boss || S.hard || S.downs || (S.healN === 0 && lo < 50));
+    const crisis = !!(S.boss || S.hard || S.downs || S.hold || (S.healN === 0 && lo < 50));
     const open = crisis || sqOpen();
+    const marks = (q) => [
+      q.cover ? '<span class="gold small">★守你</span>' : '',
+      q.healFlash ? '<span class="healmark small">＋回血</span>' : '',
+      q.healHold ? '<span class="holdmark small">邊打邊回</span>' : '',
+      q.mageBuff ? '<span class="buffmark small">援護</span>' : '',
+      q.fieldOn ? '<span class="fieldmark small">領域</span>' : '',
+    ].join('');
     sqp.innerHTML = `<details class="wsq" data-keep="oi_wsq"${open ? ' open' : ''}>
       <summary class="wsqsum"><b>遠征小隊</b><span class="small">${sum}</span><span class="sp"></span><span class="dim small chev"></span></summary>
       <div class="wsqbody">
       <div class="wsqh">${S.cmdr ? `<span class="dim small">指揮官 ${esc(S.cmdr.n)}（指揮 ${S.cmdr.r} ${S.cmdr.cmd}）</span>` : ''}<span class="sp"></span><span class="dim small">打倒 ${fmt(S.kills)}・換班 ${S.swaps}</span></div>
       <div class="wsqme"><b class="gold">★你在前線</b><span class="dim small">${esc((S.me && S.me.tip) || '不佔小隊名額・眼前的怪由你打')}</span></div>
       ${S.how ? `<div class="small dim">${esc(S.how)}</div>` : ''}
-      ${S.healN === 0 ? '<div class="small gold">支援小隊沒有治療——只能靠自然回血與換班</div>' : ''}
+      ${S.buff || S.fieldBuff ? `<div class="wsqbuffs small">${S.buff ? `<span class="bf sqbuff" title="${esc(S.buff.d)}">${esc(S.buff.n)} <small>${esc(S.buff.t)}</small></span>` : ''}${S.fieldBuff ? `<span class="bf sqfield" title="${esc(S.fieldBuff.d)}">${esc(S.fieldBuff.n)}</span>` : ''}</div>` : ''}
+      ${S.healN === 0 ? '<div class="small gold">支援小隊沒有治療——只能靠自然回血與換班</div>' : '<div class="small dim">支援邊打邊補；血掉太低才換班喘口氣</div>'}
       ${S.scout ? `<div class="small">🧭 ${S.scout.n} 個小隊分頭找往 B${S.scout.to} 的樓梯・已摸清 ${S.scout.pct}%</div>` : ''}
       ${S.boss ? `<div class="small"><b class="red">${esc(S.boss.n)}</b> ${pbar(S.boss.hp, 'r')}</div>` : ''}
-      <div class="wsqg">${S.squads.map((q) => `<div class="wsqc sq-${q.dk}${q.cover ? ' cover' : ''}"><div class="wch"><b>${esc(q.n)}</b>${q.cover ? '<span class="gold small">★守你</span>' : ''}<span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐' : ''}</span></div>
+      <div class="wsqg">${S.squads.map((q) => `<div class="wsqc sq-${q.dk}${q.cover ? ' cover' : ''}${q.healFlash ? ' healflash' : ''}${q.healHold ? ' healhold' : ''}${q.mageBuff ? ' magebuff' : ''}"><div class="wch"><b>${esc(q.n)}</b>${marks(q)}<span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐' : ''}</span></div>
         <div class="wmbar me"><i style="width:${q.hp}%;left:0;right:auto"></i></div>
         <div class="dim small">${q.mem.map((m) => `${ROLE_I[m.r] || ''}${esc(m.n)}<span class="dim">${m.lv}</span>`).join(' ')}</div>${S.boss && q.bd ? `<div class="small">對王 ${fmt(q.bd)}</div>` : ''}${q.kills ? `<div class="dim small">清怪 ${fmt(q.kills)}</div>` : ''}</div>`).join('')}</div>
       ${S.log.length ? `<div class="wsqlog small">${S.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
@@ -378,7 +388,7 @@
       if (w.nwOn) h += `<div class="wtile hot"><b class="${w.nwOn.kind === 'war' ? 'red' : 'gold'}">${w.nwOn.kind === 'war' ? `【城外戰場】${esc(w.nwOn.n)}軍來了` : `【切磋大會】${esc(w.nwOn.n)}`}</b><span class="dim small">剩 ${mins(w.nwOn.left)}</span>${w.nwOn.went ? '<span class="dim small">你已經出陣過了</span>' : `<button class="btn danger-b" data-wa="w_nwgo">出陣</button><button class="btn" data-wa="w_nwsign">${w.nwOn.signed ? '取消報名' : '報名'}</button>`}</div>`;
       if (w.whOn) h += `<button class="wtile hot" data-tabgo="world"><b class="gold">【野外大討伐】進行中</b><span class="dim small">剩 ${mins(w.whOn.left)}・你的戰果 ${fmt(w.whOn.me)}</span></button>`;
       if (w.mlOn) { const M = w.mlOn;
-        h += `<div class="wtile ${M.st === 'on' || (M.can && !M.went && M.st !== 'on' && !M.ready) ? 'hot' : ''}"><b class="red">【大亂戰】${M.n} 個眷族在古戰場混戰</b><span class="dim small">${M.st === 'on' ? `開打中・剩 ${mins(M.left)}${M.live || w.meleeLive ? '・現場交戰中' : ''}` : M.st === 'gather' ? `集合中・剩 ${mins(M.left)}・到了 ${M.readyN}/${M.signN} 人${M.ready ? '・你已報到' : ''}` : `${mins(M.left)}後集合`}${M.went ? `・${M.went === 'in' ? '你正在場上' : M.went === 'won' ? '你守住了那一路' : '你已經上過場了'}` : M.sign ? `・已報名${M.host ? `（${esc(M.host)}的客將）` : ''}` : ''}</span>${!M.went && M.can && M.st !== 'on' && !M.ready ? `<button class="btn ${M.sign ? '' : 'danger-b'}" data-wa="ml_sign">${M.sign ? '取消報名' : M.host ? `替${esc(M.host)}助陣` : '報名上場'}</button>` : ''}<button class="btn" data-mlfocus="1">${M.live || w.meleeLive ? '看現場' : '戰況'}</button></div>`; }
+        h += `<div class="wtile ${M.st === 'on' || (M.can && !M.went && M.st !== 'on' && !M.ready) ? 'hot' : ''}"><b class="red">【大亂戰】紅藍對決・${M.n} 眷族</b><span class="dim small">${M.st === 'on' ? `開打中・剩 ${mins(M.left)}${M.live || w.meleeLive ? '・現場交戰中' : ''}` : M.st === 'gather' ? `集合中・剩 ${mins(M.left)}・到了 ${M.readyN}/${M.signN} 人${M.ready ? '・你已報到' : ''}` : `${mins(M.left)}後集合`}${M.team ? `・${esc(M.team)}` : ''}${M.went ? `・${M.went === 'in' ? '你正在場上' : M.went === 'won' ? '你守住了那一路' : '你已經上過場了'}` : M.sign ? `・已報名${M.host ? `（${esc(M.host)}的客將）` : ''}` : ''}・贏方祝福石×5</span>${!M.went && M.can && M.st !== 'on' && !M.ready ? `<button class="btn ${M.sign ? '' : 'danger-b'}" data-wa="ml_sign">${M.sign ? '取消報名' : M.host ? `替${esc(M.host)}助陣` : '報名上場'}</button>` : ''}<button class="btn" data-mlfocus="1">${M.live || w.meleeLive ? '看現場' : '戰況'}</button></div>`; }
       if (w.acOn) h += `<button class="wtile" data-tabgo="world"><b class="gold">📜 學術交流祭</b><span class="dim small">公會前的廣場・答辯、魔法展示、研究協力</span></button>`;
       if (w.schOn) h += `<button class="wtile" data-tabgo="city" data-wsub="school"><b class="gold">⚓ ${w.schOn.fest ? '學區祭' : '學區停靠中'}</b><span class="dim small">${w.schOn.fest ? '港邊大街擠滿了人' : `還有 ${w.schOn.left} 天開船・接待學生、實習、上課`}</span></button>`;
       if (w.wb) h += `<div class="wtile"><b class="gold">✦ 世界的祝福${w.wb.m > 1 ? '（強）' : ''}</b><span class="dim small">現實時間還有 ${w.wb.min} 分</span></div>`;
@@ -700,21 +710,22 @@
   document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.bsopen; if (!k) return; if (e.target.open) { BSOPEN.add(k); requestAnimationFrame(() => { for (const id of Object.keys(SCN)) sceneArrows(id); }); } else BSOPEN.delete(k); }, true);
   function meleeHtml(Ml, town) {
     if (!Ml || (!Ml.cur && !Ml.last && Ml.next == null)) return '';
-    let h = '<div class="cardh">大亂戰 <span class="dim small">三到四個眷族同時上場・沒有盟友</span></div>';
+    let h = '<div class="cardh">大亂戰 <span class="dim small">紅藍陣營・每次隨機分邊・贏方祝福石 ×5</span></div>';
     const C = Ml.cur;
     if (C) {
-      h += `<div class="small">${C.st === 'ann' ? `<b>預告中</b>・約 ${mins(C.left)} 後開始集合` : C.st === 'gather' ? `<b class="warn-t">集合中</b>・約 ${mins(C.left)} 內要回到地面報到・到了 ${C.readyN}/${C.signN} 人（人到齊就出發）` : `<b class="warn-t">開打中</b>・約 ${mins(C.left)} 後整場打完`}</div>`;
-      h += C.fams.map((f) => `<div class="row small"><b class="${f.me ? 'gold' : ''}">${esc(f.n)}</b><span class="sp"></span><span class="dim">${f.cnt ? `${f.cnt} 人・平均 Lv.${f.avg}・最高 Lv.${f.top}` : '家人沒有人能上場'}</span></div>`).join('');
-      if (C.live) h += `<div class="small gold">現場交戰中：行動頁上方可看三路小隊血條與交手（以小隊為單位）。</div>`;
-      if (C.me) h += `<div class="small">${C.me.st === 'in' ? `你正在${esc(C.me.lane)}奮戰。` : C.me.st === 'won' ? `你守住了${esc(C.me.lane)}（打倒 ${C.me.beat} 人），留在陣裡看收束。` : `你在${esc(C.me.lane)}打倒 ${C.me.beat} 人後倒下了。`}</div>`;
+      h += `<div class="small">${C.st === 'ann' ? `<b>預告中</b>・約 ${mins(C.left)} 後開始集合` : C.st === 'gather' ? `<b class="warn-t">集合中</b>・約 ${mins(C.left)} 內要回到地面報到・到了 ${C.readyN}/${C.signN} 人（人到齊就出發）` : `<b class="warn-t">開打中</b>・約 ${mins(C.left)} 後整場打完`}${C.team ? `・你在 <b>${esc(C.team)}</b>` : ''}</div>`;
+      if (C.red && C.blue) h += `<div class="small"><span class="red">紅方</span> ${C.red.map(esc).join('、')}　<span class="gold">藍方</span> ${C.blue.map(esc).join('、')}</div>`;
+      h += C.fams.map((f) => `<div class="row small"><b class="${f.me ? 'gold' : ''}">${esc(f.n)}</b>${f.team ? `<span class="dim small">・${esc(f.team)}</span>` : ''}<span class="sp"></span><span class="dim">${f.cnt ? `${f.cnt} 人・平均 Lv.${f.avg}・最高 Lv.${f.top}` : '家人沒有人能上場'}</span></div>`).join('');
+      if (C.live) h += `<div class="small gold">現場交戰中：行動頁上方可看三路小隊血條與交手。</div>`;
+      if (C.me) h += `<div class="small">${C.me.st === 'in' ? `你正在${esc(C.me.lane)}奮戰${C.me.team ? `（${esc(C.me.team)}）` : ''}。` : C.me.st === 'won' ? `你守住了${esc(C.me.lane)}（打倒 ${C.me.beat} 人），留在陣裡看收束。` : `你在${esc(C.me.lane)}打倒 ${C.me.beat} 人後倒下了。`}</div>`;
       else if (C.st === 'on') h += '<div class="dim small">隊伍已經出發了，這一場趕不上了。</div>';
       else if (C.ready) h += `<div class="small green">你已經在古戰場外的集合地點了。人到齊（或集合時間到）就由指揮官帶隊出發。</div>`;
-      else if (C.in || C.host) h += `<div class="row"><button class="btn ${C.sign ? '' : 'danger-b'}" data-wa="ml_sign">${C.sign ? '取消報名' : C.in ? '報名上場' : `以客將身分助陣（${esc(C.host)}）`}</button><span class="dim small">${C.sign ? `${C.host ? `以客將身分站在${esc(C.host)}那邊。` : ''}${C.st === 'gather' ? '<b class="red">集合中：回到地面就算報到。</b>' : '集合時間內回到地面報到，人到齊了由指揮官帶隊出發。'}` : C.in ? '集合時間內回到地面報到，人到齊了由指揮官帶隊出發；指揮官會把你派到最吃緊的那一路。' : '你的眷族不在名單上，但跟你有交情的眷族願意讓你一起上場。'}</span></div>`;
+      else if (C.in || C.host) h += `<div class="row"><button class="btn ${C.sign ? '' : 'danger-b'}" data-wa="ml_sign">${C.sign ? '取消報名' : C.in ? '報名上場' : `以客將身分助陣（${esc(C.host)}）`}</button><span class="dim small">${C.sign ? `${C.host ? `以客將身分站在${esc(C.host)}那邊。` : ''}${C.st === 'gather' ? '<b class="red">集合中：回到地面就算報到。</b>' : '集合時間內回到地面報到，人到齊了由指揮官帶隊出發。'}` : C.in ? '贏方上場者各得祝福石 5 顆。集合時間內回到地面報到。' : '你的眷族不在名單上，但跟你有交情的眷族願意讓你一起上場。'}</span></div>`;
       else h += '<div class="dim small">你的眷族這次不在名單上，參戰的眷族裡也沒有跟你有交情的。</div>';
-      if (C.ppl.length) h += `<div class="dim small">上過場的冒險者：${C.ppl.map((p) => `${esc(p.n)}（${p.beat}）`).join('、')}</div>`;
+      if (C.ppl.length) h += `<div class="dim small">上過場的冒險者：${C.ppl.map((p) => `${esc(p.n)}${p.team ? '・' + esc(p.team) : ''}（${p.beat}）`).join('、')}</div>`;
     } else if (Ml.next != null) h += `<div class="dim small">下一場大約 ${Ml.next} 天後。</div>`;
     if (Ml.last && Ml.last.scene) h += `<details class="mt" ${BSOPEN.has('ml') ? 'open' : ''} data-bsopen="ml"><summary class="small">觀看上一場的戰況</summary>${sceneHtml('ml' + Ml.last.id, Ml.last.scene, Ml.last.names, Ml.last.mine, '')}</details>`;
-    if (Ml.last) h += `<div class="small mt">上一場（第 ${Ml.last.day} 天）：${Ml.last.rank.map((r, i) => `<span class="${r.me ? 'gold' : ''}">${i + 1}. ${esc(r.n)}</span>`).join('　')}${Ml.last.mvp ? `<span class="dim">・最亮眼：${esc(Ml.last.mvp)}</span>` : ''}</div>`;
+    if (Ml.last) h += `<div class="small mt">上一場（第 ${Ml.last.day} 天）${Ml.last.winTeam ? `・<b>${esc(Ml.last.winTeam)}勝</b>` : ''}：${Ml.last.rank.map((r) => `<span class="${r.me ? 'gold' : ''}">${esc(r.n)}${r.team ? `<span class="dim">（${esc(r.team)}）</span>` : ''}</span>`).join('　')}${Ml.last.mvp ? `<span class="dim">・最亮眼：${esc(Ml.last.mvp)}</span>` : ''}</div>`;
     return h;
   }
   function acadHtml(Ac, town) {

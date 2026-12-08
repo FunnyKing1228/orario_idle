@@ -40,15 +40,29 @@ t('B10：只有先鋒的減傷', Math.abs(tk10 - X.VAN_K) < 1e-9, tk10);
 const sup = x.sq.squads.find((q) => q.duty === 'sup'), hasMage = sup.ids.some((id) => { const n = PX.npcById(id); return n.role === 'back' || n.wt === 'staff'; });
 const st = E.stats(c);
 t('支援隊有法師的話有 buff', !hasMage || st.atk > p.atk * 0.999, [hasMage, st.atk, p.atk]);
+{ const Vb = X.view(c); t('畫面有法師援護標示', !hasMage || (Vb && Vb.buff && Vb.buff.pct > 0), Vb && Vb.buff);
+  t('畫面有領域標示', !(sup.ids.map(PX.npcById).some((n) => n.role === 'heal' && n.lv >= 3)) || (Vb && Vb.fieldBuff), Vb && Vb.fieldBuff); }
+// 邊打邊回：先鋒掉血但不換班，仍會綠光
+{ const van = x.sq.squads.find((q) => q.duty === 'van' && q.st === 'ok');
+  if (van && hasMage !== undefined) {
+    const swaps0 = x.sq.swaps; van.hp = van.mx * .35;
+    for (let i = 0; i < 6; i++) H.run('combatTick', c, p);
+    const Vh = X.view(c);
+    t('掉血時可邊打邊回（綠光或 hold）', Vh && Vh.squads.some((q) => q.healFlash || q.healHold), Vh && Vh.squads.map((q) => [q.n, q.healFlash, q.healHold, q.hp]));
+    t('有治療時中度掉血不急著換班', x.sq.swaps === swaps0 || van.st === 'ok' || van.healHold, [x.sq.swaps, swaps0, van.st]);
+  }
+}
 // 打很久：會換班、會回血
-c.loc.f = 55; c.hp = 1; for (let i = 0; i < 8000 && !(x.sq.swaps > 0 || x.sq.squads.some((q) => q.hard || q.st === 'down' || q.st === 'back')); i++) { H.run('combatTick', c, p); if (c.hp < 5) c.hp = 5; }
+c.loc.f = 55; c.hp = 1; for (let i = 0; i < 8000 && !(x.sq.swaps > 0 || x.sq.squads.some((q) => q.hard || q.st === 'down' || q.st === 'back' || q.healHold)); i++) { H.run('combatTick', c, p); if (c.hp < 5) c.hp = 5; }
 for (let i = 0; i < 200; i++) H.run('combatTick', c, p);
 const V = X.view(c);
 t('畫面有所有小隊', V && V.squads.length === x.sq.squads.length && V.squads.every((q) => q.hp >= 0 && q.hp <= 100 && q.mem.length));
-t('B55 打久了有人換班或硬撐或倒下', x.sq.swaps > 0 || x.sq.squads.some((q) => q.hard || q.st === 'down' || q.st === 'back'), [x.sq.swaps, x.sq.log.slice(-3)]);
+t('B55 打久了有人換班或硬撐或倒下或邊打邊回', x.sq.swaps > 0 || x.sq.squads.some((q) => q.hard || q.st === 'down' || q.st === 'back' || q.healHold), [x.sq.swaps, x.sq.log.slice(-3)]);
 t('小隊有戰果', x.sq.kills > 0);
 const healed = sup.heal > 0;
 t('支援隊有補血', healed || !x.sq.squads.find((q) => q.duty === 'sup'), sup.heal);
+{ const van = x.sq.squads.find((q) => q.duty === 'van' || q.st === 'back' || q.hard); if (van) { van.hp = van.mx * .4; for (let i = 0; i < 8; i++) H.run('combatTick', c, p); }
+  const Vh = X.view(c); t('回血時畫面有 healFlash', Vh && Vh.squads.some((q) => q.healFlash), Vh && Vh.squads.map((q) => [q.n, q.healFlash, q.hp])); }
 const field = sup.ids.map(PX.npcById).some((n) => n.role === 'heal' && n.lv >= 3);
 t('有 Lv3 治療就有領域回復', !field || c.hp > 5, [field, c.hp]);
 // 輕鬆的樓層：不太會換班

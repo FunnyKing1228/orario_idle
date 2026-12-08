@@ -47,13 +47,29 @@ t('在地城不能商量', (() => { c.loc = { f: 3, zone: 'main' }; const r = cm
 t('商量', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan);
 { const v = WM._pvp.lightView(c); t('畫面：遠征頁有計畫', v.pexp && v.pexp.cx && v.pexp.cx.plan && v.pexp.cx.plan.to === c.wd.cxPlan.to, v.pexp && v.pexp.cx); }
 require(ROOT + '/boss')._state().alive = false; // 歌利亞已經被打倒（不然到不了 B18 以下）
-const to = c.wd.cxPlan.to, m0 = c.money + (A.famState(g).fund || 0);
+let to = c.wd.cxPlan.to; const m0 = c.money + (A.famState(g).fund || 0);
 t('出發', cmd({ a: 'cx_go' }) === null, cmd({ a: 'cx_go' }));
-const x = P.pexpOf(c);
+let x = P.pexpOf(c);
 t('遠征成立、指揮官帶隊', x && x.cmd && x.cmd.id === fam[0].id && x.to === to);
 t('後援隊 10 人、指揮官在裡面、都在遠征', x.corps.length === 10 && x.corps.includes(fam[0].id) && x.corps.every((id) => P.npcById(id).st === 'exp'));
 t('付了錢', c.money + (A.famState(g).fund || 0) < m0);
 t('直接往最深的樓層走', c.trip && c.trip.to === 20, c.trip);
+// 5b. 歌利亞擋路：出發不要卡在地面，指揮官改帶去大廳
+{ c.trip = null; c.loc = { town: true }; c.wd.pexp = null; c.solo = null; c.maxFloor = 20; for (const n of fam) { n.st = 'town'; n.sub = 0; }
+  require(ROOT + '/boss')._state().alive = true;
+  t('商量（歌利亞擋路）', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan);
+  t('出發（歌利亞擋路）', cmd({ a: 'cx_go' }) === null && c.wd.pexp);
+  const toHall = (c.trip && c.trip.to === 17 && c.trip.zone === 'hall') || (c.loc && c.loc.f === 17 && c.loc.zone === 'hall');
+  t('歌利亞擋路：出發改去大廳、人不停在地面', toHall && !c.loc.town, [c.trip, c.loc]);
+  t('有帶去大廳的命令', c.log.some((l) => /大廳/.test(l.s || '') && /歌利亞/.test(l.s || '')));
+  require(ROOT + '/boss')._state().alive = false;
+  // 清掉這趟，後面測試重新出發一次
+  c.trip = null; c.loc = { town: true }; if (c.wd.pexp) { for (const id of c.wd.pexp.corps || []) { const n = P.npcById(id); if (n) { n.st = 'town'; n.sub = 0; } } c.wd.pexp = null; } c.solo = null; c.maxFloor = 20;
+  t('商量（清完再出發）', cmd({ a: 'cx_ask' }) === null);
+  to = c.wd.cxPlan.to;
+  t('再出發往最深', cmd({ a: 'cx_go' }) === null && c.trip && c.trip.to === 20, c.trip);
+  x = P.pexpOf(c);
+}
 // 6. 跟著走：抵達 B20，找到樓梯後磨練 6 隻就往下
 c.trip = null; c.loc = { f: 20, zone: D.FLOORS[20].areas[0].k }; c.mons = []; c.state = 'hunt';
 for (let i = 0; i < 10; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); }

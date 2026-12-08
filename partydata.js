@@ -65,6 +65,104 @@ const LINES = {
   win:   ['「……贏了。我們贏了！」', '「這下可以吹一整年了。」', '「手還在發抖。」'],
 };
 
+// ---------------- 深層樓層主（全城 raid，同歌利亞）----------------
+// B27／37／49：共用 HP、誰打倒都行、重生前全城可過。數值拉到多人討伐尺度（個人巢已廢）。
+// 難度備註（2026-12-09）：初版 20／40／70 萬偏鬆（雙頭攻擊還低於歌利亞）。
+// 對齊歌利亞 15 萬／atk280 的全城戰體感，並依原作階梯拉高：雙頭約 ×3、烏戴歐斯 ×6、巴洛爾 ×12。
+// 目標：頂裝 3～4 人約 25～45 分鐘；中等裝打不動或磨很久。未跑長時 sim，依舊個人巢擊殺時間＋歌利亞基準推估。
+const AMPHIS_RAID = {
+  f: 27, zone: 'lair', k: 'amphis', feat: 'amphis',
+  n: '雙頭水蛇', lv: 32, title: '大瀑布的雙頭',
+  hp: 450000, atk: 340, def: 90, spd: 62, dex: 200,
+  respawnDays: 14, mist: .55,
+  regen: { fight: .0015, idle: .02, steam: .08 }, // 同歌利亞：流血／燃燒會停再生
+  atkGap: 1.0,
+  phases: [
+    { at: 1, n: '第一階段', gapK: 1, atkK: 1 },
+    { at: .55, n: '第二階段・雙頭齊鳴', gapK: .72, atkK: 1.22 },
+    { at: .22, n: '第三階段・紅霧沸騰', gapK: .52, atkK: 1.45 },
+  ],
+  moves: {
+    slam: { n: '雙頭撕咬', tell: '雙頭同時張開大口——（{t} 秒後全體撕咬！）', verb: '兩排毒牙同時咬下來', t: 2.2, k: 2.4, aoe: 1, int: 0, st: { bleed: [.55, 6] }, every: [14, 11, 8] },
+    roar: { n: '紅霧吐息', tell: '右頭鼓起腮幫，紅霧湧出——（{t} 秒後魔法削弱的紅霧席捲全場，打斷牠！）', verb: '紅霧吞掉了魔力', t: 2.5, k: .75, aoe: 1, int: 1, mag: 1, st: { slow: [.85, 4] }, every: [0, 18, 13] },
+    howl: { n: '藍焰急襲', tell: '左頭燃起藍焰，對準血最少的人——（{t} 秒後藍焰急襲）', verb: '藍焰貼著水面燒過來', t: 2.0, k: 3.0, mag: 1, tg: 'weak', int: 1, every: [20, 15, 0] },
+    steam: { n: '深潭再生', tell: '雙頭的傷口滲出黑色的水——（{t} 秒內打斷，否則大量再生！）', t: 4.2, int: 1, every: [0, 0, 20] },
+  },
+  exc: { join: 4, share: 6, last: 3, minShare: .02 },
+  loot: { shard: '雙頭水蛇的鱗', fang: '雙頭水蛇的毒牙', hide: '雙頭水蛇的鱗' },
+  lines: {
+    wake: '水面……不，整個深潭都在動。雙頭的白龍從瀑布潭裡抬起頭。',
+    enter: '你踏進雙頭水蛇的深潭。水聲很大，霧氣裡有兩雙眼睛。',
+    idle: '深潭安靜下來，只剩瀑布聲。雙頭水蛇已經被打倒了。',
+    flee: '你們退出了深潭。身後紅霧還在水面打轉……',
+    regen: '沒有人在戰鬥——雙頭的傷口滲著黑水癒合了。',
+  },
+  nextN: '往 B28 的路',
+};
+const UDAEUS_RAID = {
+  f: 37, zone: 'lair', k: 'udaeus', feat: 'udaeus',
+  n: '黑骸骨巨人', lv: 42, title: '白宮的骨王',
+  hp: 900000, atk: 400, def: 110, spd: 48, dex: 200,
+  respawnDays: 30,
+  regen: { fight: .0015, idle: .02, steam: .08 },
+  atkGap: 1.05,
+  phases: [
+    { at: 1, n: '第一階段', gapK: 1, atkK: 1 },
+    { at: .6, n: '第二階段・黑劍高舉', gapK: .7, atkK: 1.2 },
+    { at: .25, n: '第三階段・骨海', gapK: .5, atkK: 1.42 },
+  ],
+  moves: {
+    slam: { n: '黑劍橫掃', tell: '黑骸骨巨人拔出漆黑大劍——（{t} 秒後全體橫掃！）', verb: '黑劍掃過整個白宮', t: 2.4, k: 2.7, aoe: 1, int: 0, brk: 1, st: { bleed: [.75, 8] }, every: [15, 12, 9] },
+    roar: { n: '骨牆崩落', tell: '王座上的白石開始裂開——（{t} 秒後骨牆砸下，打斷牠！）', verb: '白石與骨片砸向全場', t: 2.5, k: .65, aoe: 1, int: 1, st: { stun: [.75, 2] }, every: [0, 20, 14] },
+    summon: { n: '喚出斯巴達', tell: '骨縫裡湧出士兵的腳步聲……（{t} 秒後斯巴達骷髏兵湧出）', t: 2.0, int: 0, every: [0, 26, 20] },
+    howl: { n: '點名斬', tell: '黑劍對準血最少的人——（{t} 秒後點名斬）', verb: '黑劍直直劈了下來', t: 2.0, k: 3.3, tg: 'weak', int: 1, every: [22, 16, 0] },
+    steam: { n: '骨殖再生', tell: '散落的骨片自己爬回來——（{t} 秒內打斷，否則大量再生！）', t: 4.2, int: 1, every: [0, 0, 22] },
+  },
+  summonMons: ['spartoi', 'spartoi', 'wraith'],
+  exc: { join: 5, share: 7, last: 4, minShare: .02 },
+  loot: { shard: '黑骸骨巨人的骨', fang: '黑骸骨巨人的黑劍', hide: '黑骸骨巨人的骨' },
+  lines: {
+    wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。骨縫裡湧出士兵的腳步聲。',
+    enter: '你踏進白宮深處的王座。白石冰冷，空氣裡有骨灰的味道。',
+    idle: '王座空了。黑骸骨巨人已經被打倒了。',
+    flee: '你們退出了白宮。身後骨片還在地上顫動……',
+    regen: '沒有人在戰鬥——散落的骨片自己拼了回去。',
+  },
+  nextN: '往 B38 的路',
+};
+const BALOR_RAID = {
+  f: 49, zone: 'lair', k: 'balor', feat: 'balor',
+  n: '獨眼巨魔', lv: 55, title: '荒野的獨眼',
+  hp: 1800000, atk: 520, def: 130, spd: 50, dex: 220,
+  respawnDays: 50,
+  regen: { fight: .0012, idle: .018, steam: .07 },
+  atkGap: 1.1,
+  phases: [
+    { at: 1, n: '第一階段', gapK: 1, atkK: 1 },
+    { at: .55, n: '第二階段・獨眼蓄光', gapK: .68, atkK: 1.25 },
+    { at: .2, n: '第三階段・末日之瞳', gapK: .48, atkK: 1.5 },
+  ],
+  moves: {
+    slam: { n: '山崩撞擊', tell: '獨眼巨魔整座山般的身體往前傾——（{t} 秒後全體撞擊！）', verb: '整座山砸了下來', t: 2.6, k: 2.8, aoe: 1, int: 0, st: { stun: [.55, 2] }, every: [16, 12, 9] },
+    roar: { n: '深紅光束', tell: '巨大的獨眼開始蓄光——（{t} 秒後深紅光束掃過荒野，打斷牠！）', verb: '一道深紅光束掃過整片荒野', t: 2.6, k: .85, aoe: 1, int: 1, mag: 1, st: { burn: [1, 8] }, every: [0, 18, 13] },
+    summon: { n: '喚出弗摩爾', tell: '荒野的風捲起沙塵……（{t} 秒後弗摩爾湧出）', t: 2.1, int: 0, every: [0, 28, 22] },
+    howl: { n: '點名凝視', tell: '獨眼對準血最少的人——（{t} 秒後凝視轟擊）', verb: '獨眼的視線燒穿了空氣', t: 2.1, k: 3.5, mag: 1, tg: 'weak', int: 1, every: [22, 16, 0] },
+    steam: { n: '荒野再生', tell: '傷口冒出焦黑的煙——（{t} 秒內打斷，否則大量再生！）', t: 4.5, int: 1, every: [0, 0, 24] },
+  },
+  summonMons: ['fomor', 'fomor', 'fwolf'],
+  exc: { join: 6, share: 8, last: 4, minShare: .02 },
+  loot: { shard: '獨眼巨魔的角', fang: '獨眼巨魔的眼', hide: '獨眼巨魔的角' },
+  lines: {
+    wake: '地平線上站起一座山。山的正中間，睜開了一隻眼睛。荒野的風忽然靜了。',
+    enter: '你走到荒野的盡頭。地平線上那座山……在看著你。',
+    idle: '荒野空了。獨眼巨魔已經被打倒了。',
+    flee: '你們退出了荒野。身後那隻眼睛還半睜著……',
+    regen: '沒有人在戰鬥——焦黑的煙裡，傷口慢慢合起來。',
+  },
+  nextN: '往 B50 的路',
+};
+const SHARED_LORDS = { 27: AMPHIS_RAID, 37: UDAEUS_RAID, 49: BALOR_RAID };
+
 // ---------------- 歌利亞（B17 嘆息大廳的樓層主）----------------
 // 全伺服器共用一隻；HP 共用，傷害累加。數值是「Lv.2～3 的四人隊伍」的強度（sim 校準）
 const GOLIATH = {
@@ -73,19 +171,19 @@ const GOLIATH = {
   respawnDays: 14,          // 被打倒後幾個世界日重生
   // 回血：每秒回最大 HP 的比例。戰鬥中（有人在打）、沒人在打（撤退或全滅之後）、第三階段的蒸氣再生
   regen: { fight: .0015, idle: .02, steam: .1 },
-  atkGap: 1.8,              // 一般攻擊間隔（秒）。2026-12-07 使用者：太慢（原本 3.2）
+  atkGap: 1.15,             // 2026-12-09：硬殼扛得住單下 → 加快出手頻率（原本 1.8）
   phases: [
     { at: 1,   n: '第一階段', gapK: 1,   atkK: 1 },
-    { at: .6,  n: '第二階段・激怒', gapK: .8, atkK: 1.15 },
-    { at: .25, n: '第三階段・狂暴', gapK: .65, atkK: 1.35 },
+    { at: .6,  n: '第二階段・激怒', gapK: .75, atkK: 1.18 },
+    { at: .25, n: '第三階段・狂暴', gapK: .55, atkK: 1.4 },
   ],
   // 大招：t 預告秒數、every 間隔（秒，依階段）、int 可以打斷、k 傷害倍率
   moves: {
-    slam:   { n: '高舉雙拳', tell: '歌利亞高舉雙拳——（{t} 秒後全體重擊，擺出防禦姿態！）', verb: '雙拳砸碎了地面', t: 3, k: 2.4, aoe: 1, int: 0, st: { stun: [.4, 1.5] }, every: [22, 18, 15] },
-    roar:   { n: '吸氣・咆哮', tell: '歌利亞深深吸氣，胸口鼓得像要裂開——（{t} 秒後咆哮：全場暈眩，打斷牠！）', verb: '咆哮震動了整個大廳', t: 3, k: .5, aoe: 1, int: 1, mag: 1, st: { stun: [1, 2.5] }, every: [0, 26, 20] },
-    summon: { n: '召喚', tell: '大廳的牆壁出現裂痕……（{t} 秒後牆壁湧出怪物）', t: 2.5, int: 0, every: [0, 40, 34] },
-    howl:   { n: '咆哮砲', tell: '歌利亞張開大嘴對準後排——（{t} 秒後咆哮砲，打 HP 最低的人）', verb: '從嘴裡轟出咆哮砲', t: 2.5, k: 3, mag: 1, tg: 'weak', int: 1, every: [30, 24, 0] },
-    steam:  { n: '蒸氣再生', tell: '歌利亞的傷口冒出白色蒸氣，肉在蠕動——（{t} 秒內打斷，否則大量再生！）', t: 5, int: 1, every: [0, 0, 28] },
+    slam:   { n: '高舉雙拳', tell: '歌利亞高舉雙拳——（{t} 秒後全體重擊，擺出防禦姿態！）', verb: '雙拳砸碎了地面', t: 2.6, k: 2.6, aoe: 1, int: 0, st: { stun: [.45, 1.5] }, every: [16, 13, 10] },
+    roar:   { n: '吸氣・咆哮', tell: '歌利亞深深吸氣，胸口鼓得像要裂開——（{t} 秒後咆哮：全場暈眩，打斷牠！）', verb: '咆哮震動了整個大廳', t: 2.6, k: .55, aoe: 1, int: 1, mag: 1, st: { stun: [1, 2.5] }, every: [0, 20, 15] },
+    summon: { n: '召喚', tell: '大廳的牆壁出現裂痕……（{t} 秒後牆壁湧出怪物）', t: 2.2, int: 0, every: [0, 32, 26] },
+    howl:   { n: '咆哮砲', tell: '歌利亞張開大嘴對準後排——（{t} 秒後咆哮砲，打 HP 最低的人）', verb: '從嘴裡轟出咆哮砲', t: 2.2, k: 3.2, mag: 1, tg: 'weak', int: 1, every: [22, 17, 0] },
+    steam:  { n: '蒸氣再生', tell: '歌利亞的傷口冒出白色蒸氣，肉在蠕動——（{t} 秒內打斷，否則大量再生！）', t: 4.5, int: 1, every: [0, 0, 22] },
   },
   summonMons: ['lizknight', 'liger', 'bugbear'],
   // 結算：偉業依貢獻（參加 +3，傷害比例最多再 +5，最後一擊 +3）
@@ -162,4 +260,4 @@ const SIM_ALLIES = [
   { id: 'sim_c', n: '模擬治療', wt: 'mage', role: 'heal', pers: 'gentle' },
 ];
 
-module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, LINES, GOLIATH, RIVIRA, DEEPCAMP, SIM_ALLIES };
+module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };

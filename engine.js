@@ -291,9 +291,15 @@ function explore(c, f, pts) {
     if ((c.gateHint || (c.midHint ? 2 : 0)) < need) { c.gateHint = need; c.midHint = true; log(c, 'sys', `你找到了往${seg}的樓梯，但公會規定 Lv.${need} 以上才能下去。`); }
     return;
   }
-  // 深層的樓層主：沒打倒過，樓梯就在牠的巢的另一頭
+  // 深層樓層主（全城 raid）：牠還在就過不去——誰打倒都行，重生前都過得去
   const LD = D.LORDS[f];
-  if (LD && !(c.lords && c.lords[f]) && c.explore[f] >= D.exploreNeed(f)) {
+  if (LD && LD.shared && !PY().passable(f) && c.explore[f] >= D.exploreNeed(f)) {
+    c.explore[f] = D.exploreNeed(f) - 1;
+    if (!(c.lordHint && c.lordHint[f])) { (c.lordHint = c.lordHint || {})[f] = 1; const a = D.areaOf(f, LD.zone); log(c, 'danger', `你找到了「${a.n}」——樓層主「${D.MON[LD.k].n}」守在那裡：打倒牠（或等別人打倒牠），才過得去。`); }
+    return;
+  }
+  // 舊個人巢（若還有）：沒打倒過，樓梯就在牠身後
+  if (LD && !LD.shared && !(c.lords && c.lords[f]) && c.explore[f] >= D.exploreNeed(f)) {
     c.explore[f] = D.exploreNeed(f) - 1;
     if (!(c.lordHint && c.lordHint[f])) { (c.lordHint = c.lordHint || {})[f] = 1; const a = D.areaOf(f, LD.zone); log(c, 'danger', `你找到了「${a.n}」——${D.MON[LD.k].n}的巢。往下的路就在牠身後：打倒牠，才過得去。`); }
     return;
@@ -316,13 +322,32 @@ function explore(c, f, pts) {
 // 這一層有樓層主擋在往下的路上：探索找的是牠的房間（畫面用）
 function lordGate(c, f) {
   const LD = D.LORDS[f];
-  if (LD && !(c.lords && c.lords[f])) return { n: D.MON[LD.k].n, room: D.areaOf(f, LD.zone).n, found: !!(c.lordHint && c.lordHint[f]) };
+  if (LD && LD.shared && !PY().passable(f)) return { n: D.MON[LD.k].n, room: D.areaOf(f, LD.zone).n, found: !!(c.lordHint && c.lordHint[f]), shared: 1 };
+  if (LD && !LD.shared && !(c.lords && c.lords[f])) return { n: D.MON[LD.k].n, room: D.areaOf(f, LD.zone).n, found: !!(c.lordHint && c.lordHint[f]) };
   if (f === D.BOSS_FLOOR && !PY().passable()) return { n: '歌利亞', room: '嘆息大廳', found: !!(c.lordHint && c.lordHint[f]), shared: 1 };
   return null;
 }
-// ---------------- 深層的樓層主（個人戰）----------------
-const lordReady = (c, f) => { const L = D.LORDS[f]; if (!L) return false; const t = c.lords && c.lords[f]; return !t || PY().now() - t >= L.resp; };
+// ---------------- 深層的樓層主（個人戰殘件；共用王改走 raidboss）----------------
+const lordReady = (c, f) => {
+  const L = D.LORDS[f]; if (!L || L.shared) return false;
+  const t = c.lords && c.lords[f]; return !t || PY().now() - t >= L.resp;
+};
+// 原作特色：雙頭紅霧削弱魔法（個人巢殘件；raid 的 mist 在 raidboss）
+H.on('dealK', (c, m, o) => {
+  if (!m || !m.lord || m.bf || !o || !o.mag) return;
+  const L = D.LORDS[m.lord]; return L && L.mist != null ? L.mist : undefined;
+});
+function lordSummon(c) {
+  const L = (c.mons || []).find((m) => m.lord && !m.bf); if (!L) return;
+  const conf = D.LORDS[L.lord], S = conf && conf.summon; if (!S) return;
+  L._sumAt = (L._sumAt || 0) + TICK;
+  const n = (c.mons || []).filter((m) => !m.lord && m.k === S.k).length;
+  if (L._sumAt < S.every || n >= S.max || (c.mons || []).length >= 8) return;
+  L._sumAt = 0;
+  const m = spawn(c, S.k); if (m) { m.fromLord = 1; log(c, 'danger', `${L.n}從地裡喚出了${m.n}！`); }
+}
 function lordDown(c, m) {
+  if (m.bf) return; // 全城 raid 由 raidboss.defeat 結算
   const f = m.lord, first = !Object.hasOwn(c.lords || {}, f);
   (c.lords = c.lords || {})[f] = PY().now();
   const gold = 2 + Math.floor(f / 10); c.bag['金核'] = (c.bag['金核'] || 0) + gold;
@@ -336,7 +361,7 @@ function lordDown(c, m) {
 function swept(c) {
   const f = c.loc.f, to = f + 1, p = stats(c);
   c.hp = Math.max(1, c.hp - p.maxhp * .12);
-  if (!D.FLOORS[to] || F.stairLocked(c, f) || (D.LORDS[f] && !(c.lords && c.lords[f]))) { log(c, 'danger', '腳下的岩石一滑，你被激流捲走——好不容易抓住岸邊的樹根，爬了回來。'); return false; }
+  if (!D.FLOORS[to] || F.stairLocked(c, f) || (D.LORDS[f] && (D.LORDS[f].shared ? !PY().passable(f) : !(c.lords && c.lords[f])))) { log(c, 'danger', '腳下的岩石一滑，你被激流捲走——好不容易抓住岸邊的樹根，爬了回來。'); return false; }
   log(c, 'danger', `腳下的岩石一滑，激流把你整個捲進了瀑布……回過神來，已經在 B${to} 了。`);
   if (to > c.maxFloor) { c.maxFloor = to; emit(`${c.name} 被瀑布沖到了 B${to}。`); log(c, 'sys', `沒想到會用這種方式來到 B${to}。`); }
   foldFlush(c, true);
@@ -448,8 +473,12 @@ function tickChar(c, now) {
   c.sess.secs += TICK;
   // 引怪
   const z0 = areaHere(c);
-  // 樓層主的巢：主在的話，走進來就會遇上
-  if (z0.lair && c.hunt && !F.paused(c) && !c.mons.length && lordReady(c, c.loc.f)) {
+  // 全城 raid 巢：走進來就加入共用戰（同歌利亞大廳）
+  if (z0.lair && c.hunt && !F.paused(c) && D.LORDS[c.loc.f] && D.LORDS[c.loc.f].shared) {
+    try { require('./raidboss').tryJoin(c); } catch (_) { /* */ }
+  }
+  // 個人巢殘件：主在的話，走進來就會遇上
+  else if (z0.lair && c.hunt && !F.paused(c) && !c.mons.length && lordReady(c, c.loc.f)) {
     const m = spawn(c, z0.lord); if (m) { m.lord = c.loc.f; log(c, 'danger', `${(D.LORDS[c.loc.f] || {}).wake || '整個巢都在動。'}樓層主「${m.n}」抬起了頭。`); emit(`${c.name} 在 B${c.loc.f} 挑戰樓層主「${m.n}」。`); }
   }
   // 怪潮：每隔一陣子一整波怪湧過來（不管上限）
@@ -473,6 +502,7 @@ function tickChar(c, now) {
       c.spawnIn = z.every * EXTRA * (.7 + rnd() * .6) * (1 - p.lure) * F.rateK(c) * PY().rateK(c);
     }
   }
+  if ((c.mons || []).some((m) => m.lord)) lordSummon(c);
   // 異常事態（樓層主的房間、安全樓層不會發生；W 的相遇也一樣）
   if (!z0.noEv) {
     if (!duel && (c.hunt || c.ev.ask || c.ev.cur)) { F.tick(c, p); if (c.state !== 'hunt') return; }
@@ -577,6 +607,14 @@ function goDungeon(c, f, zone) {
   if (!D.FLOORS[f].areas.some((a) => a.k === zone)) return '沒有這個區域。';
   // 歌利亞活著：往 B18 以下的路被嘆息大廳擋住（已經在 B18 的人在樓層裡走動不受影響）
   if (f > D.BOSS_FLOOR && !(c.loc.f > D.BOSS_FLOOR) && !PY().passable()) return '樓層主「歌利亞」擋在嘆息大廳裡，過不去。先討伐牠（B17・嘆息大廳），或等牠被打倒。';
+  // 深層全城王活著：從牠那層（含）以上要往更深走，被擋在巢裡
+  for (const [lf, LD] of Object.entries(D.LORDS)) {
+    if (!LD.shared) continue;
+    const L = +lf;
+    if (f > L && !(c.loc && c.loc.f > L) && !PY().passable(L)) {
+      return `樓層主「${D.MON[LD.k].n}」擋在 B${L}，過不去。先討伐牠（B${L}・${D.areaOf(L, LD.zone).n}），或等牠被打倒。`;
+    }
+  }
   if (c.hp <= 0) c.hp = stats(c).maxhp;
   if (c.loc.town) PY().depart(c); // 組隊：出發的瞬間把隊友編進來
   if (c.loc.town || !c.sess) c.sess = newSess();
