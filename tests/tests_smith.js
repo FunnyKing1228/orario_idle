@@ -60,8 +60,17 @@ t('精神藥', B.arts.mp === 50 && B.mix.st.mind === 2);
 // 熟練：15 次多一瓶
 B.mixN = 15; B.loc = { town: true }; B.mats = { '曼陀羅草的根': 2 }; SM.mix(B, 'mind');
 t('熟練多一瓶', B.mix.st.mind === 2 + 4, B.mix.st.mind);
+// 調合累積稱號（第 5／20 次）
+{ B.mixN = 4; B.wd = B.wd || {}; B.wd.mixT = []; B.log = []; B.mats = { '曼陀羅草的根': 2 }; B.money = 1e5;
+  t('第 5 次調合稱號', SM.mix(B, 'mind') === null && B.mixN === 5 && (B.wd.mixT || []).includes('調過藥的人') && B.log.some((l) => /調過藥的人/.test(l.s)));
+  B.mixN = 19; B.log = []; B.mats = { '曼陀羅草的根': 2 };
+  t('第 20 次調合稱號', SM.mix(B, 'mind') === null && B.mixN === 20 && (B.wd.mixT || []).includes('迪安凱特認得的藥師'));
+  const nTitle = B.log.filter((l) => /迪安凱特認得的藥師/.test(l.s)).length;
+  B.mixN = 19; B.mats = { '曼陀羅草的根': 2 }; SM.mix(B, 'mind');
+  t('調合稱號不重複', B.wd.mixT.filter((x) => x === '迪安凱特認得的藥師').length === 1 && B.log.filter((l) => /迪安凱特認得的藥師/.test(l.s)).length === nTitle);
+}
 // 畫面
 const v = H.merge('view', A); t('view smith', v.smith && v.smith.picks === 2);
-const v2 = H.merge('view', B); t('view mix', v2.mixv && v2.mixv.list.length === 4);
+const v2 = H.merge('view', B); t('view mix', v2.mixv && v2.mixv.list.length === 4 && (v2.mixv.titles || []).includes('迪安凱特認得的藥師'));
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
