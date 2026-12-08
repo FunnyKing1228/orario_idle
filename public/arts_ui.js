@@ -172,15 +172,25 @@
       const rank = (k) => { const x = (ax.mxp || {})[k] || 0; let r = 1; for (let i = 1; i < RK.length; i++) if (x >= RK[i]) r = i + 1; return { r, x, nx: RK[r] }; };
       const rkTag = (k) => { const R = rank(k); return `<span class="rkt" title="${R.nx ? `熟練 ${R.x}/${R.nx}` : '熟練到頂了'}">熟練 ${RN[R.r]}</span>`; };
       const mpOf = (k, S) => Math.max(1, Math.round(S.mp * (1 - (CAT.spRankK || 0) * (rank(k).r - 1))));
-      // 估計傷害：魔攻 × 倍率 × 熟練（不含弱點、暴擊、怪的防禦）
-      const dmgOf = (k, S) => (ax.matk && S.k > 0 && ['hit', 'aoe', 'summon'].includes(S.t) ? `<span class="dim small" title="（${S.t === 'summon' ? '' : `白值 ${ax.spb || 0} ＋ `}魔攻 ${ax.matk}）× ${S.k}${rank(k).r > 1 ? ` × 熟練 ${(1 + (CAT.spRankK || 0) * (rank(k).r - 1)).toFixed(2)}` : ''}（不含弱點、暴擊、怪的防禦）">${S.t === 'summon' ? '每下' : S.t === 'aoe' ? '每隻' : ''}約 ${fmt((ax.matk + (S.t === 'summon' ? 0 : ax.spb || 0)) * S.k * (1 + (CAT.spRankK || 0) * (rank(k).r - 1)))} 點</span>` : '');
+      // 估計傷害：直接寫出算式（白值＋魔攻）×倍率×熟練；不含弱點、暴擊、怪防
+      const dmgOf = (k, S) => {
+        if (!(S.k > 0 && ['hit', 'aoe', 'summon'].includes(S.t))) return '';
+        const rk = 1 + (CAT.spRankK || 0) * (rank(k).r - 1);
+        const matk = ax.matk || 0, spb = ax.spb || 0;
+        const base = S.t === 'summon' ? matk : matk + spb;
+        const est = Math.round(base * S.k * rk);
+        const who = S.t === 'summon' ? '每下' : S.t === 'aoe' ? '每隻' : '';
+        const expr = S.t === 'summon' ? `魔攻 ${matk} × ${S.k}` : `(白值 ${spb} ＋ 魔攻 ${matk}) × ${S.k}`;
+        const rkPart = rank(k).r > 1 ? ` × 熟練 ${rk.toFixed(2)}` : '';
+        return `<div class="spdmg"><b>${who}約 ${fmt(est)} 點</b><span class="dim"> ＝ ${expr}${rkPart}（未算弱點／暴擊／怪防）</span></div>`;
+      };
       const rtag = (S) => B ? `<span class="rtag ${RC[S.r] || ''}">${esc(B.rn[S.r] || '')}</span>` : '';
       const slots = [];
       for (let i = 0; i < smax; i++) {
         const k = ax.spells[i], S = k && CAT.spells[k];
         slots.push(S ? `<div class="spell"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<span class="sp"></span>
             <span class="dim small">精神力 ${mpOf(k, S)}・${S.ch ? `詠唱 ${S.ch} 秒` : '超短文（瞬發）'}</span></div>
-            ${dmgOf(k, S) ? `<div>${dmgOf(k, S)}</div>` : ''}
+            ${dmgOf(k, S)}
             <div class="small">${esc(S.d)}</div>
             <div class="row">${!town ? `<button class="btn small" data-axuse="spell:${k}">手動施放</button>` : ''}${town ? `<button class="btn small" data-axforget="${k}">收回書架</button>` : ''}</div></div>`
           : `<div class="spell empty dim">（空的魔法欄）</div>`);
@@ -196,14 +206,15 @@
             return `<button class="btn small" data-axbook="${ck}:${tk}" title="${esc(T.d)}" ${town && v.money >= cost ? '' : 'disabled'}>${esc(T.n)} ₣${fmt(cost)}</button>`; }).join('')}</div></div>`).join('')}</div>
           <div class="dim small">古代魔導書：${ax.pity || 0}/${B.tier.ancient.pity}</div>`;
       }
-      body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}${ax.matk ? `・魔攻 ${ax.matk}${ax.spb ? `＋白值 ${ax.spb}` : ''}` : ''}</span></div>
+      body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}${ax.matk != null ? `・魔攻 ${ax.matk}${ax.spb ? `＋白值 ${ax.spb}` : ''}` : ''}</span></div>
+        <div class="dim small">咒文傷害＝（白值＋魔攻）×倍率×熟練。魔力還低時主要靠白值（跟著等級長）；法杖另有魔法威力加成。每個咒文下面會寫出你現在的算式。</div>
         <div class="dim small">瞬發適合補刀：暴擊和立即追擊加起來，最多打掉對手九成的最大 HP。重咒至少要唱一秒才有機會一擊制敵，中途可以打斷。</div>
         <div class="spells">${slots.join('')}</div>
         <div class="slider"><span>戰術清單施法時，至少保留精神力</span><select data-axres="1">${res}</select></div>
         <div class="dim small">留一點精神力；精神力見底的話，人會當場昏過去。</div>
         <div class="cardh" style="margin-top:10px">書架 <span class="dim small">會的魔法 ${book.length}</span></div>
         ${shelf.map((k) => { const S = CAT.spells[k];
-          return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）${dmgOf(k, S) ? '・' + dmgOf(k, S) : ''}</div></div>
+          return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div>${dmgOf(k, S)}</div>
             <div class="gact"><button class="btn small" data-axeq="${k}" ${town && !full ? '' : 'disabled'} title="${!town ? '回到地面才能換' : full ? '魔法欄滿了' : ''}">帶上</button></div></div>`; }).join('') || '<div class="dim small">（書架是空的）</div>'}
         <div class="cardh" style="margin-top:10px">魔導書店 <span class="dim small">${town ? '' : '回到地面才能買'}</span></div>
         <div class="dim small">買回來才知道是哪一本。</div>

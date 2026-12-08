@@ -50,6 +50,9 @@
 .art .tag { font-size: 10px; border: 1px solid var(--red); color: var(--red); padding: 0 4px; }
 .cdn { color: var(--orange); }
 .spell.empty { border-style: dashed; text-align: center; padding: 14px; }
+.spdmg { margin: 3px 0 2px; font-size: 12px; line-height: 1.35; }
+.spdmg b { color: var(--gold); font-weight: 600; }
+.grow .spdmg { margin-top: 2px; }
 .el { font-size: 11px; border: 1px solid var(--line); padding: 0 4px; color: var(--cyan); }
 /* 流派樹（5 層 × 3 欄，組合另一頁） */
 .sy .sy-line { font-size: var(--fs-m); }
