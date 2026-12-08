@@ -1151,3 +1151,7 @@
 ## 2026-12-08 遠征結算列出地圖（ea65b5b）
 - 結算畫面多一行：畫下了 Bx–By 的地圖（遠征找到樓梯的樓層）。
 - 驗證：tests_pexp +1；node tests/run.js 全過。
+
+## 2026-12-08 tests_branch 盾衛實戰偶發（d5f494f）
+- 同 98ba736 的原因（Lv1 在 B3 被圍昏、0 擊殺）：盾衛那段也改成昏倒且 0 擊殺時重跑最多 3 次；原本那行 c.eq.shield 永遠是 null，拿掉。
+- 驗證：tests_branch 連跑 3 次 150 項全過；node tests/run.js 全過。
