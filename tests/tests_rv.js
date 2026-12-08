@@ -101,5 +101,18 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
   W.sec = W.rv.raid.until + 1; RV.rvHour();
   t('稱號不重複', A.wd.rvT.filter((x) => x === '里維拉信得過的人').length === 1 && A.log.filter((l) => /里維拉信得過的人/.test(l.s)).length === nTitle);
 }
+// 遇襲餘韻：結束後第一次走進里維拉給一句；每人每場一次
+{ t('守住後有餘韻旗', W.rv.echo === 'held' && W.rv.echoN === W.rv.n, W.rv.echo);
+  delete A.rvEchoN; A.loc = { f: 18, zone: 'rivira' }; A.log = [];
+  RV.rvRaidEcho(A);
+  t('守住餘韻日誌', A.rvEchoN === W.rv.echoN && A.log.some((l) => /撐過來|重蓋|清血/.test(l.s)), A.log.map((l) => l.s));
+  const nEcho = A.log.length; RV.rvRaidEcho(A);
+  t('餘韻不重複', A.log.length === nEcho);
+  W.rv.raid = { st: 'on', until: W.sec + 10, kills: { [A.id]: 1 }, names: { [A.id]: A.name }, npc: 0 };
+  W.sec = W.rv.raid.until + 1; W.rv.raid.npc = 0; RV.rvHour();
+  t('沒守住餘韻旗', W.rv.echo === 'lost', W.rv.echo);
+  delete A.rvEchoN; A.log = []; RV.rvRaidEcho(A);
+  t('沒守住餘韻日誌', A.rvEchoN === W.rv.echoN && A.log.some((l) => /又來一次|重建|廢墟|碎片/.test(l.s)), A.log.map((l) => l.s));
+}
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
