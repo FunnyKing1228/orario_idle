@@ -54,6 +54,6 @@ t('後援隊不能再編進別的隊', !(H.run('partyRoster', A) || []).some((r)
   t('結算有後援隊', r && r.corps.n === 5);
   t('看得到結算', WM._pexp.pexpView && (H.run('worldView', B) || true));
   t('收下就清掉', !cmd(B, { a: 'w_pexpok' }) && !B.wd.pexpRes);
-  B.loc = { town: true }; B.maxFloor = 20; t('再組一支', !cmd(B, { a: 'w_pexp', to: 21, sup: 20 })); X.pexpEnd(B, false, '期限到了。');
+  B.loc = { town: true }; B.maxFloor = 20; t('再組一支（遠征到過 B21，目標要更深）', !cmd(B, { a: 'w_pexp', to: 22, sup: 20 })); X.pexpEnd(B, false, '期限到了。');
   t('失敗也有結算', B.wd.pexpRes && !B.wd.pexpRes.ok && /期限/.test(B.wd.pexpRes.why)); }
 console.log(`${pass} 通過，${fail} 失敗`);

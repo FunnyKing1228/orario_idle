@@ -80,7 +80,7 @@ c.trip = null; c.loc = { town: true }; c.wd.inbox = [];
 let called = false; for (let d = 100; d < 108; d++) { H.run('worldDay', d); if (c.wd.cxCall) { called = true; break; } }
 t('一週內會召集', called && c.wd.inbox.some((i) => i.s.includes('名單')), c.wd.inbox);
 // 10. Lv.3 以下：不能自己找他帶頭；召集時可以報名跟著走（12-08 使用者）
-{ c.lv = 2; c.maxFloor = 10; c.wd.cxCall = null; c.wd.cxPlan = null; c.wd.pexp = null; c.trip = null; c.loc = { town: true };
+{ c.lv = 2; c.maxFloor = 10; c.expMax = 0; c.wd.cxCall = null; c.wd.cxPlan = null; c.wd.pexp = null; c.trip = null; c.loc = { town: true };
   for (const n of fam) { n.st = 'town'; n.sub = 0; }
   t('Lv2 沒召集：不能請他帶頭', /召集/.test(cmd({ a: 'cx_ask' }) || ''), cmd({ a: 'cx_ask' }));
   t('畫面：標出 Lv2、沒在召集', (() => { const v = CX.view(c); return v.low === 1 && !v.call; })());

@@ -45,7 +45,7 @@ function judge(c) {
   const cmd = CMD().cmdOf(cm), err = CX.errMax * (1 - Math.min(90, cmd) / 90);
   const bold = (BOLD[cm.pers] || 0) * .6 + (hash(cm.id + 'bold') - .5) * .8;
   const est = Math.round(real + bold * err + (A.rnd() - .5) * err);
-  const mf = c.maxFloor || 1, hi = Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead, gateMax(c.lv || 1));
+  const mf = P.expDepth(c), hi = Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead, gateMax(c.lv || 1));
   if (hi <= mf) return { err: `${cm.n}：「公會不會讓你再往下了。先把等級提上來。」` };
   const to = Math.max(mf + 1, Math.min(hi, est));
   // 補給：照要推進的層數和人數；指揮 50 以上會多帶信號彈（付得起的話）、人多帶乾糧

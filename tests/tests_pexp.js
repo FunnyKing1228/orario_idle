@@ -49,6 +49,31 @@ const C = mk('pc'); cmd(C, { a: 'w_pexp', to: 21, sup: 20 }); W.sec += 1800 * 3 
   const P4 = mk('pp4', 3, 20); cmd(P4, { a: 'w_pexp', to: 24, sup: 20 }); P4.loc = { town: true }; const m4 = P4.money; cmd(P4, { a: 'w_pexpq' });
   t('沒往下推：沒有', P4.money === m4 && !P4.wd.pexpRes.v);
 }
+// 遠征跟單人的進度分開（12-08）：結束時還原單人最深層；遠征找到樓梯的樓層成了地圖，自己找 ×2；下次遠征從遠征到過的最深出發
+{ const S1 = mk('ps1', 3, 20); S1.explore = { 20: 500 };
+  t('分開：成立', cmd(S1, { a: 'w_pexp', to: 24, sup: 20 }) === null && S1.solo && S1.solo.mf === 20);
+  S1.loc = { f: 20, zone: 'main' }; E._explore(S1, 20, 1e7); E._explore(S1, 21, 1e7); S1.loc = { f: 22, zone: 'main' }; X.pexpKill(S1); E._explore(S1, 22, 100);
+  t('分開：遠征中往下推', S1.maxFloor === 22, S1.maxFloor);
+  S1.loc = { town: true }; cmd(S1, { a: 'w_pexpq' });
+  t('分開：結束後單人最深層還原', S1.maxFloor === 20 && !S1.solo, S1.maxFloor);
+  t('分開：單人探索度還原', S1.explore[20] === 500 && !S1.explore[21] && !S1.explore[22], S1.explore);
+  t('分開：記下遠征深度', S1.expMax === 22, S1.expMax);
+  t('分開：B20、B21 成了地圖', S1.mapFl && S1.mapFl[20] && S1.mapFl[21] && !S1.mapFl[22], S1.mapFl);
+  t('分開：留下地圖的紀錄', S1.log.some((l) => /畫下的地圖：B20–B21/.test(l.s)));
+  t('地圖：自己找樓梯 ×2', H.mul('exploreK', S1, 20) === X.PEXP.mapK && H.mul('exploreK', S1, 22) === 1);
+  t('畫面：遠征從遠征到過的最深算', X.pexpView(S1).mf === 22 && typeof cmd(S1, { a: 'w_pexp', to: 22, sup: 20 }) === 'string');
+  t('下次遠征：能直接到 B22', cmd(S1, { a: 'w_pexp', to: 23, sup: 20 }) === null && S1.maxFloor === 22 && S1.solo.mf === 20);
+  t('遠征中：地圖不加（小隊另算）', H.mul('exploreK', S1, 20) === 1);
+  S1.loc = { f: 22, zone: 'main' }; W.sec += 1800 * 4; X.pexpHour();
+  t('逾期：單人還原、人送回地面', S1.maxFloor === 20 && (S1.loc.town || S1.trip), [S1.maxFloor, S1.loc, !!S1.trip]);
+  // 朋友加入：也分開
+  const S2 = mk('ps2', 3, 20), S3 = mk('ps3', 3, 19); cmd(S2, { a: 'w_pexp', to: 21, sup: 20 }); cmd(S3, { a: 'w_pexpj', id: 'ps2' });
+  t('朋友：加入也記下單人進度', S3.solo && S3.solo.mf === 19);
+  S3.maxFloor = 21; S3.loc = { f: 20, zone: 'x' }; X.pexpKill(S3);
+  t('朋友：成功後兩人都還原', !S2.wd.pexp && S3.maxFloor === 19 && S2.maxFloor === 20 && S3.expMax === 21, [S2.maxFloor, S3.maxFloor, S3.expMax]);
+  // 舊存檔：出發前就在遠征的（沒有 solo）照舊
+  const S4 = mk('ps4', 3, 20); cmd(S4, { a: 'w_pexp', to: 21, sup: 20 }); S4.solo = null; S4.maxFloor = 21; S4.loc = { town: true }; cmd(S4, { a: 'w_pexpq' });
+  t('舊遠征：不還原', S4.maxFloor === 21); }
 // 第二個抵達不覆蓋紀錄
 const G = mk('pg', 3, 21); cmd(G, { a: 'w_pexp', to: 22, sup: 20 }); G.loc = { f: 21, zone: 'x' }; G.maxFloor = 22; X.pexpKill(G); t('紀錄留給第一個', W.deepRec[22].n === 'pa');
 // 解散
