@@ -60,4 +60,17 @@ t('沒發展不能重選', typeof X.whimBuy(A, 'redev') === 'string');
 }
 // 新的一週
 A.loc = { town: true }; W.sec += 1800 * 7; H.run('town', A, false); t('新的一週換新的', A.wd.whim.wk === X.whimWk() && !A.wd.whim.done);
+// 累積完成稱號
+{ const T = mk('wt'); T.wd.god = 'loki'; T.wd.whimN = 2; T.wd.whimDT = []; T.loc = { f: 7, zone: 'main' };
+  T.wd.whim = { t: 'elite', n: 1, p: 0, f: 6, line: 'x', done: 0, wk: X.whimWk() };
+  E.spawn(T, 'goblin'); const m = T.mons.pop(); m.elite = true; T.cnt.kill = 1; H.run('kill', T, m);
+  t('第 3 次稱號', T.wd.whimN === 3 && (T.wd.whimDT || []).includes('聽懂神意的人') && T.log.some((l) => /聽懂神意的人/.test(l.s)));
+  T.wd.whimN = 9; T.wd.whim = { t: 'elite', n: 1, p: 0, f: 6, line: 'x', done: 0, wk: X.whimWk() };
+  E.spawn(T, 'goblin'); const m2 = T.mons.pop(); m2.elite = true; T.cnt.kill = 2; H.run('kill', T, m2);
+  t('第 10 次稱號', T.wd.whimN === 10 && (T.wd.whimDT || []).includes('神意的常客'));
+  const n10 = T.log.filter((l) => /神意的常客/.test(l.s)).length;
+  T.wd.whimN = 9; T.wd.whim = { t: 'elite', n: 1, p: 0, f: 6, line: 'x', done: 0, wk: X.whimWk() };
+  E.spawn(T, 'goblin'); const m3 = T.mons.pop(); m3.elite = true; T.cnt.kill = 3; H.run('kill', T, m3);
+  t('稱號不重複', T.wd.whimDT.filter((x) => x === '神意的常客').length === 1 && T.log.filter((l) => /神意的常客/.test(l.s)).length === n10);
+}
 console.log(`whim: ${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

@@ -486,6 +486,7 @@
     if (w.whimCoop) h += '<div class="dim small">同眷族的人在附近——完成神意會多 1 點。</div>';
     h += `<div class="row">${Object.entries(S).map(([k, s]) => { const last = w.devLast || (OI.V && OI.V.devLast); const why = !town ? '要在地面' : k === 'gift' && v.invN >= v.invMax ? '請先空出一格裝備背包，不扣點' : k === 'redev' && !last && !(OI.V && OI.V.dev && OI.V.dev.length) ? '還沒有發展能力' : (w.whimPts || 0) < s.cost ? '神意點不夠' : ''; const lab = k === 'redev' && last ? `重選「${last}」` : s.n; return `<button class="btn small" data-wa="w_whim" data-wk="${k}" ${why ? dis(true, why) : `title="${esc(s.d)}"`}>${esc(lab)}（${s.cost} 點）</button>`; }).join('')}</div>`;
     if (w.whimT && w.whimT.length) h += `<div class="dim small">主神給的稱號：${w.whimT.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
+    if (w.whimDT && w.whimDT.length) h += `<div class="dim small">神意累積：${w.whimDT.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}${w.whimN ? ` <span class="dim">（完成 ${w.whimN} 次）</span>` : ''}</div>`;
     return h;
   }
   // 眷族頁分成子分頁（使用者 12-08：一頁太長）
