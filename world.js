@@ -1816,7 +1816,7 @@ function xenosTrade(c, X) {
   let k = null;
   for (const x of order) if ((cr[x] || 0) > 0 && (!(G[x].needT) || xd.t >= G[x].needT)) { k = x; break; }
   if (!k) return '你摸摸口袋——沒帶能給的東西。';
-  cr[k]--; xd.tradeAt = W.sec || 1; xd.t += 1; XW.trust += 1; W.ver++; d.ver++;
+  cr[k]--; xd.tradeAt = W.sec || 1; xd.t += 1; XW.trust += 1; xd.tradeN = (xd.tradeN || 0) + 1; W.ver++; d.ver++;
   const gn = G[k].n;
   if (k === 'food') {
     const q = 1 + (rnd() < .5 ? 1 : 0); c.bag['蒼晶'] = (c.bag['蒼晶'] || 0) + q; c.invVer = (c.invVer || 0) + 1;
@@ -1828,6 +1828,15 @@ function xenosTrade(c, X) {
     const gold = rnd() < .55; const n = gold ? '金核' : '蒼晶', q = gold ? 1 : 2 + (rnd() < .5 ? 1 : 0);
     c.bag[n] = (c.bag[n] || 0) + q; c.invVer = (c.invVer || 0) + 1;
     A.log(c, 'loot rare', `${X.n}翻開${gn}，一頁一頁看得很認真。「上面的……故事。」臨走留下${q === 1 ? `一顆${n}` : `${q}塊${n}`}。`);
+  }
+  if (xd.tradeN === 3) A.log(c, 'sys npc', `${X.n}接過東西的時候，手指輕輕碰了碰你的手背：「……又是你。」`);
+  if (xd.tradeN === 8) {
+    d.xenT = d.xenT || [];
+    if (!d.xenT.includes('帶禮物下來的人')) {
+      d.xenT.push('帶禮物下來的人'); d.ver++;
+      A.log(c, 'feat', `${X.n}把東西收進縫裡，忽然認真地看著你：「你總是帶東西下來。」——你得到稱號「帶禮物下來的人」。`);
+      inbox(c, '【異端兒】你得到稱號「帶禮物下來的人」。', 'loot ev');
+    }
   }
   xenTrustTitle(c);
   return null;

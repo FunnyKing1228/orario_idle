@@ -90,6 +90,18 @@ t('信任夠：樓層主戰有異端兒幫忙', L.hp < 10000, L.hp);
   t('圖畫書要信任 5', !X.xenosTradeOk(c));
   X.xenD(c).t = 5; t('圖畫書信任夠', X.xenosTradeOk(c));
 }
+// 換物人情：第 3 次認出、第 8 次稱號
+{ X.xenD(c).t = 5; X.xenD(c).tradeAt = 0; X.xenD(c).tradeN = 2; X.carryOf(c).food = 1; c.loc = { f: 20, zone: 'main' }; c.log = [];
+  X.xenosTrade(c, X.XENOS[0]);
+  t('第 3 次認出', X.xenD(c).tradeN === 3 && c.log.some((l) => /又是你/.test(l.s)));
+  X.xenD(c).tradeAt = 0; X.xenD(c).tradeN = 7; X.carryOf(c).food = 1; c.wd.xenT = (c.wd.xenT || []).filter((x) => x !== '帶禮物下來的人');
+  X.xenosTrade(c, X.XENOS[1]);
+  t('第 8 次稱號', X.xenD(c).tradeN === 8 && (c.wd.xenT || []).includes('帶禮物下來的人') && c.log.some((l) => /帶禮物下來的人/.test(l.s)));
+  const nGift = c.log.filter((l) => /帶禮物下來的人/.test(l.s)).length;
+  X.xenD(c).tradeAt = 0; X.xenD(c).tradeN = 7; X.carryOf(c).food = 1;
+  X.xenosTrade(c, X.XENOS[2]);
+  t('換物稱號不重複', c.wd.xenT.filter((x) => x === '帶禮物下來的人').length === 1 && c.log.filter((l) => /帶禮物下來的人/.test(l.s)).length === nGift);
+}
 // 高潮：被逼上地面、選邊站
 {
   X.xenW().raid = null; X.xenW().done = { 0: 1, 1: 1 }; X.xenW().pend = []; X.xenW().trust = 50; X.xenW().betray = 5; X.xenW().arc = 2;
