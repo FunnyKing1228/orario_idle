@@ -279,7 +279,8 @@ H.on('worldView', (c) => {
     intern: internView(c), wantN: c.loc && c.loc.town ? takeable(c).length : 0, visN: g ? sc.stu.filter((s) => !s.gone && s.vis === g).length : 0, pts: (c.wd && c.wd.schP) || 0, mockDone: !!(c.wd && c.wd.schMock === day),
     teach: Object.entries(TEACH).map(([k, T]) => ({ k, n: T.n, who: T.who, d: T.d, p: T.p, m: T.m })), buff: c.schBuff && c.schBuff.until > Date.now() ? { n: TEACH[c.schBuff.k].n, min: Math.ceil((c.schBuff.until - Date.now()) / 60000) } : null,
     reset: !!(c.wd && c.wd.schReset), vet: { n: VET.n, d: VET.d, p: VET.p, done: !!(c.wd && c.wd.schVet === day), title: VET.title },
-    fest: !!sc.fest, pin: { n: FEST.pin.n, p: FEST.pin.p, got: !!(c.wd && c.wd.schPin === sc.yr) }, titles: (c.wd && c.wd.schT) || [] };
+    fest: !!sc.fest, pin: { n: FEST.pin.n, p: FEST.pin.p, got: !!(c.wd && c.wd.schPin === sc.yr) },
+    show: { got: !!(c.wd && c.wd.schShow === sc.yr), title: FEST.showTitle }, titles: (c.wd && c.wd.schT) || [] };
   return { sch: v };
 });
 
@@ -291,7 +292,7 @@ const TEACH = {
   style: { n: '流派理論', who: '寫了三本流派論的學者', d: '下一次流派重置（全部或退一點）半價', p: 4, m: 30000 },
 };
 const VET = { n: '「鐵壁」葛倫', lv: 5, p: 5, title: '學區教官認可', d: '退役的 Lv.5 老兵。實戰指導課只收打得過他三招的人。' };
-const FEST = { pin: { n: '學區祭紀念胸針', p: 6, fixed: { hp: 10, val: .05 } }, hostN: 3, title: '學區祭的常客' };
+const FEST = { pin: { n: '學區祭紀念胸針', p: 6, fixed: { hp: 10, val: .05 } }, hostN: 3, title: '學區祭的常客', showTitle: '聽過發表的人' };
 const BUFF_H = 1;
 const title = (c, t) => { const d = X().wdOf(c); d.schT = d.schT || []; if (d.schT.includes(t)) return false; d.schT.push(t); d.ver++; return true; };
 function pay(c, T, how) {
@@ -343,6 +344,26 @@ function buyPin(c) {
   H.api.log(c, 'loot', `【學區祭】你用學區點數換了一個${FEST.pin.n}。做胸針的學生紅著臉說：「請、請好好戴著！」`);
   d.ver++; A.W.ver++; return null;
 }
-H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : undefined));
+// 學區祭・成果發表：聽一次學生上台講這趟學到的事（敘事＋點／好感；不動成長）
+function festShow(c) {
+  const A = X(), sc = S(), d = A.wdOf(c);
+  if (sc.st !== 'dock' || !sc.fest) return '學區祭還沒開始。';
+  if (!c.loc || !c.loc.town) return '要在地面。';
+  if (d.schShow === sc.yr) return '這次學區祭的發表你已經聽過了。';
+  const known = sc.stu.filter((s) => !s.gone && ((s.aff[c.id] || 0) > 0 || s.host[c.id] != null || (s.int || {})[c.id]));
+  const pool = known.length ? known : sc.stu.filter((s) => !s.gone);
+  if (!pool.length) return '台上還沒有人。';
+  const s = A.pick(pool), mine = known.includes(s), pts = mine ? 2 : 1;
+  d.schShow = sc.yr; sp(c, pts);
+  s.aff[c.id] = Math.min(100, (s.aff[c.id] || 0) + (mine ? 8 : 4));
+  const topic = s.learn ? `「實習的時候看前輩用${wtN(s.learn)}……我也想練成那樣。」`
+    : s.pot === 'keen' ? '「地城裡的怪為什麼長那樣？我列了十八個問題。」'
+    : s.pot === 'genius' ? '「歐拉麗的一天，夠寫一整本筆記。」'
+    : '「我在歐拉麗學到的事——還有，謝謝願意聽的人。」';
+  H.api.log(c, 'loot ev', `【學區祭・成果發表】${s.n}站在臨時搭的台上，聲音有點發抖：${topic}台下有人鼓掌。${mine ? '你認出那是這趟停靠認識的人。' : ''}（學區點數 +${pts}）`);
+  if (title(c, FEST.showTitle)) A.inbox(c, `【學區】你得到稱號「${FEST.showTitle}」。港口的風裡還有掌聲。`, 'loot ev');
+  d.ver++; A.W.ver++; return null;
+}
+H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : m.a === 'sch_show' ? festShow(c) : undefined));
 
-module.exports = { internView, internAll, INT_TALK, TEACH, VET, FEST, lesson, vet, buyPin, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };
+module.exports = { internView, internAll, INT_TALK, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock };

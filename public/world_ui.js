@@ -823,7 +823,9 @@
           if (Sc.wantN) h += `<div class="row"><button class="btn small primary" data-wa="sch_intern" data-wid="all" ${dis(!town, '要在地面')}>${Sc.intern ? `把其他來參訪的也帶上（${Sc.wantN} 人）` : `帶今天來參訪的學生一起去（${Sc.wantN} 人）`}</button><span class="dim small">出發前還可以一個一個加</span></div>`;
           else if (!Sc.intern && !Sc.visN) h += `<div class="dim small">今天沒有學生來你家參訪。實習只能帶來你家參訪的學生。</div>`;
           h += `<div class="row"><button class="btn small" data-wa="sch_mock" ${dis(!town || Sc.mockDone, !town ? '要在地面' : '今天比過了')}>模擬戰（三個學生挑戰你）</button></div>`;
-          if (Sc.fest) h += `<div class="cardh gold">學區祭 <span class="dim small">今天是停靠的最後一天</span></div><div class="row"><span class="small">${esc(Sc.pin.n)}（項鍊）</span><span class="sp"></span><button class="btn small" data-wa="sch_pin" ${dis(!town || Sc.pin.got || Sc.pts < Sc.pin.p, !town ? '要在地面' : Sc.pin.got ? '今年買過了' : '學區點數不夠')}>學區點數 ${Sc.pin.p}</button></div>`;
+          if (Sc.fest) h += `<div class="cardh gold">學區祭 <span class="dim small">今天是停靠的最後一天</span></div>
+            <div class="row"><span class="small">學生的成果發表</span><span class="sp"></span><button class="btn small" data-wa="sch_show" ${dis(!town || (Sc.show && Sc.show.got), !town ? '要在地面' : '這次聽過了')}>${Sc.show && Sc.show.got ? '聽過了' : '去聽'}</button></div>
+            <div class="row"><span class="small">${esc(Sc.pin.n)}（項鍊）</span><span class="sp"></span><button class="btn small" data-wa="sch_pin" ${dis(!town || Sc.pin.got || Sc.pts < Sc.pin.p, !town ? '要在地面' : Sc.pin.got ? '今年買過了' : '學區點數不夠')}>學區點數 ${Sc.pin.p}</button></div>`;
           h += `<div class="cardh">老師的課 ${Sc.buff ? `<span class="gold small">${esc(Sc.buff.n)}的效果還有 ${Sc.buff.min} 分</span>` : ''}${Sc.reset ? `<span class="gold small">${Sc.buff ? '・' : ''}下一次流派重置半價</span>` : ''}</div>`;
           h += Sc.teach.map((T) => `<div class="grow"><div><b>${esc(T.n)}</b> <span class="dim small">${esc(T.who)}・${esc(T.d)}</span></div><div class="gact"><button class="btn small" data-wa="sch_lesson" data-wk="${T.k}" data-wid="p" ${dis(!town || Sc.pts < T.p, !town ? '要在地面' : '學區點數不夠')}>點數 ${T.p}</button><button class="btn small" data-wa="sch_lesson" data-wk="${T.k}" data-wid="m" ${dis(!town, '要在地面')}>₣${fmt(T.m)}</button></div></div>`).join('');
           h += `<div class="grow"><div><b>實戰指導</b> <span class="dim small">${esc(Sc.vet.n)}・${esc(Sc.vet.d)}</span></div><div class="gact"><button class="btn small" data-wa="sch_vet" ${dis(!town || Sc.vet.done || Sc.pts < Sc.vet.p, !town ? '要在地面' : Sc.vet.done ? '今天上過了' : '學區點數不夠')}>點數 ${Sc.vet.p}</button></div></div>`;
@@ -1178,7 +1180,7 @@
       case 'msw_buy': return cmd(a, { g: d.wk, el: d.wid });
       case 'sch_host': return cmd(a, { id: d.wid, k: d.wk });
       case 'sch_intern': if (d.wid === 'all') { if (confirm('帶今天來你家參訪的學生一起去實習？\n樓層照隊裡最低的上限；走得更深學生會折返，你倒下的話學生都會受傷。回到地面時結算。')) cmd('sch_intern', { id: 'all' }); return; } if ((OI.V && OI.V.world && OI.V.world.intern) || confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;
-      case 'sch_mock': case 'sch_vet': case 'sch_pin': return cmd(a);
+      case 'sch_mock': case 'sch_vet': case 'sch_pin': case 'sch_show': return cmd(a);
       case 'nm_hunt': return cmd(a, { id: d.wid });
       case 'cx_go': if (confirm('照指揮官的安排出發？\n費用先從眷族資金付，不夠的自己出。出發後全隊直接下到到過最深的樓層（遠征到過的也算）。')) cmd(a); return;
       case 'ac_quiz': return cmd(a, { i: +d.wid, pick: +d.wk });
