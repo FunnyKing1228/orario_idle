@@ -1063,6 +1063,7 @@ const WHIM_SHOP = {
   fund: { n: '眷族資金', d: '主神把你的功勞換成一筆錢放進眷族資金。', cost: 1 },
   title: { n: '主神的稱號', d: '一個只有這位主神會給的稱號（名牌的提示裡看得到）。', cost: 2 },
   gift: { n: '主神送的飾品', d: '一件刻著主神名字的飾品，強度跟你最深的樓層差不多。', cost: 3 },
+  redev: { n: '重選發展能力', d: '抹去最近一個發展能力，重新選一個（鍛冶／調合已做的成品不回收）。', cost: 5 },
 };
 const WHIM_TITLE = { hestia: '爐火的孩子', loki: '洛基的玩具', freya: '被美神注視的人', hephaestus: '爐前的學徒', ganesha: '民眾的守護者', miach: '藥師的恩人', dian: '帳上的常客', takemikazuchi: '武神的弟子', hermes: '旅人', demeter: '豐收的手', soma: '酒的使者', apollo: '太陽的寵兒', goibniu: '鍛鐵的友人', njord: '海的朋友', ishtar: '夜之華', thanatos: '死神的影子' };
 

@@ -2,6 +2,9 @@
 .red { color: var(--red); }
 .wclock { color: var(--dim); font-size: 13px; white-space: nowrap; }
 .wclock b { color: var(--text); font-weight: 400; }
+.wnow { display: block; width: 100%; text-align: left; border: 1px solid rgba(201,162,39,.4); background: rgba(36,30,16,.55); color: var(--text); padding: 5px 10px; margin: 4px 0 6px; font-size: 12px; cursor: pointer; border-radius: 3px; }
+.wnow:hover { background: rgba(50,42,20,.7); }
+.wnow .gold { margin-right: 6px; }
 .walias { color: var(--gold); }
 .wbar { display: inline-block; position: relative; width: 70px; height: 5px; background: #262626; vertical-align: middle; margin-right: 6px; }
 .wbar::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; border-left: 1px solid var(--line); }
@@ -176,8 +179,11 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wmact.kill { color: var(--gold, #c9a227); font-weight: 600; }
 .wmact.hit { opacity: .95; }
 .wmlog .hit { opacity: .9; }
-/* W5 遠征小隊 */
-.wsq { border: 1px solid var(--line); padding: 6px 8px; margin: 6px 0; display: flex; flex-direction: column; gap: 5px; }
+/* W5 遠征小隊（戰鬥中預設收合為一行摘要） */
+.wsq { border: 1px solid var(--line); padding: 4px 8px; margin: 6px 0; }
+.wsqsum { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; cursor: pointer; list-style: none; }
+.wsqsum::-webkit-details-marker { display: none; }
+.wsqbody { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; padding-top: 4px; border-top: 1px dashed var(--line); }
 .wsqh { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .wsqme { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 3px 6px; border: 1px solid rgba(201,162,39,.45); background: rgba(36,30,16,.55); border-radius: 3px; font-size: 12px; }
 .wsqg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }

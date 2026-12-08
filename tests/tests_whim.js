@@ -41,6 +41,21 @@ const before = A.log.length; t('換飾品', X.whimBuy(A, 'gift') === null && A.l
 t('點數不夠', typeof X.whimBuy(A, 'gift') === 'string' && A.wd.whimPts === 1, A.wd.whimPts);
 t('換資金', X.whimBuy(A, 'fund') === null && A.wd.whimPts === 0);
 A.loc = { f: 3 }; A.wd.whimPts = 5; t('地城裡不能換', typeof X.whimBuy(A, 'fund') === 'string'); A.loc = { town: true };
+// Z8：重選發展＋同眷族加成
+A.wd.whimPts = 5; A.dev = ['smith']; A.devPick = false;
+t('重選發展', X.whimBuy(A, 'redev') === null && A.dev.length === 0 && A.devPick === true && A.wd.whimPts === 0);
+t('沒發展不能重選', typeof X.whimBuy(A, 'redev') === 'string');
+{ const M = mk('wm2'); M.wd.god = 'loki'; M.loc = { f: 7, zone: 'main' }; A.loc = { f: 7, zone: 'main' };
+  A.wd.whim = { t: 'elite', n: 1, p: 1, f: 6, line: 'x', done: 0, wk: X.whimWk() }; A.wd.whimPts = 0;
+  const pts0 = A.wd.whimPts; require(ROOT + '/world')._whim; // ensure
+  // 直接呼叫完成路徑：塞 done via kill prog
+  A.wd.whim.done = 0; const before = A.wd.whimPts;
+  // 用內部：whimProg path — 設 p 夠大並觸發 whimDone via kill hook
+  const killN = () => { E.spawn(A, 'goblin'); const m = A.mons.pop(); m.elite = true; A.cnt.kill = (A.cnt.kill || 0) + 1; H.run('kill', A, m); };
+  A.wd.whim = { t: 'elite', n: 1, p: 0, f: 6, line: 'x', done: 0, wk: X.whimWk() };
+  killN();
+  t('同眷族同層完成多 1 點', A.wd.whim.done && A.wd.whimPts === before + 3, [A.wd.whimPts, before, A.log.slice(-1)]);
+}
 // 新的一週
-W.sec += 1800 * 7; H.run('town', A, false); t('新的一週換新的', A.wd.whim.wk === X.whimWk() && !A.wd.whim.done);
+A.loc = { town: true }; W.sec += 1800 * 7; H.run('town', A, false); t('新的一週換新的', A.wd.whim.wk === X.whimWk() && !A.wd.whim.done);
 console.log(`whim: ${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

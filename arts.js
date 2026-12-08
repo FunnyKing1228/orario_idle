@@ -520,6 +520,11 @@ function playerAct(c, p) {
     const pa = c.tactic && c.tactic.potAt != null ? c.tactic.potAt : 45;
     if (pa > 0 && c.hp < p.maxhp * pa / 100 && usable(c, p, 'potion', null)) { doAct(c, p, 'potion', null); return; }
     if (instinctOn(c)) {
+      // Z7：護衛委託人血低時優先挑釁，把怪拉回自己身上
+      const esc = c.wd && c.wd.esc;
+      if (esc && esc.on && esc.hp < esc.max * .4 && usable(c, p, 'taunt', null)) {
+        doAct(c, p, 'taunt', defTarget(c), pin); return;
+      }
       const wt = E.gw(c).t, b = profile(c, wt), target = defTarget(c);
       const options = { wt, favorite: b.favorite, breaths: b.breaths || 0,
         tags: tagsOf, weak: weakOf,

@@ -28,7 +28,12 @@ t('門檻：Lv3 最深 B36、Lv2 最深 B18', CX.gateMax(3) === 36 && CX.gateMax
   t('指揮官在名單裡', J.ids[0] === fam[0].id);
   t('說出理由', J.why.includes('走得到') && J.why.includes(fam[0].n), J.why);
   t('有補給與費用', J.sup >= 10 && J.cost > 0);
-  t('指揮高：帶信號彈', J.kit.includes('flare'), J.kit); }
+  t('指揮高：帶信號彈', J.kit.includes('flare'), J.kit);
+  const toHeal = J.to;
+  fam.forEach((n) => { if (n.role === 'heal') n.role = 'front'; });
+  const J0 = CX.judge(c);
+  t('缺治療：目標偏保守', J0.to <= toHeal && /沒有治療/.test(J0.why), [J0.to, toHeal, J0.why]);
+  fam.forEach((n, i) => { n.role = i % 4 === 3 ? 'heal' : 'front'; }); }
 // 3. 指揮越高越準
 { const spread = (xp) => { fam[0].cmdXp = xp; const L = []; for (let i = 0; i < 200; i++) { c.maxFloor = 1; c.lv = 6; const J = CX.judge(c); L.push(J.why.match(/走得到 B(\d+)/)[1] * 1); } c.lv = 3; c.maxFloor = 20; const m = L.reduce((a, b) => a + b, 0) / L.length; return Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length); };
   const lo = spread(0), hi = spread(5000); fam[0].cmdXp = 2000;

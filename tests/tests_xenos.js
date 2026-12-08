@@ -44,4 +44,14 @@ t('出賣累積到門檻：新聞', X.xenW().arc >= 1 && W.news.length > n0);
 X.xenD(c).t = 5; x.offer = null; x.xesc = null; const L = { lord: 27, n: '雙頭水蛇', hp: 10000, maxhp: 10000 }; c.mons = [L];
 for (let i = 0; i < 40; i++) H.run('dungeonTick', c, p);
 t('信任夠：樓層主戰有異端兒幫忙', L.hp < 10000, L.hp);
+// Z6：地上可選大事件
+{ X.xenW().trust = 15; X.xenW().done = {}; X.xenW().pend = []; X.xenW().arc = 0; X.xenD(c).met = 1; X.xenD(c).gSeen = {};
+  WM._hourly(); t('信任門檻：新聞＋待回應', (X.xenW().pend || []).includes(0), X.xenW().pend);
+  c.loc = { town: true }; x.offer = null; X.xenosTown(c);
+  t('地面觸發 xenosG', x.offer && x.offer.k === 'xenosG' && x.offer.i === 0, x.offer);
+  const t0 = X.xenD(c).t, tw = X.xenW().trust;
+  X.answerOffer(c, true, 'shelter');
+  t('包庇：信任上升、有信', X.xenD(c).t > t0 && X.xenW().trust > tw && (c.wd.inbox || []).some((m) => /異端兒/.test(m.s || m)));
+  t('同一檔不重複', (X.xenosTown(c), !x.offer || x.offer.k !== 'xenosG' || x.offer.i !== 0));
+}
 console.log(`${pass} 通過，${fail} 失敗`);

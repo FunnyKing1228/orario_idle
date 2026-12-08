@@ -12,7 +12,8 @@ H.run('worldLoad', process.env.DATA_DIR, world);
 const W = WM.W, X = WM._esc; W.esc = [];
 const cmd = (c, m) => H.first('command', c, m);
 X.escHour();
-t('有兩張委託', W.esc.length === 2, W.esc.length);
+const escCap = WM.weekTheme(WM.clock().day).k === 'esc' ? 3 : 2;
+t('有委託（護衛日 3、平常 2）', W.esc.length === escCap, W.esc.length);
 const mkE = (kind, f) => { W.esc = []; X.escNew(); const e = W.esc[0]; e.kind = kind; e.f = f; e.goal = X.ESC_KIND[kind].d(e); e.tk = 1; return e; };
 // 學者
 let e = mkE('scholar', 6);
@@ -61,5 +62,20 @@ A.loc = { town: true }; A.wd.esc = null; e = mkE('scholar', 30);
 t('沒到過不能接', typeof cmd(A, { a: 'w_esc', id: e.id }) === 'string');
 // 沒有委託人時 escHit 不做事（單人戰鬥不變）
 A.wd.esc = null; t('沒委託不影響', X.escHit(A, mon, null) === false);
+// Z7：亂跑加風險；交接給同層同行
+{ const B = mk('eb'); B.maxFloor = 20; B.loc = { f: 6, zone: 'main' }; B.wd.god = A.wd.god = 'hestia';
+  A.party = { ids: [B.id] }; B.party = { ids: [A.id] };
+  e = mkE('scholar', 6); A.loc = { town: true }; cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 6, zone: 'main' }; A.mons = [{ k: 'goblin', n: '哥布林', atk: 1, hp: 10 }];
+  A.wd.esc.away = 1; A.wd.esc.awayT = 0; A.wd.esc.hp = 1e9; A.wd.esc.cd = 0;
+  let nAway = 0, nOk = 0;
+  for (let i = 0; i < 2000; i++) { A.wd.esc.cd = 0; A.wd.esc.hp = 1e9; if (X.escHit(A, { ...mon, atk: 1 }, null)) nAway++; }
+  A.wd.esc.away = 0; A.wd.esc.cd = 0;
+  for (let i = 0; i < 2000; i++) { A.wd.esc.cd = 0; A.wd.esc.hp = 1e9; if (X.escHit(A, { ...mon, atk: 1 }, null)) nOk++; }
+  t('亂跑時怪較常打委託人', nAway > nOk * 1.2, [nAway, nOk]);
+  const who = A.wd.esc.who;
+  t('交接', cmd(A, { a: 'w_eschand', id: B.id }) === null && !A.wd.esc && B.wd.esc && B.wd.esc.who === who);
+  t('對方已有就不能再交', (() => { A.wd.esc = { ...B.wd.esc }; return typeof cmd(A, { a: 'w_eschand', id: B.id }) === 'string'; })());
+  A.wd.esc = null; B.wd.esc = null; A.party = null; B.party = null;
+}
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
