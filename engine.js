@@ -147,11 +147,13 @@ function foldFlush(c, force) {
 
 // ---------------- 成長 ----------------
 // 跟動作版 gain() 同一個形狀：對手越強長越多，能力越高長越慢
+// W1（使用者 12-08）：等級越高越難練。Lv1 照舊；Lv2 時 ×0.8、Lv3 ×0.7，每級再 −0.1，最低 ×0.1。NPC 在 world.js 用同樣的倍率放大升級門檻。
+const lvGK = (lv) => (lv || 1) <= 1 ? 1 : Math.max(.1, Math.round((1 - .1 * lv) * 100) / 100);
 function gain(c, k, base, ratio) {
   if (!c.sess) return;
   const cur = c.st[k] + c.pend[k];
   if (cur >= 999) return;
-  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1) * (D.WTYPE[gw(c).t].gk || 1); // gk：四種武器 8 小時的成長拉平（sim 校準）
+  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1) * (D.WTYPE[gw(c).t].gk || 1) * lvGK(c.lv); // gk：四種武器 8 小時的成長拉平（sim 校準）
   c.pend[k] = Math.min(999 - c.st[k], c.pend[k] + g);
   // 全身鍛鍊：身體能力（力、耐、靈、敏）的成長，有一部分會分給落後太多的身體能力（不到最高的 40%）。
   // 落後越多分得越多；總量從係數扣回來（GAIN_K 跟著調），所以不會比較快，只是比較平均。
@@ -1056,7 +1058,7 @@ function view(c) {
   };
 }
 
-module.exports = { addPot, potRefill, POT_CAP, potCap, buyPouch,
+module.exports = { lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
   TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
