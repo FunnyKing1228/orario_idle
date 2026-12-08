@@ -25,6 +25,12 @@ const duties = x.sq.squads.map((q) => q.duty);
 t('有先鋒和支援', duties.includes('van') && duties.includes('sup'), duties);
 t('指揮官是後援隊裡指揮最高的', (() => { const L = PX.corpsOf(x); const best = Math.max(...L.map((n) => require(ROOT + '/command').cmdOf(n))); return require(ROOT + '/command').cmdOf(PX.npcById(x.sq.cmdr)) === best; })());
 t('編隊有戰報', x.sq.log[0].includes('小隊'));
+t('戰報寫你在前線', x.sq.log.some((l) => /你在前線/.test(l)));
+const V0 = X.view(c);
+t('畫面標你在前線', V0 && V0.me && V0.me.front && V0.how);
+t('先鋒小隊標守你', V0.squads.some((q) => q.cover && /先鋒/.test(q.duty)));
+t('遠征多出怪', X.capAdd(c) >= 2 && X.rateK(c) < 1, [X.capAdd(c), X.rateK(c)]);
+t('fun 合併遠征出怪', require(ROOT + '/fun').capAdd(c) >= 2);
 // 先鋒擋傷：受到的傷害 ×0.85，B25 以後 ×1.2
 const tk = H.mul('takenK', c, { n: 'm' }, {});
 t('B26：先鋒擋著，還是比較痛', Math.abs(tk - X.DEEP_K.dmg * X.VAN_K) < 1e-9, tk);

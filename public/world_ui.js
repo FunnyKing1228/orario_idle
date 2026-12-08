@@ -170,10 +170,13 @@
   function renderSq(v, w) {
     const S = w.sq, show = !!S && !v.loc.town && !v.trip;
     sqp.hidden = !show; if (!show) return;
-    sqp.innerHTML = `<div class="wsqh"><b>遠征小隊</b>${S.cmdr ? `<span class="dim small">指揮官 ${esc(S.cmdr.n)}（指揮 ${S.cmdr.r} ${S.cmdr.cmd}）</span>` : ''}<span class="sp"></span><span class="dim small">打倒 ${fmt(S.kills)}・換班 ${S.swaps}</span></div>${S.boss ? `<div class="small"><b class="red">${esc(S.boss.n)}</b> ${pbar(S.boss.hp, 'r')}</div>` : ''}
-      <div class="wsqg">${S.squads.map((q) => `<div class="wsqc ${q.dk}"><div class="wch"><b>${esc(q.n)}</b><span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐' : ''}</span></div>
+    sqp.innerHTML = `<div class="wsqh"><b>遠征小隊</b>${S.cmdr ? `<span class="dim small">指揮官 ${esc(S.cmdr.n)}（指揮 ${S.cmdr.r} ${S.cmdr.cmd}）</span>` : ''}<span class="sp"></span><span class="dim small">打倒 ${fmt(S.kills)}・換班 ${S.swaps}</span></div>
+      <div class="wsqme"><b class="gold">★你在前線</b><span class="dim small">${esc((S.me && S.me.tip) || '不佔小隊名額・眼前的怪由你打')}</span></div>
+      ${S.how ? `<div class="small dim">${esc(S.how)}</div>` : ''}
+      ${S.boss ? `<div class="small"><b class="red">${esc(S.boss.n)}</b> ${pbar(S.boss.hp, 'r')}</div>` : ''}
+      <div class="wsqg">${S.squads.map((q) => `<div class="wsqc ${q.dk}${q.cover ? ' cover' : ''}"><div class="wch"><b>${esc(q.n)}</b>${q.cover ? '<span class="gold small">★守你</span>' : ''}<span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐' : ''}</span></div>
         <div class="wmbar me"><i style="width:${q.hp}%;left:0;right:auto"></i></div>
-        <div class="dim small">${q.mem.map((m) => `${ROLE_I[m.r] || ''}${esc(m.n)}<span class="dim">${m.lv}</span>`).join(' ')}</div>${S.boss && q.bd ? `<div class="small">對王 ${fmt(q.bd)}</div>` : ''}</div>`).join('')}</div>
+        <div class="dim small">${q.mem.map((m) => `${ROLE_I[m.r] || ''}${esc(m.n)}<span class="dim">${m.lv}</span>`).join(' ')}</div>${S.boss && q.bd ? `<div class="small">對王 ${fmt(q.bd)}</div>` : ''}${q.kills ? `<div class="dim small">清怪 ${fmt(q.kills)}</div>` : ''}</div>`).join('')}</div>
       ${S.log.length ? `<div class="wsqlog small">${S.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}`;
   }
 

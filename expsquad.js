@@ -7,7 +7,8 @@
 //   支援：治療補所有小隊的血；Lv.3 以上的治療展開「領域回復」，你也一直回血；法師給全體加攻擊與防禦（看等級）
 //   後備：在後面待命；前面的小隊血掉到撤退線，就上去換人
 // 指揮越高：撤退線抓得越準（早一點換下來，不會整隊倒下）、支援的效果越好。整個遠征結束時指揮官會成長（command.js）。
-// 小隊只在你戰鬥的時候行動（每 3 秒一步），不會替你打怪，也不會讓你長能力。
+// 小隊只在你戰鬥的時候行動（每 3 秒一步）。你本人在「前線」，不佔編號小隊——眼前的怪由你（和前線隊員）打；
+// 先鋒替你擋傷害、主攻清周圍（戰果加總）、支援補血、後備換班。出怪上限／速度會跟著先鋒主攻抬高，場上才不會空。
 'use strict';
 const H = require('./hooks');
 const WM = () => require('./world');
@@ -20,6 +21,8 @@ const DUTY_HIT = { van: 1, atk: .55, sup: .2, res: 0 };
 const DEEP = 25;           // 這一層以後怪物更兇
 const DEEP_K = { dmg: 1.2, spd: 1.15, aggro: .3 };
 const VAN_K = .85;         // 先鋒擋在前面：你受到的傷害
+const SQ_CAP = 2;          // 遠征時額外出怪上限（先鋒／主攻在場再加）
+const SQ_RATE = .55;       // 遠征時出怪間隔倍率（越小越密）
 const floorLv = (f) => 1 + Math.max(0, (f || 1) - 1) / 12;   // B13≈Lv2、B25≈Lv3、B37≈Lv4、B49≈Lv5
 const P = (lv) => SQ().pw(lv, 0);
 
@@ -104,7 +107,12 @@ H.on('combatTick', (c) => {
   const A = px(); if (!A || !A.pexpRoot) return;
   const r = A.pexpRoot(c); if (!r || r.L !== c) return;
   const x = r.x; if (!x || !(x.corps || []).length || c.loc.town || !c.loc.f) return;
-  if (!x.sq) { x.sq = form(x); if (!x.sq) return; const cm = x.sq.cmdr && A.npcById(x.sq.cmdr); sqLog(x.sq, `${cm ? cm.n : '後援隊'}把後援隊分成 ${x.sq.squads.length} 個小隊：${x.sq.squads.map((q) => `${q.n}（${DUTY[q.duty]}）`).join('、')}。`); }
+  if (!x.sq) {
+    x.sq = form(x); if (!x.sq) return;
+    const cm = x.sq.cmdr && A.npcById(x.sq.cmdr);
+    sqLog(x.sq, `${cm ? cm.n : '後援隊'}把後援隊分成 ${x.sq.squads.length} 個小隊：${x.sq.squads.map((q) => `${q.n}（${DUTY[q.duty]}）`).join('、')}。`);
+    sqLog(x.sq, `你在前線（不佔小隊名額）——眼前的怪你來打；${DUTY.van}替你擋、${DUTY.atk}清周圍，支援補血、後備換班。`);
+  }
   x.sq.t = (x.sq.t || 0) + .5;
   if (x.sq.t >= STEP) { x.sq.t -= STEP; step(c, x); }
 });
@@ -131,15 +139,41 @@ H.on('stats', (c, o) => {
   o.atkPct = (o.atkPct || 0) + v; o.defPct = (o.defPct || 0) + v;
 });
 
-// 畫面：所有小隊一次看到
+// 遠征出怪：場上要看得出「大家一起在打」，先鋒／主攻在場就多塞怪、出得密一點
+function capAdd(c) {
+  const S = activeSq(c); if (!S) return 0;
+  const front = S.squads.filter((q) => q.st === 'ok' && (q.duty === 'van' || q.duty === 'atk')).length;
+  return Math.min(3, SQ_CAP + (front ? 1 : 0));
+}
+function rateK(c) {
+  const S = activeSq(c); if (!S) return 1;
+  return SQ_RATE;
+}
+
+// 畫面：所有小隊一次看到；標出「你在前線」、哪隊在守你
 function view(c) {
   const S = activeSq(c) || (() => { const A = px(); const x = A && A.pexpOf && A.pexpOf(c); return x && x.sq; })();
   if (!S) return null;
   const A = px(), cm = S.cmdr && A.npcById(S.cmdr);
-  return { cmdr: cm ? { n: cm.n, cmd: CM().cmdOf(cm), r: CM().rankOf(CM().cmdOf(cm)) } : null, kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, log: S.log.slice(-6),
+  const van = S.squads.find((q) => q.duty === 'van' && q.st === 'ok');
+  const atk = S.squads.find((q) => q.duty === 'atk' && q.st === 'ok');
+  return {
+    cmdr: cm ? { n: cm.n, cmd: CM().cmdOf(cm), r: CM().rankOf(CM().cmdOf(cm)) } : null,
+    kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, log: S.log.slice(-6),
+    me: { front: true, cover: van ? van.n : null, tip: '你在前線（不佔小隊）。眼前的怪由你打；先鋒替你擋、主攻清周圍（戰果加總），支援補血、後備換班。' },
+    how: van || atk
+      ? `眼前這幾隻是你在打${van ? `・${van.n}守你` : ''}${atk ? `・${atk.n}清周圍` : ''}`
+      : '眼前的怪由你打；先鋒／主攻暫時不在前線',
     boss: (() => { const b = (c.mons || []).find((m) => m.ext && m.hp > 0); return b ? { n: b.n, hp: Math.round(b.hp / b.maxhp * 100) } : null; })(),
-    squads: S.squads.map((q) => ({ n: q.n, bd: Math.round(q.boss || 0), duty: q.st === 'back' ? '後撤回血' : q.st === 'down' ? '倒下' : DUTY[q.duty], dk: q.st === 'ok' ? q.duty : q.st, hp: Math.round(q.hp / q.mx * 100), hard: !!q.hard,
-      mem: q.ids.map(A.npcById).filter(Boolean).map((n) => ({ n: n.n, lv: n.lv, r: n.role })), kills: Math.floor(q.kills) })) };
+    squads: S.squads.map((q) => ({
+      n: q.n, bd: Math.round(q.boss || 0),
+      duty: q.st === 'back' ? '後撤回血' : q.st === 'down' ? '倒下' : DUTY[q.duty],
+      dk: q.st === 'ok' ? q.duty : q.st, hp: Math.round(q.hp / q.mx * 100), hard: !!q.hard,
+      cover: !!(q.duty === 'van' && q.st === 'ok'),
+      mem: q.ids.map(A.npcById).filter(Boolean).map((n) => ({ n: n.n, lv: n.lv, r: n.role })),
+      kills: Math.floor(q.kills),
+    })),
+  };
 }
 
 // 遠征結束：倒下過的人帶傷回去；戰報裡寫小隊的功勞
@@ -150,4 +184,4 @@ function settle(x) {
   return { kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, best: [...S.squads].sort((a, b) => b.tank - a.tank)[0] };
 }
 
-module.exports = { form, step, view, settle, floorLv, DEEP, DEEP_K, VAN_K, DUTY };
+module.exports = { form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, DUTY, SQ_CAP, SQ_RATE };
