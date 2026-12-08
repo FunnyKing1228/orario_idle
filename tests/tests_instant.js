@@ -79,6 +79,7 @@ test('實際唱完焰槍仍能秒殺，中途挨到打斷技則不放出', () =>
 });
 test('對玩家：無預告的魔法不能秒；可打斷的蓄力放完仍可致命', () => {
   const c = setup(), m = foe(c), p = E.stats(c), rel = {mag:1,n:'火球',verb:'放出火球',k:99};
+  c.potions = 0; // 只量傷害上限；挨打當下灌藥（d1f1331）另外測
   m.atk = 1e5; c.hp = p.maxhp; A.hitPlayer(c,m,p,rel);
   assert.equal(c.hp,p.maxhp-Math.floor(p.maxhp*.9));
   m.tele = {...rel,cast:1,every:1}; m.age = 5;
@@ -89,10 +90,15 @@ test('對玩家：無預告的魔法不能秒；可打斷的蓄力放完仍可�
   }
 });
 test('敵方法師真的能被打斷，讀舊存檔也不把未知蓄力時間當作可秒', () => {
-  const c = setup(), m = foe(c), p = E.stats(c);
+  const c = setup(), m = foe(c), p = E.stats(c); c.potions = 0;
   m.tele = {mag:1,cast:1,n:'重咒',verb:'施法',k:99,every:1}; m.atk=1e5; m.age=3;
   c.hp=p.maxhp; E.monAct(c,m); assert.ok(A.interrupt(c,m)); E.monAct(c,m); assert.ok(m.ch); assert.equal(c.hp,p.maxhp);
   delete m.ch.atAge; E.monAct(c,m); assert.equal(c.hp,p.maxhp-Math.floor(p.maxhp*.9));
+});
+test('有藥時：被打到剩一成會當下灌藥，不會停在殘血', () => {
+  const c = setup(), m = foe(c), p = E.stats(c); c.potions = 3; c.hp = p.maxhp; m.atk = 1e5;
+  A.hitPlayer(c,m,p,{mag:1,n:'火球',verb:'放出火球',k:99});
+  assert.equal(c.potions,2); assert.ok(c.hp > p.maxhp-Math.floor(p.maxhp*.9));
 });
 test('NPC 法師、敵方打隊友、魔劍的魔法釋放也有上限', () => {
   const c = setup(), m = foe(c), ally = {id:'m',n:'隊友',role:'back',wt:'mage',fx:{},s:{...E.stats(c),matk:1e4},dmg:0};
