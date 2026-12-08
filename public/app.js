@@ -56,7 +56,11 @@ function onMsg(m) {
     V = m.v; addLog(m.log);
     // 外掛的畫面（里維拉、隊伍…）在 renderTab 之後才畫：整輪更新前後都守住目前分頁的捲動位置
     const pg = $('tab-' + tab), top = pg ? pg.scrollTop : 0;
-    render(m);
+    try { render(m); } catch (e) { // 側欄或行動頁出錯：目前分頁、橫幅、彈窗照樣要畫（不然整頁卡住不動）
+      uiErr('render', e);
+      try { renderTab(V); } catch (e2) { uiErr('tab', e2); }
+      for (const f of EXT.always) try { f(V, m); } catch (e3) { uiErr('always', e3); }
+    }
     if (pg && pg.scrollTop !== top && !pg.hidden) pg.scrollTop = top;
   }
 }
@@ -384,8 +388,16 @@ function render(m) {
     $('hereN').textContent = m.here.length;
     $('here').innerHTML = m.here.length ? m.here.map((p) => `<div class="person"><span>${esc(p.n)}</span><span class="sp"></span><span class="dim">${esc(p.sub || STATE[p.st] || '')}</span></div>`).join('') : '<div class="dim small">沒有其他人。</div>';
   });
-  renderTab(v);
-  for (const f of EXT.always) try { f(v, m); } catch (e) { console.error(e); }
+  try { renderTab(v); } catch (e) { uiErr('tab:' + tab, e); }
+  for (const f of EXT.always) try { f(v, m); } catch (e) { uiErr('always', e); }
+}
+// 畫面出錯：印在主控台，也告訴伺服器（伺服器記錄看得到朋友的瀏覽器哪裡壞了；同一種錯只回報一次）
+const uiErrSeen = new Set();
+function uiErr(where, e) {
+  console.error(e);
+  const s = `${where}: ${e && e.stack || e}`.slice(0, 1200), k = s.split('\n').slice(0, 2).join('|');
+  if (uiErrSeen.has(k)) return; uiErrSeen.add(k);
+  try { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'cerr', s })); } catch (_) { /* */ }
 }
 
 // 異常事態的橫幅：牛頭人要選迎戰／逃跑
@@ -1072,7 +1084,7 @@ function sessionArts(s) {
     ${uses.length ? `<details data-dk="sess-art-uses"><summary>出招次數</summary><div class="kv num">${uses.map(([name, n]) => `<span>${esc(name)}</span><span>${fmt(n)} 次</span>`).join('')}</div></details>` : ''}</section>`;
 }
 function renderTab0(v) {
-  if (EXT.tabs[tab]) { try { EXT.tabs[tab].fn(v, $('tab-' + tab)); } catch (e) { console.error(e); } return; }
+  if (EXT.tabs[tab]) { try { EXT.tabs[tab].fn(v, $('tab-' + tab)); } catch (e) { uiErr('tab:' + tab, e); } return; }
   if (tab === 'gear') { renderGearTab(v); pvSync(v); }
   else if (tab === 'forge') renderForge(v);
   else if (tab === 'shop') { renderShop(v); pvSync(v); }

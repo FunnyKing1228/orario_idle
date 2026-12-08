@@ -220,6 +220,8 @@ wss.on('connection', (ws, req) => {
       return say('chat', c.name, txt, undefined, it);
     }
     // 瀏覽器分頁切到背景／切回來：背景時每 5 秒才推一次畫面（紀錄照游標補，不會漏），切回來馬上補一次
+    // 瀏覽器畫面出錯：記在伺服器記錄（同一種一分鐘一次），方便看朋友那邊哪裡壞了
+    if (m.t === 'cerr') { const c = world.chars[ws.key]; return oops('瀏覽器' + (c ? `（${c.name}）` : ''), { message: String(m.s || '').slice(0, 1200).split('\n')[0], stack: String(m.s || '').slice(0, 1200) }); }
     if (m.t === 'vis') { ws.hid = !!m.h; if (!ws.hid && ws.key) push(ws); return; }
     if (m.t === 'cmd') {
       const c = world.chars[ws.key]; if (!c) return;
