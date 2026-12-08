@@ -69,8 +69,13 @@ function defGam(c) {
   const interrupt = known.find(k => ARTS[k].int);
   const quickSpell = equipped.find(k => SPELLS[k].int && !SPELLS[k].ch);
   if (interrupt || quickSpell) rules.push({ c: 'tgInterrupt', x: null, a: interrupt ? 'art:' + interrupt : 'spell:' + quickSpell });
-  // 普通攻擊維持原來的節奏，不替物理武器擅自加入輸出魔法。
-  if (wt === 'staff' && equipped.includes('spark')) rules.push({ c: 'mpGt', x: 25, a: 'spell:spark' });
+  // 法杖使用帶在身上的咒文，不替物理武器擅自加入輸出魔法。
+  if (wt === 'staff') {
+    const heal = equipped.find(k => SPELLS[k].t === 'heal');
+    if (heal) rules.push({ c: 'hpLt', x: 55, a: 'spell:' + heal });
+    const attack = equipped.find(k => ['hit', 'aoe'].includes(SPELLS[k].t));
+    if (attack) rules.push({ c: 'mpGt', x: 25, a: 'spell:' + attack });
+  }
   for (const k of known) if (k !== interrupt) rules.push({ c: ARTS[k].int ? 'tgInterrupt' : 'always', x: null, a: 'art:' + k });
   return [...rules.slice(0, AD.GAM_MAX - 1), { c: 'always', x: null, a: 'attack' }];
 }
