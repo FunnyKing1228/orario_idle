@@ -72,12 +72,14 @@ function whois(ip, cb, i = 0) {
 // ---------------- 網頁 ----------------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const handler = (req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]);
+  // 網址裡格式錯的 %（例如 /%E0%A4%A）會讓 decodeURIComponent 丟錯——沒接住的話整台伺服器會掛掉
+  let p; try { p = decodeURIComponent(String(req.url || '/').split('?')[0]); } catch (_) { res.writeHead(400); return res.end('bad request'); }
   if (p === '/') p = '/index.html';
   const file = path.join(PUB, path.normalize(p));
-  if (!file.startsWith(PUB) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('not found'); }
+  // 一定要在 public/ 裡面（只比字頭的話，public2/ 之類的兄弟資料夾也會過）
+  if (!file.startsWith(PUB + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('not found'); }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-  fs.createReadStream(file).pipe(res);
+  fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
 };
 
 // ---------------- 連線 ----------------
