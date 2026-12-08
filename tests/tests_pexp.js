@@ -63,6 +63,7 @@ const C = mk('pc'); cmd(C, { a: 'w_pexp', to: 21, sup: 20 }); W.sec += 1800 * 3 
   t('結算畫面：畫下的地圖', S1.wd.pexpRes && JSON.stringify(S1.wd.pexpRes.map) === '[20,21]', S1.wd.pexpRes && S1.wd.pexpRes.map);
   t('地圖：自己找樓梯 ×2', H.mul('exploreK', S1, 20) === X.PEXP.mapK && H.mul('exploreK', S1, 22) === 1);
   t('畫面：遠征從遠征到過的最深算', X.pexpView(S1).mf === 22 && typeof cmd(S1, { a: 'w_pexp', to: 22, sup: 20 }) === 'string');
+  t('畫面：自己的最深另外列', X.pexpView(S1).self === 20 && /遠征到過最深的 B22/.test(cmd(S1, { a: 'w_pexp', to: 22, sup: 20 })));
   t('下次遠征：能直接到 B22', cmd(S1, { a: 'w_pexp', to: 23, sup: 20 }) === null && S1.maxFloor === 22 && S1.solo.mf === 20);
   t('遠征中：地圖不加（小隊另算）', H.mul('exploreK', S1, 20) === 1);
   S1.loc = { f: 22, zone: 'main' }; W.sec += 1800 * 4; X.pexpHour();

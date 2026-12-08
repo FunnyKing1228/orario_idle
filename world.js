@@ -2073,7 +2073,7 @@ function pexpStart(c, to, sup, corpsN, kit, ids, cx) { // ids：指定後援隊�
   if (d.pexp) return '已經有一支遠征了。';
   if (!cx && (c.lv || 1) < PEXP.minLv) return `要 Lv.${PEXP.minLv} 才能帶隊遠征。`;
   to = Math.floor(Number(to)); sup = Math.floor(Number(sup));
-  if (!(to > mf && to <= Math.min(D.MAX_FLOOR, mf + PEXP.maxAhead))) return `目標要比你到過最深的 B${mf} 再深 1–${PEXP.maxAhead} 層。`;
+  if (!(to > mf && to <= Math.min(D.MAX_FLOOR, mf + PEXP.maxAhead))) return `目標要比${mf > (c.maxFloor || 1) ? '遠征' : '你'}到過最深的 B${mf} 再深 1–${PEXP.maxAhead} 層。`;
   corpsN = Math.max(0, Math.floor(Number(corpsN) || 0));
   const cap = corpsCap(c); if (corpsN > cap) return `後援隊最多 ${cap} 人（照眷族的大小）。`;
   const pool = corpsPool(c); if (corpsN > pool.length) return `現在能下去的家人只有 ${pool.length} 位。`;
@@ -2200,8 +2200,8 @@ function pexpGo(c) {
   return null;
 }
 function pexpView(c) {
-  const x = pexpOf(c), mf = expDepth(c);
-  const o = { can: (c.lv || 1) >= PEXP.minLv, mf, maxTo: Math.min(D.MAX_FLOOR, mf + PEXP.maxAhead), supCost: PEXP.supCost, supMax: PEXP.supMax, minLv: PEXP.minLv,
+  const x = pexpOf(c), mf = expDepth(c), self = c.solo ? c.solo.mf : (c.maxFloor || 1);
+  const o = { can: (c.lv || 1) >= PEXP.minLv, mf, self, maxTo: Math.min(D.MAX_FLOOR, mf + PEXP.maxAhead), supCost: PEXP.supCost, supMax: PEXP.supMax, minLv: PEXP.minLv,
     days: PEXP.days, dayMinutes: DAY / 60, heldGear: c.guildGear?.length || 0,
     corpsCap: corpsCap(c), corpsFree: corpsPool(c).length, corpsSup: CORPS.sup, corpsCamp: CORPS.camp,
     kit: Object.entries(PEXP_KIT).map(([k, K]) => ({ k, n: K.n, d: K.d, base: K.base })), fund: (() => { const d = wdOf(c); return d.god && !BIG.has(d.god) ? Math.floor(famState(d.god).fund) : 0; })() };

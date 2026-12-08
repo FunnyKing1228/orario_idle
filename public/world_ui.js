@@ -374,7 +374,7 @@
   }
   function pexpHtml(v, town) {
     const P = v.world && v.world.pexp; if (!P) return '';
-    let h = `<div class="cardh">遠征 <span class="dim small">${P.can ? `到過最深 B${P.mf}` : `Lv.${P.minLv} 以後才能帶隊`}</span></div>`;
+    let h = `<div class="cardh">遠征 <span class="dim small">${P.can ? (P.self && P.self < P.mf ? `遠征到過 B${P.mf}・自己到過 B${P.self}` : `到過最深 B${P.mf}`) : `Lv.${P.minLv} 以後才能帶隊`}</span></div>`;
     if (P.heldGear) h += `<div class="small gold">公會替你保管 ${P.heldGear} 件獎品；回地面空出裝備格後自動領回。</div>`;
     const CX = P.cx;
     if (P.on) {
@@ -1130,7 +1130,7 @@
       case 'sch_intern': if (d.wid === 'all') { if (confirm('帶今天來你家參訪的學生一起去實習？\n樓層照隊裡最低的上限；走得更深學生會折返，你倒下的話學生都會受傷。回到地面時結算。')) cmd('sch_intern', { id: 'all' }); return; } if ((OI.V && OI.V.world && OI.V.world.intern) || confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;
       case 'sch_mock': case 'sch_vet': case 'sch_pin': return cmd(a);
       case 'nm_hunt': return cmd(a, { id: d.wid });
-      case 'cx_go': if (confirm('照指揮官的安排出發？\n費用先從眷族資金付，不夠的自己出。出發後全隊直接下到你到過最深的樓層。')) cmd(a); return;
+      case 'cx_go': if (confirm('照指揮官的安排出發？\n費用先從眷族資金付，不夠的自己出。出發後全隊直接下到到過最深的樓層（遠征到過的也算）。')) cmd(a); return;
       case 'ac_quiz': return cmd(a, { i: +d.wid, pick: +d.wk });
       case 'ac_res': if (confirm(`把倉庫裡 ${Math.min(10, +d.wk || 0)} 種素材各捐一個給阿爾提納的學院？\n挑存量最多的那幾種，捐了就拿不回來。`)) cmd(a); return;
       case 'sch_lesson': return cmd(a, { k: d.wk, how: d.wid });
