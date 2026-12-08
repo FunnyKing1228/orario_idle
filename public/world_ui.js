@@ -254,7 +254,7 @@
     renderWarLive(v, w);
     renderIntern(v, w);
     clk.innerHTML = w.day == null ? '' : `第 <b>${w.day}</b> 天・${esc(w.part)} ${String(w.h).padStart(2, '0')}時`;
-    { const N = w.now; nowEl.hidden = !N; if (N) { nowEl.dataset.tab = N.tab || ''; nowEl.dataset.sub = N.sub || ''; nowEl.dataset.fsub = N.fsub || (N.tab === 'fam' && /召集|遠征/.test(N.t) ? 'exp' : 'home'); nowEl.innerHTML = `<span class="gold">現在</span> ${esc(N.t)}`; } }
+    { const N = w.now; nowEl.hidden = !N; if (N) { nowEl.dataset.tab = N.tab || ''; nowEl.dataset.sub = N.sub || ''; nowEl.dataset.fsub = N.fsub || (N.tab === 'fam' && /召集|遠征/.test(N.t) ? 'exp' : 'home'); setH(nowEl, `<span class="gold">現在</span> ${esc(N.t)}`); } }
     renderModal(w);
     renderBanner(v, w);
     renderTownPanel(v, w);

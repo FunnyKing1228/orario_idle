@@ -3,6 +3,10 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// 每秒重畫時，字沒變就不重寫：不然側欄選起來要複製的字（名字、數字）每秒被清掉
+if (typeof Node !== 'undefined') { const d = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+  if (d && d.set) Object.defineProperty(Node.prototype, 'textContent', { ...d, set(v) { const f = this.firstChild, s = v == null ? '' : String(v); if (this.nodeType === 1 && f && f === this.lastChild && f.nodeType === 3 && f.data === s) return; d.set.call(this, s); } }); }
+const setH = (el, h) => { if (el.innerHTML !== h) el.innerHTML = h; };
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 // 停用的按鈕一定要說原因（UI_GUIDE 4.2）：`<button ${dis(不能按, '原因')}>`
 const dis = (bad, why) => (bad ? `disabled title="${esc(why)}"` : '');
@@ -305,8 +309,8 @@ function render(m) {
     const a = Math.min(1, v.exc / v.excNeed), b = Math.min(1, v.best / v.lvStat);
     $('excBar').style.width = (Math.min(a, b) * 100) + '%';
     $('excBar').parentNode.classList.toggle('ready', v.canLv);
-    $('excTxt').innerHTML = v.canLv ? (v.tactic && v.tactic.lvHold ? '<span class="gold">★ 恩惠已經可以升級了。你請主神再等等。</span>' : '<span class="gold">★ 背上的恩惠在發燙，該回去讓主神看看了。</span>')
-      : `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}${a >= 1 ? '，再鍛鍊一項能力到 D' : b >= 1 ? '，還差偉業' : ''}</span>`;
+    setH($('excTxt'), v.canLv ? (v.tactic && v.tactic.lvHold ? '<span class="gold">★ 恩惠已經可以升級了。你請主神再等等。</span>' : '<span class="gold">★ 背上的恩惠在發燙，該回去讓主神看看了。</span>')
+      : `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}${a >= 1 ? '，再鍛鍊一項能力到 D' : b >= 1 ? '，還差偉業' : ''}</span>`);
     $('excTxt').title = `偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}（D）`;
   } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
   // Y1：點側欄的恩惠，看最近刻下的偉業
