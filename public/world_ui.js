@@ -370,9 +370,9 @@
       h += ledgerHtml(my, town);
     } else if (famSub === 'exp') {
       if (my.exp) h += `<div class="wtile hot"><b>【遠征】${esc(my.n)}明天出發，目標第 ${my.exp.target} 層</b>${my.exp.done ? '<span class="green small">已登記後援</span>' : `<button class="btn small" data-wa="w_exp" ${dis(!my.exp.ok || !town, !town ? '要在地面才能做' : '要 Lv.2 以上，身上有 10 瓶藥水')}>出 10 瓶藥水當後援</button>`}<span class="dim small">Lv.2 以上・回來分戰利品</span></div>`;
-      const px = pexpHtml(v, town), so = sosHtml(v);
-      h += px + so;
-      if (!px && !so && !my.exp) h += '<div class="dim small">眷族最近沒有遠征的計畫，公會也沒有求救單。</div>';
+      const px = pexpHtml(v, town);
+      h += px; // 公會的求救單搬到城市的懸賞板（使用者 12-08）
+      if (!px && !my.exp) h += '<div class="dim small">眷族最近沒有遠征的計畫。</div>';
     } else if (famSub === 'rep') h += repHtml(v, my, town);
     return h;
   }
@@ -663,6 +663,7 @@
           if (Nm && Nm.list.length) h += `<div class="cardh">傳聞中的個體</div>` + Nm.list.map((N) => `<div class="wbnt"><div class="wch"><b class="${N.up >= 2 ? 'red' : 'gold'}">${esc(N.n)}</b><span class="dim small">B${N.f}「${esc(N.zn)}」${N.up >= 2 ? '・遠遠超出這一層' : '・比同類強上一截'}</span><span class="sp"></span><span class="dim small">剩約 ${mins(N.left)}</span></div>
             <div class="row">${N.hunt ? '<span class="gold small">你正在找牠</span>' : ''}<button class="btn small ${N.hunt ? '' : 'primary'}" data-wa="nm_hunt" data-wid="${N.id}" ${dis(!N.can, `還沒到過 B${N.f}`)}>${N.hunt ? '回到那裡' : '去找牠'}</button></div></div>`).join('');
           if (Nm && Nm.hist.length) h += `<div class="dim small">${Nm.hist.map((x) => `B${x.f} ${esc(x.n)}${x.by ? `：${esc(x.by)}打倒` : '：不見了'}`).join('・')}</div>`; }
+        if (OI.V) h += sosHtml(OI.V); // 公會的求救單（受困的冒險者）
         const me = OI.V && OI.V.world && OI.V.world.esc;
         if (me) h += `<div class="wbnt"><div class="wch"><b>護衛中：${esc(me.who)}</b><span class="sp"></span><button class="btn small" data-wa="w_escq" ${town ? '' : NT}>放棄</button></div><div class="dim small">${esc(me.goal)}</div></div>`;
         if (WH.escs && WH.escs.length) h += `<div class="cardh">護衛委託</div>` + WH.escs.map((e) => `<div class="wbnt"><div class="wch"><b>【${esc(e.kn)}】${esc(e.goal)}</b><span class="sp"></span><b class="gold">₣${fmt(e.rew)}</b></div>
