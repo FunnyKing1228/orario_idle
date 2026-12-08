@@ -19,9 +19,9 @@
   // 重畫時保留輸入框的內容和焦點
   function keepInputs(el, fn) {
     const vals = {}, foc = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : null;
-    for (const i of el.querySelectorAll('input[id], select[id]')) vals[i.id] = i.value;
+    for (const i of el.querySelectorAll('input[id], select[id]')) vals[i.id] = i.type === 'checkbox' ? { ck: i.checked } : i.value;
     fn();
-    for (const [id, val] of Object.entries(vals)) { const i = document.getElementById(id); if (i && (i.tagName !== 'SELECT' || [...i.options].some((o) => o.value === val))) i.value = val; }
+    for (const [id, val] of Object.entries(vals)) { const i = document.getElementById(id); if (val && typeof val === 'object') { if (i) i.checked = val.ck; } else if (i && (i.tagName !== 'SELECT' || [...i.options].some((o) => o.value === val))) i.value = val; }
     if (foc && document.getElementById(foc)) document.getElementById(foc).focus();
   }
 
@@ -219,6 +219,7 @@
         <div class="row small"><span>補給 <b>${o.sup}</b>/${o.sup0}</span>${pbar(o.sup / o.sup0 * 100, 'o')}<span class="dim">${o.camp ? `・營地 B${o.camp}` : o.at ? `・最遠到 B${o.at}` : ''}</span></div>
         <div class="row">${o.camp ? `<button class="btn small primary" data-wa="w_pexpgo" ${dis(!town || o.sup < o.go, !town ? '要在地面' : '補給不夠')}>回營地（補給 −${o.go}）</button>` : ''}<button class="btn small" data-wa="w_pexpq" data-wk="${o.lead ? 1 : 0}" ${dis(!town, '要在地面')}>${o.lead ? '解散' : '退出'}</button></div>
         ${o.corps && o.corps.length ? `<div class="small">後援隊 <b>${o.corps.filter((n) => n.st === '後援' || n.st === '前線').length}</b>/${o.corps.length} 人：<span class="dim">${o.corps.map((n) => `${esc(n.n)}（Lv.${n.lv}${n.st ? '・' + esc(n.st) : ''}）`).join('、')}</span></div>` : ''}
+        ${o.kit && o.kit.length ? `<div class="dim small">帶著：${o.kit.map(esc).join('、')}${o.flare ? `（信號彈${esc(o.flare)}）` : ''}</div>` : ''}
         ${o.mem && o.mem.length > 1 ? `<div class="dim small">隊伍：${o.mem.map(esc).join('、')}${o.lead ? '' : `（隊長 ${esc(o.leadN)}）`}</div>` : ''}</div>`;
     } else if (P.can) {
       const px = v.px || {}, R = px.roster || [], ids = px.ids || [];
@@ -229,13 +230,30 @@
       let opt = ''; for (let f = P.mf + 1; f <= P.maxTo; f++) opt += `<option value="${f}">B${f}</option>`;
       h += `<div class="dim small">帶著補給往下推。補給吃完就只能靠自己；回到地面會在最後到的樓層留營地，下次直接從那裡出發。</div>
         <div class="row"><span class="small">目標</span><select id="wPxTo">${opt}</select><span class="small">補給</span><input id="wPxSup" type="number" min="10" max="${P.supMax + (P.corpsCap || 0) * (P.corpsSup || 10)}" value="40" class="winp" style="width:5em"><span class="dim small">每份 ₣${fmt(P.supCost)}</span>
-        <button class="btn small" data-wa="w_pexp" ${dis(!town, '要在地面')}>出發</button></div>`;
+        </div>
+        <div class="dim small">選配（價錢照目標樓層，越深越貴）：</div>
+        ${(P.kit || []).map((K) => `<label class="row small wkit"><input type="checkbox" id="wPxK_${K.k}" data-kit="${K.k}"><b>${esc(K.n)}</b><span class="dim">${esc(K.d)}</span><span class="sp"></span><span class="gold" data-kitc="${K.k}"></span></label>`).join('')}
+        <div class="row small"><span>合計 <b class="gold" id="wPxTot"></b></span><span class="dim" id="wPxPay"></span><span class="sp"></span><button class="btn small primary" data-wa="w_pexp" ${dis(!town, '要在地面')}>出發</button></div>`;
+      setTimeout(pxCalc, 0);
       if (P.open && P.open.length) h += `<div class="dim small">朋友的遠征（加入的話補給共用，可以順便多帶幾份）：</div>` + P.open.map((e) => `<div class="row small"><span><b>${esc(e.n)}</b>・目標 B${e.to}・${e.n2} 人・補給 ${e.sup}</span><span class="sp"></span>
         <input id="wPxJ${esc(e.id)}" type="number" min="0" max="${P.supMax}" value="0" class="winp" style="width:4em" title="多帶幾份補給"><button class="btn small" data-wa="w_pexpj" data-wid="${esc(e.id)}" ${dis(!town || !e.ok, !town ? '要在地面' : '跟不上這支遠征，或人滿了')}>加入</button></div>`).join('');
     }
     if (P.rec && P.rec.length) h += `<div class="dim small">到達紀錄：${P.rec.map((r) => `B${r.f} ${esc(r.n)}${r.fam ? `（${esc(r.fam)}）` : ''}`).join('・')}</div>`;
     return h;
   }
+  // 遠征選配的價錢：目標、補給、勾選一變就重算
+  const kitCost = (base, to) => Math.round(base * (1 + (to || 1) / 15) / 1000) * 1000;
+  function pxCalc() {
+    const P = OI.V && OI.V.world && OI.V.world.pexp, tot = $('wPxTot'); if (!P || !tot) return;
+    const to = +($('wPxTo') || {}).value || P.mf + 1, sup = +($('wPxSup') || {}).value || 0; let v = sup * P.supCost;
+    for (const K of P.kit || []) { const c2 = kitCost(K.base, to), on = ($('wPxK_' + K.k) || {}).checked; const sp = document.querySelector(`[data-kitc="${K.k}"]`); if (sp) sp.textContent = `₣${fmt(c2)}`; if (on) v += c2; }
+    tot.textContent = `₣${fmt(v)}`;
+    const f = Math.min(P.fund || 0, v), me = v - f, money = (OI.V && OI.V.money) || 0;
+    $('wPxPay').innerHTML = `（眷族資金 ₣${fmt(f)}${me ? ` ＋ 你 ₣${fmt(me)}` : ''}${me > money ? ' <span class="red">不夠</span>' : ''}）`;
+    return v;
+  }
+  document.addEventListener('input', (e) => { if (e.target.id === 'wPxSup' || e.target.id === 'wPxTo' || (e.target.dataset && e.target.dataset.kit)) pxCalc(); });
+  document.addEventListener('change', (e) => { if (e.target.id === 'wPxTo' || (e.target.dataset && e.target.dataset.kit)) pxCalc(); });
   // 受困求救（12-08）
   function sosHtml(v) {
     const L = (v.world && v.world.sos) || []; if (!L.length) return '';
@@ -676,7 +694,9 @@
       case 'w_whim': return cmd('w_whim', { k: d.wk });
       case 'w_party': if (OI.openPartyForm) OI.openPartyForm(); return;
       case 'w_pexp': { const to = +($('wPxTo') || {}).value, sup = +($('wPxSup') || {}).value || 0, corps = +($('wPxCorps') || {}).value || 0; const P = OI.V && OI.V.world && OI.V.world.pexp;
-        if (confirm(`成立遠征：目標 B${to}，補給 ${sup} 份（₣${fmt(sup * (P ? P.supCost : 0))}）？\n${((OI.V.px || {}).ids || []).length ? `隊員 ${(OI.V.px.ids || []).length} 位一起出發。` : '現在只有你一個人——要帶眷族的人，先按「招募隊員」。'}\n${corps ? `後援隊 ${corps} 人跟在後面。\n` : ''}期限三天。倒下就失敗，補給拿不回來。`)) cmd('w_pexp', { to, sup, corps }); return; }
+        const kit = [...document.querySelectorAll('[data-kit]')].filter((i) => i.checked).map((i) => i.dataset.kit), tot = pxCalc() || 0;
+        const kn = kit.map((k) => ((P && P.kit) || []).find((K) => K.k === k)).filter(Boolean).map((K) => K.n);
+        if (confirm(`成立遠征：目標 B${to}，補給 ${sup} 份${kn.length ? `，帶${kn.join('、')}` : ''}，合計 ₣${fmt(tot)}（先從眷族資金付）？\n${((OI.V.px || {}).ids || []).length ? `隊員 ${(OI.V.px.ids || []).length} 位一起出發。` : '現在只有你一個人——要帶眷族的人，先按「招募隊員」。'}\n${corps ? `後援隊 ${corps} 人跟在後面。\n` : ''}期限${kit.includes('permit') ? '四' : '三'}天。倒下就失敗${kit.includes('flare') ? '（信號彈可以救一次）' : ''}，補給拿不回來。`)) cmd('w_pexp', { to, sup, corps, kit }); return; }
       case 'w_pexpq': if (confirm(d.wk === '1' ? '解散遠征？大家的遠征都會結束，剩下的補給拿不回來。' : '退出這支遠征？')) cmd('w_pexpq'); return;
       case 'w_pexpj': { const sup = +(document.getElementById('wPxJ' + d.wid) || {}).value || 0; if (confirm(`加入這支遠征${sup ? `，多帶 ${sup} 份補給` : ''}？`)) cmd('w_pexpj', { id: d.wid, sup }); return; }
       case 'w_job': return cmd('w_job', { id: d.wid, job: d.wk });

@@ -1962,6 +1962,22 @@ function whimBuy(c, k) {
 // 遠征中：藥水用完從補給拿；補給每個世界小時照人數消耗；回地面＝在最後到的樓層紮營（B18／B50 以外要花補給），下次從營地出發（也花補給，抵掉省下的路）。
 // 抵達目標樓層：成功（法利、眷族聲望、新聞、到達紀錄）。倒下或超過三天：失敗。只在線才推進（離線的人坐在角落，不吃補給）。
 const PEXP = { memMax: 3, minLv: 3, maxAhead: 5, supCost: 120, supMax: 200, eatH: .1, camp: 5, goPer: 5, days: 3, safe: [18, 50] };
+// V3 遠征的選配（使用者 12-08：眷族的錢也該花在遠征上）。效果只作用在遠征本身（續航、安全、期限），不動成長。
+// 價錢照目標樓層變貴；先從眷族資金付，不夠再從自己身上（大眷族的帳團長管，從自己付）。
+const PEXP_KIT = {
+  ration: { n: '乾糧', base: 4000, d: '補給每小時的消耗 −25%' },
+  porter: { n: '搬運工', base: 6000, d: '補給上限 +50 份' },
+  tent: { n: '帳篷', base: 8000, d: '紮營不花補給' },
+  map: { n: '公會的測繪圖', base: 8000, d: '從地面回營地的補給減半' },
+  flare: { n: '信號彈', base: 15000, d: '第一次倒下時遠征不算失敗：後援把你拖回地面，營地留著' },
+  permit: { n: '延長許可', base: 12000, d: '公會的期限 +1 天（共 4 天）' },
+};
+const kitCost = (k, to) => Math.round(PEXP_KIT[k].base * (1 + (to || 1) / 15) / 1000) * 1000;
+function payFam(c, v) { // 先從眷族資金付，不夠再從自己；回 [從資金, 從自己] 或 null（付不起）
+  const d = wdOf(c), s = d.god && !BIG.has(d.god) ? famState(d.god) : null;
+  const ff = s ? Math.min(s.fund, v) : 0; if (c.money < v - ff) return null;
+  if (s) s.fund -= ff; c.money -= v - ff; return [ff, v - ff];
+}
 // 朋友一起：隊長的 d.pexp 是本體（mem：隊員 id），隊員的 d.pexp＝{ lead: 隊長 id }，補給、營地共用
 function pexpRoot(c) {
   const p = wdOf(c).pexp; if (!p) return null;
@@ -1996,7 +2012,7 @@ H.on('corpsSub', (c) => {
   if (!n) return undefined;
   n.sub = 1; x.subs = (x.subs || 0) + 1; return rosterOf(n, 'corps');
 });
-function pexpStart(c, to, sup, corpsN) {
+function pexpStart(c, to, sup, corpsN, kit) {
   const d = wdOf(c), mf = c.maxFloor || 1;
   if (!c.loc.town) return '要在地面成立遠征。';
   if (d.pexp) return '已經有一支遠征了。';
@@ -2006,15 +2022,17 @@ function pexpStart(c, to, sup, corpsN) {
   corpsN = Math.max(0, Math.floor(Number(corpsN) || 0));
   const cap = corpsCap(c); if (corpsN > cap) return `後援隊最多 ${cap} 人（照眷族的大小）。`;
   const pool = corpsPool(c); if (corpsN > pool.length) return `現在能下去的家人只有 ${pool.length} 位。`;
-  const supMax = PEXP.supMax + corpsN * CORPS.sup;
+  const K = [...new Set((Array.isArray(kit) ? kit : []).map(String))].filter((k) => PEXP_KIT[k]);
+  const supMax = PEXP.supMax + corpsN * CORPS.sup + (K.includes('porter') ? 50 : 0);
   if (!(sup >= 10 && sup <= supMax)) return `補給 10–${supMax} 份。`;
-  const cost = sup * PEXP.supCost; if (c.money < cost) return `補給要 ₣${fmt(cost)}。`;
-  c.money -= cost;
+  const cost = sup * PEXP.supCost + K.reduce((a, k) => a + kitCost(k, to), 0);
+  const paid = payFam(c, cost); if (!paid) return `眷族資金加上你身上的錢不夠（要 ₣${fmt(cost)}）。`;
   const corps = pool.slice(0, corpsN); for (const n of corps) { n.st = 'exp'; n.sub = 0; }
-  d.pexp = { to, from: mf, sup, sup0: sup, until: W.sec + DAY * PEXP.days, camp: null, at: null, day: clock().day, mem: [], corps: corps.map((n) => n.id), t0: W.sec, kills: 0, pot: 0, subs: 0 };
+  d.pexp = { to, from: mf, sup, sup0: sup, until: W.sec + DAY * (PEXP.days + (K.includes('permit') ? 1 : 0)), camp: null, at: null, day: clock().day, mem: [], corps: corps.map((n) => n.id), t0: W.sec, kills: 0, pot: 0, subs: 0,
+    kit: Object.fromEntries(K.map((k) => [k, 1])), cost, paidF: paid[0] };
   d.ver++; W.ver++;
   addNews(`${c.name}${d.god ? `（${famN(d.god)}）` : ''}組了一支${corps.length ? ` ${corps.length + 1 + ((c.party && c.party.ids) || []).length} 人的` : ''}遠征，目標 B${to}。`, 'exp', corps.length >= 8);
-  A.log(c, 'feat', `【遠征】目標 B${to}。補給 ${sup} 份裝上了推車。${corps.length ? `後援隊 ${corps.length} 人（${corps.slice(0, 4).map((n) => n.n).join('、')}${corps.length > 4 ? '……' : ''}）跟在後面。` : ''}期限三天。`);
+  A.log(c, 'feat', `【遠征】目標 B${to}。補給 ${sup} 份裝上了推車${K.length ? `，還帶了${K.map((k) => PEXP_KIT[k].n).join('、')}` : ''}（₣${fmt(cost)}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。${corps.length ? `後援隊 ${corps.length} 人（${corps.slice(0, 4).map((n) => n.n).join('、')}${corps.length > 4 ? '……' : ''}）跟在後面。` : ''}期限三天。`);
   return null;
 }
 // 加入朋友的遠征（可以順便捐補給）
@@ -2083,7 +2101,7 @@ function pexpHour() {
     const { L, x } = r;
     if (L === c && W.sec > x.until) { pexpEnd(c, false, '期限到了。'); continue; }
     if (c.loc.town || c.trip || c.state === 'away') continue;
-    const was = x.sup; x.sup = Math.max(0, x.sup - PEXP.eatH * (1 + ((c.party && c.party.mem) || []).filter((m) => !m.ko).length + (L === c ? corpsOf(x).filter((n) => n.st === 'exp').length * CORPS.eat : 0)));
+    const was = x.sup; x.sup = Math.max(0, x.sup - PEXP.eatH * ((x.kit && x.kit.ration) ? .75 : 1) * (1 + ((c.party && c.party.mem) || []).filter((m) => !m.ko).length + (L === c ? corpsOf(x).filter((n) => n.st === 'exp').length * CORPS.eat : 0)));
     if (was >= 10 && x.sup < 10) for (const o of pexpMembers(L, x)) A.log(o, 'danger', '【遠征】補給快見底了。要撤退，還是硬推？');
     else if (was > 0 && x.sup <= 0) for (const o of pexpMembers(L, x)) A.log(o, 'danger', '【遠征】補給吃完了。接下來只能靠身上的東西。');
   }
@@ -2092,21 +2110,22 @@ function pexpHour() {
 function pexpTown(c, fainted) {
   const r = pexpRoot(c); if (!r) return;
   const { L, x } = r;
+  if (fainted && L === c && x.kit && x.kit.flare && !x.flared) { x.flared = 1; for (const o of pexpMembers(L, x)) A.log(o, 'danger', `【遠征】${c.name} 倒下的瞬間，信號彈在通道裡炸開——後援把人拖回了地面。遠征還沒結束${x.camp ? `，B${x.camp} 的營地還在` : ''}。`); wdOf(c).ver++; return; }
   if (fainted) { if (L === c) pexpEnd(c, false, `${c.name} 倒下了，隊伍被抬回地面。`); else pexpLeave(c, '你倒下了。'); return; }
   if (!x.at || x.at <= D.SAFE_FLOOR - 1) { if (L === c) x.camp = null; return; }
   if (x.camp === x.at) return; // 營地已經在那裡了（朋友先搭好了）
-  const free = PEXP.safe.includes(x.at) || corpsOf(x).length >= CORPS.camp; // 後援隊 4 人以上：他們搭營，不花補給
+  const free = PEXP.safe.includes(x.at) || corpsOf(x).length >= CORPS.camp || !!(x.kit && x.kit.tent); // 後援隊 4 人以上：他們搭營，不花補給
   if (!free && x.sup < PEXP.camp) { x.camp = null; A.log(c, 'sys', '【遠征】補給不夠紮營，營地收掉了。下次要從地面走下去。'); return; }
   if (!free) x.sup -= PEXP.camp;
   x.camp = x.at; wdOf(c).ver++; wdOf(L).ver++;
   for (const n of corpsOf(x)) n.sub = 0; // 回到營地：後援隊重新排班
-  A.log(c, 'sys', `【遠征】在 B${x.at} ${PEXP.safe.includes(x.at) ? '的安全樓層' : free ? '由後援隊搭好了營地' : '搭了臨時營地（補給 −' + PEXP.camp + '）'}留下了營地。`);
+  A.log(c, 'sys', `【遠征】在 B${x.at} ${PEXP.safe.includes(x.at) ? '的安全樓層' : free ? (x.kit && x.kit.tent && corpsOf(x).length < CORPS.camp ? '撐起帳篷搭好了營地' : '由後援隊搭好了營地') : '搭了臨時營地（補給 −' + PEXP.camp + '）'}留下了營地。`);
 }
 // 從營地出發：直接到營地那一層（花補給，抵掉省下的路）
 function pexpGo(c) {
   const x = pexpOf(c); if (!x || !x.camp) return '沒有營地。';
   if (!c.loc.town || c.trip) return '要在地面。';
-  const need = Math.ceil(x.camp / PEXP.goPer); if (x.sup < need) return `回營地要 ${need} 份補給。`;
+  const need = Math.ceil(x.camp / PEXP.goPer / ((x.kit && x.kit.map) ? 2 : 1)); if (x.sup < need) return `回營地要 ${need} 份補給。`;
   const f = x.camp, z = D.FLOORS[f].areas[0].k;
   const E = require('./engine'), err = E.goDungeon(c, f, z); if (err) return err;
   x.sup -= need; if (c.trip) { c.trip.left = Math.min(c.trip.left, 10); c.trip.total = Math.max(10, c.trip.total); }
@@ -2116,9 +2135,10 @@ function pexpGo(c) {
 function pexpView(c) {
   const x = pexpOf(c), mf = c.maxFloor || 1;
   const o = { can: (c.lv || 1) >= PEXP.minLv, mf, maxTo: Math.min(D.MAX_FLOOR, mf + PEXP.maxAhead), supCost: PEXP.supCost, supMax: PEXP.supMax, minLv: PEXP.minLv,
-    corpsCap: corpsCap(c), corpsFree: corpsPool(c).length, corpsSup: CORPS.sup, corpsCamp: CORPS.camp };
+    corpsCap: corpsCap(c), corpsFree: corpsPool(c).length, corpsSup: CORPS.sup, corpsCamp: CORPS.camp,
+    kit: Object.entries(PEXP_KIT).map(([k, K]) => ({ k, n: K.n, d: K.d, base: K.base })), fund: (() => { const d = wdOf(c); return d.god && !BIG.has(d.god) ? Math.floor(famState(d.god).fund) : 0; })() };
   const r = pexpRoot(c);
-  if (x) o.on = { to: x.to, sup: Math.floor(x.sup), sup0: x.sup0, camp: x.camp, at: x.at, left: Math.max(0, Math.round((x.until - W.sec) / 60)), go: x.camp ? Math.ceil(x.camp / PEXP.goPer) : 0,
+  if (x) o.on = { to: x.to, sup: Math.floor(x.sup), sup0: x.sup0, camp: x.camp, at: x.at, left: Math.max(0, Math.round((x.until - W.sec) / 60)), go: x.camp ? Math.ceil(x.camp / PEXP.goPer / ((x.kit && x.kit.map) ? 2 : 1)) : 0, kit: Object.keys(x.kit || {}).map((k) => PEXP_KIT[k].n), flare: x.kit && x.kit.flare ? (x.flared ? '用掉了' : '還在') : null,
     lead: r.L === c, leadN: r.L.name, mem: pexpMembers(r.L, x).map((m) => m.name),
     corps: corpsOf(x).map((n) => ({ n: n.n, lv: n.lv, st: n.st === 'exp' ? (inParty(n.id) ? '前線' : '後援') : n.st === 'hurt' ? '帶傷撤回' : '' })) };
   else o.open = chars().filter((L) => L !== c && wdOf(L).pexp && !wdOf(L).pexp.lead).map((L) => { const y = wdOf(L).pexp; return { id: L.id, n: L.name, to: y.to, from: y.from, sup: Math.floor(y.sup), n2: 1 + (y.mem || []).length, ok: (c.maxFloor || 1) >= y.from - 2 && (y.mem || []).length < PEXP.memMax }; });
@@ -2701,7 +2721,7 @@ function cmd(c, m) {
       return null;
     }
     case 'w_whim': return whimBuy(c, String(m.k));
-    case 'w_pexp': return pexpStart(c, m.to, m.sup, m.corps);
+    case 'w_pexp': return pexpStart(c, m.to, m.sup, m.corps, m.kit);
     case 'w_pexpok': wdOf(c).pexpRes = null; wdOf(c).ver++; return null;
     case 'w_pexpgo': return pexpGo(c);
     case 'w_pexpj': return pexpJoin(c, m.id, m.sup);
@@ -3467,4 +3487,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { _up: { UPKEEP, TAX_R, upOf, upkeepOf, payUpkeep: (k, d) => payUpkeep(k, d) }, _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s, n) => pexpStart(c, t, s, n), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView } };
+module.exports = { _kit: { PEXP_KIT, kitCost, payFam: (c, v) => payFam(c, v) }, _up: { UPKEEP, TAX_R, upOf, upkeepOf, payUpkeep: (k, d) => payUpkeep(k, d) }, _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c) }, _wh: { whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w) => pexpEnd(c, ok, w), PEXP, pexpStart: (c, t, s, n) => pexpStart(c, t, s, n), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), WHIM_KIND, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour() }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, ESC_KIND }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView } };
