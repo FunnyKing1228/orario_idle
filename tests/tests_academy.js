@@ -16,10 +16,14 @@ const cmd = (o, m) => H.first('command', o, m);
 // 1. 出題：五題、三個選項、正解在選項裡；打過的怪優先
 c.book = { goblin: 50, kobold: 30, armored: 4 };
 { const Q = AC.makeQuiz(c, Math.random);
-  t('五題', Q.length === 5, Q.length);
+  t('二十題', Q.length === 20, Q.length);
   t('每題三個選項、正解有效', Q.every((q) => q.opts.length === 3 && q.a >= 0 && q.a < 3 && new Set(q.opts).size === 3), JSON.stringify(Q[0]));
-  t('有講解', Q.every((q) => q.note && q.note.includes('B')));
-  const seen = Q.filter((q) => /哥布林|狗頭人|硬甲獸/.test(q.q + q.note)).length;
+  t('有講解', Q.every((q) => q.note && q.note.length > 5));
+  const mag = Q.filter((q) => q.q.includes('魔法') || q.q.includes('詠唱'));
+  t('六題魔法', mag.length === 6, mag.length);
+  t('會的魔法優先（法杖會火花）', mag.some((q) => q.note.includes('火花')), mag.map((q) => q.q));
+  { let bad = 0; const AD = require(ROOT + '/artsdata'); for (const k of Object.keys(AD.SPELLS)) for (const kd of ['el', 'chant', 'type']) { const q = AC.mkSQ(kd, k, Math.random); if (q && (q.a < 0 || q.opts.length !== 3 || new Set(q.opts).size !== 3)) bad++; } t('魔法題正解都在選項裡、選項不重複', bad === 0, bad); }
+  const seen = Q.filter((q) => /^(哥布林|狗頭人|硬甲獸)：/.test(q.note)).length;
   t('打過的怪優先出題', seen >= 3, seen);
   const F = AC.firstFloor(); t('最早樓層：哥布林 B1', F.goblin === 1, F.goblin);
   // 所有怪的每一種題型都出得出來（不會卡住）
@@ -40,12 +44,12 @@ t('開幕寄信', (c.wd.inbox || []).some((x) => x.s.includes('學術交流祭')
 t('在地城不能參加', (() => { c.loc = { f: 3 }; const r = cmd(c, { a: 'ac_demo' }); c.loc = { town: true }; return typeof r === 'string'; })());
 
 // 4. 答辯
-t('打開攤位出題', cmd(c, { a: 'ac_open' }) === null && sc.pc[c.id].q.length === 5);
+t('打開攤位出題', cmd(c, { a: 'ac_open' }) === null && sc.pc[c.id].q.length === 20);
 { const Q = sc.pc[c.id].q; let ok = 0;
-  for (let i = 0; i < 5; i++) { const pick = i < 4 ? Q[i].a : (Q[i].a + 1) % 3; t('答題 ' + i, cmd(c, { a: 'ac_quiz', i, pick }) === null); if (pick === Q[i].a) ok++; }
+  for (let i = 0; i < 20; i++) { const pick = i < 19 ? Q[i].a : (Q[i].a + 1) % 3; t('答題 ' + i, cmd(c, { a: 'ac_quiz', i, pick }) === null); if (pick === Q[i].a) ok++; }
   t('同一題不能再答', typeof cmd(c, { a: 'ac_quiz', i: 0, pick: 0 }) === 'string');
   t('答錯會講正解', c.log.some((l) => JSON.stringify(l).includes('正解是')));
-  t('答對 4 題＝80 分', AC.scoreOf(sc.pc[c.id]) === 80, AC.scoreOf(sc.pc[c.id])); }
+  t('答對 19 題＝95 分', AC.scoreOf(sc.pc[c.id]) === 95, AC.scoreOf(sc.pc[c.id])); }
 
 // 5. 魔法展示：法杖有火花 → 有分數；不能再展示
 { const before = JSON.stringify(c.s);
@@ -67,7 +71,7 @@ c.mats = { 'a': 5, 'b': 3, 'c': 1, '金核': 40, '蒼晶': 30 }; for (let i = 0;
 
 // 7. 畫面
 { const v = AC.view(c);
-  t('畫面：進行中、題目、答過的有講解', v.st === 'on' && v.me.q.length === 5 && v.me.q[0].ans && v.me.q[0].ans.note, v.me && v.me.q && v.me.q[0]);
+  t('畫面：進行中、題目、答過的有講解', v.st === 'on' && v.me.q.length === 20 && v.me.q[0].ans && v.me.q[0].ans.note, v.me && v.me.q && v.me.q[0]);
   t('畫面：排名有我', v.rank.some((x) => x.me), v.rank);
   const lv = WM._pvp.lightView(c); t('地面有交流祭的牌子', lv.acOn && lv.acOn.left >= 0, lv.acOn);
   const hv = WM._pvp.heavyView(c); t('heavy view 有 acad', hv.acad && hv.acad.st === 'on'); }

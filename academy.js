@@ -1,7 +1,7 @@
 'use strict';
 // U4 學術交流祭（使用者 12-08）：學術國阿爾提納每兩週左右來歐拉麗辦一次，和切磋大會並列，但比的是知識和魔法。
 // 三個攤位（在地面、各一次）：
-//   魔物學答辯——五題，從地下城的怪物出題（你打過的怪優先），答完當場有學者講解；
+//   學術答辯——二十題（十四題怪物、六題魔法），從地下城的怪物出題（你打過的怪優先），答完當場有學者講解；
 //   魔法展示——照你會的魔法、熟練、魔攻打分數；
 //   研究協力——捐出倉庫裡不同種類的素材各一個給學院研究。
 // 獎勵只有知識和魔法（魔導書、稱號、名聲），不給能力值，不加快成長。
@@ -11,7 +11,7 @@ const D = require('./data');
 const AD = require('./artsdata');
 const X = () => require('./world')._api();
 
-const AC = { every: 14, ann: 1, len: 2, first: 9, host: 'altena', minRel: -20, qN: 5, qPt: 20, resMax: 10, resPt: 10,
+const AC = { every: 14, ann: 1, len: 2, first: 9, host: 'altena', minRel: -20, qN: 20, qMag: 6, qPt: 5, resMax: 10, resPt: 10,
   // 總分門檻 → 魔導書的裝幀
   prize: [[200, 'fine'], [110, 'plain']], top: 'ancient', title: '阿爾提納的客座講師', titleP: '學術交流祭的常客' };
 const SCHOLARS = ['阿爾提納的見習魔導士 莉榭', '阿爾提納的講師 歐斯文', '阿爾提納的老教授 葛蘭維爾', '阿爾提納的研究生 米絲緹', '阿爾提納的大賢者的弟子 塞巴斯', '阿爾提納的魔物學者 布魯諾'];
@@ -70,14 +70,30 @@ function mkQ(kind, k, rnd) {
   }
   return null;
 }
-// 打過的怪優先（實戰的知識），不夠再從還沒見過的怪裡補
+// 魔法題（使用者 12-08：「魔法的相關內容也可以」）：屬性、詠唱、類型
+const SPT = { hit: '攻擊', aoe: '範圍攻擊', buff: '強化', heal: '治療', shield: '護盾', ench: '附魔', regen: '持續回復', debuff: '削弱', summon: '召喚' };
+function spNote(k) { const S = AD.SPELLS[k]; return `「${S.n}」：${elN(S.el)}屬性的${SPT[S.t] || ''}魔法。詠唱「${S.chant}」${S.d}`; }
+function mkSQ(kind, k, rnd) {
+  const S = AD.SPELLS[k], others = (f) => shuffle(Object.keys(AD.SPELLS).filter((o) => o !== k && f(AD.SPELLS[o])), rnd);
+  if (kind === 'el') { const bad = shuffle(ELK.filter((e) => e !== S.el), rnd).slice(0, 2); const opts = shuffle([S.el, ...bad], rnd); return { q: `魔法「${S.n}」是哪一種屬性？`, opts: opts.map(elN), a: opts.indexOf(S.el), note: spNote(k) }; }
+  if (kind === 'chant') { const o = others((x) => x.chant && x.n !== S.n).slice(0, 2); if (o.length < 2) return null; const opts = shuffle([k, ...o], rnd); return { q: `「${S.chant}」——這是哪一個魔法的詠唱？`, opts: opts.map((x) => AD.SPELLS[x].n), a: opts.indexOf(k), note: spNote(k) }; }
+  if (kind === 'type') { const bad = shuffle(Object.keys(SPT).filter((x) => x !== S.t), rnd).slice(0, 2); const opts = shuffle([S.t, ...bad], rnd); return { q: `魔法「${S.n}」是哪一類的魔法？`, opts: opts.map((x) => SPT[x]), a: opts.indexOf(S.t), note: spNote(k) }; }
+  return null;
+}
+// 打過的怪優先（實戰的知識），不夠再從還沒見過的怪裡補；另外出幾題魔法（自己會的魔法優先）
 function makeQuiz(c, rnd) {
+  const nM = AC.qN - AC.qMag, out = monQuiz(c, rnd, nM), book = new Set((c.arts && c.arts.book) || []);
+  const sp = [...shuffle(Object.keys(AD.SPELLS).filter((k) => book.has(k)), rnd), ...shuffle(Object.keys(AD.SPELLS).filter((k) => !book.has(k) && AD.SPELLS[k].grim), rnd), ...shuffle(Object.keys(AD.SPELLS).filter((k) => !book.has(k) && !AD.SPELLS[k].grim), rnd)];
+  for (const k of sp) { if (out.length >= AC.qN) break; for (const kd of shuffle(['el', 'chant', 'type'], rnd)) { const q = mkSQ(kd, k, rnd); if (q) { out.push(q); break; } } }
+  return shuffle(out, rnd);
+}
+function monQuiz(c, rnd, N) {
   const F = firstFloor(), book = c.book || {};
   const all = Object.keys(F).filter((k) => D.MON[k] && !D.MON[k].hidden && !D.MON[k].fixed);
-  const seen = shuffle(all.filter((k) => book[k]), rnd), unseen = shuffle(all.filter((k) => !book[k]).sort((a, b) => F[a] - F[b]).slice(0, 12), rnd);
+  const seen = shuffle(all.filter((k) => book[k]), rnd), unseen = shuffle(all.filter((k) => !book[k]).sort((a, b) => F[a] - F[b]).slice(0, 30), rnd); // 沒見過的從淺層的怪出
   const out = [], used = new Set();
   for (const k of [...seen, ...unseen]) {
-    if (out.length >= AC.qN) break;
+    if (out.length >= N) break;
     if (used.has(k)) continue;
     const m = D.MON[k], kinds = shuffle(['floor', m.weak && 'weak', m.resist && 'resist', m.tele && 'tele'].filter(Boolean), rnd);
     for (const kd of kinds) { const q = mkQ(kd, k, rnd); if (q) { out.push(q); used.add(k); break; } }
@@ -105,7 +121,7 @@ function quiz(c, i, pick) {
   const ok = pick === Q.a;
   p.ans[i] = { pick, ok };
   H.api.log(c, ok ? 'sys' : 'sys', `【學術交流祭】${Q.q}你答「${Q.opts[pick]}」。${A.pick(ok ? LINES.quizOk : LINES.quizNo)}${ok ? '' : `（正解是「${Q.opts[Q.a]}」）`}${Q.note}`);
-  if (p.ans.filter(Boolean).length === p.q.length) H.api.log(c, 'sys', `【學術交流祭】魔物學答辯結束：答對 ${p.ans.filter((x) => x && x.ok).length}/${p.q.length} 題。`);
+  if (p.ans.filter(Boolean).length === p.q.length) H.api.log(c, 'sys', `【學術交流祭】學術答辯結束：答對 ${p.ans.filter((x) => x && x.ok).length}/${p.q.length} 題。`);
   bump(c); return null;
 }
 function demo(c) {
@@ -148,7 +164,7 @@ function open(sc, day) {
   sc.npc = [...A.pick([SCHOLARS.slice(0, 3), SCHOLARS.slice(3)]).map((n, i) => ({ n, v: Math.round(120 + 40 * i + A.rnd() * 70) })),
     ...mages.map((n) => ({ n: `${n.n}（${A.famN(n.fam)}）`, v: Math.round(Math.min(280, 70 + 28 * (n.lv || 1) + A.rnd() * 60)) }))];
   A.addNews(`【世界】${A.pick(LINES.open)}`, 'nat', true);
-  for (const c of A.chars()) if (A.wdOf(c).god) A.inbox(c, `【學術交流祭】${hostN()}的學者團到了。兩天之內，回到地面就能去公會前的廣場：魔物學答辯、魔法展示、研究協力，各一次。`, 'sys ev');
+  for (const c of A.chars()) if (A.wdOf(c).god) A.inbox(c, `【學術交流祭】${hostN()}的學者團到了。兩天之內，回到地面就能去公會前的廣場：學術答辯、魔法展示、研究協力，各一次。`, 'sys ev');
 }
 function close(sc, day) {
   const A = X(), Ar = require('./arts');
@@ -205,4 +221,4 @@ H.on('worldView', (c) => ({ acad: view(c) }));
 H.on('command', (c, m) => { if (m.a !== 'ac_open') return undefined; const e = canGo(c); if (e) return e; const p = me(c); if (!p.q) p.q = makeQuiz(c, X().rnd); bump(c); return null; });
 const lightOf = () => { const sc = S(); return sc.st === 'on' ? { left: Math.max(0, sc.end - X().clock().day) } : null; };
 
-module.exports = { AC, S, makeQuiz, mkQ, firstFloor, quiz, demo, research, onDay, view, lightOf, scoreOf, _close: close, _open: open };
+module.exports = { AC, S, makeQuiz, mkQ, mkSQ, firstFloor, quiz, demo, research, onDay, view, lightOf, scoreOf, _close: close, _open: open };

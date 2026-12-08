@@ -493,9 +493,9 @@
     const M = Ac.me || {};
     let h = `<div class="wnat wacad"><div class="cardh">${esc(Ac.n)}的學術交流祭 <span class="dim small">進行中・剩 ${mins(Ac.left * dm)}</span></div>`;
     h += `<div class="dim small">公會前的廣場搭滿了帳篷。三個攤位各去一次；比的是知識和魔法。</div>`;
-    // 魔物學答辯
-    h += `<div class="small mt"><b>魔物學答辯</b>　<span class="dim">五題，答對一題 20 分</span></div>`;
-    if (!M.q) h += `<div class="row"><button class="btn small" data-wa="ac_open" ${dis(!town, '要在地面')}>走進魔物學的帳篷</button></div>`;
+    // 學術答辯
+    h += `<div class="small mt"><b>學術答辯</b>　<span class="dim">二十題，答對一題 5 分</span></div>`;
+    if (!M.q) h += `<div class="row"><button class="btn small" data-wa="ac_open" ${dis(!town, '要在地面')}>走進答辯的帳篷</button></div>`;
     else h += M.q.map((Q, i) => `<div class="wacq"><div class="small">${i + 1}. ${esc(Q.q)}</div>${Q.ans
       ? `<div class="small"><span class="${Q.ans.ok ? 'green' : 'red'}">${Q.ans.ok ? '✓' : '✗'} ${esc(Q.opts[Q.ans.pick])}</span>${Q.ans.ok ? '' : `<span class="dim">（正解：${esc(Q.opts[Q.ans.a])}）</span>`}</div><div class="dim small">${esc(Q.ans.note)}</div>`
       : `<div class="row">${Q.opts.map((o, j) => `<button class="btn small" data-wa="ac_quiz" data-wid="${i}" data-wk="${j}" ${dis(!town, '要在地面')}>${esc(o)}</button>`).join('')}</div>`}</div>`).join('');
