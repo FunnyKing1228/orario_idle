@@ -11,6 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const D = require('./data');
 const PD = require('./partydata');
+const Falna = require('./fun');
 const Instant = require('./instant');
 const H = require('./hooks');
 const E = require('./engine');
@@ -121,7 +122,10 @@ function interrupted(c, who) {
   if (!T) return;
   const mv = G.moves[T.k];
   if (!mv.int) return;
-  if (S.fight) S.fight.lastInterrupt = { who: who || c.name, move: mv.n };
+  if (S.fight) {
+    S.fight.lastInterrupt = { who: who || c.name, move: mv.n };
+    (S.fight.interruptTeams || (S.fight.interruptTeams = {}))[c.id] = true;
+  }
   const L = parts();
   say(L.filter((x) => x !== c), 'feat', `${who || c.name} 打斷了歌利亞的「${mv.n}」！`);
   if (L.includes(c) && who) log(c, 'feat', `${who} 打斷了歌利亞的「${mv.n}」！`);
@@ -266,7 +270,7 @@ function defeat(c, a) {
   const total = ent.reduce((s, e) => s + e.d, 0) || 1;
   const teams = {};
   for (const e of ent) { const tm = teams[e.cid] || (teams[e.cid] = { cid: e.cid, n: e.owner, d: 0, me: 0 }); tm.d += e.d; if (!e.ally) tm.me += e.d; }
-  for (const x of P.chars()) if (inHall(x) && x.state === 'hunt' && !teams[x.id]) teams[x.id] = { cid: x.id, n: x.name, d: 0, me: 0 };
+  for (const x of P.chars()) if (((inHall(x) && x.state === 'hunt') || f.interruptTeams?.[x.id]) && !teams[x.id]) teams[x.id] = { cid: x.id, n: x.name, d: 0, me: 0 };
   const order = Object.values(teams).sort((x, y) => y.d - x.d);
   order.forEach((tm, i) => { tm.rank = i + 1; });
   const day = respawnDay();
@@ -274,8 +278,13 @@ function defeat(c, a) {
   for (const tm of order) {
     const x = P.chars().find((o) => String(o.id) === String(tm.cid)); if (!x) continue;
     const share = tm.d / total, lastMe = String(lastKey.split(':')[1]) === String(x.id);
-    if (share < G.exc.minShare && !inHall(x) && !lastMe) continue;
-    const exc = G.exc.join + Math.round(share * G.exc.share) + (lastMe ? G.exc.last : 0);
+    if (share < G.exc.minShare && !inHall(x) && !lastMe && !f.interruptTeams?.[x.id]) continue;
+    const base = G.exc.join + Math.round(share * G.exc.share) + (lastMe ? G.exc.last : 0);
+    // 舊檔以實際既有的討伐數回認。新角色只觀戰保留一般參加獎，不用掉個人首勝。
+    if (x.goliathFeat == null) x.goliathFeat = !!x.cnt?.goliath;
+    const first = !x.goliathFeat && (share >= G.exc.minShare || lastMe || f.interruptTeams?.[x.id]);
+    if (first) x.goliathFeat = true;
+    const amount = first ? Falna.firstVictory(x, Falna.needLv(F), base) : base;
     const loot = [[G.loot.shard, 1 + Math.floor(share * 4)]];
     if (tm.rank === 1 || lastMe) loot.push([G.loot.fang, 1]);
     if (tm.rank <= 3) loot.push([G.loot.hide, 1]);
@@ -285,7 +294,7 @@ function defeat(c, a) {
     { const bl = tm.rank <= 3 ? 2 : 1; x.ws = x.ws || {}; x.ws.bless = (x.ws.bless || 0) + bl; x.invVer = (x.invVer || 0) + 1; log(x, 'loot rare', `崩塌的巨體底下，滾出 ${bl} 顆發著暖光的祝福石。`); }
     log(x, 'feat lvup', `✦✦ 歌利亞的巨體晃了晃，往前倒下——整個大廳都在震動。樓層主「${G.n}」被打倒了！`);
     log(x, 'feat', `最後一擊：${lastMe ? (a ? `你的隊友 ${a.n}` : '你') : lastName}。你的隊伍排第 ${tm.rank} 名（${Math.round(share * 1000) / 10}%）。`);
-    if (H.api.addExc) H.api.addExc(x, exc, '討伐樓層主歌利亞');
+    const earnedExc = Falna.addExc(x, amount, first ? '首次合力討伐樓層主歌利亞' : '討伐樓層主歌利亞', F);
     log(x, 'loot q-named', `歌利亞崩成了灰，留下：${loot.map(([n, q]) => `${n}×${q}`).join('、')}${x.loc && x.loc.town ? '（已經送進倉庫）' : '（在背包裡，倒下會掉）'}。`);
     let item = null;
     const it = require('./items').rollDrop(H.api.R, F, true, 1.5);
@@ -298,7 +307,7 @@ function defeat(c, a) {
     const al = P.alive(x).find((y) => ent.some((e) => e.ally === y.id && e.cid === x.id));
     if (al) log(x, 'ally', `${al.n}：${PD.LINES.win[Math.floor(rnd() * PD.LINES.win.length)]}`);
     x.party.res = { n: G.n, title: G.title, secs: Math.round(f.t), total: Math.round(total), board: board.map((b) => ({ ...b, mine: String(b.cid) === String(x.id), cid: undefined })),
-      last: lastName, lastMe, lastInterrupt: f.lastInterrupt || null, rank: tm.rank, teams: order.length, share: Math.round(share * 1000) / 10, exc, loot: loot.map(([n, q]) => ({ n, q })), item, day, kills: S.kills, t: Date.now() };
+      last: lastName, lastMe, lastInterrupt: f.lastInterrupt || null, rank: tm.rank, teams: order.length, share: Math.round(share * 1000) / 10, exc: amount, earnedExc, loot: loot.map(([n, q]) => ({ n, q })), item, day, kills: S.kills, t: Date.now() };
     H.run('charDirty', x);
   }
   const names = order.filter((tm) => tm.d > 0).map((tm) => tm.n);

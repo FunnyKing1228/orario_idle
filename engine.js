@@ -30,6 +30,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 // ---------------- 角色 ----------------
 function newChar(id, name, weapon) {
   const c = F.init(mkChar(id, name, weapon));
+  c.featRev = 1;
   H.run('init', c);
   c.eq.weapon = fromGear(c.wt); c.eq.armor = fromGear('none');
   c.hp = stats(c).maxhp;
@@ -321,14 +322,14 @@ function lordGate(c, f) {
 // ---------------- 深層的樓層主（個人戰）----------------
 const lordReady = (c, f) => { const L = D.LORDS[f]; if (!L) return false; const t = c.lords && c.lords[f]; return !t || PY().now() - t >= L.resp; };
 function lordDown(c, m) {
-  const f = m.lord, first = !(c.lords && c.lords[f]);
+  const f = m.lord, first = !Object.hasOwn(c.lords || {}, f);
   (c.lords = c.lords || {})[f] = PY().now();
   const gold = 2 + Math.floor(f / 10); c.bag['金核'] = (c.bag['金核'] || 0) + gold;
   if (rnd() < .2) { c.ws.star = (c.ws.star || 0) + 1; c.invVer++; log(c, 'loot rare', `${m.n} 巨大的魔石旁邊，躺著一顆透著星光的天石。`); }
   const bl = 2 + Math.floor(f / 15); c.ws.bless = (c.ws.bless || 0) + bl; c.invVer++;
   log(c, 'feat', `✦ 樓層主「${m.n}」倒下了。牠的巢裡留下了 ${gold} 顆金核和 ${bl} 顆祝福石。`);
   emit(`${c.name} 討伐了 B${f} 的樓層主「${m.n}」！`);
-  if (first) { F.addExc(c, 6, `討伐 B${f} 的樓層主「${m.n}」`); if (c.maxFloor === f) { log(c, 'sys', `${m.n}倒下的地方後面，就是往下的路。`); explore(c, f, D.exploreNeed(f)); } } // 打完就能下去
+  if (first) { F.addExc(c, F.firstVictory(c, F.needLv(f), 6), `首次討伐 B${f} 的樓層主「${m.n}」`, f); if (c.maxFloor === f) { log(c, 'sys', `${m.n}倒下的地方後面，就是往下的路。`); explore(c, f, D.exploreNeed(f)); } } // 打完就能下去
 }
 // 激流：沖到下一層（下一層要是去不了——等級不夠、樓層主擋著——就只是被沖上岸，嗆了幾口水）
 function swept(c) {
@@ -919,6 +920,7 @@ function migrate(c) {
   if (c.falnaSeen == null) c.falnaSeen = c.lv > 1 || Object.values(c.st || {}).some(v => v > 0);
   D.rmatFix(c.mats); D.rmatFix(c.bag); // 蒼晶、金核不再分級
   H.run('init', c);
+  F.migrateVictory(c);
   // 2026-12-05：裝備不要負面詞條，舊的一律拿掉
   const clean = (it) => { if (it) for (const k of Object.keys(it.fixed)) if (it.fixed[k] < 0) delete it.fixed[k]; };
   for (const it of [...Object.values(c.eq || {}), ...(c.inv || [])]) clean(it);
