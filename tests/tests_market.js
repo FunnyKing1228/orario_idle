@@ -54,6 +54,20 @@ t('存檔後讀回來', MK.M.list.length === ver && ver === 1);
 E.command(B, { a: 'mk_open' });
 const v = H.merge('view', B);
 t('畫面有完整清單', v.mk && v.mk.full && v.mk.full.list.length === 1 && !v.mk.full.list[0].mine);
+// 介面的最低總價（market_ui.js minOf）＝伺服器 floorOf：照預填的價格、任何數量都上得了架
+{
+  const C = mk('sc'); C.maxFloor = 5; C.loc = { town: true }; C.state = 'town';
+  const mn = Object.keys(require(ROOT + '/data').DROPS).flatMap((k) => require(ROOT + '/data').DROPS[k].map((x) => x[0]))[0];
+  C.mats = { [mn]: 7 }; C.ws = { enh: 5 }; C._mkV = null;
+  E.command(C, { a: 'mk_open' }); const sv = H.merge('view', C), S = sv.mk && sv.mk.full && sv.mk.full.sell;
+  t('上架選單有素材和石頭', !!(S && S.mat.length && S.stone.length));
+  const minOf = (k, o, q) => (k === 'gear' ? Math.max(1, o.p) : k === 'mat' ? Math.max(1, Math.ceil(o.p * q)) : Math.max(1, o.p * q));
+  if (S) for (const k of ['mat', 'stone']) for (const q of [1, 3]) {
+    const o = S[k][0], lo = minOf(k, o, q);
+    t(`${k} ×${q}：最低價和伺服器一致`, lo === MK.floorOf({ kind: k, name: o.name, q }), lo + ' vs ' + MK.floorOf({ kind: k, name: o.name, q }));
+    t(`${k} ×${q}：低一塊被擋`, lo <= 1 || /最低/.test(E.command(C, { a: 'mk_list', kind: k, name: o.name, q, price: lo - 1 }) || ''));
+  }
+}
 console.log(`\n${pass} 通過，${fail} 失敗`);
 require('fs').rmSync(process.env.DATA_DIR, { recursive: true, force: true });
 process.exit(fail ? 1 : 0);

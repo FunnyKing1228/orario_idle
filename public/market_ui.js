@@ -7,6 +7,15 @@
   const KN = { gear: '裝備', mat: '素材', stone: '石頭' };
   const QN = (q) => (OI.CAT && OI.CAT.quality[q] ? OI.CAT.quality[q].n : q || '');
   const SN = (s) => (OI.CAT && OI.CAT.slotN[s]) || s;
+  // 總價最低：跟伺服器 market.js floorOf 同一條算式（素材單價可能帶小數）
+  const minOf = (o, q) => (sk === 'gear' ? Math.max(1, o.p) : sk === 'mat' ? Math.max(1, Math.ceil(o.p * q)) : Math.max(1, o.p * q));
+  const curOpt = () => { const L = (F && F.sell[sk]) || []; return L.find((x) => String(x.id || x.name) === sel); };
+  // 重畫後輸入框的數量被保留下來：最低價和提示跟著那個數量
+  const syncMin = () => {
+    const o = curOpt(), qi = $('mkQ'), p = $('mkP'), m = $('mkMin'); if (!o || !qi || !p) return;
+    const lo = minOf(o, Math.max(1, Math.min(o.have, Math.floor(Number(qi.value) || 1)))); p.min = lo; if (m) m.textContent = `最低 ₣${fmt(lo)}`;
+  };
+  const resetForm = () => { const qi = $('mkQ'); if (qi) qi.value = qi.max; syncMin(); const p = $('mkP'); if (p) p.value = p.min; };
   const ping = () => { if (Date.now() - lastOpen > 120000 && cmd('mk_open')) lastOpen = Date.now(); }; // 連線還沒好就下次再送
 
   const el = OI.tab('mk', '寄賣所', (v, root) => {
@@ -14,7 +23,7 @@
     if (v.mk && v.mk.full) F = v.mk.full;
     if (!F) { root.innerHTML = '<div class="dim">讀取中…</div>'; return; }
     const town = !!(v.loc && v.loc.town);
-    OI.once('x_mk', [armed, F.ver, F.list.length, kind, slot, sort, sk, sel, town, v.money, JSON.stringify(F.sell).length], () => keep(root, () => { root.innerHTML = html(v, town); }));
+    OI.once('x_mk', [armed, F.ver, F.list.length, kind, slot, sort, sk, sel, town, v.money, JSON.stringify(F.sell).length], () => { keep(root, () => { root.innerHTML = html(v, town); }); syncMin(); });
   }, 'book');
 
   // 重畫時保留輸入框
@@ -52,8 +61,9 @@
         if (!opts.some((o) => key(o) === sel)) sel = key(opts[0]);
         const o = opts.find((x) => key(x) === sel);
         h += `<div class="row mkform"><select id="mkSel">${opts.map((x) => `<option value="${esc(key(x))}" ${key(x) === sel ? 'selected' : ''}>${esc(x.n)}${x.q && sk === 'gear' ? `（${esc(QN(x.q))}・${esc(SN(x.slot))}）` : ''}${x.have ? ` ×${x.have}` : ''}</option>`).join('')}</select>`;
+        const lo = minOf(o, sk === 'gear' ? 1 : o.have);
         if (sk !== 'gear') h += `<label class="small">數量 <input id="mkQ" type="number" min="1" max="${o.have}" value="${o.have}" style="width:5em"></label>`;
-        h += `<label class="small">總價 ₣<input id="mkP" type="number" min="${o.p * (sk === 'gear' ? 1 : o.have)}" value="${o.p * (sk === 'gear' ? 1 : o.have)}" style="width:8em"></label>
+        h += `<label class="small">總價 ₣<input id="mkP" type="number" min="${lo}" value="${lo}" style="width:8em"></label><span class="dim small" id="mkMin">最低 ₣${fmt(lo)}</span>
           <button class="btn small gold" data-mk="list" ${town ? '' : 'disabled title="要在地面才能寄賣"'}>上架</button></div>
           `;
       }
@@ -76,7 +86,7 @@
 
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
-    if (b.dataset.mksk) { sk = b.dataset.mksk; sel = ''; OI.rerender(); const p = $('mkP'); if (p) p.value = p.min; return; }
+    if (b.dataset.mksk) { sk = b.dataset.mksk; sel = ''; OI.rerender(); resetForm(); return; }
     if (b.dataset.mkk) { kind = b.dataset.mkk; slot = 'all'; return OI.rerender(); }
     if (b.dataset.mks) { slot = b.dataset.mks; return OI.rerender(); }
     const a = b.dataset.mk; if (!a) return;
@@ -91,12 +101,19 @@
       const o = { kind: sk, price };
       if (sk === 'gear') o.id = sel; else { o.name = sel; o.q = q; }
       cmd('mk_list', o);
-      const p = $('mkP'); if (p) p.value = p.min;
+      resetForm();
     }
     lastOpen = 0; ping();
   });
   el.addEventListener('change', (e) => {
-    if (e.target.id === 'mkSel') { sel = e.target.value; OI.rerender(); const p = $('mkP'); if (p) p.value = p.min; } // 換一件：總價改回這件的最低價
+    if (e.target.id === 'mkSel') { sel = e.target.value; OI.rerender(); resetForm(); } // 換一件：數量改回全部、總價改回最低價
     if (e.target.id === 'mkSort') { sort = e.target.value; OI.rerender(); }
+  });
+  // 改數量：最低總價跟著變，總價重新填成新的最低價
+  el.addEventListener('input', (e) => {
+    if (e.target.id !== 'mkQ') return;
+    const o = curOpt(), q = Math.max(1, Math.min(o ? o.have : 1, Math.floor(Number(e.target.value) || 1))), p = $('mkP'), m = $('mkMin');
+    if (!o || !p) return;
+    const lo = minOf(o, q); p.min = lo; p.value = lo; if (m) m.textContent = `最低 ₣${fmt(lo)}`;
   });
 })();

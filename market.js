@@ -195,10 +195,10 @@ H.on('view', (c) => {
     if (c._mkV !== M.ver + ':' + c.invVer || c._mkN % 6 === 1) {
       c._mkV = M.ver + ':' + c.invVer;
       out.mk.full = { ver: M.ver, list: M.list.slice().reverse().map((l) => lView(l, c)), hist: M.hist.slice(-12).reverse(), fee: FEE, minF: MIN_FLOOR, can: (c.maxFloor || 1) >= MIN_FLOOR, days: EXPIRE_D,
-        // 可以上架的東西：裝備（沒鎖、在背包）、倉庫素材、石頭；p = 每件／每個的最低價
+        // 可以上架的東西：裝備（沒鎖、在背包）、倉庫素材、石頭；p = 每件／每個的最低價（素材可能帶小數；總價最低＝max(1, ceil(p×數量))，跟 floorOf 同一條算式）
         sell: { gear: (c.inv || []).filter((it) => !it.lock).map((it) => ({ id: it.id, n: itemName(it), q: it.q, slot: it.slot, p: Math.max(1, gearFloor(it)) })),
-          mat: Object.entries(c.mats || {}).filter(([, q]) => q > 0).map(([n, q]) => ({ name: n, n, have: q, p: Math.max(1, matFloor(n)) })),
-          stone: Object.entries(c.ws || {}).filter(([k, q]) => q > 0 && I.STONES[k]).map(([k, q]) => ({ name: k, n: I.STONES[k].n, have: q, p: Math.max(1, stoneFloor(k)) })) } };
+          mat: Object.entries(c.mats || {}).filter(([, q]) => q > 0).map(([n, q]) => ({ name: n, n, have: q, p: matFloor(n) })),
+          stone: Object.entries(c.ws || {}).filter(([k, q]) => q > 0 && I.STONES[k]).map(([k, q]) => ({ name: k, n: I.STONES[k].n, have: q, p: stoneFloor(k) })) } };
     }
   }
   return out;
