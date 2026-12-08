@@ -2475,6 +2475,10 @@ function pexpEnd(c, ok, why, by, back) {
     for (let i = 0; i < 2; i++) { const it = I.rollDrop(A.R, x.to, true, 1); if (it) items.push({ id: it.id, n: it.n, q: it.q, status: A.giveReward(o, it) }); }
     d.pexpRes = { ...res, v, items, first, fam: fp, by: who.name };
     A.log(o, 'loot q-named', `【遠征】${who === o ? '' : who.name + ' '}抵達 B${x.to}！遠征成功。公會的報酬 ₣${fmt(v)}，眷族的名聲傳開了。${first ? `你們的名字被記在 B${x.to} 的到達紀錄上。` : ''}`);
+    if (x.to === 50) {
+      A.log(o, 'sys feat', '遠征走到了盡頭。帳篷的燈火在黑暗裡搖晃——那就是深層營地。');
+      if (!o.b50Arr) { const prev = o.loc; o.loc = { f: 50, zone: 'camp' }; b50Arrive(o); o.loc = prev || { town: true }; }
+    }
   }
   addNews(`${all.map((o) => o.name).join('、')}的遠征抵達了 B${x.to}！${first ? '——這一層的第一個到達紀錄。' : ''}`, 'exp', true);
   H.run('pexpDone', L, x, all); for (const o of all) soloBack(o); // Y2：指揮官帶的遠征，抵達後帶大家回去
