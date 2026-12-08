@@ -51,7 +51,7 @@ c.mons = []; E.spawn(c); const bm = c.mons[0]; bm.rare = 1; bm.maxhp = bm.hp = 1
 c.msw = [{ el: 'fire', g: 'hi' }]; MS._swing(c, 0);
 t('強敵最多削 30%', bm.hp === 70000 || (bm.hp >= 70000 && bm.hp < 100000), bm.hp);
 // 自動使用：4 隻以上才揮；冷卻
-c.mons = []; E.spawn(c); c.msw = [{ el: 'fire', g: 'lo' }]; c._mswCd = 0;
+c.mons = []; E.spawn(c, D.areaOf(c.loc.f, c.loc.zone).mons.find((k) => !D.MON[k].rare)); Object.assign(c.mons[0], { elite: 0, rare: 0, ext: 0 }); /* 固定一隻普通怪：隨機叫怪偶爾抽到稀有／精英，魔劍本來就會揮 */ c.msw = [{ el: 'fire', g: 'lo' }]; c._mswCd = 0;
 H.run('combatTick', c, E.stats(c)); t('只有 1 隻普通怪：不揮', c.msw.length === 1);
 for (let i = 0; i < 4; i++) E.spawn(c); c.mons.forEach((m) => { m.maxhp = m.hp = 1e6; });
 H.run('combatTick', c, E.stats(c)); t('4 隻以上：自動揮', c.msw.length === 0, c.mons.length);
