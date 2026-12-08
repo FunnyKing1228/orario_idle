@@ -29,6 +29,7 @@ t('別人找到', W.lost[0].by === B.id);
 const s0 = B.stones; B.loc = { town: true }; H.run('town', B, false);
 t('撿到的人拿兩成', B.stones - s0 === 200, B.stones - s0);
 t('背包從地城消失', W.lost.length === 0);
+t('送回餘韻', B.log.some((l) => /失物招領/.test(l.s) && /空背包|墨水/.test(l.s)), B.log.map((l) => l.s));
 t('第 1 次送回稱號', B.wd.packN === 1 && (B.wd.packT || []).includes('找回背包的人') && B.log.some((l) => /找回背包的人/.test(l.s)));
 H.run('town', A, false);
 t('物主拿八成', A.stones === 800 && A.bag['狗頭人的爪子'] === 3, `${A.stones} ${JSON.stringify(A.bag)}`);
@@ -38,6 +39,7 @@ here(A, 4, 'main'); for (let i = 0; i < 25; i++) H.run('kill', A, m);
 A.loc = { town: true }; H.run('town', A, false);
 t('自己撿回全部', A.stones === 500, A.stones);
 t('自己撿也算送回次數', A.wd.packN === 1 && (A.wd.packT || []).includes('找回背包的人'));
+t('自己撿回不唸失物招領餘韻', !A.log.some((l) => /失物招領/.test(l.s) && /空背包|墨水/.test(l.s)));
 // 5. 撿到又倒下：背包回原位（不加次數）
 const bN = B.wd.packN;
 here(A, 5, 'main'); A.stones = 300; faint(A);

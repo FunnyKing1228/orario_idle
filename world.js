@@ -2981,23 +2981,26 @@ function packTitle(c, t) {
 }
 function packTown(c, fainted) {
   const d = wdOf(c);
-  let brought = 0;
+  let brought = 0, returnedOther = 0;
   for (const p of [...(W.lost || [])]) {
     if (p.by !== c.id) continue;
     if (fainted) { p.by = null; p.prog = {}; p.coop = 0; A.log(c, 'danger', `背著的背包${p.owner === c.id ? '' : `（${p.on} 的）`}又掉在地城裡了。`); continue; }
     W.lost.splice(W.lost.indexOf(p), 1); W.ver++; brought++;
     if (p.owner === c.id) { packRet(c, p, 1, '你自己撿回來的背包。'); }
     else if (p.npc) {
+      returnedOther++;
       const v = Math.round(p.s * .3); c.money += v;
       A.log(c, 'loot q-named', `你把 ${p.on} 的遺品送回了${famN(p.fam)}。${godN(p.fam)}抱著背包很久沒有說話，最後塞給你謝禮 ₣${fmt(v)}。`);
       addNews(`${c.name} 把 ${p.on}（${famN(p.fam)}）的遺品從 B${p.f} 帶了回來。`, 'fam');
       for (const n of W.npcs.filter((x) => alive(x) && x.fam === p.fam).slice(0, 6)) addAff(c, n, 4);
     } else if (p.coop) {
+      returnedOther++;
       const o = charById(p.owner);
       A.log(c, 'loot q-named', `你把隊友 ${p.on} 的背包交給公會轉還——隊友之間不收謝禮。`);
       addGuild(c, 2);
       if (o) { packRet(o, p, 1, `${c.name} 組隊時把你的背包背了回來。`); inbox(o, `【背包】隊友 ${c.name} 把你倒下時的背包背了回來，東西都在。`, 'loot ev'); }
     } else {
+      returnedOther++;
       const o = charById(p.owner);
       const gift = { s: Math.floor(p.s * .2), n: Math.floor(p.n * .2) }; c.stones += gift.s; c.stoneN += gift.n;
       for (const [nm, q] of Object.entries(p.b)) { const v = Math.floor(q * .2); if (v) c.bag[nm] = (c.bag[nm] || 0) + v; }
@@ -3011,6 +3014,11 @@ function packTown(c, fainted) {
       A.log(c, 'feat', `公會失物招領的櫃檯多寫了一行：「……你已經把背包送回來 ${n} 次了。」——你得到稱號「${tn}」。`);
       inbox(c, `【背包】你得到稱號「${tn}」。`, 'loot ev');
     }
+    // 送回別人／隊友／遺品後，公會櫃台一句餘韻（自己撿回不算）
+    if (returnedOther) A.log(c, 'sys', pick([
+      '【失物招領】櫃檯小姐把登記簿合上：「謝謝。這種事——多一次，城裡就少一個空背包。」',
+      '【失物招領】旁邊排隊的冒險者朝你點頭。櫃檯的墨水還沒乾。',
+    ]));
   }
   if (d.packRet && d.packRet.length) {
     for (const r of d.packRet) { c.stones += r.s; c.stoneN += r.n; for (const [nm, q] of Object.entries(r.b)) c.bag[nm] = (c.bag[nm] || 0) + q; A.log(c, 'loot', r.why === '你自己撿回來的背包。' ? '你把撿回來的背包倒出來整理。東西都還在。' : `公會的櫃檯叫住你：「${r.why}」背包交還給你了。`); }
