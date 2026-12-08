@@ -777,11 +777,31 @@
     const tot = (L, i) => L.filter((u) => u.lane === i).reduce((x, u) => x + u.maxhp, 0) || 1;
     let h = `<div class="wmlanes">${S.lanes.map((l, i) => {
       const ha = r ? Math.round((l.ah || 0) / tot(A0, i) * 100) : 100, hb = r ? Math.round((l.bh || 0) / tot(B0, i) * 100) : 100;
-      return `<div class="wml"><span class="dim small">${LN[i]}</span><div class="wmbar me"><i style="width:${hb}%"></i></div><b class="${l.b < l.a / 2 ? 'red' : ''}">${r ? l.b : B0.filter((u) => u.lane === i).length}</b><span class="dim">對</span><b class="${l.a < l.b / 2 ? 'green' : ''}">${r ? l.a : A0.filter((u) => u.lane === i).length}</b><div class="wmbar foe"><i style="width:${ha}%"></i></div></div>`;
+      const aWho = (l.aWho || []).map(esc).join('、') || '（無人）';
+      const bWho = (l.bWho || []).map(esc).join('、') || '（無人）';
+      return `<div class="wmlane"><div class="wml"><span class="dim small">${LN[i]}</span><div class="wmbar me"><i style="width:${hb}%"></i></div><b class="${l.b < l.a / 2 ? 'red' : ''}">${r ? l.b : B0.filter((u) => u.lane === i).length}</b><span class="dim">對</span><b class="${l.a < l.b / 2 ? 'green' : ''}">${r ? l.a : A0.filter((u) => u.lane === i).length}</b><div class="wmbar foe"><i style="width:${ha}%"></i></div></div>
+        <div class="wmwho"><span class="me">我方：${bWho}</span><span class="foe">對方：${aWho}</span></div></div>`;
     }).join('')}</div>`;
     if (M.mode === 'siege') h += `<div class="small dim">城堡的旗子 ${pbar(S.flag == null ? 100 : S.flag, 'o')}</div>`;
-    const L = M.log.filter((l) => l.r <= r).slice(-8);
-    h += `<div class="wmlog small">${L.map((l) => `<div class="${l.c === 'hot' ? 'gold' : l.c === 'cmd' ? 'cyan' : ''}">${l.r ? `<span class="dim">${l.r}</span> ` : ''}${esc(l.s)}</div>`).join('')}</div>`;
+    // 這一回合誰打了誰（優先用 acts；舊戰報沒有就從 log 抽）
+    const acts = (M.acts || []).filter((a) => a.r === r);
+    if (acts.length) {
+      h += `<div class="wmscene small">${acts.map((a) => {
+        const verb = a.kill ? '打倒了' : '攻向';
+        const who = a.side === 'b'
+          ? `<b>${esc(a.an)}</b> ${verb} ${esc(a.bn)}`
+          : `${esc(a.an)} ${verb} <b>${esc(a.bn)}</b>`;
+        return `<div class="wmact ${a.kill ? 'kill' : 'hit'}">【${LN[a.lane] || ''}】${who}${a.kill ? '！' : '。'}</div>`;
+      }).join('')}</div>`;
+    } else {
+      const scene = (M.log || []).filter((l) => l.r === r && (l.c === 'hit' || l.c === 'hot' || /攻向|打倒/.test(l.s || '')));
+      h += `<div class="wmscene small">${scene.length
+        ? scene.map((l) => `<div class="wmact ${l.c === 'hot' ? 'kill' : 'hit'}">${esc(l.s)}</div>`).join('')
+        : '<div class="dim">這一回合雙方在對峙，還沒打出決定性的一擊。</div>'}</div>`;
+    }
+    const L = (M.log || []).filter((l) => l.r === r);
+    const fall = L.length ? L : (M.log || []).filter((l) => l.r <= r).slice(-8);
+    h += `<div class="wmlog small">${fall.map((l) => `<div class="${l.c === 'hot' ? 'gold' : l.c === 'cmd' ? 'cyan' : l.c === 'hit' ? 'hit' : ''}">${l.r ? `<span class="dim">${l.r}</span> ` : ''}${esc(l.s)}</div>`).join('') || '<div class="dim">這一回合沒有特別戰況。</div>'}</div>`;
     return h;
   }
   function massHtml(M) {

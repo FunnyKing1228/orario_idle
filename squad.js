@@ -68,7 +68,7 @@ function battle(o) {
   const strat = { a: a1, b: b1 };
   deploy(A, a1.k); deploy(B, b1.k);
   const ck = { a: STRAT[a1.k].beats === b1.k ? COUNTER_K : 1, b: STRAT[b1.k].beats === a1.k ? COUNTER_K : 1 };
-  const log = [], snaps = [], hl = [];
+  const log = [], snaps = [], hl = [], acts = [];
   const nm = { a: o.nameA || '攻方', b: o.nameB || '守方' };
   const say = (r, s, cls) => log.push({ r, s, c: cls || '' });
   for (const l of o.pre || []) say(0, l, 'hot');
@@ -79,6 +79,7 @@ function battle(o) {
   const seen = new Set();
   let r = 0, win = null;
   for (r = 1; r <= MAX_R && !win; r++) {
+    const hits = [];
     // 每路的局面：以少打多的特寫
     for (let i = 0; i < 3; i++) {
       const la = A.filter((u) => alive(u) && u.lane === i), lb = B.filter((u) => alive(u) && u.lane === i);
@@ -122,18 +123,39 @@ function battle(o) {
       if (strat[u.side].k === 'flank' && flankK > 1) k *= 1.1;                                     // 包圍：夾擊
       const d = u.atk * k * (.8 + rnd() * .4);
       tg.hp -= d; u.dealt += d; tg.taken += d;
-      if (tg.hp <= 0) {
+      const kill = tg.hp <= 0;
+      hits.push({ lane, an: u.n, bn: tg.n, aid: u.id, bid: tg.id, side: u.side, d, pct: d / tg.maxhp, left: Math.max(0, tg.hp / tg.maxhp), kill, cmd: !!tg.cmd, up: (tg.lv || 1) - (u.lv || 1) });
+      if (kill) {
         tg.hp = 0; tg.down = r; u.kills.push(tg.id);
         const up = (tg.lv || 1) - (u.lv || 1);
-        say(r, `${u.n}${up > 0 ? `（Lv.${u.lv}）` : ''}打倒了 ${tg.n}${up > 0 ? `（Lv.${tg.lv}）` : ''}${tg.cmd ? '——對方的指揮官倒下了！' : '。'}`, up > 0 || tg.cmd ? 'hot' : '');
+        say(r, `${LANES[lane]}：${u.n}${up > 0 ? `（Lv.${u.lv}）` : ''}打倒了 ${tg.n}${up > 0 ? `（Lv.${tg.lv}）` : ''}${tg.cmd ? '——對方的指揮官倒下了！' : '。'}`, up > 0 || tg.cmd ? 'hot' : 'hit');
         if (up > 0) hl.push({ r, k: 'up', u: u.id, t: tg.id, gap: up, side: u.side });
         if (tg.cmd) hl.push({ r, k: 'cmdDown', u: u.id, t: tg.id, side: u.side });
       }
     }
+    // 這一回合各路挑幾場真正的交手寫進戰報：先寫打倒，再寫打得最重的幾下。
+    for (let i = 0; i < 3; i++) {
+      const L = hits.filter((h) => h.lane === i && !h.kill).sort((x, y) => y.d - x.d);
+      const shown = new Set();
+      for (const h of L) {
+        if (shown.size >= 2) break;
+        const key = h.aid + '>' + h.bid;
+        if (shown.has(key)) continue;
+        shown.add(key);
+        const how = h.left <= 0 ? '' : h.left < .3 ? '，對方已經搖搖欲墜' : h.pct >= .25 ? '，重重砍中' : '';
+        say(r, `${LANES[i]}：${h.an} 攻向 ${h.bn}${how}。`, 'hit');
+        acts.push({ r, lane: i, an: h.an, bn: h.bn, side: h.side, kill: false, d: Math.round(h.d) });
+      }
+      for (const h of hits.filter((h) => h.lane === i && h.kill)) acts.push({ r, lane: i, an: h.an, bn: h.bn, side: h.side, kill: true, d: Math.round(h.d) });
+    }
     // 指揮官倒了：士氣下滑（之後傷害 −10%）
     for (const s of ['a', 'b']) { const c = side[s].find((u) => u.cmd); if (c && !alive(c) && !c.moraled) { c.moraled = 1; strat[s].k2 = .9; say(r, `${nm[s]}的指揮官倒下了，陣線開始動搖。`, 'hot'); } }
-    snaps.push({ r, lanes: [0, 1, 2].map((i) => ({ a: A.filter((u) => alive(u) && u.lane === i).length, b: B.filter((u) => alive(u) && u.lane === i).length,
-      ah: Math.round(A.filter((u) => u.lane === i).reduce((s2, u) => s2 + u.hp, 0)), bh: Math.round(B.filter((u) => u.lane === i).reduce((s2, u) => s2 + u.hp, 0)) })), flag: mode === 'siege' ? Math.max(0, Math.round(flag / flag0 * 100)) : null });
+    snaps.push({ r, lanes: [0, 1, 2].map((i) => ({
+      a: A.filter((u) => alive(u) && u.lane === i).length, b: B.filter((u) => alive(u) && u.lane === i).length,
+      ah: Math.round(A.filter((u) => u.lane === i).reduce((s2, u) => s2 + u.hp, 0)), bh: Math.round(B.filter((u) => u.lane === i).reduce((s2, u) => s2 + u.hp, 0)),
+      aWho: A.filter((u) => alive(u) && u.lane === i).sort((p, q) => q.P - p.P).slice(0, 4).map((u) => u.n + (u.cmd ? '★' : '')),
+      bWho: B.filter((u) => alive(u) && u.lane === i).sort((p, q) => q.P - p.P).slice(0, 4).map((u) => u.n + (u.cmd ? '★' : '')),
+    })), flag: mode === 'siege' ? Math.max(0, Math.round(flag / flag0 * 100)) : null });
     const la = A.some(alive), lb = B.some(alive);
     if (mode === 'siege' && flag <= 0) { win = 'a'; say(r, `${nm.a}拔下了城堡上的旗子！`, 'hot'); }
     else if (!la && !lb) win = null;
@@ -146,7 +168,7 @@ function battle(o) {
     else { const ha = A.reduce((s, u) => s + u.hp / u.maxhp, 0) / A.length, hb = B.reduce((s, u) => s + u.hp / u.maxhp, 0) / B.length; win = ha >= hb ? 'a' : 'b'; say(MAX_R, `時間到。神會看了看雙方還站著的人——判定${nm[win]}獲勝。`, 'hot'); }
   }
   const mvp = [...all].filter((u) => u.side === win).sort((p, q) => (q.kills.length * 1000 + q.dealt + q.healed) - (p.kills.length * 1000 + p.dealt + p.healed))[0] || null;
-  return { win, rounds: snaps.length, strat: { a: { ...a1, n: STRAT[a1.k].n }, b: { ...b1, n: STRAT[b1.k].n } }, counter: ck, log, snaps, hl, mvp: mvp && { id: mvp.id, n: mvp.n, kills: mvp.kills.length },
+  return { win, rounds: snaps.length, strat: { a: { ...a1, n: STRAT[a1.k].n }, b: { ...b1, n: STRAT[b1.k].n } }, counter: ck, log, snaps, acts, hl, mvp: mvp && { id: mvp.id, n: mvp.n, kills: mvp.kills.length },
     units: all.map((u) => ({ id: u.id, n: u.n, side: u.side, lv: u.lv, role: u.role, lane: u.lane, hp: Math.round(u.hp), maxhp: u.maxhp, down: u.down, kills: u.kills, dealt: Math.round(u.dealt), healed: Math.round(u.healed), pc: !!u.pc, cmd: !!u.cmd })), flag: mode === 'siege' ? Math.max(0, Math.round(flag / (flag0 || 1) * 100)) : null };
 }
 
