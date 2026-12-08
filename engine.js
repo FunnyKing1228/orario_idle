@@ -1025,16 +1025,20 @@ const SUPPLY = { 4: 3, 8: 3, 12: 3, 16: 3, 24: 5, 37: 5, 50: 4 };
 const SUPPLY_TXT = {
   24: (n, v) => `巨樹的根底下，一個滿身樹汁的冒險者守著藥箱。「這裡是五倍價，運下來可不容易。」你付了 ${fmt(v)} 法利，補了 ${n} 瓶。`,
   37: (n, v) => `白宮的入口旁坐著一個老冒險者，面前排著藥瓶。「活著回去再嫌貴吧。」你付了 ${fmt(v)} 法利，補了 ${n} 瓶。`,
-  50: (n, v) => `深層營地的商人點著燈在帳篷裡等你。「遠征隊剩下來的，四倍價。」你付了 ${fmt(v)} 法利，補了 ${n} 瓶。`,
+  50: (n, v, k) => k <= 2
+    ? `藥商帳篷裡的燈亮著。「大家蓋好的，兩倍價。」你付了 ${fmt(v)} 法利，補了 ${n} 瓶。`
+    : `深層營地的商人點著燈在帳篷裡等你。「遠征隊剩下來的，四倍價。」你付了 ${fmt(v)} 法利，補了 ${n} 瓶。`,
 };
 function supply(c) {
-  const f = c.loc && c.loc.f, k = f && SUPPLY[f];
+  const f = c.loc && c.loc.f;
+  let k = f && SUPPLY[f];
+  if (f === 50 && typeof H.api.b50PotK === 'function') k = H.api.b50PotK();
   if (!c.loc || c.loc.town || !k || c.mons.length) return;
   if (f === 50 ? c.potions >= potCap(c) / 2 : c.potions > 1 || !c.hunt) return;
   const price = D.POTION.cost * k, n = Math.min(potCap(c) - c.potions, Math.floor(c.money / price));
   if (n <= 0) return;
   c.money -= n * price; c.potions += n;
-  if (SUPPLY_TXT[f]) { log(c, 'loot', SUPPLY_TXT[f](n, n * price)); return; }
+  if (SUPPLY_TXT[f]) { log(c, 'loot', SUPPLY_TXT[f](n, n * price, k)); return; }
   log(c, 'loot', pick([`岩壁的凹處有個冒險者擺著攤子。你咬著牙用 ${fmt(n * price)} 法利買了 ${n} 瓶藥。`, `「地面的三倍價，不買拉倒。」攤販晃著藥瓶。你付了 ${fmt(n * price)} 法利，補了 ${n} 瓶。`]));
 }
 function buyPotions(c, n) {

@@ -146,6 +146,14 @@ const RIVIRA = {
   raid: { gap: [4, 7], len: 1, need: 40, npcMax: 15, pay: 1500, lose: .4 }, // 間隔（世界日）、持續（世界日）、要擋下幾隻、NPC 最多幫幾隻、每隻謝禮、被毀的設施剩幾成
 };
 
+// B50 深層營地建設（最小版）：全伺服器捐錢捐深層素材；效果只做方便，不加攻防經驗
+const DEEPCAMP = {
+  n: '深層營地', d: 'B50 的安全區。遠征隊留下來的帳篷，大家一起把它蓋成第二個補給點。',
+  fac: [
+    { k: 'apot', n: '藥商帳篷', d: '營地藥水改賣地面的兩倍（原本四倍）。', m: 800000, mats: { '弗摩爾的角': 20, '荒野狼的毛皮': 25 } },
+  ],
+};
+
 // 模擬器的假隊友（sim.js --party N；沒有 W 的名單時也用來測試）
 const SIM_ALLIES = [
   { id: 'sim_a', n: '模擬前衛', wt: 'sword', role: 'front', pers: 'serious' },
@@ -153,4 +161,4 @@ const SIM_ALLIES = [
   { id: 'sim_c', n: '模擬治療', wt: 'mage', role: 'heal', pers: 'gentle' },
 ];
 
-module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, LINES, GOLIATH, RIVIRA, SIM_ALLIES };
+module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, LINES, GOLIATH, RIVIRA, DEEPCAMP, SIM_ALLIES };
