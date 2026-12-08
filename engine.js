@@ -283,6 +283,7 @@ function explore(c, f, pts) {
   c.explore = c.explore || {};
   pts *= F.wbExplore(c, f); // 世界的祝福（B19 以後）
   { const st = gearSum(c).stairs; if (st > 0) pts *= 1 + Math.min(.5, st); } // R5 飾品：探索
+  pts *= H.mul('exploreK', c, f); // 遠征的後援小隊分頭找路（expsquad.js）
   c.explore[f] = (c.explore[f] || 0) + pts;
   if (F.stairLocked(c, f) && c.explore[f] >= D.exploreNeed(f)) {
     c.explore[f] = D.exploreNeed(f) - 1;
@@ -1110,7 +1111,7 @@ function view(c) {
   };
 }
 
-module.exports = { lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
+module.exports = { _explore: (c, f, p) => explore(c, f, p), lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
   TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,

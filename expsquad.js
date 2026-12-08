@@ -111,6 +111,7 @@ H.on('combatTick', (c) => {
     x.sq = form(x); if (!x.sq) return;
     const cm = x.sq.cmdr && A.npcById(x.sq.cmdr);
     sqLog(x.sq, `${cm ? cm.n : '後援隊'}把後援隊分成 ${x.sq.squads.length} 個小隊：${x.sq.squads.map((q) => `${q.n}（${DUTY[q.duty]}）`).join('、')}。`);
+    if ((c.loc.f || 0) >= SCOUT_MIN_F) sqLog(x.sq, '不打仗的小隊分頭去找往下的樓梯。');
     sqLog(x.sq, `你在前線（不佔小隊名額）——眼前的怪你來打；${DUTY.van}替你擋、${DUTY.atk}清周圍，支援補血、後備換班。`);
   }
   x.sq.t = (x.sq.t || 0) + .5;
@@ -128,6 +129,11 @@ H.on('takenK', (c, m) => {
   const S = activeSq(c); if (S && S.squads.some((q) => q.duty === 'van' && q.st === 'ok' && q.hp > 0)) k *= VAN_K;
   return k === 1 ? undefined : k;
 });
+// 分頭找路（使用者 12-08：「大隊伍一起找路才合理」）：還站得住的小隊各自去探，每一隊算一個你。
+// 只在 B19 以後（B1–18 的進度不變）；沒有後援隊就沒有變化。
+const SCOUT_MIN_F = 19;
+const scoutN = (c) => { const S = activeSq(c); return S ? S.squads.filter((q) => q.st !== 'down').length : 0; };
+H.on('exploreK', (c, f) => { if (f < SCOUT_MIN_F) return undefined; const n = scoutN(c); return n ? 1 + n : undefined; });
 // 法師的支援：全體攻擊、防禦 +3%×等級（最多 15%），指揮越好越強
 H.on('stats', (c, o) => {
   const S = activeSq(c); if (!S) return;
@@ -184,4 +190,4 @@ function settle(x) {
   return { kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, best: [...S.squads].sort((a, b) => b.tank - a.tank)[0] };
 }
 
-module.exports = { form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, DUTY, SQ_CAP, SQ_RATE };
+module.exports = { scoutN, SCOUT_MIN_F, form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, DUTY, SQ_CAP, SQ_RATE };

@@ -65,4 +65,15 @@ const res = X.settle(x);
 t('結算有小隊戰果', res && res.kills >= 0 && 'swaps' in res);
 // B25 以後的怪出手更快
 const AR = require(ROOT + '/arts');
+// 分頭找路（12-08）：B19 以後，每個還站得住的小隊算一個你；B18 以前不變；沒遠征不變
+{ const up = x.sq.squads.filter((q) => q.st !== 'down').length;
+  t('B26：探索倍率＝1＋還站得住的小隊數', H.mul('exploreK', c, 26) === 1 + up, [H.mul('exploreK', c, 26), up]);
+  t('B18：探索倍率不變（紅線）', H.mul('exploreK', c, 18) === 1);
+  const sv = x.sq.squads.map((q) => q.st); x.sq.squads.forEach((q) => { q.st = 'down'; });
+  t('全隊倒下：不加', H.mul('exploreK', c, 26) === 1); x.sq.squads.forEach((q, i) => { q.st = sv[i]; });
+  const lone = E.newChar('xs2', 'xs2', 'sword'); lone.loc = { f: 26, zone: 'main' };
+  t('沒遠征：不加', H.mul('exploreK', lone, 26) === 1);
+  const mf = c.maxFloor; c.maxFloor = 26; c.explore = { 26: 0 }; c.loc = { f: 26, zone: 'main' }; E._explore ? E._explore(c, 26, 10) : null;
+  if (E._explore) t('實際累積的探索有乘上去', Math.abs(c.explore[26] - 10 * (1 + up)) < 1e-6, c.explore[26]);
+  c.maxFloor = mf; }
 console.log(`expsq: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
