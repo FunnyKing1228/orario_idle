@@ -34,6 +34,8 @@ t('第二人不是 first', W.b50.first.id === A.id);
 t('第二人新聞較短', W.news.length > n0 && W.news.some((n) => /也走到了 B50/.test(n.s) && n.s.includes(B.name)));
 // enterFloor hook
 require(ROOT + '/boss')._state().alive = false;
+// 深層三王改成全城共用（12-09）：這裡測的是 B50 首達，先讓路上的王都倒下（NPC 遠征隊打倒的情況）
+{ const BO = require(ROOT + '/boss'), RB = require(ROOT + '/raidboss'); for (const f of [27, 37, 49]) RB._bag(f).S.bornAt = -1e12; for (const f of [27, 37, 49]) for (let i = 0; i < 200 && BO.api.alive(f); i++) BO.api.killByNpc(f, '測試'); t('路上的樓層主都倒了', [27, 37, 49].every((f) => BO.passable(f))); }
 const C = mk('bfc'); C.maxFloor = 50; C.loc = { f: 49, zone: 'main' };
 E.goDungeon(C, 50, 'camp');
 if (C.trip) { C.trip.left = 0; E.tickChar(C, Date.now()); }

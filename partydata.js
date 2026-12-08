@@ -74,7 +74,7 @@ const AMPHIS_RAID = {
   f: 27, zone: 'lair', k: 'amphis', feat: 'amphis',
   n: '雙頭水蛇', lv: 32, title: '大瀑布的雙頭',
   hp: 450000, atk: 340, def: 90, spd: 62, dex: 200,
-  respawnDays: 14, mist: .55,
+  respawnDays: 21, mist: .55, // 越深越久才重生：歌利亞 14 → 雙頭 21 → 烏戴歐斯 30 → 巴洛爾 50（使用者 12-09）
   regen: { fight: .0015, idle: .02, steam: .08 }, // 同歌利亞：流血／燃燒會停再生
   atkGap: 1.0,
   phases: [

@@ -10,7 +10,8 @@ const c = E.newChar('xs', 'xs', 'sword'); c.online = true; c.log = []; c.loc = {
 H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure(); c.wd = c.wd || {}; WM._pvp.lightView(c); c.wd.god = 'hestia';
 const A = WM._api(), W = A.W, PX = WM._pexp;
 // 把象神眷族和洛基眷族的人搬進來當家人（有前衛、後衛、治療）
-for (const n of W.npcs.filter((x) => ['ganesha', 'loki', 'dian'].includes(x.fam) && x.st !== 'dead')) { n.fam = 'hestia'; n.st = 'town'; n.trap = 0; }
+// 人數、等級固定（12-09 洛基／芙蕾雅補到 200 人、等級偏高後，整個眷族搬來會強到測不出換班）
+for (const n of W.npcs.filter((x) => ['ganesha', 'loki', 'dian'].includes(x.fam) && x.st !== 'dead').slice(0, 18)) { n.fam = 'hestia'; n.st = 'town'; n.trap = 0; n.lv = Math.min(n.lv, 4); }
 { const L = W.npcs.filter((x) => x.fam === 'hestia').sort((a, b) => b.lv - a.lv); for (const n of L.slice(2, 5)) { n.role = 'heal'; n.lv = Math.max(3, n.lv); } for (const n of L.slice(5, 7)) n.role = 'back'; }
 const pool = PX.corpsPool(c).length;
 t('有家人可以帶', pool >= 8, pool);

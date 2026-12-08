@@ -438,4 +438,4 @@ function tryJoin(c) {
 const _bag = (f) => { ensureBags(); return bags[f]; };
 const _reset = (f, o) => { ensureBags(); const B = bags[f]; if (!B) return; B.S = norm(B.G, o || fresh(B.G)); B.M = null; B.T = null; B.emptyT = 0; };
 
-module.exports = { tick, credit, defeat, interrupted, tgName, passable, alive, info, api, view, retreat, inRaid, tryJoin, bagOfChar, bagAt, load, save, _bag, _reset, RAIDS };
+module.exports = { tick, credit, defeat, interrupted, tgName, passable, alive, info, killByNpc, api, view, retreat, inRaid, tryJoin, bagOfChar, bagAt, load, save, _bag, _reset, RAIDS };

@@ -25,7 +25,7 @@ t('家人昨天交 ₣35,000：上限 ₣45,000', my(A).donCap === 45000, my(A).
 s.don = { d: -1, v: 0 }; t('隔天重算', my(A).donLeft === 45000, my(A).donLeft);
 // 里程碑
 const mx = Object.values(WD.HOME).reduce((a, h) => a + h.max, 0);
-t('總等級上限 25', mx === 25 && my(A).homeMax === 25, mx);
+t('總等級上限 27（本部可蓋到 Lv.9：S／SS 級，12-09）', mx === 27 && my(A).homeMax === 27, mx);
 t('五個里程碑', WD.HOME_MS.length === 5 && WD.HOME_MS.map((m) => m.at).join() === '5,10,15,20,25');
 t('一開始沒有名號', my(A).homeT === 0 && my(A).ms.every((m) => !m.ok));
 // 直接蓋：本部 2 級＋各設施，總等級到 5 的那一下有新聞

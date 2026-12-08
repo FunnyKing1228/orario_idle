@@ -18,7 +18,15 @@ t('個人排行照原本的數', Y.whView(c).me.v === 300);
 // 長期勝率：不打 0、少量偶爾贏、大量約一半
 const rate = (pph) => { const E_ = Y.whW(); E_.heat = 1; let win = 0; const N = 60; for (let i = 0; i < N; i++) { E_.st = 'ann'; E_.at = W.sec - 1; Y.whHour(); for (let h = 0; h < 60 && E_.st === 'on'; h++) { W.sec += WM.HOUR; E_.pp += pph / 48; Y.whHour(); } if (E_.last.pos === 1) win++; } return win / N; };
 const r0 = rate(0), r1 = rate(1500), r2 = rate(60000);
-t('沒人打：贏不了', r0 < .1, r0);
+t('沒人打：多半輸（大眷族很強，偶爾還是會贏）', r0 < .3, r0);
+t('有人打比沒人打更常贏', r1 >= r0 && r2 > r0, [r0, r1, r2]);
+{ // 贏太多：下一次出城的人變少；輸了慢慢回來（使用者 12-09）
+  const E2 = Y.whW(); E2.lax = 1; E2.heat = 1; E2.st = 'ann'; E2.at = W.sec - 1; Y.whHour();
+  E2.sc.orario = 1e6; W.sec = E2.at; Y.whHour();
+  t('大勝之後懶散了', E2.lax < .5 && E2.last.pos === 1, E2.lax);
+  const l0 = E2.lax; E2.st = 'ann'; E2.at = W.sec - 1; Y.whHour(); for (const k of Object.keys(E2.sc)) if (k !== 'orario') E2.sc[k] = 1e7; W.sec = E2.at; Y.whHour();
+  t('輸了以後回流一點', E2.last.pos > 1 && E2.lax > l0, [E2.lax, l0]);
+  t('懶散有下限', E2.lax >= Y.WH_LAX.min); }
 t('少量：有輸有贏', r1 > .1 && r1 < .8, r1);
 t('拚命刷也不會穩贏', r2 > .25 && r2 < .75, r2);
 const E_ = Y.whW(); t('heat 在範圍內', E_.heat >= Y.WHT.heatMin && E_.heat <= Y.WHT.heatMax, E_.heat);
