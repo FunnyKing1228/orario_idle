@@ -15,6 +15,13 @@ const LINES = {
   rumor: ['冒險者之間在傳：B{f}「{z}」有一隻{n}，已經有好幾隊人被牠趕回來了。', '公會的櫃台在提醒：B{f}「{z}」出現了不尋常的個體——{n}。', '酒館裡有人拿著繃帶比劃：「B{f} 那隻{n}，跟普通的完全不一樣。」'],
   meet: ['{n}從通道深處慢慢走了出來。牠看著你，像是在等你先動。', '空氣變了。{n}——就是傳聞裡的那一隻。', '其他的怪物都退開了。{n}站在路的正中間。'],
   gone: ['B{f} 那隻{n}不見了。有人說牠回到更深的地方去了。', '聽說 B{f} 的{n}被{fam}的冒險者打倒了。'],
+  // 打倒後懸賞板結算餘韻（不動成長；每人每隻一次）
+  settle: [
+    '【懸賞】公會的人把板上「{n}」那張告示撕下來，在你的名字後面畫了個勾。',
+    '【懸賞】回到櫃台時，懸賞板上那一格空了。職員點頭：「B{f} 那隻，結案了。」',
+    '【懸賞】酒館裡有人拿著舊告示的邊角：「聽說是你把 B{f} 的{n}畫掉的？」',
+    '【懸賞】告示欄上原本貼著{n}的那塊地方，只剩一角膠水印。案子結了。',
+  ],
 };
 const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] != null ? o[k] : ''));
 const bandOf = (f) => Math.floor((f - 1) / NM.band);
@@ -87,6 +94,8 @@ H.on('kill', (c, m) => {
   const it = require('./items').rollDrop(H.api.R, N.f, true, 1); if (it) H.api.pickUp(c, it);
   A.addNews(`【傳聞】B${N.f} 的${N.n}被${c.name}${A.wdOf(c).god ? `（${A.famN(A.wdOf(c).god)}）` : ''}打倒了。`, 'bounty', true);
   gone(N, c);
+  // 懸賞板結算餘韻（不動成長）
+  H.api.log(c, 'sys', fill(A.pick(LINES.settle), { n: N.n, f: N.f }));
   // 打倒特別種累積稱號（同一隻不會再進這裡；不加成長）
   const d = A.wdOf(c); d.nmN = (d.nmN || 0) + 1;
   for (const [n, tn] of NM_TITLE) if (d.nmN === n && nmTitle(c, tn)) {
@@ -109,7 +118,7 @@ function hunt(c, id) {
 H.on('command', (c, m) => (m.a === 'nm_hunt' ? hunt(c, String(m.id)) : undefined));
 H.on('worldView', (c) => {
   const A = X(), sc = S(), d = A.wdOf(c);
-  return { named: { list: sc.list.map((N) => ({ id: N.id, n: N.n, f: N.f, zn: zoneN(N.f, N.z), up: N.up, left: Math.max(0, Math.round((N.until - A.W.sec) / 60)), can: (c.maxFloor || 1) >= N.f, hunt: c.nmHunt === N.id })), hist: sc.hist.slice(-3).reverse(), titles: (d.nmT || []).slice(), nmN: d.nmN || 0 } };
+  return { named: { list: sc.list.map((N) => ({ id: N.id, n: N.n, f: N.f, zn: zoneN(N.f, N.z), up: N.up, left: Math.max(0, Math.round((N.until - A.W.sec) / 60)), can: (c.maxFloor || 1) >= N.f, hunt: c.nmHunt === N.id })), hist: sc.hist.slice(-3).reverse(), titles: (d.nmT || []).slice(), nmN: d.nmN || 0, me: c.name } };
 });
 
-module.exports = { NM, NM_TITLE, S, birth, hour, gone, spawned, hunt, bandOf };
+module.exports = { NM, NM_TITLE, LINES, S, birth, hour, gone, spawned, hunt, bandOf };

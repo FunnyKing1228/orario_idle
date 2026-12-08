@@ -888,7 +888,10 @@
         { const Nm = WH.named; // Y3 傳聞中的特別個體
           if (Nm && Nm.list.length) h += `<div class="cardh">傳聞中的個體</div>` + Nm.list.map((N) => `<div class="wbnt"><div class="wch"><b class="${N.up >= 2 ? 'red' : 'gold'}">${esc(N.n)}</b><span class="dim small">B${N.f}「${esc(N.zn)}」${N.up >= 2 ? '・遠遠超出這一層' : '・比同類強上一截'}</span><span class="sp"></span><span class="dim small">剩約 ${mins(N.left)}</span></div>
             <div class="row">${N.hunt ? '<span class="gold small">你正在找牠</span>' : ''}<button class="btn small ${N.hunt ? '' : 'primary'}" data-wa="nm_hunt" data-wid="${N.id}" ${dis(!N.can, `還沒到過 B${N.f}`)}>${N.hunt ? '回到那裡' : '去找牠'}</button></div></div>`).join('');
-          if (Nm && Nm.hist.length) h += `<div class="dim small">${Nm.hist.map((x) => `B${x.f} ${esc(x.n)}${x.by ? `：${esc(x.by)}打倒` : '：不見了'}`).join('・')}</div>`;
+          if (Nm && Nm.hist.length) h += `<div class="dim small">${Nm.hist.map((x) => {
+            const mine = x.by && Nm.me && x.by === Nm.me;
+            return `B${x.f} ${esc(x.n)}${mine ? '：<b class="gold">你結案了</b>' : x.by ? `：${esc(x.by)}打倒` : '：不見了'}`;
+          }).join('・')}</div>`;
           if (Nm && Nm.titles && Nm.titles.length) h += `<div class="dim small">你的稱號：${Nm.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}${Nm.nmN ? `・打倒 ${Nm.nmN} 隻` : ''}</div>`; }
         if (OI.V) h += sosHtml(OI.V); // 公會的求救單（受困的冒險者）
         const me = OI.V && OI.V.world && OI.V.world.esc;
