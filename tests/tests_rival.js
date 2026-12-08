@@ -57,6 +57,10 @@ c.rival.last -= P.cd + 1; hunt(5); kill(); t('又來了', !!has());
 H.run('town', c); t('回城：算退開', c.rival.on === 0 && c.rival.n === 3 && c.rival.log[c.rival.log.length - 1].res === 'flee');
 // 9. 畫面
 { const v = H.merge('view', c).rival; t('畫面有紀錄', v && v.n === 3 && v.w === 1 && v.l === 1 && v.log[0].res === 'flee', v); }
+// 9b. 一對一：決鬥中旁邊的怪不會加進來
+{ c.rival.last = null; hunt(5); c.hunt = true; kill(); const m3 = has();
+  let extra = 0; for (let i = 0; i < 240; i++) { if (!has()) break; c.spawnIn = 0; c.hp = E.stats(c).maxhp; E.tickChar(c, Date.now()); extra = Math.max(extra, (c.mons || []).filter((x) => !x.rival).length); }
+  t('決鬥中沒有別的怪加進來', !!m3 && extra === 0, extra); if (c.rival.on) RV.end(c, 'flee'); c.mons = []; }
 // 10. sim 裡預設不出現（紅線數字不變）
 { process.env.ORARIO_SIM = '1'; c.rival.last = null; hunt(5); kill(); t('sim 預設不出現', !has()); delete process.env.ORARIO_SIM; }
 P.p = p0;

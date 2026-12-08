@@ -452,7 +452,8 @@ function tickChar(c, now) {
   }
   // 激流（瀑布邊）：每分鐘有機會被沖到下一層
   if (z0.falls && c.state === 'hunt' && rnd() < z0.falls * TICK / 60) { const e = swept(c); if (e) return; }
-  if (c.hunt && !F.paused(c) && !z0.noSpawn && PY().CO().canSpawn(c)) { // 真人組隊：只有隊長叫怪
+  const duel = !!(c.rival && c.rival.on); // 黑角的一對一：旁邊的怪不會來湊熱鬧
+  if (c.hunt && !duel && !F.paused(c) && !z0.noSpawn && PY().CO().canSpawn(c)) { // 真人組隊：只有隊長叫怪
     const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c, z) + (PAS(c, 'lure') ? 1 : 0); // 組隊：每多一位隊友上限 +1
     // 身邊沒怪：很快就找到下一隻（SEARCH 秒內）
     if (!c.mons.length) c.spawnIn = Math.min(c.spawnIn, SEARCH);
@@ -467,7 +468,7 @@ function tickChar(c, now) {
   }
   // 異常事態（樓層主的房間、安全樓層不會發生；W 的相遇也一樣）
   if (!z0.noEv) {
-    if (c.hunt || c.ev.ask || c.ev.cur) { F.tick(c, p); if (c.state !== 'hunt') return; }
+    if (!duel && (c.hunt || c.ev.ask || c.ev.cur)) { F.tick(c, p); if (c.state !== 'hunt') return; }
     H.run('dungeonTick', c, p);
   }
   if (c.state !== 'hunt' || c.loc.town || c.trip) return;
