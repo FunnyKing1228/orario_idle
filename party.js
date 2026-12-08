@@ -200,7 +200,7 @@ const SHARE_K = Number(process.env.SHARE_K || .35);
 const HSHARE = Number(process.env.HSHARE || 2);
 const HP_N = Number(process.env.HP_N || .35);   // 每多一位隊友，新出現的怪 HP +35%
 // 同一場戰鬥裡除了自己的人數（真人組隊時算整場；不然就是自己的 NPC 隊友）
-const nOth = (c) => { const n = CO().others(c); return n == null ? alive(c).length : n; };
+const nOth = (c) => { const n = CO().others(c); return n == null ? Math.min(PD.PARTY_MAX, alive(c).length) : n; }; // 學區實習可能帶很多學生：出怪和成長補償最多照一般隊伍（3 人）算
 // 加權：NPC 隊友（比較弱）和真人隊友各算各的（真人的權重用 sim --humans 校準，讓每個人分到的怪和單人差不多）
 // 真人：怪的數量跟人數成正比（2 人 = 同時在場上限、出怪速度都 ×2），每隻的 HP 照單人（HP_H = 0）
 const HP_H = Number(process.env.HP_H || 0), CAP_H = Number(process.env.CAP_H || 1), RATE_H = Number(process.env.RATE_H || 1);
@@ -401,6 +401,7 @@ function fxAlly(a, m, k, secs) {
 // 隊友倒下：撤退回地面休養（不會死）
 function down(c, a, by) {
   a.ko = true; a.hp = 0; a.fx = {}; a.doing = '倒下';
+  if (a.stu) { for (const m of c.mons) if (m.ag) delete m.ag[tkey(c, m, a.id)]; H.run('stuDown', c, a, by); return; } // 實習生：school.js 處理
   c.party.down[a.id] = now() + PD.DOWN_SECS;
   log(c, 'danger', `${a.n} 被${by}打倒了！${pick(PD.LINES.down).replace('{n}', a.n)}——其他冒險者扶著 ${a.n} 撤回地面休養。`);
   for (const m of c.mons) if (m.ag) delete m.ag[tkey(c, m, a.id)];
@@ -433,14 +434,16 @@ function setParty(c, ids) {
 // 出發（從地面往下走的瞬間，engine.goDungeon 呼叫）：照名單把隊友編進來
 function depart(c) {
   const P = c.party; P.mem = [];
-  if (!P.ids.length) return;
-  const R = roster(c), t = now(), names = [], miss = [];
+  let extra = []; try { extra = H.run('partyExtra', c) || []; } catch (_) { extra = []; } // 學區實習的學生（school.js）：跟在隊伍裡一起打
+  if (!P.ids.length && !extra.length) return;
+  const R = P.ids.length ? roster(c) : [], t = now(), names = [], miss = [];
   for (const id of P.ids) {
     const n = R.find((x) => x.id === id);
     if (!n || P.down[id] > t) { miss.push(id); continue; }
     const a = mkAlly(n); P.mem.push(a); names.push(`${a.n}（${PD.ROLE[a.role].n}）`);
   }
   if (miss.length) { P.ids = P.ids.filter((id) => !miss.includes(id)); log(c, 'sys', `有 ${miss.length} 位隊友這次沒辦法一起去，從隊伍裡拿掉了。`); }
+  for (const x of extra) { const n = normNpc(x); if (!n || P.mem.some((a) => a.id === n.id)) continue; const a = mkAlly(n); a.stu = 1; P.mem.push(a); names.push(`${a.n}（實習生・${PD.ROLE[a.role].n}）`); }
   if (!P.mem.length) return;
   log(c, 'sys', `隊伍出發：${names.join('、')}。`);
   const a0 = pick(P.mem);
@@ -582,7 +585,7 @@ function view(c) {
   const out = {
     px: {
       ids: P.ids, max: PD.PARTY_MAX,
-      mem: P.mem.map((a) => ({ id: a.id, n: a.n, lv: a.lv, role: a.role, rn: PD.ROLE[a.role].n, wt: PD.WT[a.wt].n, hp: Math.max(0, Math.round(a.hp)), maxhp: a.s.maxhp, atb: Math.min(1, a.atb),
+      mem: P.mem.map((a) => ({ id: a.id, stu: !!a.stu, n: a.n, lv: a.lv, role: a.role, rn: PD.ROLE[a.role].n, wt: PD.WT[a.wt].n, hp: Math.max(0, Math.round(a.hp)), maxhp: a.s.maxhp, atb: Math.min(1, a.atb),
         ko: !!a.ko, doing: a.doing, fx: Object.entries(a.fx).filter(([, s]) => s.t > 0).map(([k, s]) => ({ k, n: (AR().STATUS[k] || { n: k }).n, t: Math.ceil(s.t) })), dmg: Math.round(a.dmg), heal: Math.round(a.heal), kills: a.kills })),
       down: Object.entries(P.down).filter(([, v]) => v > t).map(([id, v]) => ({ id, left: Math.ceil(v - t) })),
       res: P.res || null,

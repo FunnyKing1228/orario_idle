@@ -79,6 +79,12 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
     const want = sc.stu.slice(0, 5); for (const x of want) x.aff.sc = 50; want[0].lv = 2; want[1].lv = 1;
     t('一次帶 5 個', E.command(c, { a: 'sch_intern', id: 'all' }) === null && c.intern.sids.length === 5, c.intern && c.intern.sids);
     t('樓層照最低的', c.intern.cap === 5);
+    { const PY = require(ROOT + '/party'); PY.depart(c); const L = c.party.mem.filter((a) => a.stu);
+      t('出發：學生編進隊伍、有血條', L.length === 5 && L.every((a) => a.hp > 0 && a.s.maxhp > 0 && a.s.atk > 0), L.map((a) => [a.n, a.hp]));
+      t('學生照自己的職責出手', L.every((a) => ['front', 'back', 'heal'].includes(a.role)));
+      c.loc = { f: 3, zone: 'main' }; c.mons = []; const a0 = L[0], af0 = want[0].aff.sc;
+      PY.down(c, a0, '哥布林'); t('學生被打倒：退下、好感 −5、不會被後援補位', a0.ko && want.find((x) => x.id === a0.id).aff.sc === af0 - 5 && c.intern.hurt.includes(a0.id) && c.party.mem.length === 5);
+      c.loc = { town: true }; for (const x of want) x.aff.sc = 50; }
     const iv = SC.internView(c); t('行動頁看得到評分和還差幾隻', iv.k === 5 && iv.g === 'C' && iv.next.g === 'B' && iv.next.left === 30, iv);
     c.loc = { f: 3, zone: 'main' }; for (let i = 0; i < 35; i++) H.run('kill', c, {});
     t('過了 30 隻變 B、下一個是 A', SC.internView(c).g === 'B' && SC.internView(c).next.left === 45);

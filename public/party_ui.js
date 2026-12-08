@@ -33,7 +33,7 @@
     const mem = px.mem || [], ids = px.ids || [];
     const sig = [ids, mem.map((a) => [a.id, a.ko]), (px.down || []).map((d) => d.id), town, v.name];
     if (changed('card', sig)) {
-      let h = `<div class="cardh">隊伍 <span class="dim">${1 + (town ? ids.length : mem.length)}/${(px.max || 3) + 1}</span><span class="sp"></span>${town ? '<button class="btn small" data-pa="form">編組</button>' : ''}</div>`;
+      let h = `<div class="cardh">隊伍 <span class="dim">${1 + (town ? ids.length : mem.filter((a) => !a.stu).length)}/${(px.max || 3) + 1}</span>${!town && mem.some((a) => a.stu) ? `<span class="gold small">＋實習生 ${mem.filter((a) => a.stu).length}</span>` : ''}<span class="sp"></span>${town ? '<button class="btn small" data-pa="form">編組</button>' : ''}</div>`;
       h += `<div class="member me"><div class="line"><b>${esc(v.name)}</b><span class="sp"></span><span class="role">你</span></div>
         <div class="line small dim"><span class="msub"></span></div><div class="hpbar thin"><i class="mhp"></i></div><div class="line small"><span class="sp"></span><span class="mhpt"></span></div></div>`;
       if (town) {
@@ -47,7 +47,7 @@
         if (!ids.length) h += '<div class="dim small pempty">一個人。</div>';
       } else {
         for (const a of mem) {
-          h += `<div class="member ally${a.ko ? ' ko' : ''}" data-mid="${esc(a.id)}"><div class="line"><b>${esc(a.n)}</b><span class="sp"></span><span class="role r-${a.role}">${esc(a.rn)}</span></div>
+          h += `<div class="member ally${a.ko ? ' ko' : ''}" data-mid="${esc(a.id)}"><div class="line"><b>${esc(a.n)}</b>${a.stu ? '<span class="gold small">實習生</span>' : ''}<span class="sp"></span><span class="role r-${a.role}">${esc(a.rn)}</span></div>
             <div class="line small dim"><span>Lv${a.lv} ・ ${esc(a.wt)}</span><span class="sp"></span><span class="doing"></span></div>
             <div class="hpbar thin"><i class="ahp"></i></div><div class="atbbar thin"><i class="aatb"></i></div><div class="line small"><span class="afx"></span><span class="sp"></span><span class="ahpt"></span></div></div>`;
         }

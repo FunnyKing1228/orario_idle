@@ -196,16 +196,34 @@ function endIntern(c, why) {
     A.inbox(c, `【學區】實習中你倒下了，${I.n} 也受了傷，被抬回船上。學區的老師把你叫去談了很久。`, 'danger ev');
   } else if (why === 'deep') {
     add(-INT.turnBack);
+    if (c.party && c.party.mem) c.party.mem = c.party.mem.filter((a) => !a.stu);
     H.api.log(c, 'danger', `【學區】${I.n} 在 B${I.cap} 的樓梯口停下來：「老師說不可以再往下……」學生自己折返了。（實習中斷）`);
   } else if (why === 'leave') {
     H.api.log(c, 'sys', `【學區】船要開了，${I.n} 匆匆跑回港口。`);
   } else {
     const G = INT.grade.find(([n]) => I.kills >= n);
     add(G[2]); sp(c, Math.round(G[3] * (1 + .5 * Math.max(0, L.length - 1)))); for (const y of L) y.learn = c.wt;
-    A.inbox(c, `【學區】實習結束。${I.n} 跟著你打倒了 ${I.kills} 隻，評分 ${G[1]}。學區點數 +${Math.round(G[3] * (1 + .5 * Math.max(0, L.length - 1)))}。${INT_BYE[G[1]]}`, 'loot ev');
+    const own = (I.own || []).filter((a) => a.k > 0).sort((x, y) => y.k - x.k);
+    A.inbox(c, `【學區】實習結束。${I.n} 跟著你打倒了 ${I.kills} 隻${own.length ? `（自己出手打倒的：${own.map((a) => `${a.n} ${a.k}`).join('、')}）` : ''}${(I.hurt || []).length ? `，${I.hurt.length} 人受了傷` : ''}，評分 ${G[1]}。學區點數 +${Math.round(G[3] * (1 + .5 * Math.max(0, L.length - 1)))}。${INT_BYE[G[1]]}`, 'loot ev');
   }
   A.W.ver++;
 }
+// 實習生跟在隊伍裡一起打（party.js 出發時編進來）：看得到血條、會出手、會挨打
+H.on('partyExtra', (c) => {
+  const I = c.intern; if (!I) return undefined;
+  const sc = S(), RO = require('./world')._pexp.rosterOf;
+  return sidsOf(I).map((id) => sc.stu.find((x) => x.id === id)).filter(Boolean)
+    .map((s) => ({ ...RO({ id: s.id, n: s.n, lv: s.lv, wt: s.wt, pers: s.pers, role: s.role, fam: 'school', exc: 0 }, 'school'), fam: '學區', line: '「今天請多指教！」' }));
+});
+// 學生自己打倒的數量（隊伍在回地面時會先解散，先記下來）
+H.on('combatTick', (c) => { const I = c.intern; if (!I || !c.party) return; const L = c.party.mem.filter((a) => a.stu); if (L.length) I.own = L.map((a) => ({ n: a.n, k: a.kills || 0 })); });
+// 實習生被打倒：老師的規定是馬上退到安全的地方（好感 −5），隊伍裡顯示「倒下」
+H.on('stuDown', (c, a, by) => {
+  const I = c.intern, sc = S(), s = sc.stu.find((x) => x.id === a.id); if (!I || !s) return;
+  (I.hurt = I.hurt || []).includes(s.id) || I.hurt.push(s.id);
+  s.aff[c.id] = Math.max(0, (s.aff[c.id] || 0) - 5);
+  H.api.log(c, 'danger', `【學區】${s.n} 被${by}打倒了！你把${s.n}拖到牆邊——「對、對不起……」（${s.n}這趟不能再打了）`);
+});
 H.on('kill', (c) => {
   const I = c.intern; if (!I || !c.loc || c.loc.town) return;
   if (c.loc.f > I.cap) return endIntern(c, 'deep');
@@ -234,7 +252,7 @@ function mock(c) {
 function internView(c) {
   const I = c.intern; if (!I) return null;
   const G = INT.grade.find(([n]) => I.kills >= n), i = INT.grade.indexOf(G), N = i > 0 ? INT.grade[i - 1] : null;
-  return { n: I.n, k: sidsOf(I).length, cap: I.cap, kills: I.kills, g: G[1], next: N ? { g: N[1], left: N[0] - I.kills } : null };
+  return { n: I.n, k: sidsOf(I).length, hurt: (I.hurt || []).length, cap: I.cap, kills: I.kills, g: G[1], next: N ? { g: N[1], left: N[0] - I.kills } : null };
 }
 H.on('worldView', (c) => {
   const A = X(), sc = S(), { day } = A.clock(), g = c.wd && c.wd.god;

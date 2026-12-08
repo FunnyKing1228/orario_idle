@@ -49,7 +49,7 @@
   function renderIntern(v, w) {
     const I = w.intern; inp.hidden = !I; if (!I) return;
     const deep = v.loc && v.loc.f > I.cap;
-    inp.innerHTML = `<b class="gold">【實習】</b>${esc(I.n)}跟著你・打倒 <b>${I.kills}</b> 隻・評分 <b>${I.g}</b>${I.next ? `（再 <b>${I.next.left}</b> 隻到 ${I.next.g}）` : ''}・<span class="${deep ? 'red' : 'dim'}">B${I.cap} 以內</span>${v.loc && v.loc.town ? '' : '・回到地面就結算'}`;
+    inp.innerHTML = `<b class="gold">【實習】</b>${esc(I.n)}跟著你${I.hurt ? `<span class="red">（${I.hurt} 人倒下）</span>` : ''}・一起打倒 <b>${I.kills}</b> 隻・評分 <b>${I.g}</b>${I.next ? `（再 <b>${I.next.left}</b> 隻到 ${I.next.g}）` : ''}・<span class="${deep ? 'red' : 'dim'}">B${I.cap} 以內</span>${v.loc && v.loc.town ? '' : '・回到地面就結算'}`;
   }
   const SQ_CLS = { van: 'red', atk: 'orange', sup: 'green', res: 'dim', back: 'cyan', down: 'red' };
   const ROLE_I = { front: '🛡', back: '✦', heal: '✚' };
@@ -563,7 +563,7 @@
         else {
           h += `<div class="cardh">學區停靠中 <span class="dim small">第 ${Sc.yr} 次・還有 ${Sc.left} 天開船</span></div>`;
           h += `<div class="dim small">接待：${Object.values(Sc.host).map((T) => esc(T.n)).join('、')}（每個學生一天一次）。學區點數 ${Sc.pts}</div>`;
-          h += `<div class="small">實習：帶學生下地城，讓他們在旁邊看你打。<b>在 B${Sc.intern ? Sc.intern.cap : '5–7'} 以內打怪</b>（走更深學生會折返），<b>回到地面就結算</b>：打倒越多評分越高（C／B 30 隻／A 80 隻／S 150 隻），好感和學區點數也越多。你倒下的話學生會受傷。</div>`;
+          h += `<div class="small">實習：帶學生下地城一起打——學生會編進你的隊伍（隊伍欄看得到血條），照自己的職責出手、也會挨打；被打倒的學生這趟就退到牆邊。<b>在 B${Sc.intern ? Sc.intern.cap : '5–7'} 以內打怪</b>（走更深學生會折返），<b>回到地面就結算</b>：打倒越多評分越高（C／B 30 隻／A 80 隻／S 150 隻），好感和學區點數也越多。你倒下的話學生會受傷。</div>`;
           if (Sc.intern) { const I = Sc.intern; h += `<div class="small gold">實習中：${esc(I.n)} 跟著你・打倒 <b>${I.kills}</b> 隻・現在評分 <b>${I.g}</b>${I.next ? `，再 <b>${I.next.left}</b> 隻到 ${I.next.g}` : '（最高了）'}。在 B${I.cap} 以內繼續打，回地面結算。</div>`; }
           else if (Sc.wantN) h += `<div class="row"><button class="btn small primary" data-wa="sch_intern" data-wid="all" ${dis(!town, '要在地面')}>帶想來我家的學生一起去（${Sc.wantN} 人）</button><span class="dim small">好感 ${Sc.need} 以上的學生</span></div>`;
           h += `<div class="row"><button class="btn small" data-wa="sch_mock" ${dis(!town || Sc.mockDone, !town ? '要在地面' : '今天比過了')}>模擬戰（三個學生挑戰你）</button></div>`;
