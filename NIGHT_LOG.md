@@ -1439,3 +1439,4 @@
   - 其餘：選主神、下 B1、火花、神意、眷族加成的敘述都順。
 - 測試：tests_topup.js 72 項（五種武器 × 全部種族：HP、精神力都滿；server.js 有呼叫）。
 - 驗證：node tests/run.js 100 檔 2843 項全部通過。mkboot 已還原。server.js／engine.js 有改，8742 要使用者重啟才生效（只影響新創的角色）。
+- commit d905b20
