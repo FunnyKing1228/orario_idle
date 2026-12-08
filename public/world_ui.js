@@ -169,9 +169,12 @@
   OI.always((v) => {
     const w = v.world; if (!w) return;
     if (v.wh) WH = v.wh;
-    // 重要的事要看得見（使用者 12-08）：大亂戰找上你、還沒報名 → 「世界」分頁亮紅點
-    { const M = w.mlOn, need = !!(M && M.can && !M.went && M.st !== 'on' && (!M.sign || (M.st === 'gather' && !M.ready)));
-      for (const b of document.querySelectorAll('#tabs [data-tab=world], [data-subtab=world]')) { b.classList.toggle('tab-alert', need); b.title = need ? (M.sign ? '大亂戰：集合中，回到地面報到' : '大亂戰：還沒報名') : ''; } }
+    // 重要的事要看得見（使用者 12-08）：要你出手的事還沒處理 → 那個分頁亮紅點（滑過去看是什麼事）
+    { const al = { world: [], city: [] }, M = w.mlOn, N = w.nwOn, Wr = w.war;
+      if (M && M.can && !M.went && M.st !== 'on' && (!M.sign || (M.st === 'gather' && !M.ready))) al.world.push(M.sign ? '大亂戰：集合中，回到地面報到' : '大亂戰：還沒報名');
+      if (N && !N.went && !N.signed) al.world.push(N.kind === 'war' ? `城外戰場：${N.n}軍來了，還沒出陣` : `切磋大會：${N.n}，還沒出陣`);
+      if (Wr && !Wr.went && !Wr.signed && (Wr.phase === 'fight' || Wr.phase === 'prep')) al.city.push(`戰爭遊戲：對 ${Wr.aN}，還沒報名`);
+      for (const [k, L] of Object.entries(al)) for (const b of document.querySelectorAll(`#tabs [data-tab=${k}], [data-subtab=${k}]`)) { b.classList.toggle('tab-alert', L.length > 0); b.title = L.join('\n'); } }
     renderPexpRes(w);
     renderSq(v, w);
     renderWarLive(v, w);

@@ -95,7 +95,7 @@ test('只列主手已學的短刀招式；熟練變更即更新，冷卻倒數�
   const f = fixture(); f.v.ax.sn = ['g_bash']; f.v.ax.spells = ['spark']; f.v.ax.mastery.sword = 5000;
   f.open('arts'); f.tick(catalog());
   assert.match(f.html(), /連刺/); assert.match(f.html(), /影縫/);
-  assert.doesNotMatch(f.html(), /背刺|盾牌猛擊|火花|斬鐵/);
+  assert.doesNotMatch(f.html().split('magbox')[0], /背刺|盾牌猛擊|火花|斬鐵/);
   const writes = f.pg.body.writes;
   f.v.ax.cd.d_pin = 4; f.tick(); assert.equal(f.pg.body.writes, writes);
   f.v.ax.mastery.dagger = 4000; f.tick(); assert.match(f.html(), /背刺/);

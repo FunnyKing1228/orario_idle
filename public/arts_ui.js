@@ -89,7 +89,7 @@
         : S.t === 'aoe' ? `加進戰術（敵人數 ≥ ${S.k < .85 ? 3 : 2} 才放）` : S.t === 'heal' ? '加進戰術（低血時治療）' : '加進戰術（精神力夠就放）';
       const add = advanced && ['hit', 'aoe', 'heal', 'buff', 'shield', 'debuff', 'ench', 'summon'].includes(S.t)
         ? `<button class="btn small" data-axgspell="${k}" ${ax.gam.length >= CAT.gmax || inGam ? 'disabled' : ''} title="${esc(tip)}">${inGam ? '已在清單' : '＋戰術'}</button>` : '';
-      return `<div class="spell compact"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc(CAT.elem[S.el] || '')}</span><span class="sp"></span>
+      return `<div class="spell compact"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc((CAT.elem || {})[S.el] || '')}</span><span class="sp"></span>
         <span class="dim small">${S.ch ? `詠唱 ${S.ch}s` : '瞬發'}・精 ${Math.max(1, Math.round(S.mp * (1 - (CAT.spRankK || 0) * (spRank(ax, k).r - 1))))}</span></div>
         ${spDmgLine(ax, k)}<div class="small dim">${esc(S.d)}</div>${add ? `<div class="row">${add}</div>` : ''}</div>`;
     }).join('');
@@ -216,7 +216,7 @@
           !town ? `<button class="btn small" data-axuse="spell:${k}">手動施放</button>` : '',
           `<button class="btn small" data-axforget="${k}" ${town ? '' : 'disabled'} title="${town ? '放回書架，空出一格' : '回到地面才能換魔法'}">收回書架</button>`,
         ].filter(Boolean).join('') : '';
-        slots.push(S ? `<div class="spell"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<span class="sp"></span>
+        slots.push(S ? `<div class="spell"><div class="ah"><b>${esc(S.n)}</b><span class="el">${esc((CAT.elem || {})[S.el])}</span>${rtag(S)}${rkTag(k)}<span class="sp"></span>
             <span class="dim small">精神力 ${mpOf(k, S)}・${S.ch ? `詠唱 ${S.ch} 秒` : '超短文（瞬發）'}</span></div>
             ${spDmgLine(ax, k)}
             <div class="small">${esc(S.d)}</div>
@@ -240,7 +240,7 @@
         <div class="cardh" style="margin-top:10px">書架 <span class="dim small">會的魔法 ${book.length}</span></div>
         ${shelf.map((k) => { const S = CAT.spells[k];
           const why = !town ? '回到地面才能換' : full ? '魔法欄滿了：先按上面的「收回書架」' : '';
-          return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc(CAT.elem[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div>${spDmgLine(ax, k)}</div>
+          return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc((CAT.elem || {})[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div>${spDmgLine(ax, k)}</div>
             <div class="gact"><button class="btn small" data-axeq="${k}" ${town && !full ? '' : 'disabled'} title="${esc(why)}">帶上</button></div></div>`; }).join('') || '<div class="dim small">（書架是空的）</div>'}
         <div class="cardh" style="margin-top:10px">魔導書店 <span class="dim small">${town ? '' : '回到地面才能買'}</span></div>
         <div class="dim small">買回來才知道是哪一本。</div>
