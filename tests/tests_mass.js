@@ -46,6 +46,10 @@ t('信件有交手片段', c.wd.inbox.some((x) => /交手片段/.test(x.s) && /�
 t('戰報存了 acts', Array.isArray(w.mass.acts) && w.mass.acts.length > 0, w.mass.acts && w.mass.acts.length);
 t('倒下的家人去養傷', w.mass.units.filter((u) => u.down && u.side === 'b').every((u) => { const n = W.npcs.find((x) => x.id === u.id); return !n || n.st === 'hurt'; }));
 t('看得到戰報', WM._pvp.heavyView(c).my.lastMass.rounds > 0);
+const scOk = (S) => S && Array.isArray(S.u) && S.u.length > 0 && S.f.length >= 2 && S.f.every((F) => F.h.length === S.u.length && F.l.length === S.u.length && F.l.every((x) => x >= 0 && x <= 2) && F.a.every(([a, b, k]) => a >= 0 && a < S.u.length && b >= 0 && b < S.u.length && k >= 0 && k <= 2)) && S.f.slice(1).some((F) => F.a.length) && S.f[0].a.length === 0 && S.f[S.f.length - 1].h.some((h) => h === 0);
+{ const M = WM._pvp.heavyView(c).my.lastMass; t('戰場重播：每回合誰在哪一路、誰打了誰', scOk(M.scene), M.scene && M.scene.f.length);
+  t('重播：打倒的那一下對象血量歸零', M.scene.f.every((F) => F.a.filter((x) => x[2] === 1).every((x) => F.h[x[1]] === 0)));
+  t('重播：玩家／指揮官有標記', M.scene.u.some((u) => u.c)); }
 // 玩家出陣
 for (const n of W.npcs.filter((x) => x.st === 'hurt')) n.st = 'town';
 const w2 = WM._nw.declareWar('apollo', 'hestia', true); w2.rule = 'siege'; w2.ruleN = '攻城戰'; w2.phase = 'fight'; w2.prize = 1000;

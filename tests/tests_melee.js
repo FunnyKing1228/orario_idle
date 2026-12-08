@@ -78,6 +78,9 @@ t('偉業最多 +3', (c.exc || 0) - e0 <= 3.01);
 t('倒下的家人在養傷', Ev.res.units.filter((u) => u.down && !u.pc).every((u) => { const n = WM._ml.npcById(u.id); return !n || n.st === 'hurt' || n.st === 'dead'; }));
 t('下一場排好了', ML.S().next > A.clock().day);
 t('畫面：上一場的名次', (() => { const v = H.merge('worldView', c).melee; return v.last && v.last.rank.length === fams.length && v.next != null; })());
+const scOk = (S) => S && Array.isArray(S.u) && S.u.length > 0 && S.f.length >= 2 && S.f.every((F) => F.h.length === S.u.length && F.l.length === S.u.length && F.l.every((x) => x >= 0 && x <= 2) && F.a.every(([a, b, k]) => a >= 0 && a < S.u.length && b >= 0 && b < S.u.length && k >= 0 && k <= 2)) && S.f.slice(1).some((F) => F.a.length) && S.f[0].a.length === 0 && S.f[S.f.length - 1].h.some((h) => h === 0);
+{ const v = H.merge('worldView', c).melee.last; t('大亂戰重播：每家都在場上', scOk(v.scene) && fams.every((k) => v.scene.u.some((u) => u.s === k)) && fams.every((k) => v.names[k]), v.scene && v.scene.f.length);
+  t('大亂戰重播：知道我是哪一家', v.mine === g, v.mine); }
 // 8. 戰況：打得久、有來有往（不會一兩回合就結束）
 { const mk = (k, n, lv) => Array.from({ length: n }, (_, i) => ({ id: k + i, n: k + i, lv: lv + (i === 0 ? 1 : 0), role: i % 4 === 3 ? 'heal' : i % 3 === 2 ? 'back' : 'front', cmd: i === 0 }));
   let R = 0; const won = {}, N = 80;

@@ -55,18 +55,29 @@ function deploy(units, sk) {
 }
 
 const alive = (u) => u.hp > 0;
+// 戰場重播（使用者 12-08：「要看得到打鬥過程的場景，這時誰在哪處跟對方戰鬥、誰攻擊了誰」「任何戰鬥都是，不要直接說結果」）
+// 每回合記下：每個人在哪一路、剩幾成血；這回合誰打了誰（0 攻擊、1 打倒、2 治療）。畫面用 world_ui.js 的 sceneHtml 播放。
+function sceneRec(all) {
+  const ix = new Map(all.map((u, i) => [u, i]));
+  const sc = { u: all.map((u) => ({ n: u.n, s: u.side, lv: u.lv || 1, r: u.role, c: u.cmd ? 1 : 0, p: u.pc ? 1 : 0 })), f: [] };
+  let cur = [];
+  const frame = () => { sc.f.push({ h: all.map((u) => Math.max(0, Math.round(u.hp / u.maxhp * 100))), l: all.map((u) => u.lane), a: cur }); cur = []; };
+  return { sc, frame, hit: (u, t, kill) => cur.push([ix.get(u), ix.get(t), kill ? 1 : 0]), heal: (u, t) => cur.push([ix.get(u), ix.get(t), 2]) };
+}
 // mode：'annihilate'（殲滅）、'siege'（a 攻、b 守）
 // o：{ a: [單位], b: [單位], cmdA, cmdB, nameA, nameB, mode, rnd, hpK, lead: { a: 指揮官名, b } }
 function battle(o) {
   const rnd = o.rnd || Math.random, mode = o.mode || 'annihilate';
   const A = o.a.map((u) => mkUnit(u, 'a', o.hpK)), B = o.b.map((u) => mkUnit(u, 'b', o.hpK));
   const all = [...A, ...B], side = { a: A, b: B };
+  let rec = null; // 站好位置之後才開始錄
   // 策略：雙方各自猜。先決定 b（守方／被宣戰的一方）的直覺，再讓 a 去讀；b 也有機會讀 a
   let a1, b1;
   if (o.strat) { a1 = { ...o.strat.a }; b1 = { ...o.strat.b }; } // 已經排好的陣（玩家先打完自己那一路）
   else { const b0 = pickStrat(B, 0, null, rnd); a1 = pickStrat(A, o.cmdA, b0.k, rnd); b1 = pickStrat(B, o.cmdB, a1.k, rnd); }
   const strat = { a: a1, b: b1 };
   deploy(A, a1.k); deploy(B, b1.k);
+  rec = sceneRec(all); rec.frame();
   const ck = { a: STRAT[a1.k].beats === b1.k ? COUNTER_K : 1, b: STRAT[b1.k].beats === a1.k ? COUNTER_K : 1 };
   const log = [], snaps = [], hl = [], acts = [];
   const nm = { a: o.nameA || '攻方', b: o.nameB || '守方' };
@@ -100,7 +111,7 @@ function battle(o) {
       let here = foes.filter((f) => f.lane === lane);
       if (u.role === 'heal') {
         const L = mates.filter((m) => m.lane === lane && m.hp < m.maxhp);
-        if (L.length) { const t = L.sort((p, q) => p.hp / p.maxhp - q.hp / q.maxhp)[0]; const h = Math.min(t.maxhp - t.hp, u.atk * 1.6 * (.8 + rnd() * .4)); t.hp += h; u.healed += h; continue; }
+        if (L.length) { const t = L.sort((p, q) => p.hp / p.maxhp - q.hp / q.maxhp)[0]; const h = Math.min(t.maxhp - t.hp, u.atk * 1.6 * (.8 + rnd() * .4)); t.hp += h; u.healed += h; if (rec) rec.heal(u, t); continue; }
       }
       let flankK = 1;
       if (!here.length) {
@@ -122,7 +133,7 @@ function battle(o) {
       if (strat[u.side].k === 'bait' && lane !== 1 && r >= 3) { const mid = foes.filter((f) => f.lane === 1).length; if (mid >= 2) k *= 1.2; }
       if (strat[u.side].k === 'flank' && flankK > 1) k *= 1.1;                                     // 包圍：夾擊
       const d = u.atk * k * (.8 + rnd() * .4);
-      tg.hp -= d; u.dealt += d; tg.taken += d;
+      tg.hp -= d; u.dealt += d; tg.taken += d; rec.hit(u, tg, tg.hp <= 0);
       const kill = tg.hp <= 0;
       hits.push({ lane, an: u.n, bn: tg.n, aid: u.id, bid: tg.id, side: u.side, d, pct: d / tg.maxhp, left: Math.max(0, tg.hp / tg.maxhp), kill, cmd: !!tg.cmd, up: (tg.lv || 1) - (u.lv || 1) });
       if (kill) {
@@ -150,6 +161,7 @@ function battle(o) {
     }
     // 指揮官倒了：士氣下滑（之後傷害 −10%）
     for (const s of ['a', 'b']) { const c = side[s].find((u) => u.cmd); if (c && !alive(c) && !c.moraled) { c.moraled = 1; strat[s].k2 = .9; say(r, `${nm[s]}的指揮官倒下了，陣線開始動搖。`, 'hot'); } }
+    rec.frame();
     snaps.push({ r, lanes: [0, 1, 2].map((i) => ({
       a: A.filter((u) => alive(u) && u.lane === i).length, b: B.filter((u) => alive(u) && u.lane === i).length,
       ah: Math.round(A.filter((u) => u.lane === i).reduce((s2, u) => s2 + u.hp, 0)), bh: Math.round(B.filter((u) => u.lane === i).reduce((s2, u) => s2 + u.hp, 0)),
@@ -168,7 +180,7 @@ function battle(o) {
     else { const ha = A.reduce((s, u) => s + u.hp / u.maxhp, 0) / A.length, hb = B.reduce((s, u) => s + u.hp / u.maxhp, 0) / B.length; win = ha >= hb ? 'a' : 'b'; say(MAX_R, `時間到。神會看了看雙方還站著的人——判定${nm[win]}獲勝。`, 'hot'); }
   }
   const mvp = [...all].filter((u) => u.side === win).sort((p, q) => (q.kills.length * 1000 + q.dealt + q.healed) - (p.kills.length * 1000 + p.dealt + p.healed))[0] || null;
-  return { win, rounds: snaps.length, strat: { a: { ...a1, n: STRAT[a1.k].n }, b: { ...b1, n: STRAT[b1.k].n } }, counter: ck, log, snaps, acts, hl, mvp: mvp && { id: mvp.id, n: mvp.n, kills: mvp.kills.length },
+  return { scene: rec.sc, win, rounds: snaps.length, strat: { a: { ...a1, n: STRAT[a1.k].n }, b: { ...b1, n: STRAT[b1.k].n } }, counter: ck, log, snaps, acts, hl, mvp: mvp && { id: mvp.id, n: mvp.n, kills: mvp.kills.length },
     units: all.map((u) => ({ id: u.id, n: u.n, side: u.side, lv: u.lv, role: u.role, lane: u.lane, hp: Math.round(u.hp), maxhp: u.maxhp, down: u.down, kills: u.kills, dealt: Math.round(u.dealt), healed: Math.round(u.healed), pc: !!u.pc, cmd: !!u.cmd })), flag: mode === 'siege' ? Math.max(0, Math.round(flag / (flag0 || 1) * 100)) : null };
 }
 
@@ -194,6 +206,7 @@ function royal(o) {
     deploy(U, st.k); if (sd.lanes) for (const u of U) if (sd.lanes[u.id] != null) u.lane = sd.lanes[u.id];
   }
   const all = S.flatMap((sd) => sideU[sd.k]);
+  const rec = sceneRec(all); rec.frame();
   const log = [], snaps = [], hl = [], out = [];
   const say = (r, s, cls) => log.push({ r, s, c: cls || '' });
   for (const l of o.pre || []) say(0, l, 'hot');
@@ -212,7 +225,7 @@ function royal(o) {
       let lane = u.lane, here = foes.filter((f) => f.lane === lane);
       if (u.role === 'heal') {
         const L = sideU[u.side].filter((m) => alive(m) && m.lane === lane && m.hp < m.maxhp);
-        if (L.length) { const t = L.sort((p, q) => p.hp / p.maxhp - q.hp / q.maxhp)[0]; const h = Math.min(t.maxhp - t.hp, u.atk * 1.6 * (.8 + rnd() * .4)); t.hp += h; u.healed += h; continue; }
+        if (L.length) { const t = L.sort((p, q) => p.hp / p.maxhp - q.hp / q.maxhp)[0]; const h = Math.min(t.maxhp - t.hp, u.atk * 1.6 * (.8 + rnd() * .4)); t.hp += h; u.healed += h; if (rec) rec.heal(u, t); continue; }
       }
       let flankK = 1;
       if (!here.length) {
@@ -231,7 +244,7 @@ function royal(o) {
       if (strat[u.side].k === 'center' && lane === 1 && r <= 6) k *= 1.15;
       if (strat[u.side].k === 'flank' && flankK > 1) k *= 1.1;
       const d = u.atk * k * (.8 + rnd() * .4);
-      tg.hp -= d; u.dealt += d; tg.taken += d; tg.foe = u.id;
+      tg.hp -= d; u.dealt += d; tg.taken += d; tg.foe = u.id; rec.hit(u, tg, tg.hp <= 0);
       if (tg.hp <= 0) {
         tg.hp = 0; tg.down = r; u.kills.push(tg.id);
         const up = (tg.lv || 1) - (u.lv || 1);
@@ -242,6 +255,7 @@ function royal(o) {
     }
     for (const sd of S) { const c = sideU[sd.k].find((u) => u.cmd); if (c && !alive(c) && !c.moraled) { c.moraled = 1; strat[sd.k].k2 = .9; say(r, `${nm[sd.k]}的指揮官倒下了，陣線開始動搖。`, 'hot'); } }
     for (const sd of S) if (!out.includes(sd.k) && !sideU[sd.k].some(alive)) { out.push(sd.k); say(r, `${nm[sd.k]}全員倒下，退出戰場。`, 'hot'); }
+    rec.frame();
     snaps.push({ r, lanes: [0, 1, 2].map((i) => Object.fromEntries(S.map((sd) => [sd.k, sideU[sd.k].filter((u) => alive(u) && u.lane === i).length]))) });
   }
   // 名次：最後站著的在前；時間到的照剩下的血；先倒下的排在後面
@@ -251,7 +265,7 @@ function royal(o) {
   if (standing.length > 1) say(MAX_R, `時間到。眾神看了看還站著的人——${nm[rank[0]]}留下最多人。`, 'hot');
   else say(r, `${nm[rank[0]]}是最後還站著的眷族！`, 'hot');
   const mvp = all.filter((u) => u.side === rank[0]).sort((p, q) => (q.kills.length * 1000 + q.dealt + q.healed) - (p.kills.length * 1000 + p.dealt + p.healed))[0] || null;
-  return { rank, rounds: snaps.length, strat: Object.fromEntries(S.map((sd) => [sd.k, { k: strat[sd.k].k, n: STRAT[strat[sd.k].k].n }])), log, snaps, hl, mvp: mvp && { id: mvp.id, n: mvp.n, kills: mvp.kills.length, side: mvp.side },
+  return { scene: rec.sc, rank, rounds: snaps.length, strat: Object.fromEntries(S.map((sd) => [sd.k, { k: strat[sd.k].k, n: STRAT[strat[sd.k].k].n }])), log, snaps, hl, mvp: mvp && { id: mvp.id, n: mvp.n, kills: mvp.kills.length, side: mvp.side },
     units: all.map((u) => ({ id: u.id, n: u.n, side: u.side, lv: u.lv, role: u.role, lane: u.lane, hp: Math.round(u.hp), maxhp: u.maxhp, down: u.down, kills: u.kills, dealt: Math.round(u.dealt), healed: Math.round(u.healed), pc: !!u.pc, cmd: !!u.cmd })) };
 }
 // 亂戰開打前的站位（玩家要知道自己在哪一路、會碰上誰）
