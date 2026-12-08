@@ -42,6 +42,7 @@ t('不能出兩次', (() => { const r = cmd(A1, { a: 'w_wargo' }); return typeof
 t('開戰後不能下注', typeof cmd(S1, { a: 'w_bet', war: w.id, side: 'b', n: 500 }) === 'string');
 X.arenaEnd(A1, false, '倒下'); // 這裡直接當 A1 打了 0 場
 t('記分', w.score.a && w.score.a.n === 0);
+t('第 1 次出陣稱號', A1.wd.warN === 1 && (A1.wd.warT || []).includes('走過鬥技場的人') && A1.log.some((l) => /走過鬥技場的人/.test(l.s)));
 WM._pvp.pvpScore(w, A2, 3); w.went.push('a2');
 t('最好的成績', w.score.a.n === 3 && w.score.a.by === 'a2');
 t('守方看到比分', X.lightView(B1).war.score.foe.n === 3);
@@ -67,4 +68,13 @@ W.fam[ka].pvpCd = 0; cmd(A1, { a: 'w_pvp', k: kb }); const w4 = W.wars.find((x) 
 cmd(B1, { a: 'w_war', ans: 'accept' }); w4.until = W.sec - 1; X.warHour();
 X.pvpScore(w4, B1, 2); w4.went.push('b1'); w4.until = W.sec - 1; X.warHour();
 t('時間到只有一方出戰', w4.phase === 'done' && w4.win === kb);
+// 第 5 次出陣稱號
+{ const wx = WM._nw.wx; A1.wd.warN = 4; A1.wd.warT = ['走過鬥技場的人']; A1.log = [];
+  wx(A1).arena = { mode: 'war', wid: 'x', list: [], i: 0 };
+  X.arenaEnd(A1, false, '倒下');
+  t('第 5 次出陣稱號', A1.wd.warN === 5 && (A1.wd.warT || []).includes('戰爭遊戲的常客') && A1.log.some((l) => /戰爭遊戲的常客/.test(l.s)));
+  const nTitle = A1.log.filter((l) => /戰爭遊戲的常客/.test(l.s)).length;
+  A1.wd.warN = 4; wx(A1).arena = { mode: 'war', wid: 'x', list: [], i: 0 }; X.arenaEnd(A1, false, '倒下');
+  t('出陣稱號不重複', A1.wd.warT.filter((x) => x === '戰爭遊戲的常客').length === 1 && A1.log.filter((l) => /戰爭遊戲的常客/.test(l.s)).length === nTitle);
+}
 console.log(`tests_pvp: ${pass} pass, ${fail} fail`); if (fail) process.exit(1);
