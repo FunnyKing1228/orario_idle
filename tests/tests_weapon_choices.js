@@ -13,7 +13,19 @@ function ctx(wt, fav = null) {
   const tg = { id: 1, n: '目標', hp: 80, maxhp: 100, atb: .2, acted: true, st: {}, ch: null };
   c.mons = [tg]; c.hp = 80;
   const ready = k => AD.ART_ORDER[wt].includes(k) && !c.arts.cd[k];
-  const usable = (act) => act === 'flee' || act === 'attack' || act.startsWith('art:') || act.startsWith('spell:');
+  const on = (st, k) => st?.[k]?.t > 0;
+  const usable = (act) => {
+    if (act === 'flee' || act === 'attack' || act.startsWith('art:')) return true;
+    if (!act.startsWith('spell:')) return false;
+    const S = AD.SPELLS[act.slice(6)]; if (!S) return false;
+    if (S.t === 'heal') return c.hp < p.maxhp;
+    if (S.t === 'buff') return !on(c.arts.st, S.buff[0]);
+    if (S.t === 'shield') return !on(c.arts.st, 'shield');
+    if (S.t === 'regen') return !on(c.arts.st, 'regen') && c.hp < p.maxhp;
+    if (S.t === 'ench') return !on(c.arts.st, 'infuse') && !!c.mons.length;
+    if (S.t === 'summon') return !on(c.arts.st, 'summon') && !!c.mons.length;
+    return true;
+  };
   const strong = m => !!(m.elite || m.rare || m.boss);
   const tags = m => m.tags || [];
   const opt = (extra = {}) => ({ wt, favorite: fav, breaths: 0, sweepOK: true, ready, usable, strong, tags, tele: () => null, ...extra });
@@ -124,6 +136,38 @@ test('法杖節奏可用已裝備攻擊咒文，不硬塞未裝備的重咒', ()
   assert.equal(choose({ breaths: 1 }).a, 'spell:spark');
   c.arts.spells = ['heal']; // 沒有攻擊咒文就退回普攻
   assert.equal(choose({ breaths: 1 }).a, 'attack');
+});
+test('劍士裝了強化／附魔會自動補上，不用手排', () => {
+  const { c, p, tg, choose } = ctx('sword');
+  c.arts.spells = ['valor', 'flamecoat', 'spark'];
+  tg.hp = 90;
+  assert.equal(choose().a, 'spell:valor');
+  c.arts.st.valor = { t: 20 };
+  assert.equal(choose().a, 'spell:flamecoat');
+  c.arts.st.infuse = { t: 20, v: 'fire', n: 5 };
+  // 附魔還在：有武技就打武技，不硬丟輸出咒
+  for (const k of Object.keys(require('../artsdata').ARTS)) if (k !== 's_cross') c.arts.cd[k] = 99;
+  assert.equal(choose().a, 'art:s_cross');
+});
+test('流派附魔斷了會先補屬性咒，範圍夠怪才放', () => {
+  const { c, tg, choose } = ctx('sword');
+  c.arts.sn = { s_infuse: 1 };
+  c.arts.spells = ['cutter', 'spark'];
+  tg.hp = 90;
+  assert.equal(choose().a, 'spell:spark'); // 一隻怪：瞬發屬性攻擊補附魔
+  c.arts.st.infuse = { t: 20, v: 'fire', n: 3 };
+  c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }, { ...tg, id: 3, hp: 50, maxhp: 100 });
+  for (const k of Object.keys(require('../artsdata').ARTS)) c.arts.cd[k] = 99;
+  assert.equal(choose().a, 'spell:cutter');
+});
+test('低血會自動放治療／護盾咒', () => {
+  const { c, tg, choose } = ctx('heavy');
+  c.arts.spells = ['aegis', 'heal'];
+  c.hp = 40; tg.hp = 90;
+  for (const k of Object.keys(require('../artsdata').ARTS)) c.arts.cd[k] = 99;
+  assert.equal(choose().a, 'spell:heal');
+  c.arts.spells = ['aegis'];
+  assert.equal(choose().a, 'spell:aegis');
 });
 process.exitCode = fail ? 1 : 0;
 console.log(`${pass} 通過，${fail} 失敗`);
