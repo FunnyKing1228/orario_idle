@@ -167,6 +167,13 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wmbar.me i { right: 0; background: var(--cyan, #5bc0de); }
 .wmbar.foe i { left: 0; background: var(--red, #d9534f); }
 .wmlog { border-top: 1px dashed var(--line); padding-top: 4px; min-height: 8em; }
+.wmwho { display: flex; flex-direction: column; gap: 2px; font-size: .86em; margin: 2px 0 4px; }
+.wmwho .me { color: var(--cyan, #5bc0de); }
+.wmwho .foe { color: var(--red, #d9534f); }
+.wmscene { border-top: 1px dashed var(--line); padding-top: 4px; display: flex; flex-direction: column; gap: 2px; font-size: .92em; }
+.wmact.kill { color: var(--gold, #c9a227); font-weight: 600; }
+.wmact.hit { opacity: .95; }
+.wmlog .hit { opacity: .9; }
 /* W5 遠征小隊 */
 .wsq { border: 1px solid var(--line); padding: 6px 8px; margin: 6px 0; display: flex; flex-direction: column; gap: 5px; }
 .wsqh { display: flex; gap: 8px; align-items: baseline; }

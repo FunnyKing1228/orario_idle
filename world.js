@@ -3299,17 +3299,18 @@ function massWar(w, pcs, o2) {
   if (!o2.c && !(pcs || []).length) { const cb0 = CMD().commander(w.b); w.by = `${cb0 ? cb0.n + '帶著' : ''}家人 ${B.length} 人`; }
   const ca = CMD().commander(w.a), cb = CMD().commander(w.b);
   const r = SQ().battle({ strat: o2.strat, pre: o2.pre, a: A, b: B, mode: w.rule, rnd, cmdA: ca ? CMD().cmdOf(ca) : 0, cmdB: cb ? CMD().cmdOf(cb) : 0, nameA: famN(w.a), nameB: famN(w.b), lead: { a: ca && ca.n, b: cb && cb.n } });
-  w.mass = { mode: w.rule, win: r.win, rounds: r.rounds, strat: r.strat, log: r.log, snaps: r.snaps, units: r.units, hl: r.hl, mvp: r.mvp, flag: r.flag, at: W.sec };
+  w.mass = { mode: w.rule, win: r.win, rounds: r.rounds, strat: r.strat, log: r.log, snaps: r.snaps, acts: r.acts || [], units: r.units, hl: r.hl, mvp: r.mvp, flag: r.flag, at: W.sec };
   { const s_ = famState(w.b); if (s_) s_.lastMass = { ...w.mass, id: w.id, aN: famN(w.a), bN: famN(w.b), ruleN: w.ruleN, day: clock().day, won: r.win === 'b' }; } // 戰報（眷族總覽可以重播）
   // 倒下的家人要躺幾個小時
   for (const u of r.units) if (u.down && !u.pc) { const n = npcById(u.id); if (n && alive(n) && n.st !== 'exp' && n.st !== 'party') { n.st = 'hurt'; n.rest = 3 + Math.floor(rnd() * 6); } }
-  const hot = r.log.filter((l) => l.c === 'hot' || l.c === 'cmd').slice(0, 10).map((l) => l.s);
+  const hot = r.log.filter((l) => l.c === 'hot' || l.c === 'cmd').slice(0, 8).map((l) => l.s);
+  const scenes = r.log.filter((l) => l.c === 'hit').slice(0, 16).map((l) => l.s);
   // W4d：戰場上的高光上新聞；玩家在陣裡打倒高等級的人也算偉業（每人 1，最多 3）
   { const H1 = r.hl.find((h) => h.k === '1vN' && h.n >= 4) || r.hl.find((h) => h.k === 'up' && h.gap >= 2) || r.hl.find((h) => h.k === 'cmdDown');
     const un = (id) => r.units.find((u) => u.id === id) || {};
     if (H1) addNews(H1.k === '1vN' ? `【戰爭遊戲】${un(H1.u).n}（${H1.side === 'a' ? famN(w.a) : famN(w.b)}）一個人擋住了 ${H1.n} 個人。` : H1.k === 'up' ? `【戰爭遊戲】Lv.${un(H1.u).lv} 的${un(H1.u).n}打倒了 Lv.${un(H1.t).lv} 的${un(H1.t).n}！` : `【戰爭遊戲】${un(H1.u).n}突破陣線，打倒了對方的指揮官${un(H1.t).n}。`, 'war');
     if (o2.c) { const n = r.hl.filter((h) => h.k === 'up' && h.u === 'pc:' + o2.c.id).length; if (n) A.addExc(o2.c, Math.min(3, n), '在戰爭遊戲的亂戰中打倒了高等級的對手'); } }
-  for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲・${w.ruleN}】雙方全員上場。\n${hot.join('\n')}`, 'ev');
+  for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲・${w.ruleN}】雙方全員上場。\n── 指揮與高光 ──\n${hot.join('\n')}\n── 交手片段 ──\n${scenes.length ? scenes.join('\n') : '（這一場幾乎沒留下單人交手紀錄。）'}\n完整過程可在眷族總覽一回合一回合重播。`, 'ev');
   pcWarEnd(w, r.win === 'b', o2.c || null, r.win === 'b' ? null : w.rule === 'siege' ? `${famN(w.a)}拔下了城上的旗子` : `家人一個接一個倒下了`);
   return r;
 }

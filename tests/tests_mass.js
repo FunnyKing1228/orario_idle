@@ -27,6 +27,9 @@ const P = Q.plan({ a: mk('a', [2, 2, 2, 2, 2]), b: mk('b', [2, 2, 2, 2, 2]), rnd
 t('排陣：三路都有人或照策略分配', P.A.every((u) => u.lane >= 0 && u.lane <= 2) && Q.STRAT[P.strat.a.k]);
 const forced = Q.battle({ a: mk('a', [2, 2, 2]), b: mk('b', [2, 2, 2]), rnd, strat: { a: { k: 'hold' }, b: { k: 'center' } }, pre: ['開場'] });
 t('可以指定策略、加開場戰報', forced.strat.a.k === 'hold' && forced.strat.b.k === 'center' && forced.log[0].s === '開場');
+t('戰報有交手過程（誰攻向誰）', r1.log.some((l) => l.c === 'hit' && /攻向|打倒/.test(l.s)), r1.log.filter((l) => l.c === 'hit').slice(0, 3));
+t('交手紀錄 acts 有路名與雙方', Array.isArray(r1.acts) && r1.acts.length > 0 && r1.acts.every((a) => a.an && a.bn && a.lane >= 0), r1.acts.length);
+t('快照寫出各路還站著的人', r1.snaps.every((s) => s.lanes.every((L) => Array.isArray(L.aWho) && Array.isArray(L.bWho))));
 // 世界：洛基 → 赫斯緹雅（玩家眷族）
 const world = { chars: {} };
 const c = E.newChar('ms', 'ms', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = 2; world.chars.ms = c;
@@ -39,6 +42,8 @@ WM._pvp.famWar(w);
 t('沒人出陣：全員戰打完', w.phase === 'done' && w.mass && w.mass.log.length > 5);
 t('戰報存在眷族裡', A.famState('hestia').lastMass && A.famState('hestia').lastMass.id === w.id);
 t('寄了戰報', c.wd.inbox.some((x) => /全員上場/.test(x.s)));
+t('信件有交手片段', c.wd.inbox.some((x) => /交手片段/.test(x.s) && /攻向|打倒/.test(x.s)), (c.wd.inbox.find((x) => /全員上場/.test(x.s)) || {}).s);
+t('戰報存了 acts', Array.isArray(w.mass.acts) && w.mass.acts.length > 0, w.mass.acts && w.mass.acts.length);
 t('倒下的家人去養傷', w.mass.units.filter((u) => u.down && u.side === 'b').every((u) => { const n = W.npcs.find((x) => x.id === u.id); return !n || n.st === 'hurt'; }));
 t('看得到戰報', WM._pvp.heavyView(c).my.lastMass.rounds > 0);
 // 玩家出陣
