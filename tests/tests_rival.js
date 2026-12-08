@@ -62,6 +62,12 @@ H.run('town', c); t('回城：算退開', c.rival.on === 0 && c.rival.n === 3 &&
 { c.rival.last = null; hunt(5); c.hunt = true; kill(); const m3 = has();
   let extra = 0; for (let i = 0; i < 240; i++) { if (!has()) break; c.spawnIn = 0; c.hp = E.stats(c).maxhp; E.tickChar(c, Date.now()); extra = Math.max(extra, (c.mons || []).filter((x) => !x.rival).length); }
   t('決鬥中沒有別的怪加進來', !!m3 && extra === 0, extra); if (c.rival.on) RV.end(c, 'flee'); c.mons = []; }
+// 9c. 怪潮的樓層：一對一時整波怪也不會湧進來（以前偶爾會多 3 隻）
+{ const D = require(ROOT + '/data'), ao = D.areaOf; D.areaOf = (f, z) => ({ ...ao(f, z), tide: 1 });
+  c.rival.last = null; hunt(5); c.hunt = true; kill(); const m4 = has(); c.tideIn = 0;
+  let extra = 0; for (let i = 0; i < 40; i++) { if (!has()) break; c.spawnIn = 99; c.hp = E.stats(c).maxhp; E.tickChar(c, Date.now()); extra = Math.max(extra, (c.mons || []).filter((x) => !x.rival).length); }
+  t('怪潮樓層：決鬥中也沒有怪潮', !!m4 && extra === 0, [!!m4, extra]); if (c.rival.on) RV.end(c, 'flee'); c.mons = [];
+  c.tideIn = 0; c.hunt = true; E.tickChar(c, Date.now()); t('怪潮樓層：沒決鬥時怪潮照來', c.mons.length >= 3, c.mons.length); c.mons = []; D.areaOf = ao; }
 // 10. sim 裡預設不出現（紅線數字不變）
 { process.env.ORARIO_SIM = '1'; c.rival.last = null; hunt(5); kill(); t('sim 預設不出現', !has()); delete process.env.ORARIO_SIM; }
 P.p = p0;
