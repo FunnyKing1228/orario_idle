@@ -54,6 +54,8 @@ t('別的區域不會出現', (() => { const L = c.loc; c.loc = { f: N.f, zone: 
   t('最近的偉業有記', (c.excLog || []).some((x) => x.why.includes(N.n)));
   t('牠不在了、留下紀錄', !sc.list.includes(N) && sc.hist.some((h) => h.by === c.name && h.n === N.n));
   t('新聞寫誰打倒的', W.news.some((n) => JSON.stringify(n).includes(`被${c.name}`)));
+  t('懸賞板結算餘韻', c.log.some((l) => /【懸賞】/.test(l.s) && /告示|結案|畫掉|膠水/.test(l.s)), c.log.map((l) => l.s));
+  t('畫面：你結案了', (() => { const v = H.merge('worldView', c).named; return v.me === c.name && v.hist.some((h) => h.by === c.name && h.n === N.n); })());
   t('不再找牠', c.nmHunt == null);
   t('段落進入冷卻', sc.next[NM.bandOf(N.f)] > W.sec);
   t('第 1 隻特別種稱號', c.wd.nmN === 1 && (c.wd.nmT || []).includes('追傳聞的人') && c.log.some((l) => /追傳聞的人/.test(l.s))); }

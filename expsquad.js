@@ -6,9 +6,10 @@
 //   主攻：清掉圍上來的怪（戰果算進遠征）
 //   支援：治療補所有小隊的血；Lv.3 以上的治療展開「領域回復」，你也一直回血；法師給全體加攻擊與防禦（看等級）
 //   後備：在後面待命；前面的小隊血掉到撤退線，就上去換人
-// 指揮越高：撤退線抓得越準（早一點換下來，不會整隊倒下）、支援的效果越好。整個遠征結束時指揮官會成長（command.js）。
+//   遊擊（jr）：支援有餘韻、指揮夠時，指揮官讓後輩也上去清怪（血壓一上來就收回後備）
+// 指揮越高：撤退線抓得越準、支援越好、越敢讓後輩上場。整個遠征結束時指揮官會成長（command.js）。
 // 小隊只在你戰鬥的時候行動（每 3 秒一步）。你本人在「前線」，不佔編號小隊——眼前的怪由你（和前線隊員）打；
-// 先鋒替你擋傷害、主攻清周圍（戰果加總）、支援補血、後備換班。出怪上限／速度會跟著先鋒主攻抬高，場上才不會空。
+// 先鋒替你擋傷害、主攻清周圍（戰果加總）、支援補血、後備換班／餘韻時遊擊。出怪上限／速度會跟著前線抬高。
 'use strict';
 const H = require('./hooks');
 const WM = () => require('./world');
@@ -16,8 +17,8 @@ const CM = () => require('./command');
 const SQ = () => require('./squad');
 
 const STEP = 3;            // 秒
-const DUTY = { van: '先鋒', atk: '主攻', sup: '支援', res: '後備' };
-const DUTY_HIT = { van: 1, atk: .55, sup: .2, res: 0 };
+const DUTY = { van: '先鋒', atk: '主攻', sup: '支援', res: '後備', jr: '遊擊' };
+const DUTY_HIT = { van: 1, atk: .55, jr: .4, sup: .2, res: 0 };
 const DEEP = 25;           // 這一層以後怪物更兇
 const DEEP_K = { dmg: 1.2, spd: 1.15, aggro: .3 };
 const VAN_K = .85;         // 先鋒擋在前面：你受到的傷害
@@ -30,15 +31,26 @@ function px() { return WM()._pexp; }
 // 指揮官：後援隊（和前線的家人）裡指揮最高的
 function cmdrOf(L) { let best = null, bv = -1; for (const n of L) { const v = CM().cmdOf(n); if (v > bv) { bv = v; best = n; } } return best; }
 
-// 編隊：依角色平均分配（每隊盡量有前衛、治療），強的隊當先鋒，治療最多的當支援
+// 指揮＋治療決定「除了先鋒／主攻外還敢讓幾隊上去打」（其餘留後備換班）
+function jrSlots(cmd, healN, spare) {
+  if (spare <= 0) return 0;
+  if (healN < 1) return 0; // 沒治療就保守，全留後備
+  let n = Math.floor(cmd / 45);           // 指揮 45／90／135… 各多一隊
+  if (healN >= 2) n += 1;
+  if (healN >= 3) n += 1;
+  if (cmd >= 70 && healN >= 2) n += 1;    // 指揮好又有餘韻治療：再多放一隊
+  return Math.min(spare, Math.max(0, n));
+}
+// 編隊：依角色平均分配（每隊盡量有前衛、治療），強的隊當先鋒，治療最多的當支援；餘下依指揮／治療決定主攻 vs 後備
 function form(x) {
   const ns = px().corpsOf(x).filter((n) => n.st === 'exp');
   if (ns.length < 2) return null;
-  const cm = cmdrOf(ns), N = Math.max(1, Math.round(ns.length / 4));
+  const cm = cmdrOf(ns), N = Math.max(1, Math.round(ns.length / 4)), cmd = cm ? CM().cmdOf(cm) : 0;
   const by = (r) => ns.filter((n) => (n.role || 'front') === r).sort((a, b) => b.lv - a.lv);
   const groups = Array.from({ length: N }, () => []);
   let i = 0; for (const n of [...by('front'), ...by('heal'), ...by('back')]) { groups[i % N].push(n); i++; }
   const pw = (g) => g.reduce((s, n) => s + P(n.lv), 0), heals = (g) => g.filter((n) => n.role === 'heal').length;
+  const healN = ns.filter((n) => n.role === 'heal').length;
   const order = groups.map((g, k) => ({ g, k })).filter((o) => o.g.length);
   const duty = {};
   if (order.length === 1) duty[order[0].k] = 'van';
@@ -46,7 +58,16 @@ function form(x) {
     const sup = [...order].sort((a, b) => heals(b.g) - heals(a.g) || pw(a.g) - pw(b.g))[0];
     duty[sup.k] = 'sup';
     const rest = order.filter((o) => o !== sup).sort((a, b) => pw(b.g) - pw(a.g));
-    rest.forEach((o, j) => { duty[o.k] = j === 0 ? 'van' : j === 1 ? 'atk' : 'res'; });
+    rest.forEach((o, j) => {
+      if (j === 0) duty[o.k] = 'van';
+      else if (j === 1) duty[o.k] = 'atk';
+      else duty[o.k] = 'res';
+    });
+    // 強隊當主攻／先鋒；多餘的後備裡，依指揮與治療餘韻先派幾隊當主攻（仍至少留一隊後備換班，除非只剩一隊）
+    const spare = rest.slice(2);
+    const keep = spare.length <= 1 ? spare.length : Math.max(1, spare.length - jrSlots(cmd, healN, spare.length));
+    const push = spare.length - keep;
+    spare.slice(0, push).forEach((o) => { duty[o.k] = 'atk'; });
   }
   const NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   const squads = order.map((o, j) => { const mx = Math.round(o.g.reduce((s, n) => s + 100 * P(n.lv), 0)); return { id: j, n: `第${NUM[j] || j + 1}小隊`, ids: o.g.map((n) => n.id), duty: duty[o.k], hp: mx, mx, st: 'ok', kills: 0, tank: 0, heal: 0 }; });
@@ -104,27 +125,58 @@ function step(c, x) {
       if (q.hp >= q.mx * .9) { q.st = 'ok'; q.duty = 'res'; sqLog(S, `${q.n}回好了血，回到後面待命。`); }
     }
     if (q.hp <= 0) { q.hp = 0; q.st = 'down'; S.downs++; sqLog(S, `${q.n}撐不住了——整隊被抬到後面。`); for (const n of mem(q)) n.sqDown = 1; }
-    // 打王：先鋒擋王、主攻砍王（各小隊的狀況在畫面上一次看到）
-    if (boss && q.st === 'ok' && (q.duty === 'atk' || q.duty === 'van')) {
-      const d = boss.maxhp * .0015 * (q.duty === 'atk' ? 1 : .5) * mem(q).reduce((s, n) => s + P(n.lv), 0) / P(fl) * ck * (.7 + rnd() * .6);
+    // 打王：先鋒擋王、主攻／遊擊砍王（各小隊的狀況在畫面上一次看到）
+    if (boss && q.st === 'ok' && (q.duty === 'atk' || q.duty === 'van' || q.duty === 'jr')) {
+      const d = boss.maxhp * .0015 * (q.duty === 'atk' ? 1 : q.duty === 'jr' ? .7 : .5) * mem(q).reduce((s, n) => s + P(n.lv), 0) / P(fl) * ck * (.7 + rnd() * .6);
       boss.hp = Math.max(1, boss.hp - d); q.boss = (q.boss || 0) + d; S.bossD = (S.bossD || 0) + d;
       if (!S.bossSaid) { S.bossSaid = 1; sqLog(S, `${cm ? cm.n + '：' : ''}「${S.squads.find((y) => y.duty === 'van').n}擋住${boss.n}！其他人從側面砍！」`); }
     }
     // 戰果
-    if (!boss && q.st === 'ok' && (q.duty === 'atk' || q.duty === 'van')) { const k = (q.duty === 'atk' ? .5 : .2) * mem(q).reduce((s, n) => s + P(n.lv), 0) / P(fl) / 4 * (.5 + rnd()); q.kills += k; S.kills += k; }
+    if (!boss && q.st === 'ok' && (q.duty === 'atk' || q.duty === 'van' || q.duty === 'jr')) {
+      const k = (q.duty === 'atk' ? .5 : q.duty === 'jr' ? .35 : .2) * mem(q).reduce((s, n) => s + P(n.lv), 0) / P(fl) / 4 * (.5 + rnd());
+      q.kills += k; S.kills += k;
+    }
   }
-  // 換班：有治療時先邊打邊回；血掉過硬線、或沒治療撐不住，才叫後備上去
+  // 換班：有治療時先邊打邊回；血掉過硬線、或沒治療撐不住，才叫後備上去（遊擊也算前線，可被後備換下）
   for (const q of S.squads) {
-    if (q.st !== 'ok' || !(q.duty === 'van' || q.duty === 'atk') || q.hp >= q.mx * thr) { q.healHold = 0; continue; }
+    if (q.st !== 'ok' || !(q.duty === 'van' || q.duty === 'atk' || q.duty === 'jr') || q.hp >= q.mx * thr) { q.healHold = 0; continue; }
     if (healers.length && q.hp >= q.mx * hardLine) {
       if (!q.healHold) { q.healHold = 1; sqLog(S, `${cm ? cm.n + '：' : ''}「${q.n}先撐住！支援邊打邊補！」`); }
       continue;
     }
     const r = S.squads.filter((y) => y.duty === 'res' && y.st === 'ok' && y.hp >= y.mx * .7).sort((a, b) => b.hp - a.hp)[0];
-    if (r) { r.duty = q.duty; q.st = 'back'; q.duty = 'res'; q.healHold = 0; S.swaps++; sqLog(S, `${cm ? cm.n + '：' : ''}「${q.n}退下來喘口氣！${r.n}頂上${DUTY[r.duty]}！」`); }
+    if (r) { const was = q.duty; r.duty = was === 'jr' ? 'atk' : was; r.jr = 0; q.st = 'back'; q.duty = 'res'; q.jr = 0; q.healHold = 0; S.swaps++; sqLog(S, `${cm ? cm.n + '：' : ''}「${q.n}退下來喘口氣！${r.n}頂上${DUTY[r.duty]}！」`); }
     else if (!q.hard) { q.hard = 1; sqLog(S, `${q.n}的血掉得很低，後面沒有人能換——只能硬撐，靠支援補。`); }
   }
   for (const q of S.squads) if (q.hard && q.hp >= q.mx * .6) q.hard = 0;
+  // 支援有餘韻＋指揮夠：叫後備裡較弱的後輩上去遊擊；壓力大就收回
+  {
+    const frontOk = S.squads.filter((q) => q.st === 'ok' && (q.duty === 'van' || q.duty === 'atk'));
+    const frontHurt = frontOk.some((q) => q.hp < q.mx * Math.max(thr, .45));
+    const supOk = !!(sup && (sup.st === 'ok' || sup.st === 'back') && (sup.st === 'ok' ? (sup.hp >= (sup.mx || 1) * .55) : true));
+    const slack = !frontHurt && supOk && healers.length >= 1 && (healers.length >= 2 || cmd >= 35);
+    const resOk = S.squads.filter((q) => q.duty === 'res' && q.st === 'ok' && q.hp >= q.mx * .7);
+    const jrNow = S.squads.filter((q) => q.duty === 'jr' && q.st === 'ok');
+    const want = slack ? jrSlots(cmd, healers.length, resOk.length + jrNow.length) : 0;
+    // 收回：不想要那麼多、或沒餘韻（先收回血最少的）
+    while (jrNow.length > want) {
+      jrNow.sort((a, b) => a.hp / a.mx - b.hp / b.mx);
+      const weak = jrNow.shift(); if (!weak) break;
+      weak.duty = 'res'; weak.jr = 0;
+      if (!S.jrPullSaid) { S.jrPullSaid = 1; sqLog(S, `${cm ? cm.n + '：' : ''}「前線緊了——遊擊退回後備！」`); }
+    }
+    // 推上：後備裡平均等級較低的當後輩（至少留一隊純後備換班，若還有兩隊以上後備）
+    while (jrNow.length < want) {
+      if (resOk.length <= 1 && (frontOk.length || jrNow.length)) break; // 留一隊換班
+      if (!resOk.length) break;
+      resOk.sort((a, b) => lvOf(a) - lvOf(b) || a.hp - b.hp);
+      const junior = resOk.shift();
+      junior.duty = 'jr'; junior.jr = 1;
+      jrNow.push(junior);
+      if (!S.jrPushSaid) { S.jrPushSaid = 1; sqLog(S, `${cm ? cm.n + '：' : ''}「支援還有餘韻——${junior.n}也上去打！後輩別客氣。」`); }
+    }
+    if (want === 0) S.jrPullSaid = 0;
+  }
   // 領域回復：支援隊有 Lv.3 以上的治療，你（和隊友）一直回血
   const field = healers.filter((n) => n.lv >= 3);
   if (field.length) {
@@ -149,7 +201,8 @@ H.on('combatTick', (c) => {
     if (!healN0) sqLog(x.sq, '支援小隊沒有治療——只能靠自然回血與換班。');
     else sqLog(x.sq, '支援會邊打邊補；血掉太低才換班喘口氣。');
     if ((c.loc.f || 0) >= SCOUT_MIN_F) sqLog(x.sq, '不打仗的小隊分頭去找往下的樓梯。');
-    sqLog(x.sq, `你在前線（不佔小隊名額）——眼前的怪你來打；${DUTY.van}替你擋、${DUTY.atk}清周圍，支援邊打邊補、法師援護、後備換班。`);
+    const atkN = x.sq.squads.filter((q) => q.duty === 'atk').length;
+    sqLog(x.sq, `你在前線（不佔小隊名額）——眼前的怪你來打；${DUTY.van}替你擋、主攻 ${atkN} 隊清周圍，支援邊打邊補、法師援護、後備換班；支援有餘韻時指揮官會叫後輩遊擊。`);
   }
   x.sq.t = (x.sq.t || 0) + .5;
   if (x.sq.t >= STEP) { x.sq.t -= STEP; step(c, x); }
@@ -180,7 +233,7 @@ H.on('stats', (c, o) => {
 // 遠征出怪：場上要看得出「大家一起在打」，先鋒／主攻在場就多塞怪、出得密一點
 function capAdd(c) {
   const S = activeSq(c); if (!S) return 0;
-  const front = S.squads.filter((q) => q.st === 'ok' && (q.duty === 'van' || q.duty === 'atk')).length;
+  const front = S.squads.filter((q) => q.st === 'ok' && (q.duty === 'van' || q.duty === 'atk' || q.duty === 'jr')).length;
   return Math.min(3, SQ_CAP + (front ? 1 : 0));
 }
 function rateK(c) {
@@ -194,7 +247,8 @@ function view(c) {
   if (!S) return null;
   const A = px(), cm = S.cmdr && A.npcById(S.cmdr);
   const van = S.squads.find((q) => q.duty === 'van' && q.st === 'ok');
-  const atk = S.squads.find((q) => q.duty === 'atk' && q.st === 'ok');
+  const atks = S.squads.filter((q) => q.duty === 'atk' && q.st === 'ok');
+  const jrs = S.squads.filter((q) => q.duty === 'jr' && q.st === 'ok');
   const sup = S.squads.find((q) => q.duty === 'sup' && q.st === 'ok');
   const all = S.squads.flatMap((q) => q.ids.map(A.npcById).filter(Boolean));
   const healN = all.filter((n) => n.role === 'heal').length;
@@ -206,12 +260,12 @@ function view(c) {
   return {
     cmdr: cm ? { n: cm.n, cmd: CM().cmdOf(cm), r: CM().rankOf(CM().cmdOf(cm)) } : null,
     kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, log: S.log.slice(-6),
-    healN, mageN, field, hard, hold,
+    healN, mageN, field, hard, hold, jr: jrs.length,
     buff: buff ? { n: '法師援護', t: `攻防＋${buff.pct}%`, pct: buff.pct, d: buff.d } : null,
     fieldBuff: field ? { n: '領域回復', d: '支援隊 Lv.3 以上治療展開領域，你與隊友持續回血。' } : null,
-    me: { front: true, cover: van ? van.n : null, tip: '你在前線（不佔小隊）。眼前的怪由你打；先鋒替你擋、主攻清周圍，支援邊打邊補、法師援護，後備換班。' },
-    how: van || atk
-      ? `眼前這幾隻是你在打${van ? `・${van.n}守你` : ''}${atk ? `・${atk.n}清周圍` : ''}${buff ? `・法師援護＋${buff.pct}%` : ''}${field ? '・領域回血' : ''}`
+    me: { front: true, cover: van ? van.n : null, tip: '你在前線（不佔小隊）。眼前的怪由你打；先鋒替你擋、主攻清周圍，支援邊打邊補、法師援護，後備換班；支援有餘韻時後輩也會遊擊清怪。' },
+    how: van || atks.length || jrs.length
+      ? `眼前這幾隻是你在打${van ? `・${van.n}守你` : ''}${atks.length ? `・主攻 ${atks.length} 隊清周圍` : ''}${jrs.length ? `・遊擊 ${jrs.length} 隊` : ''}${buff ? `・法師援護＋${buff.pct}%` : ''}${field ? '・領域回血' : ''}`
       : '眼前的怪由你打；先鋒／主攻暫時不在前線',
     scout: (() => { // 分頭找路：只在最深、還沒找到往下的路的那一層
       const f = c.loc && c.loc.f, n = scoutN(c), D = require('./data');
@@ -244,4 +298,4 @@ function settle(x) {
   return { kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, best: best ? best.n : null };
 }
 
-module.exports = { scoutN, SCOUT_MIN_F, form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, DUTY, SQ_CAP, SQ_RATE, mageBuffOf };
+module.exports = { scoutN, SCOUT_MIN_F, form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, DUTY, SQ_CAP, SQ_RATE, mageBuffOf, jrSlots };

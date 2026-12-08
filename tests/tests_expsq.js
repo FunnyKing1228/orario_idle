@@ -27,6 +27,27 @@ t('有先鋒和支援', duties.includes('van') && duties.includes('sup'), duties
 t('指揮官是後援隊裡指揮最高的', (() => { const L = PX.corpsOf(x); const best = Math.max(...L.map((n) => require(ROOT + '/command').cmdOf(n))); return require(ROOT + '/command').cmdOf(PX.npcById(x.sq.cmdr)) === best; })());
 t('編隊有戰報', x.sq.log[0].includes('小隊'));
 t('戰報寫你在前線', x.sq.log.some((l) => /你在前線/.test(l)));
+// 指揮＋治療餘韻：少留乾等的後備、戰鬥中會叫後輩遊擊
+t('jrSlots：指揮／治療越高越多', X.jrSlots(20, 1, 5) <= X.jrSlots(90, 3, 5) && X.jrSlots(90, 3, 5) >= 3, [X.jrSlots(20, 1, 5), X.jrSlots(90, 3, 5)]);
+t('jrSlots：沒治療就 0', X.jrSlots(99, 0, 5) === 0);
+{ const atkN = duties.filter((d) => d === 'atk').length, resN = duties.filter((d) => d === 'res').length;
+  t('多人遠征不會幾乎全是後備', !(x.sq.squads.length >= 4 && resN >= x.sq.squads.length - 2), duties); }
+{ const cm = PX.npcById(x.sq.cmdr);
+  if (cm) { cm.cmdExp = (cm.cmdExp || 0) + 8000; }
+  // 塞兩隊後備，輕鬆樓層應被推成遊擊
+  const mk = (id) => ({ id, n: '測' + id, duty: 'res', hp: 1000, mx: 1000, st: 'ok', kills: 0, tank: 0, heal: 0, ids: x.sq.squads[0].ids.slice(0, 1) });
+  x.sq.squads.push(mk('jrA'), mk('jrB'));
+  c.loc.f = 5; x.sq.t = 3; x.sq.jrPushSaid = 0;
+  for (let i = 0; i < 20; i++) H.run('combatTick', c, p);
+  const d2 = x.sq.squads.map((q) => q.duty);
+  t('餘韻時有遊擊', d2.includes('jr') || x.sq.log.some((l) => /遊擊|餘韻|後輩/.test(l)), d2.concat(x.sq.log.slice(-4)));
+  // 前線受傷：遊擊收回
+  x.sq.squads.filter((q) => q.duty === 'van' || q.duty === 'atk').forEach((q) => { q.hp = q.mx * .3; });
+  x.sq.jrPullSaid = 0; x.sq.t = 3;
+  for (let i = 0; i < 8; i++) H.run('combatTick', c, p);
+  t('前線緊了遊擊收回', !x.sq.squads.some((q) => q.duty === 'jr') || x.sq.log.some((l) => /退回後備/.test(l)), x.sq.squads.map((q) => q.duty));
+  x.sq = X.form(x); // 後面測先鋒擋傷／畫面，重編乾淨的一隊
+  c.loc.f = 26; }
 const V0 = X.view(c);
 t('畫面標你在前線', V0 && V0.me && V0.me.front && V0.how);
 t('先鋒小隊標守你', V0.squads.some((q) => q.cover && /先鋒/.test(q.duty)));
