@@ -111,16 +111,39 @@ const wbExplore = (c, f) => { const b = wbuff(c); return b && (f || 0) > 18 ? 1 
 // 逆境之心：HP 低時攻擊加成
 const lowHpK = (c, maxhp) => (c.skills || []).includes('underdog') && c.hp > 0 && c.hp / maxhp < .3 ? 1.25 : 1;
 
-function addExc(c, n, why) {
-  const f = c.loc && c.loc.f;
+// 高難首勝看挑戰本身的適正等級，不隨回來打舊王的人一起膨脹。
+function firstVictory(c, challengeLv, base) {
+  return c.lv === challengeLv && LV_NEED[challengeLv] ? Math.max(base, LV_NEED[challengeLv] / 5) : base;
+}
+// 只補已能證明的同階首勝差額。高一級的舊偉業已結算過，不帶到下一級；
+// 歌利亞舊參戰計數也包含旁觀，只有未關閉且足以證明首場貢獻的戰報可補。
+function migrateVictory(c) {
+  if (c.featRev) return;
+  c.featRev = 1;
+  let diff = 0, name = '', floor = 0;
+  if (c.lv === 1 && c.cnt?.mino > 0) { diff = firstVictory(c, 1, 6) - 6; name = '上層牛頭人'; }
+  if (c.lv === 2 && c.cnt?.goliath === 1) {
+    const r = c.party?.res, { n, exc } = require('./partydata').GOLIATH;
+    if (r?.n === n && Number.isFinite(r.exc) && r.exc >= exc.join && r.exc <= exc.join + exc.share + exc.last) {
+      // 戰報百分比只留一位，顯示 2.0% 可能其實只有 1.96%，不能當作確切證據。
+      if (r.lastMe || r.share > exc.minShare * 100) {
+        diff = firstVictory(c, 2, r.exc) - r.exc; name = r.n; floor = 17;
+      } else if (r.share === 0 && !r.lastInterrupt) c.goliathFeat = false;
+    }
+  }
+  for (const f of [27, 37]) if (Object.hasOwn(c.lords || {}, f) && needLv(f) === c.lv) {
+    diff = firstVictory(c, c.lv, 6) - 6; name = D.MON[D.LORDS[f].k].n; floor = f;
+  }
+  if (diff > 0) { addExc(c, diff, `主神認出過去的首勝：${name}（補差額）`, floor); require('./hooks').run('charDirty', c); }
+}
+function addExc(c, n, why, f = c.loc && c.loc.f) {
   const weak = (c.lv || 1) >= WEAK_FROM && f && needLv(f) < c.lv; if (weak) n *= WEAK_EXC;
   c.exc = Math.round((c.exc + n) * 100) / 100;
   // Y1：最近的偉業（側欄點開看得到）
   c.excLog = [...(c.excLog || []), { t: Date.now(), n: Math.round(n * 100) / 100, why, weak: !!weak }].slice(-12);
-  const nd = need(c), full = nd !== Infinity && c.exc >= nd, low = full && bestStat(c) < LV_STAT;
-  // 偉業滿了但能力還不夠：直接說還差什麼，不要寫 29/10（PLAYTEST D11）
-  X.log(c, weak ? 'sys' : 'feat', weak ? `☆ ${why}——在這種深度，對現在的你算不上什麼偉業。` : `★ 偉業：${why}`); // Lv3 起在低樓層只算 1/4：文字講清楚，不然計數不動會以為壞了
+  X.log(c, weak ? 'sys' : 'feat', weak ? `☆ ${why}——在這種深度，對現在的你算不上什麼偉業。（+${n}）` : `★ 偉業 +${n}：${why}`);
   if (canLevel(c) && !c.lvHinted) { c.lvHinted = true; X.log(c, 'feat', '背上的恩惠在發燙。'); }
+  return n;
 }
 // 同一級裡的成熟度（0–4）：剛升級是白色，越練越往綠、藍、紫、金走（升級後重新從白色開始）
 const tierOf = (x) => (x < .15 ? 0 : x < .35 ? 1 : x < .6 ? 2 : x < .85 ? 3 : 4);
@@ -302,7 +325,7 @@ function eliteExcOk(c) {
   L.push(now); return true;
 }
 function onKill(c, m) {
-  const e = c.ev, f = c.loc.f;
+  const e = c.ev, f = c.loc.f, before = c.exc;
   cnt(c, 'kill');
   if (e.cur && e.cur.k === 'party' && !m._cok) e.cur.kills++; // 組隊的怪由 coop.kill 算在隊長身上（一隻只算一次）
   if (m.elite) {
@@ -312,7 +335,8 @@ function onKill(c, m) {
   }
   if (m.k === 'mino') {
     cnt(c, 'mino');
-    addExc(c, 6, '在上層打倒了牛頭人');
+    const first = c.cnt.mino === 1 && f >= 5 && f <= 9 && c.lv === 1;
+    addExc(c, first ? firstVictory(c, 1, 6) : 6, first ? '首次在上層打倒了牛頭人' : '在上層打倒了牛頭人');
     X.emit(`${c.name} 在 B${f} 打倒了牛頭人！`);
   }
   if (m.k === 'dragon') addExc(c, 2, '打倒幼龍');
@@ -321,6 +345,13 @@ function onKill(c, m) {
   if (!c.mons.length && c.hp > 0 && c.hp / p.maxhp < .15 && e.near <= 0) {
     e.near = 600; cnt(c, 'near');
     addExc(c, 1, '在瀕死之中獲勝');
+  }
+  // 沒拿到本場的大筆偉業，前線上的硬仗也會留下一點痕跡。只認地城真怪，
+  // 不靠脫裝或殘血判斷難度；同場的真人照原本的組隊結算，各看自己的前線。
+  if (c.exc === before && LV_NEED[c.lv] && f > 0 && needLv(f) === c.lv &&
+      f <= c.maxFloor && f >= c.maxFloor - 2 && !c.arena && (m.rare || m.elite) &&
+      !m.boss && !m.ext && !m.ecoLord && !m.lord && !m.named && !m.rival) {
+    addExc(c, LV_NEED[c.lv] / 1000, `前線歷練：打倒${m.n}`);
   }
 }
 
@@ -381,7 +412,7 @@ const stairLocked = (c, f) => (c.lv || 1) < needLv(f + 1);
 function view(c) {
   const e = c.ev;
   return {
-    lv: c.lv, exc: Math.floor(c.exc), excLog: (c.excLog || []).slice().reverse(), excNeed: need(c) === Infinity ? null : need(c), lvStat: LV_STAT, best: Math.floor(bestStat(c)), canLv: canLevel(c), maxLv: MAX_LV,
+    lv: c.lv, exc: c.exc, excLog: (c.excLog || []).slice().reverse(), excNeed: need(c) === Infinity ? null : need(c), lvStat: LV_STAT, best: Math.floor(bestStat(c)), canLv: canLevel(c), maxLv: MAX_LV,
     base: Object.fromEntries(Object.entries(c.base).map(([k, v]) => [k, Math.floor(v)])),
     skills: Object.entries(SKILLS).map(([k, s]) => c.skills.includes(k)
       ? { n: s.n, d: s.d, on: true }
@@ -395,4 +426,4 @@ function view(c) {
 }
 
 module.exports = { WB, wbuff, wbExplore, _room: (c, f) => room(c, f, D.floorK(f)), EV, bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
-  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };
+  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, firstVictory, migrateVictory, addExc, tier, tierOf, SKILLS, DEV, EV, LV_NEED, MID_LV };
