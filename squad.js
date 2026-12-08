@@ -8,6 +8,8 @@
 // 等級差：力量 1.8^(Lv−1)，HP 和攻擊都照這個長，所以高一級大約抵得過兩、三個人——以多打少、以強打多都會發生。
 'use strict';
 // Fisher–Yates
+// 這一路清空了要轉去哪：敵人最多的那一路；一樣多時挑離自己近的（左右一樣近就擲骰），不再固定往左翼擠
+const laneTo = (cnt, from, rnd) => { const mx = Math.max(...cnt); if (mx <= 0) return -1; const c = [0, 1, 2].filter((i) => cnt[i] === mx), d = Math.min(...c.map((i) => Math.abs(i - from))), n = c.filter((i) => Math.abs(i - from) === d); return n.length > 1 ? n[Math.floor(rnd() * n.length)] : n[0]; };
 const shuf = (L, rnd) => { for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L; };
 
 const LANES = ['左翼', '中央', '右翼'];
@@ -140,7 +142,7 @@ function tickBattle(B) {
     if (!occupy.length) {
       if (mode === 'siege' && u.side === 'a') { const d = u.atk * (.8 + rnd() * .4) * ck.a * STRAT[a1.k].k; B.flag -= d; u.dealt += d; if (!seen.has('flag' + lane)) { seen.add('flag' + lane); say(r, `${LANES[lane]}打通了！${nm.a}衝向城堡的旗子。`, 'hot'); } continue; }
       const cnt = [0, 1, 2].map((i) => foesAll.filter((f) => f.lane === i).length);
-      const to = mode === 'siege' ? (cnt[1] ? 1 : cnt.indexOf(Math.max(...cnt))) : cnt.indexOf(Math.max(...cnt));
+      const to = mode === 'siege' && cnt[1] ? 1 : laneTo(cnt, lane, rnd);
       if (to < 0) continue;
       const from = lane; u.lane = lane = to; here = foes.filter((f) => f.lane === lane); flankK = 1.2;
       if (!seen.has(`mv${u.side}${to}${r}`)) { seen.add(`mv${u.side}${to}${r}`); say(r, `${nm[u.side]}的人從側面殺進${LANES[to]}。`); B.roundMoves.push({ r, side: u.side, from, to, n: u.n }); }
@@ -322,7 +324,7 @@ function royal(o) {
       }
       let flankK = 1;
       if (!here.length) {
-        const cnt = [0, 1, 2].map((i) => foes.filter((f) => f.lane === i).length), to = cnt.indexOf(Math.max(...cnt));
+        const cnt = [0, 1, 2].map((i) => foes.filter((f) => f.lane === i).length), to = laneTo(cnt, lane, rnd);
         u.lane = lane = to; here = foes.filter((f) => f.lane === lane); flankK = 1.2;
         if (!seen.has(`mv${u.side}${to}${r}`)) { seen.add(`mv${u.side}${to}${r}`); say(r, `${nm[u.side]}的人從側面殺進${LANES[to]}。`); }
       }
