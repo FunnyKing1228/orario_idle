@@ -1346,3 +1346,4 @@
 - 找到手機上太小的點擊目標：chip 28 px（商店品質、眷族總覽）、「現在」按鈕 29 px、收合標題 19–22 px；Lv 徽章字 10.2 px。
 - 改 style.css（只在 ≤600 px）：chip/wnow/summary.sech 至少 30 px，其他 summary 上下各加 6 px；.lvb 字至少 11 px（max(.85em, --fs-xs)）。
 - 驗證：改後再走一次，<30 px 可點目標 0 個、<11 px 文字 0 個（★ 裝飾除外）、橫向捲軸 0 次；node tests/run.js 96 檔 2714 項全部通過。mkboot 已還原。只改前端，重新整理就生效。
+- commit e675a3d
