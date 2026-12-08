@@ -180,7 +180,7 @@
         <div class="row"><button class="btn" data-wa="w_offer" data-wk="1">賣給他</button><button class="btn" data-wa="w_offer" data-wk="0">不賣</button></div>`;
       else if (k === 'offer') ban.innerHTML = `<div><b class="red">【挑戰】</b>${esc(w.offer.n)} 要跟你決鬥（HP 掉到 30% 就算輸，不會倒下）。<span class="wt"></span></div>
         <div class="row"><button class="btn danger-b" data-wa="w_offer" data-wk="1">接受</button><button class="btn" data-wa="w_offer" data-wk="0">拒絕</button><span class="dim small">沒選就當拒絕</span></div>`;
-      else if (k === 'arena') ban.innerHTML = `<div><b class="red">【${w.arena.mode === 'nat' ? (w.arena.cup ? '切磋大會' : '城外戰場') : w.arena.mode === 'war' ? '戰爭遊戲' : '入團考驗'}】</b>對手：${esc(w.arena.fam)}　第 <b>${Math.min(w.arena.i + 1, w.arena.n)}</b>/${w.arena.n} 戰</div><div class="dim small">倒下或離開就算輸。</div>`;
+      else if (k === 'arena') ban.innerHTML = `<div><b class="red">【${w.arena.mode === 'nat' ? (w.arena.cup ? '切磋大會' : '城外戰場') : w.arena.mode === 'war' ? (w.arena.ml ? '大亂戰' : '戰爭遊戲') : '入團考驗'}】</b>對手：${esc(w.arena.fam)}　第 <b>${Math.min(w.arena.i + 1, w.arena.n)}</b>/${w.arena.n} 戰</div><div class="dim small">倒下或離開就算輸。</div>`;
       else if (k === 'duel') ban.innerHTML = `<div><b class="red">【決鬥中】</b>對手：${esc(w.duel.n)}。HP 掉到 30% 以下就算輸。</div>`;
       else if (k === 'rescue') ban.innerHTML = `<div><b class="red">【求救】</b>把圍住 ${esc(w.rescue.n)} 的怪物打完！<span class="wt"></span></div>`;
       else if (k === 'help') ban.innerHTML = `<div><b>【共同狩獵】</b>${esc(w.help.n)} 正在跟你一起打。<span class="wt"></span></div>`;
@@ -497,6 +497,22 @@
   }, 'gear');
 
   // U4 學術交流祭（academy.js）
+  // Y5 大亂戰
+  function meleeHtml(Ml, town) {
+    if (!Ml || (!Ml.cur && !Ml.last && Ml.next == null)) return '';
+    let h = '<div class="cardh">大亂戰 <span class="dim small">三到四個眷族同時上場・沒有盟友</span></div>';
+    const C = Ml.cur;
+    if (C) {
+      h += `<div class="small">${C.st === 'ann' ? `<b>預告中</b>・約 ${mins(C.left)} 後在古戰場開打` : `<b class="warn-t">開打中</b>・約 ${mins(C.left)} 後整場打完`}</div>`;
+      h += C.fams.map((f) => `<div class="row small"><b class="${f.me ? 'gold' : ''}">${esc(f.n)}</b><span class="sp"></span><span class="dim">${f.cnt ? `${f.cnt} 人・平均 Lv.${f.avg}・最高 Lv.${f.top}` : '家人沒有人能上場'}</span></div>`).join('');
+      if (C.me) h += `<div class="small">${C.me.st === 'in' ? `你正在${esc(C.me.lane)}奮戰。` : C.me.st === 'won' ? `你守住了${esc(C.me.lane)}（打倒 ${C.me.beat} 人），留在陣裡等整場打完。` : `你在${esc(C.me.lane)}打倒 ${C.me.beat} 人後倒下了。`}</div>`;
+      else if (C.in) h += `<div class="row"><button class="btn ${C.sign ? '' : 'danger-b'}" data-wa="ml_sign">${C.sign ? '取消報名' : '報名上場'}</button><span class="dim small">${C.sign ? (C.st === 'on' ? '回到地面就上場。' : '開打後回到地面就上場。') : '指揮官會把你派到最吃緊的那一路，那一路衝過來的人跟你一個個打。'}</span></div>`;
+      else h += '<div class="dim small">你的眷族這次不在名單上。</div>';
+      if (C.ppl.length) h += `<div class="dim small">上過場的冒險者：${C.ppl.map((p) => `${esc(p.n)}（${p.beat}）`).join('、')}</div>`;
+    } else if (Ml.next != null) h += `<div class="dim small">下一場大約 ${Ml.next} 天後。</div>`;
+    if (Ml.last) h += `<div class="small mt">上一場（第 ${Ml.last.day} 天）：${Ml.last.rank.map((r, i) => `<span class="${r.me ? 'gold' : ''}">${i + 1}. ${esc(r.n)}</span>`).join('　')}${Ml.last.mvp ? `<span class="dim">・最亮眼：${esc(Ml.last.mvp)}</span>` : ''}</div>`;
+    return h;
+  }
   function acadHtml(Ac, town) {
     const dm = (WH.cal && WH.cal.dayMin) || 30;
     if (Ac.st !== 'on') {
@@ -577,6 +593,7 @@
           h += '</div>';
         }
         if (WH.acad) h += acadHtml(WH.acad, town);
+        if (WH.melee) h += meleeHtml(WH.melee, town);
         const Wh = WH.wh;
         if (Wh) {
           if (Wh.st === 'on') {

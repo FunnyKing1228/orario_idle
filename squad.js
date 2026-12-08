@@ -158,4 +158,84 @@ function plan(o) {
   deploy(A, a1.k); deploy(B, b1.k);
   return { strat: { a: { k: a1.k, read: a1.read }, b: { k: b1.k, read: b1.read } }, A, B };
 }
-module.exports = { plan, battle, STRAT, LANES, pickStrat, deploy, mkUnit, pw, HPK, MAX_R };
+
+// Y5 大亂戰（使用者 12-08：「大型戰爭遊戲（多個眷族間的群架）」）：3–4 個眷族同時上場，各自排陣。
+// 每個人打同一路上「別的眷族」的人（前衛先擋前衛）；一路清空就往人最多的那一路殺過去。
+// 沒有結盟：誰離得近就打誰，所以常常兩家打得兩敗俱傷、第三家撿便宜。最後還站著的一家贏；時間到照剩下的血排名次。
+// o：{ sides: [{ k, n, units, cmd, lead, strat?, lanes? }], rnd, hpK, pre }
+function royal(o) {
+  const rnd = o.rnd || Math.random, S = o.sides;
+  const sideU = {}, nm = {}, strat = {};
+  for (const sd of S) {
+    const U = sd.units.map((u) => mkUnit(u, sd.k, o.hpK)); sideU[sd.k] = U; nm[sd.k] = sd.n || sd.k;
+    const st = sd.strat ? { k: sd.strat } : pickStrat(U, sd.cmd, null, rnd); strat[sd.k] = { k: st.k };
+    deploy(U, st.k); if (sd.lanes) for (const u of U) if (sd.lanes[u.id] != null) u.lane = sd.lanes[u.id];
+  }
+  const all = S.flatMap((sd) => sideU[sd.k]);
+  const log = [], snaps = [], hl = [], out = [];
+  const say = (r, s, cls) => log.push({ r, s, c: cls || '' });
+  for (const l of o.pre || []) say(0, l, 'hot');
+  for (const sd of S) say(0, `${sd.lead ? sd.lead + '（' + nm[sd.k] + '）下令' : nm[sd.k]}：「${STRAT[strat[sd.k].k].n}」，${sideU[sd.k].length} 人上場。`, 'cmd');
+  const seen = new Set(); let r = 0;
+  const live = () => S.filter((sd) => sideU[sd.k].some(alive));
+  for (r = 1; r <= MAX_R && live().length > 1; r++) {
+    for (let i = 0; i < 3; i++) for (const sd of S) {
+      const me = sideU[sd.k].filter((u) => alive(u) && u.lane === i), them = all.filter((u) => alive(u) && u.side !== sd.k && u.lane === i);
+      if (me.length === 1 && them.length >= 4 && !seen.has('1v' + me[0].id)) { seen.add('1v' + me[0].id); say(r, `${LANES[i]}：${me[0].n}（Lv.${me[0].lv}・${nm[sd.k]}）一個人擋在 ${them.length} 個人面前。`, 'hot'); hl.push({ r, k: '1vN', u: me[0].id, n: them.length, side: sd.k }); }
+    }
+    const act = all.filter(alive).sort(() => rnd() - .5);
+    for (const u of act) {
+      if (!alive(u)) continue;
+      const foes = all.filter((f) => alive(f) && f.side !== u.side); if (!foes.length) break;
+      let lane = u.lane, here = foes.filter((f) => f.lane === lane);
+      if (u.role === 'heal') {
+        const L = sideU[u.side].filter((m) => alive(m) && m.lane === lane && m.hp < m.maxhp);
+        if (L.length) { const t = L.sort((p, q) => p.hp / p.maxhp - q.hp / q.maxhp)[0]; const h = Math.min(t.maxhp - t.hp, u.atk * 1.6 * (.8 + rnd() * .4)); t.hp += h; u.healed += h; continue; }
+      }
+      let flankK = 1;
+      if (!here.length) {
+        const cnt = [0, 1, 2].map((i) => foes.filter((f) => f.lane === i).length), to = cnt.indexOf(Math.max(...cnt));
+        u.lane = lane = to; here = foes.filter((f) => f.lane === lane); flankK = 1.2;
+        if (!seen.has(`mv${u.side}${to}${r}`)) { seen.add(`mv${u.side}${to}${r}`); say(r, `${nm[u.side]}的人從側面殺進${LANES[to]}。`); }
+      }
+      // 剛打過自己的人先還手（亂戰裡的仇恨）；不然前衛找前衛、後衛找血最少的
+      let tg = u.foe && here.find((f) => f.id === u.foe && alive(f));
+      if (!tg && u.behead) tg = foes.find((f) => f.cmd) || [...foes].sort((p, q) => q.P - p.P)[0];
+      if (!tg && u.role === 'front') { const fr = here.filter((f) => f.role === 'front'); tg = (fr.length ? fr : here).sort((p, q) => p.hp - q.hp)[0]; }
+      if (!tg) tg = here.sort((p, q) => p.hp / p.maxhp - q.hp / q.maxhp)[0];
+      if (!tg) continue;
+      const Su = STRAT[strat[u.side].k], T = STRAT[strat[tg.side].k];
+      let k = Su.k * flankK * T.tk * (strat[u.side].k2 || 1);
+      if (strat[u.side].k === 'center' && lane === 1 && r <= 6) k *= 1.15;
+      if (strat[u.side].k === 'flank' && flankK > 1) k *= 1.1;
+      const d = u.atk * k * (.8 + rnd() * .4);
+      tg.hp -= d; u.dealt += d; tg.taken += d; tg.foe = u.id;
+      if (tg.hp <= 0) {
+        tg.hp = 0; tg.down = r; u.kills.push(tg.id);
+        const up = (tg.lv || 1) - (u.lv || 1);
+        say(r, `${u.n}（${nm[u.side]}${up > 0 ? `・Lv.${u.lv}` : ''}）打倒了 ${tg.n}（${nm[tg.side]}${up > 0 ? `・Lv.${tg.lv}` : ''}）${tg.cmd ? '——指揮官倒下了！' : '。'}`, up > 0 || tg.cmd || u.pc ? 'hot' : '');
+        if (up > 0) hl.push({ r, k: 'up', u: u.id, t: tg.id, gap: up, side: u.side });
+        if (tg.cmd) hl.push({ r, k: 'cmdDown', u: u.id, t: tg.id, side: u.side });
+      }
+    }
+    for (const sd of S) { const c = sideU[sd.k].find((u) => u.cmd); if (c && !alive(c) && !c.moraled) { c.moraled = 1; strat[sd.k].k2 = .9; say(r, `${nm[sd.k]}的指揮官倒下了，陣線開始動搖。`, 'hot'); } }
+    for (const sd of S) if (!out.includes(sd.k) && !sideU[sd.k].some(alive)) { out.push(sd.k); say(r, `${nm[sd.k]}全員倒下，退出戰場。`, 'hot'); }
+    snaps.push({ r, lanes: [0, 1, 2].map((i) => Object.fromEntries(S.map((sd) => [sd.k, sideU[sd.k].filter((u) => alive(u) && u.lane === i).length]))) });
+  }
+  // 名次：最後站著的在前；時間到的照剩下的血；先倒下的排在後面
+  const hpR = (k) => sideU[k].reduce((a, u) => a + u.hp / u.maxhp, 0) / Math.max(1, sideU[k].length);
+  const standing = S.map((sd) => sd.k).filter((k) => !out.includes(k)).sort((a, b) => hpR(b) - hpR(a));
+  const rank = [...standing, ...out.slice().reverse()];
+  if (standing.length > 1) say(MAX_R, `時間到。眾神看了看還站著的人——${nm[rank[0]]}留下最多人。`, 'hot');
+  else say(r, `${nm[rank[0]]}是最後還站著的眷族！`, 'hot');
+  const mvp = all.filter((u) => u.side === rank[0]).sort((p, q) => (q.kills.length * 1000 + q.dealt + q.healed) - (p.kills.length * 1000 + p.dealt + p.healed))[0] || null;
+  return { rank, rounds: snaps.length, strat: Object.fromEntries(S.map((sd) => [sd.k, { k: strat[sd.k].k, n: STRAT[strat[sd.k].k].n }])), log, snaps, hl, mvp: mvp && { id: mvp.id, n: mvp.n, kills: mvp.kills.length, side: mvp.side },
+    units: all.map((u) => ({ id: u.id, n: u.n, side: u.side, lv: u.lv, role: u.role, lane: u.lane, hp: Math.round(u.hp), maxhp: u.maxhp, down: u.down, kills: u.kills, dealt: Math.round(u.dealt), healed: Math.round(u.healed), pc: !!u.pc, cmd: !!u.cmd })) };
+}
+// 亂戰開打前的站位（玩家要知道自己在哪一路、會碰上誰）
+function royalPlan(sides, rnd) {
+  rnd = rnd || Math.random; const o = {};
+  for (const sd of sides) { const U = sd.units.map((u) => mkUnit(u, sd.k)); const st = pickStrat(U, sd.cmd, null, rnd); deploy(U, st.k); o[sd.k] = { strat: st.k, lanes: Object.fromEntries(U.map((u) => [u.id, u.lane])), U }; }
+  return o;
+}
+module.exports = { royal, royalPlan, plan, battle, STRAT, LANES, pickStrat, deploy, mkUnit, pw, HPK, MAX_R };

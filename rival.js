@@ -20,7 +20,7 @@ const LINES = {
 const pick = (L) => L[Math.floor(Math.random() * L.length)];
 const R = (c) => (c.rival = c.rival || { n: 0, w: 0, l: 0, k: 1, last: null, log: [] });
 const live = () => !process.env.ORARIO_SIM || process.env.ORARIO_RIVAL === '1'; // sim 預設不出現（紅線的數字照舊）
-const solo = (c) => !c.coop && !(c.party && c.party.mem && c.party.mem.some((a) => !a.ko));
+const solo = (c) => !c.coop && !c.intern && !(c.wd && c.wd.pexp) && !(c.party && c.party.mem && c.party.mem.some((a) => !a.ko)); // 遠征、帶實習生也算有人跟著
 const now = () => { const wt = H.api.worldTime; try { const t = wt && wt(); if (t && isFinite(t.sec)) return t.sec; } catch (e) { /* */ } return Date.now() / 1000; };
 
 // 牠的數值：照你現在的戰力（比你高一級的份量），再乘上牠自己的成長

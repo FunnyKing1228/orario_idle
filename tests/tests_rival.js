@@ -15,6 +15,8 @@ const has = () => (c.mons || []).find((m) => m.rival);
 hunt(2); kill(); t('B2 不會來', !has());
 hunt(5); c.hp = E.stats(c).maxhp * .5; kill(); t('血不夠不會來', !has());
 hunt(5); c.coop = { id: 'x' }; kill(); t('組隊不會來', !has()); c.coop = null;
+c.wd = c.wd || {}; hunt(5); c.wd.pexp = { to: 9 }; kill(); t('遠征中不會來', !has()); c.wd.pexp = null;
+hunt(5); c.intern = { ids: [1] }; kill(); t('帶實習生不會來', !has()); c.intern = null;
 hunt(5); c.mons = [{ k: 'goblin', hp: 5 }]; kill(); t('還有怪在打不會來', !has());
 // 2. 來了：長槍的先手刺不會秒掉牠
 hunt(5); kill(); const m = has();
