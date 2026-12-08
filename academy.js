@@ -165,7 +165,18 @@ function open(sc, day) {
     ...mages.map((n) => ({ n: `${n.n}（${A.famN(n.fam)}）`, v: Math.round(Math.min(280, 70 + 28 * (n.lv || 1) + A.rnd() * 60)) }))];
   A.addNews(`【世界】${A.pick(LINES.open)}`, 'nat', true);
   for (const c of A.chars()) if (A.wdOf(c).god) A.inbox(c, `【學術交流祭】${hostN()}的學者團到了。兩天之內，回到地面就能去公會前的廣場：學術答辯、魔法展示、研究協力，各一次。`, 'sys ev');
+  for (const c of A.chars()) if (c.loc && c.loc.town) acFestMood(c);
 }
+// 開幕中回地面／開幕時在地面：給一句廣場氣氛（每屆一次）
+function acFestMood(c) {
+  const sc = S(); if (!sc || sc.st !== 'on') return;
+  if (!c || !c.loc || !c.loc.town) return;
+  if (c.acFestYr === sc.yr) return;
+  c.acFestYr = sc.yr;
+  H.api.log(c, 'sys', `【學術交流祭】公會前的廣場搭滿了帳篷。${hostN()}的學者們在門口排成一列，墨水和羊皮紙的味道混在一起。`);
+}
+H.on('town', (c) => { acFestMood(c); });
+
 function close(sc, day) {
   const A = X(), Ar = require('./arts');
   const pcs = Object.entries(sc.pc).map(([id, p]) => ({ id, n: p.n, v: scoreOf(p), p })).filter((x) => x.p.demo || x.p.res || (x.p.ans || []).some(Boolean));
@@ -221,4 +232,4 @@ H.on('worldView', (c) => ({ acad: view(c) }));
 H.on('command', (c, m) => { if (m.a !== 'ac_open') return undefined; const e = canGo(c); if (e) return e; const p = me(c); if (!p.q) p.q = makeQuiz(c, X().rnd); bump(c); return null; });
 const lightOf = () => { const sc = S(); return sc.st === 'on' ? { left: Math.max(0, sc.end - X().clock().day) } : null; };
 
-module.exports = { AC, S, makeQuiz, mkQ, mkSQ, firstFloor, quiz, demo, research, onDay, view, lightOf, scoreOf, _close: close, _open: open };
+module.exports = { AC, S, makeQuiz, mkQ, mkSQ, firstFloor, quiz, demo, research, onDay, view, lightOf, scoreOf, _close: close, _open: open, acFestMood };

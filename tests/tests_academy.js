@@ -93,4 +93,15 @@ c.mats = { 'a': 5, 'b': 3, 'c': 1, '金核': 40, '蒼晶': 30 }; for (let i = 0;
 // 9. 阿爾提納跟歐拉麗鬧翻就不來
 { const N = WM._nat.natW().altena; const r0 = N.rel; N.rel = -50; sc.at = A.clock().day + 1; AC.onDay(A.clock().day);
   t('關係太差不辦', sc.st === 'idle' && sc.at > A.clock().day + 1, sc.st); N.rel = r0; }
+// 10. 開幕氣氛：開幕／回地面給一句；每屆一次
+{ const sc2 = AC.S(); sc2.st = 'ann'; sc2.at = A.clock().day; c.acFestYr = 0; c.loc = { town: true }; c.log = [];
+  AC.onDay(A.clock().day);
+  t('開幕氣氛', sc2.st === 'on' && c.acFestYr === sc2.yr && c.log.some((l) => /學術交流祭/.test(l.s) && /帳篷|廣場/.test(l.s)), c.log.map((l) => l.s).filter((s) => /學術交流祭/.test(s)));
+  const nAc = c.log.filter((l) => /帳篷|廣場/.test(l.s)).length; H.run('town', c, false);
+  t('氣氛不重複', c.log.filter((l) => /帳篷|廣場/.test(l.s)).length === nAc);
+  c.acFestYr = 0; c.loc = { f: 2, zone: 'main' }; c.log = []; AC.acFestMood(c);
+  t('地城不唸', !c.acFestYr && !c.log.length);
+  c.loc = { town: true }; H.run('town', c, false);
+  t('回地面補唸', c.acFestYr === sc2.yr && c.log.some((l) => /帳篷|廣場/.test(l.s)));
+}
 console.log(`academy: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
