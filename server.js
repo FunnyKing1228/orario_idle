@@ -57,8 +57,11 @@ function save(key) {
     return true;
   } catch (e) { console.error('存檔失敗', key, e.message); }
 }
-function saveAll() { for (const k of dirty) if (!world.chars[k] || save(k)) dirty.delete(k); H.run('worldSave', DATA_DIR, world); }
-setInterval(() => { for (const c of Object.values(world.chars)) if (!c.loc.town || c.online) dirty.add(c.id); saveAll(); }, 30000);
+function saveAll() {
+  for (const k of dirty) if (!world.chars[k] || save(k)) dirty.delete(k);
+  try { H.run('worldSave', DATA_DIR, world); } catch (e) { console.error('世界存檔出錯', e && e.stack || e); } // 一個模組存檔出錯，不影響角色存檔
+}
+setInterval(() => { try { for (const c of Object.values(world.chars)) if (!c.loc.town || c.online) dirty.add(c.id); saveAll(); } catch (e) { console.error('定時存檔出錯', e && e.stack || e); } }, 30000);
 
 // ---------------- 身分：Tailscale 查連進來的裝置；本機測試用瀏覽器的 token ----------------
 const TS = ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', 'tailscale'];
@@ -236,7 +239,7 @@ wss.on('connection', (ws, req) => {
       for (const s of socks) if (s.key === ws.key) push(s);
     }
   };
-  ws.on('close', () => { socks.delete(ws); if (ws.key) { setOnline(ws.key); dirty.add(ws.key); } });
+  ws.on('close', () => { socks.delete(ws); try { if (ws.key) { setOnline(ws.key); dirty.add(ws.key); } } catch (e) { oops('close', e); } });
 });
 
 function command(c, m) {
@@ -301,5 +304,9 @@ setInterval(() => {
 }, E.TICK * 1000);
 
 for (const { h, sv } of servers) sv.listen(PORT, h, () => console.log(`歐拉麗・文字掛機版：http://${h}:${PORT}/  （存檔：${DATA_DIR}）`));
-const bye = () => { for (const c of Object.values(world.chars)) dirty.add(c.id); saveAll(); process.exit(0); };
-process.on('SIGINT', bye); process.on('SIGTERM', bye);
+const bye = (code = 0) => { try { for (const c of Object.values(world.chars)) dirty.add(c.id); saveAll(); } catch (e) { console.error('關機存檔出錯', e && e.stack || e); } process.exit(code); };
+process.on('SIGINT', () => bye(0)); process.on('SIGTERM', () => bye(0));
+// 最後一道保險：還是有沒接住的錯，先把所有人存檔再結束（不然最多丟 30 秒的進度）
+let dying = false;
+const fatal = (e) => { console.error('[伺服器出了沒接住的錯，存檔後結束]', e && e.stack || e); if (dying) process.exit(1); dying = true; bye(1); };
+process.on('uncaughtException', fatal); process.on('unhandledRejection', fatal);
