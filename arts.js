@@ -654,7 +654,7 @@ function flee(c, p) {
   if (ok) {
     log(c, 'sys', c.potions > 0 ? '你甩開怪物，退到安全的角落休息。' : 'HP 太低又沒有藥水，你甩開怪物，退到安全的角落休息。');
     c.mons = []; c.state = 'rest'; c.atb = 0; c.arts.chant = null;
-    if (BO().inHall(c)) BO().retreat(c); // 在嘆息大廳撤退：退到大廳外
+    if (BO().inHall(c) || require('./raidboss').inRaid(c)) BO().retreat(c); // 大廳／深層巢撤退
   } else { log(c, 'danger', '你想撤退，但被怪物擋住了去路！'); c.arts.corner = 1; } // 下一個動作先打回去（不然沒藥時會一直撤、一直被打）
 }
 
@@ -1012,10 +1012,15 @@ function hitPlayer(c, m, p, rel) {
   if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .6 * M(c, 'g_ks_venge'), (a.venge || 0) + d * (guard ? 2 : 1));
   if (has(c, 'g_stagger') && d > 0) { X(c, 'g_stagger'); const s = d * .3 * M(c, 'g_stagger'); d -= s; const st = a.st.stagger || (a.st.stagger = { t: 4, v: 0 }); st.v += s; st.t = 4; }
   if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) d *= .8; // 神匠：巨眼
-  if (E.PAS(c, 'shell')) d = Math.min(d, p.maxhp * .12); // 神匠：硬殼
+  // 神匠硬殼：一般怪一下最多 12%；樓層主（共用戰）無視——不然再痛也無感
+  if (E.PAS(c, 'shell')) {
+    if (m.ext) { if (d > p.maxhp * .12) note += '（硬殼擋不住樓層主）'; }
+    else d = Math.min(d, p.maxhp * .12);
+  }
   d *= H.mul('takenK', c, m, { blk, guard, crit, mag, rel: !!rel, p });
   d = Math.round(d);
-  if (mag && !rel.warned) d = Instant.single(p.maxhp, d);
+  // 樓層主的魔法／大招也不吃瞬發九成上限（warned 的大招本來就不吃；普通魔擊對樓層主同樣貫穿）
+  if (mag && !(rel && rel.warned) && !m.ext) d = Instant.single(p.maxhp, d);
   if (E.PAS(c, 'tide') && d > 0) a.tide = Math.min(3, (a.tide || 0) + 1); // 神匠：潮汐（存起來）
   if (E.PAS(c, 'mirror') && d > 0 && !m.ext && c.mons.includes(m) && m.hp > 0) { const rf = Math.min(m.hp, Math.round(d * .15)); m.hp -= rf; note += `（鏡晶彈回 ${fmt(rf)}）`; if (m.hp <= 0) E.kill(c, m); } // 神匠：鏡晶
   if (E.PAS(c, 'scale') && d > 0) a.rev = Math.min(p.maxhp * 1.5, (a.rev || 0) + d); // 神匠：逆鱗（存起來）

@@ -6,15 +6,25 @@ const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) 
 const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
-const mk = (id, lv, mf) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = lv; c.maxFloor = mf; world.chars[id] = c; return c; };
-const lo = mk('lo', 1, 3), hi = mk('hi', 7, 60);
+const mk = (id, lv, mf, exc) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = lv; c.maxFloor = mf; c.exc = exc || 0; world.chars[id] = c; return c; };
+const lo = mk('lo', 1, 3), hi = mk('hi', 7, 60), fresh = mk('fresh', 4, 40, 5);
 H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
-const W = WM.W, X = WM._fame; lo.wd.god = 'hestia'; hi.wd.god = 'hestia'; hi.wd.alias = '測試之刃';
+const W = WM.W, X = WM._fame; lo.wd.god = 'hestia'; hi.wd.god = 'hestia'; hi.wd.alias = '測試之刃'; fresh.wd.god = 'hestia';
 const rh = X.rankView(hi), rl = X.rankView(lo);
 t('Lv7 第一名', rh.me.pos === 1 && !rh.me.above && rh.top[0].me, JSON.stringify(rh.me));
 t('Lv1 排在後面', rl.me.pos > rl.n / 3 && rl.me.above && rl.me.pct > 30, JSON.stringify(rl.me));
 t('前十名', rh.top.length === 10 && rh.top.every((e, i) => i === 0 || e.lv <= rh.top[i - 1].lv));
 const lv2 = W.npcs.find((n) => n.lv === 2 && n.fam !== 'thanatos'); t('下一級的目標', rl.me.nextLv && rl.me.nextLv.lv === 2, JSON.stringify(rl.me.nextLv));
+// 剛升 Lv4：樓層再深、偉業幾乎 0，不該壓過練度高的同級 NPC，也不該擠進前十
+{ const n4 = W.npcs.filter((n) => n.lv === 4 && n.fam !== 'thanatos')[0];
+  t('世界裡有 Lv4 NPC', !!n4);
+  if (n4) {
+    n4.exc = Math.max(n4.exc || 0, 4000);
+    const rf = X.rankView(fresh);
+    t('剛升級不靠舊樓層擠前十', rf.me.pos > 10, JSON.stringify(rf.me));
+    const need = WM._need[4], nk = 4 + Math.min(.99, n4.exc / need), pk = 4 + Math.min(.98, 5 / 1200) + Math.min(.01, 40 / 6000);
+    t('剛升級分數低於高偉業 Lv4 NPC', pk < nk, { pk, nk, n4: n4.n, n4exc: n4.exc });
+  } }
 // 城裡的反應
 let got = 0; for (let i = 0; i < 60; i++) { hi.wd.fameAt = 0; const n0 = hi.log.length; X.fameTown(hi); if (hi.log.length > n0) got++; }
 t('高等回城會有反應', got > 8 && got < 40, got);

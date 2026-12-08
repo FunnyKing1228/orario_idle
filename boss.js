@@ -17,6 +17,10 @@ const H = require('./hooks');
 const E = require('./engine');
 const P = require('./party');
 let A = null; const AR = () => A || (A = require('./arts'));
+require('./raidboss'); // 先掛 worldLoad／dealK，避免伺服器啟動時還沒載入
+const RB = () => require('./raidboss');
+const isRaidMons = (m) => !!(m && m.ext && m.bf && Number(m.bf) !== D.BOSS_FLOOR);
+const raidOf = (c) => { const m = (c.mons || []).find(isRaidMons); return m ? RB() : null; };
 
 const G = PD.GOLIATH, F = D.BOSS_FLOOR, HALL = 'hall', TICK = .5;
 const DAY = 1800, RESP = G.respawnDays * DAY;
@@ -64,7 +68,7 @@ function parts() { return P.chars().filter((c) => inHall(c) && c.state === 'hunt
 const say = (L, cls, s) => { for (const c of L) log(c, cls, s); };
 
 function join(c) {
-  c.mons = c.mons.filter((m) => !m.ext);
+  c.mons = c.mons.filter((m) => !(m.ext && !m.bf));
   c.mons.unshift(M);
   if (!S.fight) S.fight = { start: P.now(), t: 0, dmg: {}, who: {}, last: null, wipe: 0 };
   const first = !S.fight.who[c.id];
@@ -77,8 +81,9 @@ function join(c) {
     for (const o of parts()) if (o !== c) log(o, 'sys', `${c.name} 衝進了嘆息大廳！`);
   }
 }
-// 撤退（在大廳裡撤退成功）：退到大廳外的大裂谷
+// 撤退（在大廳／巢穴裡撤退成功）：退到大廳外
 function retreat(c) {
+  if (RB().inRaid(c)) return RB().retreat(c);
   c.mons = c.mons.filter((m) => !m.ext);
   c.loc = { f: F, zone: 'main' };
   log(c, 'sys', G.lines.flee);
@@ -87,6 +92,7 @@ function retreat(c) {
 // ---------------- 傷害紀錄、仇恨 ----------------
 const keyOf = (c, a) => (a ? `a:${c.id}:${a.id}` : `p:${c.id}`);
 function credit(c, a, d) {
+  if (raidOf(c)) return RB().credit(c, a, d);
   if (!S.alive || !(d > 0)) return;
   if (!S.fight) S.fight = { start: P.now(), t: 0, dmg: {}, who: {}, last: null, wipe: 0 };
   const k = keyOf(c, a), e = S.fight.dmg[k] || (S.fight.dmg[k] = { n: a ? a.n : c.name, d: 0, cid: c.id, owner: c.name, ally: a ? a.id : null });
@@ -113,12 +119,14 @@ function top(L) {
   return best;
 }
 function tgName(c) {
+  if (raidOf(c)) return RB().tgName(c);
   const L = parts(); if (!L.length || !M) return null;
   const u = top(L); if (!u) return null;
   return u.c === c ? (u.a ? u.a.n : '你') : (u.a ? `${u.a.n}（${u.c.name}的隊友）` : u.c.name);
 }
 // 打斷（arts.interrupt、party 的隊友都會呼叫）
 function interrupted(c, who) {
+  if (raidOf(c)) return RB().interrupted(c, who);
   if (!T) return;
   const mv = G.moves[T.k];
   if (!mv.int) return;
@@ -137,6 +145,7 @@ const mvKey = (mv) => Object.keys(G.moves).find((k) => G.moves[k] === mv);
 
 // ---------------- 每 0.5 秒（engine.tick 在所有角色之後呼叫一次）----------------
 function tick() {
+  try { RB().tick(); } catch (e) { /* 深層 raid */ }
   if (!S.alive) { if (P.now() >= S.respawnAt) respawn(); return; }
   if (!M) {
     // 還沒有人來過：不用建出怪物（也不吃亂數），只要讓 HP 慢慢回滿
@@ -145,8 +154,8 @@ function tick() {
   }
   for (const c of P.chars()) {
     if (!c.mons) continue;
-    // 不在大廳的人身上不該有歌利亞；存檔讀回來的舊複本換掉
-    if (!inHall(c)) { if (c.mons.some((m) => m.ext)) c.mons = c.mons.filter((m) => !m.ext); continue; }
+    // 不在大廳的人身上不該有歌利亞（深層 raid 的 m.bf 留給 raidboss）
+    if (!inHall(c)) { if (c.mons.some((m) => m.ext && !m.bf)) c.mons = c.mons.filter((m) => !(m.ext && !m.bf)); continue; }
     if (c.state === 'rest') { retreat(c); continue; }
     if (c.state !== 'hunt' || c.hp <= 0) { if (c.mons.includes(M)) c.mons = c.mons.filter((m) => m !== M); continue; }
     if (!c.mons.includes(M) || !(S.fight && S.fight.who[c.id])) join(c); // 真人組隊：共用陣列裡已經有歌利亞的隊員也要登記
@@ -260,6 +269,7 @@ function idle() {
 
 // ---------------- 打倒 ----------------
 function defeat(c, a) {
+  if (raidOf(c)) return RB().defeat(c, a);
   if (!S.alive) return;
   const f = S.fight || { t: 0, dmg: {}, who: {} }, lastKey = keyOf(c, a), t = P.now();
   S.alive = false; S.hp = 0; S.respawnAt = t + RESP; S.left = RESP; S.kills++;
@@ -336,14 +346,19 @@ function respawnDay() {
 
 // ---------------- 給 W 用的 API（ARCH2.md 1.3）----------------
 const api = {
-  alive: (f) => Number(f) === F && S.alive,
-  info: (f) => (Number(f) !== F ? null : { n: G.n, alive: S.alive, respawnDay: respawnDay(), respawnIn: S.alive ? 0 : Math.max(0, Math.round(S.respawnAt - P.now())),
-    lastKiller: S.lastKiller, lastDay: S.lastDay, kills: S.kills, hp: S.alive ? Math.round((M ? M.hp : S.hp) / S.maxhp * 100) : 0, fighting: S.alive ? parts().length : 0 }),
+  alive: (f) => { const n = Number(f); if (n === F) return S.alive; return RB().alive(n); },
+  info: (f) => {
+    const n = Number(f);
+    if (n !== F) return RB().info(n);
+    return { n: G.n, alive: S.alive, respawnDay: respawnDay(), respawnIn: S.alive ? 0 : Math.max(0, Math.round(S.respawnAt - P.now())),
+      lastKiller: S.lastKiller, lastDay: S.lastDay, kills: S.kills, hp: S.alive ? Math.round((M ? M.hp : S.hp) / S.maxhp * 100) : 0, fighting: S.alive ? parts().length : 0 };
+  },
   // 大眷族的遠征經過：有人正在打的時候不搶（回 false，W 之後再試）
   killByNpc: (f, fam) => {
     // 不成的原因留在 api.npcNo（W 寫新聞用）：busy＝有冒險者正在打、grace＝剛重生的窗口、lose＝打不過
     api.npcNo = null;
-    if (Number(f) !== F || !S.alive) return false;
+    if (Number(f) !== F) { const ok = RB().killByNpc(Number(f), fam); api.npcNo = RB().api.npcNo; return ok; }
+    if (!S.alive) return false;
     if (parts().length) { api.npcNo = 'busy'; return false; }
     // 重生後頭幾天各眷族還在準備：給玩家一段公平的討伐窗口；之後遠征隊也不一定打得過（W 會晚點再試）
     if (P.now() - (S.bornAt ?? -1e12) < NPC_GRACE * DAY) { api.npcNo = 'grace'; return false; }
@@ -356,7 +371,8 @@ const api = {
   },
 };
 H.api.boss = api;
-const passable = () => !S.alive;
+// 無參＝歌利亞（舊呼叫相容）；有樓層＝該層共用王是否已倒
+const passable = (f) => (f == null || Number(f) === F) ? !S.alive : RB().passable(Number(f));
 
 // ---------------- 介面資料 ----------------
 function view(c) {

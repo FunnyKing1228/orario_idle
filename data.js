@@ -100,9 +100,10 @@ const MON = {
   // 異端兒（world.js XENOS）：會說話的怪物。被打倒時才會變成這個怪（名字照角色換）
   xenos:   { n: '異端兒',     lv: 26, hp: 700, atk: 50, def: 20, spd: 70, dex: 180, val: 4000, rare: 1, tags: ['berserk'], tele: { every: 3, k: 2, n: '牠哭著舉起了爪子', verb: '拼命地反擊', st: { bleed: [.4, 6] } } },
   // 深層的樓層主（個人戰，DEEP_PLAN）：在主房（lair）裡等你，打倒一次才找得到往下的樓梯；一段時間後會再出現
-  balor:   { n: '獨眼巨魔',   lv: 48, hp: 60000, atk: 104, def: 40, spd: 45, dex: 200, val: 120000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'fire'], tele: { every: 3, k: 3, n: '巨大的獨眼開始發光', verb: '一道光束掃過整片荒野', aoe: 1, mag: 1, cast: 1, st: { burn: [1, 8] } } },
-  udaeus:  { n: '黑骸骨巨人', lv: 36, hp: 30000, atk: 88, def: 36, spd: 45, dex: 180, val: 60000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'ice'], tele: { every: 3, k: 2.6, n: '從地面拔出一把漆黑的大劍', verb: '黑劍掃過整個白宮', aoe: 1, brk: 1, cast: 1, st: { bleed: [.8, 8] } } },
-  amphis:  { n: '雙頭水蛇',   lv: 28, hp: 9000, atk: 62, def: 26, spd: 55, dex: 180, val: 30000, lord: 1, tags: ['regen', 'berserk'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 3, k: 2.2, n: '兩顆頭同時張開了嘴', verb: '一顆吐出高壓水砲、一顆噴出冰霧', aoe: 1, mag: 1, cast: 1, st: { slow: [.6, 4] } } },
+  // 樓層主（迷宮的孤王）：原作階梯約 Lv4 歌利亞／Lv5–6 雙頭／Lv6 烏戴歐斯／Lv7–8 巴洛爾；個人巢穴不能跟全城 raid 歌利亞比血量，但要比同層怪隔絕、且越深越兇
+  balor:   { n: '獨眼巨魔',   lv: 55, hp: 140000, atk: 168, def: 52, spd: 50, dex: 220, val: 200000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'fire'], tele: { every: 2.6, k: 3.4, n: '巨大的獨眼開始蓄光', verb: '一道深紅光束掃過整片荒野', aoe: 1, mag: 1, cast: 1, st: { burn: [1, 10] } } },
+  udaeus:  { n: '黑骸骨巨人', lv: 42, hp: 70000, atk: 128, def: 42, spd: 48, dex: 200, val: 100000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'ice'], tele: { every: 2.8, k: 3, n: '從地面拔出一把漆黑的大劍', verb: '黑劍掃過整個白宮——斬擊撕開空氣', aoe: 1, brk: 1, cast: 1, st: { bleed: [.9, 10] } } },
+  amphis:  { n: '雙頭水蛇',   lv: 32, hp: 28000, atk: 108, def: 34, spd: 62, dex: 200, val: 55000, lord: 1, tags: ['regen', 'berserk'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 2.5, k: 2.8, n: '右頭吐出紅霧、左頭燃起藍焰', verb: '紅霧吞掉魔法、藍焰貼著水面燒過來', aoe: 1, mag: 1, cast: 1, st: { slow: [.7, 5], burn: [.5, 6] } } },
   // 樓層主（boss.js 自己生成，不會從牆壁裡出來；hidden：手冊另外列）
   goliath: { n: '歌利亞',     lv: 22, hp: 1, atk: 1, def: 1, spd: 1, dex: 1, val: 0, fixed: 1, hidden: 1 },
   rival:   { n: '黑角',       lv: 1,  hp: 99999, atk: 1, def: 0, spd: 1, dex: 1, val: 0, fixed: 1, hidden: 1, tele: { every: 4, k: 1.6, n: '把大刀扛上肩，壓低身子', verb: '整個人撞進來，大刀從上劈下' } }, // Y4 宿敵（rival.js 照玩家戰力重算數值）
@@ -403,7 +404,14 @@ const FLOORS = {
     { k: 'edge', n: '營地外圍', t: 'spring', mons: ['hwolf', 'wlizard', 'fomor'], rare: ['behem', .008] }] },
 };
 // 深層的樓層主：打倒一次才找得到往下的樓梯；resp 是再出現的秒數（世界時間）
-const LORDS = { 27: { k: 'amphis', zone: 'lair', resp: 7200, wake: '水面……不，整個深潭都在動。' }, 37: { k: 'udaeus', zone: 'lair', resp: 10800, wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。' }, 49: { k: 'balor', zone: 'lair', resp: 14400, wake: '地平線上站起一座山。山的正中間，睜開了一隻眼睛。' } };
+// resp：個人打倒後多久可再挑戰（世界秒；一天≈1800）。原作約 1 個月／3 個月／9 個月，這裡縮成可玩的節奏但仍越深越久。
+// summon：戰鬥中週期召小怪（烏戴歐斯→斯巴達骷髏、巴洛爾→弗摩爾）；mist：雙頭紅霧削弱魔法傷害。
+// shared：全城 raid（同歌利亞）；誰打倒都行，重生前都過得去。戰鬥在 raidboss.js／partydata SHARED_LORDS。
+const LORDS = {
+  27: { k: 'amphis', zone: 'lair', shared: 1, mist: .55, wake: '水面……不，整個深潭都在動。雙頭的白龍從瀑布潭裡抬起頭。' },
+  37: { k: 'udaeus', zone: 'lair', shared: 1, summon: { k: 'spartoi', every: 10, max: 4 }, wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。骨縫裡湧出士兵的腳步聲。' },
+  49: { k: 'balor', zone: 'lair', shared: 1, summon: { k: 'fomor', every: 12, max: 3 }, wake: '地平線上站起一座山。山的正中間，睜開了一隻眼睛。荒野的風忽然靜了。' },
+};
 // 深層收入壓平（2026-12-07 使用者決定，DEEP_PLAN H）：B19 起魔石和素材每深一層 ×0.975（B37 約 ×0.62、B49 約 ×0.46）。B1–18 不變
 const deepK = (f) => f <= 18 ? 1 : Math.pow(.975, f - 18);
 { const first = {}; for (const [f, F] of Object.entries(FLOORS)) for (const a of F.areas) for (const k of [...(a.mons || []), ...(a.rare ? [a.rare[0]] : []), ...(a.lord ? [a.lord] : [])]) first[k] = Math.min(first[k] || 99, +f);
@@ -584,8 +592,8 @@ Object.assign(GEAR, {
   balorring:   { slot: 'ring',   n: '獨眼巨魔之眼', fixed: { crit: .09 },           cost: 10000000, b: 24, src: 'craft', need: { '獨眼巨魔的眼': 1, '夜蛾的鱗粉': 4 } },
 });
 for (const [k, g] of Object.entries(GEAR)) { g.k = k; g.sub = g.sub || ''; g.b = g.b || bandOfCost(g.cost); g.need = g.need || null; }
-// 移動：每層要走幾秒（回地面、下樓都要走）。2026-12-09 朋友回饋：自己人玩等太久 → 15→8
-const TRAVEL_PER_FLOOR = 8;
+// 移動：每層要走幾秒（回地面、下樓都要走）。2026-12-09：15→8→2（掛機少等）
+const TRAVEL_PER_FLOOR = 2;
 
 const POTION = { n: "回復藥水", cost: 40, flat: 12, pct: .22 }; // 原本 30＋35%：一瓶回三分之二條，太強（2026-12-06）
 // 魔石與素材的價格倍率：掛機打得到的怪比動作版多，單價要壓低（用 sim.js 對照動作版的每小時收入 incH）

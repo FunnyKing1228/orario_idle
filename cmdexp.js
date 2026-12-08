@@ -89,9 +89,15 @@ function go(c) {
   const x = PX().pexpOf(c); x.cmd = { id: J.cm, n: J.cmN, fk: {}, t: 0 };
   d.cxPlan = null; d.cxCall = null;
   H.api.log(c, 'feat', `【遠征】${J.cmN}：「出發。跟緊我。」——全隊直接往 B${J.mf} 下去。`);
-  const f = Math.min(c.maxFloor || 1, J.mf), z = D.FLOORS[f].areas[0].k;
-  const er = require('./engine').goDungeon(c, f, z);
+  // 出發要真的進地城：歌利亞擋路就先帶去大廳（跟遠征中 lead 一樣），不要人還站在地面、只留一句「先等等」
+  const E = require('./engine'), f = Math.min(c.maxFloor || 1, J.mf), z = D.FLOORS[f].areas[0].k;
+  let er = E.goDungeon(c, f, z);
+  if (er && f > D.BOSS_FLOOR && !require('./boss').passable()) {
+    H.api.log(c, 'danger', `【遠征】${J.cmN}：「歌利亞還在嘆息大廳擋路——不打倒牠誰都過不去。全員，先去大廳！」`);
+    er = E.goDungeon(c, D.BOSS_FLOOR, 'hall');
+  }
   if (er) H.api.log(c, 'sys', `【遠征】${J.cmN}：「……先等等。」（${er}）`);
+  else if (!c.trip && !(c.loc && c.loc.f)) H.api.log(c, 'sys', `【遠征】${J.cmN}：「……先等等。」（沒走出巴別塔）`);
   A.W.ver++; d.ver++; return null;
 }
 function cancel(c) { const d = X().wdOf(c); d.cxPlan = null; d.ver++; return null; }
@@ -106,9 +112,11 @@ function lead(c) {
   const E = require('./engine'), hp = E.stats(c).maxhp;
   // 撤退：補給見底、你也撐不住
   if (x.sup < 1 && (c.potions || 0) <= 0 && c.hp < hp * .4) { say('「撤退！營地留著，下次再來。」'); E.toTown(c); return; }
-  // 深層的樓層主擋路：全隊圍上去
+  // 深層的樓層主擋路：全隊圍上去（全城 raid：看 passable）
   const LD = D.LORDS[f];
-  if (LD && f === c.maxFloor && !(c.lords && c.lords[f]) && c.lordHint && c.lordHint[f] && c.loc.zone !== LD.zone) { say(`「${D.MON[LD.k].n}就在前面。前衛擋住牠，其他人跟我上！」`); E.goDungeon(c, f, LD.zone); return; }
+  const lordBlock = LD && f === c.maxFloor && c.lordHint && c.lordHint[f] && c.loc.zone !== LD.zone
+    && (LD.shared ? !require('./boss').passable(f) : !(c.lords && c.lords[f]));
+  if (lordBlock) { say(`「${D.MON[LD.k].n}就在前面。前衛擋住牠，其他人跟我上！」`); E.goDungeon(c, f, LD.zone); return; }
   // B17 的歌利亞擋在嘆息大廳：全隊進大廳討伐（使用者 12-08：樓層主擋在路上，打完才能下去）
   if (f === D.BOSS_FLOOR && f === c.maxFloor && c.lordHint && c.lordHint[f] && !require('./boss').passable() && c.loc.zone !== 'hall') { say('「歌利亞擋在大廳裡。不打倒牠，誰都過不去——全員，進大廳！」'); E.goDungeon(c, f, 'hall'); return; }
   // 往下：在這一層磨練夠了，而且樓梯已經找到

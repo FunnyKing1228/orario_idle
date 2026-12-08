@@ -582,7 +582,12 @@ function riviraView(c) {
     shop: R.shop.map((it) => ({ k: it.k, n: it.n, d: it.d.replace('{base}', fmt(it.base === 'potion' ? D.POTION.cost : 0)), price: rvPrice(it, c), ground: it.base === 'potion' ? D.POTION.cost * (it.qty || 1) : it.base === 'stone' ? require('./items').STONES.enh.cost : null })),
     fav: rvFavK(c) < 1,
     sellV: Math.round(v), sellN: n, kept, inn: { n: R.inn.n, d: R.inn.d, price: rvInn(c) }, buyPct: Math.round(rvBuyK() * 100), ship: !!MOD().ship,
-    lords: MOD().tower ? Object.entries(D.LORDS).filter(([f]) => c.lords && c.lords[f]).map(([f, L]) => ({ f: +f, n: (D.MON[L.k] || {}).n || L.k, left: Math.max(0, Math.round((L.resp - (now() - c.lords[f])) / 60)) })) : null,
+    lords: MOD().tower ? Object.entries(D.LORDS).map(([f, L]) => {
+      const ff = +f;
+      if (L.shared) { const i = BO().api.info(ff); return i && !i.alive ? { f: ff, n: i.n, left: Math.max(0, Math.round((i.respawnIn || 0) / 60)) } : null; }
+      if (!(c.lords && c.lords[f])) return null;
+      return { f: ff, n: (D.MON[L.k] || {}).n || L.k, left: Math.max(0, Math.round((L.resp - (now() - c.lords[f])) / 60)) };
+    }).filter(Boolean) : null,
     deal: { m: d.m, n: d.n, k: d.k, have: c.bag[d.m] || 0, done: !!(c.party.deal && c.party.deal.day === d.day), v: Math.round(H.api.priceOf(d.m) * d.n * d.k * (1 + p.val)) },
     rumors: [...new Set(rum)], boss: BO().api.info(D.BOSS_FLOOR) };
 }
@@ -647,7 +652,7 @@ module.exports = {
   init, roster, allyStats, mkAlly, alive, inParty, target, tgName, taunt, onPlayerHit, addThreat, topOf, capAdd, rateK, ready, restDone, regen, restTick,
   tick, hitAlly, hitAllies, down, setParty, depart, dismiss, onTown, inRivira, rivira, view, command, now, today, news, event, chars, clockKind,
   setRoster, setClock, strike, meK, tkey, agOf, CH,
-  gainK, hpK, passable: () => BO().passable(), worldTick: () => { CO().endTick(); BO().tick(); CO().endTick(); },
+  gainK, hpK, passable: (f) => BO().passable(f), worldTick: () => { CO().endTick(); BO().tick(); CO().endTick(); },
   CO: () => CO(), aoeOf: (c, m) => CO().aoeOf(c, m),
 };
 // 樓層主在 boss.js（會註冊自己的鉤子和 H.api.boss）

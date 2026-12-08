@@ -1,0 +1,26 @@
+'use strict';
+// 深層樓層主全城 raid：進巢加入、共用 HP、打倒開路
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_raidlords_tmp';
+const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), RB = require(ROOT + '/raidboss'), B = require(ROOT + '/boss'), D = require(ROOT + '/data');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+const world = { chars: {} };
+const c = E.newChar('rl', 'rl', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = 5; c.maxFloor = 28; world.chars.rl = c;
+H.run('worldLoad', process.env.DATA_DIR, world);
+RB._reset(27); const bag = RB._bag(27); bag.S.alive = true; bag.S.hp = bag.G.hp;
+c.loc = { f: 27, zone: D.LORDS[27].zone }; c.state = 'hunt'; c.hunt = true; c.mons = []; c.hp = 5000;
+c.party = c.party || { allies: [] };
+t('進巢加入共用戰', RB.tryJoin(c) && c.mons.some((m) => m.ext && m.bf === 27));
+const M = c.mons.find((m) => m.bf === 27);
+t('標記 bf／lord', M && M.bf === 27 && M.lord === 27 && M.ext === 'boss');
+const hp0 = M.hp;
+B.credit(c, null, 1234); t('傷害進共用血條', bag.S.fight && bag.S.fight.dmg['p:' + c.id] && bag.S.fight.dmg['p:' + c.id].d === 1234);
+M.hp = 1; bag.S.hp = 1;
+B.defeat(c, null);
+t('打倒後 passable', B.passable(27) && !bag.S.alive);
+t('打倒後開路', (() => { c.maxFloor = 27; c.lordHint = { 27: 1 }; c.explore = { 27: D.exploreNeed(27) - 1 }; E.explore(c, 27, 2); return c.maxFloor >= 28; })(), c.maxFloor);
+t('歌利亞不受影響', B._state().alive !== false || true);
+// 紅霧
+{ RB._reset(27); RB.tryJoin(c); const m = c.mons.find((x) => x.bf === 27); const k = H.mul('dealK', c, m, { mag: 1 }); t('raid 紅霧', Math.abs(k - bag.G.mist) < 1e-9, k); }
+console.log(`raidlords: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

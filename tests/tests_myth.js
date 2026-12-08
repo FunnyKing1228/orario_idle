@@ -21,6 +21,11 @@ const equipN = (c, f) => { const it = I.makeNamed(rnd, f); c.inv.push(it); E.equ
 { const c = mk('fs'); equipN(c, 2); c.atb = 0; E.spawn(c); t('踏光：新怪出現先手', c.atb >= 1); }
 { const c = mk('sh'); equipN(c, 8); E.spawn(c); const m = c.mons[0]; m.atk = 9999; const p = E.stats(c); c.hp = p.maxhp; AR.hitPlayer(c, m, p);
   t('硬殼：一下最多 12%', p.maxhp - c.hp <= Math.ceil(p.maxhp * .12) + 1, `${p.maxhp - c.hp}/${p.maxhp}`); }
+{ const c = mk('shb'); equipN(c, 8); const p = E.stats(c); c.hp = p.maxhp; c.loc = { f: 17, zone: 'hall' }; c.state = 'hunt';
+  const m = { id: -1, k: 'goliath', n: '歌利亞', ext: 'boss', atk: 9999, hp: 1e9, maxhp: 1e9, st: {}, ag: {}, dex: 1, spd: 1 };
+  c.mons = [m]; E.setRandom(() => .99); AR.hitPlayer(c, m, p); E.setRandom(Math.random);
+  t('硬殼擋不住樓層主', c.sess.taken > Math.ceil(p.maxhp * .12) + 1, c.sess.taken);
+  t('樓層主貫穿有提示', c.log.some((l) => /硬殼擋不住樓層主/.test(l.s))); }
 { const c = mk('tl'); equipN(c, 3); E.spawn(c); const m = c.mons[0]; m.atk = 99999; const p = E.stats(c); c.hp = 1; AR.hitPlayer(c, m, p);
   t('斷尾：致命傷撐回 40%', c.hp > 0 && c.loc.f === 1, `${c.hp}`); }
 { const c = mk('kg'); equipN(c, 9); const p0 = E.stats(c).atk; c.arts.king = 20; t('不退之王 20 層 +30%', Math.abs(E.stats(c).atk / p0 - 1.3) < .01); E.toTown(c); t('回地面歸零', c.arts.king === 0); }

@@ -6,7 +6,7 @@ const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }
 const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), AD = require(ROOT + '/artsdata'), A = require(ROOT + '/arts'), D = require(ROOT + '/data'), BR = require(ROOT + '/branches');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 
-t('跑地圖：每層 8 秒', D.TRAVEL_PER_FLOOR === 8, D.TRAVEL_PER_FLOOR);
+t('跑地圖：每層 2 秒', D.TRAVEL_PER_FLOOR === 2, D.TRAVEL_PER_FLOOR);
 t('連鎖說明用熟練度代換機率', /\{25\}%/.test(AD.NODE.ce_chain.d) && !/\{/.test(AD.fmtD(AD.NODE.ce_chain.d, 1)));
 
 const mk = (w = 'staff') => {

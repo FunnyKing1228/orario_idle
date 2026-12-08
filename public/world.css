@@ -187,12 +187,26 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wsqh { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .wsqme { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 3px 6px; border: 1px solid rgba(201,162,39,.45); background: rgba(36,30,16,.55); border-radius: 3px; font-size: 12px; }
 .wsqg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }
-.wsqc { border: 1px solid var(--line); padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; }
+.wsqc { border: 1px solid var(--line); padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; transition: box-shadow .2s, border-color .2s; }
 .wsqc.sq-van { border-color: var(--red, #d9534f); }
 .wsqc.sq-sup { border-color: var(--green, #5cb85c); }
 .wsqc.cover { box-shadow: 0 0 0 1px rgba(201,162,39,.55); }
 .wsqc.sq-back { opacity: .75; }
 .wsqc.sq-down { opacity: .4; }
+.wsqc.healflash { border-color: rgba(90, 200, 130, .95); animation: healPulse .7s ease-in-out infinite; }
+.wsqc.healhold { border-color: rgba(90, 180, 140, .7); }
+.wsqc.magebuff { box-shadow: 0 0 0 1px rgba(110, 160, 200, .35); }
+.wsqc .healmark, .wsqc .holdmark { color: #6dca8a; margin-left: 4px; }
+.wsqc .buffmark { color: #7aafd4; margin-left: 4px; }
+.wsqc .fieldmark { color: #8fd4a8; margin-left: 4px; }
+.wsqbuffs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+.wsqbuffs .bf { font-size: 12px; padding: 2px 7px; border: 1px solid var(--line); }
+.wsqbuffs .bf.sqbuff { color: #7aafd4; border-color: rgba(110, 160, 200, .55); }
+.wsqbuffs .bf.sqfield { color: #6dca8a; border-color: rgba(90, 200, 130, .45); }
+@keyframes healPulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(90, 200, 130, .25), 0 0 6px rgba(70, 190, 120, .2); }
+  50% { box-shadow: 0 0 0 1px rgba(90, 200, 130, .7), 0 0 16px rgba(70, 190, 120, .55); }
+}
 .wsqlog { border-top: 1px dashed var(--line); padding-top: 3px; }
 .wcspark { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
 .wcspark i { width: 8px; background: var(--gold, #d4a017); opacity: .8; }
