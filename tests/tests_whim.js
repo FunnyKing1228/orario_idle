@@ -73,4 +73,17 @@ A.loc = { town: true }; W.sec += 1800 * 7; H.run('town', A, false); t('新的一
   E.spawn(T, 'goblin'); const m3 = T.mons.pop(); m3.elite = true; T.cnt.kill = 3; H.run('kill', T, m3);
   t('稱號不重複', T.wd.whimDT.filter((x) => x === '神意的常客').length === 1 && T.log.filter((l) => /神意的常客/.test(l.s)).length === n10);
 }
+// 完成後回地面餘韻（跨週仍會唸；只一次）
+{ const E1 = mk('we'); E1.wd.god = 'loki';
+  E1.wd.whim = { t: 'elite', n: 1, p: 0, f: 6, line: 'x', done: 0, wk: X.whimWk() };
+  E1.loc = { f: 7, zone: 'main' }; E1.whimEcho = null;
+  E.spawn(E1, 'goblin'); const m = E1.mons.pop(); m.elite = true; E1.cnt.kill = 1; H.run('kill', E1, m);
+  t('地城完成先有滿意與餘韻旗', E1.wd.whim.done && E1.whimEcho && E1.whimEcho.god === 'loki', E1.whimEcho);
+  E1.log = []; E1.loc = { town: true }; H.run('town', E1, false);
+  t('回地面餘韻', !E1.whimEcho && E1.log.some((l) => /本部燈|醉鹿亭|聽懂了|做得不錯/.test(l.s)), E1.log.map((l) => l.s));
+  const nEcho = E1.log.filter((l) => /本部燈|醉鹿亭/.test(l.s)).length; H.run('town', E1, false);
+  t('餘韻不重複', E1.log.filter((l) => /本部燈|醉鹿亭/.test(l.s)).length === nEcho);
+  E1.log = []; X.whimEcho(E1);
+  t('沒旗不唸', !E1.log.length);
+}
 console.log(`whim: ${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);
