@@ -54,4 +54,25 @@ t('信任夠：樓層主戰有異端兒幫忙', L.hp < 10000, L.hp);
   t('包庇：信任上升、有信', X.xenD(c).t > t0 && X.xenW().trust > tw && (c.wd.inbox || []).some((m) => /異端兒/.test(m.s || m)));
   t('同一檔不重複', (X.xenosTown(c), !x.offer || x.offer.k !== 'xenosG' || x.offer.i !== 0));
 }
+// K2→G-2：信任夠告訴你縫在哪；人到位就找到
+{
+  const F = require(ROOT + '/fun');
+  X.xenD(c).t = 4; X.xenD(c).room = null; c.maxFloor = 25; c.loc = { f: 20, zone: 'main' }; c.state = 'hunt'; c.mons = [];
+  F.init(c); c.log = [];
+  t('提示縫隙', X.xenosRoomTip(c, X.XENOS[0]) && !!X.xenD(c).room && /後面有縫/.test((c.log.slice(-1)[0] || {}).s || ''), X.xenD(c).room);
+  const tip = X.xenD(c).room;
+  c.loc = { f: tip.f, zone: tip.zone === 'main' ? (D => { const F = D.FLOORS[tip.f]; const a = (F.areas || []).find((x) => x.k !== tip.zone && !x.lord); return a ? a.k : tip.zone; })(require(ROOT + '/data')) : 'main' };
+  if (c.loc.zone !== tip.zone) {
+    X.xenosRoomNudge(c);
+    t('錯區提一次', tip.said === 1 && c.log.some((l) => /縫隙/.test(l.s)));
+    X.xenosRoomNudge(c);
+    t('錯區不重複唸', tip.said === 1);
+  } else t('錯區提一次', true); // 只有一個區就略過
+  c.loc = { f: tip.f, zone: tip.zone }; c.ev.cd = 0; c.ev.cur = null; c.ev.ask = null; c.mons = [];
+  const m0 = c.money, g0 = c.bag['金核'] || 0, n0 = c.log.length;
+  F.tick(c, E.stats(c));
+  t('到位發現房間', !X.xenD(c).room && (c.money > m0 || (c.bag['金核'] || 0) > g0 || (c.ev.cur && c.ev.cur.k === 'elite') || c.log.slice(n0).some((l) => /隱藏的房間|後面的縫|沒有說錯/.test(l.s))), c.log.slice(n0).map((l) => l.s).join('|'));
+  t('文案提到提示', c.log.slice(n0).some((l) => /照著|沒有說錯|後面的縫/.test(l.s)), c.log.slice(n0).map((l) => l.s).join('|'));
+}
 console.log(`${pass} 通過，${fail} 失敗`);
+if (fail) process.exit(1);
