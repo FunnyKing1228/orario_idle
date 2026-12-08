@@ -59,9 +59,9 @@ function save(key) {
 }
 function saveAll() {
   for (const k of dirty) if (!world.chars[k] || save(k)) dirty.delete(k);
-  try { H.run('worldSave', DATA_DIR, world); } catch (e) { console.error('世界存檔出錯', e && e.stack || e); } // 一個模組存檔出錯，不影響角色存檔
+  try { H.run('worldSave', DATA_DIR, world); } catch (e) { console.error('世界存檔出錯', e && e.stack || e); errLog(`[世界存檔出錯] ${e && e.stack || e}`); } // 一個模組存檔出錯，不影響角色存檔
 }
-setInterval(() => { try { for (const c of Object.values(world.chars)) if (!c.loc.town || c.online) dirty.add(c.id); saveAll(); } catch (e) { console.error('定時存檔出錯', e && e.stack || e); } }, 30000);
+setInterval(() => { try { for (const c of Object.values(world.chars)) if (!c.loc.town || c.online) dirty.add(c.id); saveAll(); } catch (e) { console.error('定時存檔出錯', e && e.stack || e); errLog(`[定時存檔出錯] ${e && e.stack || e}`); } }, 30000);
 
 // ---------------- 身分：Tailscale 查連進來的裝置；本機測試用瀏覽器的 token ----------------
 const TS = ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', 'tailscale'];
@@ -159,10 +159,22 @@ function setOnline(key) {
 
 // 程式出錯：記下來（同一種錯一分鐘只印一次），伺服器繼續跑——一個指令的 bug 不該讓所有人斷線
 const oopsT = new Map(), BAD_KEY = new Set(['__proto__', 'constructor', 'prototype']);
+// 錯誤也記一份到 logs/errors-<埠>.log（終端機關掉或捲走也查得到；超過 256KB 留後半）。ERR_LOG=0 關掉
+const ERR_LOG = process.env.ERR_LOG === '0' ? null : process.env.ERR_LOG || path.join(__dirname, 'logs', `errors-${PORT}.log`);
+function errLog(s) {
+  if (!ERR_LOG) return;
+  try {
+    fs.mkdirSync(path.dirname(ERR_LOG), { recursive: true });
+    try { if (fs.statSync(ERR_LOG).size > 256 * 1024) { const t = fs.readFileSync(ERR_LOG, 'utf8'); fs.writeFileSync(ERR_LOG, t.slice(t.length >> 1).replace(/^[^\n]*\n/, '')); } } catch (_) { /* 還沒有檔案 */ }
+    const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+    fs.appendFileSync(ERR_LOG, `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())} ${s}\n`);
+  } catch (_) { /* 記不了就算了，不能讓記錯誤本身出錯 */ }
+}
 function oops(where, e) {
   const k = where + ':' + (e && e.message), now = Date.now();
   if (now - (oopsT.get(k) || 0) < 60000) return;
   oopsT.set(k, now); console.error(`[出錯] ${where}：`, e && e.stack || e);
+  errLog(`[出錯] ${where}：${e && e.stack || e}`);
 }
 wss.on('connection', (ws, req) => {
   const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
@@ -311,5 +323,5 @@ const bye = (code = 0) => { try { for (const c of Object.values(world.chars)) di
 process.on('SIGINT', () => bye(0)); process.on('SIGTERM', () => bye(0));
 // 最後一道保險：還是有沒接住的錯，先把所有人存檔再結束（不然最多丟 30 秒的進度）
 let dying = false;
-const fatal = (e) => { console.error('[伺服器出了沒接住的錯，存檔後結束]', e && e.stack || e); if (dying) process.exit(1); dying = true; bye(1); };
+const fatal = (e) => { console.error('[伺服器出了沒接住的錯，存檔後結束]', e && e.stack || e); errLog(`[沒接住的錯] ${e && e.stack || e}`); if (dying) process.exit(1); dying = true; bye(1); };
 process.on('uncaughtException', fatal); process.on('unhandledRejection', fatal);

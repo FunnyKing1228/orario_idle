@@ -7,3 +7,6 @@ saves_backup/
 tests/P_*/
 tests/mkboot/
 tests/fail.log
+
+# 伺服器錯誤紀錄（server.js errLog）
+logs/
