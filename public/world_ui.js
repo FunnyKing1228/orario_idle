@@ -51,8 +51,44 @@
     const deep = v.loc && v.loc.f > I.cap;
     inp.innerHTML = `<b class="gold">【實習】</b>${esc(I.n)}跟著你${I.hurt ? `<span class="red">（${I.hurt} 人倒下）</span>` : ''}・一起打倒 <b>${I.kills}</b> 隻・評分 <b>${I.g}</b>${I.next ? `（再 <b>${I.next.left}</b> 隻到 ${I.next.g}）` : ''}・<span class="${deep ? 'red' : 'dim'}">B${I.cap} 以內</span>${v.loc && v.loc.town ? '' : '・回到地面就結算'}`;
   }
-  const SQ_CLS = { van: 'red', atk: 'orange', sup: 'green', res: 'dim', back: 'cyan', down: 'red' };
+  const wfp = document.createElement('div'); wfp.className = 'wfield'; wfp.hidden = true; sqp.after(wfp);
+  const ROLE_N = { front: '前', back: '後', heal: '補' };
   const ROLE_I = { front: '🛡', back: '✦', heal: '✚' };
+  function wfCard(u, foe) {
+    const cls = ['wfcard', u.me ? 'me' : '', u.hold ? 'hold' : '', u.cmd ? 'cmd' : '', u.pool ? 'pool' : '', u.role === 'heal' ? 'heal' : ''].filter(Boolean).join(' ');
+    return `<div class="${cls}"><div class="top"><b>${u.me ? '★你・' : ''}${esc(u.n)}</b><span class="dim">Lv.${u.lv || '?'}${u.cmd ? '・指揮' : ''}${u.hold ? '・對決中' : ''}</span><span class="sp"></span><span class="dim">${ROLE_I[u.role] || ''}${ROLE_N[u.role] || ''}</span></div>
+      <div class="hpbar"><i style="width:${u.pct || 0}%"></i></div>
+      <div class="dim small">${u.hp}/${u.maxhp}</div></div>`;
+  }
+  function renderWarLive(v, w) {
+    const F = w && w.warLive; wfp.hidden = !F; if (!F) return;
+    const meLane = F.me && F.me.lane;
+    const phase = F.phase === 'field' ? '陣中觀戰' : '你正在交手';
+    wfp.innerHTML = `<div class="wfieldh"><b>戰場・現場</b><span class="dim small">${esc(F.ruleN || '')}・第 ${F.r}/${F.maxR} 回合・${phase}</span><span class="sp"></span>
+      <span class="small">我方「${esc((F.strat.b && F.strat.b.n) || '')}」對 對方「${esc((F.strat.a && F.strat.a.n) || '')}」</span>
+      ${F.me ? `<span class="gold small">你在${esc((F.lanes[F.me.lane] || {}).n || '')}${F.me.hold ? '（對決中）' : ''}</span>` : ''}
+      ${F.flag != null ? `<span class="dim small">旗子 ${F.flag}%</span>` : ''}</div>
+      <div class="wflanes">${F.lanes.map((L) => {
+        const mine = meLane === L.i;
+        return `<div class="wflane${mine ? ' mine' : ''}${L.healB ? ' healB' : ''}${L.healA ? ' healA' : ''}">
+          <div class="wfln"><b>${esc(L.n)}</b><span class="dim small">${L.healB || L.healA ? `補師光罩${L.healB && L.healA ? '・雙方' : L.healB ? '・我方' : '・對方'}` : ''}</span></div>
+          <div class="wfside me"><div class="tag">我方 ${L.b.n} 人${L.b.down ? `・倒 ${L.b.down}` : ''}</div>
+            <div class="wfsq"><i style="width:${L.b.sq || 0}%"></i></div>
+            ${L.b.cards.map((u) => wfCard(u, false)).join('')}</div>
+          <div class="wfside foe"><div class="tag">對方 ${L.a.n} 人${L.a.down ? `・倒 ${L.a.down}` : ''}</div>
+            <div class="wfsq"><i style="width:${L.a.sq || 0}%"></i></div>
+            ${L.a.cards.map((u) => wfCard(u, true)).join('')}</div>
+        </div>`;
+      }).join('')}</div>
+      <div class="wffeed small">${[
+        ...(F.moves || []).map((m) => `<div class="move">移動：${esc(m.n)} 從${['左翼','中央','右翼'][m.from] || ''}殺進${['左翼','中央','右翼'][m.to] || ''}</div>`),
+        ...(F.heals || []).slice(0, 4).map((h) => `<div class="heal">【${['左翼','中央','右翼'][h.lane]}】${esc(h.an)} 治療 ${esc(h.bn)}（+${h.h}）</div>`),
+        ...(F.acts || []).slice(0, 8).map((a) => `<div class="${a.kill ? 'hot' : ''}">【${['左翼','中央','右翼'][a.lane]}】${esc(a.an)} ${a.kill ? '打倒了' : '攻向'} ${esc(a.bn)}</div>`),
+        ...(F.feed || []).slice(-4).map((l) => `<div class="${l.c === 'hot' ? 'hot' : ''}">${l.r ? `<span class="dim">${l.r}</span> ` : ''}${esc(l.s)}</div>`),
+      ].join('') || '<div class="dim">戰線正在成形…</div>'}</div>`;
+  }
+
+  const SQ_CLS = { van: 'red', atk: 'orange', sup: 'green', res: 'dim', back: 'cyan', down: 'red' };
   function renderSq(v, w) {
     const S = w.sq, show = !!S && !v.loc.town && !v.trip;
     sqp.hidden = !show; if (!show) return;
@@ -96,6 +132,7 @@
     if (v.wh) WH = v.wh;
     renderPexpRes(w);
     renderSq(v, w);
+    renderWarLive(v, w);
     renderIntern(v, w);
     clk.innerHTML = w.day == null ? '' : `第 <b>${w.day}</b> 天・${esc(w.part)} ${String(w.h).padStart(2, '0')}時`;
     renderModal(w);

@@ -1809,6 +1809,8 @@ function enterSpecial(c, zone) {
 function specialTick(c, p, x) {
   if (c.ev) c.ev.cd = Math.max(c.ev.cd || 0, 30);
   const zone = c.loc.zone;
+  if (x.arena && x.arena.mass) tickLiveWars();
+  if (x.warWatch) { tickLiveWars(); return; }
   for (const m of c.mons) {
     if (m.wsc) continue;
     if (m.k === 'w_foe' && x.arena) { const e = x.arena.list[x.arena.i] || x.arena.list[x.arena.list.length - 1]; scaleFoe(c, m, { ...e, adv: true }); if (x.arena.mode === 'war' || x.arena.mode === 'nat') warToughen(c, m, x.arena.i, x.arena.list.length, e); pvpBuff(m); A.log(c, 'danger ev', `【第 ${x.arena.i + 1}/${x.arena.list.length} 戰】${m.n}（Lv.${e.lv}）${x.arena.mode === 'nat' ? (x.arena.cup ? '走上了比武場。' : '衝了上來。') : x.arena.ml ? '從人群裡殺了過來。' : '走進了鬥技場。'}`); }
@@ -1845,10 +1847,11 @@ function arenaEnd(c, won, why) {
     else { d.trialCd = W.sec + DAY; A.log(c, 'danger ev', `【入團考驗】失敗了。${why || ''}一天後可以再挑戰。`); }
   }
   d.ver++;
-  if (won && c.loc.f === 0 && !c.trip) A.toTown(c);
+  if (won && c.loc.f === 0 && !c.trip && !wx(c).warWatch) A.toTown(c);
 }
 function leaveSpecial(c, why) {
   const x = wx(c), d = wdOf(c);
+  if (x.warWatch) { const w = W.wars.find((y) => y.id === x.warWatch); if (w && w.live) finishLiveWar(w); x.warWatch = null; }
   if (x.arena) arenaEnd(c, false, why);
   if (d.phK) {
     const tier = clamp(c.maxFloor || 1, 1, D.MAX_FLOOR), k = d.god === 'ganesha' ? 1.5 : 1;
@@ -1879,6 +1882,7 @@ H.on('dungeonTick', (c, p) => {
     const before = c.hp; c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .6); d.hipot--; x.hipCd = 8; d.ver++;
     A.log(c, 'me', `你咬開高等回復藥的瓶塞一口喝乾（+${Math.round(c.hp - before)} HP，剩 ${d.hipot}）`);
   }
+  if (x.warWatch) { tickLiveWars(); if (!W.wars.some((y) => y.id === x.warWatch && y.live && !y.live.done)) { x.warWatch = null; if (!x.arena) A.toTown(c); } return; }
   if (c.loc.f === 0) { specialTick(c, p, x); return; }
   if (x.arena) arenaEnd(c, false, '離開了鬥技場');
   if (x.help) helpTick(c);
@@ -2266,6 +2270,7 @@ H.on('kill', (c, m) => {
       // W4d：戰爭遊戲裡打倒比自己高等級的人＝偉業（高一級 3、高兩級以上 6；同等級的團長 1）
       { const e = x.arena.list[x.arena.i]; if (x.arena.mode === 'war' && e) { const gap = (e.lv || 1) - (c.lv || 1); if (gap > 0) A.addExc(c, gap >= 2 ? 6 : 3, `在戰爭遊戲打倒了 Lv.${e.lv} 的${e.n}`); else if (gap === 0 && e.cap) A.addExc(c, 1, `在戰爭遊戲打倒了${famN(x.arena.fam)}的團長`); } }
       { const pw = x.arena.mode === 'war' && W.wars.find((y) => y.id === x.arena.wid && y.pvp); const e = x.arena.list[x.arena.i]; if (pw && e) pvpLive(pw, `${c.name} 打倒了 ${e.n}${e.cap ? '（團長）' : ''}。`); }
+      { const e = x.arena.list[x.arena.i]; const ww = x.arena.mode === 'war' && W.wars.find((y) => y.id === x.arena.wid); if (ww && ww.live && ww.live.B && e && e.id) SQ().dropUnit(ww.live.B, e.id, c.name); }
       x.arena.i++;
       if (x.arena.i >= x.arena.list.length) x.arena.win = true;
       else A.log(c, 'sys ev', `勝利！還剩 ${x.arena.list.length - x.arena.i} 場。`);
@@ -2369,6 +2374,7 @@ H.on('faint', (c) => {
   x.snap = null;
   if (x.rescue) rescueFail(c, '你倒下了');
   x.help = null; x.offer = null; x.duel = null;
+  if (x.warWatch) { const w = W.wars.find((y) => y.id === x.warWatch); if (w && w.live) { const me = SQ().findUnit(w.live.B, w.live.meId); if (me && me.hp > 0) SQ().dropUnit(w.live.B, w.live.meId, null); w.live.phase = 'field'; } }
   if (x.arena) arenaEnd(c, false, '在鬥技場倒下了');
   if (c.loc.f === 0) leaveSpecial(c, '倒下了');
 });
@@ -2442,6 +2448,7 @@ H.on('worldLoad', (dir, world) => {
   for (const c of Object.values(world.chars)) initChar(c);
 });
 H.on('worldSave', (dir) => {
+  try { for (const w of (W && W.wars) || []) if (w.live) { try { finishLiveWar(w); } catch (_) { w.live = null; } } } catch (_) { /* */ }
   if (!W) return;
   const file = path.join(dir, 'world.json');
   try {
@@ -2455,6 +2462,7 @@ H.on('worldTick', (world) => {
   const h0 = Math.floor(W.sec / HOUR);
   W.sec += TICK;
   if (Math.floor(W.sec / HOUR) !== h0) hourly();
+  tickLiveWars();
 });
 
 // ---------------- 組隊（ARCH2.md 1.1）：W 提供名單，P 帶下地城 ----------------
@@ -3015,7 +3023,15 @@ function lightView(c) {
   if (x.help) { const n = npcById(x.help.id); v.help = { n: n ? n.n : '', t: Math.ceil(x.help.t), k: x.help.k }; }
   if (x.rescue) { const n = npcById(x.rescue.id); v.rescue = { n: n ? n.n : '', t: Math.ceil(x.rescue.t) }; }
   if (x.duel) { const n = npcById(x.duel.id); v.duel = { n: n ? n.n : '' }; }
-  if (x.arena) v.arena = { mode: x.arena.mode, i: x.arena.i, n: x.arena.list.length, fam: x.arena.mode === 'nat' ? WD.NATIONS[x.arena.fam].n : x.arena.ml ? (x.arena.list[Math.min(x.arena.i, x.arena.list.length - 1)] || {}).n : famN(x.arena.fam), cup: !!x.arena.cup, ml: !!x.arena.ml };
+  if (x.arena) v.arena = { mode: x.arena.mode, i: x.arena.i, n: x.arena.list.length, fam: x.arena.mode === 'nat' ? WD.NATIONS[x.arena.fam].n : x.arena.ml ? (x.arena.list[Math.min(x.arena.i, x.arena.list.length - 1)] || {}).n : famN(x.arena.fam), cup: !!x.arena.cup, ml: !!x.arena.ml, mass: !!x.arena.mass };
+  { tickLiveWars();
+    const ww = (x.arena && x.arena.wid && W.wars.find((y) => y.id === x.arena.wid)) || (x.warWatch && W.wars.find((y) => y.id === x.warWatch));
+    if (ww && ww.live && ww.live.B && !ww.live.done) {
+      v.warLive = SQ().liveFrame(ww.live.B, ww.live.meId);
+      v.warLive.phase = ww.live.phase; v.warLive.ruleN = ww.ruleN;
+      if (x.warWatch) v.warWatch = true;
+    }
+  }
   if (W.rv && W.rv.raid) { const r = W.rv.raid; v.raid = { st: r.st, near: rvNear(c) && c.loc.f >= 16, kills: rvKillsAll(r), need: RVF().raid.need, left: Math.max(0, Math.round(((r.st === 'on' ? r.until : r.at) - W.sec) / 60)) }; }
   if (d.esc) { const e = d.esc; v.esc = { who: e.who, goal: e.goal, st: e.st, on: e.on, hp: Math.max(0, Math.round(e.hp)), max: e.max, t: Math.round(e.t), stay: ESC_KIND.scholar.stay }; }
   if (W.philia && W.philia.st === 'on') v.philia = { on: true, k: d.phK, left: Math.max(0, 20 - h), here: c.loc.f === 0 && c.loc.zone === 'philia' };
@@ -3290,6 +3306,21 @@ function massUnits(k, extra) {
   return [...L, ...(extra || [])];
 }
 const pcUnit = (o) => ({ id: 'pc:' + o.id, n: o.name, lv: o.lv || 1, tier: 0, role: PC_ROLE[o.wt] || 'front', pc: true });
+function applyMassResult(w, r, o2) {
+  o2 = o2 || {};
+  w.mass = { mode: w.rule, win: r.win, rounds: r.rounds, strat: r.strat, log: r.log, snaps: r.snaps, acts: r.acts || [], units: r.units, hl: r.hl, mvp: r.mvp, flag: r.flag, at: W.sec };
+  { const s_ = famState(w.b); if (s_) s_.lastMass = { ...w.mass, id: w.id, aN: famN(w.a), bN: famN(w.b), ruleN: w.ruleN, day: clock().day, won: r.win === 'b' }; }
+  for (const u of r.units) if (u.down && !u.pc) { const n = npcById(u.id); if (n && alive(n) && n.st !== 'exp' && n.st !== 'party') { n.st = 'hurt'; n.rest = 3 + Math.floor(rnd() * 6); } }
+  const hot = r.log.filter((l) => l.c === 'hot' || l.c === 'cmd').slice(0, 8).map((l) => l.s);
+  const scenes = r.log.filter((l) => l.c === 'hit').slice(0, 16).map((l) => l.s);
+  { const H1 = r.hl.find((h) => h.k === '1vN' && h.n >= 4) || r.hl.find((h) => h.k === 'up' && h.gap >= 2) || r.hl.find((h) => h.k === 'cmdDown');
+    const un = (id) => r.units.find((u) => u.id === id) || {};
+    if (H1) addNews(H1.k === '1vN' ? `【戰爭遊戲】${un(H1.u).n}（${H1.side === 'a' ? famN(w.a) : famN(w.b)}）一個人擋住了 ${H1.n} 個人。` : H1.k === 'up' ? `【戰爭遊戲】Lv.${un(H1.u).lv} 的${un(H1.u).n}打倒了 Lv.${un(H1.t).lv} 的${un(H1.t).n}！` : `【戰爭遊戲】${un(H1.u).n}突破陣線，打倒了對方的指揮官${un(H1.t).n}。`, 'war');
+    if (o2.c) { const n = r.hl.filter((h) => h.k === 'up' && h.u === 'pc:' + o2.c.id).length; if (n) A.addExc(o2.c, Math.min(3, n), '在戰爭遊戲的亂戰中打倒了高等級的對手'); } }
+  for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲・${w.ruleN}】雙方全員上場。\n── 指揮與高光 ──\n${hot.join('\n')}\n── 交手片段 ──\n${scenes.length ? scenes.join('\n') : '（這一場幾乎沒留下單人交手紀錄。）'}\n出陣時畫面上會有現場戰場；結束後也可在眷族總覽重播。`, 'ev');
+  pcWarEnd(w, r.win === 'b', o2.c || null, r.win === 'b' ? null : w.rule === 'siege' ? `${famN(w.a)}拔下了城上的旗子` : `家人一個接一個倒下了`);
+  return r;
+}
 function massWar(w, pcs, o2) {
   o2 = o2 || {};
   let A = massUnits(w.a).filter((u) => !(o2.beat || []).includes(u.id));
@@ -3299,45 +3330,70 @@ function massWar(w, pcs, o2) {
   if (!o2.c && !(pcs || []).length) { const cb0 = CMD().commander(w.b); w.by = `${cb0 ? cb0.n + '帶著' : ''}家人 ${B.length} 人`; }
   const ca = CMD().commander(w.a), cb = CMD().commander(w.b);
   const r = SQ().battle({ strat: o2.strat, pre: o2.pre, a: A, b: B, mode: w.rule, rnd, cmdA: ca ? CMD().cmdOf(ca) : 0, cmdB: cb ? CMD().cmdOf(cb) : 0, nameA: famN(w.a), nameB: famN(w.b), lead: { a: ca && ca.n, b: cb && cb.n } });
-  w.mass = { mode: w.rule, win: r.win, rounds: r.rounds, strat: r.strat, log: r.log, snaps: r.snaps, acts: r.acts || [], units: r.units, hl: r.hl, mvp: r.mvp, flag: r.flag, at: W.sec };
-  { const s_ = famState(w.b); if (s_) s_.lastMass = { ...w.mass, id: w.id, aN: famN(w.a), bN: famN(w.b), ruleN: w.ruleN, day: clock().day, won: r.win === 'b' }; } // 戰報（眷族總覽可以重播）
-  // 倒下的家人要躺幾個小時
-  for (const u of r.units) if (u.down && !u.pc) { const n = npcById(u.id); if (n && alive(n) && n.st !== 'exp' && n.st !== 'party') { n.st = 'hurt'; n.rest = 3 + Math.floor(rnd() * 6); } }
-  const hot = r.log.filter((l) => l.c === 'hot' || l.c === 'cmd').slice(0, 8).map((l) => l.s);
-  const scenes = r.log.filter((l) => l.c === 'hit').slice(0, 16).map((l) => l.s);
-  // W4d：戰場上的高光上新聞；玩家在陣裡打倒高等級的人也算偉業（每人 1，最多 3）
-  { const H1 = r.hl.find((h) => h.k === '1vN' && h.n >= 4) || r.hl.find((h) => h.k === 'up' && h.gap >= 2) || r.hl.find((h) => h.k === 'cmdDown');
-    const un = (id) => r.units.find((u) => u.id === id) || {};
-    if (H1) addNews(H1.k === '1vN' ? `【戰爭遊戲】${un(H1.u).n}（${H1.side === 'a' ? famN(w.a) : famN(w.b)}）一個人擋住了 ${H1.n} 個人。` : H1.k === 'up' ? `【戰爭遊戲】Lv.${un(H1.u).lv} 的${un(H1.u).n}打倒了 Lv.${un(H1.t).lv} 的${un(H1.t).n}！` : `【戰爭遊戲】${un(H1.u).n}突破陣線，打倒了對方的指揮官${un(H1.t).n}。`, 'war');
-    if (o2.c) { const n = r.hl.filter((h) => h.k === 'up' && h.u === 'pc:' + o2.c.id).length; if (n) A.addExc(o2.c, Math.min(3, n), '在戰爭遊戲的亂戰中打倒了高等級的對手'); } }
-  for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲・${w.ruleN}】雙方全員上場。\n── 指揮與高光 ──\n${hot.join('\n')}\n── 交手片段 ──\n${scenes.length ? scenes.join('\n') : '（這一場幾乎沒留下單人交手紀錄。）'}\n完整過程可在眷族總覽一回合一回合重播。`, 'ev');
-  pcWarEnd(w, r.win === 'b', o2.c || null, r.win === 'b' ? null : w.rule === 'siege' ? `${famN(w.a)}拔下了城上的旗子` : `家人一個接一個倒下了`);
-  return r;
+  w.live = null;
+  return applyMassResult(w, r, o2);
 }
-// 玩家出陣：指揮官先排陣，玩家在鬥技場裡打自己那一路衝過來的人（最多 4 個，帶頭的通常是那一路最強的）；
-// 打完以後，打倒的人從戰場上拿掉，玩家（贏了的話）留在陣裡，整場再照陣型打完。
+// 玩家出陣：現場開戰。你打自己那一路時，其他路已經在打；畫面有敵我血條、站位、補師光罩與移動。
 const LANE_N = ['左翼', '中央', '右翼'];
+const LIVE_MS = { duel: 1400, field: 900 };
 function massGo(c, w) {
   let AU = massUnits(w.a);
   if (!AU.length) AU = warFoes(w.a, 5, 1, 1, true).map((e, i) => ({ id: 'wf' + i, n: e.n, lv: e.lv, tier: e.tier, role: i % 3 === 2 ? 'back' : 'front' }));
-  const B = massUnits(w.b, [pcUnit(c)]);
+  const BU = massUnits(w.b, [pcUnit(c)]);
   const ca = CMD().commander(w.a), cb = CMD().commander(w.b);
-  const P = SQ().plan({ a: AU, b: B, rnd, cmdA: ca ? CMD().cmdOf(ca) : 0, cmdB: cb ? CMD().cmdOf(cb) : 0 });
+  const P = SQ().plan({ a: AU, b: BU, rnd, cmdA: ca ? CMD().cmdOf(ca) : 0, cmdB: cb ? CMD().cmdOf(cb) : 0 });
   const me = P.B.find((u) => u.pc), lane = me ? me.lane : 1;
   const foes = P.A.filter((u) => u.lane === lane).sort((x, y) => y.P - x.P).slice(0, 4);
   if (!foes.length) foes.push(...[...P.A].sort((x, y) => y.P - x.P).slice(0, 1));
   const list = foes.reverse().map((u, i, L) => ({ n: u.n, lv: u.lv, cap: i === L.length - 1, mult: 1, id: u.id, tier: u.tier || 0 }));
+  const holdIds = [me && me.id, ...list.map((e) => e.id)].filter(Boolean);
+  const Bat = SQ().openBattle({ ready: { A: P.A, B: P.B }, strat: P.strat, mode: w.rule, rnd, nameA: famN(w.a), nameB: famN(w.b), lead: { a: ca && ca.n, b: cb && cb.n },
+    pre: [`戰場拉開了——你站在${LANE_N[lane]}，眼前的對手要你親手解決；其餘的路已經殺成一團。`] });
+  SQ().setHold(Bat, holdIds, true);
+  w.live = { B: Bat, cid: c.id, meId: me && me.id, duelIds: list.map((e) => e.id), lane, phase: 'duel', nextAt: Date.now() + 600, done: false };
   w.massPre = { strat: P.strat, lane, ids: list.map((e) => e.id), c: c.id };
   const S = SQ().STRAT, top = list[list.length - 1];
-  A.log(c, 'ev', `${cb ? cb.n : '眷族'}下令：「${S[P.strat.b.k].n}」。你被排在${LANE_N[lane]}。`);
-  A.log(c, 'danger ev', `${famN(w.a)}「${S[P.strat.a.k].n}」——${LANE_N[lane]}衝過來 ${list.length} 個人，帶頭的是 ${top.n}（Lv.${top.lv}）。`);
+  A.log(c, 'ev', `${cb ? cb.n : '眷族'}下令：「${S[P.strat.b.k].n}」。你被排在${LANE_N[lane]}（前衛擋前、後衛在後、治療罩住同一路）。`);
+  A.log(c, 'danger ev', `${famN(w.a)}「${S[P.strat.a.k].n}」——${LANE_N[lane]}衝過來 ${list.length} 個人，帶頭的是 ${top.n}（Lv.${top.lv}）。戰場上各路的血條會一直跳。`);
   return arenaStart(c, 'war', { wid: w.id, fam: w.a, list, mass: 1 });
+}
+function finishLiveWar(w) {
+  const L = w.live; if (!L || L.done) return null;
+  while (!L.B.win && L.B.r < SQ().MAX_R) SQ().tickBattle(L.B);
+  const r = SQ().closeBattle(L.B);
+  L.done = true; w.live = null;
+  const c = L.cid && chars().find((o) => o.id === L.cid);
+  for (const o of chars()) { const x = wx(o); if (x.warWatch === w.id) { x.warWatch = null; if (!x.arena && o.loc && o.loc.f === 0 && !o.trip) A.toTown(o); } }
+  return applyMassResult(w, r, { c: c || null });
+}
+function tickLiveWars(now) {
+  now = now || Date.now();
+  for (const w of (W && W.wars) || []) {
+    const L = w.live; if (!L || L.done || !L.B) continue;
+    if (L.B.win) { finishLiveWar(w); continue; }
+    const step = LIVE_MS[L.phase] || LIVE_MS.field;
+    let n = 0;
+    while (L.nextAt <= now && !L.B.win && n < 3) { SQ().tickBattle(L.B); L.nextAt += step; n++; }
+    if (L.B.win) finishLiveWar(w);
+  }
 }
 function massFinish(w, c, won, beaten) {
   const pre = w.massPre || {}; w.massPre = null;
   const ids = (pre.ids || []).slice(0, beaten);
   const line = won ? `${c.name}在${LANE_N[pre.lane || 1]}打倒了衝過來的 ${ids.length} 個人，守住了這一路。` : ids.length ? `${c.name}在${LANE_N[pre.lane || 1]}打倒了 ${ids.length} 個人，最後還是倒下了。` : `${c.name}在${LANE_N[pre.lane || 1]}第一個照面就倒下了。`;
-  return massWar(w, won ? [pcUnit(c)] : [], { beat: ids, strat: pre.strat, pre: [line], c: won ? c : null });
+  if (!w.live || !w.live.B) return massWar(w, won ? [pcUnit(c)] : [], { beat: ids, strat: pre.strat, pre: [line], c: won ? c : null });
+  const L = w.live, B = L.B;
+  B.say(B.r || 1, line, 'hot');
+  for (const id of ids) SQ().dropUnit(B, id, c.name);
+  const left = (pre.ids || []).filter((id) => !ids.includes(id));
+  SQ().setHold(B, left, false);
+  if (won) { const me = SQ().findUnit(B, L.meId); if (me) me.hold = false; A.log(c, 'ev', '你守住了這一截陣線。戰場上的廝殺還在繼續——看著各路的血條，你還站在陣裡。'); }
+  else { SQ().dropUnit(B, L.meId, null); A.log(c, 'danger ev', '你倒下了。意識模糊前，還看得到左右兩翼的血條在跳。'); }
+  L.phase = 'field'; L.nextAt = Date.now() + 400;
+  const x = wx(c); x.arena = null; x.warWatch = w.id;
+  if (c.loc) { c.loc.f = 0; c.loc.zone = 'arena'; c.loc.town = false; }
+  if (B.win || B.r >= SQ().MAX_R) return finishLiveWar(w);
+  return null;
 }
 // 沒有人出陣：家人代為出戰
 function famWar(w) {

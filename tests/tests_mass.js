@@ -54,8 +54,9 @@ const ar = WM._nw.wx(c).arena;
 t('出陣：進鬥技場打自己那一路', e === null && ar && ar.mass && ar.list.length >= 1 && ar.list.length <= 4, e);
 t('戰報告訴你被排在哪一路', c.log.some((l) => /你被排在(左翼|中央|右翼)/.test(JSON.stringify(l))));
 WM._pvp.arenaEnd(c, true);
-t('打完自己那一路，整場打完', w2.phase === 'done' && w2.mass && w2.mass.log[0].s.includes('守住了這一路'));
-t('玩家留在陣裡', w2.mass.units.some((u) => u.pc));
+for (let i = 0; i < 80 && w2.phase === 'fight'; i++) { if (w2.live) w2.live.nextAt = 0; WM._pvp.lightView(c); }
+t('打完自己那一路，整場打完', w2.phase === 'done' && w2.mass && w2.mass.log.some((l) => /守住了這一路/.test(l.s)), w2.phase);
+t('玩家留在陣裡', w2.mass && w2.mass.units.some((u) => u.pc));
 // 偉業：在鬥技場打倒高等級的人
 { const w3 = WM._nw.declareWar('apollo', 'hestia', true); w3.rule = 'annihilate'; w3.ruleN = '殲滅戰'; w3.phase = 'fight'; w3.prize = 1000; for (const n of W.npcs.filter((x) => x.st === 'hurt')) n.st = 'town';
   c.lv = 1; c.exc = 0; E.toTown(c); c.loc = { town: true }; c.trip = null; const e3 = WM._nw.warGo(c); const ar3 = WM._nw.wx(c).arena;

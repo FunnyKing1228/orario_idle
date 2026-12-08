@@ -190,3 +190,40 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wint { border: 1px solid var(--gold, #d4a017); padding: 4px 8px; margin: 6px 0; }
 .wacad .wacq { margin: .3em 0 .4em; padding-left: .4em; border-left: 2px solid var(--line, #444); }
 .wacad .wacq .row { flex-wrap: wrap; gap: .3em; }
+
+/* W4 戰爭遊戲現場戰場 */
+.wfield { border: 1px solid var(--line); padding: 7px 9px; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; background: linear-gradient(180deg, rgba(20,28,36,.35), transparent); }
+.wfieldh { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.wflanes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+@media (max-width: 720px) { .wflanes { grid-template-columns: 1fr; } }
+.wflane { border: 1px solid var(--line); padding: 5px; display: flex; flex-direction: column; gap: 4px; position: relative; min-height: 8em; }
+.wflane.mine { box-shadow: inset 0 0 0 1px var(--cyan, #5bc0de); }
+.wflane.healB::before, .wflane.healA::after { content: ''; pointer-events: none; position: absolute; inset: 2px; border-radius: 4px; }
+.wflane.healB::before { box-shadow: inset 0 0 18px rgba(80, 180, 120, .35); }
+.wflane.healA::after { box-shadow: inset 0 0 18px rgba(200, 80, 80, .28); }
+.wfln { font-size: .86em; display: flex; justify-content: space-between; gap: 4px; }
+.wfside { display: flex; flex-direction: column; gap: 3px; }
+.wfside .tag { font-size: .75em; opacity: .8; }
+.wfside.me .tag { color: var(--cyan, #5bc0de); }
+.wfside.foe .tag { color: var(--red, #d9534f); }
+.wfcard { border: 1px solid var(--line); padding: 3px 5px; display: flex; flex-direction: column; gap: 2px; background: rgba(0,0,0,.12); }
+.wfcard.me { border-color: var(--gold, #c9a227); background: rgba(201,162,39,.12); }
+.wfcard.hold { opacity: .75; outline: 1px dashed var(--cyan, #5bc0de); }
+.wfcard.cmd { border-left: 2px solid var(--gold, #c9a227); }
+.wfcard.pool { opacity: .85; font-style: italic; }
+.wfcard.heal { border-color: var(--green, #5cb85c); }
+.wfcard .top { display: flex; gap: 4px; align-items: baseline; font-size: .86em; }
+.wfcard .hpbar { height: 7px; background: var(--line); position: relative; overflow: hidden; }
+.wfcard .hpbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--cyan, #5bc0de); }
+.wfside.foe .hpbar i { background: var(--red, #d9534f); }
+.wfcard.me .hpbar i { background: var(--gold, #c9a227); }
+.wfrows { display: flex; gap: 2px; font-size: .7em; opacity: .7; }
+.wfrows b { opacity: 1; }
+.wffeed { border-top: 1px dashed var(--line); padding-top: 4px; font-size: .86em; max-height: 7.5em; overflow: auto; }
+.wffeed .hot { color: var(--gold, #c9a227); }
+.wffeed .move { color: var(--cyan, #5bc0de); }
+.wffeed .heal { color: var(--green, #5cb85c); }
+.wfsq { height: 6px; background: var(--line); margin-top: 2px; position: relative; overflow: hidden; }
+.wfsq i { position: absolute; left: 0; top: 0; bottom: 0; }
+.wfside.me .wfsq i { background: var(--cyan, #5bc0de); }
+.wfside.foe .wfsq i { background: var(--red, #d9534f); }
