@@ -1,5 +1,6 @@
 'use strict';
 const { SPELLS } = require('./artsdata');
+const Sp = require('./spellinstinct');
 // 長劍／重武／長槍／法杖的自動選招。短刀仍走 daggerinstinct。
 // 只決定這次行動；冷卻、精神力、行動條、成長由既有戰鬥流程處理。
 const INT = {
@@ -8,36 +9,9 @@ const INT = {
   spear: ['p_lunge', 'sp_hook', 'sp_sky'],
   staff: ['t_bolt', 'st_lance', 'st_seal'],
 };
-function hasBuff(c, k) { return c.arts.st?.[k]?.t > 0; }
+function hasBuff(c, k) { return Sp.hasBuff(c, k); }
 function after(c, k) { return c.arts.la?.t > 0 && c.arts.la.k === k; }
-// 範圍咒：倍率矮要 3 隻才划算，一般 2 隻起
-const aoeMin = (S) => (S && S.k < .85 ? 3 : 2);
-// 粗估這次施法的「傷害／時間」，並看弱點；只用來在可放的咒文裡挑較好的
-function spellScore(k, p, n, tg) {
-  const S = SPELLS[k]; if (!S || !(S.k > 0)) return 0;
-  const base = (p.matk || 0) + 8; // 白值粗估（等級細節不在這裡算，夠用來比較）
-  let mult = S.k * (S.t === 'aoe' ? Math.max(1, n) : 1);
-  if (S.el && tg) {
-    if ((tg.weak || []).includes(S.el)) mult *= 1.5;
-    else if ((tg.resist || []).includes(S.el)) mult *= .5;
-  }
-  const time = Math.max(S.ch || 0, S.ch === 0 ? .55 : 1);
-  return (base * mult) / time;
-}
-function pickSpell(c, p, tg, usable, n) {
-  let best = null, bestS = 0;
-  const basic = (p.matk || 0) / Math.max(.8, p.gap || 1.1);
-  for (const k of c.arts.spells || []) {
-    const S = SPELLS[k];
-    if (!S || !['hit', 'aoe'].includes(S.t)) continue;
-    if (S.t === 'aoe' && n < aoeMin(S)) continue;
-    if (!usable('spell:' + k, tg)) continue;
-    const s = spellScore(k, p, n, tg);
-    if (s > bestS) { bestS = s; best = k; }
-  }
-  // 比普攻魔力彈好一點才放，避免為了放而放
-  return bestS > basic * 1.05 ? best : null;
-}
+const aoeMin = Sp.aoeMin;
 function choose(c, p, tg, o) {
   const { wt, favorite: fav, ready, usable, strong, tags, breaths, sweepOK } = o;
   if (!tg || !INT[wt]) return null;
@@ -45,10 +19,8 @@ function choose(c, p, tg, o) {
   const art = (k, m = tg) => act('art:' + k, m);
   const crowdN = () => (c.mons || []).filter(m => m.hp > 0).length;
   const basic = () => {
-    if (wt === 'staff') {
-      const spell = pickSpell(c, p, tg, usable, crowdN());
-      if (spell) return act('spell:' + spell);
-    }
+    const spell = Sp.pickSpell(c, p, tg, usable, crowdN(), wt);
+    if (spell) return act('spell:' + spell);
     return act('attack');
   };
   const hp = c.hp / p.maxhp;
@@ -84,12 +56,22 @@ function choose(c, p, tg, o) {
   if (wt === 'staff' && c.arts.mp < p.maxmp * .35 && ready('t_focus')) return art('t_focus');
   if (wt === 'staff' && c.arts.mp < p.maxmp * .45 && ready('st_drain')) return art('st_drain');
 
+  const crowd = crowdN();
+  const power = wt === 'staff' ? p.matk : p.atk;
+  const lasting = tg.hp > power * 3;
+  const pressure = crowd > 1 || strong(tg);
+
+  // 已裝備的強化／護盾／附魔／治療：先顧好，玩家不用自己排
+  const support = Sp.pickSupport(c, p, tg, usable, { hp, lasting, pressure });
+  if (support) return act('spell:' + support);
+  if (Sp.needInfuse(c)) {
+    const inf = Sp.pickInfuseSpell(c, p, tg, usable, crowd);
+    if (inf) return act('spell:' + inf);
+  }
+
   if (breaths > 0) return basic();
 
-  const crowd = c.mons.filter(m => m.hp > 0).length;
-  const power = wt === 'staff' ? p.matk : p.atk;
-  const wounded = tg.hp < tg.maxhp, lasting = tg.hp > power * 3;
-  const pressure = crowd > 1 || strong(tg);
+  const wounded = tg.hp < tg.maxhp;
   const armored = tags(tg).includes('armored') && !(tg.st?.sunder?.t > 0);
   const stunned = c.mons.find(m => m.hp > 0 && m.st?.stun?.t > 0);
   const sundered = tg.st?.sunder?.t > 0, slowed = tg.st?.slow?.t > 0, burned = tg.st?.burn?.t > 0;
@@ -152,13 +134,15 @@ function choose(c, p, tg, o) {
     offer('t_nova', lasting && wounded);
     offer('t_bolt', lasting && (wounded || tg.acted));
     offer('st_drain', c.arts.mp < p.maxmp * .7 && lasting);
-    // 已裝備咒文：範圍要怪夠多；弱點／圍毆時優先塞進候選
-    const sp = pickSpell(c, p, tg, usable, crowd);
-    if (sp) {
-      const S = SPELLS[sp], hot = (S.el && (tg.weak || []).includes(S.el)) || (S.t === 'aoe' && crowd >= aoeMin(S));
-      if (hot) choices.unshift(act('spell:' + sp));
-      else choices.push(act('spell:' + sp));
-    }
+  }
+
+  // 已裝備攻擊／範圍咒：弱點或怪夠多時往前塞；物理武器也適用
+  const sp = Sp.pickSpell(c, p, tg, usable, crowd, wt);
+  if (sp) {
+    const S = SPELLS[sp];
+    const hot = (S.el && (tg.weak || []).includes(S.el)) || (S.t === 'aoe' && crowd >= aoeMin(S));
+    if (hot) choices.unshift(act('spell:' + sp));
+    else choices.push(act('spell:' + sp));
   }
 
   const preferred = choices.find(x => x.a === 'art:' + fav);

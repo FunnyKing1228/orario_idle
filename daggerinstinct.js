@@ -1,5 +1,6 @@
 'use strict';
 const { SPELLS } = require('./artsdata');
+const Sp = require('./spellinstinct');
 // 刃風每多打一個目標，既有武技就多一份成長。自動選招依包圍人數拉開節奏；
 // 初始可應對三隻，之後每個額外目標要先周旋八次普攻。手動使用沒有這個限制。
 const sweepCost = n => 8 * (n - 1);
@@ -9,7 +10,11 @@ function choose(c, p, tg, pin, { ready, usable, tele, strong, favorite: fav }) {
   const a = c.arts;
   const act = (k, m = tg) => ({ a: k, tg: m });
   const art = (k, m = tg) => act('art:' + k, m);
-  const basic = act('attack');
+  const basic = () => {
+    const spell = Sp.pickSpell(c, p, tg, usable, (c.mons || []).filter(m => m.hp > 0).length, 'dagger');
+    if (spell) return act('spell:' + spell);
+    return act('attack');
+  };
   if (!tg) return null;
   const hp = c.hp / p.maxhp;
   if (hp * 100 < (c.tactic?.fleeAt ?? 30) && usable('flee', tg)) return act('flee');
@@ -33,10 +38,17 @@ function choose(c, p, tg, pin, { ready, usable, tele, strong, favorite: fav }) {
     if (ready('d_back')) return art('d_back', pin.tg);
     if (ready('d_shadow')) return art('d_shadow', pin.tg);
   }
+  const lasting0 = tg.hp > p.atk * 3, pressure0 = crowd > 1 || strong(tg);
+  const support = Sp.pickSupport(c, p, tg, usable, { hp, lasting: lasting0, pressure: pressure0 });
+  if (support) return act('spell:' + support);
+  if (Sp.needInfuse(c)) {
+    const inf = Sp.pickInfuseSpell(c, p, tg, usable, crowd);
+    if (inf) return act('spell:' + inf);
+  }
   // 通常的兩招之間實際普攻兩次；換怪、技能冷卻完或更換偏好都不會補發武技。
-  if (a.daggerBreaths > 0) return basic;
-  const wounded = tg.hp < tg.maxhp, lasting = tg.hp > p.atk * 3;
-  const pressure = crowd > 1 || strong(tg), bleed = tg.st?.bleed?.t > 0;
+  if (a.daggerBreaths > 0) return basic();
+  const wounded = tg.hp < tg.maxhp, lasting = lasting0;
+  const pressure = pressure0, bleed = tg.st?.bleed?.t > 0;
   const stunned = c.mons.find(m => m.hp > 0 && m.st?.stun?.t > 0);
   const after = k => a.la?.t > 0 && a.la.k === k;
   const choices = [];
@@ -56,6 +68,13 @@ function choose(c, p, tg, pin, { ready, usable, tele, strong, favorite: fav }) {
   offer('d_rend', !bleed && wounded && lasting && (pressure || tg.hp > p.atk * 5));
   offer('d_feint', lasting && tg.atb >= .65 && !stunned);
   offer('d_twin', (wounded || tg.acted) && tg.hp > p.atk);
+  const sp = Sp.pickSpell(c, p, tg, usable, crowd, 'dagger');
+  if (sp) {
+    const S = SPELLS[sp];
+    const hot = (S.el && (tg.weak || []).includes(S.el)) || (S.t === 'aoe' && crowd >= Sp.aoeMin(S));
+    if (hot) choices.unshift(act('spell:' + sp));
+    else choices.push(act('spell:' + sp));
+  }
   const preferred = choices.find(x => x.a === 'art:' + fav);
   if (preferred) return preferred;
   // 有時間才替偏好鋪路，對有蓄力機制的敵人保留影縫；不透支冷卻中的收尾招。
@@ -66,6 +85,6 @@ function choose(c, p, tg, pin, { ready, usable, tele, strong, favorite: fav }) {
     if (fav === 'd_assassin' && !blur && ready('d_blur')) return art('d_blur');
     if (fav === 'd_finale' && ready('d_flurry')) return art('d_flurry');
   }
-  return choices[0] || basic;
+  return choices[0] || basic();
 }
 module.exports = { choose, sweepBeats };

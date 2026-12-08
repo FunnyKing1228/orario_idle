@@ -113,10 +113,18 @@ function defGam(c) {
   const interrupt = known.find(k => ARTS[k].int);
   const quickSpell = equipped.find(k => SPELLS[k].int && !SPELLS[k].ch);
   if (interrupt || quickSpell) rules.push({ c: 'tgInterrupt', x: null, a: interrupt ? 'art:' + interrupt : 'spell:' + quickSpell });
-  // 法杖：治療 → 單體（精神力夠）→ 範圍（怪夠多）→ 武技；不替物理武器擅自塞輸出魔法。
+  // 已裝備輔助咒：進階清單重設時也顧上（usable 會擋重複）。攻擊咒仍只給法杖預設。
+  const heal = equipped.find(k => SPELLS[k].t === 'heal');
+  if (heal) rules.push({ c: 'hpLt', x: 55, a: 'spell:' + heal });
+  const shield = equipped.find(k => SPELLS[k].t === 'shield');
+  if (shield) rules.push({ c: 'hpLt', x: 70, a: 'spell:' + shield });
+  for (const k of equipped.filter(k => SPELLS[k].t === 'buff').slice(0, 2)) rules.push({ c: 'always', x: null, a: 'spell:' + k });
+  const ench = equipped.find(k => SPELLS[k].t === 'ench');
+  if (ench) rules.push({ c: 'always', x: null, a: 'spell:' + ench });
+  const regen = equipped.find(k => SPELLS[k].t === 'regen');
+  if (regen) rules.push({ c: 'hpLt', x: 85, a: 'spell:' + regen });
+  // 法杖：單體（精神力夠）→ 範圍（怪夠多）→ 武技；不替物理武器擅自塞輸出魔法。
   if (wt === 'staff') {
-    const heal = equipped.find(k => SPELLS[k].t === 'heal');
-    if (heal) rules.push({ c: 'hpLt', x: 55, a: 'spell:' + heal });
     const hits = equipped.filter(k => SPELLS[k].t === 'hit').sort((a, b) => spellPace(b) - spellPace(a));
     const aoes = equipped.filter(k => SPELLS[k].t === 'aoe').sort((a, b) => spellPace(b) - spellPace(a));
     for (const k of hits.slice(0, 2)) rules.push({ c: 'mpGt', x: 25, a: 'spell:' + k });
