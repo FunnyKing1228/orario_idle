@@ -52,14 +52,18 @@ t('B10 不算', !W.rv.raid.kills[B.id]);
 W.sec = W.rv.raid.until + 1; RV.rvHour();
 t('守住了', !W.rv.raid && W.rv.held === 1 && W.rv.fac.apoth.done);
 t('謝禮', A.money - am === 45 * R.raid.pay, A.money - am);
-// 6. 沒守住：設施被毀
+t('第 1 次守城稱號', (A.wd.rvHoldN || 0) === 1 && (A.wd.rvT || []).includes('守過里維拉的人') && A.log.some((l) => /守過里維拉的人/.test(l.s)));
+// 6. 沒守住：設施被毀（沒守住不加守城次數）
+const hold0 = A.wd.rvHoldN;
 W.rv.next = W.sec; RV.rvHour(); W.sec += 1; RV.rvHour(); t('第二次開始', W.rv.raid && W.rv.raid.st === 'on');
+A.loc = { f: 17, zone: 'main' }; H.run('kill', A, { k: 'liger', n: '獠牙虎' });
 W.sec = W.rv.raid.until + 1; W.rv.raid.npc = 0; RV.rvHour();
 t('沒守住：藥草屋被毀', !W.rv.fac.apoth.done && W.rv.fac.apoth.m === Math.floor(apo.m * R.raid.lose), W.rv.fac.apoth.m);
+t('沒守住不加次數', A.wd.rvHoldN === hold0);
 t('重建新聞', W.news.some((n) => /重建/.test(n.s)));
 t('藥水回到原價', PY.view((A.loc = { f: 18, zone: 'rivira' }, A)).rv.shop.find((s) => s.k === 'pot').price === Math.round(D.POTION.cost * 3.5));
 // 7. 畫面資料
-const hv = RV.rvView(A); t('rvView', hv.fac.length === R.fac.length && hv.fac[0].mats.length === 2);
+const hv = RV.rvView(A); t('rvView', hv.fac.length === R.fac.length && hv.fac[0].mats.length === 2 && (hv.titles || []).includes('守過里維拉的人'));
 // 營業氣氛：全蓋好有 vibe；走進里維拉給一句日誌
 for (const F of R.fac) { W.rv.fac[F.k].done = true; W.rv.fac[F.k].m = F.m; }
 const hv2 = RV.rvView(A); t('營業氣氛 vibe', /真正的|蓋回來|燈/.test(hv2.vibe || '') && hv2.fac.every((f) => f.done && f.mood), hv2.vibe);
@@ -69,5 +73,15 @@ t('里維拉氣氛日誌', A.rvMood === 1 && A.log.some((l) => /里維拉/.test(
 const nMood = A.log.length; RV.rvCampMood(A);
 t('氣氛不重複', A.log.length === nMood);
 H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
+// 第 5 次守城稱號（直接模擬累積）
+{ A.wd.rvHoldN = 4; A.wd.rvT = ['守過里維拉的人']; A.log = [];
+  W.rv.raid = { st: 'on', until: W.sec + 10, kills: { [A.id]: 40 }, names: { [A.id]: A.name }, npc: 0 };
+  W.sec = W.rv.raid.until + 1; RV.rvHour();
+  t('第 5 次守城稱號', A.wd.rvHoldN === 5 && (A.wd.rvT || []).includes('里維拉信得過的人') && A.log.some((l) => /里維拉信得過的人/.test(l.s)));
+  const nTitle = A.log.filter((l) => /里維拉信得過的人/.test(l.s)).length;
+  A.wd.rvHoldN = 4; W.rv.raid = { st: 'on', until: W.sec + 10, kills: { [A.id]: 40 }, names: { [A.id]: A.name }, npc: 0 };
+  W.sec = W.rv.raid.until + 1; RV.rvHour();
+  t('稱號不重複', A.wd.rvT.filter((x) => x === '里維拉信得過的人').length === 1 && A.log.filter((l) => /里維拉信得過的人/.test(l.s)).length === nTitle);
+}
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
