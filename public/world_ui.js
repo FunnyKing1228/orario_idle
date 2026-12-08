@@ -520,7 +520,7 @@
       }
       if (my.lastMass) h += massHtml(my.lastMass);
       if (my.lastDuel && my.lastDuel.scene) { const Dl = my.lastDuel; h += `<div class="cardh">上一場代表戰 <span class="dim small">第 ${Dl.day} 天・對 ${esc(Dl.aN)}</span></div>` + sceneHtml('dl' + Dl.id.replace(/\W/g, '_'), Dl.scene, { a: Dl.aN, b: Dl.bN }, 'b', '家人一個接一個上場：誰對上誰、誰打中了誰'); }
-      if (v.world && v.world.xenos) h += `<div class="dim small">異端兒：${esc(v.world.xenos.tip)}${v.world.xenos.room ? `・${esc(v.world.xenos.room.who)}提過 B${v.world.xenos.room.f}「${esc(v.world.xenos.room.zn)}」` : ''}${v.world.xenos.pend ? '・有人在地面找你' : ''}</div>`;
+      if (v.world && v.world.xenos) h += `<div class="dim small">異端兒：${esc(v.world.xenos.tip)}${v.world.xenos.room ? `・${esc(v.world.xenos.room.who)}提過 B${v.world.xenos.room.f}「${esc(v.world.xenos.room.zn)}」` : ''}${v.world.xenos.quiet && v.world.xenos.quiet.length ? `・${v.world.xenos.quiet.map((f) => `B${f}`).join('、')}近來很安靜` : ''}${v.world.xenos.pend ? '・有人在地面找你' : ''}</div>`;
       h += whimHtml(v, town);
       if (WH.titles && WH.titles.length) h += `<div class="cardh">你的二つ名</div>` + WH.titles.map((t) => `<div class="small">Lv.${t.lv}：<b class="gold">『${esc(t.t)}』</b><span class="dim">（${esc(t.r)}）第 ${t.day} 天的神會</span></div>`).join('');
     } else if (famSub === 'mem') {

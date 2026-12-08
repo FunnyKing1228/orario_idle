@@ -1678,15 +1678,28 @@ const XENOS = [
 ];
 const xenD = (c) => { const d = wdOf(c); return d.xen || (d.xen = { t: 0, met: 0, sold: 0, intel: 0, excT: 0 }); };
 const xenW = () => W.xenos || (W.xenos = { trust: 0, betray: 0, arc: 0 });
+function xenosHideLeft(f) {
+  const XW = xenW(), t = XW.hide && XW.hide[f];
+  return t && W.sec < t ? t - W.sec : 0;
+}
 function xenosRoll(c, p, x) {
   if (!(c.loc.f >= 19) || c.mons.length > 2 || x.offer || x.xesc || (c.ev && (c.ev.cur || c.ev.ask))) return false;
-  const XW = xenW(), rate = 1.2 / 3600 * (XW.betray > XW.trust + 5 ? .4 : 1); // 一小時大約一次；被出賣太多次，牠們就躲起來
+  const XW = xenW(), f = c.loc.f;
+  let rate = 1.2 / 3600 * (XW.betray > XW.trust + 5 ? .4 : 1); // 一小時大約一次；被出賣太多次，牠們就躲起來
+  if (xenosHideLeft(f)) rate *= .12; // 情報賣出去的樓層：幾乎空了
   if (rnd() >= rate * TICK) return false;
   const i = Math.floor(rnd() * XENOS.length), X = XENOS[i], xd = xenD(c);
-  xd.met++; xd.intel++; wdOf(c).ver++;
+  xd.met++; xd.intel++; xd.seenF = xd.seenF || {}; xd.seenF[f] = (xd.seenF[f] || 0) + 1; wdOf(c).ver++;
   x.offer = { k: 'xenos', xi: i, t: 30 };
   A.log(c, 'ev npc', `【異端兒】角落裡縮著一隻${X.r}。牠沒有攻擊你——牠開口說話了：「${pick(X.line)}」${xd.t >= 3 ? `（是${X.n}。牠認得你。）` : ''}`);
   return true;
+}
+function xenosHideNudge(c) {
+  const f = c.loc && c.loc.f, left = f && xenosHideLeft(f);
+  if (!left || c.loc.town) return;
+  const xd = xenD(c); if (xd.hideSaid === f) return;
+  xd.hideSaid = f; wdOf(c).ver++;
+  A.log(c, 'ev', xd.t > 0 ? `這一層……好安靜。你認得的那些身影都不在了。` : `這一層的角落空得不對勁——像是有人剛把什麼抓走。`);
 }
 const carryOf = (c) => { const d = wdOf(c); return d.carry || (d.carry = { food: 0, flower: 0, book: 0 }); };
 const carryHas = (c, t = 0) => {
@@ -1808,9 +1821,16 @@ function ikelosAsk(c) {
 function ikelosAnswer(c, o, yes) {
   const xd = xenD(c), XW = xenW();
   if (!yes) { xd.intel = 0; A.log(c, 'sys npc', '「……嘖。不識好歹。」男人咂了咂嘴，消失在人群裡。'); return null; }
-  c.money += o.p; xd.sold++; xd.t = Math.max(-10, xd.t - 3); XW.betray += xd.intel; xd.intel = 0; W.ver++;
-  A.log(c, 'loot', `你說出了在地城裡看到的事。男人把一袋錢丟給你：₣${fmt(o.p)}。「合作愉快。」`);
-  addNews('伊可洛斯眷族最近出手特別闊綽。酒館裡有人說，他們在深層「抓到了好東西」。', 'deep');
+  const floors = Object.keys(xd.seenF || {}).map(Number).filter((f) => f >= 19).sort((a, b) => a - b);
+  c.money += o.p; xd.sold++; xd.t = Math.max(-10, xd.t - 3); XW.betray += xd.intel || 1; xd.intel = 0; W.ver++;
+  XW.hide = XW.hide || {};
+  const until = (W.sec || 1) + DAY * 2;
+  const hit = floors.length ? floors : [Math.max(19, c.maxFloor || 19)];
+  for (const f of hit) XW.hide[f] = Math.max(XW.hide[f] || 0, until);
+  xd.seenF = {}; xd.hideSaid = null;
+  const where = hit.length <= 3 ? hit.map((f) => `B${f}`).join('、') : `B${hit[0]}–B${hit[hit.length - 1]}`;
+  A.log(c, 'loot', `你說出了在地城裡看到的事。男人把一袋錢丟給你：₣${fmt(o.p)}。「合作愉快。——${where}，我們會去『拜訪』。」`);
+  addNews(`伊可洛斯眷族的人出現在深層（${where}）。酒館裡有人說，那些「會說話的怪物」一下子都不見了。`, 'deep', true);
   return null;
 }
 // 伺服器的劇情：信任和出賣的總和跨過門檻時，全城都會聽到消息；之後在地面可觸發可選事件（Z6）
@@ -2054,6 +2074,7 @@ H.on('dungeonTick', (c, p) => {
   if (x.xesc) xenosEscTick(c, x);
   xenosLord(c);
   xenosRoomNudge(c);
+  xenosHideNudge(c);
   rvTick(c);
   escTick(c, p);
   sosTick(c, x);
@@ -3282,10 +3303,12 @@ function lightView(c) {
     v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : (G ? '異端兒的來人' : ''), p: x.offer.p, t: Math.ceil(x.offer.t), i: x.offer.i, line: G ? G.line : undefined, trade: x.offer.k === 'xenos' && xenosTradeOk(c) };
   }
   { const xd = xenD(c), XW = xenW();
-    if (xd.met || xd.t || xd.room || (XW.pend || []).length) {
+    if (xd.met || xd.t || xd.room || (XW.pend || []).length || (XW.hide && Object.keys(XW.hide).length)) {
       const tip = xd.t >= 3 ? '牠們記得你的好' : xd.t > 0 ? '見過幾面' : xd.t < 0 ? '被記恨了' : '打過交道';
       v.xenos = { tip, pend: (XW.pend || []).length, trust: XW.trust, betray: XW.betray };
       if (xd.room) v.xenos.room = { f: xd.room.f, zn: xd.room.zn, who: xd.room.who };
+      const quiet = Object.keys(XW.hide || {}).filter((f) => xenosHideLeft(+f)).map(Number).sort((a, b) => a - b);
+      if (quiet.length) v.xenos.quiet = quiet.slice(0, 4);
     }
   }
   { const cr = carryOf(c), n = (cr.food || 0) + (cr.flower || 0) + (cr.book || 0);
