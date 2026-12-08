@@ -81,5 +81,15 @@ A.wd.esc = null; t('沒委託不影響', X.escHit(A, mon, null) === false);
   t('對方已有就不能再交', (() => { A.wd.esc = { ...B.wd.esc }; return typeof cmd(A, { a: 'w_eschand', id: B.id }) === 'string'; })());
   A.wd.esc = null; B.wd.esc = null; A.party = null; B.party = null;
 }
+// 累積完成稱號
+{ A.loc = { town: true }; A.wd.esc = null; A.wd.escN = 4; A.wd.escT = [];
+  e = mkE('merchant', 18); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 18, zone: 'rivira' }; X.escTick(A, E.stats(A));
+  t('第 5 趟稱號', A.wd.escN === 5 && (A.wd.escT || []).includes('可靠的護衛') && A.log.some((l) => /可靠的護衛/.test(l.s)));
+  A.wd.escN = 14; A.loc = { town: true }; e = mkE('merchant', 18); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 18, zone: 'rivira' }; X.escTick(A, E.stats(A));
+  t('第 15 趟稱號', A.wd.escN === 15 && (A.wd.escT || []).includes('公會指名的護衛'));
+  const nTitle = A.log.filter((l) => /公會指名的護衛/.test(l.s)).length;
+  A.wd.escN = 14; A.loc = { town: true }; e = mkE('merchant', 18); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 18, zone: 'rivira' }; X.escTick(A, E.stats(A));
+  t('稱號不重複', A.wd.escT.filter((x) => x === '公會指名的護衛').length === 1 && A.log.filter((l) => /公會指名的護衛/.test(l.s)).length === nTitle);
+}
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
