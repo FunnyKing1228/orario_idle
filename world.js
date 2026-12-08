@@ -2534,6 +2534,14 @@ function whimBuy(c, k) {
     inbox(c, `【神意】「${N.n}」已抹去。回地面恩惠選單挑一個新的發展能力。`, 'rare ev');
   }
   d.whimPts -= S.cost; d.ver++; W.ver++;
+  // 換完後主神多一句餘韻（不動成長／點數）
+  const echo = {
+    fund: `${godN(d.god)}拍了拍帳本：「錢要花在刀刃上。」`,
+    title: `${godN(d.god)}揮揮手：「去吧。這個名字，只有我會這樣叫你。」`,
+    gift: `${godN(d.god)}看著你的手：「別弄丟了。那是我挑的。」`,
+    redev: `${godN(d.god)}打了個呵欠：「選好了再來找我。我不催。」`,
+  }[k];
+  if (echo) A.log(c, 'sys', `【神意】${echo}`);
   return null;
 }
 

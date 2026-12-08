@@ -35,15 +35,20 @@ M.mats[w.m] = 10; H.run('town', M, false); t('素材交出', w.done && M.mats[w.
 const N = mk('wn'); w = setup(N, 'takemikazuchi', 'nopot'); N.loc = { f: 5, zone: 'main' }; kill(N, 2, { elite: true }); N.cnt.pot = (N.cnt.pot || 0) + 1; kill(N, 1, { elite: true }); t('喝藥重來', w.p === 0, w.p);
 // 換東西
 A.loc = { town: true }; A.wd.whimPts = 6; const s0 = JSON.stringify(A.bag || A.inv || []).length;
+A.log = [];
 t('換稱號', X.whimBuy(A, 'title') === null && A.wd.whimT.includes(WD.WHIM_TITLE.loki));
+t('換稱號餘韻', A.log.some((l) => /只有我會這樣叫你/.test(l.s)), A.log.map((l) => l.s));
 t('稱號不重複', typeof X.whimBuy(A, 'title') === 'string');
 const before = A.log.length; t('換飾品', X.whimBuy(A, 'gift') === null && A.log.slice(before).some((l) => /洛基的/.test(l.s)), JSON.stringify(A.log.slice(-2)));
+t('換飾品餘韻', A.log.slice(before).some((l) => /別弄丟了|我挑的/.test(l.s)), A.log.slice(before).map((l) => l.s));
 t('點數不夠', typeof X.whimBuy(A, 'gift') === 'string' && A.wd.whimPts === 1, A.wd.whimPts);
-t('換資金', X.whimBuy(A, 'fund') === null && A.wd.whimPts === 0);
+A.log = []; t('換資金', X.whimBuy(A, 'fund') === null && A.wd.whimPts === 0);
+t('換資金餘韻', A.log.some((l) => /刀刃上/.test(l.s)), A.log.map((l) => l.s));
 A.loc = { f: 3 }; A.wd.whimPts = 5; t('地城裡不能換', typeof X.whimBuy(A, 'fund') === 'string'); A.loc = { town: true };
 // Z8：重選發展＋同眷族加成
-A.wd.whimPts = 5; A.dev = ['smith']; A.devPick = false;
+A.wd.whimPts = 5; A.dev = ['smith']; A.devPick = false; A.log = [];
 t('重選發展', X.whimBuy(A, 'redev') === null && A.dev.length === 0 && A.devPick === true && A.wd.whimPts === 0);
+t('重選餘韻', A.log.some((l) => /選好了再來找我|我不催/.test(l.s)), A.log.map((l) => l.s));
 t('沒發展不能重選', typeof X.whimBuy(A, 'redev') === 'string');
 { const M = mk('wm2'); M.wd.god = 'loki'; M.loc = { f: 7, zone: 'main' }; A.loc = { f: 7, zone: 'main' };
   A.wd.whim = { t: 'elite', n: 1, p: 1, f: 6, line: 'x', done: 0, wk: X.whimWk() }; A.wd.whimPts = 0;
