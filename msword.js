@@ -5,6 +5,7 @@
 // 對強敵最多只削掉牠最大 HP 的 30%——剩下的要自己打，偉業不能用錢買。
 const H = require('./hooks');
 const D = require('./data');
+const Instant = require('./instant');
 
 const MSW_EL = { fire: '炎', thunder: '雷', ice: '冰' };
 const MSW_G = {
@@ -42,7 +43,7 @@ function swing(c, i) {
     const k = weak(m).includes(s.el) ? 1.5 : resist(m).includes(s.el) ? .5 : 1; if (k > 1) weakN++;
     let d = Math.round(G.dmg * k * (.9 + A.rnd() * .2));
     if (strong(m)) d = Math.min(d, Math.round(m.maxhp * STRONG_CAP));
-    d = Math.min(d, m.hp);
+    d = Math.min(Instant.single(m.maxhp, d), m.hp);
     m.hp -= d; hit++; total += d; m.lastEl = s.el;
     c.sess && (c.sess.dealt += d);
     try { PA.onPlayerHit(c, m, d); } catch (_) { /* 沒有隊伍模組時略過 */ }

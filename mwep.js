@@ -6,6 +6,7 @@
 const H = require('./hooks');
 const D = require('./data');
 const I = require('./items');
+const Instant = require('./instant');
 
 const MW_EL = { fire: '炎', thunder: '雷', ice: '冰' };
 // lo：中層級（照 B13 以內最強的訂做品）；hi：深層級（照 B24 以內最強的）
@@ -58,7 +59,7 @@ function release(c, m) {
     const k = weak(x).includes(m.el) ? 1.5 : resist(x).includes(m.el) ? .5 : 1; if (k > 1) wk++;
     let d = Math.round(base * k * (.9 + A.rnd() * .2));
     if (strong(x)) d = Math.min(d, Math.round(x.maxhp * MW.strongCap));
-    d = Math.min(d, x.hp); x.hp -= d; x.lastEl = m.el; hit++; total += d;
+    d = Math.min(Instant.single(x.maxhp, d), x.hp); x.hp -= d; x.lastEl = m.el; hit++; total += d;
     c.sess && (c.sess.dealt += d);
     try { PA.onPlayerHit(c, x, d); } catch (_) { /* */ }
   }

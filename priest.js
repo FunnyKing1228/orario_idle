@@ -2,6 +2,7 @@
 // S1 祈禱師（支援流派，2026-12-08）：治癒／加護（增益）／聖域（場地）三條分支。節點資料在 artsdata.js STYLES.priest。
 // 全部掛在 combatTick（戰鬥中每 0.5 秒）和 stats 鉤子上；倒下前的神蹟、復甦由 arts.js 的 saveFromDeath 呼叫。
 const H = require('./hooks');
+const Instant = require('./instant');
 const TICK = .5;
 const BAD = ['stun', 'bleed', 'burn', 'poison', 'slow', 'sunder'];
 const AR = () => require('./arts');
@@ -41,8 +42,8 @@ function smite(c, p, dmg, k) {
   for (const m of [...c.mons]) {
     if (!(m.hp > 0)) continue;
     const res = (m.resist || []).includes('light') ? .5 : (m.weak || []).includes('light') ? 1.5 : 1;
-    const d = Math.max(1, Math.round(dmg * res * (.9 + A.rnd() * .2)));
-    m.hp -= Math.min(d, m.hp); m.lastEl = 'light'; hit++;
+    const d = Math.min(m.hp, Instant.single(m.maxhp, Math.max(1, Math.round(dmg * res * (.9 + A.rnd() * .2)))));
+    m.hp -= d; m.lastEl = 'light'; hit++;
     c.sess && (c.sess.dealt += d);
   }
   if (hit) use(c, k);

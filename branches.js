@@ -3,6 +3,7 @@
 // 引擎的 stats／combatTick／kill）。數值乘上節點的熟練度（I 40% … V 100%）；fixed 的（代價）不乘。
 // 只有學了節點才會動到亂數，所以沒點分支的人（含模擬器）完全不受影響。
 const H = require('./hooks');
+const Instant = require('./instant');
 const AD = require('./artsdata');
 const TICK = .5;
 const AR = () => require('./arts');
@@ -86,9 +87,14 @@ function fire(c, k, f, ctx) {
     if (f.burn) AR().applyM(c, p, x, 'burn', f.burn);
   }
   if (f.leech && ctx.d) c.hp = Math.min(p.maxhp, c.hp + ctx.d * f.leech * m);
-  if (f.dmgAll) { let n = 0; for (const x of [...c.mons]) if (x.hp > 0 && !x.ext) { const v = Math.min(x.hp, Math.round(p.atk * f.dmgAll * m)); x.hp -= v; n++; c.sess && (c.sess.dealt += v); } for (const x of [...c.mons]) if (x.hp <= 0 && !(ctx.inStrike && x === ctx.m)) A.kill(c, x); }
+  if (f.dmgAll) { let n = 0; for (const x of [...c.mons]) if (x.hp > 0 && !x.ext) { const v = Instant.limit(c, x, Math.min(x.hp, Math.round(p.atk * f.dmgAll * m))); x.hp -= v; n++; c.sess && (c.sess.dealt += v); } for (const x of [...c.mons]) if (x.hp <= 0 && !(ctx.inStrike && x === ctx.m)) A.kill(c, x); }
   // 魔法彈：對象（bolt）或另一隻（boltOther）受到魔法攻擊 ×k；全體魔法傷害 dmgAllM
-  const zap = (x, k2) => { if (!x || !(x.hp > 0) || x.ext) return; const v = Math.min(x.hp, Math.round(p.matk * k2 * m * (.9 + A.rnd() * .2))); x.hp -= v; c.sess && (c.sess.dealt += v); };
+  const zap = (x, k2) => {
+    if (!x || !(x.hp > 0) || x.ext) return;
+    const raw = Math.round(p.matk * k2 * m * (.9 + A.rnd() * .2));
+    const v = Instant.limit(c, x, Math.min(x.hp, Instant.single(x.maxhp, raw)));
+    x.hp -= v; c.sess && (c.sess.dealt += v);
+  };
   if (f.bolt && mon) zap(mon, f.bolt);
   if (f.boltOther) { const L = c.mons.filter((x) => x !== ctx.m && x.hp > 0); if (L.length) zap(L[Math.floor(A.rnd() * L.length)], f.boltOther); }
   if (f.dmgAllM) for (const x of c.mons) zap(x, f.dmgAllM);

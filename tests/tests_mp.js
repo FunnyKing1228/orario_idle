@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const ROOT = require('path').join(__dirname, '..');
 const WS = require(ROOT + '/node_modules/ws');
-const DIR = path.join(__dirname, 'P_saves2'), PORT = 8795, DUR = Number(process.argv[2] || 150);
+const DIR = path.join(__dirname, 'P_saves2'), PORT = Number(process.env.ORARIO_MP_TEST_PORT || 8795), DUR = Number(process.argv[2] || 150);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, fail = 0;
 const t = (name, ok, info) => { if (ok) pass++; else fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${ok || info === undefined ? '' : '  ' + info}`); };
