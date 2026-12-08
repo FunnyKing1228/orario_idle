@@ -298,6 +298,8 @@ function defeat(c, a) {
   const names = order.filter((tm) => tm.d > 0).map((tm) => tm.n);
   P.news(`【討伐】${names.join('、') || c.name} 在嘆息大廳打倒了樓層主「${G.n}」！最後一擊：${lastName}。往 B18 的路打開了（大約第 ${day} 天重生）。`);
   S.lastKiller = lastName; S.lastDay = P.today();
+  // 打完就能下去：找到大廳、被擋在這裡的人，路馬上就通了
+  for (const x of P.chars()) if (x.maxFloor === F && x.lordHint && x.lordHint[F]) { try { require('./engine').explore(x, F, require('./data').exploreNeed(F)); } catch (e) { /* */ } }
   S.hist.push({ day: S.lastDay, by: lastName, names, secs: Math.round(f.t) }); S.hist = S.hist.slice(-10);
   S.fight = null; S.signup = []; S.got = {};
 }

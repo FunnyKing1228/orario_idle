@@ -289,17 +289,30 @@ function explore(c, f, pts) {
   const LD = D.LORDS[f];
   if (LD && !(c.lords && c.lords[f]) && c.explore[f] >= D.exploreNeed(f)) {
     c.explore[f] = D.exploreNeed(f) - 1;
-    if (!(c.lordHint && c.lordHint[f])) { (c.lordHint = c.lordHint || {})[f] = 1; const a = D.areaOf(f, LD.zone); log(c, 'danger', `往下的樓梯在「${a.n}」的另一頭。${D.MON[LD.k].n}守在那裡——打倒牠，才過得去。`); }
+    if (!(c.lordHint && c.lordHint[f])) { (c.lordHint = c.lordHint || {})[f] = 1; const a = D.areaOf(f, LD.zone); log(c, 'danger', `你找到了「${a.n}」——${D.MON[LD.k].n}的巢。往下的路就在牠身後：打倒牠，才過得去。`); }
+    return;
+  }
+  // B17 的歌利亞：找到的是嘆息大廳；牠還在，就過不去（被誰打倒都行，重生前都過得去）
+  if (f === D.BOSS_FLOOR && !PY().passable() && c.explore[f] >= D.exploreNeed(f)) {
+    c.explore[f] = D.exploreNeed(f) - 1;
+    if (!(c.lordHint && c.lordHint[f])) { (c.lordHint = c.lordHint || {})[f] = 1; log(c, 'danger', '你找到了嘆息大廳。往下的路就在大廳的另一頭——樓層主「歌利亞」守在那裡：打倒牠（或等別人打倒牠），才過得去。'); }
     return;
   }
   if (c.explore[f] >= D.exploreNeed(f)) {
     c.maxFloor = f + 1;
     emit(`${c.name} 找到了往 B${f + 1} 的樓梯。`);
     log(c, 'sys', `你找到了往 B${f + 1} 的樓梯。`);
-    if (f === D.BOSS_FLOOR && !PY().passable()) log(c, 'danger', '……樓梯在嘆息大廳的另一頭。樓層主「歌利亞」守在那裡：打倒牠，才過得去。');
+    if (f === D.BOSS_FLOOR && c.lordHint && c.lordHint[f]) log(c, 'sys', '歌利亞倒下了。嘆息大廳的另一頭，往 B18 的路空了出來。');
     if (Q.done(c) && Q.cur(c).g.t === 'reach') questReady(c);
     safeStair(c);
   }
+}
+// 這一層有樓層主擋在往下的路上：探索找的是牠的房間（畫面用）
+function lordGate(c, f) {
+  const LD = D.LORDS[f];
+  if (LD && !(c.lords && c.lords[f])) return { n: D.MON[LD.k].n, room: D.areaOf(f, LD.zone).n, found: !!(c.lordHint && c.lordHint[f]) };
+  if (f === D.BOSS_FLOOR && !PY().passable()) return { n: '歌利亞', room: '嘆息大廳', found: !!(c.lordHint && c.lordHint[f]), shared: 1 };
+  return null;
 }
 // ---------------- 深層的樓層主（個人戰）----------------
 const lordReady = (c, f) => { const L = D.LORDS[f]; if (!L) return false; const t = c.lords && c.lords[f]; return !t || PY().now() - t >= L.resp; };
@@ -311,7 +324,7 @@ function lordDown(c, m) {
   const bl = 2 + Math.floor(f / 15); c.ws.bless = (c.ws.bless || 0) + bl; c.invVer++;
   log(c, 'feat', `✦ 樓層主「${m.n}」倒下了。牠的巢裡留下了 ${gold} 顆金核和 ${bl} 顆祝福石。`);
   emit(`${c.name} 討伐了 B${f} 的樓層主「${m.n}」！`);
-  if (first) { F.addExc(c, 6, `討伐 B${f} 的樓層主「${m.n}」`); c.explore = c.explore || {}; if (c.maxFloor === f) c.explore[f] = D.exploreNeed(f) - 1; }
+  if (first) { F.addExc(c, 6, `討伐 B${f} 的樓層主「${m.n}」`); if (c.maxFloor === f) { log(c, 'sys', `${m.n}倒下的地方後面，就是往下的路。`); explore(c, f, D.exploreNeed(f)); } } // 打完就能下去
 }
 // 激流：沖到下一層（下一層要是去不了——等級不夠、樓層主擋著——就只是被沖上岸，嗆了幾口水）
 function swept(c) {
@@ -1033,7 +1046,7 @@ function view(c) {
     loc: c.loc, maxFloor: c.maxFloor, state: c.state, hunt: c.hunt, tactic: c.tactic,
     gone: goneOf(c),
     mons: c.mons.map((m) => ({ id: m.id, n: m.n, lv: m.lv || 1, alv: m.alv || 0, tier: m.tier || 0, rare: !!m.rare, elite: !!m.elite, boss: m.k === 'mino' || !!m.boss, ext: !!m.ext, hp: Math.ceil(m.hp), maxhp: m.maxhp, atb: Math.min(1, m.atb) })),
-    stair: c.maxFloor < D.MAX_FLOOR ? { f: c.maxFloor, lock: F.stairLocked(c, c.maxFloor), pct: Math.min(99, Math.floor((c.explore && c.explore[c.maxFloor] || 0) / D.exploreNeed(c.maxFloor) * 100)) } : null,
+    stair: c.maxFloor < D.MAX_FLOOR ? { f: c.maxFloor, lord: lordGate(c, c.maxFloor), lock: F.stairLocked(c, c.maxFloor), pct: Math.min(99, Math.floor((c.explore && c.explore[c.maxFloor] || 0) / D.exploreNeed(c.maxFloor) * 100)) } : null,
     area: c.loc.town || c.trip ? null : (({ n, d, t }) => ({ n, d, t: t || '' }))(areaHere(c)),
     trip: c.trip && { from: c.trip.from, to: c.trip.to, at: c.trip.at == null ? c.trip.from : c.trip.at, left: Math.ceil(c.trip.left), total: Math.round(c.trip.total), ev: c.trip.ev || '' },
     mats: c.mats || {},
