@@ -120,7 +120,12 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   t('一天一次', E.command(c, { a: 'sch_vet' }).includes('今天'));
   // 學區祭
   t('祭典前買不到', E.command(c, { a: 'sch_pin' }).includes('還沒開始'));
+  t('祭典前聽不到發表', E.command(c, { a: 'sch_show' }).includes('還沒開始'));
   const end = sc.end; SC.onDay(end - 1); t('最後一天開學區祭', sc.fest && W.news.some((n) => n.s.includes('學區祭')));
+  const pShow = c.wd.schP, aShow = sc.stu[0].aff.sc || 0; sc.stu[0].aff.sc = Math.max(aShow, 5); sc.stu[0].host.sc = end - 2;
+  t('聽成果發表', E.command(c, { a: 'sch_show' }) === null && c.wd.schP > pShow && c.log.some((l) => /成果發表/.test(l.s)));
+  t('發表稱號', (c.wd.schT || []).includes(SC.FEST.showTitle));
+  t('同一屆不能再聽', E.command(c, { a: 'sch_show' }).includes('已經聽過'));
   c.wd.schP = 10; const inv0 = c.inv.length;
   t('買紀念胸針', E.command(c, { a: 'sch_pin' }) === null && c.inv.length === inv0 + 1 && c.inv[c.inv.length - 1].slot === 'neck' && Object.values(c.inv[c.inv.length - 1].fixed).every((v) => v > 0));
   t('每次學區祭一個', E.command(c, { a: 'sch_pin' }).includes('每次'));
