@@ -153,7 +153,7 @@ const chanter = {
   cs_ks_bond:{ br: 1, t: 4, col: 'b', n: '靈魂共鳴', k: '魔法加傷', u: '施法', ks: 1, x: 'cs4', req: ['cs_flock', 'cs_link', 'cs_ward'], d: '精靈和你的魔法共鳴：魔法傷害 +{20}%。代價：受到的傷害 +10%。', fx: [{ deal: .2, f: { mag: 1 } }, { take: .1, fixed: 1 }] },
   cs_cap:    { br: 1, t: 5, col: 'c', n: '精靈王',   k: '精靈王降臨', u: '降臨', cap: 1, req: ['cs_ks_lord', 'cs_ks_bond'], d: '戰鬥中每 12 秒，精靈王現身：全部的怪受到魔法攻擊 ×{1.2} 的傷害，你回 10% HP。', fx: [{ on: 'tick', every: 12, if: 'fight', dmgAllM: 1.2, heal: .1, say: '精靈王現身，光從牠的翅膀灑了下來' }] },
   // ---- 元素連鎖 ----
-  ce_chain:  { br: 2, t: 1, col: 'a', n: '連鎖',     k: '魔法跳到別隻', u: '連鎖', d: '魔法打中時 25% 機率跳到另一隻怪（魔法攻擊 ×{0.4}）。', fx: [{ on: 'dealt', f: { mag: 1 }, ch: .25, boltOther: .4 }] },
+  ce_chain:  { br: 2, t: 1, col: 'a', n: '連鎖',     k: '魔法跳到別隻', u: '連鎖', d: '魔法打中時 {25}% 機率跳到另一隻怪（魔法攻擊 ×{0.4}）。', fx: [{ on: 'dealt', f: { mag: 1 }, ch: .25, boltOther: .4 }] },
   ce_res:    { br: 2, t: 1, col: 'c', n: '共振',     k: '魔法加傷', u: '施法', d: '魔法傷害 +{8}%。', fx: [{ deal: .08, f: { mag: 1 } }] },
   ce_flow:   { br: 2, t: 1, col: 'b', n: '魔流',     k: '魔法回魔', u: '施法', d: '魔法打中時回 {1}% 精神力。', fx: [{ on: 'dealt', f: { mag: 1 }, mp: .01 }] },
   ce_arc:    { br: 2, t: 2, col: 'a', n: '電弧',     k: '魔法暈', u: '暈', req: ['ce_chain'], d: '魔法打中時 20% 機率讓牠暈 {1} 秒。', fx: [{ on: 'dealt', f: { mag: 1 }, ch: .2, stun: 1 }] },

@@ -351,7 +351,11 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   }
   c.sess.dealt += d;
   PA().onPlayerHit(c, m, d); // 仇恨、樓層主的傷害紀錄
-  if (!o.noAct && !o.br) H.run('dealt', c, m, d, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, weak: weakHit, el: el || null, p });
+  if (!o.noAct && !o.br) {
+    H.run('dealt', c, m, d, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, weak: weakHit, el: el || null, p });
+    if (o.basic) H.run('basicHit', c);
+    if (crit) H.run('crit', c);
+  }
   log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
   // 出手慢的武器每下長得多，每秒的成長跟快武器一樣（魔法的成長在施放時另外算）
   // 短刀靠速度：力量的成長分一部分給敏捷（總量不變）；長槍分一點點
@@ -519,9 +523,8 @@ function playerAct(c, p) {
       if (usable(c, p, q, null)) { doAct(c, p, q, defTarget(c), pin); return; }
       log(c, 'sys', `（「${actName(q)}」現在用不了。）`);
     }
-    // 生存設定：HP 低於門檻就喝藥（不佔戰術清單）
-    const pa = c.tactic && c.tactic.potAt != null ? c.tactic.potAt : 45;
-    if (pa > 0 && c.hp < p.maxhp * pa / 100 && usable(c, p, 'potion', null)) { doAct(c, p, 'potion', null); return; }
+    // 生存設定：緊急灌藥多半已在挨打時喝掉；輪到你時再補一次（不佔戰術清單）
+    if (tryAutoPot(c, p)) return;
     if (instinctOn(c)) {
       // Z7：護衛委託人血低時優先挑釁，把怪拉回自己身上
       const esc = c.wd && c.wd.esc;
@@ -631,6 +634,18 @@ function drinkPotion(c, p) {
   const lead = ['你拔開瓶塞一口灌下回復藥，傷口慢慢合了起來', '你退開半步，仰頭喝乾一瓶回復藥', '苦澀的藥水滑進喉嚨，身體輕了一點'][((c.cnt && c.cnt.pot) || 0) % 3]; // 用計數輪替，不動亂數
   log(c, 'me', `${lead}（+${Math.round(c.hp - before)} HP，${k}）。`);
   E.afterPotion(c);
+  H.run('potion', c);
+}
+// 生存設定：HP 低於門檻立刻喝（不用等行動條，挨打／流血當下就灌）
+function tryAutoPot(c, p) {
+  if (c.hp <= 0 || c.loc && c.loc.town || c.state === 'travel') return false;
+  const pa = c.tactic && c.tactic.potAt != null ? c.tactic.potAt : 45;
+  if (pa <= 0 || c.hp >= p.maxhp * pa / 100) return false;
+  if (!usable(c, p, 'potion', null)) return false;
+  const a = c.arts; if (a.cd && a.cd._apot > 0) return false;
+  drinkPotion(c, p);
+  a.cd = a.cd || {}; a.cd._apot = 1; // 1 秒內不連灌，避免同一下被打兩次灌兩瓶
+  return true;
 }
 function flee(c, p) {
   const t = E.areaHere(c).t || '';
@@ -819,7 +834,7 @@ function resolveCast(c, p, k, tg, free, ultra) {
     }
   }
   cnt(c, 'cast');
-  if (!free) spGain(c, k, 1 + Math.floor(S.ch / 2));
+  if (!free) { spGain(c, k, 1 + Math.floor(S.ch / 2)); H.run('spellCast', c); }
   const pk = spK(c, k);
   // 施法會成長魔力（一次施法算一次，詠唱越久長越多）
   const ref = tg && c.mons.includes(tg) ? tg : c.mons[0];
@@ -1047,6 +1062,7 @@ function hitPlayer(c, m, p, rel) {
     a.st.guard = { t: GUARD_T }; a.cd._auto = 20 / M(c, 'g_auto'); X(c, 'g_auto'); log(c, 'me', '身體自己動了——你擺出防禦姿態。');
   }
   if (on(a.st, 'undying')) c.hp = Math.max(1, c.hp);
+  if (c.hp > 0) tryAutoPot(c, p);
   if (c.hp <= 0 && !saveFromDeath(c, p)) E.faint(c, m);
 }
 function saveFromDeath(c, p) {
@@ -1095,6 +1111,7 @@ function fightTick(c, p) {
   if (has(c, 'g_vigor') && (on(a.st, 'guard') || on(a.st, 'stance') || on(a.st, 'brace') || on(a.st, 'wall'))) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .02 * M(c, 'g_vigor') * TICK); X(c, 'g_vigor', TICK); }
   if (on(a.st, 'undying') || on(a.st, 'holy')) c.hp = Math.max(1, c.hp);
   if (on(a.st, 'fortc')) for (const m of c.mons) if (!m.ext && m.st) m.st.slow = { t: Math.max(1, (m.st.slow && m.st.slow.t) || 0) }; // 要塞術陣：怪物緩速
+  if (c.hp > 0) tryAutoPot(c, p);
   if (undyEnd || (c.hp <= 0 && !saveFromDeath(c, p))) {
     if (undyEnd) log(c, 'danger', '撐不住了……');
     E.faint(c, { n: a.lastHit || '傷勢', k: '', hp: 0, maxhp: 1 });
@@ -1537,7 +1554,7 @@ H.on('command', command);
 // 送的書（學術交流祭的謝禮）：這一類沒有那種裝幀就換「雜學全書」
 function freeBook(c, cat, tier, why) { const e = drawBook(c, cat, tier, why || '你收到了'); return e ? drawBook(c, 'all', tier, why || '你收到了') : null; }
 module.exports = { spBase, _cast: cast, _freeBook: freeBook,
-  hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p),
+  hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p), tryAutoPot,
   learnNode, resetStyle, unlearnNode, setGam, defGam, refreshPreset, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
   CATALOG, spRank, spMp, rankK: M, use: X, runArt, artReady, artCond,
 };
