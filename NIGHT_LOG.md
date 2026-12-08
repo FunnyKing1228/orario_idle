@@ -1399,3 +1399,4 @@
   - 手機點擊目標太小：流派 .st-lg 25 px、組合 .chip-n 28 px → 30 px（chip-n 放 arts.css，因為它比 style.css 晚載入）。
 - inline 間距（UI_GUIDE）：清掉最後 5 處 style="margin-top…"，改用 .mt。
 - 驗證：改後研究三頁 375 px 無橫捲、<30 px 目標 0、<11 px 字 0、停用按鈕都有原因；node tests/run.js 98 檔 2756 項全部通過。mkboot 已還原。只改前端，重新整理就生效。
+- commit 5de189d
