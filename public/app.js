@@ -228,9 +228,14 @@ function renderMons(v) {
   const ak = v.loc ? `${v.loc.f}:${v.loc.zone}` : '';
   if (monArea !== ak) { monArea = ak; monMinH = 0; box.style.minHeight = ''; }
   // 還有卡片在淡出時先不量（一次倒一堆時位子會被撐到很大、縮不回來）
-  if (!box.querySelector('.mon.dying')) { const h = box.offsetHeight; if (h > monMinH) { monMinH = h; box.style.minHeight = h + 'px'; } }
+  // 一大群打完後，20 秒都用不到那麼高就縮回現在需要的高度（只縮這一次，不會一直跳）
+  if (!box.querySelector('.mon.dying')) {
+    box.style.minHeight = ''; const h = box.offsetHeight;
+    if (h >= monMinH) { monMinH = h; monNeed = now; } else if (now - monNeed > 20000) { monMinH = h; monNeed = now; }
+    box.style.minHeight = monMinH + 'px';
+  }
 }
-let monArea = '', monMinH = 0;
+let monArea = '', monMinH = 0, monNeed = 0;
 // 切回這個分頁：清掉背景期間沒演完的倒下卡片，預留的高度重新量
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
