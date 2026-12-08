@@ -1074,7 +1074,7 @@ function renderTab0(v) {
       <div class="dim small" id="tRaceD">${esc(v.races[0].d)}</div>` : `<div class="dim small">種族：${esc(v.raceN || '')}</div>`}</section>
       <section class="gsec"><div class="sech"><b>戰術清單</b></div>
       <div class="small">每次輪到你出手要做什麼（撤退、武技、魔法…）在「戰術清單」裡排：從上往下檢查，第一條成立的就做。</div>
-      <div><button class="btn" data-tabgo="arts">編輯戰術清單 ›</button></div></section>` + filterHtml();
+      <div><button class="btn" data-tabgo="arts" data-axgo="gam">編輯戰術清單 ›</button></div></section>` + filterHtml();
     page.scrollTop = top;
     for (const x of page.querySelectorAll('[data-fs]')) x.onchange = () => cmd('filter', { grid: { [x.dataset.fs]: { [x.dataset.fq]: x.checked } } });
     if ($('fMin')) $('fMin').onchange = () => cmd('filter', { minF: Math.max(0, Math.min(CAT.maxFloor, Math.floor(+$('fMin').value || 0))) });
@@ -1098,7 +1098,7 @@ function renderTab0(v) {
       : '<div class="empty-s">公會的任務都做完了。城市分頁的懸賞板每天都有新的委託。</div>';
     h += `</section><section class="gsec"><div class="sech"><b>流派點數</b><span class="dim small">剩 <b class="${v.tp > 0 ? 'gold' : ''}">${v.tp}</b> 點・已用 ${v.tpUsed} 點</span></div>
       <div class="small">任務給的點數和每次升級的 2 點，拿去點「流派樹」：盾衛、刺客、狂戰士、魔法劍士、詠唱者、遊俠、祈禱師（回血、加速、聖域，組隊時最有用）。節點會改變打法，不只是加數字。</div>
-      <div><button class="btn ${v.tp > 0 ? 'gold' : ''}" data-tabgo="arts">點流派 ›</button></div></section>`;
+      <div><button class="btn ${v.tp > 0 ? 'gold' : ''}" data-tabgo="arts" data-axgo="sty">點流派 ›</button></div></section>`;
     $('tab-quest').innerHTML = h;
   });
   else if (tab === 'sess') once('sess', [Math.floor(Date.now() / 2000), !!v.sess, v.sess?.artsMoment, v.sess?.artUses], () => {
@@ -1145,7 +1145,8 @@ $('tabs').onclick = (e) => {
   if (V) renderTab(V);
 };
 document.body.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-tabgo]'); if (t) return $('tabs').querySelector(`[data-tab=${t.dataset.tabgo}]`).click();
+  const t = e.target.closest('[data-tabgo]');
+  if (t) { $('tabs').querySelector(`[data-tab=${t.dataset.tabgo}]`).click(); if (t.dataset.axgo) axGo(t.dataset.axgo); return; }
   // 裝備頁：點格子＝看那件＋背包只列這個部位；再點一次收起
   const es = e.target.closest('[data-eqslot]');
   if (es) { const id = es.dataset.item || null; invSlot = sel === id && invSlot === es.dataset.eqslot ? 'all' : es.dataset.eqslot; sel = sel === id ? null : id; cmpOff = false; if (V) renderTab(V); return; }
@@ -1273,3 +1274,10 @@ window.addEventListener('load', () => { subtabs(); tabFade(); connect(); });
 // Y1：點側欄的恩惠文字，展開／收起最近的偉業
 document.getElementById('excTxt').addEventListener('click', () => { const e = document.getElementById('excLog'); e.hidden = !e.hidden; });
 document.addEventListener('change', (e) => { const ls = e.target.closest && e.target.closest('select[data-stoneli]'); if (ls) stoneLi[ls.dataset.sid + ':' + ls.dataset.stoneli] = +ls.value; });
+// 跳到戰技的某一頁：gam＝出招；art／mag／sty＝研究底下的武技／魔法／流派
+function axGo(k) {
+  const q = (sel) => document.querySelector(sel);
+  if (k === 'gam') { const b = q('[data-axtop=gam]'); if (b && !b.classList.contains('on')) b.click(); return; }
+  const top = q('[data-axtop=study]'); if (top && !top.classList.contains('on')) top.click();
+  const sub = q(`[data-axsub=${k}]`); if (sub && !sub.classList.contains('on')) sub.click();
+}
