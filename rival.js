@@ -14,10 +14,24 @@ const RV = { minF: 3, cd: 5400, p: 1 / 40, hp: 70, hitPct: .085, cap: .12, spare
 const LINES = {
   first: '通道深處站著一個人影——不，是一隻怪物。漆黑的角、比你還高的大刀，牠開口了：「……你。跟我打。」',
   meet: ['黑角站在通道正中間，大刀拄在地上。「找到你了。」', '其他的怪物都不見了。黑角從陰影裡走出來：「上次的，繼續。」', '腳步聲。黑角把大刀扛上肩：「你變強了。很好。」'],
+  // 再次遇上：依上次結果多一句對峙（不動數值）
+  afterWin: ['黑角的刀比上次更沉。「……你贏過我。今天，我不會再跪。」', '通道裡只剩你和黑角。「上次的仇，我記得。」大刀抬了起來。'],
+  afterLose: ['黑角站在原處，像是一直在等。「起來。還沒完。」', '「上次放你走，是因為你還能更強。」黑角抬起大刀。'],
+  afterFlee: ['黑角從陰影裡看著你：「上次你退開了。今天——別跑。」', '「逃過一次就夠了。」黑角的刀尖指向你。'],
+  named: ['黑角的角幾乎碰到岩頂。「……宿敵。」牠第一次把這個詞說出口。', '其他怪早就逃光了。黑角笑了一下：「又是你。很好。」'],
   spare: ['黑角的刀停在你的脖子前面。「……今天到這裡。」牠轉身走進黑暗裡。', '你跪倒在地。黑角收起大刀：「還不夠。再來。」', '「你還能更強。」黑角說完，頭也不回地走了。'],
   win: ['黑角單膝跪地，大刀插進地面。「……我輸了。」牠笑了，「下次，我會更強。」', '黑角退了三步，低頭看著自己的傷口：「好。很好。」然後消失在通道的另一頭。', '黑角喘著氣：「記住我的名字。我也會記住你的。」'],
   flee: '你退開了。黑角沒有追：「……下次。」',
 };
+function meetLine(r) {
+  if (!r || !r.n) return LINES.first;
+  if ((r.w || 0) >= 5) return pick(LINES.named);
+  const last = (r.log || [])[r.log.length - 1];
+  if (last && last.res === 'win') return pick(LINES.afterWin);
+  if (last && last.res === 'lose') return pick(LINES.afterLose);
+  if (last && last.res === 'flee') return pick(LINES.afterFlee);
+  return pick(LINES.meet);
+}
 // 贏一次的偉業：Lv.1 照舊；Lv.2 起 × 升級門檻 ÷ Lv.1 的門檻 × 牠的成長（最多 ×2）
 function winExc(lv, first, k) {
   const base = first ? RV.exc + RV.firstExc : RV.exc; if ((lv || 1) <= 1) return base;
@@ -43,7 +57,7 @@ function make(c) {
 function meet(c) {
   const r = R(c); r.last = now(); r.on = 1; r.t0 = now(); r.min = 1;
   c.mons = []; const m = make(c);
-  H.api.log(c, 'danger ev', r.n ? pick(LINES.meet) : LINES.first);
+  H.api.log(c, 'danger ev', meetLine(r));
   if (!r.n) H.api.emit && H.api.emit(`${c.name} 在 B${c.loc.f} 遇到了會說話的怪物「黑角」。`);
   return m;
 }
@@ -92,4 +106,4 @@ function end(c, how, m) {
 H.on('town', (c) => { if (c.rival && c.rival.on) end(c, 'flee'); });
 H.on('view', (c) => { const r = c.rival; return r && r.n ? { rival: { n: r.n, w: r.w, l: r.l, grow: Math.round(((r.k || 1) - 1) * 100), titles: (c.wd && c.wd.rivalT) || [], log: (r.log || []).slice().reverse() } } : undefined; });
 
-module.exports = { RV, make, meet, end, R, winExc };
+module.exports = { RV, make, meet, end, R, winExc, meetLine, LINES };

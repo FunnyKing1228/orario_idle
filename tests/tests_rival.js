@@ -42,8 +42,12 @@ kill(); t('不會疊第二隻', c.mons.filter((x) => x.rival).length === 1);
 hunt(5); kill(); t('冷卻內不會再來', !has());
 c.rival.last -= P.cd + 1; hunt(5); kill(); const m2 = has();
 t('冷卻過了又來', !!m2);
-t('第二次的台詞不一樣', !c.log[c.log.length - 1].s.includes('跟我打') || c.log.some((l) => /找到你了|繼續|你變強了/.test(l.s || '')));
+t('第二次的台詞不一樣', !c.log[c.log.length - 1].s.includes('跟我打') || c.log.some((l) => /找到你了|繼續|你變強了|放你走|還沒完|不會再跪|別跑|逃過一次/.test(l.s || '')));
 t('第二次比第一次強', m2.maxhp > m.maxhp, [m2.maxhp, m.maxhp]);
+t('被放過後再遇對峙', /放你走|還沒完|起來/.test(RV.meetLine({ n: 1, w: 0, log: [{ res: 'lose' }] })));
+t('贏過後再遇對峙', /不會再跪|上次的仇|贏過我/.test(RV.meetLine({ n: 1, w: 1, log: [{ res: 'win' }] })));
+t('退開後再遇對峙', /別跑|逃過一次|退開了/.test(RV.meetLine({ n: 1, w: 0, log: [{ res: 'flee' }] })));
+t('宿敵對峙', /宿敵|又是你/.test(RV.meetLine({ n: 8, w: 5, log: [{ res: 'win' }] })));
 // 7. 打贏：攔下 kill，牠不會死、給偉業
 { const e0 = c.exc || 0, k0 = c.rival.k; c.hp = st.maxhp; m2.hp = 0;
   const r = H.first('rivalDown', c, m2);
