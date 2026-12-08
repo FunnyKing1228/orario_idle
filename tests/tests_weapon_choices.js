@@ -1,0 +1,129 @@
+'use strict';
+const assert = require('node:assert/strict');
+const AD = require('../artsdata');
+const W = require('../weaponinstinct');
+let pass = 0, fail = 0;
+const test = (name, fn) => { try { fn(); pass++; } catch (e) { fail++; console.error('FAIL', name, e.stack); } };
+const weapons = ['sword', 'heavy', 'spear', 'staff'];
+function ctx(wt, fav = null) {
+  const arts = { mastery: Object.fromEntries(weapons.map(w => [w, 150000])), spells: wt === 'staff' ? ['spark', 'bolt'] : [],
+    mp: 40, st: {}, cd: {}, la: null, li: 0, lc: 0 };
+  const c = { arts, tactic: { fleeAt: 30 }, mons: [], hp: 80 };
+  const p = { maxhp: 100, atk: 10, matk: 12, maxmp: 50 };
+  const tg = { id: 1, n: '目標', hp: 80, maxhp: 100, atb: .2, acted: true, st: {}, ch: null };
+  c.mons = [tg]; c.hp = 80;
+  const ready = k => AD.ART_ORDER[wt].includes(k) && !c.arts.cd[k];
+  const usable = (act) => act === 'flee' || act === 'attack' || act.startsWith('art:') || act.startsWith('spell:');
+  const strong = m => !!(m.elite || m.rare || m.boss);
+  const tags = m => m.tags || [];
+  const opt = (extra = {}) => ({ wt, favorite: fav, breaths: 0, sweepOK: true, ready, usable, strong, tags, tele: () => null, ...extra });
+  return { c, p, tg, ready, choose: (extra) => W.choose(c, p, tg, opt(extra)) };
+}
+const cases = {
+  sword: {
+    s_iron(c, tg) { tg.tags = ['armored']; tg.hp = 90; },
+    s_whirl(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    s_stance(c) { c.hp = 40; },
+    s_pommel(c, tg) { tg.hp = 90; tg.atb = .8; },
+    s_cross(c, tg) { tg.hp = 90; },
+    sw_rush(c, tg) { tg.hp = 90; tg.acted = true; },
+    sw_parry(c, tg) { c.hp = 70; c.mons.push({ ...tg, id: 2 }); },
+    sw_chain(c, tg) { c.arts.la = { k: 's_iron', t: 3 }; tg.hp = 90; },
+    sw_break(c, tg) { c.arts.li = 2; tg.hp = 90; },
+    sw_gale(c, tg) { for (let i = 0; i < 2; i++) c.mons.push({ ...tg, id: 2 + i, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    sw_moon(c, tg) { tg.hp = 90; },
+    sw_guard(c) { c.hp = 40; },
+    sw_judge(c, tg) { tg.st.stun = { t: 1 }; },
+    sw_dance(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    sw_final(c, tg) { c.arts.la = { k: 'sw_dance', t: 3 }; tg.hp = 90; },
+  },
+  heavy: {
+    h_quake(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    h_charge(c, tg) { tg.hp = 90; },
+    h_sunder(c, tg) { tg.tags = ['armored']; tg.hp = 90; },
+    h_wall(c) { c.hp = 40; },
+    h_crush(c, tg) { tg.st.stun = { t: 1 }; tg.hp = 90; },
+    hv_slam(c, tg) { tg.hp = 90; tg.acted = true; },
+    hv_spin(c, tg) { for (let i = 0; i < 2; i++) c.mons.push({ ...tg, id: 2 + i, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    hv_bone(c, tg) { tg.st.sunder = { t: 2 }; tg.hp = 90; },
+    hv_roar(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    hv_cleave(c, tg) { c.arts.la = { k: 'h_charge', t: 3 }; tg.hp = 90; },
+    hv_rift(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    hv_still(c) { c.hp = 40; },
+    hv_head(c, tg) { tg.hp = 20; },
+    hv_meteor(c, tg) { c.arts.la = { k: 'hv_roar', t: 3 }; c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    hv_titan(c, tg) { tg.st.stun = { t: 1 }; },
+  },
+  spear: {
+    p_lunge(c, tg) { tg.hp = 90; tg.acted = true; },
+    p_sweep(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    p_brace(c, tg) { c.hp = 70; c.mons.push({ ...tg, id: 2 }); },
+    p_impale(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    p_star(c, tg) { tg.hp = 90; },
+    sp_triple(c, tg) { tg.hp = 90; tg.acted = true; },
+    sp_hook(c, tg) { tg.hp = 90; tg.atb = .8; },
+    sp_vault(c, tg) { tg.hp = 90; },
+    sp_wheel(c, tg) { for (let i = 0; i < 2; i++) c.mons.push({ ...tg, id: 2 + i, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    sp_heart(c, tg) { tg.hp = 90; },
+    sp_wall(c) { c.hp = 40; },
+    sp_rain(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    sp_dragon(c, tg) { c.arts.la = { k: 'p_lunge', t: 3 }; tg.hp = 90; },
+    sp_sky(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    sp_god(c, tg) { c.arts.li = 2; tg.hp = 90; },
+  },
+  staff: {
+    t_bolt(c, tg) { tg.hp = 90; tg.acted = true; },
+    t_burst(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    t_focus(c) { c.arts.mp = 10; },
+    t_ward(c) { c.hp = 40; },
+    t_nova(c, tg) { tg.hp = 90; },
+    st_flare(c, tg) { tg.hp = 90; },
+    st_chain(c, tg) { tg.hp = 90; },
+    st_frost(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    st_drain(c, tg) { c.arts.mp = 20; tg.hp = 90; },
+    st_barrier(c) { c.hp = 40; },
+    st_lance(c, tg) { tg.hp = 90; },
+    st_meteor(c, tg) { c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    st_seal(c, tg) { tg.hp = 90; tg.atb = .8; },
+    st_storm(c, tg) { c.arts.la = { k: 'st_frost', t: 3 }; c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }); tg.hp = 90; },
+    st_cannon(c, tg) { c.arts.la = { k: 't_focus', t: 3 }; tg.hp = 90; },
+  },
+};
+for (const wt of weapons) {
+  for (const id of AD.ART_ORDER[wt]) test(`${wt} 在合理戰況能選到 ${AD.ARTS[id].n}`, () => {
+    const { c, p, tg, choose } = ctx(wt);
+    // 關掉較早的保命／打斷／同優先招，避免測不到後面的招。
+    for (const k of AD.ART_ORDER[wt]) if (k !== id) c.arts.cd[k] = 99;
+    cases[wt][id](c, tg, p);
+    // 保命招本身需要低血；其他招測選招時把血拉回安全線。
+    if (!['s_stance', 'sw_guard', 'sw_parry', 'h_wall', 'hv_still', 'p_brace', 'sp_wall', 't_ward', 'st_barrier'].includes(id)) c.hp = 80;
+    if (id === 't_focus' || id === 'st_drain') {/* keep low mp */}
+    else if (wt === 'staff') c.arts.mp = 40;
+    assert.equal(choose().a, 'art:' + id);
+  });
+}
+test('可打斷時優先釘正確的蓄力目標，不先丟高傷', () => {
+  for (const [wt, k] of [['sword', 's_pommel'], ['heavy', 'h_quake'], ['spear', 'p_lunge'], ['staff', 't_bolt']]) {
+    const { c, p, tg, choose } = ctx(wt);
+    const stone = { id: 2, n: '硬殼', hp: 50, maxhp: 50, ch: { n: '鐵壁', noInt: true }, st: {} };
+    const dog = { id: 3, n: '吠者', hp: 40, maxhp: 40, ch: { n: '蓄力' }, st: {} };
+    c.mons = [stone, dog, tg]; tg.hp = 90;
+    assert.equal(choose().a, 'art:' + k);
+    assert.equal(choose().tg, dog);
+  }
+});
+test('拿手技不蓋過保命；兩招之間會普攻', () => {
+  const { c, choose } = ctx('sword', 'sw_final');
+  c.hp = 40; assert.equal(choose().a, 'art:sw_guard');
+  c.hp = 80; c.arts.byWeapon = undefined;
+  assert.equal(choose({ breaths: 2 }).a, 'attack');
+});
+test('法杖節奏可用已裝備攻擊咒文，不硬塞未裝備的重咒', () => {
+  const { c, tg, choose } = ctx('staff');
+  tg.hp = 90; tg.acted = true;
+  assert.equal(choose({ breaths: 1 }).a, 'spell:spark');
+  c.arts.spells = ['heal']; // 沒有攻擊咒文就退回普攻
+  assert.equal(choose({ breaths: 1 }).a, 'attack');
+});
+process.exitCode = fail ? 1 : 0;
+console.log(`${pass} 通過，${fail} 失敗`);

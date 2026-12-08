@@ -78,7 +78,7 @@ const tickAll = (n = 1) => { for (let i = 0; i < n; i++) { T += .5; E.tick(world
   P.strike(c, c.party.mem[1], m3, 1, '測試', {});
   t('隊友打倒怪：魔石給玩家、玩家能力不成長', !c.mons.includes(m3) && c.stones > st0 && JSON.stringify(c.pend) === pend, last(c, 2));
   // 有怪在打隊友 → 條件成立
-  m2.ag = null; c.arts.gam = [{ c: 'allyHit', a: 'taunt' }]; c.arts.cd = {};
+  m2.ag = null; A.setGam(c,[{ c: 'allyHit', a: 'taunt' }]); c.arts.cd = {};
   t('條件「有怪在打隊友」', A.condTarget(c, p, { c: 'allyHit' }) === m2);
   for (const a of c.party.mem) a.hp = a.s.maxhp * .3;
   t('條件「有隊友 HP <」', A.condTarget(c, p, { c: 'allyHpLt', x: 50 }) === null && A.condTarget(c, p, { c: 'allyHpLt', x: 20 }) === false); }
@@ -169,7 +169,7 @@ function G0(k) { return PD.GOLIATH.moves[k]; }
   A.applyM(c1, p, M2, 'stun', 5); t('樓層主的暈眩很短（×0.4）而且 12 秒內不能再暈', M2.st.stun.t <= 2 && A.applyM(c1, p, M2, 'stun', 5) === false); M2.st = {}; }
 { // 撤退：在大廳撤退成功 → 退到大裂谷
   into(c1, 17, 'hall'); into(c2, 17, 'hall'); c1.hunt = c2.hunt = true; c1.hp = c2.hp = 1e5; tickAll(1);
-  c2.hp = 10; c2.tactic.potAt = 0; c2.arts.gam = [{ c: 'always', a: 'flee' }]; c2.arts.sn = { r_kite: 1 }; E.playerAct(c2);
+  c2.hp = 10; c2.tactic.potAt = 0; A.setGam(c2,[{ c: 'always', a: 'flee' }]); c2.arts.sn = { r_kite: 1 }; E.playerAct(c2);
   t('在大廳撤退：退到 B17 大裂谷', c2.loc.zone === 'main' && !c2.mons.includes(B._M()), last(c2, 1));
   // 全部離開：這一場結束，歌利亞快速再生
   const M = B._M(); M.hp = M.maxhp * .5; c1.state = 'rest'; c1.mons = []; c1.hp = c2.hp = 1; tickAll(40);

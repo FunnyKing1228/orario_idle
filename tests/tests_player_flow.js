@@ -78,6 +78,7 @@ test('讀舊檔、換主武器與重設會重建預設，但不覆寫手排規�
   assert.ok(acts().indexOf('art:t_bolt') < acts().indexOf('spell:spark')); assert.ok(acts().includes('art:t_bolt'));
   const sw=E.fromGear('sword'); c.inv.push(sw); E.equip(c,sw.id); assert.ok(!acts().includes('art:t_bolt'));
   cmd(c,'gam',{list:[{c:'always',a:'guard'}]}); const manual=JSON.stringify(c.arts.gam);
+  delete c.arts.byWeapon; E.migrate(c); // 模擬改版前的全武器共用手排
   const staff=c.inv.find(it=>it.sub==='staff'); E.equip(c,staff.id); E.migrate(c);
   assert.equal(JSON.stringify(c.arts.gam),manual);
   assert.equal(cmd(c,'gamreset'),null); assert.deepEqual(acts(),['flee','art:t_bolt','spell:spark','attack']);

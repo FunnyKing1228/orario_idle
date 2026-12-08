@@ -7,6 +7,11 @@
   let instinctSub = 'gam';
   let styleSel = null;
   const subFor = (ax) => ax?.instinct?.supported ? instinctSub : sub;
+  // 一般入口先看目前主武器的戰術；指定入口可直達清單／流派，不必送切模式指令。
+  OI.enterArts = (page) => {
+    instinctSub = page || 'gam';
+    if (page && !OI.V?.ax?.instinct?.supported) sub = page;
+  };
   OI.artName = (k) => CAT?.arts[k]?.n || '';
 
   // 目錄（條件、行動、武技、魔法、流派）：跟伺服器要一次
@@ -61,10 +66,10 @@
     const ax = v.ax;
     if (!ax || !CAT) { OI.once('x_ax_wait', 1, () => { delete OI.keys.x_ax_head; page.innerHTML = '<div class="dim">讀取中…</div>'; }); return; }
     const town = !!v.loc.town;
-    if (!OI.keys.x_ax_head) instinctSub = 'gam'; // 回到戰技先看戰術；其他武器仍記住上次的子頁
+    if (!OI.keys.x_ax_head) instinctSub = 'gam'; // 回到戰技先看戰術
     const current = subFor(ax), supported = !!ax.instinct?.supported;
-    OI.once('x_ax_head', [current, supported], () => {
-      page.innerHTML = `<div class="ax-subs">${SUBS.map(([k, n]) => `<button class="btn small ${k === current ? 'on' : ''}" data-axsub="${k}">${supported && k === 'gam' ? '短刀戰術' : n}</button>`).join('')}</div><div class="ax-body"></div>`;
+    OI.once('x_ax_head', [current, supported, ax.wt], () => {
+      page.innerHTML = `<div class="ax-subs">${SUBS.map(([k, n]) => `<button class="btn small ${k === current ? 'on' : ''}" data-axsub="${k}">${supported && k === 'gam' ? esc(CAT.wtype[ax.wt]) + '戰術' : n}</button>`).join('')}</div><div class="ax-body"></div>`;
       for (const k in OI.keys) if (k.startsWith('x_ax_') && k !== 'x_ax_head') delete OI.keys[k];
     });
     const body = page.querySelector('.ax-body'); if (!body) return;
@@ -74,20 +79,30 @@
     else renderStyle(v, ax, body, town);
   }
 
-  // 拿手技是長期偏好：只列主手已學的短刀招式，暫時冷卻不會把選項洗掉。
+  // 拿手技只列目前主武器已學的武技；不混入盾技、裝備魔法，也不受暫時冷卻影響。
   const favorites = (ax) => (CAT.order[ax.wt] || []).filter((k) => artOk(ax, k));
+  const approach = {
+    dagger: '平時用普攻周旋，有破綻時再用武技接招。',
+    sword: '面對硬甲時可用破甲招式；被圍時可用範圍斬擊。',
+    heavy: '被圍時可用範圍重擊；敵人暈眩時再找機會追擊。',
+    spear: '敵人蓄力時可用突刺打斷；被圍時可用槍技緩速。',
+    staff: '法杖普攻靠魔力；施法則看剩餘精神力和魔法欄裡的咒文。',
+  };
   // 戰術清單：只在設定變了才重畫（下拉選單才不會在 0.5 秒的更新裡被換掉）
   function renderGam(v, ax, body) {
     const ins = ax.instinct?.supported ? ax.instinct : null;
+    const weapon = ins && esc(CAT.wtype[ax.wt]);
     if (ins?.active) {
       const moves = favorites(ax);
-      OI.once('x_ax_gam', ['auto', ins.favorite, ins.savedCustom, moves], () => {
-        body.innerHTML = `<section class="gsec"><div class="sech"><b>短刀自動出招</b></div>
-          <div class="small">平時用普攻周旋；敵人露出破綻，就用學過的短刀招式。拿手技只在合適時優先，不指定也會自己出招。</div>
-          <div class="slider"><label for="axFavorite">我的拿手技</label><select id="axFavorite" data-axfavorite>
+      const spells = ax.wt === 'staff' ? ax.spells.map((k) => CAT.spells[k]?.n).filter(Boolean) : null;
+      OI.once('x_ax_gam', ['auto', ins.favorite, ins.savedCustom, moves, spells], () => {
+        body.innerHTML = `<section class="gsec"><div class="sech"><b>${weapon}自動出招</b></div>
+          <div class="small">${approach[ax.wt] || ''}只會用已學會的招式。拿手技只在合適時優先，不指定也會自己出招。</div>
+          ${spells ? `<div class="dim small">${spells.length ? '已裝備魔法：' + spells.map(esc).join('、') : '魔法欄是空的，不會施放咒文。'}</div>` : ''}
+          <div class="slider"><label for="axFavorite">我的拿手技</label><select id="axFavorite" data-axfavorite data-axwt="${esc(ax.wt)}">
           <option value="" ${moves.includes(ins.favorite) ? '' : 'selected'}>不指定</option>${moves.map((k) => `<option value="${esc(k)}" ${k === ins.favorite ? 'selected' : ''}>${esc(OI.artName(k))}</option>`).join('')}</select></div>
-          ${moves.length ? '' : '<div class="dim small">現在還沒有短刀招式。用短刀戰鬥，熟練後就能在這裡選。</div>'}
-          <div><button class="btn small" data-axmode="advanced">改用進階戰術</button>${ins.savedCustom ? ' <span class="dim small">已保留你手排的清單。</span>' : ''}</div></section>`;
+          ${moves.length ? '' : `<div class="dim small">現在還沒有${weapon}招式。用${weapon}戰鬥，提高熟練度就能學會。</div>`}
+          <div><button class="btn small" data-axmode="advanced" data-axwt="${esc(ax.wt)}">改用進階戰術</button>${ins.savedCustom ? ' <span class="dim small">已保留你手排的清單。</span>' : ''}</div></section>`;
       });
       return;
     }
@@ -106,9 +121,9 @@
           ${over ? `<span class="gover dim small">要 Lv.${i - ax.slots + 1 + v.lv} 才會用到這一格</span>` : ''}
         </div>`;
       }).join('');
-      body.innerHTML = (ins ? `<section class="gsec"><div class="sech"><b>進階戰術</b></div>
+      body.innerHTML = (ins ? `<section class="gsec"><div class="sech"><b>${weapon}進階戰術</b></div>
         <div class="small">${ins.savedCustom ? '正在照你手排的清單出招。' : '正在照下方的戰術清單出招。'}切換自動出招會保留這份清單。</div>
-        <div><button class="btn small" data-axmode="auto">改用短刀自動出招</button></div></section>` : '') +
+        <div><button class="btn small" data-axmode="auto" data-axwt="${esc(ax.wt)}">改用${weapon}自動出招</button></div></section>` : '') +
         `<div class="dim small">每次輪到你出手，從上往下檢查，<b>第一條「條件成立、而且行動用得了」</b>的就做（冷卻中、精神力不夠、沒藥就跳過）。都不成立就普攻。
         格數：Lv.1 有 ${CAT.gmin} 格，每升一級 +1，最多 ${CAT.gmax} 格（目前 <b>${ax.slots}</b> 格）。</div>
         <div class="gam">${rows || '<div class="dim">清單是空的：只會普攻。</div>'}</div>
@@ -407,7 +422,11 @@
       else { sub = d.axsub; try { localStorage.setItem('oi_axsub', sub); } catch (_) {} }
       return OI.rerender();
     }
-    if (d.axmode && OI.V?.ax?.instinct?.supported) return OI.cmd('instinctMode', { on: d.axmode === 'auto' });
+    if (d.axmode) {
+      const ax = OI.V?.ax;
+      if (ax?.instinct?.supported && d.axwt === ax.wt) OI.cmd('instinctMode', { on: d.axmode === 'auto', wt: ax.wt });
+      return;
+    }
     if (d.axsty) { styleSel = d.axsty; nodeSel = null; return OI.rerender(); }
     if (d.axcb) { styleSel = 'combo'; nodeSel = d.axcb; OI.rerender(); return showSel(); }
     if (d.axuse) return OI.cmd('use', { k: d.axuse });
@@ -422,7 +441,8 @@
     if (d.axg) {
       const i = +d.i;
       if (d.axg === 'reset') {
-        const prompt = OI.V?.ax?.instinct?.supported ? '恢復短刀預設？會取代手排清單、清除拿手技，並改用自動出招。'
+        const ax = OI.V?.ax;
+        const prompt = ax?.instinct?.supported ? `恢復${CAT.wtype[ax.wt]}預設？會取代手排清單、清除${CAT.wtype[ax.wt]}的拿手技，並讓${CAT.wtype[ax.wt]}改用自動出招。`
           : '依目前武器、武技和已裝備的魔法重建預設戰術？低血先求生，可打斷時優先打斷。這會取代自訂清單。';
         if (confirm(prompt)) OI.cmd('gamreset'); return;
       }
@@ -442,7 +462,7 @@
     const s = e.target.closest('[data-gx],[data-axres],[data-axfavorite]'); if (!s) return;
     if (s.dataset.axfavorite !== undefined) {
       const ax = OI.V?.ax;
-      if (ax?.instinct?.supported && ax.instinct.active && (!s.value || favorites(ax).includes(s.value))) OI.cmd('instinctFavorite', { k: s.value });
+      if (ax?.instinct?.supported && ax.instinct.active && s.dataset.axwt === ax.wt && (!s.value || favorites(ax).includes(s.value))) OI.cmd('instinctFavorite', { k: s.value, wt: ax.wt });
       return;
     }
     if (s.dataset.axres) return OI.cmd('mpres', { v: +s.value });

@@ -30,7 +30,7 @@ const s25 = subs(25); t('B25 會掉法杖（約 1/5）', s25.staff > 600 && s25.
 { const it = I.makeItem(R, { slot: 'weapon', sub: 'staff', band: 12, q: 'plain', f: 30 }); t('掉落的法杖帶魔法威力、精神力', it.fixed.magPct > .15 && it.fixed.mpPct > .1 && it.n.endsWith('杖'), it); }
 // 實戰：魔力彈長魔力、不長力量；武技都放得出來
 c.maxFloor = 3; c.potions = 30; c.log = []; c.online = true;
-c.arts.mastery.staff = 20000; c.arts.mp = E.stats(c).maxmp; c.arts.gam.unshift(...['t_nova', 't_burst', 't_bolt'].map((k) => ({ c: 'always', x: null, a: 'art:' + k })));
+c.arts.mastery.staff = 20000; c.arts.mp = E.stats(c).maxmp; require(ROOT + '/arts').setGam(c, [...['t_nova', 't_burst', 't_bolt'].map((k) => ({ c: 'always', x: null, a: 'art:' + k })), ...c.arts.gam]);
 const world = { chars: { st: c } }; let now = Date.now(); E.goDungeon(c, 2, 'main');
 const str0 = c.pend.str, mag0 = c.pend.mag;
 let err = null; try { for (let i = 0; i < 2400; i++) { E.tick(world, Date.now()); } } catch (e) { err = e.stack; }
