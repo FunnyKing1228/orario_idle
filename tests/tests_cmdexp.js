@@ -77,18 +77,18 @@ t('指揮官帶大家回地面', c.trip && c.trip.to === 0, c.trip);
 t('指揮官長了經驗', (fam[0].cmdN || 0) >= 1);
 // 9. 召集
 c.trip = null; c.loc = { town: true }; c.wd.inbox = [];
-let called = false; for (let d = 100; d < 108; d++) { H.run('worldDay', d); if (c.wd.cxCall) { called = true; break; } }
-t('一週內會召集', called && c.wd.inbox.some((i) => i.s.includes('名單')), c.wd.inbox);
-{ c.wd.cxCall = null; c.wd.pexpDay = 300; let early = false; for (let d = 300; d < 307; d++) { H.run('worldDay', d); if (c.wd.cxCall) early = true; }
-  t('剛遠征回來 7 天內不召集', !early, c.wd.cxCall);
-  let later = false; for (let d = 307; d < 315; d++) { H.run('worldDay', d); if (c.wd.cxCall) { later = true; break; } }
-  t('7 天後照常召集', later); c.wd.pexpDay = null; }
+let called = false; for (let d = 100; d < 113; d++) { H.run('worldDay', d); if (c.wd.cxCall) { called = true; break; } }
+t('12 天內會召集', called && c.wd.inbox.some((i) => i.s.includes('名單')), c.wd.inbox);
+{ c.wd.cxCall = null; c.wd.pexpDay = 300; let early = false; for (let d = 300; d < 312; d++) { H.run('worldDay', d); if (c.wd.cxCall) early = true; }
+  t('剛遠征回來 12 天內不召集', !early, c.wd.cxCall);
+  let later = false; for (let d = 312; d < 325; d++) { H.run('worldDay', d); if (c.wd.cxCall) { later = true; break; } }
+  t('12 天後照常召集', later); c.wd.pexpDay = null; }
 // 10. Lv.3 以下：不能自己找他帶頭；召集時可以報名跟著走（12-08 使用者）
 { c.lv = 2; c.maxFloor = 10; c.expMax = 0; c.wd.cxCall = null; c.wd.cxPlan = null; c.wd.pexp = null; c.trip = null; c.loc = { town: true };
   for (const n of fam) { n.st = 'town'; n.sub = 0; }
   t('Lv2 沒召集：不能請他帶頭', /召集/.test(cmd({ a: 'cx_ask' }) || ''), cmd({ a: 'cx_ask' }));
   t('畫面：標出 Lv2、沒在召集', (() => { const v = CX.view(c); return v.low === 1 && !v.call; })());
-  c.wd.inbox = []; let got = false; for (let d = 200; d < 208; d++) { H.run('worldDay', d); if (c.wd.cxCall) { got = true; break; } }
+  c.wd.inbox = []; let got = false; for (let d = 200; d < 213; d++) { H.run('worldDay', d); if (c.wd.cxCall) { got = true; break; } }
   t('召集也會寄給 Lv2', got && c.wd.inbox.some((i) => i.s.includes('你也來')), c.wd.inbox.map((i) => i.s));
   c.wd.cxCall = A.clock().day + 1;
   t('召集時可以報名', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan && c.wd.cxPlan.low === 1, c.wd.cxPlan);

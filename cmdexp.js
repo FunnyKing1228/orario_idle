@@ -4,7 +4,7 @@
 // 遠征頁按「交給指揮官」→ 眷族的指揮官看名單（你、能下去的家人、治療），估這個團隊走得到哪，
 // 定目標、補給、後援隊（大團隊），說出理由；你點頭就出發。
 // 遠征中：他決定什麼時候往下、在哪一層磨練幾隻、什麼時候圍攻樓層主、什麼時候撤退；抵達目標後帶大家回地面。
-// 指揮越高，估得越準（低指揮會太保守或太冒進，性格決定偏哪邊）。每 7 天左右他也會自己召集。
+// 指揮越高，估得越準（低指揮會太保守或太冒進，性格決定偏哪邊）。每 12 天左右（約現實 6 小時，使用者 12-08）他也會自己召集。
 // 遠征本身照 K8／W5 的規則（Lv.3 以後、補給、營地、後援小隊）；這裡不改任何數值。
 // 使用者 12-08：Lv.3 以後才能自己找他帶頭；Lv.3 以下只能等他召集（召集的兩天內去找他，跟著他走）。
 const H = require('./hooks');
@@ -13,7 +13,7 @@ const X = () => require('./world')._api();
 const PX = () => require('./world')._pexp;
 const CMD = () => require('./command');
 
-const CX = { lvDepth: [[1, 8], [2, 16], [3, 26], [4, 38], [5, 47], [6, 52]], errMax: 5, train: 6, gap: 20, call: 7, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50 };
+const CX = { lvDepth: [[1, 8], [2, 16], [3, 26], [4, 38], [5, 47], [6, 52]], errMax: 5, train: 6, gap: 20, call: 12, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50 };
 // 公會的等級門檻（fun.js GATE）：B13 Lv2、B19 Lv3、B37 Lv4、B49 Lv5
 const GATE = [[49, 5], [37, 4], [19, 3], [13, 2]];
 const gateMax = (lv) => { let m = D.MAX_FLOOR; for (const [f, need] of GATE) if (lv < need) m = Math.min(m, f - 1); return m; };
@@ -118,7 +118,7 @@ H.on('pexpDone', (L, x, all) => {
   for (const o of all) { H.api.log(o, 'feat', `【${x.cmd.n}】「到了。今天就到這裡——全員，回家。」`); if (!o.loc.town && !o.trip) require('./engine').toTown(o); }
 });
 
-// 指揮官自己召集：每 7 天左右（照眷族固定錯開），寄信給沒在遠征的家人（Lv.3 以下也收得到）；兩天內在遠征頁點頭就出發
+// 指揮官自己召集：每 12 天左右（照眷族固定錯開），寄信給沒在遠征的家人（Lv.3 以下也收得到）；兩天內在遠征頁點頭就出發
 H.on('worldDay', (day) => {
   const A = X();
   for (const c of A.chars()) {
