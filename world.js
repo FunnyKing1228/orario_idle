@@ -3413,7 +3413,14 @@ function cmd(c, m) {
     }
     case 'w_whim': return whimBuy(c, String(m.k));
     case 'w_pexp': return pexpStart(c, m.to, m.sup, m.corps, m.kit);
-    case 'w_pexpok': wdOf(c).pexpRes = null; wdOf(c).ver++; return null;
+    case 'w_pexpok': {
+      const d = wdOf(c), R = d.pexpRes;
+      if (R && R.ok) A.log(c, 'sys', R.to >= 37
+        ? `【遠征】公會大門外的風還帶著深處的潮氣。有人朝你點頭：「B${R.to}……回來了。」`
+        : '【遠征】補給車的輪痕還留在公會門口。職員合上名冊：「遠征回來的人，先去休息。」');
+      else if (R && !R.ok) A.log(c, 'sys', '【遠征】公會的燈還亮著。職員把半截地圖收進抽屜，沒有多說什麼。');
+      d.pexpRes = null; d.ver++; return null;
+    }
     case 'w_pexpgo': return pexpGo(c);
     case 'w_pexpj': return pexpJoin(c, m.id, m.sup);
     case 'w_pexpq': { const r = pexpRoot(c); if (!r) return '沒有遠征。'; if (!c.loc.town) return '要在地面才能離開遠征。'; if (r.L === c) pexpEnd(c, false, `${c.name} 解散了隊伍。`, null, true); else pexpLeave(c, '你自己決定退出。'); return null; }
