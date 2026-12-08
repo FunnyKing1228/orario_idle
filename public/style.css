@@ -242,7 +242,7 @@ table.book { border-collapse: collapse; width: 100%; font-size: 13px; }
 .warn { color: var(--orange); border: 1px dashed var(--orange); padding: 6px 10px; }
 .btn.small { padding: 2px 10px; font-size: 12px; }
 /* 手機：按鈕至少 30px 高，手指點得到 */
-@media (max-width: 600px) { .btn { min-height: 34px; } .btn.small { min-height: 30px; } .chip { min-height: 28px; } .actions .sp { display: none; } .actions #huntBtn { flex: 1 0 100%; } }
+@media (max-width: 600px) { .btn { min-height: 34px; } .btn.small { min-height: 30px; } .chip { min-height: 30px; } .actions .sp { display: none; } .actions #huntBtn { flex: 1 0 100%; } }
 
 /* ---------- 裝備（SAO 式品質顏色，見 UI_GUIDE.md 2.3） ---------- */
 .q-plain { --q: var(--text); } .q-fine { --q: var(--green); } .q-rare { --q: var(--blue); }
@@ -417,6 +417,8 @@ details.gsec:not([open]) { gap: 0; }
   input[type=range] { min-height: 30px; }
   .wjb { min-height: 32px; }
   .wlink { min-height: 30px; padding: 0 4px; }
+  .wnow, summary.sech { min-height: 30px; }
+  summary:not(.sech) { padding-block: 6px; } /* 收合的小標題：整條都好點 */
 }
 .wsubs sup, #drinkBtn sup { font-size: var(--fs-xs); }
 #mons .mon .mst span { font-size: var(--fs-xs); } /* arts.css 給 10px，低於規範的 11px */
@@ -438,7 +440,7 @@ details.gsec:not([open]) { gap: 0; }
 }
 
 /* 等級徽章：Lv.N ＋ 同一級裡的成熟度 */
-.lvb { display: inline-flex; align-items: baseline; gap: .25em; font-weight: 700; padding: 0 .35em; border-radius: 4px; border: 1px solid currentColor; font-size: .85em; line-height: 1.4; white-space: nowrap; }
+.lvb { display: inline-flex; align-items: baseline; gap: .25em; font-weight: 700; padding: 0 .35em; border-radius: 4px; border: 1px solid currentColor; font-size: max(.85em, var(--fs-xs)); line-height: 1.4; white-space: nowrap; }
 .lvb i { font-style: normal; font-size: .75em; letter-spacing: -1px; }
 .lvb.t0 { color: #e8e8e8; } .lvb.t1 { color: var(--green); } .lvb.t2 { color: var(--blue); } .lvb.t3 { color: var(--purple); } .lvb.t4 { color: var(--gold); }
 .cqs { display: inline-flex; gap: 4px; margin-right: 8px; vertical-align: middle; } .cqs .chip { padding: 0 6px; font-size: 11px; } .cqs .chip.qn { color: var(--q); }
