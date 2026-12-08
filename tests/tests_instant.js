@@ -106,5 +106,26 @@ test('結算遇錯不影響之後的施法，也不留下存檔狀態', () => {
   assert.throws(()=>I.run(c,()=>{m.hp-=I.limit(c,m,99);throw Error('test');}));
   assert.deepEqual(c,{}); assert.equal(I.run(c,()=>I.limit(c,m,m.hp)),2);
 });
+test('B1 實戰：200 名預設戰術的法杖新手，沒有一發帶走滿血哥布林', () => {
+  const original = Math.random;
+  try {
+    let wins = 0, answered = 0;
+    for (let i=0; i<200; i++) {
+      let seed = 29011+i*7919;
+      const rnd = () => (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+      Math.random=rnd; E.setRandom(rnd);
+      const c=E.newChar('sample','樣本','staff');
+      c.loc={f:1,zone:'main'}; c.state='hunt'; c.online=true; c.spawnIn=c.ev.cd=1e9;
+      c.sess={secs:0,kills:0,val:0,dealt:0,taken:0,faints:0};
+      const m=E.spawn(c,'goblin');
+      for (let tick=0; tick<600 && c.state==='hunt' && c.mons.includes(m); tick++) {
+        const full=m.hp===m.maxhp; E.tickChar(c,0);
+        assert.ok(!full || m.hp>0, `第 ${i+1} 場從滿血倒下`);
+      }
+      if (m.hp<=0) wins++; if (m.acted) answered++;
+    }
+    assert.ok(wins>0 && answered>0, '戰鬥必須有分出勝負，哥布林也有機會還手');
+  } finally { Math.random=original; }
+});
 process.exitCode = fail ? 1 : 0;
 console.log(`${pass} 通過，${fail} 失敗`);
