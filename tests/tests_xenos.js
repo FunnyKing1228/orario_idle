@@ -33,11 +33,12 @@ t('信任 -5、出賣 +1', X.xenD(c).t === -2 && X.xenW().betray === 1);
 x.offer = { k: 'xenos', xi: 2, t: 30 }; X.answerOffer(c, true, 'kill'); const m2 = c.mons.find((q) => q.xen != null && q !== m); H.run('kill', c, m2);
 t('偉業有冷卻', c.exc === e0 + 1);
 // 伊可洛斯
-X.xenD(c).intel = 2; x.offer = null;
+X.xenD(c).intel = 2; X.xenD(c).seenF = { 20: 1, 22: 1 }; x.offer = null;
 for (let i = 0; i < 20 && !x.offer; i++) X.ikelosAsk(c);
 t('伊可洛斯來買情報', x.offer && x.offer.k === 'ikelos');
 const m0 = c.money; X.answerOffer(c, true);
 t('賣了拿錢、出賣增加', c.money > m0 && X.xenW().betray === 4 && X.xenD(c).intel === 0);
+t('出賣後樓層安靜', X.xenW().hide && X.xenW().hide[20] > W.sec && X.xenW().hide[22] > W.sec, JSON.stringify(X.xenW().hide));
 // 劇情
 X.xenW().betray = 10; const n0 = W.news.length; WM._hourly();
 t('出賣累積到門檻：新聞', X.xenW().arc >= 1 && W.news.length > n0);
