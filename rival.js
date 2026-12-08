@@ -74,6 +74,13 @@ function end(c, how, m) {
     H.api.log(c, 'feat', pick(LINES.win));
     H.api.addExc(c, winExc(c.lv, r.w === 1, k0), r.w === 1 ? '第一次在一對一裡贏了黑角' : '在一對一裡贏了黑角');
     H.api.emit && H.api.emit(`${c.name} 在一對一的決鬥裡贏了黑角！`);
+    // 累積勝場稱號（故事閉環，不加成長）
+    const TITLES = [[1, '黑角的對手'], [5, '黑角認定的人'], [10, '黑角的宿敵']];
+    const d = c.wd || (c.wd = {}); d.rivalT = d.rivalT || [];
+    for (const [n, title] of TITLES) if (r.w === n && !d.rivalT.includes(title)) {
+      d.rivalT.push(title); d.ver = (d.ver || 0) + 1;
+      H.api.log(c, 'feat', `黑角臨走前回頭：「……我會記住你這個名字。」——你得到稱號「${title}」。`);
+    }
   } else if (how === 'lose') {
     r.l++; r.k *= 1 + RV.growWin;
     H.api.log(c, 'danger', pick(LINES.spare));
@@ -83,6 +90,6 @@ function end(c, how, m) {
   if (c.wd) c.wd.ver = (c.wd.ver || 0) + 1;
 }
 H.on('town', (c) => { if (c.rival && c.rival.on) end(c, 'flee'); });
-H.on('view', (c) => { const r = c.rival; return r && r.n ? { rival: { n: r.n, w: r.w, l: r.l, grow: Math.round(((r.k || 1) - 1) * 100), log: (r.log || []).slice().reverse() } } : undefined; });
+H.on('view', (c) => { const r = c.rival; return r && r.n ? { rival: { n: r.n, w: r.w, l: r.l, grow: Math.round(((r.k || 1) - 1) * 100), titles: (c.wd && c.wd.rivalT) || [], log: (r.log || []).slice().reverse() } } : undefined; });
 
 module.exports = { RV, make, meet, end, R, winExc };
