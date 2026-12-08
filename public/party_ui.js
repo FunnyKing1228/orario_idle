@@ -31,7 +31,8 @@
   function renderCard(v) {
     const px = v.px || { mem: [], down: [], max: 3 }, town = !!(v.loc && v.loc.town);
     const mem = px.mem || [], ids = px.ids || [];
-    const sig = [ids, mem.map((a) => [a.id, a.ko]), (px.down || []).map((d) => d.id), town, v.name];
+    const E_ = v.world && v.world.esc && v.world.esc.on && !town ? v.world.esc : null; // 護衛委託的委託人：跟在你身邊、不會打架
+    const sig = [ids, mem.map((a) => [a.id, a.ko]), (px.down || []).map((d) => d.id), town, v.name, E_ && E_.who];
     if (changed('card', sig)) {
       let h = `<div class="cardh">隊伍 <span class="dim">${1 + (town ? ids.length : mem.filter((a) => !a.stu).length)}/${(px.max || 3) + 1}</span>${!town && mem.some((a) => a.stu) ? `<span class="gold small">＋實習生 ${mem.filter((a) => a.stu).length}</span>` : ''}<span class="sp"></span>${town ? '<button class="btn small" data-pa="form">編組</button>' : ''}</div>`;
       h += `<div class="member me"><div class="line"><b>${esc(v.name)}</b><span class="sp"></span><span class="role">你</span></div>
@@ -52,6 +53,7 @@
             <div class="hpbar thin"><i class="ahp"></i></div><div class="atbbar thin"><i class="aatb"></i></div><div class="line small"><span class="afx"></span><span class="sp"></span><span class="ahpt"></span></div></div>`;
         }
       }
+      if (E_) h += `<div class="member ally escm"><div class="line"><b>${esc(E_.who)}</b><span class="sp"></span><span class="role gold">委託人</span></div><div class="line small dim"><span class="edo"></span></div><div class="hpbar thin"><i class="ehp"></i></div><div class="line small"><span class="sp"></span><span class="ehpt"></span></div></div>`;
       if ((px.down || []).length) h += `<div class="pdown small dim"></div>`;
       card.innerHTML = h;
     }
@@ -72,6 +74,7 @@
       e.querySelector('.doing').textContent = a.ko ? '' : (a.doing || '');
       e.querySelector('.afx').textContent = (a.fx || []).map((f) => `${f.n}${f.t}`).join(' ');
     }
+    { const em = card.querySelector('.escm'); if (em && E_) { em.querySelector('.ehp').style.width = pct(E_.hp, E_.max) + '%'; em.querySelector('.ehp').classList.toggle('low', E_.hp < E_.max * .35); em.querySelector('.ehpt').textContent = `HP ${fmt(E_.hp)} / ${fmt(E_.max)}`; em.querySelector('.edo').textContent = E_.st === 'back' ? '跟著你回地面' : E_.stay && E_.t && /記錄/.test(E_.goal) ? `記錄中 ${Math.floor(E_.t / 60)}/${Math.round(E_.stay / 60)} 分` : '躲在你身後'; } }
     const dn = card.querySelector('.pdown');
     if (dn) dn.textContent = '養傷中：' + px.down.map((d) => `${nameOf(v, d.id)}（${dur(d.left)}）`).join('、');
   }
