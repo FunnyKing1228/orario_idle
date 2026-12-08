@@ -98,8 +98,47 @@
       <div class="nm"><b>${esc(u.n)}</b><span class="meta">${mark}</span></div>
       <div class="hpbar"><i style="width:${u.pct || 0}%"></i></div>${dots}</div>`;
   }
+  const SIDE_TONE = ['ml-c0', 'ml-c1', 'ml-c2', 'ml-c3'];
+  function renderMeleeLive(F) {
+    const si = (k) => Math.max(0, (F.sides || []).findIndex((s) => s.k === k));
+    const phase = F.phase === 'field' ? '陣中觀戰' : '你正在交手';
+    const legend = (F.sides || []).map((s) => `<span class="${SIDE_TONE[s.i % 4]}"><i></i>${esc(s.n)}${s.mine ? '（我方）' : ''}</span>`).join('');
+    const sqCard = (q) => {
+      const tone = SIDE_TONE[si(q.k) % 4];
+      const who = (q.top || []).map((t) => `${t.me ? '★' : ''}${esc(t.n)}`).join('・') || '—';
+      return `<div class="mlsq ${tone}${q.mine ? ' mine' : ''}${q.me ? ' me' : ''}${q.hold ? ' hold' : ''}${q.out ? ' out' : ''}" data-mlk="${esc(q.k)}" data-mll="${q.lane}">
+        <div class="mlsqh"><b>${esc(q.n)}</b><span class="dim">${q.cnt} 人</span></div>
+        <div class="mlbar"><i style="width:${q.pct || 0}%"></i></div>
+        <div class="dim small mlsqn">${who}</div></div>`;
+    };
+    const laneRow = (L) => {
+      const mine = (L.squads || []).filter((q) => q.mine);
+      const foes = (L.squads || []).filter((q) => !q.mine);
+      const clash = (L.clashes || []).slice(0, 3).map((c) => {
+        const kill = c.kill ? ' kill' : '';
+        return `<div class="mlclash${kill}" title="${c.n} 下"><span class="${SIDE_TONE[si(c.a) % 4]}">◆</span><i></i><span class="${SIDE_TONE[si(c.b) % 4]}">◆</span>${c.kill ? '<b>!</b>' : ''}</div>`;
+      }).join('');
+      return `<div class="mllane${F.me && F.me.lane === L.i ? ' mine' : ''}"><div class="mlln">${esc(L.n)}</div>
+        <div class="mlside mine">${mine.map(sqCard).join('') || '<span class="dim small">—</span>'}</div>
+        <div class="mlmid">${clash || '<span class="mlvoid"></span>'}</div>
+        <div class="mlside foe">${foes.map(sqCard).join('') || '<span class="dim small">—</span>'}</div></div>`;
+    };
+    const feed = [
+      ...(F.moves || []).slice(0, 2).map((m) => `<div class="move">${esc(m.n)} 殺進${['左翼', '中央', '右翼'][m.to] || ''}</div>`),
+      ...(F.clashes || []).filter((c) => !c.heal).slice(0, 5).map((c) => `<div class="${c.kill ? 'hot' : ''}">【${['左翼', '中央', '右翼'][c.lane]}】${esc(F.names[c.a] || c.a)}小隊 → ${esc(F.names[c.b] || c.b)}小隊${c.kill ? `（打倒 ${c.kill}）` : `（${c.n} 下）`}</div>`),
+      ...(F.feed || []).slice(-2).map((l) => `<div class="${l.c === 'hot' ? 'hot' : ''}">${l.r ? `<span class="dim">${l.r}</span> ` : ''}${esc(l.s)}</div>`),
+    ].join('') || '<div class="dim">戰線正在成形…</div>';
+    wfp.className = 'wfield mlfield';
+    wfp.innerHTML = `<div class="wfieldh"><b>大亂戰・現場</b><span class="dim small">第 ${F.r}/${F.maxR} 回合・${phase}</span><span class="sp"></span>
+      ${F.me ? `<span class="gold small">你在${['左翼', '中央', '右翼'][F.me.lane] || ''}${F.me.hold ? '（對決中）' : ''}</span>` : ''}</div>
+      <div class="mllegend small">${legend}</div>
+      <div class="mlarena">${(F.lanes || []).map(laneRow).join('')}</div>
+      <div class="wffeed small">${feed}</div>`;
+  }
   function renderWarLive(v, w) {
-    const F = w && w.warLive; wfp.hidden = !F; if (!F) return;
+    const M = w && w.meleeLive, F = w && w.warLive;
+    if (M) { wfp.hidden = false; renderMeleeLive(M); return; }
+    wfp.className = 'wfield'; wfp.hidden = !F; if (!F) return;
     const meLane = F.me && F.me.lane;
     const phase = F.phase === 'field' ? '陣中觀戰' : '你正在交手';
     const atkN = new Set((F.acts || []).map((a) => a.an));
@@ -278,14 +317,14 @@
     twn.hidden = !v.loc.town;
     if (twn.hidden) { twnHot.hidden = true; mine.town = ''; return; }
     const war = w.war && w.war.phase === 'fight', prep = w.war && w.war.phase === 'prep';
-    own('town', [w.mlOn && [w.mlOn.st, w.mlOn.sign, w.mlOn.went, w.mlOn.left, w.mlOn.host], !!w.acOn, w.nwOn && [w.nwOn.went, w.nwOn.left, w.nwOn.signed], w.war && w.war.signed, w.wb && w.wb.min, w.whOn && [w.whOn.left, w.whOn.me], w.god, w.philia && w.philia.on, w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id, w.war && [w.war.phase, w.war.went, JSON.stringify(w.war.score)]], () => {
+    own('town', [w.mlOn && [w.mlOn.st, w.mlOn.sign, w.mlOn.went, w.mlOn.left, w.mlOn.host, w.mlOn.live], !!w.meleeLive, !!w.acOn, w.nwOn && [w.nwOn.went, w.nwOn.left, w.nwOn.signed], w.war && w.war.signed, w.wb && w.wb.min, w.whOn && [w.whOn.left, w.whOn.me], w.god, w.philia && w.philia.on, w.raid && [w.raid.st, w.raid.kills, w.raid.left], war, prep, w.meal, w.hipot, w.war && w.war.phase === 'ask' && hidden.war === w.war.id, w.war && [w.war.phase, w.war.went, JSON.stringify(w.war.score)]], () => {
       let h = '';
       if (w.raid && w.raid.st === 'on') h += `<div class="wtile hot"><b class="red">【里維拉遇襲】擋下 ${w.raid.kills}/${w.raid.need} 隻</b><span class="dim small">怪物湧上了 B18。在 B16–18 打倒的怪都算守城（剩約 ${mins(w.raid.left)}）。</span></div>`;
       if (w.philia && w.philia.on) h += `<div class="wtile hot"><b class="gold">【怪物祭】怪物逃到東大街了！</b><span class="dim small">甘尼許眷族在街上吆喝，懸賞每一隻逃出來的怪物。</span><button class="btn" data-wa="w_philia">參戰</button></div>`;
       if (w.nwOn) h += `<div class="wtile hot"><b class="${w.nwOn.kind === 'war' ? 'red' : 'gold'}">${w.nwOn.kind === 'war' ? `【城外戰場】${esc(w.nwOn.n)}軍來了` : `【切磋大會】${esc(w.nwOn.n)}`}</b><span class="dim small">剩 ${mins(w.nwOn.left)}</span>${w.nwOn.went ? '<span class="dim small">你已經出陣過了</span>' : `<button class="btn danger-b" data-wa="w_nwgo">出陣</button><button class="btn" data-wa="w_nwsign">${w.nwOn.signed ? '取消報名' : '報名'}</button>`}</div>`;
       if (w.whOn) h += `<button class="wtile hot" data-tabgo="world"><b class="gold">【野外大討伐】進行中</b><span class="dim small">剩 ${mins(w.whOn.left)}・你的戰果 ${fmt(w.whOn.me)}</span></button>`;
       if (w.mlOn) { const M = w.mlOn;
-        h += `<div class="wtile ${M.st === 'on' || (M.can && !M.went && M.st !== 'on' && !M.ready) ? 'hot' : ''}"><b class="red">【大亂戰】${M.n} 個眷族在古戰場混戰</b><span class="dim small">${M.st === 'on' ? `開打中・剩 ${mins(M.left)}` : M.st === 'gather' ? `集合中・剩 ${mins(M.left)}・到了 ${M.readyN}/${M.signN} 人${M.ready ? '・你已報到' : ''}` : `${mins(M.left)}後集合`}${M.went ? `・${M.went === 'in' ? '你正在場上' : M.went === 'won' ? '你守住了那一路' : '你已經上過場了'}` : M.sign ? `・已報名${M.host ? `（${esc(M.host)}的客將）` : ''}` : ''}</span>${!M.went && M.can && M.st !== 'on' && !M.ready ? `<button class="btn ${M.sign ? '' : 'danger-b'}" data-wa="ml_sign">${M.sign ? '取消報名' : M.host ? `替${esc(M.host)}助陣` : '報名上場'}</button>` : ''}<button class="btn" data-tabgo="world">戰況</button></div>`; }
+        h += `<div class="wtile ${M.st === 'on' || (M.can && !M.went && M.st !== 'on' && !M.ready) ? 'hot' : ''}"><b class="red">【大亂戰】${M.n} 個眷族在古戰場混戰</b><span class="dim small">${M.st === 'on' ? `開打中・剩 ${mins(M.left)}${M.live || w.meleeLive ? '・現場交戰中' : ''}` : M.st === 'gather' ? `集合中・剩 ${mins(M.left)}・到了 ${M.readyN}/${M.signN} 人${M.ready ? '・你已報到' : ''}` : `${mins(M.left)}後集合`}${M.went ? `・${M.went === 'in' ? '你正在場上' : M.went === 'won' ? '你守住了那一路' : '你已經上過場了'}` : M.sign ? `・已報名${M.host ? `（${esc(M.host)}的客將）` : ''}` : ''}</span>${!M.went && M.can && M.st !== 'on' && !M.ready ? `<button class="btn ${M.sign ? '' : 'danger-b'}" data-wa="ml_sign">${M.sign ? '取消報名' : M.host ? `替${esc(M.host)}助陣` : '報名上場'}</button>` : ''}<button class="btn" data-mlfocus="1">${M.live || w.meleeLive ? '看現場' : '戰況'}</button></div>`; }
       if (w.acOn) h += `<button class="wtile" data-tabgo="world"><b class="gold">📜 學術交流祭</b><span class="dim small">公會前的廣場・答辯、魔法展示、研究協力</span></button>`;
       if (w.schOn) h += `<button class="wtile" data-tabgo="city" data-wsub="school"><b class="gold">⚓ ${w.schOn.fest ? '學區祭' : '學區停靠中'}</b><span class="dim small">${w.schOn.fest ? '港邊大街擠滿了人' : `還有 ${w.schOn.left} 天開船・接待學生、實習、上課`}</span></button>`;
       if (w.wb) h += `<div class="wtile"><b class="gold">✦ 世界的祝福${w.wb.m > 1 ? '（強）' : ''}</b><span class="dim small">現實時間還有 ${w.wb.min} 分</span></div>`;
@@ -600,7 +639,8 @@
     if (C) {
       h += `<div class="small">${C.st === 'ann' ? `<b>預告中</b>・約 ${mins(C.left)} 後開始集合` : C.st === 'gather' ? `<b class="warn-t">集合中</b>・約 ${mins(C.left)} 內要回到地面報到・到了 ${C.readyN}/${C.signN} 人（人到齊就出發）` : `<b class="warn-t">開打中</b>・約 ${mins(C.left)} 後整場打完`}</div>`;
       h += C.fams.map((f) => `<div class="row small"><b class="${f.me ? 'gold' : ''}">${esc(f.n)}</b><span class="sp"></span><span class="dim">${f.cnt ? `${f.cnt} 人・平均 Lv.${f.avg}・最高 Lv.${f.top}` : '家人沒有人能上場'}</span></div>`).join('');
-      if (C.me) h += `<div class="small">${C.me.st === 'in' ? `你正在${esc(C.me.lane)}奮戰。` : C.me.st === 'won' ? `你守住了${esc(C.me.lane)}（打倒 ${C.me.beat} 人），留在陣裡等整場打完。` : `你在${esc(C.me.lane)}打倒 ${C.me.beat} 人後倒下了。`}</div>`;
+      if (C.live) h += `<div class="small gold">現場交戰中：行動頁上方可看三路小隊血條與交手（以小隊為單位）。</div>`;
+      if (C.me) h += `<div class="small">${C.me.st === 'in' ? `你正在${esc(C.me.lane)}奮戰。` : C.me.st === 'won' ? `你守住了${esc(C.me.lane)}（打倒 ${C.me.beat} 人），留在陣裡看收束。` : `你在${esc(C.me.lane)}打倒 ${C.me.beat} 人後倒下了。`}</div>`;
       else if (C.st === 'on') h += '<div class="dim small">隊伍已經出發了，這一場趕不上了。</div>';
       else if (C.ready) h += `<div class="small green">你已經在古戰場外的集合地點了。人到齊（或集合時間到）就由指揮官帶隊出發。</div>`;
       else if (C.in || C.host) h += `<div class="row"><button class="btn ${C.sign ? '' : 'danger-b'}" data-wa="ml_sign">${C.sign ? '取消報名' : C.in ? '報名上場' : `以客將身分助陣（${esc(C.host)}）`}</button><span class="dim small">${C.sign ? `${C.host ? `以客將身分站在${esc(C.host)}那邊。` : ''}${C.st === 'gather' ? '<b class="red">集合中：回到地面就算報到。</b>' : '集合時間內回到地面報到，人到齊了由指揮官帶隊出發。'}` : C.in ? '集合時間內回到地面報到，人到齊了由指揮官帶隊出發；指揮官會把你派到最吃緊的那一路。' : '你的眷族不在名單上，但跟你有交情的眷族願意讓你一起上場。'}</span></div>`;
@@ -894,26 +934,48 @@
   function sceneTick(st) {
     const SC = st.SC, F = SC.f[st.f], LN = SC.ln || ['左翼', '中央', '右翼'];
     if (!st.f) return `<div class="dim">${SC.ln ? '雙方的代表在場邊等著上場。' : `雙方在${st.sides.length > 2 ? '古戰場上' : '戰場兩端'}排好了陣。`}</div>`;
+    const sn = (k) => { const si = st.sides.indexOf(k); return `<span class="${SIDE_C[si]}">${esc(st.names[k] || k)}</span>`; };
     const nm = (i) => { const u = SC.u[i], si = st.sides.indexOf(u.s); return `<span class="${SIDE_C[si]}">${u.c ? '★' : ''}${esc(u.n)}</span>`; };
     const L = [...F.a].sort((x, y) => y[2] % 2 - x[2] % 2);
     const kills = L.filter((x) => x[2] === 1), hits = L.filter((x) => x[2] === 0), heals = L.filter((x) => x[2] === 2);
-    let h = kills.map(([a, b]) => `<div class="bsk">【${LN[F.l[a]]}】${nm(a)} 打倒了 ${nm(b)}！</div>`).join('');
-    h += hits.slice(0, 8).map(([a, b]) => `<div>【${LN[F.l[a]]}】${nm(a)} → ${nm(b)}</div>`).join('');
-    if (hits.length > 8) h += `<div class="dim">……還有 ${hits.length - 8} 下交手</div>`;
+    // 交手改小隊彙總；擊殺仍點名
+    let h = kills.slice(0, 6).map(([a, b]) => `<div class="bsk">【${LN[F.l[a]]}】${nm(a)} 打倒了 ${nm(b)}！</div>`).join('');
+    const sq = new Map();
+    for (const [a, b] of hits) {
+      const ua = SC.u[a], ub = SC.u[b], key = `${ua.s}|${F.l[a]}|${ub.s}`;
+      const cur = sq.get(key) || { a: ua.s, b: ub.s, lane: F.l[a], n: 0 }; cur.n++; sq.set(key, cur);
+    }
+    h += [...sq.values()].sort((x, y) => y.n - x.n).slice(0, 6).map((g) => `<div>【${LN[g.lane]}】${sn(g.a)}小隊 → ${sn(g.b)}小隊（${g.n} 下）</div>`).join('');
     if (heals.length) h += `<div class="dim">${heals.slice(0, 3).map(([a, b]) => `${nm(a)} 治療了 ${nm(b)}`).join('、')}${heals.length > 3 ? ' 等' : ''}</div>`;
     const alive = st.sides.map((k, si) => `<span class="${SIDE_C[si]}">${esc(st.names[k] || k)} ${SC.u.filter((u, i) => u.s === k && F.h[i] > 0).length}</span>`).join('・');
     return h + `<div class="dim">還站著：${alive}</div>`;
   }
-  // 箭頭：照名牌的位置畫出這回合誰打了誰
+  // 箭頭：同路小隊→對方小隊合併成一條粗線（不再一人一條蜘蛛網）
   function sceneArrows(id) {
     const st = SCN[id], box = document.querySelector(`[data-bsf="${id}"]`); if (!st || !box) return;
     const svg = box.querySelector('.bsarrows'); if (!svg) return;
-    const R0 = box.getBoundingClientRect(), F = st.SC.f[st.f], pos = (i) => { const e = box.querySelector(`[data-bsi="${i}"]`); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2 - R0.left, r.top + r.height / 2 - R0.top]; };
+    const R0 = box.getBoundingClientRect(), F = st.SC.f[st.f];
+    const pos = (i) => { const e = box.querySelector(`[data-bsi="${i}"]`); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2 - R0.left, r.top + r.height / 2 - R0.top]; };
+    const mid = (ids) => {
+      const P = ids.map(pos).filter(Boolean); if (!P.length) return null;
+      return [P.reduce((s, p) => s + p[0], 0) / P.length, P.reduce((s, p) => s + p[1], 0) / P.length];
+    };
     svg.setAttribute('width', R0.width); svg.setAttribute('height', R0.height);
     let h = '<defs><marker id="bsm0" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="currentColor"/></marker></defs>';
-    const L = [...F.a].sort((x, y) => (y[2] === 1) - (x[2] === 1)).slice(0, 30);
-    for (const [a, b, k] of L) { const p = pos(a), q = pos(b); if (!p || !q) continue; const si = st.sides.indexOf(st.SC.u[a].s);
-      h += `<line class="bsa ${SIDE_C[si]} ${k === 1 ? 'k' : k === 2 ? 'h' : ''}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" marker-end="url(#bsm0)"/>`; }
+    const G = new Map();
+    for (const [a, b, k] of F.a || []) {
+      if (k === 2) continue; // 治療不畫線，交給文字列
+      const ua = st.SC.u[a], ub = st.SC.u[b]; if (!ua || !ub) continue;
+      const key = `${ua.s}|${F.l[a]}|${ub.s}|${F.l[b]}`;
+      const cur = G.get(key) || { as: ua.s, bs: ub.s, al: F.l[a], bl: F.l[b], ai: [], bi: [], kill: 0, n: 0 };
+      cur.ai.push(a); cur.bi.push(b); cur.n++; if (k === 1) cur.kill++; G.set(key, cur);
+    }
+    const rows = [...G.values()].sort((x, y) => y.kill - x.kill || y.n - x.n).slice(0, 12);
+    for (const g of rows) {
+      const p = mid(g.ai), q = mid(g.bi); if (!p || !q) continue;
+      const si = st.sides.indexOf(g.as);
+      h += `<line class="bsa bsa-sq ${SIDE_C[si]} ${g.kill ? 'k' : ''}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" marker-end="url(#bsm0)"/>`;
+    }
     svg.innerHTML = h;
   }
   function sceneDraw(id) {
@@ -1001,6 +1063,12 @@
 
   // ---------------- 按鈕 ----------------
   document.body.addEventListener('click', (e) => {
+    if (e.target.closest('[data-mlfocus]')) {
+      const panel = document.querySelector('.mlfield, .wfield');
+      if (panel && !panel.hidden) { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); panel.classList.add('mlflash'); setTimeout(() => panel.classList.remove('mlflash'), 900); }
+      else { const tb = document.querySelector('#tabs [data-tab=world]'); if (tb) tb.click(); }
+      return;
+    }
     const sub = e.target.closest('[data-wsub]');
     if (sub) { citySub = sub.dataset.wsub; OI.rerender(); return; }
     const fs_ = e.target.closest('[data-fsub]');
