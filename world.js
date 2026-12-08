@@ -290,7 +290,8 @@ function npcHour() {
         if (n.trap) { n.left += 2; continue; } // 被困在里維拉：在旅店躺著（里維拉價格）
         n.st = 'hurt'; n.rest = 4 + Math.floor(rnd() * 12);
         if (mng) s.today.hurt.push(n.n);
-        if (rnd() < .35) addNews(fill(pick(WD.NEWS.hurt), { n: n.n, fam: famN(n.fam), f: n.f }), 'hurt');
+        // 上新聞的機率看名氣：Lv.3 以上照舊 35%，新人受傷街上不太會傳（以前新聞欄三分之一是受傷消息）；自家眷族的傷者另外寫在眷族日報
+        if (rnd() < (n.lv >= 3 ? .35 : n.lv === 2 ? .15 : .05)) addNews(fill(pick(WD.NEWS.hurt), { n: n.n, fam: famN(n.fam), f: n.f }), 'hurt');
         continue;
       }
       n.exc += (.6 + x) * (.8 + rnd() * .4) * (gath ? .3 : 1) * (n.potK || 1); // 學區出身的潛力（school.js）
