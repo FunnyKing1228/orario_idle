@@ -124,14 +124,14 @@
   // 魔法：魔法欄、精神力、魔導書、覺醒提示
   function renderMag(v, ax, body, town) {
     const book = ax.book || ax.spells, smax = ax.smax || CAT.smax, B = CAT.books;
-    OI.once('x_ax_mag', [ax.spells, book, smax, ax.pity, JSON.stringify(ax.mxp || {}), town, v.money, ax.res, ax.aw.map((x) => Math.floor(x.pct / 10)), v.st.mag, ax.matk], () => {
+    OI.once('x_ax_mag', [ax.spells, book, smax, ax.pity, JSON.stringify(ax.mxp || {}), town, v.money, ax.res, ax.aw.map((x) => Math.floor(x.pct / 10)), v.st.mag, ax.matk, ax.spb], () => {
       const RC = ['', '', 'q-rare', 'q-named'];
       const RK = CAT.rank || [0], RN = ['', 'I', 'II', 'III', 'IV', 'V'];
       const rank = (k) => { const x = (ax.mxp || {})[k] || 0; let r = 1; for (let i = 1; i < RK.length; i++) if (x >= RK[i]) r = i + 1; return { r, x, nx: RK[r] }; };
       const rkTag = (k) => { const R = rank(k); return `<span class="rkt" title="${R.nx ? `熟練 ${R.x}/${R.nx}` : '熟練到頂了'}">熟練 ${RN[R.r]}</span>`; };
       const mpOf = (k, S) => Math.max(1, Math.round(S.mp * (1 - (CAT.spRankK || 0) * (rank(k).r - 1))));
       // 估計傷害：魔攻 × 倍率 × 熟練（不含弱點、暴擊、怪的防禦）
-      const dmgOf = (k, S) => (ax.matk && S.k > 0 && ['hit', 'aoe', 'summon'].includes(S.t) ? `<span class="dim small" title="魔攻 ${ax.matk} × ${S.k}${rank(k).r > 1 ? ` × 熟練 ${(1 + (CAT.spRankK || 0) * (rank(k).r - 1)).toFixed(2)}` : ''}（不含弱點、暴擊、怪的防禦）">${S.t === 'summon' ? '每下' : S.t === 'aoe' ? '每隻' : ''}約 ${fmt(ax.matk * S.k * (1 + (CAT.spRankK || 0) * (rank(k).r - 1)))} 點</span>` : '');
+      const dmgOf = (k, S) => (ax.matk && S.k > 0 && ['hit', 'aoe', 'summon'].includes(S.t) ? `<span class="dim small" title="（${S.t === 'summon' ? '' : `白值 ${ax.spb || 0} ＋ `}魔攻 ${ax.matk}）× ${S.k}${rank(k).r > 1 ? ` × 熟練 ${(1 + (CAT.spRankK || 0) * (rank(k).r - 1)).toFixed(2)}` : ''}（不含弱點、暴擊、怪的防禦）">${S.t === 'summon' ? '每下' : S.t === 'aoe' ? '每隻' : ''}約 ${fmt((ax.matk + (S.t === 'summon' ? 0 : ax.spb || 0)) * S.k * (1 + (CAT.spRankK || 0) * (rank(k).r - 1)))} 點</span>` : '');
       const rtag = (S) => B ? `<span class="rtag ${RC[S.r] || ''}">${esc(B.rn[S.r] || '')}</span>` : '';
       const slots = [];
       for (let i = 0; i < smax; i++) {
@@ -154,7 +154,7 @@
             return `<button class="btn small" data-axbook="${ck}:${tk}" title="${esc(T.d)}" ${town && v.money >= cost ? '' : 'disabled'}>${esc(T.n)} ₣${fmt(cost)}</button>`; }).join('')}</div></div>`).join('')}</div>
           <div class="dim small">古代魔導書：${ax.pity || 0}/${B.tier.ancient.pity}</div>`;
       }
-      body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}${ax.matk ? `・魔攻 ${ax.matk}` : ''}</span></div>
+      body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}${ax.matk ? `・魔攻 ${ax.matk}${ax.spb ? `＋白值 ${ax.spb}` : ''}` : ''}</span></div>
         <div class="dim small">精神力見底的話，人會當場昏過去。</div>
         <div class="spells">${slots.join('')}</div>
         <div class="slider"><span>戰術清單施法時，至少保留精神力</span><select data-axres="1">${res}</select></div>

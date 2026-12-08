@@ -97,6 +97,15 @@ function init(c) {
     log(c, 'sys', `天賦改成了「流派樹」：之前點的 ${old} 點全部退回來了。`);
   }
   if (c.tal && Object.keys(c.tal).length) c.tal = {};
+  // U3（使用者 12-08「魔法前期很爛」）：拿法杖起家的人，一開始就會一個咒文（火花），戰術清單裡精神力夠就放。只給一次。
+  if (!a.starter && c.wt === 'staff') {
+    a.starter = 1;
+    if (!a.book.length) {
+      a.book.push('spark'); a.spells.push('spark');
+      if (!a.gam.some((g) => g.a === 'spell:spark')) a.gam.splice(Math.min(1, a.gam.length), 0, { c: 'mpGt', x: 25, a: 'spell:spark' });
+      if (c.log) log(c, 'sys', '你會的第一個咒文是「火花」——念一個字，指尖就彈出火來。精神力夠的時候，你會順手放出去。');
+    }
+  }
   a.v = 2;
   return c;
 }
@@ -240,7 +249,7 @@ function strike(c, p, m, mul, verb, aoe, o = {}) {
   if (crit && !o.noAct) a.lc = 6;
   if (crit && mag && o.spell && has(c, 'c_crit')) X(c, 'c_crit');
   const def = m.def * (on(S, 'sunder') ? .3 : 1), pen = mag ? .75 : Math.min(.9, p.pen + (o.pen || 0));
-  let d = Math.max(1, (mag ? p.matk : p.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen));
+  let d = Math.max(1, (mag ? p.matk + (o.spell ? spBase(c) : 0) : p.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen)); // U3：魔法有固定白值
   if (crit) d *= mag ? (o.silent ? 1 + M(c, 'x_ac') : 2) : 1 + p.critDmg;
   // 三重奏：同一隻怪踩過陷阱、被打中弱點、被暴擊
   if (has(c, 't_arb') && m.trapped && (weakHit || m.wk) && crit && !o.trio) {
@@ -670,7 +679,7 @@ function cast(c, p, k, tg, free, ultra) {
   // 施法會成長魔力（一次施法算一次，詠唱越久長越多）
   const ref = tg && c.mons.includes(tg) ? tg : c.mons[0];
   // （跟普攻的力量＋靈巧比起來少一點：魔力通常是新練的能力，遞減還沒開始，太多會讓能力總和長太快）
-  E.gain(c, 'mag', .55 + S.ch * .3, ref ? powOf(ref) / E.pow(p) : .6);
+  E.gain(c, 'mag', (.55 + S.ch * .3) * CAST_GK, ref ? powOf(ref) / E.pow(p) : .6); // CAST_GK：U3 白值讓怪更早倒、挨打變少（耐久長得慢），把那份成長還給魔力
   const o = { mag: 1, el: S.el, spell: 1, spellMp: S.mp, int: S.int, st: S.st, drain: S.drain, ultra, flood, gsCast: !free && a.gsc, silent: !free && a.sil };
   if (!free) { a.gsc = 0; a.sil = 0; }
   switch (S.t) {
@@ -1052,6 +1061,11 @@ function onSpawn(c, m) {
 const smaxOf = (c) => AD.SPELL_SLOTS(c.lv || 1);
 // 魔法熟練度（I–V）
 const spRank = (c, k) => { const x = ((c.arts && c.arts.mxp) || {})[k] || 0; let r = 1; for (let i = 1; i < AD.SPELL_RANK.length; i++) if (x >= AD.SPELL_RANK[i]) r = i + 1; return r; };
+// U3（使用者 12-08「像英雄聯盟那樣的固定白值」）：咒文的威力＝（固定白值＋魔法攻擊）× 咒文倍率。
+// 白值跟著等級長（Lv1 8、Lv2 約 20、Lv3 約 33、Lv5 約 65），前期沒練魔力也打得痛；後期主要還是靠魔力。
+const SP_BASE = 8;
+const CAST_GK = 2.2; // sim 校準（12-08）：施法的魔力成長跟法杖普攻差不多，法杖 8h Σ 維持原本水準
+const spBase = (c) => SP_BASE * Math.pow(c.lv || 1, 1.3);
 const spK = (c, k) => 1 + AD.SPELL_RANK_K * (spRank(c, k) - 1);        // 威力
 const spCut = (c, k) => 1 - AD.SPELL_RANK_K * (spRank(c, k) - 1);      // 詠唱、精神力
 const spMp = (c, k) => Math.max(1, Math.round(SPELLS[k].mp * spCut(c, k)));
@@ -1243,7 +1257,7 @@ function view(c) {
       wt: t, mastery: Object.fromEntries(Object.entries(a.mastery).map(([k, v]) => [k, Math.floor(v)])),
       cd: Object.fromEntries(Object.entries(a.cd).filter(([k]) => k[0] !== '_').map(([k, v]) => [k, Math.ceil(v)])),
       nr: Object.fromEntries(Object.keys(a.sn).map((k) => [k, rankOf(c, k)])), nx: Object.fromEntries(Object.keys(a.sn).map((k) => [k, Math.floor((a.nm && a.nm[k]) || 0)])), cc: a.cc || {}, lv: c.lv || 1,
-      spells: a.spells, book: a.book, smax: smaxOf(c), mxp: a.mxp, matk: Math.round(E.stats(c).matk * 10) / 10, pity: a.pity, sn: Object.keys(a.sn), pts: ptsAll(c) - ptsUsed(c), used: ptsUsed(c), shield: !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield'),
+      spells: a.spells, book: a.book, smax: smaxOf(c), mxp: a.mxp, matk: Math.round(E.stats(c).matk * 10) / 10, spb: Math.round(spBase(c)), pity: a.pity, sn: Object.keys(a.sn), pts: ptsAll(c) - ptsUsed(c), used: ptsUsed(c), shield: !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield'),
       aw: Object.entries(SPELLS).filter(([k, S]) => S.aw && !a.book.includes(k)).map(([k, S]) => ({ hint: S.aw.hint, pct: Math.min(99, Math.floor(((c.cnt || {})[S.aw.c] || 0) / S.aw.need * 100)) })),
     },
     mx: Object.fromEntries(c.mons.map((m) => [m.id, monView(c, m)])),
@@ -1356,7 +1370,7 @@ H.on('update', (c) => {
 H.on('view', view);
 H.on('command', command);
 
-module.exports = {
+module.exports = { spBase, _cast: cast,
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p),
   learnNode, resetStyle, unlearnNode, setGam, defGam, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
   CATALOG, spRank, spMp, rankK: M, use: X, runArt, artReady, artCond,
