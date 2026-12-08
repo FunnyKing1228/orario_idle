@@ -14,7 +14,7 @@ c.wd.god = kb;
 // 家人：先把原本的成員搬走，放一個 Lv.4、一個 Lv.1
 for (const n of W.npcs) if (n.fam === kb) n.fam = 'apollo';
 const free = W.npcs.filter((n) => n.fam !== kb && n.st !== 'exp' && n.fam !== 'apollo').slice(0, 2);
-free[0].fam = kb; free[0].lv = 4; free[0].exc = 0; free[1].fam = kb; free[1].lv = 1;
+free[0].fam = kb; free[0].lv = 4; free[0].exc = 0; free[0].st = 'idle'; free[0].trap = 0; free[1].fam = kb; free[1].lv = 1;
 const mkWar = () => { const w = { id: 'tw' + Math.random(), a: 'apollo', b: kb, pc: true, rule: 'x', ruleN: 'x', ruleD: '', cause: '', p: .5, phase: 'fight', until: W.sec + 1e6, at: 0, prize: 10000 }; W.wars.push(w); return w; };
 // 1. 家人先上：團長不打，只打其他人
 { let cleared = 0, capHit = false;
@@ -38,6 +38,23 @@ const mkWar = () => { const w = { id: 'tw' + Math.random(), a: 'apollo', b: kb, 
   t('派家人出戰', H.first('command', c, { a: 'w_warsend' }) === null && w.phase === 'done', w.phase);
   t('打完不能再派', typeof H.first('command', c, { a: 'w_warsend' }) === 'string');
   W.wars = []; for (const m of [free[0], free[1]]) m.fam = kb; }
+// 3c. U2：新聞、信件寫是誰去打的
+{ for (const m of [free[0], free[1]]) m.fam = kb; free[0].st = 'idle'; const w = mkWar(); W.news = W.news || []; const n0 = W.news.length; c.wd.inbox = []; w.until = W.sec - 1; X.warHour();
+  const nw = JSON.stringify(W.news.slice(n0)), ib = JSON.stringify(c.wd.inbox || []);
+  t('新聞寫出戰的人', nw.includes(free[0].n), nw.slice(0, 300));
+  t('信件寫出戰的人', ib.includes(free[0].n + '（Lv.4）代為出戰'), ib.slice(0, 300));
+  W.wars = []; for (const m of [free[0], free[1]]) m.fam = kb; }
+// 3d. U2：家人都不夠格（只有 Lv.1、對方有 Lv.2）才棄權
+{ free[0].fam = 'apollo'; free[1].fam = kb; free[1].lv = 1;
+  const w = mkWar(); const r = X.famDuel(w, [{ n: 'f', lv: 2, tier: 1, cap: true }], true);
+  t('Lv.1 不夠格上場打 Lv.2', r.helpers.length === 0, r.helpers.map((n) => n.lv));
+  const r2 = X.famDuel(w, [{ n: 'f', lv: 1, tier: 0, cap: true }], true);
+  t('對方也只有 Lv.1 時 Lv.1 可以上', r2.helpers.length === 1);
+  W.wars = []; const w2 = mkWar(); w2.until = W.sec - 1; const n0 = W.news.length; X.warHour();
+  const nw = JSON.stringify(W.news.slice(n0));
+  t('家人不夠格→棄權', w2.phase === 'done' && w2.win === 'apollo', w2.win);
+  t('棄權理由寫不夠格', nw.includes('沒有夠格'), nw.slice(0, 200));
+  W.wars = []; free[0].fam = kb; }
 // 4. 沒有家人：照舊棄權
 for (const m of W.npcs) if (m.fam === kb) m.fam = 'apollo';
 { const w = mkWar(); w.until = W.sec - 1; X.warHour(); t('沒有家人就棄權', w.phase === 'done' && w.win === 'apollo'); }

@@ -983,12 +983,12 @@ function pcWarEnd(w, won, c, why) {
     const v = w.prize, toFund = Math.round(v * .6);
     s.fund += toFund; famPts(k, 600); famPts(a, -famState(a).pts * .06);
     const extra = ''; // 12-08 使用者：贏了不要自動把對方的人塞進眷族（賭注只收錢）
-    addNews(`【戰爭遊戲結果】${famN(k)} 打敗了 ${famN(a)}！${c ? c.name + ' 一個人打穿了整個鬥技場。' : ''}${extra}`, 'war', true);
+    addNews(`【戰爭遊戲結果】${famN(k)} 打敗了 ${famN(a)}！${c ? c.name + ' 一個人打穿了整個鬥技場。' : w.by ? `代為出戰的是${w.by}。` : ''}${extra}`, 'war', true);
     for (const o of pcMembers(k)) {
       addRep(o, a, -15); addGuild(o, 8);
       for (const f of Object.keys(WD.FAMS)) if (f !== a && f !== k) addRep(o, f, 1);
       if (o === c) { o.money += v - toFund; wdOf(o).cnt.war = (wdOf(o).cnt.war || 0) + 1; }
-      inbox(o, `【勝利】戰爭遊戲贏了！眷族資金 +₣${fmt(toFund)}${o === c ? `，你拿到 ₣${fmt(v - toFund)}` : ''}。${extra}`, 'loot ev');
+      inbox(o, `【勝利】戰爭遊戲贏了！${!c && w.by ? `${w.by}替眷族打贏了。` : ''}眷族資金 +₣${fmt(toFund)}${o === c ? `，你拿到 ₣${fmt(v - toFund)}` : ''}。${extra}`, 'loot ev');
     }
   } else {
     const pay = Math.round(w.prize * (why && (why.includes('拒絕') || why.includes('棄權')) ? .5 : .8));
@@ -999,7 +999,7 @@ function pcWarEnd(w, won, c, why) {
     let extra = '';
     const mine = npcMembers(k).filter((n) => n.st !== 'exp' && !inParty(n.id));
     if (mine.length && !(why && why.includes('拒絕'))) { const n = pick(mine); n.fam = a; n.job = 'dun'; extra = `${n.n} 被${famN(a)}帶走了。`; }
-    addNews(`【戰爭遊戲結果】${famN(a)} 贏了 ${famN(k)}。${why || ''}${extra}`, 'war', true);
+    addNews(`【戰爭遊戲結果】${famN(a)} 贏了 ${famN(k)}。${why || ''}${!c && w.by ? `（出戰：${w.by}）` : ''}${extra}`, 'war', true);
     for (const o of pcMembers(k)) { addGuild(o, why && why.includes('拒絕') ? -2 : -3); inbox(o, `【敗北】${why || '戰爭遊戲輸了'}。賠款 ₣${fmt(pay)}（先從眷族資金扣）。${extra}`, 'danger ev'); }
   }
 }
@@ -3000,7 +3000,7 @@ function lightView(c) {
   { const ep = ecoP(c), e = ecoKey(c) && W.eco && W.eco[ecoKey(c)]; if (e && e.lord) v.eco = '有什麼大東西在這附近進食。'; else if (ep >= 60) v.eco = '地上幾乎看不到魔石，強化種的氣息很濃。'; else if (ep >= 30) v.eco = '怪物好像變少了，岩壁上有被啃過的魔石碎片。'; }
   const w = d.god && W.wars.find((y) => y.pc && (y.b === d.god || (y.pvp && y.a === d.god)) && y.phase !== 'done');
   const foeK = w && (w.a === d.god ? w.b : w.a);
-  if (w) v.war = { id: w.id, a: foeK, aN: famN(foeK), god: godN(foeK), phase: w.pvp && w.a === d.god && w.phase === 'ask' ? 'wait' : w.phase, pvp: !!w.pvp, went: !!(w.went && w.went.includes(c.id)), signed: !!(w.sign && w.sign[c.id]), ace: !w.pvp && w.b === d.god && w.phase === 'fight' && !w.fighter ? (() => { const n = famAce(w.b); return n ? `${n.n}（Lv.${n.lv}）` : null; })() : null,
+  if (w) v.war = { id: w.id, a: foeK, aN: famN(foeK), god: godN(foeK), phase: w.pvp && w.a === d.god && w.phase === 'ask' ? 'wait' : w.phase, pvp: !!w.pvp, went: !!(w.went && w.went.includes(c.id)), signed: !!(w.sign && w.sign[c.id]), ace: !w.pvp && w.b === d.god && w.phase === 'fight' && !w.fighter ? (() => { const n = famAce(w.b, w.a); return n ? `${n.n}（Lv.${n.lv}）` : null; })() : null,
     score: w.score ? { me: w.score[w.a === d.god ? 'a' : 'b'], foe: w.score[w.a === d.god ? 'b' : 'a'] } : null, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, prize: w.prize, left: Math.max(0, Math.round(w.until - W.sec)) };
   if (x.offer) { const n = npcById(x.offer.id), X = x.offer.k === 'xenos' ? XENOS[x.offer.xi] : null; v.offer = { k: x.offer.k, n: X ? `${X.r}${xenD(c).t >= 3 ? X.n : ''}` : n ? n.n : '', p: x.offer.p, t: Math.ceil(x.offer.t) }; }
   if (x.xesc) v.xesc = { n: XENOS[x.xesc.i].n, t: Math.ceil(x.xesc.t) };
@@ -3242,8 +3242,11 @@ function warGo(c) {
 // 眷族的家人（NPC 成員）也會出戰：最強的三個人先上，照實力加運氣一對一打；
 // 真人出陣時家人只打團長以外的人（團長留給出陣的冒險者），沒有人出陣時家人代為出戰、連團長一起打。
 const warPow = (n) => warFloor({ lv: n.lv, tier: npcTier(n) });
+// U2（使用者 12-08）：夠格出戰＝Lv.2 以上；對方最強的也只有 Lv.1 時，Lv.1 也可以上。都不夠格才棄權。
+const warNeed = (list) => Math.min(2, Math.max(1, ...(list || []).map((e) => e.lv || 1)));
+const famFit = (k, need) => npcMembers(k).filter((n) => n.st !== 'exp' && n.st !== 'hurt' && n.st !== 'dead' && !n.trap && !inParty(n.id) && (n.lv || 1) >= (need || 1)).sort((x, y) => warPow(y) - warPow(x));
 function famDuel(w, list, all) {
-  const H_ = npcMembers(w.b).filter((n) => n.st !== 'exp' && !inParty(n.id)).sort((x, y) => warPow(y) - warPow(x)).slice(0, 3);
+  const H_ = famFit(w.b, warNeed(list)).slice(0, 3);
   const left = [], lines = []; let i = 0;
   for (const e of list) {
     if ((e.cap && !all) || i >= H_.length) { left.push(e); continue; }
@@ -3253,13 +3256,13 @@ function famDuel(w, list, all) {
   }
   return { left, lines, helpers: H_ };
 }
-const famAce = (k) => npcMembers(k).filter((n) => n.st !== 'exp' && !inParty(n.id)).sort((x, y) => warPow(y) - warPow(x))[0] || null;
+const famAce = (k, foe) => famFit(k, warNeed(foe ? npcMembers(foe) : null))[0] || null;
 // 派家人出戰：自己不上場，交給眷族裡最強的家人帶頭（跟沒人出陣時一樣，連團長一起打）
 function warSend(c) {
   const d = wdOf(c), w = W.wars.find((x) => x.pc && !x.pvp && x.b === d.god && x.phase === 'fight');
   if (!w) return '現在沒有要打的戰爭遊戲。';
   if (w.fighter) return '已經有人出陣了。';
-  const ace = famAce(w.b); if (!ace) return '眷族裡沒有能出戰的家人。';
+  const ace = famAce(w.b, w.a); if (!ace) return '眷族裡沒有夠格出戰的家人。';
   w.fighter = 'npc:' + ace.id;
   A.log(c, 'danger ev', `你把出戰的位子交給了${ace.n}（Lv.${ace.lv}）。「交給我吧。」`);
   famWar(w);
@@ -3283,6 +3286,7 @@ function massWar(w, pcs, o2) {
   if (!A.length) A = warFoes(w.a, 5, 1, 1, true).map((e, i) => ({ id: 'wf' + i, n: e.n, lv: e.lv, tier: e.tier, role: i % 3 === 2 ? 'back' : 'front' }));
   const B = massUnits(w.b, pcs);
   if (!B.length) return pcWarEnd(w, false, null, '沒有人出戰，判定棄權');
+  if (!o2.c && !(pcs || []).length) { const cb0 = CMD().commander(w.b); w.by = `${cb0 ? cb0.n + '帶著' : ''}家人 ${B.length} 人`; }
   const ca = CMD().commander(w.a), cb = CMD().commander(w.b);
   const r = SQ().battle({ strat: o2.strat, pre: o2.pre, a: A, b: B, mode: w.rule, rnd, cmdA: ca ? CMD().cmdOf(ca) : 0, cmdB: cb ? CMD().cmdOf(cb) : 0, nameA: famN(w.a), nameB: famN(w.b), lead: { a: ca && ca.n, b: cb && cb.n } });
   w.mass = { mode: w.rule, win: r.win, rounds: r.rounds, strat: r.strat, log: r.log, snaps: r.snaps, units: r.units, hl: r.hl, mvp: r.mvp, flag: r.flag, at: W.sec };
@@ -3328,8 +3332,10 @@ function massFinish(w, c, won, beaten) {
 function famWar(w) {
   if (massRule(w)) return massWar(w);
   const list = warFoes(w.a, 5, 1, 1, true), r = famDuel(w, list, true);
-  if (!r.helpers.length) return pcWarEnd(w, false, null, '沒有人出戰，判定棄權');
-  for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲】沒有冒險者出陣，家人代為出戰：\n${r.lines.join('\n')}`, 'ev');
+  if (!r.helpers.length) return pcWarEnd(w, false, null, npcMembers(w.b).some((n) => n.st !== 'dead') ? '家人裡沒有夠格上場的人，判定棄權' : '沒有人出戰，判定棄權');
+  const used = r.helpers.slice(0, Math.min(r.helpers.length, 1 + r.lines.filter((l) => l.includes('先倒下')).length));
+  w.by = used.map((n) => `${n.n}（Lv.${n.lv}）`).join('、');
+  for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲】沒有冒險者出陣，${w.by}代為出戰：\n${r.lines.join('\n')}`, 'ev');
   if (!r.left.length) pcWarEnd(w, true, null, null);
   else pcWarEnd(w, false, null, `代為出戰的家人敗下陣來`);
 }
