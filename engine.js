@@ -110,7 +110,7 @@ const pow = (u) => u.atk * 1.5 + u.def * 2 + u.maxhp * .15 + u.spd * .05;
 // 事件（ev）、偉業（feat）、已經有分類的不動
 const LOG_CAT = /\b(me|enemy|loot|rare|sys|combo|ally|ab|ev|feat|lvup)\b/;
 function log(c, cls, s, merge) {
-  if (cls && /\b(danger|tele)\b/.test(cls) && !LOG_CAT.test(cls) && c && (c.mons || []).length) cls += ' enemy';
+  if (cls && !LOG_CAT.test(cls) && (/\btele\b/.test(cls) || (/\bdanger\b/.test(cls) && c && (c.mons || []).length))) cls += ' enemy'; // 怪物的蓄力預告一律算（同隊的跟隨者身上不一定有怪）
   if (merge) {
     const now = Date.now(), key = typeof merge === 'string' ? merge : s;
     for (let j = c.log.length - 1; j >= Math.max(0, c.log.length - 12); j--) {
