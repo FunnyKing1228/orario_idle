@@ -592,6 +592,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
     + '其他：怪物宴會生還 1；幼龍 2；瀕死獲勝 1（十分鐘一次）；打倒會說話的怪物 1（兩個世界日一次）；黑角初勝 6、再勝 4；傳聞個體 3 或 6，整座城第一個打倒才算；戰爭遊戲越級 3 或 6，亂戰每位高等級對手 1、一場最多 3。Lv.3 起舊樓層的偉業只算四分之一。'],
   ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。升級要兩個條件：偉業夠多、至少一項能力到 D。Lv3 以後，在比自己等級低的人待的樓層（B1–18 是 Lv2 以下、B19–36 是 Lv3 以下……）拿到的偉業只算四分之一，想往上爬就得去夠深的地方找強敵。等級越高，身體越不容易再長：Lv1 照常，Lv2 起每次打怪累積的能力是 Lv1 時的八成，Lv3 七成，之後每升一級再少一成（最低一成）；其他冒險者也一樣，越往上升級越慢。側欄的升級描述把滑鼠移上去可以看到精確數字。升級後能力從頭累積，之前的會留在身上；之後每次更新恩惠，過去每一級也會跟著長：往回第一級拿這次成長的 25%，第二級 50%，以此類推（每一級每項最多 999）。在「設定」勾「暫緩升級」，就能留在這一級多練，想升的時候再到主神那裡升。'],
   ['戰術清單', '條件由上往下檢查，第一個成立的就執行。「目標正在蓄力／詠唱」可以接能打斷的武技或「防禦姿態」；「敵人數 ≥ 2」適合範圍武技；「自己 HP &lt; 45%」適合喝藥。目標類的條件會讓行動打向符合條件的那隻怪。「手動使用」會插隊成為下一次出手。'],
+  ['短刀自動出招', '拿短刀時，在「戰技 › 短刀戰術」可以讓角色憑武技本能出招。例如學會影縫後，遇到能打斷的蓄力就有機會釘住敵人。「我的拿手技」可以不指定，也可以從已學會的短刀招式挑一招，在合適的時機優先用。原本手排過的戰術會繼續生效；選「改用短刀自動出招」不會洗掉清單，改回進階就能繼續編排。「行動 › 本趟」會記下這趟發生的戰況，也能展開看各招用了幾次。'],
   ['指揮', '每個冒險者都有「指揮」：會不會帶人。等級越高、性格越冷靜認真（狡猾的人也很會）越會帶；膽小、懶散的人不太會。小人族天生就會帶人。眷族裡指揮最高的家人就是指揮官（你自己不會是——你是在前面打的人）。指揮官每帶一次隊（戰爭遊戲、遠征），不論輸贏都會多懂一點，越往後長得越慢；眷族總覽可以看到指揮官和他最近帶過的隊。'],
   ['種族', '冒險者生下來就有種族，登錄時選，之後不能換（以前登錄、還沒選的，到「設定 › 恩惠」選一次）。種族決定身體往哪裡長：五項能力的成長倍率加起來一樣，只是偏重不同（最多 ±15%），不會讓誰練得比較快。另外每個種族有一點天生的長處。人類：五項平均，HP +3%。精靈：魔力 ↑、耐久 ↓，精神力 +10%。半精靈：偏魔力，精神力 +5%、HP +1%。矮人：耐久、力量 ↑，敏捷 ↓，HP +6%、防禦 +2。獸人：敏捷 ↑、魔力 ↓，速度 +2%。小人族：靈巧、敏捷 ↑，力量 ↓，迴避 +2%。亞馬遜：力量、敏捷 ↑，耐久、魔力 ↓，攻擊 +2%。其他冒險者也各有種族，名冊上看得到。'],
   ['探索與樓梯', '在你到過最深的那層狩獵、打倒怪物，探索度會累積（側欄的「探索 %」），滿了就找到往下的樓梯。有些樓梯公會規定要到某個等級才准下去，找到了也要等升級。B18 的安全樓層是冒險者自己的城市，往下的路大家都知道：一到里維拉就算找到了。有樓層主的樓層（B17、B27、B37、B49）找的不是樓梯，是樓層主的房間：牠擋在往下的路上，打倒牠才能下去，打倒的當下就過得去。B17 的歌利亞是大家一起打的，被誰打倒都行，牠重生之前都過得去；更深的三隻要你自己（或你的隊伍）打倒過一次。'],
@@ -1043,6 +1044,14 @@ function renderTab(v) {
   if (pg && pg.scrollTop !== top) pg.scrollTop = top;
   if (window.scrollY !== wy) window.scrollTo(0, wy);
 }
+function sessionArts(s) {
+  const moment = typeof s.artsMoment === 'string' ? s.artsMoment.trim() : '';
+  const uses = Object.entries(s.artUses || {}).filter(([, n]) => Number.isSafeInteger(n) && n > 0)
+    .map(([k, n]) => [OI.artName?.(k), n]).filter(([name]) => name).sort((a, b) => b[1] - a[1]);
+  if (!moment && !uses.length) return '';
+  return `<section class="gsec"><div class="sech"><b>本趟戰技</b></div>${moment ? `<div class="small">${esc(moment)}</div>` : ''}
+    ${uses.length ? `<details data-dk="sess-art-uses"><summary>出招次數</summary><div class="kv num">${uses.map(([name, n]) => `<span>${esc(name)}</span><span>${fmt(n)} 次</span>`).join('')}</div></details>` : ''}</section>`;
+}
 function renderTab0(v) {
   if (EXT.tabs[tab]) { try { EXT.tabs[tab].fn(v, $('tab-' + tab)); } catch (e) { console.error(e); } return; }
   if (tab === 'gear') { renderGearTab(v); pvSync(v); }
@@ -1090,7 +1099,7 @@ function renderTab0(v) {
       <div><button class="btn ${v.tp > 0 ? 'gold' : ''}" data-tabgo="arts">點流派 ›</button></div></section>`;
     $('tab-quest').innerHTML = h;
   });
-  else if (tab === 'sess') once('sess', [Math.floor(Date.now() / 2000), !!v.sess], () => {
+  else if (tab === 'sess') once('sess', [Math.floor(Date.now() / 2000), !!v.sess, v.sess?.artsMoment, v.sess?.artUses], () => {
     const s = v.sess;
     if (!s) { $('tab-sess').innerHTML = '<div class="empty-s">還沒下過地下城。下去一趟之後，這裡會統計這趟的戰鬥時間、擊倒數和收入。</div>'; return; }
     const h = Math.max(1 / 60, s.secs / 3600);
@@ -1100,7 +1109,7 @@ function renderTab0(v) {
       <span>撿到的價值</span><span>₣${fmt(s.val)}<i>每小時 ₣${fmt(s.val / h)}</i></span>
       <span>造成傷害</span><span>${fmt(s.dealt)}<i>每秒 ${(s.dealt / Math.max(1, s.secs)).toFixed(1)}</i></span>
       <span>受到傷害</span><span>${fmt(s.taken)}<i>每秒 ${(s.taken / Math.max(1, s.secs)).toFixed(1)}</i></span>
-      <span>倒下</span><span class="${s.faints ? 'down' : ''}">${s.faints} 次</span></div></section>`;
+      <span>倒下</span><span class="${s.faints ? 'down' : ''}">${s.faints} 次</span></div></section>` + sessionArts(s);
   });
   else if (tab === 'book') once('book', v.book, () => {
     // 特性和弱點：打倒 5 隻以上才寫得出來（樣式和戰鬥卡一樣）
