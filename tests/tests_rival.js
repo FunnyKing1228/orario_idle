@@ -56,7 +56,8 @@ t('第二次比第一次強', m2.maxhp > m.maxhp, [m2.maxhp, m.maxhp]);
 c.rival.last -= P.cd + 1; hunt(5); kill(); t('又來了', !!has());
 H.run('town', c); t('回城：算退開', c.rival.on === 0 && c.rival.n === 3 && c.rival.log[c.rival.log.length - 1].res === 'flee');
 // 9. 畫面
-{ const v = H.merge('view', c).rival; t('畫面有紀錄', v && v.n === 3 && v.w === 1 && v.l === 1 && v.log[0].res === 'flee', v); }
+{ const v = H.merge('view', c).rival; t('畫面有紀錄', v && v.n === 3 && v.w === 1 && v.l === 1 && v.log[0].res === 'flee', v);
+  t('畫面：牠強了多少（贏 1 次 +8%、被放過 1 次 +3%）', v.grow === Math.round((c.rival.k - 1) * 100) && v.grow >= 11, [v.grow, c.rival.k]); }
 // 9b. 一對一：決鬥中旁邊的怪不會加進來
 { c.rival.last = null; hunt(5); c.hunt = true; kill(); const m3 = has();
   let extra = 0; for (let i = 0; i < 240; i++) { if (!has()) break; c.spawnIn = 0; c.hp = E.stats(c).maxhp; E.tickChar(c, Date.now()); extra = Math.max(extra, (c.mons || []).filter((x) => !x.rival).length); }

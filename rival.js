@@ -76,6 +76,6 @@ function end(c, how, m) {
   if (c.wd) c.wd.ver = (c.wd.ver || 0) + 1;
 }
 H.on('town', (c) => { if (c.rival && c.rival.on) end(c, 'flee'); });
-H.on('view', (c) => { const r = c.rival; return r && r.n ? { rival: { n: r.n, w: r.w, l: r.l, log: (r.log || []).slice().reverse() } } : undefined; });
+H.on('view', (c) => { const r = c.rival; return r && r.n ? { rival: { n: r.n, w: r.w, l: r.l, grow: Math.round(((r.k || 1) - 1) * 100), log: (r.log || []).slice().reverse() } } : undefined; });
 
 module.exports = { RV, make, meet, end, R };
