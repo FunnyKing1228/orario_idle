@@ -1962,8 +1962,9 @@ function whimBuy(c, k) {
   if (k === 'fund') { const s = famState(d.god); if (!s) return '這個眷族沒有資金。'; const v = Math.round(floorHourV(mf) * 3); s.fund += v; A.log(c, 'loot', `${godN(d.god)}把 ₣${fmt(v)} 放進了眷族資金。`); }
   if (k === 'title') { const t = WD.WHIM_TITLE[d.god]; d.whimT = d.whimT || []; if (d.whimT.includes(t)) return '這個稱號已經有了。'; d.whimT.push(t); A.log(c, 'feat', `${godN(d.god)}叫你「${t}」。`); }
   if (k === 'gift') {
+    if (c.inv.length >= require('./engine').INV_MAX) return '裝備背包已滿，請先空出一格。神意點沒有扣除。';
     const it = I.makeItem(A.R, { slot: pick(['neck', 'ear', 'ring']), band: I.bandOf(mf), q: 'rare', f: mf });
-    it.n = `${godN(d.god)}的${it.n}`; it.d = `${godN(d.god)}親手交給你的。`; A.pickUp(c, it);
+    it.n = `${godN(d.god)}的${it.n}`; it.d = `${godN(d.god)}親手交給你的。`; A.pickUp(c, it, true);
     A.log(c, 'loot q-rare', `${godN(d.god)}塞給你一件「${it.n}」。`);
   }
   d.whimPts -= S.cost; d.ver++; W.ver++;
@@ -2041,11 +2042,12 @@ function pexpStart(c, to, sup, corpsN, kit, ids, cx) { // ids：指定後援隊�
   const cost = sup * PEXP.supCost + K.reduce((a, k) => a + kitCost(k, to), 0);
   const paid = payFam(c, cost); if (!paid) return `眷族資金加上你身上的錢不夠（要 ₣${fmt(cost)}）。`;
   const corps = ids ? ids.map((id) => pool.find((n) => String(n.id) === String(id))).filter(Boolean).slice(0, corpsN) : pool.slice(0, corpsN); for (const n of corps) { n.st = 'exp'; n.sub = 0; }
-  d.pexp = { to, from: mf, sup, sup0: sup, until: W.sec + DAY * (PEXP.days + (K.includes('permit') ? 1 : 0)), camp: null, at: null, day: clock().day, mem: [], corps: corps.map((n) => n.id), t0: W.sec, kills: 0, pot: 0, subs: 0,
+  const days = PEXP.days + (K.includes('permit') ? 1 : 0);
+  d.pexp = { to, from: mf, sup, sup0: sup, until: W.sec + DAY * days, camp: null, at: null, day: clock().day, mem: [], corps: corps.map((n) => n.id), t0: W.sec, kills: 0, pot: 0, subs: 0,
     kit: Object.fromEntries(K.map((k) => [k, 1])), cost, paidF: paid[0] };
   d.ver++; W.ver++;
   addNews(`${c.name}${d.god ? `（${famN(d.god)}）` : ''}組了一支${corps.length ? ` ${corps.length + 1 + ((c.party && c.party.ids) || []).length} 人的` : ''}遠征，目標 B${to}。`, 'exp', corps.length >= 8);
-  A.log(c, 'feat', `【遠征】目標 B${to}。補給 ${sup} 份裝上了推車${K.length ? `，還帶了${K.map((k) => PEXP_KIT[k].n).join('、')}` : ''}（₣${fmt(cost)}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。${corps.length ? `後援隊 ${corps.length} 人（${corps.slice(0, 4).map((n) => n.n).join('、')}${corps.length > 4 ? '……' : ''}）跟在後面。` : ''}期限三天。`);
+  A.log(c, 'feat', `【遠征】目標 B${to}。補給 ${sup} 份裝上了推車${K.length ? `，還帶了${K.map((k) => PEXP_KIT[k].n).join('、')}` : ''}（₣${fmt(cost)}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。${corps.length ? `後援隊 ${corps.length} 人（${corps.slice(0, 4).map((n) => n.n).join('、')}${corps.length > 4 ? '……' : ''}）跟在後面。` : ''}期限 ${days} 個世界日（約現實 ${days * DAY / 60} 分鐘）。離線退到安全處後不耗補給，期限照走。`);
   return null;
 }
 // 加入朋友的遠征（可以順便捐補給）
@@ -2075,7 +2077,7 @@ function pexpLeave(c, why) {
 function pexpEnd(c, ok, why, by) {
   const r = pexpRoot(c); if (!r) return;
   const { L, x } = r, all = pexpMembers(L, x);
-  for (const o of all) { wdOf(o).pexp = null; wdOf(o).ver++; }
+  for (const o of all) { wdOf(o).pexp = null; wdOf(o).ver++; H.run('charDirty', o); }
   W.ver++;
   const sqR = (() => { try { return require('./expsquad').settle(x); } catch (e) { return null; } })(); // W5 小隊的戰果
   const cps = corpsOf(x); corpsRelease(x, ok);
@@ -2098,7 +2100,7 @@ function pexpEnd(c, ok, why, by) {
     const fp = d.god && !fams.has(d.god) ? 120 * (x.to - x.from) : 0;
     if (fp) { fams.add(d.god); famPts(d.god, fp); }
     const items = [];
-    for (let i = 0; i < 2; i++) { const it = I.rollDrop(A.R, x.to, true, 1); if (it) { A.pickUp(o, it); items.push({ n: it.n, q: it.q }); } }
+    for (let i = 0; i < 2; i++) { const it = I.rollDrop(A.R, x.to, true, 1); if (it) items.push({ id: it.id, n: it.n, q: it.q, status: A.giveReward(o, it) }); }
     d.pexpRes = { ...res, v, items, first, fam: fp, by: who.name };
     A.log(o, 'loot q-named', `【遠征】${who === o ? '' : who.name + ' '}抵達 B${x.to}！遠征成功。公會的報酬 ₣${fmt(v)}，眷族的名聲傳開了。${first ? `你們的名字被記在 B${x.to} 的到達紀錄上。` : ''}`);
   }
@@ -2115,7 +2117,7 @@ function pexpHour() {
   for (const c of chars()) {
     const r = pexpRoot(c); if (!r) continue;
     const { L, x } = r;
-    if (L === c && W.sec > x.until) { pexpEnd(c, false, '期限到了。'); continue; }
+    if (L === c && W.sec > x.until) { pexpEnd(c, false, '遠征期限已到；離線休息也不會暫停期限。'); continue; }
     if (c.loc.town || c.trip || c.state === 'away') continue;
     const was = x.sup; x.sup = Math.max(0, x.sup - PEXP.eatH * ((x.kit && x.kit.ration) ? .75 : 1) * (1 + ((c.party && c.party.mem) || []).filter((m) => !m.ko).length + (L === c ? corpsOf(x).filter((n) => n.st === 'exp').length * CORPS.eat : 0)));
     if (was >= 10 && x.sup < 10) for (const o of pexpMembers(L, x)) A.log(o, 'danger', '【遠征】補給快見底了。要撤退，還是硬推？');
@@ -2151,13 +2153,14 @@ function pexpGo(c) {
 function pexpView(c) {
   const x = pexpOf(c), mf = c.maxFloor || 1;
   const o = { can: (c.lv || 1) >= PEXP.minLv, mf, maxTo: Math.min(D.MAX_FLOOR, mf + PEXP.maxAhead), supCost: PEXP.supCost, supMax: PEXP.supMax, minLv: PEXP.minLv,
+    days: PEXP.days, dayMinutes: DAY / 60, heldGear: c.guildGear?.length || 0,
     corpsCap: corpsCap(c), corpsFree: corpsPool(c).length, corpsSup: CORPS.sup, corpsCamp: CORPS.camp,
     kit: Object.entries(PEXP_KIT).map(([k, K]) => ({ k, n: K.n, d: K.d, base: K.base })), fund: (() => { const d = wdOf(c); return d.god && !BIG.has(d.god) ? Math.floor(famState(d.god).fund) : 0; })() };
   const r = pexpRoot(c);
   if (x) o.on = { to: x.to, sup: Math.floor(x.sup), sup0: x.sup0, camp: x.camp, at: x.at, left: Math.max(0, Math.round((x.until - W.sec) / 60)), go: x.camp ? Math.ceil(x.camp / PEXP.goPer / ((x.kit && x.kit.map) ? 2 : 1)) : 0, kit: Object.keys(x.kit || {}).map((k) => PEXP_KIT[k].n), flare: x.kit && x.kit.flare ? (x.flared ? '用掉了' : '還在') : null,
     lead: r.L === c, leadN: r.L.name, mem: pexpMembers(r.L, x).map((m) => m.name),
     corps: corpsOf(x).map((n) => ({ n: n.n, lv: n.lv, st: n.st === 'exp' ? (inParty(n.id) ? '前線' : '後援') : n.st === 'hurt' ? '帶傷撤回' : '' })) };
-  else o.open = chars().filter((L) => L !== c && wdOf(L).pexp && !wdOf(L).pexp.lead).map((L) => { const y = wdOf(L).pexp; return { id: L.id, n: L.name, to: y.to, from: y.from, sup: Math.floor(y.sup), n2: 1 + (y.mem || []).length, ok: (c.maxFloor || 1) >= y.from - 2 && (y.mem || []).length < PEXP.memMax }; });
+  else o.open = chars().filter((L) => L !== c && wdOf(L).pexp && !wdOf(L).pexp.lead).map((L) => { const y = wdOf(L).pexp; return { id: L.id, n: L.name, to: y.to, from: y.from, left: Math.max(0, Math.ceil((y.until - W.sec) / 60)), sup: Math.floor(y.sup), n2: 1 + (y.mem || []).length, ok: (c.maxFloor || 1) >= y.from - 2 && (y.mem || []).length < PEXP.memMax }; });
   o.rec = Object.entries(W.deepRec || {}).sort((a, b) => b[0] - a[0]).slice(0, 5).map(([f, r]) => ({ f: +f, n: r.n, fam: r.fam }));
   return o;
 }

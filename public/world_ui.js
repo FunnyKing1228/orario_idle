@@ -81,11 +81,11 @@
         <div><small>經過</small><b>${r.hours >= 24 ? `${Math.floor(r.hours / 24)} 天 ${r.hours % 24} 時` : `${r.hours} 小時`}</b></div>
         <div><small>補給</small><b>${r.sup}<em> / ${r.sup0}</em></b></div>
       </div>
-      ${r.ok ? `<div class="rloot"><div class="small dim">報酬</div><span class="gold">₣${fmt(r.v)}</span>${r.items.map((i) => `<span class="${QC[i.q] || ''}">${esc(i.n)}</span>`).join('')}</div>
+      ${r.ok ? `<div class="rloot"><div class="small dim">報酬</div><span class="gold">₣${fmt(r.v)}</span>${r.items.map((i) => `<span class="${QC[i.q] || ''}">${esc(i.n)}${i.status === 'held' ? '（公會代保管，回地面空出裝備格後領回）' : i.status === 'converted' ? '（已換為金核）' : i.status === 'bag' ? '（已入袋）' : ''}</span>`).join('')}</div>
       <div class="rexc">${r.fam ? `眷族點數 +${fmt(r.fam)}` : ''}${r.first ? `${r.fam ? '　・　' : ''}<span class="gold">B${r.to} 的第一個到達紀錄</span>` : ''}</div>` : `<div class="rexc">剩下的補給拿不回來了。</div>`}
       <div class="small dim">${r.pot ? `從補給拿了 ${r.pot} 瓶藥水` : ''}${r.pot && cps ? '　・　' : ''}${cps}</div>
       ${r.sq ? `<div class="small">小隊一起打倒了 <b>${fmt(r.sq.kills)}</b> 隻・換班 ${r.sq.swaps} 次${r.sq.downs ? `・<span class="red">${r.sq.downs} 隊倒下</span>` : ''}${r.sq.best ? `・扛最多的是${esc(r.sq.best)}` : ''}</div>` : ''}
-      <button class="btn primary" data-pxok>${r.ok ? '收下' : '回到地面'}</button></div>`;
+      <button class="btn primary" data-pxok>關閉戰報</button></div>`;
     pxm.hidden = false;
   }
   pxm.addEventListener('click', (e) => { if (!e.target.closest('[data-pxok]')) return; const r = OI.V && OI.V.world && OI.V.world.pexpRes; pxShown = r ? r.t : pxShown; pxm.hidden = true; cmd('w_pexpok'); });
@@ -227,7 +227,7 @@
   // ---------------- 「眷族」分頁 ----------------
   OI.tab('fam', '眷族', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
-    OI.once('x_fam', [famSub, WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, JSON.stringify(v.world && v.world.pexp), JSON.stringify(v.world && v.world.sos), JSON.stringify(v.px && v.px.ids), ((v.px && v.px.roster) || []).length], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
+    OI.once('x_fam', [famSub, WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, v.invN >= v.invMax, JSON.stringify(v.world && v.world.pexp), JSON.stringify(v.world && v.world.sos), JSON.stringify(v.px && v.px.ids), ((v.px && v.px.roster) || []).length], () => keepInputs(el, () => { el.innerHTML = famHtml(v); }));
   }, 'gear');
 
   const JOB_ORDER = ['dun', 'gather', 'work', 'guard', 'train'];
@@ -235,20 +235,25 @@
   const ROLE_CLS = { front: 'rf', back: 'rb', heal: 'rh' };
   const pbar = (pct, cls = '') => `<span class="wpb ${cls}"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
   // 玩家的遠征（Lv3 以後）
+  function deadline(P, permit) {
+    const days = (P?.days ?? 3) + (permit ? 1 : 0);
+    return `期限 ${days} 個世界日（約現實 ${days * (P?.dayMinutes ?? 30)} 分鐘）。離線退到安全處後不耗補給，期限照走。`;
+  }
   function cxBody(CX, town, ask) {
     if (CX.plan) { const J = CX.plan;
       return `<div class="small">${esc(J.why)}</div><div class="small">目標 <b>B${J.to}</b>・後援 ${J.n} 人（治療 ${J.heal}）・補給 ${J.sup} 份${J.kit.length ? `・${J.kit.map(esc).join('、')}` : ''}・<b class="gold">₣${fmt(J.cost)}</b><span class="dim">（先從眷族資金付）</span></div>
-        <div class="row"><button class="btn small primary" data-wa="cx_go" ${dis(!town, '要在地面')}>照他的安排出發</button><button class="btn small" data-wa="cx_no">再想想</button></div>`; }
+        <div class="dim small">${deadline(OI.V?.world?.pexp, J.kit.includes('延長許可'))}</div><div class="row"><button class="btn small primary" data-wa="cx_go" ${dis(!town, '要在地面')}>照他的安排出發</button><button class="btn small" data-wa="cx_no">再想想</button></div>`; }
     return `<div class="dim small">他會看名單，判斷這個隊伍走得到哪、定目標和補給，帶全眷族能下去的人一起走。路上什麼時候往下、在哪裡磨練、什麼時候撤退，都由他決定。</div><div class="row"><button class="btn small primary" data-wa="cx_ask" ${dis(!town, '要在地面')}>${ask}</button></div>`;
   }
   function pexpHtml(v, town) {
     const P = v.world && v.world.pexp; if (!P) return '';
     let h = `<div class="cardh">遠征 <span class="dim small">${P.can ? `到過最深 B${P.mf}` : `Lv.${P.minLv} 以後才能帶隊`}</span></div>`;
+    if (P.heldGear) h += `<div class="small gold">公會替你保管 ${P.heldGear} 件獎品；回地面空出裝備格後自動領回。</div>`;
     const CX = P.cx;
     if (P.on) {
       const o = P.on;
       if (CX && CX.on) h += `<div class="small gold">全隊跟著${esc(CX.on.n)}走：往下、磨練、圍攻樓層主、撤退，都聽他的。</div>`;
-      h += `<div class="wbnt"><div class="wch"><b>目標 B${o.to}</b><span class="sp"></span><span class="dim small">剩約 ${Math.floor(o.left / 60)} 小時 ${o.left % 60} 分</span></div>
+      h += `<div class="wbnt"><div class="wch"><b>目標 B${o.to}</b><span class="sp"></span><span class="dim small">期限剩約現實 ${o.left} 分鐘（離線照走）</span></div>
         <div class="row small"><span>補給 <b>${o.sup}</b>/${o.sup0}</span>${pbar(o.sup / o.sup0 * 100, 'o')}<span class="dim">${o.camp ? `・營地 B${o.camp}` : o.at ? `・最遠到 B${o.at}` : ''}</span></div>
         <div class="row">${o.camp ? `<button class="btn small primary" data-wa="w_pexpgo" ${dis(!town || o.sup < o.go, !town ? '要在地面' : '補給不夠')}>回營地（補給 −${o.go}）</button>` : ''}<button class="btn small" data-wa="w_pexpq" data-wk="${o.lead ? 1 : 0}" ${dis(!town, '要在地面')}>${o.lead ? '解散' : '退出'}</button></div>
         ${o.corps && o.corps.length ? `<div class="small">後援隊 <b>${o.corps.filter((n) => n.st === '後援' || n.st === '前線').length}</b>/${o.corps.length} 人：<span class="dim">${o.corps.map((n) => `${esc(n.n)}（Lv.${n.lv}${n.st ? '・' + esc(n.st) : ''}）`).join('、')}</span></div>` : ''}
@@ -272,9 +277,10 @@
         </div>
         <div class="dim small">選配（價錢照目標樓層，越深越貴）：</div>
         ${(P.kit || []).map((K) => `<label class="row small wkit"><input type="checkbox" id="wPxK_${K.k}" data-kit="${K.k}"><b>${esc(K.n)}</b><span class="dim">${esc(K.d)}</span><span class="sp"></span><span class="gold" data-kitc="${K.k}"></span></label>`).join('')}
+        <div id="wPxDeadline" class="dim small">${deadline(P, false)}</div>
         <div class="row small"><span>合計 <b class="gold" id="wPxTot"></b></span><span class="dim" id="wPxPay"></span><span class="sp"></span><button class="btn small primary" data-wa="w_pexp" ${dis(!town, '要在地面')}>出發</button></div>`;
       setTimeout(pxCalc, 0);
-      if (P.open && P.open.length) h += `<div class="dim small">朋友的遠征（加入的話補給共用，可以順便多帶幾份）：</div>` + P.open.map((e) => `<div class="row small"><span><b>${esc(e.n)}</b>・目標 B${e.to}・${e.n2} 人・補給 ${e.sup}</span><span class="sp"></span>
+      if (P.open && P.open.length) h += `<div class="dim small">朋友的遠征（共用補給和期限，離線也照走）：</div>` + P.open.map((e) => `<div class="row small"><span><b>${esc(e.n)}</b>・目標 B${e.to}・${e.n2} 人・補給 ${e.sup}${e.left != null ? `・剩約現實 ${e.left} 分鐘` : ''}</span><span class="sp"></span>
         <input id="wPxJ${esc(e.id)}" type="number" min="0" max="${P.supMax}" value="0" class="winp" style="width:4em" title="多帶幾份補給"><button class="btn small" data-wa="w_pexpj" data-wid="${esc(e.id)}" ${dis(!town || !e.ok, !town ? '要在地面' : '跟不上這支遠征，或人滿了')}>加入</button></div>`).join('');
     }
     if (P.rec && P.rec.length) h += `<div class="dim small">到達紀錄：${P.rec.map((r) => `B${r.f} ${esc(r.n)}${r.fam ? `（${esc(r.fam)}）` : ''}`).join('・')}</div>`;
@@ -287,6 +293,7 @@
     const to = +($('wPxTo') || {}).value || P.mf + 1, sup = +($('wPxSup') || {}).value || 0; let v = sup * P.supCost;
     for (const K of P.kit || []) { const c2 = kitCost(K.base, to), on = ($('wPxK_' + K.k) || {}).checked; const sp = document.querySelector(`[data-kitc="${K.k}"]`); if (sp) sp.textContent = `₣${fmt(c2)}`; if (on) v += c2; }
     tot.textContent = `₣${fmt(v)}`;
+    $('wPxDeadline').textContent = deadline(P, $('wPxK_permit')?.checked);
     const f = Math.min(P.fund || 0, v), me = v - f, money = (OI.V && OI.V.money) || 0;
     $('wPxPay').innerHTML = `（眷族資金 ₣${fmt(f)}${me ? ` ＋ 你 ₣${fmt(me)}` : ''}${me > money ? ' <span class="red">不夠</span>' : ''}）`;
     return v;
@@ -306,7 +313,7 @@
     let h = `<div class="cardh">神意 <span class="dim small">神意點 ${w.whimPts || 0}</span></div>`;
     if (x) h += `<div class="wbnt ${x.done ? 'done' : ''}"><div class="wq">「${esc(x.line)}」</div>
       <div class="row small">${x.done ? `<span class="green">${esc(x.god)}很滿意。下週還會有新的要求。</span>` : `<span>${x.trip ? '這一趟 ' : x.mat ? '手上 ' : ''}<b>${x.prog}/${x.n}</b></span>${pbar(x.prog / x.n * 100, 'o')}<span class="dim">・這週還剩 ${x.left} 天</span>`}</div></div>`;
-    h += `<div class="row">${Object.entries(S).map(([k, s]) => `<button class="btn small" data-wa="w_whim" data-wk="${k}" title="${esc(s.d)}" ${dis(!town || (w.whimPts || 0) < s.cost, !town ? '要在地面' : '神意點不夠')}>${esc(s.n)}（${s.cost} 點）</button>`).join('')}</div>`;
+    h += `<div class="row">${Object.entries(S).map(([k, s]) => { const why = !town ? '要在地面' : k === 'gift' && v.invN >= v.invMax ? '請先空出一格裝備背包，不扣點' : (w.whimPts || 0) < s.cost ? '神意點不夠' : ''; return `<button class="btn small" data-wa="w_whim" data-wk="${k}" ${why ? dis(true, why) : `title="${esc(s.d)}"`}>${esc(s.n)}（${s.cost} 點）</button>`; }).join('')}</div>`;
     if (w.whimT && w.whimT.length) h += `<div class="dim small">主神給的稱號：${w.whimT.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
     return h;
   }
@@ -834,9 +841,10 @@
       case 'w_pexp': { const to = +($('wPxTo') || {}).value, sup = +($('wPxSup') || {}).value || 0, corps = +($('wPxCorps') || {}).value || 0; const P = OI.V && OI.V.world && OI.V.world.pexp;
         const kit = [...document.querySelectorAll('[data-kit]')].filter((i) => i.checked).map((i) => i.dataset.kit), tot = pxCalc() || 0;
         const kn = kit.map((k) => ((P && P.kit) || []).find((K) => K.k === k)).filter(Boolean).map((K) => K.n);
-        if (confirm(`成立遠征：目標 B${to}，補給 ${sup} 份${kn.length ? `，帶${kn.join('、')}` : ''}，合計 ₣${fmt(tot)}（先從眷族資金付）？\n${((OI.V.px || {}).ids || []).length ? `隊員 ${(OI.V.px.ids || []).length} 位一起出發。` : '現在只有你一個人——要帶眷族的人，先按「招募隊員」。'}\n${corps ? `後援隊 ${corps} 人跟在後面。\n` : ''}期限${kit.includes('permit') ? '四' : '三'}天。倒下就失敗${kit.includes('flare') ? '（信號彈可以救一次）' : ''}，補給拿不回來。`)) cmd('w_pexp', { to, sup, corps, kit }); return; }
+        if (confirm(`成立遠征：目標 B${to}，補給 ${sup} 份${kn.length ? `，帶${kn.join('、')}` : ''}，合計 ₣${fmt(tot)}（先從眷族資金付）？\n${((OI.V.px || {}).ids || []).length ? `隊員 ${(OI.V.px.ids || []).length} 位一起出發。` : '現在只有你一個人——要帶眷族的人，先按「招募隊員」。'}\n${corps ? `後援隊 ${corps} 人跟在後面。\n` : ''}${deadline(P, kit.includes('permit'))}倒下就失敗${kit.includes('flare') ? '（信號彈可以救一次）' : ''}，補給拿不回來。`)) cmd('w_pexp', { to, sup, corps, kit }); return; }
       case 'w_pexpq': if (confirm(d.wk === '1' ? '解散遠征？大家的遠征都會結束，剩下的補給拿不回來。' : '退出這支遠征？')) cmd('w_pexpq'); return;
-      case 'w_pexpj': { const sup = +(document.getElementById('wPxJ' + d.wid) || {}).value || 0; if (confirm(`加入這支遠征${sup ? `，多帶 ${sup} 份補給` : ''}？`)) cmd('w_pexpj', { id: d.wid, sup }); return; }
+      case 'w_pexpj': { const sup = +(document.getElementById('wPxJ' + d.wid) || {}).value || 0, e = OI.V?.world?.pexp?.open?.find(x => String(x.id) === d.wid);
+        if (confirm(`加入這支遠征${sup ? `，多帶 ${sup} 份補給` : ''}？${e?.left != null ? `\n期限剩約現實 ${e.left} 分鐘，離線也照走。` : ''}`)) cmd('w_pexpj', { id: d.wid, sup }); return; }
       case 'w_job': return cmd('w_job', { id: d.wid, job: d.wk });
       case 'w_hire': case 'w_reject': return cmd(a, { id: d.wid });
       case 'w_dismiss': if (confirm(`請 ${d.wk} 離開眷族？\n他會改宗到別的小眷族，對你的好感度會下降。`)) cmd('w_dismiss', { id: d.wid }); return;

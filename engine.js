@@ -414,7 +414,7 @@ function priceOf(name) {
 function tickChar(c, now) {
   foldFlush(c);
   safeStair(c);
-  if (c.loc && c.loc.town) potRefill(c); else supply(c);
+  if (c.loc && c.loc.town) { potRefill(c); deliverGuildGear(c); } else supply(c);
   if (c.trip) { tickTrip(c); return; }
   if (c.loc.town) return;
   // 斷線太久：退到安全的角落，不再打怪也不再成長
@@ -649,19 +649,41 @@ function wants(c, it) {
   if (F.grid[it.slot] && F.grid[it.slot][it.q] === false) return false;
   return !(it.f < (F.minF || 0));
 }
-function pickUp(c, it) {
+function pickUp(c, it, reward = false) {
   // 神匠每層一件：已經有同名的，就化成同一級的金核（專家評測二 B5）
   if (it.q === 'myth' && [...c.inv, ...Object.values(c.eq || {})].some((x) => x && x.n === it.n)) {
-    const n = D.rmatName('gold'); c.bag[n] = (c.bag[n] || 0) + D.rtierOfF(it.f || 1);
+    const n = D.rmatName('gold'), box = reward && c.loc.town ? c.mats : c.bag; box[n] = (box[n] || 0) + D.rtierOfF(it.f || 1);
     log(c, 'loot rare q-named', `殘骸裡有件眼熟的東西——「${it.n}」。你已經有一件了，它在手裡碎成了「${n}」。`);
-    return;
+    return 'converted';
   }
   const qn = I.QUALITY[it.q].n;
-  if (!wants(c, it)) { log(c, 'loot skip', `（沒撿：${qn}・${it.n}）`); return; }
-  if (c.inv.length >= INV_MAX) { log(c, 'danger', `背包滿了，${qn}「${it.n}」撿不起來。`); return; }
+  if (!reward && !wants(c, it)) { log(c, 'loot skip', `（沒撿：${qn}・${it.n}）`); return 'filtered'; }
+  if (c.inv.length >= INV_MAX) { if (!reward) log(c, 'danger', `背包滿了，${qn}「${it.n}」撿不起來。`); return 'full'; }
   c.inv.push(it); c.invVer++;
   log(c, 'loot q-' + it.q, `撿到 ${qn}「${it.n}」${it.lines.length ? `（${it.lines.length} 條屬性）` : ''}！`);
   if (it.q === 'myth') emit(`${c.name} 在 B${it.f} 撿到了神匠的傳說裝備「${it.n}」！`); else if (it.q === 'named') emit(`${c.name} 在 B${it.f} 撿到了名品「${it.n}」！`);
+  return 'bag';
+}
+// 已贏得的獎品與角色一起存檔；結算視窗不是領取憑證，也不會重新擲裝備。
+function giveReward(c, it) {
+  const status = pickUp(c, it, true);
+  if (status !== 'full') return status;
+  (c.guildGear || (c.guildGear = [])).push(it);
+  log(c, 'loot', `「${it.n}」由公會代保管，回地面空出裝備格便會領回。`);
+  return 'held';
+}
+function deliverGuildGear(c) {
+  const q = c.guildGear;
+  if (!q || !q.length || !c.loc.town || c.inv.length >= INV_MAX) return;
+  while (q.length && c.inv.length < INV_MAX) {
+    const it = q[0], status = pickUp(c, it, true);
+    q.shift();
+    const row = c.wd?.pexpRes?.items?.find(x => x.id === it.id);
+    if (row) row.status = status;
+    log(c, 'loot', `已領回公會代保管的「${it.n}」${status === 'converted' ? '（重複神匠已換成金核）' : ''}。`);
+  }
+  if (!q.length) delete c.guildGear;
+  H.run('charDirty', c);
 }
 // 找一件裝備：背包或身上
 function findItem(c, id) {
@@ -685,6 +707,7 @@ function equip(c, id) {
   c.invVer++;
   const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
   log(c, 'sys', `裝備了 ${itemName(it)}。`);
+  if (it.slot === 'weapon') AR().refreshPreset(c);
   if (Q.onAct(c, 'equip')) questReady(c);
   return null;
 }
@@ -730,6 +753,7 @@ function unequip(c, slot) {
   delete c.eq[slot]; c.inv.push(it); c.invVer++;
   const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
   log(c, 'sys', `卸下了 ${itemName(it)}。`);
+  if (slot === 'weapon') AR().refreshPreset(c);
   return null;
 }
 const itemName = (it) => it.n + (it.plus ? ` +${it.plus}` : '');
@@ -892,6 +916,7 @@ function gearView(c) {
 // 舊存檔：weapon/armor/acc/owned → 九格＋背包
 function migrate(c) {
   F.init(c);
+  if (c.falnaSeen == null) c.falnaSeen = c.lv > 1 || Object.values(c.st || {}).some(v => v > 0);
   D.rmatFix(c.mats); D.rmatFix(c.bag); // 蒼晶、金核不再分級
   H.run('init', c);
   // 2026-12-05：裝備不要負面詞條，舊的一律拿掉
@@ -907,6 +932,7 @@ function migrate(c) {
     if (w >= 0 && !c.eq[it.slot]) { c.eq[it.slot] = it; want.splice(w, 1); } else c.inv.push(it);
   }
   delete c.weapon; delete c.armor; delete c.acc; delete c.owned;
+  AR().refreshPreset(c); // 很舊的存檔到這裡才有實際武器
 }
 
 // ---------------- 公會任務、天賦 ----------------
@@ -943,6 +969,7 @@ function updateFalna(c) {
   log(c, 'sys', parts.length ? `主神替你更新了恩惠：${parts.join('、')}。` : '主神看了看你的背：「這次沒什麼變化呢。」');
   if (olds.length) log(c, 'sys', `恩惠深處，過去刻下的能力也被往上推了一點：${olds.join('、')}。`);
   if (Q.onAct(c, 'update')) questReady(c);
+  c.falnaSeen = true;
   F.onUpdate(c);
   H.run('update', c);
   c.hp = stats(c).maxhp;
@@ -1009,6 +1036,7 @@ function setTactic(c, o) {
   const t = c.tactic;
   t.potAt = n(o.potAt, t.potAt, 90);
   t.fleeAt = n(o.fleeAt, t.fleeAt, 90);
+  if (o.fleeAt !== undefined) AR().refreshPreset(c);
   t.engageAt = n(o.engageAt, t.engageAt || 0, 100);
   if (o.stopNoPot !== undefined) t.stopNoPot = !!o.stopNoPot;
   if (o.mino === 'fight' || o.mino === 'flee') t.mino = o.mino;
@@ -1095,7 +1123,7 @@ F.bind({ addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: (
   crew: (c) => PY().CO().crew(c), follower: (c) => PY().CO().follower(c), // 真人組隊：突發事件由隊長觸發、全隊共享
   onAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 給外掛模組用的引擎工具（ARCH.md 第 3 節）
-Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp,
+Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawn(c, k), pickUp, giveReward,
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）

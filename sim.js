@@ -1,5 +1,6 @@
 // 模擬器：用真的引擎讓機器人一直掛，量收入、擊殺、倒下、成長。
 // node sim.js --hours 3 --weapon dagger --runs 3
+// 加 --preset 1 可量玩家的預設清單，不讓機器人每趟自行安排戰術。
 'use strict';
 process.env.ORARIO_SIM = '1'; // rival.js：sim 裡宿敵預設不出現
 if (process.argv.includes('--rival')) process.env.ORARIO_RIVAL = '1';
@@ -128,7 +129,7 @@ function mkBot(idx, weapon, world, now, bots) {
     for (const k of arg('nodes', '') ? arg('nodes').split(',') : arg('build', '') ? BUILDS[arg('build')] : CASTER ? ['c_focus', 'c_short', 'c_parallel', 'c_amp', 'c_well', 'c_over', 'c_chain', 'c_crit', 'c_ward', 'c_ks_free', 'c_cap'] : STYLE_PLAN[arg('style', c.wt)]) E.learnTalent(c, k);
     if (CASTER || c.wt === 'staff') for (const k of ['spark', 'lance', 'blaze']) if (!c.arts.spells.includes(k) && c.arts.spells.length < 3 && c.money > AD.SPELLS[k].grim + 2000) E.command(c, { a: 'grim', k });
     if (MAGIC && !c.arts.spells.includes('spark') && c.arts.spells.length < 3 && c.money > 12000) E.command(c, { a: 'grim', k: 'spark' });
-    botGam(c);
+    if (arg('preset', '0') !== '1') botGam(c);
     if (PARTY) { const e = E.command(c, { a: 'p_set', ids: PD.SIM_ALLIES.slice(0, PARTY).map((x) => x.id).filter((id) => !(c.party.down[id] > t)) }); if (e) throw new Error(e); }
     // 像玩家一樣換裝：撿到的裝備比身上好就換，剩下的賣掉；錢夠（留 1000 買藥）就買商店的同類型武器和基本防具
     if (GEAR) {

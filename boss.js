@@ -120,6 +120,8 @@ function tgName(c) {
 function interrupted(c, who) {
   if (!T) return;
   const mv = G.moves[T.k];
+  if (!mv.int) return;
+  if (S.fight) S.fight.lastInterrupt = { who: who || c.name, move: mv.n };
   const L = parts();
   say(L.filter((x) => x !== c), 'feat', `${who || c.name} 打斷了歌利亞的「${mv.n}」！`);
   if (L.includes(c) && who) log(c, 'feat', `${who} 打斷了歌利亞的「${mv.n}」！`);
@@ -287,13 +289,17 @@ function defeat(c, a) {
     log(x, 'loot q-named', `歌利亞崩成了灰，留下：${loot.map(([n, q]) => `${n}×${q}`).join('、')}${x.loc && x.loc.town ? '（已經送進倉庫）' : '（在背包裡，倒下會掉）'}。`);
     let item = null;
     const it = require('./items').rollDrop(H.api.R, F, true, 1.5);
-    if (it) { item = `${require('./items').QUALITY[it.q].n}「${it.n}」`; H.api.pickUp(x, it); }
+    if (it) {
+      const delivery = H.api.giveReward(x, it);
+      item = `${require('./items').QUALITY[it.q].n}「${it.n}」${delivery === 'held' ? '（結算時交公會保管）' : delivery === 'converted' ? '（已換為金核）' : ''}`;
+    }
     P.event(x, null, 'boss', { dmg: Math.round(tm.me), rank: tm.rank, last: lastMe && !a, share });
     for (const e of ent) if (e.cid === x.id && e.ally) P.event(x, e.ally, 'boss', { dmg: Math.round(e.d), rank: ent.indexOf(e) + 1, last: lastKey === e.k });
     const al = P.alive(x).find((y) => ent.some((e) => e.ally === y.id && e.cid === x.id));
     if (al) log(x, 'ally', `${al.n}：${PD.LINES.win[Math.floor(rnd() * PD.LINES.win.length)]}`);
     x.party.res = { n: G.n, title: G.title, secs: Math.round(f.t), total: Math.round(total), board: board.map((b) => ({ ...b, mine: String(b.cid) === String(x.id), cid: undefined })),
-      last: lastName, lastMe, rank: tm.rank, teams: order.length, share: Math.round(share * 1000) / 10, exc, loot: loot.map(([n, q]) => ({ n, q })), item, day, kills: S.kills, t: Date.now() };
+      last: lastName, lastMe, lastInterrupt: f.lastInterrupt || null, rank: tm.rank, teams: order.length, share: Math.round(share * 1000) / 10, exc, loot: loot.map(([n, q]) => ({ n, q })), item, day, kills: S.kills, t: Date.now() };
+    H.run('charDirty', x);
   }
   const names = order.filter((tm) => tm.d > 0).map((tm) => tm.n);
   P.news(`【討伐】${names.join('、') || c.name} 在嘆息大廳打倒了樓層主「${G.n}」！最後一擊：${lastName}。往 B18 的路打開了（大約第 ${day} 天重生）。`);

@@ -46,6 +46,7 @@ function progress(c) {
   if (g.t === 'reach') return { have: Math.min(1, c.maxFloor >= g.f ? 1 : 0), need: 1 };
   if (g.t === 'collect') return { have: Math.min(g.n, ((c.mats || {})[g.item] || 0) + ((c.bag || {})[g.item] || 0)), need: g.n };
   if (g.t === 'act' && g.a === 'levelup') return { have: (c.lv || 1) >= 2 ? 1 : Math.min(1, c.q.p), need: 1 }; // 接任務前就升到 Lv.2 的也算
+  if (g.t === 'act' && g.a === 'update' && c.falnaSeen) return { have: 1, need: 1 };
   return { have: Math.min(g.n, c.q.p), need: g.n };
 }
 const done = (c) => { const p = progress(c); return !!p && p.have >= p.need; };
