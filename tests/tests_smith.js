@@ -41,6 +41,7 @@ t('沒鍛冶原價', c0 - C.money === CN.cost && !C.inv[0].maker);
 B.loc = { town: true }; B.mats = { '火蜥蜴的鱗': 4, '地獄犬的火焰袋': 2, '水妖鳥的羽毛': 3, '毒妖蛆的毒囊': 2, '暗黑菌菇的孢子': 1, '曼陀羅草的根': 2 }; B.money = 1e5;
 t('沒調合不能調', typeof H.first('command', A, { a: 'mix', k: 'fire' }) === 'string');
 t('調抗火', H.first('command', B, { a: 'mix', k: 'fire' }) === null && B.mix.st.fire === 3 && B.mats['火蜥蜴的鱗'] === 2);
+t('調合餘韻', B.log.some((l) => /【調合】/.test(l.s) && /迪安凱特|藥師|藥舖|藥草/.test(l.s)), B.log.map((l) => l.s));
 for (const k of ['cold', 'anti', 'mind']) H.first('command', B, { a: 'mix', k });
 t('四種都調到', B.mix.st.cold === 3 && B.mix.st.anti === 3 && B.mix.st.mind === 3);
 B.loc = { f: 5, zone: 'main' };
@@ -69,6 +70,9 @@ t('熟練多一瓶', B.mix.st.mind === 2 + 4, B.mix.st.mind);
   B.mixN = 19; B.mats = { '曼陀羅草的根': 2 }; SM.mix(B, 'mind');
   t('調合稱號不重複', B.wd.mixT.filter((x) => x === '迪安凱特認得的藥師').length === 1 && B.log.filter((l) => /迪安凱特認得的藥師/.test(l.s)).length === nTitle);
 }
+{ B.wd = B.wd || {}; B.wd.god = 'dian'; B.log = []; B.mats = { '曼陀羅草的根': 2 }; B.money = 1e5;
+  t('迪安凱特成員調合餘韻', SM.mix(B, 'mind') === null && B.log.some((l) => /【調合】/.test(l.s) && /治療院|迪安凱特|米亞赫/.test(l.s)), B.log.map((l) => l.s));
+  B.wd.god = 'hestia'; }
 // 畫面
 const v = H.merge('view', A); t('view smith', v.smith && v.smith.picks === 2);
 const v2 = H.merge('view', B); t('view mix', v2.mixv && v2.mixv.list.length === 4 && (v2.mixv.titles || []).includes('迪安凱特認得的藥師'));
