@@ -29,10 +29,11 @@ function pickFams() {
   const pcN = (k) => A.chars().filter((c) => A.wdOf(c).god === k).length; // 眷族裡的冒險者也算人數
   const pcF = [...new Set(A.chars().map((c) => A.wdOf(c).god).filter(Boolean))].filter((k) => k !== 'thanatos' && fit(k).length + pcN(k) >= ML.minU);
   const n = A.rnd() < ML.p3 ? 3 : ML.sides;
-  const L = pcF.sort(() => A.rnd() - .5).slice(0, n);
+  const SH = (L_) => require('./squad').shuf(L_, A.rnd); // 均勻洗牌（sort 亂數比較會偏向原本排前面的）
+  const L = SH(pcF).slice(0, n);
   const ref = L.length ? L.reduce((a, k) => a + avgLv(fit(k)), 0) / L.length : 1 + A.rnd() * 2;
   const cand = Object.keys(WD.FAMS).filter((k) => k !== 'thanatos' && !L.includes(k) && fit(k).length >= ML.minU + 1)
-    .map((k) => ({ k, d: Math.abs(avgLv(fit(k)) - ref) })).sort((a, b) => a.d - b.d).slice(0, ML.near).sort(() => A.rnd() - .5);
+    .map((k) => ({ k, d: Math.abs(avgLv(fit(k)) - ref) })).sort((a, b) => a.d - b.d).slice(0, ML.near); SH(cand);
   while (L.length < n && cand.length) L.push(cand.shift().k);
   return L.length >= 3 ? L : null;
 }

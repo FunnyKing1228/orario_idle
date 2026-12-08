@@ -88,7 +88,7 @@ function leave(sc, day) {
     }
   }
   for (const c of A.chars()) { const d = A.wdOf(c); if (d.schYr === sc.yr && (d.schHostN || 0) >= FEST.hostN && title(c, FEST.title)) A.inbox(c, `【學區】學生們在甲板上朝你喊：「下次也要來喔！」——你得到稱號「${FEST.title}」。`, 'loot ev'); }
-  sc.ret = sc.stu.filter((s) => !s.gone).sort(() => A.rnd() - .5).slice(0, SCH.ret).map((s) => ({ ...s, lv: Math.min(3, s.lv + 1), host: {}, int: {}, vis: null, back: (s.back || 0) + 1 }));
+  sc.ret = require('./squad').shuf(sc.stu.filter((s) => !s.gone), A.rnd).slice(0, SCH.ret).map((s) => ({ ...s, lv: Math.min(3, s.lv + 1), host: {}, int: {}, vis: null, back: (s.back || 0) + 1 }));
   A.addNews(`【學區】${A.pick(LINES.leave)}`, 'w', true);
   sc.hist = [...(sc.hist || []), { yr: sc.yr, d: day, stu: sc.stu.map((s) => ({ n: s.n, lv: s.lv, pot: s.pot, gone: s.gone ? A.famN(s.gone) : null })) }].slice(-5);
   sc.st = 'idle'; sc.at = day + SCH.every; sc.stu = []; sc.end = null; sc.fest = false;
@@ -251,7 +251,7 @@ function mock(c) {
   if (!c.loc || !c.loc.town) return '要在地面才能比。';
   if (!d.god) return '要先加入眷族。';
   if (d.schMock === day) return '今天已經比過了。';
-  const L = [...sc.stu].sort(() => A.rnd() - .5).slice(0, MOCK.n); if (!L.length) return '沒有學生。';
+  const L = require('./squad').shuf([...sc.stu], A.rnd).slice(0, MOCK.n); // 均勻洗牌 if (!L.length) return '沒有學生。';
   const avg = L.reduce((a, s) => a + s.lv, 0) / L.length, p = A.clamp(.55 + .15 * ((c.lv || 1) - avg), .2, .95), win = A.rnd() < p;
   for (const s of L) s.aff[c.id] = Math.min(100, (s.aff[c.id] || 0) + (win ? MOCK.winAff : MOCK.loseAff));
   sp(c, win ? MOCK.winP : MOCK.loseP); d.schMock = day;

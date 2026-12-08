@@ -367,4 +367,4 @@ function royalPlan(sides, rnd) {
   for (const sd of sides) { const U = sd.units.map((u) => mkUnit(u, sd.k)); const st = pickStrat(U, sd.cmd, null, rnd); deploy(U, st.k); o[sd.k] = { strat: st.k, lanes: Object.fromEntries(U.map((u) => [u.id, u.lane])), U }; }
   return o;
 }
-module.exports = { royal, royalPlan, plan, battle, openBattle, tickBattle, closeBattle, liveFrame, setHold, dropUnit, findUnit, canAct, STRAT, LANES, pickStrat, deploy, mkUnit, pw, HPK, MAX_R };
+module.exports = { shuf, royal, royalPlan, plan, battle, openBattle, tickBattle, closeBattle, liveFrame, setHold, dropUnit, findUnit, canAct, STRAT, LANES, pickStrat, deploy, mkUnit, pw, HPK, MAX_R };
