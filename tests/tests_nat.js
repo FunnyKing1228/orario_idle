@@ -82,6 +82,11 @@ t('眷族第一：點數和謝禮', W.fam[P2.wd.god].pts > fp2 && P2.wd.inbox.so
 t('沒打倒人的信不寫 ₣0', !c.wd.inbox.some((m) => /₣0|0 個敵人/.test(m.s)) && c.wd.inbox.some((m) => /一個敵人都沒能打倒/.test(m.s)), JSON.stringify(c.wd.inbox.slice(-1)));
 t('上新聞', JSON.stringify(W.news).includes('城外的戰場') || JSON.stringify(W.news).includes('吃了敗仗'));
 t('畫面', Z.nwView(c) && Z.nwView(c).res);
+{ const V = Z.nwView(c).scene, S = V && V.scene; // 城外的戰況看得到過程，勝負跟結算一樣
+  t('城外戰況：有重播', S && S.f.length > 3 && S.u.some((u) => u.s === 'a') && S.u.some((u) => u.s === 'b'), V);
+  t('城外戰況：出陣的冒險者在歐拉麗那邊', S.u.some((u) => u.s === 'b' && u.p && u.n === P2.name));
+  const last = S.f[S.f.length - 1], aliveOf = (k) => S.u.filter((u, i) => u.s === k && last.h[i] > 0).length;
+  t('城外戰況：結果跟勝負一樣', W.nw.res.win ? aliveOf('b') > 0 && aliveOf('a') === 0 || aliveOf('b') >= aliveOf('a') : aliveOf('a') >= aliveOf('b'), [W.nw.res.win, aliveOf('a'), aliveOf('b')]); }
 // 切磋大會
 W.nwLast = 0; const natS = X.natW(); natS.altena.rel = 80; W.nw.doneAt = -9; let got = null; for (let i = 0; i < 300 && !(W.nw && W.nw.kind === 'cup' && W.nw.st === 'ann'); i++) { W.nwLast = 0; W.nw.st = 'done'; Z.nwCheck(); }
 t('友好國會辦切磋大會', W.nw.kind === 'cup' && W.nw.st === 'ann', JSON.stringify(W.nw && W.nw.kind));

@@ -584,8 +584,9 @@
 
   // U4 學術交流祭（academy.js）
   // Y5 大亂戰
-  let meleeOpen = false;
-  document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('[data-mlopen]')) { meleeOpen = e.target.open; if (meleeOpen) requestAnimationFrame(() => { for (const id of Object.keys(SCN)) sceneArrows(id); }); } }, true);
+  // 收合的戰況：畫面重畫時記得開著的那幾個（各場的 id）
+  const BSOPEN = new Set();
+  document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.bsopen; if (!k) return; if (e.target.open) { BSOPEN.add(k); requestAnimationFrame(() => { for (const id of Object.keys(SCN)) sceneArrows(id); }); } else BSOPEN.delete(k); }, true);
   function meleeHtml(Ml, town) {
     if (!Ml || (!Ml.cur && !Ml.last && Ml.next == null)) return '';
     let h = '<div class="cardh">大亂戰 <span class="dim small">三到四個眷族同時上場・沒有盟友</span></div>';
@@ -598,7 +599,7 @@
       else h += '<div class="dim small">你的眷族這次不在名單上，參戰的眷族裡也沒有跟你有交情的。</div>';
       if (C.ppl.length) h += `<div class="dim small">上過場的冒險者：${C.ppl.map((p) => `${esc(p.n)}（${p.beat}）`).join('、')}</div>`;
     } else if (Ml.next != null) h += `<div class="dim small">下一場大約 ${Ml.next} 天後。</div>`;
-    if (Ml.last && Ml.last.scene) h += `<details class="mt" ${meleeOpen ? 'open' : ''} data-mlopen><summary class="small">觀看上一場的戰況</summary>${sceneHtml('ml' + Ml.last.id, Ml.last.scene, Ml.last.names, Ml.last.mine, '')}</details>`;
+    if (Ml.last && Ml.last.scene) h += `<details class="mt" ${BSOPEN.has('ml') ? 'open' : ''} data-bsopen="ml"><summary class="small">觀看上一場的戰況</summary>${sceneHtml('ml' + Ml.last.id, Ml.last.scene, Ml.last.names, Ml.last.mine, '')}</details>`;
     if (Ml.last) h += `<div class="small mt">上一場（第 ${Ml.last.day} 天）：${Ml.last.rank.map((r, i) => `<span class="${r.me ? 'gold' : ''}">${i + 1}. ${esc(r.n)}</span>`).join('　')}${Ml.last.mvp ? `<span class="dim">・最亮眼：${esc(Ml.last.mvp)}</span>` : ''}</div>`;
     return h;
   }
@@ -679,6 +680,7 @@
             if (Nw.st !== 'done' && Nw.myFam && Nw.myFam.pos > 5) h += `<div class="row small"><span class="wrkp">${Nw.myFam.pos}</span><b class="gold">${esc(Nw.myFam.n)}</b><span class="sp"></span><span>${Nw.myFam.v}</span></div>`;
           }
           if (Nw.res) h += `<div class="small gold">${war ? (Nw.res.win ? '歐拉麗守住了！' : '歐拉麗吃了敗仗……') : Nw.res.champ ? `第一名：${esc(Nw.res.champ)}` : '沒有人參加。'}</div>`;
+          if (Nw.scene && Nw.scene.scene) h += `<details class="mt" ${BSOPEN.has('nw') ? 'open' : ''} data-bsopen="nw"><summary class="small">觀看城外的戰況</summary>${sceneHtml('nw' + String(Nw.scene.id).replace(/\W/g, '_'), Nw.scene.scene, { a: Nw.scene.aN, b: '歐拉麗' }, 'b', '')}</details>`;
           h += '</div>';
         }
         if (WH.acad) h += acadHtml(WH.acad, town);

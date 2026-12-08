@@ -3492,6 +3492,7 @@ function nwEnd(E_) {
   if (E_.kind === 'war') {
     const our = natPow(O.n, O.avg) * .4 * (.8 + rnd() * .4) + sum * 120, their = natPow(s.pop, s.avg) * .6 * (.8 + rnd() * .4);
     const win = our >= their; E_.res = { win, sum };
+    try { E_.scene = nwScene(E_, ppl, win); } catch (_) { E_.scene = null; }
     s.rel = clamp(s.rel + (win ? 25 : 10), -100, 100); s.pop = Math.round(s.pop * (win ? .93 : .98));
     addNews(win ? `【世界】${N.n}軍撤退了！歐拉麗守住了。${ppl.length ? `城外的戰場上，${ppl.slice(0, 3).map(([, r]) => r.n).join('、')} 打得最兇。` : '這次大眷族一手包辦，冒險者們都沒出場。'}` : `【世界】歐拉麗吃了敗仗……${N.n}軍搶走了一批魔石才撤退。魔石的收購價會低迷一陣子。`, 'nat', true);
     if (!win) marketShock(Object.keys(W.mkt).filter(() => rnd() < .1).slice(0, 5), -.15, `${N.n}的掠奪`);
@@ -3513,11 +3514,28 @@ function nwEnd(E_) {
     }
   }
 }
+// 城外戰場的戰況（使用者 12-08：任何戰鬥都要看得到過程）：大眷族的主力＋出陣的冒險者 對 外國的軍隊，勝負照上面算的結果
+const NW_RANK = ['百人隊長', '重裝兵', '長槍兵', '弓兵', '騎兵', '魔導士', '盾兵', '斥候'];
+function nwScene(E_, ppl, win) {
+  const N = WD.NATIONS[E_.k];
+  const pcs = ppl.map(([id]) => chars().find((o) => o.id === id)).filter(Boolean).slice(0, 6).map(pcUnit);
+  const top = W.npcs.filter((n) => alive(n) && n.st !== 'exp' && n.st !== 'hurt' && !n.trap && n.fam && n.fam !== 'thanatos').sort((x, y) => (y.lv || 1) - (x.lv || 1)).slice(0, Math.max(6, 12 - pcs.length))
+    .map((n, i) => ({ id: n.id, n: `${n.n}（${famN(n.fam)}）`, lv: n.lv || 1, tier: npcTier(n), role: n.role || (i % 3 === 2 ? 'back' : 'front'), cmd: i === 0 }));
+  const B_ = [...top, ...pcs], avg = B_.reduce((t, u) => t + u.lv, 0) / B_.length, n = Math.max(8, B_.length + 2);
+  let r = null;
+  for (let k = 0; k < 10; k++) {
+    const lv = Math.max(1, Math.round(avg + (win ? -1 : 1) * (k / 3)));
+    const A_ = Array.from({ length: n }, (_, i) => ({ id: 'nw' + i, n: `${N.n}的${NW_RANK[i % NW_RANK.length]}${i >= NW_RANK.length ? '・' + (Math.floor(i / NW_RANK.length) + 1) : ''}`, lv: i === 0 ? lv + 1 : lv, tier: 1, role: i % 4 === 3 ? 'heal' : i % 3 === 2 ? 'back' : 'front', cmd: i === 0 }));
+    r = SQ().battle({ a: A_, b: B_, mode: 'annihilate', rnd, nameA: `${N.n}軍`, nameB: '歐拉麗', lead: { a: A_[0].n, b: top[0] && top[0].n } });
+    if ((r.win === 'b') === win) break;
+  }
+  return r && r.scene ? { scene: r.scene, aN: `${N.n}軍`, rounds: r.rounds } : null;
+}
 function nwView(c) {
   const E_ = W.nw; if (!E_ || (E_.st === 'done' && clock().day - E_.doneAt > 1)) return null;
   const N = WD.NATIONS[E_.k];
   return { kind: E_.kind, n: N.n, st: E_.st, signed: !!(E_.sign && E_.sign[c.id]), left: Math.max(0, Math.round((E_.at - W.sec) / 60)), went: !!E_.who[c.id], my: E_.who[c.id] ? E_.who[c.id].best : null,
-    ppl: Object.values(E_.who).sort((a, b) => b.best - a.best).slice(0, 5).map((r) => ({ n: r.n, best: r.best })), res: E_.res || null, foes: E_.foes.map((e) => ({ n: e.n, lv: e.lv })),
+    ppl: Object.values(E_.who).sort((a, b) => b.best - a.best).slice(0, 5).map((r) => ({ n: r.n, best: r.best })), res: E_.res || null, scene: E_.st === 'done' && E_.scene ? { id: E_.id || E_.k + E_.doneAt, ...E_.scene } : null, foes: E_.foes.map((e) => ({ n: e.n, lv: e.lv })),
     fam: (E_.st === 'done' ? (E_.famTop || []) : nwFamRank(E_).slice(0, 5)).map((f) => ({ ...f, me: f.k === wdOf(c).god })), myFam: (() => { const FR = nwFamRank(E_), i = FR.findIndex((f) => f.k === wdOf(c).god); return i >= 0 ? { pos: i + 1, n: FR[i].n, v: FR[i].v } : null; })() };
 }
 // ---------------- 人口成長與移入（N4）----------------
