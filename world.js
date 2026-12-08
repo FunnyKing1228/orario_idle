@@ -1284,17 +1284,26 @@ function escTick(c, p) {
   if (!e.on) return;
   if (!c.mons.length) e.hp = Math.min(e.max, e.hp + e.max * .02 * TICK);
   if (e.potCd > 0) e.potCd -= TICK;
+  if (e.cd > 0) e.cd -= TICK;
   if (e.hp < e.max * .35 && !(e.potCd > 0) && c.potions > 0) { c.potions--; e.hp = Math.min(e.max, e.hp + e.max * .5); e.potCd = 10; A.log(c, 'me', `你把一瓶回復藥水塞給${e.who}。（剩 ${c.potions} 瓶）`); }
 }
 // 怪物出手時：有一定機率改打委託人（挑釁中不會）
 function escHit(c, m, rel) {
   const d = c.wd, e = d && d.esc; if (!e || !e.on || m.ext || m.co || !c.loc || c.loc.town || (m.taunt > 0)) return false;
   if ((c.arts && c.arts.st && c.arts.st.guard && c.arts.st.guard.t > 0) && rnd() < .5) return false; // 防禦姿態：守在他前面
-  if (rnd() >= ESC_TG * e.tk) return false;
+  if (e.cd > 0) return false; // 剛挨了一下：你已經擋到他前面
+  const pk = ESC_TG * e.tk * (m.eng ? .3 : 1) * ((c.party && c.party.mem || []).some((a) => a.hp > 0) ? .7 : 1); // 正在跟你纏鬥的怪很少轉頭；有隊友幫忙看著更少
+  if (rnd() >= pk) return false;
   let dm = Math.max(1, Math.round(m.atk * (rel ? rel.k : 1) * (.85 + rnd() * .3) * .8));
   if (rel && rel.mag && !rel.warned) dm = Instant.single(e.max, dm);
-  e.hp -= dm;
-  A.log(c, 'danger', `${m.n} 衝向${e.who}！${rel ? `「${rel.n}」` : ''}打中了他（${fmt(dm)}）。${e.hp > 0 ? (e.pers === '膽小' ? '「哇啊啊！」' : '') : ''}`);
+  // 最後一下：你還站得穩，就撲過去替他擋（每趟一次）
+  if (e.hp - dm <= 0 && !e.saved && c.hp > A.stats(c).maxhp * .3) {
+    e.saved = 1; e.cd = 6; const take = Math.min(dm, c.hp - 1); c.hp -= take;
+    A.log(c, 'danger ev', `${m.n} 朝${e.who}撲過去——你撞開了牠，替他挨下這一下（${fmt(take)}）。${e.who}縮到你身後：「對、對不起……」`);
+    return true;
+  }
+  const h0 = e.hp; e.hp -= dm; e.cd = 4;
+  A.log(c, e.hp < e.max * .5 && h0 >= e.max * .5 ? 'danger ev' : 'danger', `${m.n} 繞過你衝向${e.who}！${rel ? `「${rel.n}」` : ''}打中了他（${fmt(dm)}）。${e.hp > 0 ? (e.hp < e.max * .5 && h0 >= e.max * .5 ? `${e.who}踉蹌了一下，臉色發白。` : e.pers === '膽小' ? '「哇啊啊！」' : '') : ''}`);
   if (e.hp <= 0) escFail(c, `${e.who}倒下了，被路過的冒險者抬回地面。`);
   return true;
 }

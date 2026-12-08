@@ -142,6 +142,7 @@ function addThreat(c, m, who, v) {
 function onPlayerHit(c, m, d) {
   if (m.ext) BO().credit(c, null, d);
   if (m.co) CO().credit(c, m, d);
+  m.eng = 1; // 跟你纏鬥中（護衛委託：比較不會轉去打委託人）
   if (!m.ext && !m.co && !alive(c).length) return;
   addThreat(c, m, 'me', d * meK(c));
 }

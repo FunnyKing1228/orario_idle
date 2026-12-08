@@ -26,8 +26,10 @@ t('回地面完成', !A.wd.esc && A.money - m0 === e.rew, A.money - m0);
 // 被打倒＝失敗
 e = mkE('scholar', 6); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 6, zone: 'main' };
 const g0 = A.wd.guild; const mon = { k: 'goblin', n: '哥布林', atk: 99999, hp: 10 };
-let hit = false; for (let i = 0; i < 200 && A.wd.esc; i++) hit = X.escHit(A, mon, null) || hit;
+A.hp = E.stats(A).maxhp; let hit = false, saved = false;
+for (let i = 0; i < 400 && A.wd.esc; i++) { const h = A.hp; hit = X.escHit(A, mon, null) || hit; if (A.hp < h) saved = true; if (A.wd.esc) A.wd.esc.cd = 0; }
 t('怪會打委託人', hit);
+t('致命的一下：你替他擋了一次', saved && A.hp >= 1);
 t('倒下就失敗', !A.wd.esc && A.wd.guild < g0 && W.escMem[e.who] >= 1);
 // 挑釁時不會打
 e = mkE('scholar', 6); A.loc = { town: true }; cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 6, zone: 'main' };
@@ -36,6 +38,13 @@ t('挑釁中不打委託人', !any && A.wd.esc);
 // 藥水
 A.wd.esc.hp = 1; A.potions = 5; X.escTick(A, E.stats(A));
 t('分藥水', A.potions === 4 && A.wd.esc.hp > 1);
+// 正在跟你纏鬥的怪：比較少轉頭打委託人；剛挨一下之後有空檔
+{ let n0 = 0, n1 = 0; const sp = (m) => { if (!A.wd.esc) return; A.wd.esc.hp = 1e9; A.wd.esc.cd = 0; return X.escHit(A, m, null); };
+  for (let i = 0; i < 3000; i++) { if (sp({ ...mon, atk: 1 })) n0++; if (sp({ ...mon, atk: 1, eng: 1 })) n1++; }
+  t('纏鬥中的怪少很多', n1 < n0 * .5 && n1 > 0, [n0, n1]);
+  A.wd.esc.cd = 0; let k = 0; for (let i = 0; i < 300; i++) if (X.escHit(A, { ...mon, atk: 1 }, null)) k++;
+  t('挨一下之後你擋到他前面（不會連續被打）', k === 1, k);
+  A.wd.esc.cd = 4; for (let i = 0; i < 10; i++) X.escTick(A, E.stats(A)); t('空檔會過去', !(A.wd.esc.cd > 0)); A.wd.esc.hp = 5; }
 // 玩家倒下＝失敗
 A.loc = { town: true }; H.run('town', A, true);
 t('玩家倒下失敗', !A.wd.esc);
