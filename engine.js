@@ -195,7 +195,7 @@ function spawn(c, forceK) {
   F.decorate(c, m);
   if (H.api.ecoSpawn && !forceK) H.api.ecoSpawn(c, m); // 地城的生態：區域之主
   if (!forceK) H.run('spawned', c, m); // Y3 樓層的特別種（named.js）
-  if (m.elite || m.k === 'mino' || m.named) {} // 強化種、牛頭人在 fun.js 另外寫紀錄；特別種在 named.js
+  if (m.elite || m.k === 'mino' || m.named || b.hidden) {} // 強化種、牛頭人在 fun.js 另外寫紀錄；特別種在 named.js
   else if (m.rare) { log(c, 'rare', `稀有怪物 ${m.n} 出現了！`, 1); emit(`${c.name} 在 B${f} 遇到了稀有怪物「${m.n}」。`); }
   else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));
   AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
@@ -217,6 +217,7 @@ const PY = () => PM || (PM = require('./party'));
 function strike(c, p, m, mul, verb, aoe, o) { return AR().strike(c, p, m, mul, verb, aoe, o); }
 
 function kill(c, m) {
+  if (m.rival && H.first('rivalDown', c, m)) return; // Y4 宿敵不會死（rival.js）
   if (m.rise && !m.co && m.lastEl !== 'fire' && m.lastEl !== 'light') { // 骸骨區：火和光以外，骨頭會再拼起來
     m.hp = Math.round(m.maxhp * m.rise); delete m.rise; m.atb = 0;
     log(c, 'enemy', `${m.n} 散落的骨頭喀啦喀啦地拼了回去，又站了起來！`); return;
@@ -1078,4 +1079,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./race', './expsquad', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './msword', './mwep', './accfx', './school', './academy', './cmdexp', './named', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./race', './expsquad', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './msword', './mwep', './accfx', './school', './academy', './cmdexp', './named', './rival', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

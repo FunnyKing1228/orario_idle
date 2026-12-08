@@ -1,0 +1,61 @@
+'use strict';
+// Y4 宿敵「黑角」：找上門的條件、數值照你算、一擊上限、被放過、打贏得偉業不會死、成長、紀錄
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_rival_tmp';
+const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), RV = require(ROOT + '/rival'), AR = require(ROOT + '/arts');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+const c = E.newChar('rv', 'rv', 'spear'); c.online = true; c.lastSeen = Date.now(); c.lv = 2; c.maxFloor = 8; c.sess = { start: Date.now(), secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 };
+const P = RV.RV, p0 = P.p; P.p = 1;
+const hunt = (f) => { c.loc = { f, zone: 'main' }; c.mons = []; c.state = 'hunt'; c.trip = null; c.hp = E.stats(c).maxhp; };
+const kill = () => H.run('kill', c, { k: 'goblin', lv: 1 });
+const has = () => (c.mons || []).find((m) => m.rival);
+
+// 1. 什麼時候不會來
+hunt(2); kill(); t('B2 不會來', !has());
+hunt(5); c.hp = E.stats(c).maxhp * .5; kill(); t('血不夠不會來', !has());
+hunt(5); c.coop = { id: 'x' }; kill(); t('組隊不會來', !has()); c.coop = null;
+hunt(5); c.mons = [{ k: 'goblin', hp: 5 }]; kill(); t('還有怪在打不會來', !has());
+// 2. 來了：長槍的先手刺不會秒掉牠
+hunt(5); kill(); const m = has();
+t('一個人在 B5：黑角找上門', !!m && c.rival.on === 1);
+t('先手一擊之後還有血（不會開場就倒）', m && m.hp > m.maxhp * .9, m && [m.hp, m.maxhp]);
+t('只有牠一隻', c.mons.length === 1);
+t('第一次的台詞', c.log.some((l) => (l.s || '').includes('跟我打')));
+const st = E.stats(c);
+t('牠很耐打（要砍 40 下以上）', m.maxhp / st.atk >= 40, [m.maxhp, st.atk]);
+t('等級比你高', m.lv === c.lv + 1);
+// 3. 冷卻：同一場不會再來第二隻
+kill(); t('不會疊第二隻', c.mons.filter((x) => x.rival).length === 1);
+// 4. 一擊上限
+{ const a0 = m.atk; m.atk = 1e7; let worst = 0;
+  for (let i = 0; i < 30; i++) { c.hp = st.maxhp; c.arts.st = {}; c.arts.md = 0; AR.hitPlayer(c, m, st); worst = Math.max(worst, st.maxhp - c.hp); }
+  m.atk = a0; t('一擊最多一成二', worst > 0 && worst <= st.maxhp * P.cap + 1, [worst, st.maxhp]); c.hp = st.maxhp; }
+// 5. 血到三成：被放過，不會倒
+{ const k0 = c.rival.k; c.hp = st.maxhp * .25; H.run('combatTick', c, st);
+  t('三成以下：牠收刀', !has() && c.rival.on === 0 && c.rival.l === 1);
+  t('你沒倒下', c.hp > 0);
+  t('牠變強了一點', c.rival.k > k0 && c.rival.k < k0 * 1.05, c.rival.k); }
+// 6. 冷卻內不再來；冷卻過了再來
+hunt(5); kill(); t('冷卻內不會再來', !has());
+c.rival.last -= P.cd + 1; hunt(5); kill(); const m2 = has();
+t('冷卻過了又來', !!m2);
+t('第二次的台詞不一樣', !c.log[c.log.length - 1].s.includes('跟我打') || c.log.some((l) => /找到你了|繼續|你變強了/.test(l.s || '')));
+t('第二次比第一次強', m2.maxhp > m.maxhp, [m2.maxhp, m.maxhp]);
+// 7. 打贏：攔下 kill，牠不會死、給偉業
+{ const e0 = c.exc || 0, k0 = c.rival.k; c.hp = st.maxhp; m2.hp = 0;
+  const r = H.first('rivalDown', c, m2);
+  t('rivalDown 攔下（牠不會死）', r === true && !has());
+  t('贏了：偉業 6（第一次多 2）', Math.abs((c.exc || 0) - e0 - (P.exc + P.firstExc)) < .01, [c.exc, e0]);
+  t('紀錄：一勝一放過', c.rival.w === 1 && c.rival.l === 1 && c.rival.n === 2, c.rival);
+  t('輸了以後牠練得更兇（+8%）', Math.abs(c.rival.k / k0 - (1 + P.growLose)) < 1e-6, c.rival.k / k0);
+  t('偉業紀錄有寫', (c.excLog || []).some((x) => x.why.includes('黑角'))); }
+// 8. 回城＝退開
+c.rival.last -= P.cd + 1; hunt(5); kill(); t('又來了', !!has());
+H.run('town', c); t('回城：算退開', c.rival.on === 0 && c.rival.n === 3 && c.rival.log[c.rival.log.length - 1].res === 'flee');
+// 9. 畫面
+{ const v = H.merge('view', c).rival; t('畫面有紀錄', v && v.n === 3 && v.w === 1 && v.l === 1 && v.log[0].res === 'flee', v); }
+// 10. sim 裡預設不出現（紅線數字不變）
+{ process.env.ORARIO_SIM = '1'; c.rival.last = null; hunt(5); kill(); t('sim 預設不出現', !has()); delete process.env.ORARIO_SIM; }
+P.p = p0;
+console.log(`rival: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

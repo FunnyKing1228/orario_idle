@@ -1,6 +1,8 @@
 // 模擬器：用真的引擎讓機器人一直掛，量收入、擊殺、倒下、成長。
 // node sim.js --hours 3 --weapon dagger --runs 3
 'use strict';
+process.env.ORARIO_SIM = '1'; // rival.js：sim 裡宿敵預設不出現
+if (process.argv.includes('--rival')) process.env.ORARIO_RIVAL = '1';
 const E = require('./engine');
 const D = require('./data');
 const AD = require('./artsdata');
@@ -205,6 +207,8 @@ for (const w of WEAPONS) {
   console.log(`\n=== ${D.WEAP[w].n} ===  （每小時：最深層、這小時賣得的法利、這小時擊殺、能力總和；最後的力/耐/靈/敏/魔）`);
   for (let r = 0; r < RUNS; r++) {
    for (const { rows, c, lvAt, downs } of run(w, 1000 + r * 7919)) {
+    if (process.env.ORARIO_RIVAL === '1' && c.rival) { const S = c.rival.st || [], avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0), W_ = S.filter((x) => x.how === 'win'), L_ = S.filter((x) => x.how === 'lose');
+      console.log(`宿敵 #${r + 1}：${S.length} 場  贏 ${W_.length}  被放過 ${L_.length}  走 ${S.length - W_.length - L_.length}  平均 ${avg(S.map((x) => x.dur)).toFixed(0)} 秒  最低血量 ${(avg(S.map((x) => x.min)) * 100).toFixed(0)}%  最後強度 ×${c.rival.k.toFixed(2)}  ${S.map((x) => x.how[0] + x.dur).join(' ')}`); }
     const faints = c.faintN || 0;
     if (arg('dump', '0') === '1') { const p = E.stats(c); console.log('DUMP', JSON.stringify({ lv: c.lv, maxF: c.maxFloor, hp: p.maxhp, atk: +p.atk.toFixed(1), def: +p.def.toFixed(1), spd: Math.round(p.spd), dex: Math.round(p.dex), crit: +p.crit.toFixed(2), matk: +p.matk.toFixed(1), pot: c.potions, money: c.money, gear: Object.values(c.eq).filter(Boolean).map((x) => x.n).join('/') })); }
     console.log(`#${r + 1} ` + rows.map((x) => `${x.h}h ${x.floor} 倒${x.fN} 收${x.inc} 殺${x.kph} Σ${x.total} 任${x.q} L${x.lv}偉${x.exc}技${x.sk}`).join(' | ') + `  最後 ${rows.at(-1).st} ${rows.at(-1).g}  （紀錄裡的倒下 ${faints}）升級時間 ${JSON.stringify(lvAt)} 技能 ${c.skills.join(',')} 計數 ${JSON.stringify(c.cnt)} 流派 ${Object.keys(c.arts.sn).join(',')} 魔法 ${c.arts.spells.join(',')} 熟練 ${Math.floor(c.arts.mastery[c.wt])}${PARTY ? ` 隊友倒下 ${downs}` : ''} 節點熟練 ${JSON.stringify(Object.fromEntries(Object.keys(c.arts.sn).map((k) => [k, Math.floor((c.arts.nm || {})[k] || 0)])))} 組合 ${JSON.stringify(c.arts.cc || {})}`);
