@@ -43,14 +43,15 @@ test('新角色與舊預設直接採用短刀本能，不需先自訂、重設�
 test('舊手排不自動切換；自願試用後跨讀檔、解鎖、換武器仍能原樣還原', () => {
   let c = mk();
   const rules = [{c:'always',x:null,a:'art:d_back',off:true},{c:'always',x:null,a:'guard',off:false}];
-  cmd(c,'gam',{list:rules}); c = reload(c);
+  // 上一版手排是全武器共用；升版後各自保留一份，不是建一個新版角色假裝舊檔。
+  delete c.arts.byWeapon; c.arts.gam = rules; c.arts.custom = true; c = reload(c);
   assert.deepEqual(view(c),{supported:true,active:false,favorite:null,savedCustom:true});
   assert.equal(mode(c,true), null); assert.equal(mode(c,true),null);
   assert.equal(fav(c,'d_finale'),null); c = reload(c); A.refreshPreset(c);
   assert.deepEqual(view(c),{supported:true,active:true,favorite:'d_finale',savedCustom:true});
   const dagger = c.eq.weapon, sw = E.fromGear('sword'); c.inv.push(sw);
   assert.equal(E.equip(c,sw.id),null);
-  assert.deepEqual(view(c),{supported:false,active:false,favorite:null,savedCustom:true});
+  assert.deepEqual(view(c),{supported:true,active:false,favorite:null,savedCustom:true});
   assert.deepEqual(c.arts.gam,rules); assert.equal(E.equip(c,dagger.id),null);
   assert.equal(view(c).favorite,'d_finale'); assert.equal(mode(c,false),null);
   hunt(c); foe(c); act(c); assert.ok(c.arts.st.guard); assert.deepEqual(c.arts.gam,rules);
@@ -68,17 +69,17 @@ test('清單可以是空的；不合法的更新不能改到模式、偏好、�
   cmd(c,'gam',{list:[]}); mode(c,true); mode(c,false); assert.deepEqual(c.arts.gam,[]);
   assert.equal(view(c).savedCustom,true); assert.equal(view(c).active,false);
 });
-test('副手短刀不會啟用本能；別的主武器恢復預設不清除短刀偏好', () => {
+test('副手短刀不會套用短刀偏好；別的主武器恢復預設不清除短刀偏好', () => {
   const c=mk(), dagger=c.eq.weapon, sw=E.fromGear('sword'); c.inv.push(sw);
   fav(c,'d_throat'); assert.equal(E.equip(c,sw.id),null); assert.equal(E.equipOff(c,dagger.id),null);
-  assert.equal(view(c).supported,false); assert.equal(cmd(c,'gamreset'),null);
+  assert.equal(view(c).favorite,null); assert.equal(cmd(c,'gamreset'),null);
   assert.equal(E.unequip(c,'shield'),null); assert.equal(E.equip(c,dagger.id),null);
   assert.equal(view(c).favorite,'d_throat');
 });
-for (const w of ['sword','spear','heavy','staff']) test('其他主武器保留原預設及手排：'+w, () => {
+for (const w of ['sword','spear','heavy','staff']) test('其他主武器一樣有自動戰術，也能用原本的進階清單：'+w, () => {
   const c=mk(w), old=A.defGam(c);
-  assert.equal(view(c).supported,false); assert.equal(view(c).active,false);
-  assert.equal(typeof mode(c,true),'string'); assert.equal(typeof fav(c,'d_back'),'string');
+  assert.equal(view(c).supported,true); assert.equal(view(c).active,true);
+  assert.equal(mode(c,false),null); assert.equal(typeof fav(c,'d_back'),'string');
   assert.deepEqual(c.arts.gam,old);
   hunt(c); foe(c); act(c);
   assert.ok(c.sess.artUses || c.cnt?.cast || c.arts.bc); // 仍使用原清單

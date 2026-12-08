@@ -7,6 +7,7 @@ const AGI_SPLIT = { dagger: Number(process.env.AGI_D ?? .35), spear: Number(proc
 const D = require('./data');
 const AD = require('./artsdata');
 const daggerInstinct = require('./daggerinstinct');
+const weaponInstinct = require('./weaponinstinct');
 const H = require('./hooks');
 const Instant = require('./instant');
 const Q = require('./quest');
@@ -60,9 +61,29 @@ const mst = (m) => m.st || (m.st = {});
 const powOf = (m) => E.pow({ atk: m.atk / (m.gak || 1), def: m.def, maxhp: m.maxhp / (m.pk || 1) / (m.ghk || 1), spd: m.spd }); // pk：組隊時加的 HP、ghk/gak：凶地加的 HP 和攻擊，都不算進成長
 const slots = (c) => clamp(AD.GAM_MIN + (c.lv || 1) - 1, AD.GAM_MIN, AD.GAM_MAX);
 const cnt = (c, k, n = 1) => { c.cnt = c.cnt || {}; c.cnt[k] = (c.cnt[k] || 0) + n; };
-// 短刀自動判斷是手排清單以外的模式。清單始終留在原位，換武器仍遵守原來的設定。
-const instinctOn = (c, t = E.gw(c).t) => t === 'dagger' && (c.arts.daggerMode ?? !c.arts.custom);
-const knowsDagger = (a, k) => AD.ART_ORDER.dagger.includes(k) && a.mastery.dagger >= ARTS[k].m;
+const weaponTypes = Object.keys(AD.ART_ORDER);
+const knowsArt = (a, t, k) => AD.ART_ORDER[t]?.includes(k) && a.mastery[t] >= ARTS[k].m;
+const profile = (c, t = E.gw(c).t) => c.arts.byWeapon[t];
+const instinctOn = (c, t = E.gw(c).t) => {
+  const b = profile(c, t); return !!b && (b.auto ?? !b.rules);
+};
+// 舊版只有一份全武器共用的手排。每種武器繼承獨立副本，包含空清單、順序與暫停的格子。
+function initProfiles(a) {
+  const legacy = !a.byWeapon || typeof a.byWeapon !== 'object' || Array.isArray(a.byWeapon);
+  if (legacy) a.byWeapon = {};
+  for (const t of weaponTypes) {
+    let b = a.byWeapon[t];
+    if (!b || typeof b !== 'object' || Array.isArray(b)) b = a.byWeapon[t] = {};
+    if (legacy && a.custom) b.rules = a.gam.map(g => ({...g}));
+    if (legacy && t === 'dagger') {
+      b.auto = a.daggerMode; b.favorite = a.daggerFavorite;
+    }
+    if (typeof b.auto !== 'boolean') delete b.auto;
+    if (!Array.isArray(b.rules)) delete b.rules;
+    if (!knowsArt(a, t, b.favorite)) delete b.favorite;
+  }
+  delete a.daggerMode; delete a.daggerFavorite;
+}
 // 只認同一趟、同一個場地和原來那隻怪身上「同一次暈眩」。不把怪物引用寫入存檔。
 const pins = new WeakMap();
 function takePin(c) {
@@ -95,14 +116,15 @@ function defGam(c) {
   return [...rules.slice(0, AD.GAM_MAX - 1), { c: 'always', x: null, a: 'attack' }];
 }
 function refreshPreset(c) {
-  if (c.arts && !c.arts.custom) c.arts.gam = defGam(c);
+  if (!c.arts?.byWeapon) return;
+  const b = profile(c);
+  c.arts.custom = !!b?.rules;
+  c.arts.gam = b?.rules || defGam(c);
 }
 function init(c) {
   const a = c.arts = c.arts || {};
   a.mastery = a.mastery || {};
   for (const w of Object.keys(AD.ART_ORDER)) a.mastery[w] = a.mastery[w] || 0;
-  if (typeof a.daggerMode !== 'boolean') delete a.daggerMode;
-  if (!knowsDagger(a, a.daggerFavorite)) delete a.daggerFavorite;
   a.cd = a.cd || {};
   a.spells = (a.spells || []).filter((k) => SPELLS[k]);
   a.book = [...new Set([...(a.book || []), ...a.spells])].filter((k) => SPELLS[k]); // 書架：會的魔法（帶在身上的是 a.spells）
@@ -121,6 +143,7 @@ function init(c) {
   const pg = a.gam.find((g) => g && g.a === 'potion');
   if (pg) { if (pg.c === 'hpLt' && c.tactic && !pg.off) c.tactic.potAt = pg.x; a.gam = a.gam.filter((g) => g && g.a !== 'potion'); }
   a.gam = a.gam.filter((g) => g && AD.CONDS[g.c] && validAct(g.a)).slice(0, AD.GAM_MAX);
+  initProfiles(a);
   a.q = null;
   if (typeof a.res !== 'number') a.res = 15; // 施法後至少留幾 % 精神力（0 就是全力施放，可能 Mind Down）
   // 舊存檔：天賦改成流派樹，點過的退回來（c.tal 清空，所以重複呼叫不會再退）
@@ -479,9 +502,14 @@ function playerAct(c, p) {
     const pa = c.tactic && c.tactic.potAt != null ? c.tactic.potAt : 45;
     if (pa > 0 && c.hp < p.maxhp * pa / 100 && usable(c, p, 'potion', null)) { doAct(c, p, 'potion', null); return; }
     if (instinctOn(c)) {
-      const choice = daggerInstinct.choose(c, p, defTarget(c), pin, {
+      const wt = E.gw(c).t, b = profile(c, wt), target = defTarget(c);
+      const options = { wt, favorite: b.favorite, breaths: b.breaths || 0,
+        tags: tagsOf, weak: weakOf,
+        sweepOK: (b.beats ?? 16) >= 8 * Math.max(1, c.mons.length - 1),
         ready: k => artReady(c, k), usable: (act, m) => usable(c, p, act, m), tele: teleOf, strong: isStrong,
-      });
+      };
+      const choice = wt === 'dagger' ? daggerInstinct.choose(c, p, target, pin, options)
+        : weaponInstinct.choose(c, p, target, options);
       if (choice) doAct(c, p, choice.a, choice.tg, pin);
       return;
     }
@@ -524,12 +552,23 @@ function doAct(c, p, act, tg, pin = null) {
   }
   const [t, k] = act.split(':');
   if (t === 'art') return weaponAct(c, p, E.gw(c).t === 'staff', () => runArt(c, p, k, tg, pin));
-  if (t === 'spell') return startSpell(c, p, k, tg);
+  if (t === 'spell') {
+    if (E.gw(c).t === 'staff' && ['hit','aoe'].includes(SPELLS[k].t)) basicBeat(c, 'staff');
+    return startSpell(c, p, k, tg);
+  }
+}
+function basicBeat(c, wt) {
+  const b = profile(c, wt);
+  if (!b || wt === 'dagger' || !instinctOn(c, wt)) return;
+  if (b.breaths > 0) b.breaths--;
+  b.beats = Math.min(256, (b.beats ?? 16) + 1);
 }
 function attack(c, p, tg) {
-  const a = c.arts;
-  if (a.daggerBreaths > 0 && E.gw(c).t === 'dagger') a.daggerBreaths--;
-  if (a.mastery.dagger >= ARTS.d_storm.m && instinctOn(c)) a.daggerSweepBeats = daggerInstinct.sweepBeats(a) + 1;
+  const a = c.arts, wt = E.gw(c).t;
+  if (wt === 'dagger') {
+    if (a.daggerBreaths > 0) a.daggerBreaths--;
+    if (a.mastery.dagger >= ARTS.d_storm.m && instinctOn(c, wt)) a.daggerSweepBeats = daggerInstinct.sweepBeats(a) + 1;
+  } else basicBeat(c, wt);
   a.bc = (a.bc || 0) + 1;
   if (has(c, 'b_storm') && a.bc % 4 === 0 && c.mons.length > 1) {
     log(c, 'me hit', '你像暴風一樣把周圍掃了一圈！'); X(c, 'b_storm');
@@ -598,9 +637,12 @@ function runArt(c, p, k, tg, pin = takePin(c)) {
     const uses = session.artUses || (session.artUses = {});
     uses[k] = (uses[k] || 0) + 1; // 消耗行動、實際施展才算；多段只算一次，並非命中數
   }
-  if (instinctOn(c)) {
+  if (A.w === 'dagger' && instinctOn(c)) {
     c.arts.daggerBreaths = 2;
     if (k === 'd_storm') c.arts.daggerSweepBeats = 0;
+  } else if (A.w !== 'any' && instinctOn(c)) {
+    const b = profile(c); b.breaths = 2;
+    if (A.g?.all || ['s_whirl','h_quake','p_sweep','p_impale','t_burst'].includes(k)) b.beats = 0;
   }
   c.arts.vgo = 0;
   c.arts.la = { k, t: COMBO_T }; // 接招：下一招 8 秒內算「接在這招之後」
@@ -1293,8 +1335,8 @@ function setGam(c, list) {
     }
     out.push({ c: g.c, x, a: g.a, off: !!g.off });
   }
+  const b = profile(c); b.rules = out; b.auto = false;
   c.arts.gam = out; c.arts.custom = true;
-  if (E.gw(c).t === 'dagger') delete c.arts.daggerMode;
   return null;
 }
 
@@ -1330,7 +1372,7 @@ function view(c) {
   const out = {
     ...(c.sess && { sess: { artsMoment: '', artUses: {}, ...c.sess } }),
     ax: {
-      instinct: { supported: t === 'dagger', active: instinctOn(c, t), favorite: t === 'dagger' ? a.daggerFavorite || null : null, savedCustom: !!a.custom },
+      instinct: { supported: !!profile(c,t), active: instinctOn(c,t), favorite: profile(c,t)?.favorite || null, savedCustom: !!a.custom },
       mp: Math.floor(a.mp), maxmp: p.maxmp, md: Math.ceil(a.md),
       chant: a.chant ? { n: SPELLS[a.chant.k].n, pct: clamp(1 - a.chant.t / a.chant.total, 0, 1), left: Math.max(0, a.chant.t).toFixed(1) } : null,
       st: madOn(c, p) ? [...stList(a.st), { k: 'mad', n: '狂化', t: null, bad: false }] : stList(a.st), gam: a.gam, res: a.res, slots: slots(c), custom: !!a.custom, q: a.q,
@@ -1349,22 +1391,22 @@ function view(c) {
 // ---------------- 指令 ----------------
 function command(c, m) {
   const a = c.arts, town = !!c.loc.town;
+  if (m.wt !== undefined && ['gam','gamreset','instinctMode','instinctFavorite'].includes(m.a) && m.wt !== E.gw(c).t)
+    return '主手武器已更換，請在目前的武器戰術頁重試。';
   switch (m.a) {
     case 'artscat': catWant.add(c.id); return null;
     case 'gam': return setGam(c, m.list);
-    case 'gamreset':
-      a.gam = defGam(c); a.custom = false;
-      if (E.gw(c).t === 'dagger') { delete a.daggerMode; delete a.daggerFavorite; }
+    case 'gamreset': {
+      const b = profile(c); delete b.rules; delete b.auto; delete b.favorite; refreshPreset(c);
       return null;
+    }
     case 'instinctMode':
-      if (E.gw(c).t !== 'dagger') return '目前只有短刀支援武技本能。';
       if (typeof m.on !== 'boolean') return '請指定開啟或關閉。';
-      a.daggerMode = m.on; return null;
+      profile(c).auto = m.on; return null;
     case 'instinctFavorite':
-      if (E.gw(c).t !== 'dagger') return '目前只有短刀支援武技本能。';
-      if (m.k === '') { delete a.daggerFavorite; return null; }
-      if (!knowsDagger(a, m.k)) return '只能偏好已經學會的短刀武技。';
-      a.daggerFavorite = m.k; return null;
+      if (m.k === '') { delete profile(c).favorite; return null; }
+      if (!knowsArt(a, E.gw(c).t, m.k)) return '只能指定已學會的主手武技。';
+      profile(c).favorite = m.k; return null;
     case 'mpres': a.res = clamp(Math.round((Number(m.v) || 0) / 5) * 5, 0, 60); return null;
     case 'style': case 'talent': return learnNode(c, String(m.k));
     case 'styreset': case 'talreset': return town ? resetStyle(c) : '要回到地面才能重置流派。';
@@ -1391,7 +1433,7 @@ function command(c, m) {
       if (!a.spells.includes(k)) return '這個魔法沒有帶在身上。';
       if (!town) return '要回到地面才能換魔法。';
       a.spells = a.spells.filter((x) => x !== k);
-      a.gam = a.gam.filter((g) => g.a !== 'spell:' + k);
+      for (const b of Object.values(a.byWeapon)) if (b.rules) b.rules = b.rules.filter(g => g.a !== 'spell:' + k);
       refreshPreset(c);
       log(c, 'sys', `你把「${SPELLS[k].n}」收回書架。魔法欄空出一格。`);
       return null;

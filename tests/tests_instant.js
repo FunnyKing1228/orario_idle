@@ -55,7 +55,7 @@ test('魔力彈與魔劍普攻：修羅的立即追擊仍屬同一次出手', ()
   for (const weapon of ['staff','sword']) {
     const c = setup(weapon), m = foe(c);
     learn(c,'b_cap'); if (weapon === 'sword') learn(c,'s_ks_magic');
-    c.hp = 5; c.potions = 0; c.arts.gam = [{c:'always',a:'attack'}];
+    c.hp = 5; c.potions = 0; assert.equal(E.command(c,{a:'gam',list:[{c:'always',a:'attack'}]}),null);
     E.playerAct(c); assert.ok(c.log.some(l => l.s.includes('殺紅了眼'))); assert.equal(m.hp,2);
   }
 });

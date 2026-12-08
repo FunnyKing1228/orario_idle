@@ -107,7 +107,10 @@ test('選與清除拿手技各只送一條命令，以回傳狀態為準', () =>
   f.event('change', 'axfavorite', undefined, 's_iron'); // 不是下拉選項
   f.event('change', 'axfavorite', undefined, ''); f.v.ax.instinct.favorite = ''; f.tick();
   assert.match(f.html(), /value="" selected>不指定/);
-  assert.deepEqual(f.sent, [{ t: 'cmd', a: 'instinctFavorite', k: 'd_pin' }, { t: 'cmd', a: 'instinctFavorite', k: '' }]);
+  assert.deepEqual(f.sent, [
+    { t: 'cmd', a: 'instinctFavorite', k: 'd_pin', wt: 'dagger' },
+    { t: 'cmd', a: 'instinctFavorite', k: '', wt: 'dagger' },
+  ]);
 });
 test('舊手排直接顯示原順序；來回切模式都不送清單，進階能調順序', () => {
   const f = fixture(); Object.assign(f.v.ax.instinct, { active: false, savedCustom: true });
@@ -116,7 +119,10 @@ test('舊手排直接顯示原順序；來回切模式都不送清單，進階�
   f.event('click', 'axmode', 'auto'); f.v.ax.instinct.active = true; f.tick();
   assert.match(f.html(), /已保留你手排的清單/); assert.doesNotMatch(f.html(), /data-gx/);
   f.event('click', 'axmode', 'advanced'); f.v.ax.instinct.active = false; f.tick();
-  assert.deepEqual(f.sent, [{ t: 'cmd', a: 'instinctMode', on: true }, { t: 'cmd', a: 'instinctMode', on: false }]);
+  assert.deepEqual(f.sent, [
+    { t: 'cmd', a: 'instinctMode', on: true, wt: 'dagger' },
+    { t: 'cmd', a: 'instinctMode', on: false, wt: 'dagger' },
+  ]);
   assert.match(f.html(), /value="guard" selected/); assert.match(f.html(), /value="attack" selected/);
   f.event('click', 'axg', 'up', undefined, 1);
   assert.deepEqual(f.sent[2], { t: 'cmd', a: 'gam', list: [f.v.ax.gam[1], f.v.ax.gam[0]] });
@@ -131,19 +137,21 @@ test('恢復預設與切換分開：重設要確認；取消不會送指令', ()
   const f = fixture(); f.v.ax.instinct.active = false;
   f.open('arts'); f.tick(catalog());
   f.run('var question; window.confirm = text => { question = text; return false; }');
-  f.event('click', 'axg', 'reset'); assert.match(f.run('question'), /取代手排清單、清除拿手技/);
+  f.event('click', 'axg', 'reset'); assert.match(f.run('question'), /取代手排清單、清除短刀的拿手技/);
   assert.deepEqual(f.sent, []);
   f.run('window.confirm = () => true'); f.event('click', 'axg', 'reset');
   assert.deepEqual(f.sent, [{ t: 'cmd', a: 'gamreset' }]);
 });
-test('不支援的武器與舊版快照保留戰術清單、編排及子頁記憶', () => {
-  for (const ins of [undefined, { supported: false, active: false }]) {
-    const f = fixture('art'); f.v.ax.wt = 'sword'; f.v.ax.instinct = ins;
-    f.open('arts'); f.tick(catalog()); assert.match(f.html(), /劍的武技/);
-    f.event('click', 'axsub', 'gam'); assert.match(f.pg.innerHTML, /戰術清單/); assert.match(f.html(), /data-gx/);
-    assert.doesNotMatch(f.html(), /拿手技|短刀自動|進階戰術/);
-    f.event('change', 'gx', 'a', 'flee', 0); assert.equal(f.sent.at(-1).list[0].a, 'flee');
-  }
+test('長劍也走自動出招；進階清單可編排，子頁記憶仍在', () => {
+  const f = fixture('art'); f.v.ax.wt = 'sword';
+  f.v.ax.instinct = { supported: true, active: true, favorite: null, savedCustom: false };
+  f.v.ax.mastery = { sword: 1500, dagger: 0 };
+  f.open('arts'); f.tick(catalog()); assert.match(f.html(), /劍自動出招|我的拿手技/);
+  f.event('click', 'axsub', 'art'); assert.match(f.html(), /劍的武技/);
+  f.event('click', 'axsub', 'gam'); assert.match(f.html(), /我的拿手技/);
+  f.event('click', 'axmode', 'advanced'); f.v.ax.instinct.active = false; f.tick();
+  assert.match(f.html(), /data-gx/);
+  f.event('change', 'gx', 'a', 'flee', 0); assert.equal(f.sent.at(-1).list[0].a, 'flee');
 });
 test('無戰況、無正數紀錄不加區塊；戰況單獨出現也顯示並轉義', () => {
   const f = fixture(); f.open('sess'); f.tick(catalog()); const pg = f.get('tab-sess');
@@ -164,10 +172,10 @@ test('本趟先到、目錄後到：次數用招式名，無原始 ID，更新�
   assert.match(pg.innerHTML, /連刺<\/span><span>3 次/); assert.equal(pg.details[0].open, true);
   f.v.sess.artUses = {}; f.tick(); assert.doesNotMatch(pg.innerHTML, /本趟戰技|出招次數/);
 });
-test('手冊保留原戰術條目並說明短刀、拿手技和進階規則', () => {
+test('手冊保留原戰術條目並說明自動出招、拿手技和進階規則', () => {
   const f = fixture(), manual = f.run('RULES');
-  assert.match(manual, /<summary>戰術清單<\/summary>/); assert.match(manual, /<summary>短刀自動出招<\/summary>/);
-  assert.match(manual, /我的拿手技/); assert.match(manual, /不會洗掉清單/);
+  assert.match(manual, /<summary>戰術清單<\/summary>/); assert.match(manual, /<summary>自動出招<\/summary>/);
+  assert.match(manual, /我的拿手技/); assert.match(manual, /各自記住/);
 });
 process.exitCode = fail ? 1 : 0;
 console.log(`${pass} 通過，${fail} 失敗`);

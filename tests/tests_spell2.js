@@ -46,7 +46,7 @@ for (const cat of ['elem', 'light', 'dark', 'aid', 'summon']) t('分類 ' + cat,
 { const c = mk(); const m = spawn(c); const p = P(c); c.arts.spells = ['sprite']; c.arts.mp = 999; A.cast(c, p, 'sprite', m);
   const U = A.usable(c, p, 'spell:sprite', m); t('召喚中不重叫', U === false, U); }
 // 跑一段完整的戰鬥不出錯
-{ const c = mk(); c.arts.spells = ['sprite', 'mark', 'cutter']; c.arts.gam = [{ c: 'noBuff', p: 'summon', a: 'spell:sprite' }, { c: 'always', a: 'spell:mark' }, { c: 'foes', p: 2, a: 'spell:cutter' }, { c: 'always', a: 'attack' }];
+{ const c = mk(); c.arts.spells = ['sprite', 'mark', 'cutter']; require('../arts').setGam(c, [{ c: 'noBuff', x: 'summon', a: 'spell:sprite' }, { c: 'always', x: null, a: 'spell:mark' }, { c: 'foes', x: 2, a: 'spell:cutter' }, { c: 'always', x: null, a: 'attack' }]);
   let err = null; try { for (let i = 0; i < 400; i++) { if (!c.mons.length) spawn(c); c.hp = 99999; c.arts.mp = 999; E.tick({ chars: { [c.id]: c } }); } } catch (e) { err = e; } t('長戰鬥不出錯', !err, err && err.stack); }
 { const c = mk(); c.loc = { town: true }; c.money = 1e9; A.init(c);
   t('召喚之書沒有普通本', typeof H.first('command', c, { a: 'grimdraw', cat: 'summon', tier: 'plain' }) === 'string' && c.money === 1e9);

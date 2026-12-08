@@ -5,8 +5,8 @@ const { SPELLS } = require('./artsdata');
 const sweepCost = n => 8 * (n - 1);
 const sweepBeats = a => a.daggerSweepBeats ?? sweepCost(3);
 // 短刀試行：只選本次行動，不改目標、冷卻、行動條或成長。排不到適合的招就普攻。
-function choose(c, p, tg, pin, { ready, usable, tele, strong }) {
-  const a = c.arts, fav = a.daggerFavorite;
+function choose(c, p, tg, pin, { ready, usable, tele, strong, favorite: fav }) {
+  const a = c.arts;
   const act = (k, m = tg) => ({ a: k, tg: m });
   const art = (k, m = tg) => act('art:' + k, m);
   const basic = act('attack');
