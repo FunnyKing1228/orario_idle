@@ -214,9 +214,10 @@
     const w = v.world; if (!w) return;
     if (v.wh) WH = v.wh;
     // 重要的事要看得見（使用者 12-08）：要你出手的事還沒處理 → 那個分頁亮紅點（滑過去看是什麼事）
-    { const al = { world: [], city: [] }, M = w.mlOn, N = w.nwOn, Wr = w.war;
+    { const al = { world: [], city: [], fam: [] }, M = w.mlOn, N = w.nwOn, Wr = w.war, PX = w.pexp;
       if (M && M.can && !M.went && M.st !== 'on' && (!M.sign || (M.st === 'gather' && !M.ready))) al.world.push(M.sign ? '大亂戰：集合中，回到地面報到' : '大亂戰：還沒報名');
       if (N && !N.went && !N.signed) al.world.push(N.kind === 'war' ? `城外戰場：${N.n}軍來了，還沒出陣` : `切磋大會：${N.n}，還沒出陣`);
+      if (PX && PX.cx && PX.cx.call && !PX.on) al.fam.push(`遠征：${PX.cx.cm ? PX.cx.cm.replace(/（.*$/, '') : '指揮官'}在召集，回到地面找他`);
       if (Wr && !Wr.went && !Wr.signed && (Wr.phase === 'fight' || Wr.phase === 'prep')) al.city.push(`戰爭遊戲：對 ${Wr.aN}，還沒報名`);
       for (const [k, L] of Object.entries(al)) for (const b of document.querySelectorAll(`#tabs [data-tab=${k}], [data-subtab=${k}]`)) { b.classList.toggle('tab-alert', L.length > 0); b.title = L.join('\n'); } }
     renderPexpRes(w);
