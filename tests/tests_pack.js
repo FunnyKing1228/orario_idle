@@ -47,6 +47,26 @@ t('過期就不見', !W.lost.some((x) => x.id === oldId)); // 同一小時 NPC �
 // 7. 上限 3 個
 for (let i = 0; i < 4; i++) { here(A, 6 + i, 'main'); A.stones = 100; faint(A); }
 t('同一個人最多留 3 個', W.lost.filter((p) => p.owner === A.id).length === 3);
-// 8. 畫面
-const v = H.first ? null : null;
+// 8. 真人組隊：隊友當場背走
+{ const CO = require(ROOT + '/coop');
+  const C = mk('pc'), D = mk('pd');
+  C.loc = { town: true }; D.loc = { town: true };
+  t('組隊', !E.command(C, { a: 'c_inv', n: 'pd' }) && !E.command(D, { a: 'c_acc', g: C.coop.g }));
+  E.command(C, { a: 'go', f: 2, zone: 'main' });
+  for (let i = 0; i < 80 && (C.trip || D.trip); i++) E.tick(world, Date.now());
+  here(C, 2, 'main'); here(D, 2, 'main'); C.hp = E.stats(C).maxhp; D.hp = E.stats(D).maxhp;
+  C.stones = 2000; C.stoneN = 20; C.bag = { '狗頭人的爪子': 5 };
+  const before = W.lost.length;
+  C._lost = { s: C.stones, n: C.stoneN, b: { ...C.bag } }; C.stones = 0; C.stoneN = 0; C.bag = {};
+  H.run('faint', C, { n: '怪' }); delete C._lost;
+  const p = W.lost.find((x) => x.owner === C.id && x.by === D.id && x.coop);
+  t('組隊倒下：隊友當場背起背包', !!p && W.lost.length === before + 1, JSON.stringify(W.lost.slice(-1)));
+  t('雙方都有紀錄', C.log.some((l) => /背起來/.test(l.s)) && D.log.some((l) => /組隊/.test(l.s) && /背起來/.test(l.s)));
+  C.loc = { town: true }; H.run('town', C, true); // 倒下者回城不影響已背起的包
+  const sD = D.stones; D.loc = { town: true }; H.run('town', D, false);
+  t('隊友交還：自己不拿謝禮', D.stones === sD, D.stones - sD);
+  H.run('town', C, false);
+  t('物主拿回全部', C.stones === 2000 && C.bag['狗頭人的爪子'] === 5, `${C.stones} ${JSON.stringify(C.bag)}`);
+}
 console.log(`${pass} 通過，${fail} 失敗`);
+process.exit(fail ? 1 : 0);
