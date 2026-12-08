@@ -153,3 +153,6 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wnpc.wpc { cursor: default; border-left: 3px solid var(--green, #5c9); }
 .wnpc.wpc:hover { border-color: var(--line); border-left-color: var(--green, #5c9); }
 .wnpc.wpc.me { border-left-color: var(--gold, #d4a640); }
+/* W3 指揮官 */
+.wcmd { border: 1px solid var(--line); padding: 7px 9px; margin-bottom: 8px; }
+.wcmdlog > div { display: flex; gap: 6px; border-top: 1px dashed var(--line); padding: 2px 0; }

@@ -536,6 +536,7 @@ const gateMiss = (k) => {
 const famState = (k) => ensure().fam[k];
 function famPts(k, n) { const s = famState(k); if (!s) return; const before = s.rankSeen || rankOf(s.pts, k); s.pts = Math.max(0, Math.round(s.pts + n)); const after = rankOf(s.pts, k); s.rankSeen = after;
   if (after !== before && n > 0) addNews(`公會把${famN(k)}的等級從 ${before} 調升到 ${after}。`, 'fam', true); }
+const CMD = () => require('./command'); // W3 指揮
 const npcMembers = (k) => ensure().npcs.filter((n) => isMember(n, k));
 const pcMembers = (k) => chars().filter((o) => o.wd && o.wd.god === k);
 const memberCap = (k) => { const h = famState(k).home; return WD.CAP[clamp(h.hall || 0, 0, 7)] + 2 * (h.guest || 0); };
@@ -858,6 +859,7 @@ function resolveNpcWar(w) {
   if (cand.length && rnd() < .4) { const n = pick(cand); n.fam = win; n.job = 'dun'; extra = `${n.n} 依照約定改宗到了${famN(win)}。`; }
   const upset = (winA ? w.p : 1 - w.p) < .4;
   addNews(`【戰爭遊戲結果】${famN(win)} 打敗了 ${famN(lose)}！${upset ? '大冷門！' : ''}${extra}`, 'war', true);
+  CMD().lead(win, 'war', true, npcMembers(win).length); CMD().lead(lose, 'war', false, npcMembers(lose).length);
   settleBets(w, win);
 }
 // 下注結算：win 是贏的眷族（null＝不分勝負，退回本金）
@@ -956,6 +958,7 @@ function pvpEnd(w) {
   for (const o of pcMembers(L_).sort((x, y) => y.money - x.money)) { if (left <= 0) break; const t = Math.min(o.money, left); o.money -= t; left -= t; }
   const got = w.prize - left; if (sw) sw.fund += got;
   famPts(W_, 400); famPts(L_, -Math.round(((sl && sl.pts) || 0) * .05));
+  CMD().lead(W_, 'war', true, npcMembers(W_).length); CMD().lead(L_, 'war', false, npcMembers(L_).length);
   addNews(`【戰爭遊戲結果】${famN(W_)} 打敗了 ${famN(L_)}！（${famN(w.a)} ${S(sa)} 對 ${famN(w.b)} ${S(sb)}）`, 'war', true);
   for (const o of pcMembers(W_)) { addGuild(o, 5); wdOf(o).cnt.war = (wdOf(o).cnt.war || 0) + 1; inbox(o, `【勝利】戰爭遊戲贏了！${famN(L_)}付了 ₣${fmt(got)}，放進了眷族資金。`, 'loot ev'); }
   for (const o of pcMembers(L_)) inbox(o, `【敗北】戰爭遊戲輸給了${famN(W_)}。賠款 ₣${fmt(got)}（先從眷族資金扣）。`, 'danger ev');
@@ -975,6 +978,7 @@ function warFoes(a, n, baseLv, mult, real) { // real：戰爭遊戲，照成員�
 function pcWarEnd(w, won, c, why) {
   w.phase = 'done'; w.doneAt = W.sec; w.win = won ? w.b : w.a;
   const k = w.b, s = famState(k), a = w.a;
+  CMD().lead(k, 'war', won, npcMembers(k).length); CMD().lead(a, 'war', !won, npcMembers(a).length);
   if (won) {
     const v = w.prize, toFund = Math.round(v * .6);
     s.fund += toFund; famPts(k, 600); famPts(a, -famState(a).pts * .06);
@@ -1056,6 +1060,7 @@ function expMeet(c, k, e) {
 }
 function expReturn(k, e) {
   golKill(k, true);
+  CMD().lead(k, 'exp', true, (e.who || []).length);
   const reached = e.target - Math.floor(rnd() * 4), dead = [], hurt = [];
   for (const id of e.who || []) {
     const n = npcById(id); if (!n || n.st === 'dead') continue;
@@ -2068,6 +2073,7 @@ function pexpEnd(c, ok, why, by) {
   for (const o of all) { wdOf(o).pexp = null; wdOf(o).ver++; }
   W.ver++;
   const cps = corpsOf(x); corpsRelease(x, ok);
+  if (cps.length) { const g_ = wdOf(L).god; if (g_) CMD().lead(g_, 'pexp', ok, cps.length + all.length); }
   if (ok) for (const n of cps) addAff(L, n, 5);
   // 結算畫面（12-08 使用者：「不知道遠征收穫了什麼，沒有結算畫面的感覺」）
   const res = { t: W.sec, ok, why: why || '', to: x.to, from: x.from, at: x.at || x.from, kills: x.kills || 0, hours: Math.max(0, Math.round((W.sec - (x.t0 || W.sec)) / HOUR)), sup0: x.sup0, sup: Math.floor(x.sup), pot: x.pot || 0, subs: x.subs || 0,
@@ -3445,6 +3451,7 @@ function heavyView(c) {
       ...(() => { const i = WD.FRANK.findIndex(([r]) => r === rankOf(s.pts, g)); return { prev: WD.FRANK[i][1], next: (WD.FRANK[i + 1] || [null, null])[1], gate: gateMiss(g) }; })(), cap: memberCap(g),
       home: Object.entries(WD.HOME).map(([k, Hm]) => { const lv = s.home[k] || 0, max = k === 'hall' ? Hm.max : Math.min(Hm.max, s.home.hall + 1), nr = k === 'hall' && WD.HALL_RANK[lv + 1], rk = nr && rankIdx(s.pts, g) < rankIdx(WD.FRANK.find(([r]) => r === nr)[1]) ? nr : null;
         return { k, n: Hm.n, lv, rk, lvN: k === 'hall' ? Hm.lvN[lv] : `Lv.${lv}`, d: Hm.d(lv), nd: lv < Hm.max ? Hm.d(lv + 1) : '', cost: lv < Hm.max ? Hm.cost[lv] : null, can: lv < max && !rk, lock: lv < Hm.max && lv >= max, up: upOf(k, lv), upN: lv < Hm.max ? upOf(k, lv + 1) : null }; }),
+      cmdr: CMD().famCmdView(g),
       pcs: pcMembers(g).map((o2) => ({ n: o2.name, lv: o2.lv || 1, alias: o2.wd.alias, me: o2 === c, on: !!o2.online })),
       npcs: npcMembers(g).map((n) => ({ ...npcView(c, n), job: jobOf(n), role: n.role, rn: WD.ROLEN[n.role], pw: Object.values(npcStats(n)).reduce((a2, b2) => a2 + b2, 0),
         st6: npcStats(n), pwhy: partyWhy(c, n), inp: partyHas(c, n.id), inpO: !partyHas(c, n.id) && (inParty(n.id) || n.st === 'party'), trap: !!n.trap, nlv: NPC_NEED[n.lv] === Infinity ? null : Math.round(Math.min(1, n.exc / NPC_NEED[n.lv]) * 100) })),
@@ -3508,7 +3515,7 @@ function npcView(c, n) {
     work: `在${(WD.WORKPLACE[n.pers] || ['城裡'])[Math.floor(hashK(n.id) * (WD.WORKPLACE[n.pers] || ['']).length)]}打工`, guard: '駐守本部', train: '在訓練場特訓', party: '跟冒險者同行' }[n.st] || '';
   if (!known) return { id: n.id, known: false, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), lv: null, st: n.st === 'dead' ? st : '', dead: n.st === 'dead', wt: WD.WEAPN[n.wt] };
   return { id: n.id, known: true, n: n.n, alias: n.alias, ruby: n.ruby, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), famK: n.fam, lv: n.lv, tier: npcTier(n), wt: WD.WEAPN[n.wt], pers: WD.PERS[n.pers].n, style: n.style, intro: n.intro,
-    st, stK: n.st, dead: n.st === 'dead', aff: Math.round(affOf(c, n)), best: n.best, mine: n.fam === d.god, rn: WD.ROLEN[n.role] || '', role: n.role, race: (require('./race').RACE[require('./race').npcRace(n)] || {}).n || '' };
+    st, stK: n.st, dead: n.st === 'dead', aff: Math.round(affOf(c, n)), best: n.best, mine: n.fam === d.god, rn: WD.ROLEN[n.role] || '', role: n.role, ...CMD().cmdView(n), race: (require('./race').RACE[require('./race').npcRace(n)] || {}).n || '' };
 }
 H.on('view', (c) => {
   if (!c.wd) return {};
