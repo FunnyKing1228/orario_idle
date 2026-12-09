@@ -53,6 +53,8 @@
 .spell.empty { border-style: dashed; text-align: center; padding: 14px; }
 .spdmg { margin: 3px 0 2px; font-size: 12px; line-height: 1.35; }
 .spdmg b { color: var(--gold); font-weight: 600; }
+.spdmg.weak b { color: var(--green, #3d9a5f); }
+.spdmg.res b { color: var(--red, #d9534f); }
 .grow .spdmg { margin-top: 2px; }
 .magbox { margin: 6px 0; }
 .magbox .spells { margin-top: 6px; }

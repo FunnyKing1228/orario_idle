@@ -193,13 +193,39 @@ const NAMED = [
   { f: 10, slot: 'weapon', sub: 'heavy', n: '霧之森的巨木', pas: 'quake', d: '半獸人拿來當棍子的樹幹，被削成了大劍的形狀。', fixed: { atkPct: .15, aoeDmg: .4 } },
   { f: 11, slot: 'head', n: '銀背的頭冠', pas: 'rage', d: '銀背猩猩的鬃毛編成的頭冠。', fixed: { hpPct: .12, regenPct: .004 } },
   { f: 12, slot: 'weapon', sub: 'spear', n: '幼龍的逆鱗槍', pas: 'scale', d: '槍尖是一片幼龍的逆鱗。', fixed: { atkPct: .18, crit: .05, critDmg: .3 } },
-  // 深層：每段一件（G 收尾）
+  // 深層：B19 起盡量每層一件（2026-12-09：使用者嫌只藏在少數樓層太單調）
+  { f: 19, slot: 'feet', n: '根鬚纏足', pas: 'first', d: '大樹迷宮的根鬚纏成的靴子，踩到新怪就搶先一步。', fixed: { travel: .15, evade: .04 } },
+  { f: 20, slot: 'hands', n: '枝階的攀援手套', pas: 'ambush', d: '在枝幹間躍來躍去的人留下的手套，第一刀特別狠。', fixed: { crit: .05, speedPct: .04 } },
+  { f: 21, slot: 'ring', n: '曼陀羅的毒戒', pas: 'exec', d: '戒面嵌著一顆乾掉的曼陀羅果，專收殘血。', fixed: { atkPct: .08, critDmg: .2 } },
   { f: 22, slot: 'head', n: '蟲后的觸冠', pas: 'swarm', d: '大樹迷宮深處蟲后的觸角，戴上就聽得見蟲群的騷動。', fixed: { atkPct: .1, hpPct: .08 } },
+  { f: 23, slot: 'armor', sub: 'mid', n: '樹精皮甲', pas: 'shell', d: '樹精的樹皮一層層疊成的鎧甲，硬得像牆。', fixed: { defPct: .12, hpPct: .08 } },
+  { f: 24, slot: 'ear', n: '食料庫的蟲笛', pas: 'lure', d: '吹一下，週遭的蟲就會圍過來——連稀有的也會。', fixed: { lure: .12, val: .1 } },
+  { f: 25, slot: 'weapon', sub: 'spear', n: '上游的魚叉', pas: 'scale', d: '瀑布上游漁人用的魚叉，尖端還帶著水氣。', fixed: { atkPct: .14, crit: .04 } },
+  { f: 26, slot: 'neck', n: '水都的貝殼', pas: 'tide', d: '水之都的人魚留下的貝殼墜飾，被打一下就蓄一層浪。', fixed: { hpPct: .1, regenPct: .004 } },
   { f: 27, slot: 'weapon', sub: 'sword', n: '雙頭水蛇的鱗劍', pas: 'tide', d: '用水蛇的鱗一片片疊成的劍，被打得越兇，刀身越亮。', fixed: { atkPct: .16, regenPct: .004 } },
+  { f: 28, slot: 'weapon', sub: 'dagger', n: '黑曜石短匕', pas: 'shadow', d: '黑曜谷挖出的黑玻璃，磨成幾乎看不見的刃。', fixed: { crit: .07, armorPen: .15 } },
+  { f: 29, slot: 'head', n: '熔岩裂谷的頭盔', pas: 'ember', d: '盔簷還燙著，暴擊時火星會濺到旁邊。', fixed: { hpPct: .1, critDmg: .2 } },
+  { f: 30, slot: 'shield', n: '石像鬼的翼盾', pas: 'guard', d: '石像鬼折斷的翼膜繃在盾框上，擋下的力會還回去。', fixed: { block: .12, defPct: .1 } },
+  { f: 31, slot: 'ring', n: '晶石荒野的指環', pas: 'mirror', d: '戒面是一小片會反光的晶石。', fixed: { atkPct: .08, evade: .03 } },
+  { f: 32, slot: 'feet', n: '晶石峽谷的踏靴', pas: 'first', d: '靴底嵌著碎晶，一有動靜就先踩出去。', fixed: { speedPct: .06, travel: .1 } },
   { f: 33, slot: 'shield', n: '晶石荒野的鏡盾', pas: 'mirror', d: '整塊晶石磨成的盾，映出來的影子會反咬回去。', fixed: { block: .1, defPct: .12 } },
+  { f: 34, slot: 'hands', n: '骸骨迴廊的骨爪', pas: 'reap', d: '套在手指上的指骨爪，收掉一隻會刮到旁邊。', fixed: { atkPct: .1, crit: .04 } },
+  { f: 35, slot: 'armor', sub: 'heavy', n: '亡者之井的屍鎧', pas: 'shell', d: '從井裡撈起的鎧甲，還帶著陰冷的濕氣。', fixed: { defPct: .14, hp: 40 } },
+  { f: 36, slot: 'ear', n: '白宮前庭的耳骨', pas: 'king', d: '掛在耳垂上的一截耳骨，殺得越多越不想退。', fixed: { atkPct: .08, speedPct: .04 } },
   { f: 37, slot: 'ring', n: '黑骸骨的指骨', pas: 'reap', d: '白宮之主留下的一節指骨，套在手上冷得發痛。', fixed: { atkPct: .12, speedPct: .05 } },
-  { f: 43, slot: 'weapon', sub: 'heavy', n: '熔岩核的巨劍', pas: 'ember', d: '劍身裡還封著一團沒熄的熔岩。', fixed: { atkPct: .2, critDmg: .3 } },
+  { f: 38, slot: 'weapon', sub: 'sword', n: '熔岩之河的焰刃', pas: 'ember', d: '刀身從熔岩河撈起來時還在燒。', fixed: { atkPct: .15, critDmg: .25 } },
+  { f: 39, slot: 'neck', n: '火山洞的火鳥羽', pas: 'rage', d: '火鳥的尾羽編成的墜飾，血越少跳得越快。', fixed: { hpPct: .08, speedPct: .05 } },
+  { f: 40, slot: 'feet', n: '灰燼平原的行靴', pas: 'first', d: '踩過尚未冷卻的灰燼，新怪一出現就先踩上去。', fixed: { travel: .12, evade: .05 } },
+  { f: 41, slot: 'hands', n: '熔岩瀑布的隔热手套', pas: 'tide', d: '耐熱的厚手套，被燙一下反而握得更緊。', fixed: { atkPct: .09, hpPct: .06 } },
+  { f: 42, slot: 'armor', sub: 'light', n: '冰原的霜裘', pas: 'shell', d: '霜狼皮縫成的厚裘，凍得刀都切不深。', fixed: { defPct: .1, evade: .04 } },
+  { f: 43, slot: 'weapon', sub: 'heavy', n: '冰河的霜巨劍', pas: 'ember', d: '冰河裡挖出的巨劍，刃口結霜；暴擊時碎冰濺到旁邊的怪。', fixed: { atkPct: .2, critDmg: .3 } },
+  { f: 44, slot: 'ring', n: '冰之迴廊的凍戒', pas: 'mirror', d: '戒圈結了一層永不融化的霜。', fixed: { defPct: .08, hpPct: .08 } },
+  { f: 45, slot: 'weapon', sub: 'spear', n: '凍土的冰槍', pas: 'scale', d: '槍尖是一根永久凍土裡挖出的冰錐。', fixed: { atkPct: .16, crit: .05 } },
+  { f: 46, slot: 'head', n: '闇之森的蛾冠', pas: 'ambush', d: '夜蛾的觸角編成的冠，專偷還沒醒過來的獵物。', fixed: { crit: .06, critDmg: .2 } },
+  { f: 47, slot: 'weapon', sub: 'dagger', n: '闇森深處的牙匕', pas: 'shadow', d: '食人樹的尖牙磨成的短刀，影子也會跟著咬。', fixed: { atkPct: .12, crit: .06 } },
+  { f: 48, slot: 'shield', n: '荒野入口的骨盾', pas: 'guard', d: '入口處堆著的巨獸肩胛骨，擋得住也還得回去。', fixed: { block: .11, hpPct: .08 } },
   { f: 49, slot: 'neck', n: '獨眼巨魔的眼', pas: 'giant', d: '摩伊特拉的獨眼巨魔留下的眼珠，一直盯著最大的獵物。', fixed: { hpPct: .12, atkPct: .1 } },
+  { f: 50, slot: 'ear', n: '營地的歸途耳環', pas: 'lure', d: '深層營地匠人敲的耳環，戴著就容易碰上稀奇的傢伙。', fixed: { lure: .1, val: .12 } },
 ];
 
 // ---------------- 產生一件裝備 ----------------
@@ -222,12 +248,21 @@ function makeItem(rnd, { slot, sub, band, q, f }) {
   if (L[1]) it.lines = rollLines(rnd, slot, band, L[0] + Math.floor(rnd() * (L[1] - L[0] + 1)));
   return it;
 }
+// 神匠定義：本層有就用本層；深層（B19+）若尚未補到，落到最近的下層那一件（避免只能死掛少數樓層）
+function mythDef(f) {
+  const exact = NAMED.find((x) => x.f === f);
+  if (exact) return exact;
+  if (f < 19) return null;
+  const L = NAMED.filter((x) => x.f >= 19 && x.f <= f);
+  if (!L.length) return null;
+  return L.reduce((a, b) => (a.f >= b.f ? a : b));
+}
 function makeNamed(rnd, f) {
-  const N = NAMED.find((x) => x.f === f); if (!N) return null;
-  const band = bandOf(f), sub = N.sub ?? pick(rnd, DROP_SUBS(N.slot, f));
+  const N = mythDef(f); if (!N) return null;
+  const band = bandOf(N.f), sub = N.sub ?? pick(rnd, DROP_SUBS(N.slot, N.f));
   const fixed = { ...baseStats(N.slot, sub, band) };
   for (const [k, v] of Object.entries(N.fixed)) fixed[k] = (fixed[k] || 0) + v;
-  return { id: newId(), slot: N.slot, sub, band, q: 'myth', pas: N.pas, f, n: N.n, d: N.d, fixed, lines: [], tries: 0, plus: 0, enh: {}, isNew: true };
+  return { id: newId(), slot: N.slot, sub, band, q: 'myth', pas: N.pas, f: N.f, n: N.n, d: N.d, fixed, lines: [], tries: 0, plus: 0, enh: {}, isNew: true };
 }
 // 怪物掉裝備：一般怪 3%、稀有怪一定掉（而且至少上品）；名品 0.15%
 const DROP = { chance: .03, rareMon: 1, named: .0004, namedRare: 5, q: { plain: 62, fine: 30, rare: 8, named: .5 }, qRare: { fine: 57, rare: 40, named: 3 } }; // named（金）偶爾掉；神匠走 makeNamed（.15%）
@@ -341,7 +376,7 @@ function itemStats(it) {
 }
 
 module.exports = { rollLineOf, affOk,
-  SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, WFORM, formsOf, formOf, formByName, ARMOR_T, AFFIX, CATN, NAMED,
+  SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, WFORM, formsOf, formOf, formByName, ARMOR_T, AFFIX, CATN, NAMED, mythDef,
   c1Fix, makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, ENH_BAND_K, DEEP_DROP_K, breakRate,
   STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE, mileOf, mileView, MILE,
 };

@@ -4,9 +4,13 @@ const E = require(R + 'engine'), I = require(R + 'items'), AR = require(R + 'art
 let ok = 0, bad = 0; const t = (n, v, x = '') => { if (v) ok++; else { bad++; console.log('FAIL', n, x); } };
 const rnd = Math.random;
 require(R + 'hooks').run('worldLoad', process.env.DATA_DIR, { chars: {} }); require(R + 'world').ensure();
-const FS = [22, 27, 33, 37, 43, 49];
-for (const f of FS) { const it = I.makeNamed(rnd, f); t('B' + f + ' 有神匠', it && it.q === 'myth' && I.PASSIVE[it.pas] && Object.values(it.fixed).every((v) => v >= 0), JSON.stringify(it && it.fixed)); }
-t('B1–18 沒有新增', [13, 14, 15, 16, 17, 18].every((f) => !I.makeNamed(rnd, f)));
+const FS = I.NAMED.filter((x) => x.f >= 19).map((x) => x.f);
+t('深層神匠至少 20 件', FS.length >= 20, FS.length);
+for (const f of FS) { const it = I.makeNamed(rnd, f); t('B' + f + ' 有神匠', it && it.q === 'myth' && it.f === f && I.PASSIVE[it.pas] && Object.values(it.fixed).every((v) => v >= 0), JSON.stringify(it && it.fixed)); }
+t('B1–18 空隙仍無神匠', [13, 14, 15, 16, 17, 18].every((f) => !I.makeNamed(rnd, f)));
+t('B30 本層是翼盾', I.mythDef(30).n === '石像鬼的翼盾');
+t('B19 本層是根鬚纏足', I.makeNamed(rnd, 19).n === '根鬚纏足');
+t('B50 本層有神匠', I.makeNamed(rnd, 50).f === 50);
 const mk = (k, f = 30) => { const c = E.newChar('d' + k, 'd' + k, 'sword'); c.lv = 4; c.maxFloor = 50; c.loc = { f, zone: 'main' }; c.state = 'hunt'; c.sess = { val: 0, dealt: 0, taken: 0, secs: 0, faints: 0, kills: 0 }; c.online = true; return c; };
 const equipN = (c, f) => { const it = I.makeNamed(rnd, f); c.inv.push(it); E.equip(c, it.id); return it; };
 const avgHit = (c, m, n = 400) => { const p = E.stats(c); let s = 0; for (let i = 0; i < n; i++) { const h = m.hp = m.maxhp = 1e9; AR.strike(c, p, m, 1, '砍', false, { noGain: 1 }); s += h - m.hp; } return s / n; };
