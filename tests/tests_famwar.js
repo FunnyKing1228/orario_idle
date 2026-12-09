@@ -67,4 +67,29 @@ for (const m of W.npcs) if (m.fam === kb) m.fam = 'apollo';
   t('代表戰：每一行都寫了交手幾下', r.lines.every((l) => /\d+ 下/.test(l)), r.lines);
   t('眷族頁看得到上一場代表戰', W.fam[kb].lastDuel && W.fam[kb].lastDuel.scene === S);
   W.wars = []; }
+// 落幕餘韻：回地面一句鬥技場／廣場（出陣／自家／路過；一天內一次）
+{ for (const m of W.npcs.filter((n) => n.st !== 'dead').slice(0, 2)) { m.fam = kb; m.lv = 4; m.st = 'idle'; m.trap = 0; }
+  const w = mkWar(); c.loc = { town: true }; c.warEchoId = 0; c.log = [];
+  X.warSend(c);
+  t('落幕設 echo', W.warEcho && W.warEcho.id === w.id && W.warEcho.day === WM.clock().day, W.warEcho);
+  t('自家餘韻', c.warEchoId === w.id && c.log.some((l) => /鬥技場外還擠著人|鬥技場外的人潮散了|贏了！|下次……/.test(l.s)), c.log.map((l) => l.s).filter((s) => /戰爭遊戲/.test(s)).slice(-2));
+  const nEcho = c.log.filter((l) => /鬥技場外還擠著人|鬥技場外的人潮散了|旗子收下來|燈滅了|廣場上還有人在傳|雙方都沒人上場/.test(l.s)).length;
+  H.run('town', c); t('戰爭餘韻不重複', c.log.filter((l) => /鬥技場外還擠著人|鬥技場外的人潮散了|旗子收下來|燈滅了|廣場上還有人在傳|雙方都沒人上場/.test(l.s)).length === nEcho);
+  const day = WM.clock().day;
+  W.warEcho = { id: 'we1', day, a: 'apollo', b: kb, win: kb, went: [c.id] }; c.warEchoId = 0; c.log = []; X.warEcho(c);
+  t('出陣勝餘韻', c.warEchoId === 'we1' && c.log.some((l) => /旗子收下來了|朝你舉杯/.test(l.s)));
+  W.warEcho = { id: 'we2', day, a: 'apollo', b: kb, win: 'apollo', went: [c.id] }; c.warEchoId = 0; c.log = []; X.warEcho(c);
+  t('出陣敗餘韻', c.log.some((l) => /燈滅了|拍拍你的肩/.test(l.s)));
+  const passGod = ['miach', 'hermes', 'takemikazuchi', 'hestia'].find((k) => k !== kb && k !== 'apollo') || 'miach';
+  const c2 = E.newChar('fw2', 'fw2', 'dagger'); c2.online = true; c2.loc = { town: true }; world.chars.fw2 = c2; c2.wd = WM._api().wdOf(c2); c2.wd.god = passGod; c2.warEchoId = 0; c2.log = [];
+  W.warEcho = { id: 'we3', day, a: 'apollo', b: kb, win: kb, went: [] }; H.run('town', c2);
+  t('路過餘韻', c2.warEchoId === 'we3' && c2.log.some((l) => /廣場上還有人在傳/.test(l.s)), c2.log.map((l) => l.s));
+  const c3 = E.newChar('fw3', 'fw3', 'bow'); c3.online = true; c3.loc = { f: 3, zone: 'main' }; world.chars.fw3 = c3; c3.wd = WM._api().wdOf(c3); c3.wd.god = kb; c3.warEchoId = 0; c3.log = [];
+  W.warEcho = { id: 'we4', day, a: 'apollo', b: kb, win: kb, went: [] }; H.run('town', c3, false);
+  t('地城不唸', !c3.warEchoId);
+  c3.loc = { town: true }; H.run('town', c3, false);
+  t('回地面補唸', c3.warEchoId === 'we4' && c3.log.some((l) => /鬥技場外還擠著人|贏了！/.test(l.s)));
+  W.warEcho.day = day - 2; c3.warEchoId = 0; c3.log = []; H.run('town', c3, false);
+  t('戰爭過期不唸', !c3.warEchoId && !c3.log.some((l) => /鬥技場|廣場上還有人在傳/.test(l.s)));
+  W.wars = []; }
 console.log(`famwar: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
