@@ -5,13 +5,14 @@
 // - 強度：照你現在的戰力算（法師看魔力），比你高一級的份量；每交手一次牠都會變強（贏你 +3%、輸給你 +8%，三分鐘內就輸的話照快的倍數多練，最多 +24%）。
 // - 一對一：同行的 NPC 退到一旁不插手（12-09）。
 // - 決鬥：很長、有來有往。牠的一擊最多打掉你一成二的血；你剩三成血以下，牠就收刀離開（不會倒下）。
-// - 打贏：牠單膝跪地、離開（不會死）。偉業：Lv.1 固定 4（第一次 6）；Lv.2 起照升級門檻等比放大（約一級的 8%），
-//   再乘上牠的成長（最多 ×2）（使用者 12-08「照提案」）。照偉業的一般規則（打得太淺只算四分之一）。
+// - 打贏：牠單膝跪地、離開（不會死）。偉業：Lv.1 固定 4（第一次 6）；Lv.2 起約一級的 4%，
+//   再乘上牠的成長（最多 ×1.25）（2026-12-09：頂裝深層 10 秒秒殺＋一次 +192 太肥，降頻／降獎／加血）。照偉業一般規則（打太淺只算四分之一）。
 // - 每次交手的結果都記下來（手冊／側欄的宿敵紀錄）。
 const H = require('./hooks');
 const D = require('./data');
 
-const RV = { minF: 3, cd: 5400, p: 1 / 40, hp: 70, hitPct: .085, cap: .12, spare: .3, growWin: .03, growLose: .08, target: 180, fastMax: 3, exc: 4, firstExc: 2, dodge: .9, kMax: 2 };
+// cd／p：出現更稀；hp：血更厚（頂裝深層別 10 秒收掉）；kMax：偉業成長倍率上限
+const RV = { minF: 3, cd: 10800, p: 1 / 70, hp: 260, hitPct: .09, cap: .12, spare: .3, growWin: .03, growLose: .08, target: 180, fastMax: 3, exc: 4, firstExc: 2, dodge: .9, kMax: 1.25 };
 const LINES = {
   first: '通道深處站著一個人影——不，是一隻怪物。漆黑的角、比你還高的大刀，牠開口了：「……你。跟我打。」',
   meet: ['黑角站在通道正中間，大刀拄在地上。「找到你了。」', '其他的怪物都不見了。黑角從陰影裡走出來：「上次的，繼續。」', '腳步聲。黑角把大刀扛上肩：「你變強了。很好。」'],
@@ -33,11 +34,11 @@ function meetLine(r) {
   if (last && last.res === 'flee') return pick(LINES.afterFlee);
   return pick(LINES.meet);
 }
-// 贏一次的偉業：Lv.1 照舊；Lv.2 起 × 升級門檻 ÷ Lv.1 的門檻 × 牠的成長（最多 ×2）
+// 贏一次的偉業：Lv.1 照舊；Lv.2 起 × 升級門檻 ÷（Lv.1 門檻×2）≈ 一級 4%，再 × 成長（最多 ×1.25）
 function winExc(lv, first, k) {
   const base = first ? RV.exc + RV.firstExc : RV.exc; if ((lv || 1) <= 1) return base;
   const N = require('./fun').LV_NEED, top = N[Math.max(...Object.keys(N).map(Number))];
-  return Math.round(base * (N[lv] || top) / N[1] * Math.min(RV.kMax, k || 1) * 10) / 10;
+  return Math.round(base * (N[lv] || top) / (N[1] * 2) * Math.min(RV.kMax, k || 1) * 10) / 10;
 }
 const pick = (L) => L[Math.floor(Math.random() * L.length)];
 const R = (c) => (c.rival = c.rival || { n: 0, w: 0, l: 0, k: 1, last: null, log: [] });
@@ -47,11 +48,13 @@ const now = () => { const wt = H.api.worldTime; try { const t = wt && wt(); if (
 
 // 牠的數值：照你現在的戰力（比你高一級的份量），再乘上牠自己的成長
 function make(c) {
-  const p = H.api.stats(c), r = R(c), k = r.k * 1.35; // 高一級：攻擊 ×1.35（跟冒險者對手的等級差一樣）
+  const p = H.api.stats(c), r = R(c), k = r.k * 1.5; // 高一級：攻擊比你兇一截
   const m = H.api.spawnK(c, 'rival');
   m.n = '黑角'; m.rival = 1; m.lv = (c.lv || 1) + 1;
-  m.hp = m.maxhp = Math.round(Math.max(60, p.atk, p.matk || 0) * RV.hp * r.k * 1.7); // 法師看魔力（以前只看攻擊，法杖幾秒就打倒牠）
-  m.atk = p.maxhp * RV.hitPct * k + p.def * .5; m.def = 0; m.spd = p.spd; m.dex = p.dex * RV.dodge; m.val = 0;
+  // 血量跟你的輸出掛鉤（攻速越快牠越厚），頂裝別十秒收掉；法師看魔力
+  const out = Math.max(60, p.atk, p.matk || 0) * Math.max(1, Math.min(2.2, (p.spd || 100) / 220));
+  m.hp = m.maxhp = Math.round(out * RV.hp * r.k * 1.7);
+  m.atk = p.maxhp * RV.hitPct * k + p.def * .5; m.def = 0; m.spd = p.spd * .95; m.dex = p.dex * RV.dodge; m.val = 0;
   m.hitCap = RV.cap; m.noFlee = 1;
   return m;
 }
