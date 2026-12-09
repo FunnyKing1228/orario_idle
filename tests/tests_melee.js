@@ -26,9 +26,9 @@ fam.forEach((n, i) => { n.fam = g; n.lv = i < 2 ? 3 : 2; n.st = 'town'; n.trap =
     t('分邊：兩邊都有人、合起來是全部', red.length && blue.length && red.length + blue.length === L.length && [...red, ...blue].sort().join() === L.slice().sort().join(), { red, blue, L });
   } }
 // 2. 預告
-c.wd.inbox = []; const n0 = W.news.length;
+c.wd.inbox = []; const n0 = W.news[W.news.length - 1];
 const Ev = ML.announce();
-t('預告：上新聞（紅藍）', W.news.slice(n0).some((x) => JSON.stringify(x).includes('紅方') && JSON.stringify(x).includes('藍方')));
+t('預告：上新聞（紅藍）', W.news.slice(W.news.indexOf(n0) + 1).some((x) => JSON.stringify(x).includes('紅方') && JSON.stringify(x).includes('藍方')));
 t('預告：家人收到信（陣營＋祝福石）', c.wd.inbox.some((i) => /紅方|藍方/.test(i.s) && i.s.includes('祝福石')));
 t('預告：紅藍分邊寫進場次', Ev.red && Ev.blue && Ev.red.length && Ev.blue.length && Ev.red.length + Ev.blue.length === Ev.fams.length);
 t('預告階段不能上場', typeof ML.go(c) === 'string');

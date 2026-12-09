@@ -40,8 +40,8 @@ const m0 = c.money; X.answerOffer(c, true);
 t('賣了拿錢、出賣增加', c.money > m0 && X.xenW().betray === 4 && X.xenD(c).intel === 0);
 t('出賣後樓層安靜', X.xenW().hide && X.xenW().hide[20] > W.sec && X.xenW().hide[22] > W.sec, JSON.stringify(X.xenW().hide));
 // 劇情
-X.xenW().betray = 10; const n0 = W.news.length; WM._hourly();
-t('出賣累積到門檻：新聞', X.xenW().arc >= 1 && W.news.length > n0);
+X.xenW().betray = 10; const n0 = W.news[W.news.length - 1]; WM._hourly();
+t('出賣累積到門檻：新聞', X.xenW().arc >= 1 && W.news.indexOf(n0) < W.news.length - 1);
 X.xenD(c).t = 5; x.offer = null; x.xesc = null; const L = { lord: 27, n: '雙頭水蛇', hp: 10000, maxhp: 10000 }; c.mons = [L];
 for (let i = 0; i < 40; i++) H.run('dungeonTick', c, p);
 t('信任夠：樓層主戰有異端兒幫忙', L.hp < 10000, L.hp);
@@ -105,8 +105,8 @@ t('信任夠：樓層主戰有異端兒幫忙', L.hp < 10000, L.hp);
 // 高潮：被逼上地面、選邊站
 {
   X.xenW().raid = null; X.xenW().done = { 0: 1, 1: 1 }; X.xenW().pend = []; X.xenW().trust = 50; X.xenW().betray = 5; X.xenW().arc = 2;
-  const n0 = W.news.length; WM._hourly();
-  t('高潮開始', X.xenW().raid && X.xenW().raid.st === 'on' && W.news.slice(n0).some((n) => /東區|圍捕|選邊/.test(n.s)), [X.xenW().raid && X.xenW().raid.st, W.news.slice(n0).map((n) => n.s)]);
+  const n0 = W.news[W.news.length - 1]; WM._hourly();
+  t('高潮開始', X.xenW().raid && X.xenW().raid.st === 'on' && W.news.slice(W.news.indexOf(n0) + 1).some((n) => /東區|圍捕|選邊/.test(n.s)), [X.xenW().raid && X.xenW().raid.st, W.news.slice(W.news.indexOf(n0) + 1).map((n) => n.s)]);
   c.loc = { town: true }; x.offer = null; X.xenD(c).met = 1; X.xenD(c).t = 3; X.xenW().raid.seen = {};
   X.xenosTown(c);
   t('地上選邊 offer', x.offer && x.offer.k === 'xenosRaid', x.offer);

@@ -12,9 +12,9 @@ const run = (nNear) => {
   mid.forEach((n, i) => { if (i < nNear) { n.st = 'dun'; n.f = 17; } else if (n.st === 'dun') n.f = 5; });
   const w = rvW(); w.raid = null; w.next = W.sec; rvHour();
   const r = w.raid; W.sec = r.at; rvHour(); // 開打
-  const n0 = W.news.length; let mx = 0;
-  for (let h = 0; h < 30 && w.raid; h++) { W.sec += HOUR; mx = Math.max(mx, w.raid.npc); const rr = w.raid; rvHour(); if (!w.raid) return { r: rr, mx, news: W.news.slice(n0).map((x) => x.s) }; }
-  return { r: w.raid, mx, news: W.news.slice(n0).map((x) => x.s) };
+  const n0 = W.news[W.news.length - 1]; let mx = 0;
+  for (let h = 0; h < 30 && w.raid; h++) { W.sec += HOUR; mx = Math.max(mx, w.raid.npc); const rr = w.raid; rvHour(); if (!w.raid) return { r: rr, mx, news: W.news.slice(W.news.indexOf(n0) + 1).map((x) => x.s) }; }
+  return { r: w.raid, mx, news: W.news.slice(W.news.indexOf(n0) + 1).map((x) => x.s) };
 };
 const a = run(4);
 t('中層有 4 個 NPC：NPC 擋下的數量到上限', a.mx === RV.npcMax, a.mx);

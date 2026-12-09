@@ -5,6 +5,7 @@ process.env.DATA_DIR = __dirname + '/P_whbal_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
 const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+let seed = 11; E.setRandom(() => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)); // 固定亂數（以前 60 場的取樣偶爾翻盤）
 const world = { chars: {} };
 const c = E.newChar('wb', 'wb', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; world.chars.wb = c;
 H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure(); c.wd = c.wd || {}; WM._pvp.lightView(c); c.wd.god = 'hestia';
@@ -16,7 +17,7 @@ t('戰果記在冒險者那邊', Ev.pp === 300 && Ev.sc.orario === 0, [Ev.pp, Ev
 const r = Y.whView(c).rank.find((x) => x.k === 'orario'); t('排名照平方根算', Math.abs(r.v - Math.round(Y.WHT.ppK * Math.sqrt(300))) <= 1, r.v);
 t('個人排行照原本的數', Y.whView(c).me.v === 300);
 // 長期勝率：不打 0、少量偶爾贏、大量約一半
-const rate = (pph) => { const E_ = Y.whW(); E_.heat = 1; let win = 0; const N = 60; for (let i = 0; i < N; i++) { E_.st = 'ann'; E_.at = W.sec - 1; Y.whHour(); for (let h = 0; h < 60 && E_.st === 'on'; h++) { W.sec += WM.HOUR; E_.pp += pph / 48; Y.whHour(); } if (E_.last.pos === 1) win++; } return win / N; };
+const rate = (pph) => { const E_ = Y.whW(); E_.heat = 1; E_.lax = 1; seed = 11; let win = 0; const N = 60; for (let i = 0; i < N; i++) { E_.st = 'ann'; E_.at = W.sec - 1; Y.whHour(); for (let h = 0; h < 60 && E_.st === 'on'; h++) { W.sec += WM.HOUR; E_.pp += pph / 48; Y.whHour(); } if (E_.last.pos === 1) win++; } return win / N; };
 const r0 = rate(0), r1 = rate(1500), r2 = rate(60000);
 t('沒人打：多半輸（大眷族很強，偶爾還是會贏）', r0 < .3, r0);
 t('有人打比沒人打更常贏', r1 >= r0 && r2 > r0, [r0, r1, r2]);

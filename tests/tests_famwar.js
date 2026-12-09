@@ -40,8 +40,8 @@ const mkWar = () => { const w = { id: 'tw' + Math.random(), a: 'apollo', b: kb, 
   t('打完不能再派', typeof H.first('command', c, { a: 'w_warsend' }) === 'string');
   W.wars = []; for (const m of [free[0], free[1]]) m.fam = kb; }
 // 3c. U2：新聞、信件寫是誰去打的
-{ for (const m of [free[0], free[1]]) m.fam = kb; free[0].st = 'idle'; const w = mkWar(); W.news = W.news || []; const n0 = W.news.length; c.wd.inbox = []; w.until = W.sec - 1; X.warHour();
-  const nw = JSON.stringify(W.news.slice(n0)), ib = JSON.stringify(c.wd.inbox || []);
+{ for (const m of [free[0], free[1]]) m.fam = kb; free[0].st = 'idle'; const w = mkWar(); W.news = W.news || []; const n0 = W.news[W.news.length - 1]; c.wd.inbox = []; w.until = W.sec - 1; X.warHour();
+  const nw = JSON.stringify(W.news.slice(W.news.indexOf(n0) + 1)), ib = JSON.stringify(c.wd.inbox || []);
   t('新聞寫出戰的人', nw.includes(free[0].n), nw.slice(0, 300));
   t('信件寫出戰的人', ib.includes(free[0].n + '（Lv.4）代為出戰'), ib.slice(0, 300));
   W.wars = []; for (const m of [free[0], free[1]]) m.fam = kb; }
@@ -51,8 +51,8 @@ const mkWar = () => { const w = { id: 'tw' + Math.random(), a: 'apollo', b: kb, 
   t('Lv.1 不夠格上場打 Lv.2', r.helpers.length === 0, r.helpers.map((n) => n.lv));
   const r2 = X.famDuel(w, [{ n: 'f', lv: 1, tier: 0, cap: true }], true);
   t('對方也只有 Lv.1 時 Lv.1 可以上', r2.helpers.length === 1);
-  W.wars = []; const w2 = mkWar(); w2.until = W.sec - 1; const n0 = W.news.length; X.warHour();
-  const nw = JSON.stringify(W.news.slice(n0));
+  W.wars = []; const w2 = mkWar(); w2.until = W.sec - 1; const n0 = W.news[W.news.length - 1]; X.warHour();
+  const nw = JSON.stringify(W.news.slice(W.news.indexOf(n0) + 1));
   t('家人不夠格→棄權', w2.phase === 'done' && w2.win === 'apollo', w2.win);
   t('棄權理由寫不夠格', nw.includes('沒有夠格'), nw.slice(0, 200));
   W.wars = []; free[0].fam = kb; }

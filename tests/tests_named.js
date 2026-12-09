@@ -63,9 +63,9 @@ t('別的區域不會出現', (() => { const L = c.loc; c.loc = { f: N.f, zone: 
 { const e0 = c.exc, n0 = c.wd.nmN; H.run('kill', c, { named: N.id }); t('同一隻不會給第二次', c.exc === e0 && c.wd.nmN === n0); }
 
 // 6. 過期：離開＋傳聞
-{ const L = sc.list[0]; L.until = W.sec - 1; const n0 = W.news.length; NM.hour();
+{ const L = sc.list[0]; L.until = W.sec - 1; const n0 = W.news[W.news.length - 1]; NM.hour();
   t('兩天沒人打倒就離開', !sc.list.includes(L));
-  t('離開有傳聞', W.news.slice(n0).some((n) => JSON.stringify(n).includes('【傳聞】'))); }
+  t('離開有傳聞', W.news.slice(W.news.indexOf(n0) + 1).some((n) => JSON.stringify(n).includes('【傳聞】'))); }
 // 第 5 隻特別種稱號（模擬累積）
 { c.wd.nmN = 4; c.wd.nmT = ['追傳聞的人']; c.log = [];
   const fake = { id: 'nm5', f: 3, z: 'main', k: 'goblin', n: '「測試」五號', up: 1, until: W.sec + 1e6 };

@@ -30,12 +30,12 @@ t('五個里程碑', WD.HOME_MS.length === 5 && WD.HOME_MS.map((m) => m.at).join
 t('一開始沒有名號', my(A).homeT === 0 && my(A).ms.every((m) => !m.ok));
 // 直接蓋：本部 2 級＋各設施，總等級到 5 的那一下有新聞
 s.fund = 1e9; s.pts = 1e6;
-const news0 = W.news.length;
+const news0 = W.news[W.news.length - 1];
 for (const k of ['hall', 'hall', 'storage', 'pharmacy']) t(`蓋 ${k}`, cmd(A, { a: 'w_home', k }) === null, cmd);
 t('還沒到 5', my(A).homeT === 4);
 cmd(A, { a: 'w_home', k: 'forge' });
 t('總等級 5：像樣的家', my(A).homeT === 5 && my(A).ms[0].ok, my(A).homeT);
-t('有新聞', W.news.slice(news0).some((x) => /像樣的家/.test(x.s || x.t || JSON.stringify(x))));
+t('有新聞', W.news.slice(W.news.indexOf(news0) + 1).some((x) => /像樣的家/.test(x.s || x.t || JSON.stringify(x))));
 t('戰報寫了好處', A.log.some((l) => /像樣的家/.test(JSON.stringify(l))));
 const fv = WM._pvp.heavyView(A).fams.find((f) => f.k === K);
 t('名冊上看得到名號', fv && fv.homeN === '像樣的家', fv && fv.homeN);
