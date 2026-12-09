@@ -2,7 +2,8 @@
 // Y4 宿敵（使用者 12-08：「像原作那樣有個異端兒專門找主角 1v1，非常強」「要把難度處理好，不希望總是看到互相秒殺」）
 // 黑角：一隻會說話、拿大刀的異端兒，只想跟強的人一對一。不屬於任何一層，牠自己找上門。
 // - 出現：你一個人在 B3 以下狩獵、身邊沒有怪的時候（冷卻過了，打倒一隻怪後小機率）。組隊時牠不會來。
-// - 強度：照你現在的戰力算，比你高一級的份量；每交手一次牠都會變強（贏你 +3%、輸給你 +8%）。
+// - 強度：照你現在的戰力算（法師看魔力），比你高一級的份量；每交手一次牠都會變強（贏你 +3%、輸給你 +8%，三分鐘內就輸的話照快的倍數多練，最多 +24%）。
+// - 一對一：同行的 NPC 退到一旁不插手（12-09）。
 // - 決鬥：很長、有來有往。牠的一擊最多打掉你一成二的血；你剩三成血以下，牠就收刀離開（不會倒下）。
 // - 打贏：牠單膝跪地、離開（不會死）。偉業：Lv.1 固定 4（第一次 6）；Lv.2 起照升級門檻等比放大（約一級的 8%），
 //   再乘上牠的成長（最多 ×2）（使用者 12-08「照提案」）。照偉業的一般規則（打得太淺只算四分之一）。
@@ -10,7 +11,7 @@
 const H = require('./hooks');
 const D = require('./data');
 
-const RV = { minF: 3, cd: 5400, p: 1 / 40, hp: 70, hitPct: .085, cap: .12, spare: .3, growWin: .03, growLose: .08, exc: 4, firstExc: 2, dodge: .9, kMax: 2 };
+const RV = { minF: 3, cd: 5400, p: 1 / 40, hp: 70, hitPct: .085, cap: .12, spare: .3, growWin: .03, growLose: .08, target: 180, fastMax: 3, exc: 4, firstExc: 2, dodge: .9, kMax: 2 };
 const LINES = {
   first: '通道深處站著一個人影——不，是一隻怪物。漆黑的角、比你還高的大刀，牠開口了：「……你。跟我打。」',
   meet: ['黑角站在通道正中間，大刀拄在地上。「找到你了。」', '其他的怪物都不見了。黑角從陰影裡走出來：「上次的，繼續。」', '腳步聲。黑角把大刀扛上肩：「你變強了。很好。」'],
@@ -49,7 +50,7 @@ function make(c) {
   const p = H.api.stats(c), r = R(c), k = r.k * 1.35; // 高一級：攻擊 ×1.35（跟冒險者對手的等級差一樣）
   const m = H.api.spawnK(c, 'rival');
   m.n = '黑角'; m.rival = 1; m.lv = (c.lv || 1) + 1;
-  m.hp = m.maxhp = Math.round(Math.max(60, p.atk) * RV.hp * r.k * 1.7);
+  m.hp = m.maxhp = Math.round(Math.max(60, p.atk, p.matk || 0) * RV.hp * r.k * 1.7); // 法師看魔力（以前只看攻擊，法杖幾秒就打倒牠）
   m.atk = p.maxhp * RV.hitPct * k + p.def * .5; m.def = 0; m.spd = p.spd; m.dex = p.dex * RV.dodge; m.val = 0;
   m.hitCap = RV.cap; m.noFlee = 1;
   return m;
@@ -84,7 +85,9 @@ function end(c, how, m) {
   if (m) c.mons = (c.mons || []).filter((x) => x !== m);
   r.n++;
   if (how === 'win') {
-    const k0 = r.k || 1; r.w++; r.k *= 1 + RV.growLose; // 輸給你的那次，牠回去練得最兇
+    // 輸給你的那次，牠回去練得最兇；贏得越快（不到三分鐘），牠練得越兇（最多 ×3）——跟得上你的成長（使用者 12-09）
+    const k0 = r.k || 1, dur0 = Math.max(1, now() - (r.t0 || now())), fast = Math.min(RV.fastMax, Math.max(1, RV.target / dur0));
+    r.w++; r.k *= 1 + RV.growLose * fast;
     H.api.log(c, 'feat', pick(LINES.win));
     H.api.addExc(c, winExc(c.lv, r.w === 1, k0), r.w === 1 ? '第一次在一對一裡贏了黑角' : '在一對一裡贏了黑角');
     H.api.emit && H.api.emit(`${c.name} 在一對一的決鬥裡贏了黑角！`);
@@ -106,4 +109,4 @@ function end(c, how, m) {
 H.on('town', (c) => { if (c.rival && c.rival.on) end(c, 'flee'); });
 H.on('view', (c) => { const r = c.rival; return r && r.n ? { rival: { n: r.n, w: r.w, l: r.l, grow: Math.round(((r.k || 1) - 1) * 100), titles: (c.wd && c.wd.rivalT) || [], log: (r.log || []).slice().reverse() } } : undefined; });
 
-module.exports = { RV, make, meet, end, R, winExc, meetLine, LINES };
+module.exports = { RV, make, meet, end, R, winExc, meetLine, LINES, now };

@@ -54,7 +54,7 @@ t('宿敵對峙', /宿敵|又是你/.test(RV.meetLine({ n: 8, w: 5, log: [{ res:
   t('rivalDown 攔下（牠不會死）', r === true && !has());
   t('贏了：偉業照等級和牠的強度（Lv2、第一次）', Math.abs((c.exc || 0) - e0 - RV.winExc(2, true, k0)) < .01 && (c.exc || 0) - e0 > P.exc + P.firstExc, [c.exc, e0, RV.winExc(2, true, k0)]);
   t('紀錄：一勝一放過', c.rival.w === 1 && c.rival.l === 1 && c.rival.n === 2, c.rival);
-  t('輸了以後牠練得更兇（+8%）', Math.abs(c.rival.k / k0 - (1 + P.growLose)) < 1e-6, c.rival.k / k0);
+  t('輸了以後牠練得更兇（+8%；一下子就輸的話最多 +24%）', c.rival.k / k0 >= 1 + P.growLose - 1e-9 && c.rival.k / k0 <= 1 + P.growLose * P.fastMax + 1e-9, c.rival.k / k0);
   t('偉業紀錄有寫', (c.excLog || []).some((x) => x.why.includes('黑角')));
   t('首勝稱號', (c.wd.rivalT || []).includes('黑角的對手') && c.log.some((l) => /黑角的對手/.test(l.s))); }
 // 8. 回城＝退開
@@ -95,4 +95,13 @@ t('超過表的等級照最高一級算', RV.winExc(6, false, 1) === RV.winExc(4
   d.rival.w = 9; d.rival.on = 1; d.mons = [RV.make(d)]; d.mons[0].hp = 0;
   H.first('rivalDown', d, d.mons[0]);
   t('黑角稱號不重複', d.wd.rivalT.filter((x) => x === '黑角的宿敵').length === 1 && d.log.filter((l) => /黑角的宿敵/.test(l.s)).length === n10); }
+// 12-09：贏得慢（照目標時間打）只 +8%；秒殺 +24%
+{ const r = c.rival; r.on = 1; r.t0 = RV.now() - P.target - 5; const k0 = r.k; RV.end(c, 'win', null); t('照目標時間打贏：只 +8%', Math.abs(r.k / k0 - (1 + P.growLose)) < 1e-6, r.k / k0);
+  r.on = 1; r.t0 = RV.now(); const k1 = r.k; RV.end(c, 'win', null); t('一下子打贏：+24%', Math.abs(r.k / k1 - (1 + P.growLose * P.fastMax)) < 1e-6, r.k / k1); }
+// 12-09：法師看魔力
+{ const st0 = E.stats; const fake = (o) => () => Object.assign({ atk: 10, matk: 0, maxhp: 500, def: 5, spd: 100, dex: 100 }, o);
+  E.H.api.stats = fake({ atk: 10, matk: 300 }); const a = RV.make(c).maxhp; E.H.api.stats = fake({ atk: 300, matk: 10 }); const b = RV.make(c).maxhp;
+  E.H.api.stats = st0; t('法杖：HP 照魔力算（跟同樣攻擊力的劍一樣耐打）', a === b && a > 10000, [a, b]); }
+// 12-09：同行的 NPC 不插手一對一
+{ const src = require('fs').readFileSync(ROOT + '/world.js', 'utf8'); t('helpTick：黑角一對一時同行的人不出手', /function helpTick[\s\S]{0,800}c\.rival && c\.rival\.on/.test(src)); }
 console.log(`rival: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

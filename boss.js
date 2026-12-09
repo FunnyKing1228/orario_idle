@@ -385,7 +385,7 @@ function view(c) {
     const ent = Object.entries((S.fight && S.fight.dmg) || {}).map(([, e]) => e).sort((x, y) => y.d - x.d), total = ent.reduce((s, e) => s + e.d, 0) || 1;
     const mine = ent.filter((e) => e.cid === c.id);
     out.bf = {
-      id: M.id, hp: Math.ceil(M.hp), maxhp: M.maxhp, phase: S.phase, pn: phase().n, marks: G.phases.slice(1).map((p) => p.at),
+      n: G.n, id: M.id, hp: Math.ceil(M.hp), maxhp: M.maxhp, phase: S.phase, pn: phase().n, marks: G.phases.slice(1).map((p) => p.at),
       tele: T ? { n: G.moves[T.k].n, left: Math.max(0, Math.ceil(T.t * 10) / 10), total: T.total, int: !!G.moves[T.k].int, k: T.k } : null,
       st: Object.entries(M.st).filter(([, s]) => s.t > 0).map(([k, s]) => ({ k, n: (AR().STATUS[k] || { n: k }).n, t: Math.ceil(s.t) })),
       regen: !on(M.st, 'bleed') && !on(M.st, 'burn'), tg: tgName(c), secs: Math.round((S.fight && S.fight.t) || 0),

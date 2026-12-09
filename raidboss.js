@@ -265,7 +265,7 @@ function defeat(c, a) {
     }
     P.event(x, null, 'boss', { dmg: Math.round(tm.me), rank: tm.rank, last: lastMe && !a, share, f: F });
     x.party = x.party || {};
-    x.party.res = { n: G.n, title: G.title, secs: Math.round(f.t), total: Math.round(total), board: board.map((b) => ({ ...b, mine: String(b.cid) === String(x.id), cid: undefined })),
+    x.party.res = { n: G.n, title: G.title, where: `第 ${G.f} 層 ・ ${D.areaOf(G.f, G.zone).n}`, secs: Math.round(f.t), total: Math.round(total), board: board.map((b) => ({ ...b, mine: String(b.cid) === String(x.id), cid: undefined })),
       last: lastName, lastMe, lastInterrupt: f.lastInterrupt || null, rank: tm.rank, teams: order.length, share: Math.round(share * 1000) / 10, exc: amount, earnedExc, loot: loot.map(([n, q]) => ({ n, q })), item, day, kills: S.kills, t: Date.now() };
     H.run('charDirty', x);
   }
@@ -370,7 +370,7 @@ function view(c) {
     const ent = Object.entries((B.S.fight && B.S.fight.dmg) || {}).map(([, e]) => e).sort((x, y) => y.d - x.d), total = ent.reduce((s, e) => s + e.d, 0) || 1;
     const mine = ent.filter((e) => e.cid === c.id);
     out.bf = {
-      id: B.M.id, hp: Math.ceil(B.M.hp), maxhp: B.M.maxhp, phase: B.S.phase, pn: phaseOf(B).n, marks: B.G.phases.slice(1).map((p) => p.at),
+      n: B.G.n, id: B.M.id, hp: Math.ceil(B.M.hp), maxhp: B.M.maxhp, phase: B.S.phase, pn: phaseOf(B).n, marks: B.G.phases.slice(1).map((p) => p.at),
       tele: B.T ? { n: B.G.moves[B.T.k].n, left: Math.max(0, Math.ceil(B.T.t * 10) / 10), total: B.T.total, int: !!B.G.moves[B.T.k].int, k: B.T.k } : null,
       st: Object.entries(B.M.st).filter(([, s]) => s.t > 0).map(([k, s]) => ({ k, n: (AR().STATUS[k] || { n: k }).n, t: Math.ceil(s.t) })),
       regen: !on(B.M.st, 'bleed') && !on(B.M.st, 'burn'), tg: tgName(c), secs: Math.round((B.S.fight && B.S.fight.t) || 0),

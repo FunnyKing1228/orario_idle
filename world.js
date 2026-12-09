@@ -1993,6 +1993,9 @@ function helpTick(c) {
     A.log(c, 'sys npc', s);
     return;
   }
+  // 黑角的一對一：同行的人退到一旁看，不插手（以前會照怪的最大 HP 比例砍，牠幾秒就倒）
+  if (c.rival && c.rival.on) { if (!h.duel) { h.duel = 1; A.log(c, 'sys npc', `${n.n}看了黑角一眼，退到通道邊：「一對一？……那我不插手。」`); } return; }
+  h.duel = 0;
   if (!c.mons.length || rnd() > .16 + .03 * n.lv) return;
   const m = pick(c.mons), frac = clamp(.15 + .1 * n.lv - .012 * c.loc.f, .1, .9);
   let dmg = Math.max(1, Math.round(m.maxhp * frac * (.8 + rnd() * .4)));

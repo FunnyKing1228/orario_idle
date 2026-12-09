@@ -144,7 +144,7 @@ OI.openPartyForm = () => openForm();
       bossBox._hp = f.hp;
     }
     const q = (s) => bossBox.querySelector(s);
-    q('.bn').textContent = v.bx ? v.bx.n : '歌利亞';
+    q('.bn').textContent = f.n || (v.bx ? v.bx.n : '歌利亞');
     q('.bph').textContent = f.pn ? `・${f.pn}` : '';
     q('.bph').className = 'bph ph' + f.phase;
     q('.bt').textContent = `${mmss(f.secs)} ・ ${f.who.length} 人在場`;
@@ -204,7 +204,7 @@ OI.openPartyForm = () => openForm();
     SIG.res = r.t;
     const board = (r.board || []).map((b, i) => `<div class="bbr${b.mine ? ' mine' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(b.n)}${b.ally ? `<small>${esc(b.owner || '')}的隊友</small>` : ''}</span><span class="bar"><i style="width:${b.pct}%"></i></span><span class="pc">${fmt(b.d)}</span></div>`).join('');
     resModal.innerHTML = `<div class="mbox rbox">
-      <div class="rsub">第 17 層 ・ 嘆息大廳</div>
+      <div class="rsub">${esc(r.where || '第 17 層 ・ 嘆息大廳')}</div>
       <div class="rh1">樓層主討伐</div>
       <div class="rname">${esc(r.title ? r.title + '・' : '')}${esc(r.n)}</div>
       <div class="rgrid">
@@ -214,7 +214,7 @@ OI.openPartyForm = () => openForm();
         <div><small>最後一擊</small><b class="${r.lastMe ? 'gold' : ''}">${esc(r.last)}</b></div>
       </div>
       <div class="rboard">${board}</div>
-      ${r.lastInterrupt ? `<div class="small">關鍵打斷：${esc(r.lastInterrupt.who)} 打斷了歌利亞的「${esc(r.lastInterrupt.move)}」。</div>` : ''}
+      ${r.lastInterrupt ? `<div class="small">關鍵打斷：${esc(r.lastInterrupt.who)} 打斷了${esc(r.n)}的「${esc(r.lastInterrupt.move)}」。</div>` : ''}
       <div class="rloot"><div class="small dim">戰利品</div>${(r.loot || []).map((l) => `<span class="q-named">${esc(l.n)}×${l.q}</span>`).join('')}${r.item ? `<span class="q-rare">${esc(r.item)}</span>` : ''}</div>
       <div class="rexc">偉業 +${r.earnedExc ?? r.exc}　・　第 ${r.kills} 次討伐　・　約第 ${r.day} 天重生</div>
       <button class="btn primary" data-rok>收下</button></div>`;
