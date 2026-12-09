@@ -917,10 +917,11 @@
       case 'news': {
         let h = '';
         if (WH.inbox.length) h += `<div class="cardh">給你的消息 <button class="btn small" data-wa="w_seen" data-wk="inbox">清除</button></div>` + WH.inbox.map((n) => `<div class="wnews me"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
+        else h += '<div class="cardh">給你的消息</div><div class="dim small pempty">現在沒有專屬給你的信。眷族、遠征、戰爭的通知會出現在這裡。</div>';
         const NF = [['all', '全部'], ['big', '大事'], ['adv', '冒險者'], ['mkt', '市場・懸賞']], cnt = (g) => (g === 'all' ? WH.news.length : WH.news.filter((n) => newsG(n.k) === g).length);
         const L = newsF === 'all' ? WH.news : WH.news.filter((n) => newsG(n.k) === newsF);
         h += `<div class="cardh">歐拉麗新聞</div><div class="chips">${NF.map(([k, n]) => `<button class="chip ${newsF === k ? 'on' : ''}" data-nf="${k}">${n}<i>${cnt(k)}</i></button>`).join('')}</div>`
-          + (L.length ? L.map((n) => `<div class="wnews k-${n.k}"><span class="dim small">第 ${n.d} 天 ${String(n.h).padStart(2, '0')}時</span> ${esc(n.s)}</div>`).join('') : '<div class="dim small">最近沒有這類的消息。</div>');
+          + (L.length ? L.map((n) => `<div class="wnews k-${n.k}"><span class="dim small">第 ${n.d} 天 ${String(n.h).padStart(2, '0')}時</span> ${esc(n.s)}</div>`).join('') : '<div class="dim small pempty">最近沒有這類的消息。換一個分類，或過一陣子再來看。</div>');
         return h;
       }
       case 'bounty': {
@@ -938,12 +939,15 @@
         if (me) h += `<div class="wbnt"><div class="wch"><b>護衛中：${esc(me.who)}</b>${me.away ? '<span class="red small">亂跑中</span>' : ''}<span class="sp"></span><button class="btn small" data-wa="w_escq" ${town ? '' : NT}>放棄</button></div><div class="dim small">${esc(me.goal)}</div>${!town && (me.friends || []).length ? `<div class="row small">${me.friends.map((f) => `<button class="btn small" data-wa="w_eschand" data-wid="${esc(f.id)}" data-wn="${esc(f.n)}">交給${esc(f.n)}</button>`).join('')}</div>` : ''}</div>`;
         if (WH.escs && WH.escs.length) h += `<div class="cardh">護衛委託${WH.cal && WH.cal.theme && WH.cal.theme.k === 'esc' ? '<span class="gold small">・今日較多</span>' : ''}</div>` + WH.escs.map((e) => `<div class="wbnt"><div class="wch"><b>【${esc(e.kn)}】${esc(e.goal)}</b><span class="sp"></span><b class="gold">₣${fmt(e.rew)}</b></div>
           <div class="row small"><span class="dim">委託人：${esc(e.who)}（${esc(e.pers)}）${e.mem ? '・上次被丟下過，看你的眼神有點怕' : ''}・剩約 ${mins(e.left)}</span><span class="sp"></span><button class="btn small" data-wa="w_esc" data-wid="${e.id}" ${dis(!town || !!me || (v.maxFloor || 1) < e.f, !town ? '要在地面才能接' : me ? '一次只能接一個' : `還沒到過 B${e.f}`)}>接下</button></div></div>`).join('');
+        else if (!me) h += '<div class="cardh">護衛委託</div><div class="dim small pempty">板上暫時沒有護衛委託。過一陣子再來；護衛日會比較多。</div>';
         { const et = WH.escT || (OI.V && OI.V.world && OI.V.world.escT); if (et && et.length) h += `<div class="dim small mt">護衛稱號：${et.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`; }
-        for (const b of [...WH.bounties].sort((a, b2) => !!a.done - !!b2.done)) {
-          h += `<div class="wbnt ${b.done ? 'done' : ''}"><div class="wch"><b>${esc(b.goal)}</b><span class="sp"></span><b class="gold">₣${fmt(b.rew)}${b.stone ? `＋強化石×${b.stone}` : ''}</b></div><div class="dim small">${esc(b.txt)}</div>
-            <div class="row small">${b.done ? `<span class="dim">${esc(b.done)}</span>` : `<span>你的進度 <b>${b.have}/${b.n}</b></span><span class="dim">・剩約 ${mins(b.left)}</span>${b.rival ? `<span class="red">・${esc(b.rival.n)} 也在追（${b.rival.pct}%）</span>` : ''}
-            ${b.kind === 'mat' ? `<span class="sp"></span><button class="btn small" data-wa="w_bclaim" data-wid="${b.id}" ${dis(!town || b.have < b.n, !town ? '要在地面才能交' : '素材還不夠')}>交出</button>` : ''}`}</div></div>`;
-        }
+        if (WH.bounties && WH.bounties.length) {
+          for (const b of [...WH.bounties].sort((a, b2) => !!a.done - !!b2.done)) {
+            h += `<div class="wbnt ${b.done ? 'done' : ''}"><div class="wch"><b>${esc(b.goal)}</b><span class="sp"></span><b class="gold">₣${fmt(b.rew)}${b.stone ? `＋強化石×${b.stone}` : ''}</b></div><div class="dim small">${esc(b.txt)}</div>
+              <div class="row small">${b.done ? `<span class="dim">${esc(b.done)}</span>` : `<span>你的進度 <b>${b.have}/${b.n}</b></span><span class="dim">・剩約 ${mins(b.left)}</span>${b.rival ? `<span class="red">・${esc(b.rival.n)} 也在追（${b.rival.pct}%）</span>` : ''}
+              ${b.kind === 'mat' ? `<span class="sp"></span><button class="btn small" data-wa="w_bclaim" data-wid="${b.id}" ${dis(!town || b.have < b.n, !town ? '要在地面才能交' : '素材還不夠')}>交出</button>` : ''}`}</div></div>`;
+          }
+        } else h += '<div class="cardh">懸賞</div><div class="dim small pempty">今天的懸賞還沒貼出來，或你已經做完了。明天公會會再換一批。</div>';
         if (WH.passed.length) h += `<div class="cardh">可以檢舉的怪物轉嫁</div>` + WH.passed.map((p) => `<div class="row small"><span>${esc(p.n)} 在 B${p.f} 把怪物引到你身上</span><button class="btn small" data-wa="w_report" data-wid="${p.id}" ${town ? '' : NT}>向公會檢舉</button></div>`).join('');
         return h;
       }
