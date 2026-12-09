@@ -1431,6 +1431,8 @@ function view(c) {
       cd: Object.fromEntries(Object.entries(a.cd).filter(([k]) => k[0] !== '_').map(([k, v]) => [k, Math.ceil(v)])),
       nr: Object.fromEntries(Object.keys(a.sn).map((k) => [k, rankOf(c, k)])), nx: Object.fromEntries(Object.keys(a.sn).map((k) => [k, Math.floor((a.nm && a.nm[k]) || 0)])), cc: a.cc || {}, lv: c.lv || 1,
       spells: a.spells, book: a.book, smax: smaxOf(c), mxp: a.mxp, matk: Math.round(E.stats(c).matk * 10) / 10, spb: Math.round(spBase(c)), pity: a.pity, sn: Object.keys(a.sn), pts: ptsAll(c) - ptsUsed(c), used: ptsUsed(c), shield: !!(c.eq && c.eq.shield && c.eq.shield.slot === 'shield'),
+      // 場上第一隻怪的弱點／抗性（魔法欄對目前目標標預估用；沒認過也給，反正怪物卡已看得到）
+      foe: (() => { const m = (c.mons || []).find((x) => x.hp > 0); if (!m) return null; return { n: m.n, weak: weakOf(m).slice(), res: resOf(m).slice() }; })(),
       aw: Object.entries(SPELLS).filter(([k, S]) => S.aw && !a.book.includes(k)).map(([k, S]) => ({ hint: S.aw.hint, pct: Math.min(99, Math.floor(((c.cnt || {})[S.aw.c] || 0) / S.aw.need * 100)) })),
     },
     mx: Object.fromEntries(c.mons.map((m) => [m.id, monView(c, m)])),
