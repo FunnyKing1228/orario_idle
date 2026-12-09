@@ -119,6 +119,13 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
 { delete W.rv; const v0 = RV.rvView(A); t('未建設時 vibe 空', !v0.vibe, v0.vibe);
   const ui = fs.readFileSync(ROOT + '/public/world_ui.js', 'utf8');
   t('里維拉空狀態文案', ui.includes('什麼都還沒蓋'));
-  t('隊伍空狀態文案', fs.readFileSync(ROOT + '/public/party_ui.js', 'utf8').includes('點「編組」選家人一起下去')); }
+  t('隊伍空狀態文案', fs.readFileSync(ROOT + '/public/party_ui.js', 'utf8').includes('點「編組」選家人一起下去'));
+  const pui = fs.readFileSync(ROOT + '/public/party_ui.js', 'utf8');
+  t('編組無人提示', pui.includes('先在眷族頁招募家人') && pui.includes('pempty'));
+  t('邀請無人提示', pui.includes('也可以在上面用名字邀請') && pui.includes('pempty'));
+  const shop = fs.readFileSync(ROOT + '/public/app.js', 'utf8');
+  t('委託空狀態提示', shop.includes('布告欄上還沒有委託') && shop.includes('貼委託') && shop.includes('pempty'));
+  const arts = fs.readFileSync(ROOT + '/public/arts_ui.js', 'utf8');
+  t('戰術空清單提示', arts.includes('清單是空的：只會普攻') && arts.includes('加一格') && arts.includes('pempty')); }
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);

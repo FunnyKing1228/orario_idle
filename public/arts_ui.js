@@ -159,7 +159,7 @@
           <div class="small">${approach[ax.wt] || ''}只會用已學會的招式。拿手技只在合適時優先，不指定也會自己出招。帶著的攻擊咒文在節奏合適時也會放。</div>
           <div class="slider"><label for="axFavorite">我的拿手技</label><select id="axFavorite" data-axfavorite data-axwt="${esc(ax.wt)}">
           <option value="" ${moves.includes(ins.favorite) ? '' : 'selected'}>不指定</option>${moves.map((k) => `<option value="${esc(k)}" ${k === ins.favorite ? 'selected' : ''}>${esc(OI.artName(k))}</option>`).join('')}</select></div>
-          ${moves.length ? '' : `<div class="dim small">現在還沒有${weapon}招式。用${weapon}戰鬥，提高熟練度就能學會。</div>`}
+          ${moves.length ? '' : `<div class="dim small pempty">現在還沒有${weapon}招式。用${weapon}戰鬥，提高熟練度就能學會。</div>`}
           <div><button class="btn small" data-axmode="advanced" data-axwt="${esc(ax.wt)}">改用進階戰術</button>${ins.savedCustom ? ' <span class="dim small">已保留你手排的清單。</span>' : ''}</div></section>
           ${magStrip(ax, { town })}`;
       });
@@ -186,7 +186,7 @@
         `${magStrip(ax, { advanced: true, town })}
         <div class="dim small">每次輪到你出手，從上往下檢查，<b>第一條「條件成立、而且行動用得了」</b>的就做（冷卻中、精神力不夠、沒藥就跳過）。都不成立就普攻。
         格數：Lv.1 有 ${CAT.gmin} 格，每升一級 +1，最多 ${CAT.gmax} 格（目前 <b>${ax.slots}</b> 格）。行動可選「魔法・某某」。</div>
-        <div class="gam">${rows || '<div class="dim">清單是空的：只會普攻。</div>'}</div>
+        <div class="gam">${rows || '<div class="dim small pempty">清單是空的：只會普攻。點「＋ 加一格」或「恢復預設」排出招順序。</div>'}</div>
         <div class="row"><button class="btn small" data-axg="add" ${ax.gam.length >= CAT.gmax ? 'disabled' : ''}>＋ 加一格</button><button class="btn small" data-axg="reset">恢復預設</button></div>
         `;
     });
