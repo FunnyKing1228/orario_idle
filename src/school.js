@@ -57,7 +57,7 @@ function visitDay(sc, day) {
 }
 function dock(sc, day) {
   const A = X();
-  sc.st = 'dock'; sc.yr++; sc.end = day + SCH.stay;
+  sc.st = 'dock'; sc.yr++; sc.end = day + SCH.stay; sc.echo = 0;
   sc.stu = (sc.ret || []).slice(0, SCH.ret); sc.ret = [];
   if (sc.stu.length) A.addNews(`【學區】上次的學生也回來了：${sc.stu.map((s) => s.n).join('、')}——個子都長高了。`, 'w');
   for (let i = 0; i < SCH.n * 3 && sc.stu.length < SCH.n; i++) { const x = newStudent(); if (!sc.stu.some((y) => y.n === x.n)) sc.stu.push(x); } // 同一船不要撞名
@@ -91,8 +91,22 @@ function leave(sc, day) {
   sc.ret = require('./squad').shuf(sc.stu.filter((s) => !s.gone), A.rnd).slice(0, SCH.ret).map((s) => ({ ...s, lv: Math.min(3, s.lv + 1), host: {}, int: {}, vis: null, back: (s.back || 0) + 1 }));
   A.addNews(`【學區】${A.pick(LINES.leave)}`, 'w', true);
   sc.hist = [...(sc.hist || []), { yr: sc.yr, d: day, stu: sc.stu.map((s) => ({ n: s.n, lv: s.lv, pot: s.pot, gone: s.gone ? A.famN(s.gone) : null })) }].slice(-5);
+  sc.echo = sc.yr; sc.echoDay = day;
   sc.st = 'idle'; sc.at = day + SCH.every; sc.stu = []; sc.end = null; sc.fest = false;
+  for (const c of A.chars()) if (c.loc && c.loc.town) schLeaveEcho(c);
   return out;
+}
+// 開船後第一次回地面：港口一句餘韻（接待過／路過；一天內）
+function schLeaveEcho(c) {
+  const sc = S(); if (!sc || !sc.echo) return;
+  if (!c || !c.loc || !c.loc.town) return;
+  if (X().clock().day > (sc.echoDay || 0) + 1) return;
+  if (c.schEchoYr === sc.echo) return;
+  c.schEchoYr = sc.echo;
+  const d = X().wdOf(c), did = d.schYr === sc.echo && (d.schHostN || 0) > 0;
+  H.api.log(c, 'sys', did
+    ? '【學區】港口還留著送行的紙屑。有學生在甲板上朝這邊揮手，直到船拐過防波堤。'
+    : '【學區】港口空了一截。纜繩還散在碼頭上，汽笛聲剛遠去。');
 }
 function onDay(day) {
   const A = X(), sc = S();
@@ -119,7 +133,7 @@ function schFestMood(c) {
   c.schFestYr = sc.yr;
   H.api.log(c, 'sys', '【學區祭】港邊攤販的燈從船舷一路掛到大街。學生們把制服袖子捲起來，在烤串攤和展示牌之間穿梭。');
 }
-H.on('town', (c) => { schFestMood(c); });
+H.on('town', (c) => { schFestMood(c); schLeaveEcho(c); });
 
 function host(c, id, k) {
   const A = X(), sc = S(), { day } = A.clock();
@@ -385,4 +399,4 @@ function festShow(c) {
 }
 H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : m.a === 'sch_show' ? festShow(c) : undefined));
 
-module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock, schFestMood };
+module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock, schFestMood, schLeaveEcho };
