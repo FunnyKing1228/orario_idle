@@ -126,6 +126,9 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
   const shop = fs.readFileSync(ROOT + '/public/app.js', 'utf8');
   t('委託空狀態提示', shop.includes('布告欄上還沒有委託') && shop.includes('貼委託') && shop.includes('pempty'));
   const arts = fs.readFileSync(ROOT + '/public/arts_ui.js', 'utf8');
-  t('戰術空清單提示', arts.includes('清單是空的：只會普攻') && arts.includes('加一格') && arts.includes('pempty')); }
+  t('戰術空清單提示', arts.includes('清單是空的：只會普攻') && arts.includes('加一格') && arts.includes('pempty'));
+  t('換裝空狀態提示', shop.includes('還沒有換裝方案') && shop.includes('記住這套') && shop.includes('pempty'));
+  const wui = fs.readFileSync(ROOT + '/public/world_ui.js', 'utf8');
+  t('神意空狀態提示', wui.includes('本週神意還沒來') && wui.includes('pempty')); }
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
