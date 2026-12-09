@@ -23,7 +23,14 @@ const logHas = (c, re) => c.log.some((l) => re.test(l.s || ''));
   t('B27 passable', B.passable(27)); }
 // 2. 還沒找到的時候：畫面上也標樓層主的房間
 { RB._reset(37); RB._bag(37).S.alive = true;
-  const c = mk(37); E.explore(c, 37, 1); const st = E.view(c).stair; t('B37 還在找：畫面標樓層主的房間（還沒找到）', st.lord && !st.lord.found && st.lord.shared, st); }
+  const c = mk(37); E.explore(c, 37, 1); const st = E.view(c).stair; t('B37 還在找：畫面標樓層主的房間（還沒找到）', st.lord && !st.lord.found && st.lord.shared && st.lord.alive === 1, st); }
+// 2b. 王已倒、探索還沒滿：畫面要說「已被打倒」，不要變成普通找樓梯
+{ RB._reset(37); RB._bag(37).S.alive = false;
+  const c = mk(37); c.explore = { 37: Math.floor(D.exploreNeed(37) * .04) }; c.lordHint = { 37: 1 };
+  const st = E.view(c).stair;
+  t('B37 王倒了仍標樓層主', st.lord && st.lord.alive === 0 && st.lord.n && st.pct < 30, st);
+  const ui = fs.readFileSync(ROOT + '/public/app.js', 'utf8');
+  t('側欄文案區分王已倒', /已被打倒（現在不在）/.test(ui) && /還得摸清往下的路/.test(ui)); }
 // 3. B17 的歌利亞：還活著 → 找到嘆息大廳、過不去
 { B._reset && B._reset(); B._state().alive = true;
   const c = mk(17); E.explore(c, 17, D.exploreNeed(17) * 2);
