@@ -91,5 +91,13 @@ A.wd.esc = null; t('沒委託不影響', X.escHit(A, mon, null) === false);
   A.wd.escN = 14; A.loc = { town: true }; e = mkE('merchant', 18); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 18, zone: 'rivira' }; X.escTick(A, E.stats(A));
   t('稱號不重複', A.wd.escT.filter((x) => x === '公會指名的護衛').length === 1 && A.log.filter((l) => /公會指名的護衛/.test(l.s)).length === nTitle);
 }
+// 地面主動放棄：日誌是【護衛】退掉，不是【護衛失敗】
+{ const Q = mk('eq'); Q.maxFloor = 20; Q.loc = { town: true };
+  e = mkE('scholar', 6); t('放棄用角色接上', cmd(Q, { a: 'w_esc', id: e.id }) === null && Q.wd.esc);
+  const g1 = Q.wd.guild;
+  t('放棄', cmd(Q, { a: 'w_escq' }) === null && !Q.wd.esc && Q.wd.guild < g1);
+  t('放棄有【護衛】日誌', Q.log.some((l) => /【護衛】/.test(l.s || '') && /退掉/.test(l.s || '')), Q.log.map((l) => l.s));
+  t('放棄不是【護衛失敗】', !Q.log.some((l) => /【護衛失敗】/.test(l.s || '')), Q.log.map((l) => l.s));
+}
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
