@@ -18,8 +18,11 @@ t('10 顆強化石時，要幾顆祝福石才 100%', nb > 0 && nb < 25 && I.enhR
 // 送 25 顆，只收需要的
 c.ws.enh = 100; c.ws.bless = 58;
 const dir = I.dirsOf(it.slot)[0];
+c.log = [];
 t('強化成功（100%）', E.enhance(c, it.id, dir, 10, 25) == null && it.plus === 4);
+t('強化日誌帶【工坊】', c.log.some((l) => /【工坊】/.test(l.s) && /強化成功/.test(l.s)), c.log.map((l) => l.s));
 t('只收需要的祝福石', c.ws.bless === 58 - nb, [c.ws.bless, nb]);
 // 不夠 100% 時照送的收
 { const b0 = c.ws.bless; E.enhance(c, it.id, dir, 1, 2); t('不到 100%：照放的收', c.ws.bless === b0 - 2, [b0, c.ws.bless]); }
+c.log = []; t('買強化石日誌帶【工坊】', E.buyStone(c, 'enh', 2) == null && c.log.some((l) => /【工坊】/.test(l.s) && /強化石/.test(l.s)), c.log.map((l) => l.s));
 console.log(`bless: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

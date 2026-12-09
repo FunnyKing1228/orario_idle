@@ -953,7 +953,7 @@ function buyStone(c, k, n) {
   n = clamp(Math.floor(Number(n)) || 1, 1, 999);
   if (c.money < S.cost * n) return '法利不夠。';
   c.money -= S.cost * n; c.ws[k] = (c.ws[k] || 0) + n; c.invVer++;
-  log(c, 'loot', `買了 ${S.n} ×${n}（${fmt(S.cost * n)} 法利）。`);
+  log(c, 'loot', `【工坊】買了 ${S.n} ×${n}（${fmt(S.cost * n)} 法利）。`);
   return null;
 }
 function enhance(c, id, dir, n, b) {
@@ -973,11 +973,11 @@ function enhance(c, id, dir, n, b) {
   if (Q.onAct(c, 'enhance')) questReady(c);
   if (rnd() < rate) {
     it.plus++; it.enh[dir] = (it.enh[dir] || 0) + 1;
-    log(c, 'loot q-rare', `強化成功！${it.n} +${it.plus}（${I.ENH_DIR[dir].n}）`);
+    log(c, 'loot q-rare', `【工坊】強化成功！${it.n} +${it.plus}（${I.ENH_DIR[dir].n}）`);
     const ms = I.MILE.indexOf(it.plus);
-    if (ms >= 0) log(c, 'loot q-named', [`鐵匠放下錘子，盯著${it.n}看了很久。「……這把東西開始聽你的話了。」`, `${it.n}在爐火裡發出低沉的嗡鳴。鍛造的紋路連成了一整片。`, `${it.n}被鍛透了。拿在手上，輕得像身體的一部分。`][ms]);
+    if (ms >= 0) log(c, 'loot q-named', [`【工坊】鐵匠放下錘子，盯著${it.n}看了很久。「……這把東西開始聽你的話了。」`, `【工坊】${it.n}在爐火裡發出低沉的嗡鳴。鍛造的紋路連成了一整片。`, `【工坊】${it.n}被鍛透了。拿在手上，輕得像身體的一部分。`][ms]);
     if (it.plus >= 7) emit(`${c.name} 把「${it.n}」強化到了 +${it.plus}！`);
-  } else log(c, 'danger', `強化失敗。${itemName(it)} 沒有變化（剩 ${lim - it.tries} 次）。`);
+  } else log(c, 'danger', `【工坊】強化失敗。${itemName(it)} 沒有變化（剩 ${lim - it.tries} 次）。`);
   return null;
 }
 // 2026-12-07 拿掉添石、走石、毛石：照原價退錢
@@ -994,7 +994,7 @@ function useStone(c, id, k, li) {
   const out = I.applyStone(R, r.it, k, li);
   if (out && out.err) return out.err;
   c.ws[k]--; c.invVer++;
-  log(c, 'loot', `${S.n}：${r.it.n} ${out}`);
+  log(c, 'loot', `【工坊】${S.n}：${r.it.n} ${out}`);
   const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
   return null;
 }
