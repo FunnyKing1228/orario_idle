@@ -4564,12 +4564,21 @@ function natView() {
   for (const [k, N] of Object.entries(WD.NATIONS)) { const s = S[k]; L.push({ k, n: N.n, god: N.god, d: N.d, pop: s.pop, avg: s.avg, pow: natPow(s.pop, s.avg), rel: s.rel, relN: WD.NAT_REL(s.rel) }); }
   return { list: L.sort((x, y) => y.pow - x.pow), news: W.news.filter((n) => n.k === 'nat').slice(-8).reverse() };
 }
-// 歐拉麗冒險者排行：真人和 NPC 一起排（等級，同級都看這一級偉業進度——剛升級的人不能靠舊樓層擠到前面）
+// 歐拉麗冒險者排行：真人和 NPC 一起排（等級，同級看這一級絕對偉業——兩邊共用較大的 need 当分母，
+// 不能各用 LV_NEED／NPC_NEED，不然玩家條短、剛升沒多久就看起來壓過大半同級 NPC）
+function rankNeed(lv, F) {
+  const a = NPC_NEED[lv], b = F.LV_NEED[lv];
+  const cand = [a, b].filter((x) => x > 0 && x < Infinity);
+  return cand.length ? Math.max(...cand) : 3000;
+}
 function rankList() {
   const L = [], F = require('./fun');
-  for (const n of W.npcs) if (alive(n) && n.fam !== 'thanatos') L.push({ id: n.id, n: n.n, alias: n.alias || '', lv: n.lv, k: n.lv + Math.min(.99, (n.exc || 0) / (NPC_NEED[n.lv] || 1e9)), fam: famN(n.fam) });
+  for (const n of W.npcs) if (alive(n) && n.fam !== 'thanatos') {
+    const lv = n.lv, need = rankNeed(lv, F);
+    L.push({ id: n.id, n: n.n, alias: n.alias || '', lv, k: lv + Math.min(.99, (n.exc || 0) / need), fam: famN(n.fam) });
+  }
   for (const o of chars()) if (o.wd && o.wd.god) {
-    const lv = o.lv || 1, need = F.LV_NEED[lv] || 1e9;
+    const lv = o.lv || 1, need = rankNeed(lv, F);
     // 偉業為主；同偉業再用最深樓層當小數 tie-break（不致讓剛升級的人壓過練滿的同級）
     const k = lv + Math.min(.98, (o.exc || 0) / need) + Math.min(.01, (o.maxFloor || 1) / 6000);
     L.push({ id: o.id, pc: 1, n: o.name, alias: o.wd.alias || '', lv, k, fam: famN(o.wd.god) });

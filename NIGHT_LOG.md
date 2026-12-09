@@ -4,6 +4,10 @@
 
 
 
+## 2026-12-09 排行：共用偉業分母，剛升不該贏過大半同級
+- 原因：排行分數各用各的 need（玩家 LV_NEED[4]=1200、NPC 4333），同樣絕對偉業玩家進度被放大；個人條約 1/4 就只差 Lv.5 末位幾名。
+- 改：`rankNeed` 取 max(NPC_NEED, LV_NEED) 當共用分母；樓層仍只做極小 tie-break。驗證：tests_fame。
+
 ## 2026-12-09 排行：剛升 Lv.4 前面不該直接是 Lv.5
 - 原因：NPC 偉業 needV2 誤用 NPC_NEED0 換算，相對進度被壓低；玩家用較小的 LV_NEED，同級會排到最前、前面一名變成 Lv.5。
 - needV3 把誤差補回；排行文案區分「同級前面」與「下一級末位」。驗證：tests_fame、tests_npcgrow。
