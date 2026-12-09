@@ -69,7 +69,7 @@ function list(c, m) {
   } else return '不知道要賣什麼。';
   Object.assign(l, { id: ++M.seq, sid: c.id, sn: c.name, price, at: now() });
   M.list.push(l); bump();
-  E.log(c, 'sys', `寄賣：${title(l)} 標價 ₣${fmt(price)}（成交收 ${FEE * 100}% 手續費，${EXPIRE_D} 天沒賣掉會退回）。`);
+  E.log(c, 'sys', `【寄賣所】掛上 ${title(l)}，標價 ₣${fmt(price)}（成交收 ${FEE * 100}% 手續費，${EXPIRE_D} 天沒賣掉會退回）。`);
   return null;
 }
 function buy(c, m) {
@@ -89,7 +89,7 @@ function buy(c, m) {
   M.hist.push({ t: now(), k: l.kind, n: l.kind === 'gear' ? itemName(l.it) : l.kind === 'stone' ? (I.STONES[l.name] || {}).n || l.name : l.name, q: l.q || 1, q2: l.kind === 'gear' ? l.it.q : '', price: l.price, b: c.name, s: l.sn });
   if (M.hist.length > 40) M.hist.splice(0, M.hist.length - 40);
   bump();
-  E.log(c, 'loot', `在寄賣所買下 ${l.sn} 的${title(l)}，付了 ₣${fmt(l.price)}。`);
+  E.log(c, 'loot', `【寄賣所】買下 ${l.sn} 的${title(l)}，付了 ₣${fmt(l.price)}。`);
   const S = sellerOnline(l.sid); if (S) deliver(S);
   try { H.run('market', c, 'buy', l); } catch (_) { /* */ }
   return null;
