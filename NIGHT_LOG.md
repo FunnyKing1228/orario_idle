@@ -4,6 +4,10 @@
 
 
 
+## 2026-12-09 overnight：商店／公會日誌前綴
+- 商店買裝備／藥水、公會換魔石／賣素材沒系統標籤，旁邊工坊已是【工坊】。
+- buyGear／buyPotions→【商店】，sellAll／sellMat→【公會】。驗證：tests_craftq。不代重開 8742。
+
 ## 2026-12-09 overnight：工坊強化／魔石日誌前綴
 - 強化成敗、買石、用石日誌沒系統標籤，旁邊訂做已是【訂做】。
 - buyStone／enhance／useStone 統一【工坊】。驗證：tests_bless。不代重開 8742。
