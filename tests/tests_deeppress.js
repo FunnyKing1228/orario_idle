@@ -50,6 +50,17 @@ t('B47 ATB gap 壓迫 < 1', D.deepGapK(47) < 1 && D.deepGapK(30) === 1);
 t('B47 防禦壓迫 > 1', D.deepDefK(47) > D.deepDefK(30) && D.deepDefK(15) === 1);
 t('B47 蓄力較勤', D.deepTeleK(47) < D.deepTeleK(30) && D.deepTeleK(15) === 1);
 
+// B60 > B47 > B30：主曲線與次級壓迫都不該在中深層貼平
+t('B60 > B47 > B30：HP', D.MON_HP(60) > D.MON_HP(47) && D.MON_HP(47) > D.MON_HP(30));
+t('B60 > B47 > B30：ATK', D.MON_ATK(60) > D.MON_ATK(47) && D.MON_ATK(47) > D.MON_ATK(30));
+t('B60 > B47 > B30：SPD', D.MON_SPD_K(60) > D.MON_SPD_K(47) && D.MON_SPD_K(47) > D.MON_SPD_K(30));
+t('B60 HP 明顯厚於 B47（≥8×）', D.MON_HP(60) / D.MON_HP(47) >= 8, D.MON_HP(60) / D.MON_HP(47));
+t('B60 ATB gap 嚴於 B47', D.deepGapK(60) < D.deepGapK(47));
+t('B60 防禦壓迫 > B47 > B30', D.deepDefK(60) > D.deepDefK(47) && D.deepDefK(47) > D.deepDefK(30));
+t('B60 蓄力較 B47 更勤', D.deepTeleK(60) < D.deepTeleK(47));
+t('B60 pack cap > B47 > B30', D.deepPack(60).cap > D.deepPack(47).cap && D.deepPack(47).cap > D.deepPack(30).cap);
+t('B60 pack every < B47', D.deepPack(60).every < D.deepPack(47).every);
+
 const m10 = spawnAt(10), m47 = spawnAt(47);
 t('實刷：B47 單隻 HP 遠高於 B10', m47.maxhp > m10.maxhp * 40, [m10.n, m10.maxhp, m47.n, m47.maxhp]);
 t('實刷：B47 有防禦加碼', m47.def > D.MON[m47.k].def * D.floorK(47) * 1.2, [m47.def, D.MON[m47.k].def * D.floorK(47)]);

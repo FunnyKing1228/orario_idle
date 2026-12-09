@@ -15,4 +15,7 @@ for (const f of [19, 30, 45]) { const m = spawnAt(f); t(`B${f}：速度 ×${D.MO
 t('B30 尚未疊第二段加速度', Math.abs(D.MON_SPD_K(30) - (1 + .03 * (30 - 18))) < 1e-12);
 t('B31 起比舊 +3% 曲線更快', D.MON_SPD_K(45) > 1 + .03 * (45 - 18));
 t('越深越快', D.MON_SPD_K(50) > D.MON_SPD_K(30) && D.MON_SPD_K(30) > D.MON_SPD_K(19) && D.MON_SPD_K(18) === 1);
+t('B47 尚未疊第三段加速度', Math.abs(D.MON_SPD_K(47) - ((1 + .03 * (47 - 18)) * (1 + .025 * (47 - 30)))) < 1e-12);
+t('B60 > B47 > B30：SPD', D.MON_SPD_K(60) > D.MON_SPD_K(47) && D.MON_SPD_K(47) > D.MON_SPD_K(30));
+t('B48 起第三段比雙段曲線更快', D.MON_SPD_K(60) > (1 + .03 * (60 - 18)) * (1 + .025 * (60 - 30)));
 console.log(`deepspd: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

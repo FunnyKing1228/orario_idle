@@ -505,12 +505,15 @@ for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12,
   F.areas.push({ k: 'den', n, t: 'den', mons: [...new Set(F.areas.flatMap((a) => a.mons || []))] });
 }
 const BASE_AREA = { cap: 3, every: 4.5, hpK: 1, atkK: 1, valK: 1, lv: 0, regen: 1, mist: 0 };
-// 深層出怪壓迫（2026-03-10）：B1–15 不變；B30+ 多一隻、出得較勤；B40+ 再加一隻／更快。窄道／泉水等 cap≤1 不加隻數。
+// 深層出怪壓迫（2026-03-10）：B1–15 不變；B30+ 多一隻、出得較勤；B40+ 再加一隻／更快。
+// 2026-03-10 再校：B50 仍加一隻；B55 再縮間隔；B60 再加一隻——避免 B50–60 出怪節奏貼平。窄道／泉水等 cap≤1 不加隻數。
 function deepPack(f) {
   let cap = 0, every = 1;
   if (f >= 30) { cap += 1; every *= .82; }
   if (f >= 40) { cap += 1; every *= .78; }
   if (f >= 50) { cap += 1; every *= .9; }
+  if (f >= 55) every *= .88;
+  if (f >= 60) { cap += 1; every *= .92; }
   return { cap, every };
 }
 // 區域的實際數值：一般值蓋上特性
@@ -747,10 +750,12 @@ const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag:
 // B19 以後（DEEP_PLAN.md）：接在 B18 後面，每層 HP ×1.08、攻擊 ×1.06（初值，各段再用 scratchpad/deep 校準），進入新的一段（B25、B37、B49、B51）再跳一階
 // 深層的怪出手比較快（2026-12-07）：B19 起每層 +3%，B1–18 不變。
 // 2026-03-10：B31 起再疊一層加速度（速度封頂角色仍會被群攻追到手）——B1–30 的 SPD 倍率與舊版相同。
+// 2026-03-10 再校：B48 起第三段加速度，避免 B47→B60 出手節奏貼平。
 const MON_SPD_K = (f) => {
   if (f <= 18) return 1;
   let k = 1 + .03 * (f - 18);
   if (f > 30) k *= 1 + .025 * (f - 30);
+  if (f > 47) k *= 1 + .015 * (f - 47);
   return k;
 };
 const STRATA_JUMP = (f) => (f >= 25 ? 1.15 : 1) * (f >= 37 ? 1.2 : 1) * (f >= 49 ? 1.2 : 1) * (f >= 51 ? 1.18 : 1);
@@ -769,11 +774,17 @@ const MON_ATK = (f) => {
   if (f > 30) atk *= Math.pow(1.075, f - 30);
   return atk * STRATA_JUMP(f);
 };
-// 深層防禦／蓄力節奏：輕抗爆發、技能較勤（B1–29 為 1）
-const deepDefK = (f) => (f >= 40 ? 1.35 : f >= 30 ? 1.18 : 1);
-const deepTeleK = (f) => (f >= 40 ? .68 : f >= 30 ? .85 : 1);
+// 深層防禦／蓄力節奏：輕抗爆發、技能較勤（B1–29 為 1）；B50／B55 再跳，避免 B40–60 同檔。
+const deepDefK = (f) => (f >= 55 ? 1.55 : f >= 50 ? 1.45 : f >= 40 ? 1.35 : f >= 30 ? 1.18 : 1);
+const deepTeleK = (f) => (f >= 55 ? .55 : f >= 50 ? .6 : f >= 40 ? .68 : f >= 30 ? .85 : 1);
 // 深層怪物 ATB 間隔倍率（疊在 engine MON_GAP 上；越小出手越勤）
-const deepGapK = (f) => (f <= 30 ? 1 : Math.max(.72, 1 - .012 * (f - 30)));
+// B31–47 照舊滑；B48 起繼續壓、地板降到 .60，避免 B55 就貼 .72 封頂。
+const deepGapK = (f) => {
+  if (f <= 30) return 1;
+  const mid = 1 - .012 * (f - 30);
+  if (f <= 47) return Math.max(.72, mid);
+  return Math.max(.6, .796 - .015 * (f - 47));
+};
 const MONK = {};
 // 老面孔往深處走會變強：每比牠第一次出現的樓層深一層 ×1.12（樓層平均照舊對到目標；專家評測二 D4）
 const NATIVE = {};
