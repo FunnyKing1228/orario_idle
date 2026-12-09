@@ -328,14 +328,21 @@ function render(m) {
     const a = Math.min(1, v.exc / v.excNeed), b = Math.min(1, v.best / v.lvStat);
     $('excBar').style.width = (Math.min(a, b) * 100) + '%';
     $('excBar').parentNode.classList.toggle('ready', v.canLv);
-    setH($('excTxt'), v.canLv ? (v.tactic && v.tactic.lvHold ? '<span class="gold">★ 恩惠已經可以升級了。你請主神再等等。</span>' : '<span class="gold">★ 背上的恩惠在發燙，該回去讓主神看看了。</span>')
-      : `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}${a >= 1 ? '，再鍛鍊一項能力到 D' : b >= 1 ? '，還差偉業' : ''}</span>`);
+    setH($('excTxt'), (() => {
+      const g = v.lvGate;
+      if (v.canLv) return v.tactic && v.tactic.lvHold ? '<span class="gold">★ 恩惠已經可以升級了。你請主神再等等。</span>' : '<span class="gold">★ 背上的恩惠在發燙，該回去讓主神看看了。</span>';
+      if (g && g.need && !g.cleared && a >= 1 && b >= 1) return `<span class="gold">★ 偉業與能力夠了，但還要通過「${esc(g.title)}」（B${g.floor}）。</span>`;
+      if (g && g.need && !g.cleared && g.near) return `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${v.exc}/${v.excNeed}・試煉：${esc(g.title)}在 B${g.floor} 等你</span>`;
+      return `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}${a >= 1 ? '，再鍛鍊一項能力到 D' : b >= 1 ? '，還差偉業' : ''}</span>`;
+    })());
     $('excTxt').title = `偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}（D）`;
   } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
   // Y1：點側欄的恩惠，看最近刻下的偉業
   { const L = v.excLog || [], el = $('excLog'); $('excTxt').style.cursor = 'pointer';
-    const rv = v.rival, key = JSON.stringify([L, rv && rv.n, rv && rv.grow]); if (el.dataset.k !== key) { el.dataset.k = key;
-      el.innerHTML = '<div class="dim">最近刻在恩惠上的事蹟</div>' + (L.length ? L.map((e) => `<div class="${e.weak ? 'dim' : ''}">${e.weak ? '☆' : '★'} ${esc(e.why)}${Number.isFinite(e.n) ? `（+${e.n}）` : ''}<span class="dim">${new Date(e.t).toTimeString().slice(0, 5)}</span></div>`).join('') : '<div class="dim">還沒有。</div>') + (rv ? `<div class="dim mt">黑角：交手 ${rv.n} 次・贏 ${rv.w}・被放過 ${rv.l}${rv.grow > 0 ? `・比初次交手時強了 ${rv.grow}%` : ''}${rv.titles && rv.titles.length ? `・${rv.titles.map(esc).join('、')}` : ''}</div>` + rv.log.slice(0, 4).map((e) => `<div class="dim">${{ win: '★ 贏了', lose: '☆ 被放過', flee: '・退開' }[e.res] || e.res}（Lv${e.lv}・B${e.f}・${Math.round(e.dur / 60) || 1} 分鐘）</div>`).join('') : '') + '<div class="dim">（手冊「偉業」有各種拿法）</div>'; } }
+    const rv = v.rival, lg = v.lvGate, key = JSON.stringify([L, rv && rv.n, rv && rv.grow, lg && lg.cleared, lg && lg.near, lg && lg.fight, lg && lg.cd]); if (el.dataset.k !== key) { el.dataset.k = key;
+      el.innerHTML = '<div class="dim">最近刻在恩惠上的事蹟</div>' + (L.length ? L.map((e) => `<div class="${e.weak ? 'dim' : ''}">${e.weak ? '☆' : '★'} ${esc(e.why)}${Number.isFinite(e.n) ? `（+${e.n}）` : ''}<span class="dim">${new Date(e.t).toTimeString().slice(0, 5)}</span></div>`).join('') : '<div class="dim">還沒有。</div>')
+        + (lg && lg.need ? `<div class="dim mt">升級試煉：${esc(lg.title)}（B${lg.floor}）${lg.cleared ? '・已通過' : lg.fight ? '・交戰中' : lg.near ? '・對方在等你' : ''}${lg.cd ? `・冷卻 ${lg.cd}s` : ''}${lg.stripPas ? '・被動關閉中' : ''}</div>` : '')
+        + (rv ? `<div class="dim mt">黑角：交手 ${rv.n} 次・贏 ${rv.w}・被放過 ${rv.l}${rv.grow > 0 ? `・比初次交手時強了 ${rv.grow}%` : ''}${rv.titles && rv.titles.length ? `・${rv.titles.map(esc).join('、')}` : ''}</div>` + rv.log.slice(0, 4).map((e) => `<div class="dim">${{ win: '★ 贏了', lose: '☆ 被放過', flee: '・退開' }[e.res] || e.res}（Lv${e.lv}・B${e.f}・${Math.round(e.dur / 60) || 1} 分鐘）</div>`).join('') : '') + '<div class="dim">（手冊「偉業」有各種拿法）</div>'; } }
   $('money').textContent = fmt(v.money); $('potions').textContent = v.potions; $('potions').title = v.potStash ? `家裡還有 ${v.potStash} 瓶` : '';
   renderBag(v);
   // 隊伍（現在只有自己）
@@ -650,7 +657,8 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['偉業', '本級最高能力要到 D（500），還要累積足夠偉業；點側欄恩惠看每筆點數。在適合本級的深度，並且距離你最深紀錄不超過兩層，打贏稀有怪或強化種，若這一擊殺沒有其他偉業，就有升級所需的 0.1%（0.05／0.12／0.4／1.2 點）；地面和淺層弱怪不算。強化種每小時頭兩次仍給原本的 1 點。'
     + '同階段的代表首勝是這一級門檻的 20%，不是再疊加：Lv.1 上層牛頭人 10、Lv.2 歌利亞 24、Lv.3 雙頭水蛇 80、Lv.4 黑骸骨巨人 240。歌利亞要有實際貢獻（隊伍傷害至少 2%、最後一擊或成功打斷）；重複討伐仍依參與給獎。上層牛頭人再勝 6 點；深層樓層主（全城戰）跟歌利亞一樣看貢獻發首勝，重複討伐仍依參與給獎。'
     + '其他：怪物宴會生還 1；幼龍 2；瀕死獲勝 1（十分鐘一次）；打倒會說話的怪物 1（兩個世界日一次）；黑角 Lv.1 初勝 6、再勝 4（之後約一級 4%，強度最多再 ×1.25）；傳聞個體 3 或 6，整座城第一個打倒才算；戰爭遊戲越級 3 或 6，亂戰每位高等級對手 1、一場最多 3。Lv.3 起舊樓層的偉業只算四分之一。'],
-  ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。每揮一下、閃一次、挨一下都會累積，對手越強累積越多：跟你差不多強的怪照常；比你強一截的最多到兩倍半；比你弱很多的幾乎不長。凶地的怪只多給錢和掉落，成長只有兩成不到。升級要兩個條件：偉業夠多、至少一項能力到 D。Lv3 以後，在比自己等級低的人待的樓層（B1–18 是 Lv2 以下、B19–36 是 Lv3 以下……）拿到的偉業只算四分之一，想往上爬就得去夠深的地方找強敵。等級越高，身體越不容易再長：Lv1 照常，Lv2 起每次打怪累積的能力是 Lv1 時的八成，Lv3 七成，之後每升一級再少一成（最低一成）；其他冒險者也一樣，越往上升級越慢。側欄的升級描述把滑鼠移上去可以看到精確數字。升級後能力從頭累積，之前的會留在身上；之後每次更新恩惠，過去每一級也會跟著長：往回第一級拿這次成長的 25%，第二級 50%，以此類推（每一級每項最多 999）。在「設定」勾「暫緩升級」，就能留在這一級多練，想升的時候再到主神那裡升。'],
+  ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。升級要兩個條件：偉業夠多、至少一項能力到 D。Lv.4 起再多一關：偉業進入最後 100 點時會提示，必須到指定樓層打贏傳奇試煉才能升（Lv.5 賈里巴四兄弟 B28、Lv.6 琉·璃昂 B34、Lv.7 奧塔爾 B42）。試煉是真戰鬥；交戰中裝備被動與紫套加成暫時失效。最高等級到 Lv.7。'],
+  ['升級試煉', '升到 Lv.5／6／7 之前各有一場一個人的真戰鬥。偉業只差最後 100 點時提示；到該層對方會現身。四兄弟聯手、琉是魔法劍士、奧塔爾有戰豬招來與惟尼。打贏只解鎖升級；試煉中關掉神匠被動、紫套與戰中吸血。'],
   ['戰術清單', '條件由上往下檢查，第一個成立的就執行。「目標正在蓄力／詠唱」可以接能打斷的武技或「防禦姿態」；「敵人數 ≥ 2」適合範圍武技；「自己 HP &lt; 45%」適合喝藥。目標類的條件會讓行動打向符合條件的那隻怪。「手動使用」會插隊成為下一次出手。「撤退」被怪物擋住時，下一次出手會先照清單打回去（撤退那條暫時跳過），之後才再找退路。'],
   ['自動出招', '七種主武器（短刀、劍、大劍、長槍、弓、拳套、法杖）都能在「戰技 › ○○出招」讓角色憑已學武技出招。例如短刀學會影縫後，遇到能打斷的蓄力就有機會釘住敵人；弓會優先瞄準打斷，法杖則看魔法欄和精神力。「我的拿手技」可以不指定，也可以從已學會的主手招式挑一招，在合適的時機優先用。每種武器各自記住自動／進階和手排清單；換武器不會洗掉另一把的設定。「行動 › 本趟」會記下這趟發生的戰況，也能展開看各招用了幾次。'],
   ['指揮', '每個冒險者都有「指揮」：會不會帶人。等級越高、性格越冷靜認真（狡猾的人也很會）越會帶；膽小、懶散的人不太會。小人族天生就會帶人。眷族裡指揮最高的家人就是指揮官（你自己不會是——你是在前面打的人）。指揮官每帶一次隊（戰爭遊戲、遠征），不論輸贏都會多懂一點，越往後長得越慢；眷族總覽可以看到指揮官和他最近帶過的隊。'],

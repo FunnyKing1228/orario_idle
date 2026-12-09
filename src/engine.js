@@ -89,8 +89,14 @@ const PAS_BASE = {
   swarm2: 'swarm', tide2: 'tide', mirror2: 'mirror', reap2: 'reap', ember2: 'ember',
   giant2: 'giant', scale2: 'scale',
 };
-const PAS = (c, k) => !!(c.eq && Object.values(c.eq).some((it) => it && (it.pas === k || PAS_BASE[it.pas] === k)));
-const PASe = (c, k) => !!(c.eq && Object.values(c.eq).some((it) => it && it.pas === k));
+const PAS = (c, k) => {
+  if (c && c.lvGate && c.lvGate.fight) return false;
+  return !!(c.eq && Object.values(c.eq).some((it) => it && (it.pas === k || PAS_BASE[it.pas] === k)));
+};
+const PASe = (c, k) => {
+  if (c && c.lvGate && c.lvGate.fight) return false;
+  return !!(c.eq && Object.values(c.eq).some((it) => it && it.pas === k));
+};
 function gw(c) { const w = c.eq && c.eq.weapon; return w ? { t: w.sub, n: w.n } : { t: c.wt || 'dagger', n: '拳頭' }; }
 // 九格裝備的屬性加總
 // 副手：盾牌，或第二把單手武器（短刀、劍）。副手武器屬性算一半，普攻後有機率用副手追擊（追擊不長能力）
@@ -1255,7 +1261,11 @@ module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, lvGK, addPot,
 };
 
 // 外部模組（世界事件、求救、里維拉遇襲…）叫怪：黑角一對一時不准別的怪加進來（rival 自己除外）
-const spawnK = (c, k) => (k !== 'rival' && c && c.rival && c.rival.on ? null : spawn(c, k));
+const spawnK = (c, k) => {
+  if (c && c.rival && c.rival.on && k !== 'rival') return null;
+  if (c && c.lvGate && c.lvGate.fight && k !== 'lvgate') return null;
+  return spawn(c, k);
+};
 F.bind({ addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawnK(c, k), pickUp,
   crew: (c) => PY().CO().crew(c), follower: (c) => PY().CO().follower(c), // 真人組隊：突發事件由隊長觸發、全隊共享
   onAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
@@ -1264,4 +1274,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./race', './expsquad', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './mythevo', './loadouts', './vsets', './msword', './mwep', './accfx', './school', './academy', './cmdexp', './melee', './named', './rival', './priest', './branches', './alfia']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./race', './expsquad', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './mythevo', './loadouts', './vsets', './msword', './mwep', './accfx', './school', './academy', './cmdexp', './melee', './named', './rival', './priest', './branches', './alfia', './lvgate']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

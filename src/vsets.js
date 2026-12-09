@@ -109,6 +109,7 @@ function bonuses(c) {
 
 // 四件套數值加成（掛在 stats）
 H.on('stats', (c, r) => {
+  if (c && c.lvGate && c.lvGate.fight) return;
   const az = (() => { try { return require('./engine').areaHere(c); } catch (_) { return {}; } })();
   if (pieces(c, 'ash') >= 4 && az.lava) r.atkPct = (r.atkPct || 0) + .08;
   if (pieces(c, 'frost') >= 4 && az.chill) r.speedPct = (r.speedPct || 0) + .1;

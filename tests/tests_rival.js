@@ -81,7 +81,7 @@ t('Lv1：第一次 6、之後 4，不受牠的強度影響', RV.winExc(1, true, 
 t('Lv3：基準 16、第一次 24', RV.winExc(3, false, 1) === 16 && RV.winExc(3, true, 1) === 24);
 t('牠越強給越多，最多 ×1.25', RV.winExc(3, false, 1.25) === 20 && RV.winExc(3, false, 5) === 20);
 t('Lv4 約一級的 4%', RV.winExc(4, false, 1) === 48);
-t('超過表的等級照最高一級算', RV.winExc(6, false, 1) === RV.winExc(4, false, 1));
+t('超過表的等級照最高一級算', RV.winExc(8, false, 1) === RV.winExc(6, false, 1));
 t('冷卻與出現率收緊', P.cd >= 10000 && P.p <= 1 / 60);
 t('血量係數加厚', P.hp >= 200);
 // 累積勝場稱號（放最後，不打亂前面的交手計數）

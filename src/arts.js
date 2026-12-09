@@ -371,7 +371,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   // 短刀靠速度：力量的成長分一部分給敏捷（總量不變）；長槍分一點點
   if (staffB(c, o) && !o.noGain) { const gk2 = gk * 40 / (40 + c.st.agi * .12); E.gain(c, 'mag', p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); } // 法杖的魔力彈：成長給魔力（取代力量）
   else if ((!mag || sword) && !o.noGain) { const ag = AGI_SPLIT[E.gw(c).t] || 0, gk2 = gk * 40 / (40 + c.st.agi * .12); /* 敏捷帶來的出手速度不多給成長（每秒的成長不變） */ E.gain(c, 'str', (1 - ag) * p.gap * gk2, r); if (ag) E.gain(c, 'agi', ag * p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); }
-  if (has(c, 'b_ks_thirst')) { c.hp = Math.min(p.maxhp, c.hp + d * .08 * M(c, 'b_ks_thirst')); if (!o.noAct) X(c, 'b_ks_thirst'); } // 血之渴望
+  if (has(c, 'b_ks_thirst') && !(c.lvGate && c.lvGate.fight)) { c.hp = Math.min(p.maxhp, c.hp + d * .08 * M(c, 'b_ks_thirst')); if (!o.noAct) X(c, 'b_ks_thirst'); } // 血之渴望（升級試煉關掉）
   if (m.hp > 0) {
     if (o.int) {
       const move = m.ch?.n;
@@ -1581,7 +1581,7 @@ H.on('kill', (c, m) => {
   if (E.PAS(c, 'king')) a.king = Math.min(20, (a.king || 0) + 1); // 深王仍 20 層（每層 2% → +40%）
   const p = E.stats(c);
   if (has(c, 'a_chain')) { c.atb = Math.min(1.2, Math.max(c.atb, c.atb + M(c, 'a_chain'))); X(c, 'a_chain'); }
-  if (has(c, 'b_lust')) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .05 * M(c, 'b_lust')); X(c, 'b_lust'); }
+  if (has(c, 'b_lust') && !(c.lvGate && c.lvGate.fight)) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .05 * M(c, 'b_lust')); X(c, 'b_lust'); }
   if (has(c, 'a_cap') && c.state === 'hunt') { a.st.hide = { t: Math.round(3 * M(c, 'a_cap') * 10) / 10 }; X(c, 'a_cap'); }
   if (has(c, 'x_ab') && on(m.st, 'bleed')) { const h = p.maxhp * .08 * M(c, 'x_ab'); c.hp = Math.min(p.maxhp, c.hp + h); a.feast = 1; CBt(c, 'x_ab', `${m.n} 流乾了血，你吸回 ${Math.round(h)} HP，下一擊 +30%。`, 15); }
   if (on(a.st, 'undying')) { delete a.st.undying; c.hp = Math.max(c.hp, p.maxhp * .3 * M(c, 'b_undying')); log(c, 'feat', '你在倒下前打倒了牠——活下來了！'); }

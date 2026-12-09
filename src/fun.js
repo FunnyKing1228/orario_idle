@@ -12,12 +12,14 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // ================= 升級（原作：偉業＋能力夠高，主神才能讓你升級）=================
 // LV_NEED：從這一級升到下一級要的偉業；LV_STAT：至少一項能力要到 D（500）
-const LV_NEED = { 1: 50, 2: 120, 3: 400, 4: 1200 }; // 2026-12-07：使用者要求 Lv3 以前加倍、Lv3 以後大幅提高（之前 25/60/100/140，更早 10/40/70/100）
+const LV_NEED = { 1: 50, 2: 120, 3: 400, 4: 1200, 5: 3600, 6: 10000 }; // Lv5／6；升 5／6／7 另要傳奇試煉（lvgate.js）
 // Lv3 起：在「比自己等級低的人該待的樓層」（GATE）拿到的偉業只算 1/4——卡等靠的是強敵，不是刷淺層
 const WEAK_EXC = .25, WEAK_FROM = 3;
 const LV_STAT = 500;
 const LV_K = .2;          // 每多一級，攻擊、防禦、HP 再 ×1.2
-const MAX_LV = 5;
+const MAX_LV = 7;
+const LV_GATE_FROM = 4;
+const LV_GATE_HINT = 100;
 const MID_LV = 2;         // 公會規定：Lv2 以上才能進中層（B13 起）
 
 // 發展能力：升級時從還沒有的裡面選一個
@@ -142,13 +144,18 @@ function addExc(c, n, why, f = c.loc && c.loc.f) {
   // Y1：最近的偉業（側欄點開看得到）
   c.excLog = [...(c.excLog || []), { t: Date.now(), n: Math.round(n * 100) / 100, why, weak: !!weak }].slice(-12);
   X.log(c, weak ? 'sys' : 'feat', weak ? `☆ ${why}——在這種深度，對現在的你算不上什麼偉業。（+${n}）` : `★ 偉業 +${n}：${why}`);
+  try { require('./lvgate').onExc(c); } catch (e) { /* */ }
   if (canLevel(c) && !c.lvHinted) { c.lvHinted = true; X.log(c, 'feat', '背上的恩惠在發燙。'); }
   return n;
 }
 // 同一級裡的成熟度（0–4）：剛升級是白色，越練越往綠、藍、紫、金走（升級後重新從白色開始）
 const tierOf = (x) => (x < .15 ? 0 : x < .35 ? 1 : x < .6 ? 2 : x < .85 ? 3 : 4);
 function tier(c) { const v = ['str', 'end', 'dex', 'agi', 'mag'].map((k) => (c.st && c.st[k]) || 0).sort((a, b) => b - a); return tierOf((v[0] + v[1] + v[2]) / 3 / 550); }
-const canLevel = (c) => c.lv < MAX_LV && c.exc >= need(c) && bestStat(c) >= LV_STAT;
+function lvGateOk(c) {
+  if ((c.lv || 1) < LV_GATE_FROM || !LV_NEED[c.lv]) return true;
+  try { return !!require('./lvgate').cleared(c, c.lv); } catch (e) { return true; }
+}
+const canLevel = (c) => c.lv < MAX_LV && c.exc >= need(c) && bestStat(c) >= LV_STAT && lvGateOk(c);
 
 // ---------------- 狩獵中每 0.5 秒 ----------------
 // 真人組隊：同場的人都看得到（不在隊伍裡就是自己）
@@ -434,6 +441,7 @@ function view(c) {
   const e = c.ev;
   return {
     lv: c.lv, exc: c.exc, excLog: (c.excLog || []).slice().reverse(), excNeed: need(c) === Infinity ? null : need(c), lvStat: LV_STAT, best: Math.floor(bestStat(c)), canLv: canLevel(c), maxLv: MAX_LV,
+    lvGateOk: lvGateOk(c), lvGateNeed: (c.lv || 1) >= LV_GATE_FROM && !!LV_NEED[c.lv],
     base: Object.fromEntries(Object.entries(c.base).map(([k, v]) => [k, Math.floor(v)])),
     skills: Object.entries(SKILLS).map(([k, s]) => c.skills.includes(k)
       ? { n: s.n, d: s.d, on: true }
@@ -447,4 +455,4 @@ function view(c) {
 }
 
 module.exports = { WB, wbuff, wbExplore, _room: (c, f) => room(c, f, D.floorK(f)), EV, bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
-  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, firstVictory, migrateVictory, addExc, tier, tierOf, SKILLS, DEV, LV_NEED, MID_LV };
+  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, lvGateOk, firstVictory, migrateVictory, addExc, tier, tierOf, SKILLS, DEV, LV_NEED, MID_LV, MAX_LV, LV_GATE_FROM, LV_GATE_HINT };

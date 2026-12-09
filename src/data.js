@@ -123,6 +123,7 @@ const MON = {
   // 樓層主（boss.js 自己生成，不會從牆壁裡出來；hidden：手冊另外列）
   goliath: { n: '歌利亞',     lv: 22, hp: 1, atk: 1, def: 1, spd: 1, dex: 1, val: 0, fixed: 1, hidden: 1 },
   rival:   { n: '黑角',       lv: 1,  hp: 99999, atk: 1, def: 0, spd: 1, dex: 1, val: 0, fixed: 1, hidden: 1, tele: { every: 4, k: 1.6, n: '把大刀扛上肩，壓低身子', verb: '整個人撞進來，大刀從上劈下' } }, // Y4 宿敵（rival.js 照玩家戰力重算數值）
+  lvgate:  { n: '試煉對手',   lv: 1,  hp: 99999, atk: 1, def: 0, spd: 1, dex: 1, val: 0, fixed: 1, hidden: 1 }, // 傳奇升級試煉
 };
 
 // [名稱, 售價, 掉落率]（B1–4 是動作版的 DROPS，去掉重量）
