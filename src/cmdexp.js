@@ -14,24 +14,54 @@ const PX = () => require('./world')._pexp;
 const CMD = () => require('./command');
 
 // 12-09 使用者：「遠征改成有冷卻，不然錢太好賺」——
-//   每個現實日，指揮官主動問一次要不要去（可以拒絕；拒絕或放著不回，隔兩個世界日再問）；
-//   另外每個現實日可以自己請指揮官發起一次。除此之外不能自己組團（加入朋友的遠征也算一次）。
+// 12-10 澄清：「1 天 CD」＝現實世界連續 24 小時（不是日曆午夜、也不是遊戲世界日）。
+//   每現實 24 小時，指揮官主動問一次要不要去（可以拒絕；拒絕或放著不回，隔兩個世界日再問）；
+//   另外每現實 24 小時可以自己請指揮官發起一次。除此之外不能自己組團（加入朋友的遠征也算一次）。
 let nowMs = () => Date.now();
+const CD_MS = 24 * 3600 * 1000;
 const rday = () => { const t = new Date(nowMs()); return t.getFullYear() * 10000 + (t.getMonth() + 1) * 100 + t.getDate(); };
+const onCd = (at) => at != null && nowMs() - at < CD_MS;
+const leftMs = (at) => at == null ? 0 : Math.max(0, at + CD_MS - nowMs());
+const leftMin = (at) => Math.max(1, Math.round(leftMs(at) / 60000));
+function leftTxt(at) {
+  const m = leftMin(at);
+  return m >= 60 ? `約 ${Math.round(m / 60)} 小時` : `約 ${m} 分鐘`;
+}
+// 舊存檔：xq = { k: YYYYMMDD, inv, self }（日曆現實日）→ 改成 { invAt, selfAt } 時間戳
+function migrateXq(q) {
+  if (!q || q.invAt != null || q.selfAt != null) return q;
+  if (q.k == null && q.inv == null && q.self == null) return q;
+  if (q.k != null) {
+    if (q.k === rday()) {
+      // 今天用過：把「到午夜剩餘」當成滾動 CD 的剩餘（readyAt = 下一個午夜）
+      const t = new Date(nowMs());
+      const nextMid = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1).getTime();
+      const usedAt = nextMid - CD_MS;
+      if (q.inv) q.invAt = usedAt;
+      if (q.self) q.selfAt = usedAt;
+    }
+    // 過期的日曆日：當作冷卻已過，不寫 At
+  }
+  delete q.k; delete q.inv; delete q.self;
+  return q;
+}
 function quota(c) {
-  const d = X().wdOf(c), k = rday();
-  if (!d.xq || d.xq.k !== k) d.xq = { k, inv: 0, self: 0 };
+  const d = X().wdOf(c);
+  if (!d.xq) d.xq = {};
+  migrateXq(d.xq);
   return d.xq;
 }
-// 用掉今天的一次：有召集就用召集，沒有就用「自己請」。回 null 或錯誤訊息
+const invBusy = (q) => onCd(q.invAt);
+const selfBusy = (q) => onCd(q.selfAt);
+// 用掉這次：有召集就用召集，沒有就用「自己請」。回 null 或錯誤訊息
 function useTurn(c, dry) {
   const d = X().wdOf(c), q = quota(c);
-  if (called(c) && !q.inv) { if (!dry) { q.inv = 1; d.cxCall = null; d.cxNext = null; d.ver++; } return null; }
-  if (q.self) return '今天已經請指揮官安排過一次遠征了。等他明天來問，或是明天再找他。';
-  if (!dry) { q.self = 1; d.ver++; }
+  if (called(c) && !invBusy(q)) { if (!dry) { q.invAt = nowMs(); d.cxCall = null; d.cxNext = null; d.ver++; } return null; }
+  if (selfBusy(q)) return `剛才已經請指揮官安排過一次遠征了。${leftTxt(q.selfAt)}後可以再找他，或等他再來問。`;
+  if (!dry) { q.selfAt = nowMs(); d.ver++; }
   return null;
 }
-const CX = { noGap: 2, lvDepth: [[1, 8], [2, 16], [3, 26], [4, 38], [5, 47], [6, 52]], errMax: 5, train: 6, gap: 20, call: 12, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50 };
+const CX = { noGap: 2, lvDepth: [[1, 8], [2, 16], [3, 26], [4, 38], [5, 47], [6, 52]], errMax: 5, train: 6, gap: 20, call: 12, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50, cdMs: CD_MS };
 // 公會的等級門檻（fun.js GATE）：B13 Lv2、B19 Lv3、B37 Lv4、B49 Lv5
 const GATE = [[49, 5], [37, 4], [19, 3], [13, 2]];
 const gateMax = (lv) => { let m = D.MAX_FLOOR; for (const [f, need] of GATE) if (lv < need) m = Math.min(m, f - 1); return m; };
@@ -50,7 +80,7 @@ function judge(c) {
   const A = X(), P = PX(), d = A.wdOf(c), g = d.god;
   if (!g) return { err: '要先加入眷族。' };
   if (low(c) && !called(c)) return { err: `Lv.${P.PEXP.minLv} 以後才能請指揮官帶頭；在那之前，要等他召集。` };
-  if (!called(c) && quota(c).self) return { err: '今天已經請指揮官安排過一次遠征了。等他明天來問，或是明天再找他。' };
+  if (!called(c) && selfBusy(quota(c))) return { err: `剛才已經請指揮官安排過一次遠征了。${leftTxt(quota(c).selfAt)}後可以再找他，或等他再來問。` };
   const cm = CMD().commander(g); if (!cm) return { err: '眷族裡沒有能帶隊的人。' };
   const pool = P.corpsPool(c);
   if (!pool.some((n) => n.id === cm.id)) return { err: `指揮官${cm.n}現在沒辦法帶隊（${cm.st === 'hurt' ? '在養傷' : cm.st === 'exp' ? '在遠征' : '不在城裡'}）。` };
@@ -166,14 +196,15 @@ H.on('pexpDone', (L, x, all) => {
   for (const o of all) { H.api.log(o, 'feat', `【${x.cmd.n}】「到了。今天就到這裡——全員，回家。」`); if (!o.loc.town && !o.trip) require('./engine').toTown(o); }
 });
 
-// 指揮官主動來問：每個現實日一次；拒絕（或兩天沒回）就隔兩個世界日再問；今天已經去過就等明天
+// 指揮官主動來問：每現實 24 小時一次；拒絕（或兩天沒回）就隔兩個世界日再問；邀請冷卻中就等
 H.on('worldDay', (day) => {
   const A = X();
   for (const c of A.chars()) {
     const d = A.wdOf(c), g = d.god; if (!g || d.pexp) continue;
     if (d.cxCall && day > d.cxCall) { d.cxCall = null; d.cxPlan = null; d.cxNext = day + CX.noGap; d.ver++; } // 放著沒回＝這次不去
     if (d.cxCall) continue;
-    if (quota(c).inv || (d.cxNext != null && day < d.cxNext)) continue;
+    const q = quota(c);
+    if (invBusy(q) || (d.cxNext != null && day < d.cxNext)) continue;
     const cm = CMD().commander(g); if (!cm) continue;
     d.cxCall = day + CX.callKeep; d.ver++;
     A.inbox(c, low(c) ? `【遠征】${cm.n}：「這次的遠征，你也來。跟緊我就好——兩天內回到地面來找我。」` : `【遠征】${cm.n}：「我在整理遠征的名單，你要一起去嗎？回到地面來找我——要去哪裡，我來判斷。」`, 'sys ev');
@@ -183,13 +214,14 @@ H.on('worldDay', (day) => {
 function view(c) {
   const A = X(), d = A.wdOf(c), g = d.god; if (!g) return null;
   const cm = CMD().commander(g), x = PX().pexpOf(c), day = A.clock().day;
-  const q = quota(c);
+  const q = quota(c), inv = invBusy(q) ? 1 : 0, self = selfBusy(q) ? 1 : 0;
+  const waitMs = Math.max(leftMs(q.invAt), leftMs(q.selfAt));
   const o = { cm: cm ? `${cm.n}（指揮 ${CMD().cmdOf(cm)}）` : null, call: !!(d.cxCall && d.cxCall >= day), low: low(c) ? 1 : 0, minLv: PX().PEXP.minLv,
-    reset: (() => { const t = new Date(nowMs()), m = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1); return Math.max(1, Math.round((m - t) / 60000)); })(), inv: q.inv, self: q.self, next: !q.inv && d.cxNext != null && d.cxNext > day ? d.cxNext - day : 0 };
+    reset: waitMs > 0 ? Math.max(1, Math.round(waitMs / 60000)) : 0, inv, self, next: !inv && d.cxNext != null && d.cxNext > day ? d.cxNext - day : 0 };
   const J = d.cxPlan; if (J && J.day === day) o.plan = { to: J.to, sup: J.sup, n: J.n, heal: J.heal, cost: J.cost, why: J.why, kit: J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n) };
   if (x && x.cmd) o.on = { n: x.cmd.n };
   return o;
 }
 H.on('command', (c, m) => (m.a === 'cx_ask' ? ask(c) : m.a === 'cx_go' ? go(c) : m.a === 'cx_no' ? cancel(c) : m.a === 'cx_decline' ? decline(c) : undefined));
 
-module.exports = { quota, useTurn, decline, setNow: (f) => { nowMs = f; }, CX, judge, ask, go, lead, view, depthOf, gateMax };
+module.exports = { quota, useTurn, decline, setNow: (f) => { nowMs = f; }, CX, CD_MS, judge, ask, go, lead, view, depthOf, gateMax, onCd, migrateXq };

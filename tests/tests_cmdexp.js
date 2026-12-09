@@ -102,7 +102,7 @@ c.maxFloor = to; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
 t('抵達：遠征成功', !c.wd.pexp && c.wd.pexpRes && c.wd.pexpRes.ok, c.wd.pexpRes);
 t('指揮官帶大家回地面', c.trip && c.trip.to === 0, c.trip);
 t('指揮官長了經驗', (fam[0].cmdN || 0) >= 1);
-// 9. 召集（12-09：每個現實日來問一次；細節在 tests_xcd）
+// 9. 召集（12-10：每現實 24 小時來問一次；細節在 tests_xcd）
 c.trip = null; c.loc = { town: true }; c.wd.inbox = []; c.wd.xq = null; c.wd.cxNext = null; c.wd.cxCall = null;
 H.run('worldDay', 100);
 t('今天還沒去：指揮官來問', !!c.wd.cxCall && c.wd.inbox.some((i) => i.s.includes('名單')), c.wd.inbox);

@@ -455,8 +455,8 @@
       return `<div class="small">${esc(J.why)}</div><div class="small">目標 <b>B${J.to}</b>・後援 ${J.n} 人（治療 ${J.heal}）・補給 ${J.sup} 份${J.kit.length ? `・${J.kit.map(esc).join('、')}` : ''}・<b class="gold">₣${fmt(J.cost)}</b><span class="dim">（先從眷族資金付）</span></div>
         <div class="dim small">${deadline(OI.V?.world?.pexp, J.kit.includes('延長許可'))}</div><div class="row"><button class="btn small primary" data-wa="cx_go" ${dis(!town, '要在地面')}>照他的安排出發</button><button class="btn small" data-wa="cx_no">再想想</button></div>`; }
     const can = CX.call || (!CX.self && !CX.low);
-    const rs = CX.reset ? `每天現實 0 點重新算（還有約 ${CX.reset >= 60 ? `${Math.round(CX.reset / 60)} 小時` : `${CX.reset} 分鐘`}）。` : '';
-    const st = CX.call ? '' : `<div class="dim small">${CX.inv ? '今天已經跟他去過了。' : CX.next ? `你上次說先不去，他大約 ${CX.next} 個世界日後再來問。` : '他今天還會來問一次。'}${CX.low ? '' : CX.self ? '今天自己請他安排的那一次也用掉了，明天再說。' : '也可以自己去請他安排一次。'}${CX.inv || CX.self ? rs : ''}</div>`;
+    const rs = CX.reset ? `現實時間約 ${CX.reset >= 60 ? `${Math.round(CX.reset / 60)} 小時` : `${CX.reset} 分鐘`}後可再出發。` : '';
+    const st = CX.call ? '' : `<div class="dim small">${CX.inv ? '這 24 小時內已經跟他去過了。' : CX.next ? `你上次說先不去，他大約 ${CX.next} 個世界日後再來問。` : '他大約每 24 小時會來問一次。'}${CX.low ? '' : CX.self ? '自己請他安排的那一次也還在冷卻。' : '也可以自己去請他安排一次。'}${CX.inv || CX.self ? rs : ''}</div>`;
     return `<div class="dim small">去哪、帶多少補給、什麼時候撤，他說了算。</div>${st}<div class="row">${can ? `<button class="btn small primary" data-wa="cx_ask" ${dis(!town, '要在地面')}>${ask}</button>` : ''}${CX.call ? '<button class="btn small" data-wa="cx_decline">這次不去</button>' : ''}</div>`;
   }
   function pexpHtml(v, town) {
@@ -474,7 +474,7 @@
         ${o.kit && o.kit.length ? `<div class="dim small">帶著：${o.kit.map(esc).join('、')}${o.flare ? `（信號彈${esc(o.flare)}）` : ''}</div>` : ''}
         ${o.mem && o.mem.length > 1 ? `<div class="dim small">隊伍：${o.mem.map(esc).join('、')}${o.lead ? '' : `（隊長 ${esc(o.leadN)}）`}</div>` : ''}</div>`;
     } else if (!P.can) {
-      if (CX && CX.cm) h += `<div class="wbnt wcx"><div class="wch"><b>跟著指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在問你要不要去</span>' : ''}</div>` + (CX.call ? cxBody(CX, town, '報名，跟他走') : `<div class="dim small">Lv.${CX.minLv} 以前不能自己帶隊。他每天會來問一次。</div>`) + '</div>';
+      if (CX && CX.cm) h += `<div class="wbnt wcx"><div class="wch"><b>跟著指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在問你要不要去</span>' : ''}</div>` + (CX.call ? cxBody(CX, town, '報名，跟他走') : `<div class="dim small">Lv.${CX.minLv} 以前不能自己帶隊。他大約每現實 24 小時會來問一次。</div>`) + '</div>';
     } else if (P.can) {
       if (CX && CX.cm) {
         h += `<div class="wbnt wcx"><div class="wch"><b>交給指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在問你要不要去</span>' : ''}</div>` + cxBody(CX, town, CX.call ? '跟他商量' : '請他安排一次') + '</div>';
