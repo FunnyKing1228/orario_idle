@@ -170,7 +170,7 @@ OI.openPartyForm = () => openForm();
     q('.brg').className = 'brg ' + (f.regen ? 'on' : 'off');
     q('.bmy').textContent = `你的隊伍 ${f.myPct}%`;
     if (changed('bboard', f.board)) {
-      q('.bbl').innerHTML = f.board.map((b, i) => `<div class="bbr${b.mine ? ' mine' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(b.n)}${b.ally ? '<small>隊友</small>' : ''}</span><span class="bar"><i style="width:${b.pct}%"></i></span><span class="pc">${b.pct}%</span></div>`).join('') || '<div class="dim small">還沒有人打中牠。</div>';
+      q('.bbl').innerHTML = f.board.map((b, i) => `<div class="bbr${b.mine ? ' mine' : ''}"><span class="rk">${i + 1}</span><span class="nm">${esc(b.n)}${b.ally ? '<small>隊友</small>' : ''}</span><span class="bar"><i style="width:${b.pct}%"></i></span><span class="pc">${b.pct}%</span></div>`).join('') || '<div class="dim small pempty">還沒有人打中牠。出手後排行會出現在這裡。</div>';
     }
     bossBox.classList.toggle('enraged', f.phase >= 2);
   }
