@@ -28,7 +28,7 @@ test('舊存檔：只補本級可證明的首勝差額；再讀、再更新不�
   const c=char(2,17);delete c.featRev;c.cnt.goliath=1;c.exc=3;c.party.res={n:'歌利亞',lastMe:false,share:0,exc:3};
   E.migrate(c);assert.equal(c.exc,3);assert.equal(c.goliathFeat,false);
 });
-for(const [lv,f,amount] of [[3,27,80],[4,37,240],[5,49,6],[4,27,1.5]]) test(`Lv.${lv}／B${f} 個人首勝 ${amount}；重打不複領`,()=>{
+for(const [lv,f,amount] of [[3,27,80],[4,37,240],[5,49,720],[4,27,1.5]]) test(`Lv.${lv}／B${f} 個人首勝 ${amount}；重打不複領`,()=>{
   const c=char(lv,f);c.loc.zone=D.LORDS[f].zone;
   kill(c,D.LORDS[f].k,{lord:f});assert.equal(c.exc,amount);
   const copy=JSON.parse(JSON.stringify(c));E.migrate(copy);kill(copy,D.LORDS[f].k,{lord:f});assert.equal(copy.exc,amount);
@@ -43,7 +43,7 @@ for (const [lv,f,v] of [[1,6,.05],[2,14,.12],[3,25,.4],[4,40,1.2]]) test(`Lv.${l
 test('初期不失速：普通怪、錯等級的樓層、鬥技場、滿級不發歷練',()=>{
   const c=char(2,7);kill(c,'goblin',{rare:true});c.maxFloor=c.loc.f=14;kill(c,'goblin');
   c.arena={};kill(c,'goblin',{rare:true});delete c.arena;
-  c.lv=5;c.maxFloor=c.loc.f=49;kill(c,'goblin',{rare:true});assert.equal(c.exc,0);
+  c.lv=F.MAX_LV;c.maxFloor=c.loc.f=49;kill(c,'goblin',{rare:true});assert.equal(c.exc,0);
 });
 test('強化種頭兩場照舊、再勝仍有進度，幼龍與瀕死獲勝不疊小額',()=>{
   const c=char(1,11);
@@ -52,11 +52,18 @@ test('強化種頭兩場照舊、再勝仍有進度，幼龍與瀕死獲勝不�
   c.hp=1;c.ev.near=0;c.mons=[];F.onKill(c,{k:'goblin',n:'前線稀有種',rare:true});
   assert.equal(c.exc,5.05);assert.equal(c.excLog.at(-1).why,'在瀕死之中獲勝');
 });
-test('Lv.4 首勝加 800 場前線歷練剛好滿額，能力仍須到 500',()=>{
+test('Lv.4 未過關卡 soft-cap；過關後堆滿且五圍到 D 才可升',()=>{
   const c=char(4,37);c.loc.zone=D.LORDS[37].zone;kill(c,D.LORDS[37].k,{lord:37});
   const mon={k:'goblin',n:'前線稀有種',rare:true};
   for(let i=0;i<800;i++)F.onKill(c,mon);
-  assert.equal(c.exc,1200);c.st.str=499;assert.equal(F.canLevel(c),false);c.st.str=500;assert.equal(F.canLevel(c),true);
+  assert.equal(c.exc,1100); // soft-cap＝1200−100
+  c.st={str:500,end:500,dex:500,agi:500,mag:500};
+  assert.equal(F.canLevel(c),false); // 還要過關＋堆滿
+  c.lvGate={cleared:{4:1},hinted:{},loses:{}};
+  F.addExc(c,200,'補');
+  assert.equal(c.exc,1200);
+  c.st.end=499;assert.equal(F.canLevel(c),false);
+  c.st.end=500;assert.equal(F.canLevel(c),true);
 });
 test('歌利亞：有效參戰者首勝 24，觀戰不消耗首勝，之後可用實際出力補得',()=>{
   const a=char(2,17),b=char(2,17),old=char(2,17);

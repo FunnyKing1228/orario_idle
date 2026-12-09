@@ -323,9 +323,12 @@ function render(m) {
   }
   $('expTxt').title = st ? `探索 ${st.pct}%` : '';
   $('incH').textContent = v.incH ? `+₣${fmt(v.incH)}/h` : '';
-  // 偉業：兩個條件都要（偉業夠、至少一項能力到 D）
+  // 偉業：夠＋能力到 D；門檻關卡要五圍都到；顯示永不超過分母
   if (v.excNeed) {
-    const a = Math.min(1, v.exc / v.excNeed), b = Math.min(1, v.best / v.lvStat);
+    const excShow = Math.min(v.exc, v.excNeed);
+    const softNeed = v.excCap != null ? v.excCap : v.excNeed;
+    const a = Math.min(1, excShow / v.excNeed), softFull = excShow >= softNeed;
+    const b = Math.min(1, v.best / v.lvStat);
     $('excBar').style.width = (Math.min(a, b) * 100) + '%';
     $('excBar').parentNode.classList.toggle('ready', v.canLv);
     setH($('excTxt'), (() => {
@@ -333,22 +336,32 @@ function render(m) {
       if (v.canLv) return v.tactic && v.tactic.lvHold ? '<span class="gold">★ 恩惠已經可以升級了。你請主神再等等。</span>' : '<span class="gold">★ 背上的恩惠在發燙，該回去讓主神看看了。</span>';
       if (g && g.need && !g.cleared && g.near) {
         const go = g.floor ? ` <button type="button" class="btn small" data-go="${g.floor}:main">前往</button>` : '';
-        return `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${v.exc}/${v.excNeed}・${esc(g.wait || '有人在等你')}${g.floor ? `（B${g.floor}）` : ''}${go}</span>`;
+        return `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${excShow}/${v.excNeed}・${esc(g.wait || '有人在等你')}${g.floor ? `（B${g.floor}）` : ''}${go}</span>`;
       }
-      if (g && g.need && !g.cleared && a >= 1 && b >= 1) return '<span class="gold">★ 背上的恩惠在發燙，但還缺了什麼。</span>';
-      return `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}${a >= 1 ? '，再鍛鍊一項能力到 D' : b >= 1 ? '，還差偉業' : ''}</span>`;
+      if (g && g.need && !g.cleared && g.grind) {
+        return `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${excShow}/${v.excNeed}・${esc(g.grindMsg || '恩惠還不夠，還需要多磨練。')}</span>`;
+      }
+      if (g && g.need && !g.cleared && softFull && b >= 1 && !v.allStatsReady) {
+        return `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${excShow}/${v.excNeed}・恩惠還不夠，還需要多磨練。</span>`;
+      }
+      const gateLv = (v.lv || 1) >= 4;
+      const needLine = gateLv
+        ? (softFull ? (v.allStatsReady ? '，還差過關' : '，五圍都要到 D') : (v.allStatsReady ? '，還差偉業' : '，還差偉業與五圍'))
+        : (a >= 1 ? '，再鍛鍊一項能力到 D' : b >= 1 ? '，還差偉業' : '');
+      return `${lvb(v.lv, v.tier || 0)} <span class="dim">偉業 ${excShow}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}${needLine}</span>`;
     })());
-    $('excTxt').title = `偉業 ${v.exc}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}（D）`;
+    $('excTxt').title = `偉業 ${excShow}/${v.excNeed}・最高能力 ${v.best}/${v.lvStat}（D）`;
   } else { $('excBar').style.width = '100%'; $('excTxt').textContent = '已經到最高等級。'; }
   // Y1：點側欄的恩惠，看最近刻下的偉業
   { const L = v.excLog || [], el = $('excLog'); $('excTxt').style.cursor = 'pointer';
-    const rv = v.rival, lg = v.lvGate, key = JSON.stringify([L, rv && rv.n, rv && rv.grow, lg && lg.cleared, lg && lg.near, lg && lg.fight, lg && lg.cdDays]); if (el.dataset.k !== key) { el.dataset.k = key;
+    const rv = v.rival, lg = v.lvGate, key = JSON.stringify([L, rv && rv.n, rv && rv.grow, lg && lg.cleared, lg && lg.near, lg && lg.grind, lg && lg.fight, lg && lg.cdDays]); if (el.dataset.k !== key) { el.dataset.k = key;
       const gateLine = (() => {
         if (!lg || !lg.need || lg.cleared) return '';
         if (lg.fight) return `<div class="dim mt">交手中${lg.stripPas ? '・被動關閉中' : ''}</div>`;
         if (lg.cdDays) return `<div class="dim mt">對方暫時不在（約 ${lg.cdDays} 個世界日）</div>`;
-        if (!lg.near && !lg.hinted) return '';
-        const go = lg.near && lg.floor ? ` <button type="button" class="btn small" data-go="${lg.floor}:main">前往</button>` : '';
+        if (lg.grind) return `<div class="dim mt">${esc(lg.grindMsg || '恩惠還不夠，還需要多磨練。')}</div>`;
+        if (!lg.near) return '';
+        const go = lg.floor ? ` <button type="button" class="btn small" data-go="${lg.floor}:main">前往</button>` : '';
         return `<div class="dim mt">${esc(lg.wait || '有人在等你')}${lg.floor ? `（B${lg.floor}）` : ''}${go}${lg.stripPas ? '・被動關閉中' : ''}</div>`;
       })();
       el.innerHTML = '<div class="dim">最近刻在恩惠上的事蹟</div>' + (L.length ? L.map((e) => `<div class="${e.weak ? 'dim' : ''}">${e.weak ? '☆' : '★'} ${esc(e.why)}${Number.isFinite(e.n) ? `（+${e.n}）` : ''}<span class="dim">${new Date(e.t).toTimeString().slice(0, 5)}</span></div>`).join('') : '<div class="dim small pempty">還沒有。打贏稀有怪、強化種、樓層主或參加戰爭遊戲等，會刻在這裡（手冊「偉業」有各種拿法）。</div>')
@@ -668,7 +681,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['偉業', '本級最高能力要到 D（500），還要累積足夠偉業；點側欄恩惠看每筆點數。在適合本級的深度，並且距離你最深紀錄不超過兩層，打贏稀有怪或強化種，若這一擊殺沒有其他偉業，就有升級所需的 0.1%（0.05／0.12／0.4／1.2 點）；地面和淺層弱怪不算。強化種每小時頭兩次仍給原本的 1 點。'
     + '同階段的代表首勝是這一級門檻的 20%，不是再疊加：Lv.1 上層牛頭人 10、Lv.2 歌利亞 24、Lv.3 雙頭水蛇 80、Lv.4 黑骸骨巨人 240。歌利亞要有實際貢獻（隊伍傷害至少 2%、最後一擊或成功打斷）；重複討伐仍依參與給獎。上層牛頭人再勝 6 點；深層樓層主（全城戰）跟歌利亞一樣看貢獻發首勝，重複討伐仍依參與給獎。'
     + '其他：怪物宴會生還 1；幼龍 2；瀕死獲勝 1（十分鐘一次）；打倒會說話的怪物 1（兩個世界日一次）；黑角 Lv.1 初勝 6、再勝 4（之後約一級 4%，強度最多再 ×1.25）；傳聞個體 3 或 6，整座城第一個打倒才算；戰爭遊戲越級 3 或 6，亂戰每位高等級對手 1、一場最多 3。Lv.3 起舊樓層的偉業只算四分之一。'],
-  ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。升級要兩個條件：偉業夠多、至少一項能力到 D。Lv.4 起偉業與能力都滿了之後，升下一級前還可能碰上擋路的人（約在 B28／B34／B42）；對方現身時會有暗示，一個人去才碰得到。交手期間裝備被動與紫套加成暫時失效；打輸或逃跑會留下刻痕，對方一陣子不會再出現。最高等級到 Lv.7。'],
+  ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。升級要偉業夠多，且至少一項能力到 D；Lv.4 起五圍（力量／耐久／靈巧／敏捷／魔力）都要到 D。偉業在過關前會卡在差一截的軟上限（例如 Lv.4 的 1100／1200）；五圍也齊了，才會聽到 B28／B34／B42 有人在等，一個人去才碰得到。交手期間裝備被動與紫套加成暫時失效；打輸或逃跑會扣一截偉業，對方一陣子不會再出現。過關後偉業才能堆滿再升級。最高等級到 Lv.7。'],
   ['戰術清單', '條件由上往下檢查，第一個成立的就執行。「目標正在蓄力／詠唱」可以接能打斷的武技或「防禦姿態」；「敵人數 ≥ 2」適合範圍武技；「自己 HP &lt; 45%」適合喝藥。目標類的條件會讓行動打向符合條件的那隻怪。「手動使用」會插隊成為下一次出手。「撤退」被怪物擋住時，下一次出手會先照清單打回去（撤退那條暫時跳過），之後才再找退路。'],
   ['自動出招', '七種主武器（短刀、劍、大劍、長槍、弓、拳套、法杖）都能在「戰技 › ○○出招」讓角色憑已學武技出招。例如短刀學會影縫後，遇到能打斷的蓄力就有機會釘住敵人；弓會優先瞄準打斷，法杖則看魔法欄和精神力。「我的拿手技」可以不指定，也可以從已學會的主手招式挑一招，在合適的時機優先用。每種武器各自記住自動／進階和手排清單；換武器不會洗掉另一把的設定。「行動 › 本趟」會記下這趟發生的戰況，也能展開看各招用了幾次。'],
   ['指揮', '每個冒險者都有「指揮」：會不會帶人。等級越高、性格越冷靜認真（狡猾的人也很會）越會帶；膽小、懶散的人不太會。小人族天生就會帶人。眷族裡指揮最高的家人就是指揮官（你自己不會是——你是在前面打的人）。指揮官每帶一次隊（戰爭遊戲、遠征），不論輸贏都會多懂一點，越往後長得越慢；眷族總覽可以看到指揮官和他最近帶過的隊。'],
