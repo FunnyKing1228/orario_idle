@@ -5,7 +5,7 @@
 const H = require('./hooks');
 const X = () => require('./world')._api();
 const TARGET = '步槍兵彭梓育';
-const AL = { n: '阿爾霏亞', lv: 7, fam: 'hecate', prep: .5, skill: '絕滅・奉告祈禱' };
+const AL = { n: '阿爾霏亞', lv: 7, fam: 'hecate', prep: .5, skill: '絕滅・奉告祈禱', newsDelay: 70 };
 const WN = { spear: '長槍', sword: '劍', dagger: '短刀', heavy: '大劍', staff: '法杖', bow: '弓', fist: '拳套' };
 
 const S = () => { const W = X().W; return (W && W.alfia) || null; }; // 世界還沒載入（單元測試）時什麼都不做
@@ -73,13 +73,21 @@ function duel(c) {
   const old = d.god;
   A.joinFam(c, AL.fam, false);
   d.convAt = W.sec + A.DAY * A.CONV_DAYS;
-  A.addNews(`【號外】戰爭遊戲：${A.famN(AL.fam)}的${AL.n}（Lv.${AL.lv}）一招「${AL.skill}」結束了比賽。${c.name}${old ? `（原${A.famN(old)}）` : ''}依照約定改宗到${A.famN(AL.fam)}。`, 'war', true);
-  A.addNews(`那個叫${AL.n}的女人，當天晚上就離開了歐拉麗。沒有人知道她從哪裡來、又往哪裡去。`, 'war', true);
+  // 號外等演出播完才發（不然畫面上方的跑馬燈會先劇透）：他按下關閉、或約 70 秒後，先到先發
+  s.news = [`【號外】戰爭遊戲：${A.famN(AL.fam)}的${AL.n}（Lv.${AL.lv}）一招「${AL.skill}」結束了比賽。${c.name}${old ? `（原${A.famN(old)}）` : ''}依照約定改宗到${A.famN(AL.fam)}。`,
+    `那個叫${AL.n}的女人，當天晚上就離開了歐拉麗。沒有人知道她從哪裡來、又往哪裡去。`];
+  s.newsAt = W.sec + AL.newsDelay;
   d.ver++; W.ver++;
+}
+function flushNews() {
+  const s = S(); if (!s || !s.news) return;
+  const A = X(); for (const t of s.news) A.addNews(t, 'war', true);
+  s.news = null; s.newsAt = null; A.W.ver++;
 }
 H.on('worldHour', () => {
   const A = X(), W = A.W, s = S();
   if (!s) { const c = target(); if (c) declare(c); return; }
+  if (s.news && W.sec >= s.newsAt) flushNews();
   if (s.st === 'decl' && W.sec >= s.at) startFight();
   if (s.st === 'fight') { const c = X().chars().find((o) => o.id === s.id); if (c) pull(c); }
 });
@@ -92,4 +100,4 @@ function view(c) {
   const s = S(), d = X().wdOf(c);
   return d.alfiaScene ? { t: d.alfiaScene.t, lines: d.alfiaScene.lines } : null;
 }
-module.exports = { AL, TARGET, S, view, declare, startFight, duel, pull };
+module.exports = { AL, TARGET, S, view, declare, startFight, duel, pull, flushNews };

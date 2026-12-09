@@ -3726,7 +3726,7 @@ function cmd(c, m) {
       d.pexpRes = null; d.ver++; return null;
     }
     case 'w_pexpgo': return pexpGo(c);
-    case 'w_alfiaok': d.alfiaScene = null; d.ver++; return null;
+    case 'w_alfiaok': d.alfiaScene = null; d.ver++; require('./alfia').flushNews(); return null;
     case 'w_pexpj': { const CXm = require('./cmdexp'), e0 = CXm.useTurn(c, true); if (e0) return e0; const e = pexpJoin(c, m.id, m.sup); if (!e) CXm.useTurn(c); return e; } // 加入朋友的遠征也算今天的一次
     case 'w_pexpq': { const r = pexpRoot(c); if (!r) return '沒有遠征。'; if (!c.loc.town) return '要在地面才能離開遠征。'; if (r.L === c) pexpEnd(c, false, `${c.name} 解散了隊伍。`, null, true); else pexpLeave(c, '你自己決定退出。'); return null; }
     case 'w_rumor': {

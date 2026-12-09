@@ -38,16 +38,24 @@ if (W.alfia.st !== 'done') { c.loc = { town: true }; c.trip = null; H.run('world
 t('回到地面：開打，結束', W.alfia.st === 'done');
 t('他改宗到黑卡蒂', c.wd.god === 'hecate');
 t('改宗冷卻 30 個世界日', Math.abs(c.wd.convAt - (W.sec + A.DAY * 30)) < 1);
-t('廣播：號外', W.news.some((n) => /【號外】/.test(n.s) && n.s.includes(AL.TARGET) && /絕滅・奉告祈禱/.test(n.s)));
+t('演出播的時候還沒有號外（不劇透）', !W.news.some((n) => /【號外】/.test(n.s)) && !W.news.some((n) => /離開了歐拉麗/.test(n.s)));
+const v0 = AL.view(c); cmd(c, { a: 'w_alfiaok' });
+t('看完關掉：號外才發', W.news.some((n) => /【號外】/.test(n.s) && n.s.includes(AL.TARGET) && /絕滅・奉告祈禱/.test(n.s)));
 t('阿爾霏亞離開歐拉麗', W.news.some((n) => /離開了歐拉麗/.test(n.s)));
 // 4. 畫面：技能的演出
-const v = AL.view(c);
+const v = v0;
 t('畫面有演出（詠唱、發動、結果）', v && v.lines.some((l) => l.c === 'al-chant') && v.lines.some((l) => l.c === 'al-cast' && /絕滅・奉告祈禱/.test(l.s)) && v.lines.some((l) => l.c === 'al-res'));
 t('演出寫的是他的武器和名字', v.lines.some((l) => /長槍/.test(l.s)) && v.lines.some((l) => l.s.includes(AL.TARGET)));
-t('看完關掉', cmd(c, { a: 'w_alfiaok' }) === null && !AL.view(c));
+t('關掉後畫面沒了', !AL.view(c));
+t('號外只發一次', (H.run('worldHour', 9, 1), W.news.filter((n) => /【號外】/.test(n.s)).length === 1));
 // 5. 一次性：不再發生；之後可以下地城，但不能馬上改宗
 H.run('worldHour', 6, 1); t('不會再來一次', W.alfia.st === 'done' && W.news.filter((n) => /【號外】/.test(n.s)).length === 1);
 t('之後可以下地城', !/神會/.test(E.goDungeon(c, 1, 'main') || ''));
 E.toTown(c); c.trip = null; c.loc = { town: true };
 t('一個月內不能改宗', /30 個世界日/.test(cmd(c, { a: 'w_convert', fam: 'freya' }) || ''), cmd(c, { a: 'w_convert', fam: 'freya' }));
+// 6. 沒按關閉：約 70 秒後自動發
+{ const W2 = W; W2.alfia = { id: c.id, st: 'fight', from: 'hecate', at: 0 }; c.wd.alfiaScene = null; const n0 = W.news.filter((n) => /【號外】/.test(n.s)).length;
+  c.loc = { town: true }; c.trip = null; H.run('worldHour', 10, 1);
+  t('沒關：還沒發', W.news.filter((n) => /【號外】/.test(n.s)).length === n0);
+  W.sec += 71; H.run('worldHour', 11, 1); t('約 70 秒後自動發', W.news.filter((n) => /【號外】/.test(n.s)).length === n0 + 1); }
 console.log(`alfia: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
