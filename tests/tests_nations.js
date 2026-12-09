@@ -52,4 +52,11 @@ const V = WM._nat.natView ? WM._nat.natView() : null;
   const N = NM.birth(0); WM._api = api;
   t('特別種被外國高手盯上：寫在傳聞、時間變短', N && N.rival && N.until <= W.sec + 1800 + 1 && W.news.some((x) => /娜爾・梵蒂/.test(x.s)), N);
   if (N) { NM.gone(N, null); t('沒人搶到：被外國高手搶先打倒', W.news.some((x) => /搶先打倒/.test(x.s) && x.s.includes('特爾斯庫拉'))); } }
+// 8. 世界排名上新聞：每 7 天快報；名次互換一則
+{ W.natRank = null; W.natRankDay = null; const n0 = W.news.length; N2.natRankNews();
+  t('第一次：排名快報（歐拉麗第一，外國寫幾成）', W.news.slice(n0).some((x) => /【世界排名】1\. 歐拉麗/.test(x.s) && /%）/.test(x.s)), W.news.slice(n0).map((x) => x.s));
+  const n1 = W.news.length; N2.natRankNews(); t('同一天不重複快報', W.news.length === n1);
+  const R = N2.natRanking(), last = R[R.length - 1].k, second = R[1].k; S[last].k *= (N2.natPower(second) / N2.natPower(last)) * 1.01;
+  const n2 = W.news.length; N2.natRankNews();
+  t('最後一名衝到第二：上新聞', W.news.slice(n2).some((x) => x.s.includes(WD.NATIONS[last].n) && /升上世界第 2/.test(x.s)), W.news.slice(n2).map((x) => x.s)); }
 console.log(`nations: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
