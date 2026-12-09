@@ -34,4 +34,20 @@ for (const wt of ['staff', 'sword']) {
 { const [c, p] = setup('sword'); c.potions = 3; H.api.rnd = () => .999; const n0 = c.log.length; AR.playerAct(c, p);
   t('有藥：不受影響（不會留下被堵住的標記）', !c.arts.corner, [c.arts.corner, last(c), c.log.length - n0]); }
 H.api.rnd = rnd0;
+
+// 角落休息：低於喝藥門檻時仍會自動灌藥加速回滿
+{
+  const c = E.newChar('cnrest', 'cnrest', 'sword');
+  c.online = true; c.lastSeen = Date.now();
+  c.sess = { start: Date.now(), secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 };
+  c.loc = { f: 5, zone: D.FLOORS[5].areas[0].k }; c.state = 'rest'; c.hunt = true; c.trip = null; c.mons = []; c.log = [];
+  const p = E.stats(c); c.hp = Math.round(p.maxhp * .2); c.potions = 3; c.tactic.potAt = 45;
+  const world = { chars: { [c.id]: c } };
+  const now = Date.now(); const pot0 = c.potions; const hp0 = c.hp;
+  E.tick(world, now);
+  t('角落休息：低血會自動喝藥', c.potions === pot0 - 1 && c.hp > hp0, [c.potions, c.hp, hp0]);
+  const pot1 = c.potions;
+  E.tick(world, now + E.TICK * 1000);
+  t('角落休息：喝藥冷卻內不連灌', c.potions === pot1, c.potions);
+}
 console.log(`corner: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

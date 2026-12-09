@@ -1251,6 +1251,8 @@ function restTick(c, p) {
   a.md = Math.max(0, a.md - TICK); a.chant = null;
   if (c.hp < p.maxhp) { X(c, 'r_herb', TICK); X(c, 'r_kite', TICK); } // 兩波之間回血：草藥學、游擊的熟練度
   a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .022 * (1 + M(c, 'c_well')) * TICK);
+  // 角落休息也照生存門檻自動喝藥，別只靠自然回血磨滿
+  if (c.hp > 0) tryAutoPot(c, p);
 }
 const canAct = (c) => (!c.arts.chant || has(c, 's_ks_chant') || has(c, 'c_parallel')) && !(c.arts.md > 0) && !on(c.arts.st, 'stun');
 const speedK = (c) => (on(c.arts.st, 'haste') ? 1.35 : 1) * (on(c.arts.st, 'slow') ? .7 : 1) * (madOn(c) ? 1 + .3 * M(c, 'b_ks_mad') : 1) * (has(c, 'r_ks_snipe') ? .7 : 1) * (on(c.arts.st, 'shura') ? 1 + .03 * c.arts.st.shura.n : 1);
