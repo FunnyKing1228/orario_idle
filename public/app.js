@@ -985,14 +985,21 @@ function renderForge(v) {
       const evoReady = ME.filter((e) => !e.done && e.ok && town).length;
       h += `<details class="gsec" data-keep="oi_fevo" ${evoOpen ? 'open' : ''}><summary class="sech"><b>神匠進化</b><span class="dim small">工錢千萬起${MEo.n ? `・${MEo.n} 種` : ''}${MEo.smith ? '・鍛冶半價' : ''}${evoReady ? `・可進化 ${evoReady}` : ''}</span><span class="sp"></span><span class="dim small chev"></span></summary><div class="ilist">`;
       h += ME.map((e) => {
-        if (e.done) return `<div class="srow2 irow"><div class="in2"><b class="q-myth qn">${esc(e.n)}</b> <span class="dim small">${e.worn ? '裝備中・' : ''}已進化【${esc(e.pas.n)}】</span><div class="small">${esc(e.pas.d)}</div></div></div>`;
-        const need = Object.entries(e.need || {}).map(([n, q]) => {
+        const up = e.up || (e.pas && e.pas.up) || (e.pas && e.pas.d) || '';
+        if (e.done) return `<div class="srow2 irow"><div class="in2"><b class="q-myth qn">${esc(e.n)}</b> <span class="dim small">${e.worn ? '裝備中・' : ''}已進化【${esc(e.pas.n)}】</span><div class="small">${esc(up)}</div></div></div>`;
+        const needs = Object.entries(e.need || {});
+        let lack = 0;
+        const need = needs.map(([n, q]) => {
           const have = (v.mats && v.mats[n] || 0) + (v.bagL && v.bagL[n] || 0);
+          if (have < q) lack++;
           return `<span class="${have >= q ? 'ok' : 'lack'}">${esc(n)} ${have}/${q}</span>`;
         }).join('、');
         const why = !town ? '要先回歐拉麗地面（頂部「回地面」）' : (e.why || (!e.ok ? '條件不足' : ''));
+        const matSum = lack ? `素材・缺 ${lack}` : '素材・齊了';
         return `<div class="srow2 irow"><div class="in2"><b class="q-myth qn">${esc(e.n)}</b> → <b class="q-myth qn">${esc(e.to)}</b> <span class="dim small">${e.worn ? '裝備中・' : ''}B${e.minF}+・【${esc(e.pas0.n)}】→【${esc(e.pas.n)}】</span>
-          <div class="small">${esc(e.pas.d)}</div><div class="need small">${need}</div>${why ? `<div class="small down">${esc(why)}</div>` : ''}</div>
+          <div class="small">${esc(up)}</div>
+          <details class="evo-need"><summary class="dim small">${matSum}</summary><div class="need small">${need}</div></details>
+          ${why ? `<div class="small down">${esc(why)}</div>` : ''}</div>
           <span class="gact"><button class="btn small gold" data-mythevo="${e.id}" ${why ? `disabled title="${esc(why)}"` : ''}>進化 ₣${fmt(e.cost)}</button></span></div>`;
       }).join('');
       h += '</div></details>';

@@ -185,13 +185,14 @@ function listFor(c) {
     const chk = canEvo(c, it);
     if (!chk || !chk.e) {
       if (it && it.evo && it.pas && I.PASSIVE[it.pas]) {
-        out.push({ id: it.id, n: it.n, from: it.evoFrom || '', pas: I.PASSIVE[it.pas], done: true, worn: !!worn });
+        const P = I.PASSIVE[it.pas];
+        out.push({ id: it.id, n: it.n, from: it.evoFrom || '', pas: P, up: P.up || P.d, done: true, worn: !!worn });
       }
       return;
     }
-    const e = chk.e, cost = evoCost(c, e);
+    const e = chk.e, cost = evoCost(c, e), P = I.PASSIVE[e.pas], P0 = I.PASSIVE[it.pas];
     out.push({
-      id: it.id, n: it.n, to: e.n, pas0: I.PASSIVE[it.pas], pas: I.PASSIVE[e.pas],
+      id: it.id, n: it.n, to: e.n, pas0: P0, pas: P, up: (P && P.up) || (P && P.d) || '',
       need: e.need, cost, minF: e.minF, why: chk.why, ok: !chk.why, worn: !!worn, smith: hasSmith(c),
     });
   };

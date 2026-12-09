@@ -381,6 +381,12 @@ details.gsec:not([open]) { gap: 0; }
 .srow2 .need { flex-basis: 100%; }
 .need .ok { color: var(--text); }
 .srow2 .gact .btn { min-width: 7.5em; }
+.evo-need { flex-basis: 100%; margin-top: .15em; }
+.evo-need > summary { cursor: pointer; user-select: none; list-style: none; }
+.evo-need > summary::-webkit-details-marker { display: none; }
+.evo-need > summary::before { content: '▸ '; opacity: .6; }
+.evo-need[open] > summary::before { content: '▾ '; }
+.evo-need .need { margin-top: .2em; }
 .qn { color: var(--q); }
 
 /* ---------- 打磨（V）：共用的小元件 ---------- */
