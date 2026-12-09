@@ -26,7 +26,7 @@ const duties = x.sq.squads.map((q) => q.duty);
 t('有先鋒和支援', duties.includes('van') && duties.includes('sup'), duties);
 t('指揮官是後援隊裡指揮最高的', (() => { const L = PX.corpsOf(x); const best = Math.max(...L.map((n) => require(ROOT + '/src/command').cmdOf(n))); return require(ROOT + '/src/command').cmdOf(PX.npcById(x.sq.cmdr)) === best; })());
 t('編隊有戰報', x.sq.log[0].includes('小隊'));
-t('戰報寫你在前線', x.sq.log.some((l) => /你在前線/.test(l)));
+t('戰報寫你在前線', x.sq.log.some((l) => /你站在最前面/.test(l)));
 // 指揮＋治療餘韻：少留乾等的後備、戰鬥中會叫後輩遊擊
 t('jrSlots：指揮／治療越高越多', X.jrSlots(20, 1, 5) <= X.jrSlots(90, 3, 5) && X.jrSlots(90, 3, 5) >= 3, [X.jrSlots(20, 1, 5), X.jrSlots(90, 3, 5)]);
 t('jrSlots：沒治療就 0', X.jrSlots(99, 0, 5) === 0);

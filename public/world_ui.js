@@ -184,38 +184,38 @@
   function renderSq(v, w) {
     const S = w.sq, show = !!S && !v.loc.town && !v.trip;
     sqp.hidden = !show; if (!show) return;
-    const cover = S.me && S.me.cover, healTxt = S.healN > 0 ? `支援有治療×${S.healN}` : '⚠無治療', tags = [];
-    if (S.boss) tags.push(`王${S.boss.hp}%`);
-    if (S.buff) tags.push(`援護＋${S.buff.pct}%`);
-    if (S.field) tags.push('領域');
-    if (S.hold) tags.push('邊打邊回');
-    if (S.hard) tags.push('硬撐');
-    if (S.downs) tags.push(`倒下${S.downs}`);
+    const cover = S.me && S.me.cover, healTxt = S.healN > 0 ? `治療 ${S.healN} 人` : '⚠沒有治療', tags = [];
+    if (S.boss) tags.push(`樓層主剩 ${S.boss.hp}%`);
+    if (S.buff) tags.push(`法師援護 +${S.buff.pct}%`);
+    if (S.field) tags.push('治療的領域');
+    if (S.hold) tags.push('靠治療撐著');
+    if (S.hard) tags.push('沒人能換');
+    if (S.downs) tags.push(`${S.downs} 隊倒下`);
     const lo = Math.min(100, ...((S.squads || []).filter((q) => q.dk !== 'down').map((q) => q.hp).concat([100])));
-    if (lo < 40) tags.push(`最低${lo}%`);
-    const sum = `★前線${cover ? `・${esc(cover)}守你` : ''}・${healTxt}・換班 ${S.swaps}${tags.length ? `・${tags.join('・')}` : ''}`;
+    if (lo < 40) tags.push(`有一隊只剩 ${lo}%`);
+    const sum = `★你在前線${cover ? `・${esc(cover)}護著你` : ''}・${healTxt}・換班 ${S.swaps}${tags.length ? `・${tags.join('・')}` : ''}`;
     const crisis = !!(S.boss || S.hard || S.downs || S.hold || (S.healN === 0 && lo < 50));
     const open = crisis || sqOpen();
     const marks = (q) => [
-      q.cover ? '<span class="gold small">★守你</span>' : '',
-      q.healFlash ? '<span class="healmark small">＋回血</span>' : '',
-      q.healHold ? '<span class="holdmark small">邊打邊回</span>' : '',
-      q.mageBuff ? '<span class="buffmark small">援護</span>' : '',
-      q.fieldOn ? '<span class="fieldmark small">領域</span>' : '',
+      q.cover ? '<span class="gold small">★護著你</span>' : '',
+      q.healFlash ? '<span class="healmark small">剛補過血</span>' : '',
+      q.healHold ? '<span class="holdmark small">靠治療撐著</span>' : '',
+      q.mageBuff ? '<span class="buffmark small">法師援護</span>' : '',
+      q.fieldOn ? '<span class="fieldmark small">在領域裡</span>' : '',
     ].join('');
     sqp.innerHTML = `<details class="wsq" data-keep="oi_wsq"${open ? ' open' : ''}>
       <summary class="wsqsum"><b>遠征小隊</b><span class="small">${sum}</span><span class="sp"></span><span class="dim small chev"></span></summary>
       <div class="wsqbody">
       <div class="wsqh">${S.cmdr ? `<span class="dim small">指揮官 ${esc(S.cmdr.n)}（指揮 ${S.cmdr.r} ${S.cmdr.cmd}）</span>` : ''}<span class="sp"></span><span class="dim small">打倒 ${fmt(S.kills)}・換班 ${S.swaps}</span></div>
-      <div class="wsqme"><b class="gold">★你在前線</b><span class="dim small">${esc((S.me && S.me.tip) || '不佔小隊名額・眼前的怪由你打')}</span></div>
+      <div class="wsqme"><b class="gold">★你在前線</b><span class="dim small">${esc((S.me && S.me.tip) || '眼前的怪由你來打')}</span></div>
       ${S.how ? `<div class="small dim">${esc(S.how)}</div>` : ''}
       ${S.buff || S.fieldBuff ? `<div class="wsqbuffs small">${S.buff ? `<span class="bf sqbuff" title="${esc(S.buff.d)}">${esc(S.buff.n)} <small>${esc(S.buff.t)}</small></span>` : ''}${S.fieldBuff ? `<span class="bf sqfield" title="${esc(S.fieldBuff.d)}">${esc(S.fieldBuff.n)}</span>` : ''}</div>` : ''}
-      ${S.healN === 0 ? '<div class="small gold">支援小隊沒有治療——只能靠自然回血與換班</div>' : '<div class="small dim">支援邊打邊補；血掉太低才換班喘口氣</div>'}
+      ${S.healN === 0 ? '<div class="small gold">隊裡沒有治療。受了傷，只能退到後面慢慢緩過來。</div>' : '<div class="small dim">治療跟在後面補血；哪一隊撐不住，就換後備上去。</div>'}
       ${S.scout ? `<div class="small">🧭 ${S.scout.n} 個小隊分頭找往 B${S.scout.to} 的樓梯・已摸清 ${S.scout.pct}%</div>` : ''}
       ${S.boss ? `<div class="small"><b class="red">${esc(S.boss.n)}</b> ${pbar(S.boss.hp, 'r')}</div>` : ''}
-      <div class="wsqg">${S.squads.map((q) => `<div class="wsqc sq-${q.dk}${q.cover ? ' cover' : ''}${q.healFlash ? ' healflash' : ''}${q.healHold ? ' healhold' : ''}${q.mageBuff ? ' magebuff' : ''}"><div class="wch"><b>${esc(q.n)}</b>${marks(q)}<span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐' : ''}</span></div>
+      <div class="wsqg">${S.squads.map((q) => `<div class="wsqc sq-${q.dk}${q.cover ? ' cover' : ''}${q.healFlash ? ' healflash' : ''}${q.healHold ? ' healhold' : ''}${q.mageBuff ? ' magebuff' : ''}"><div class="wch"><b>${esc(q.n)}</b>${marks(q)}<span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐著' : ''}</span></div>
         <div class="wmbar me"><i style="width:${q.hp}%;left:0;right:auto"></i></div>
-        <div class="dim small">${q.mem.map((m) => `${ROLE_I[m.r] || ''}${esc(m.n)}<span class="dim">${m.lv}</span>`).join(' ')}</div>${S.boss && q.bd ? `<div class="small">對王 ${fmt(q.bd)}</div>` : ''}${q.kills ? `<div class="dim small">清怪 ${fmt(q.kills)}</div>` : ''}</div>`).join('')}</div>
+        <div class="dim small">${q.mem.map((m) => `${ROLE_I[m.r] || ''}${esc(m.n)}<span class="dim">${m.lv}</span>`).join(' ')}</div>${S.boss && q.bd ? `<div class="small">打在樓層主身上 ${fmt(q.bd)}</div>` : ''}${q.kills ? `<div class="dim small">打倒 ${fmt(q.kills)}</div>` : ''}</div>`).join('')}</div>
       ${S.log.length ? `<div class="wsqlog small">${S.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
       </div></details>`;
   }

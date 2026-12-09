@@ -83,7 +83,7 @@ function mageBuffOf(S) {
   const mages = memMage(sup); if (!mages.length) return null;
   const lv = Math.max(...mages.map((n) => n.lv)), cm = S.cmdr && A.npcById(S.cmdr), ck = 1 + (cm ? CM().cmdOf(cm) : 0) / 200;
   const v = Math.min(.15, .03 * lv) * ck, pct = Math.round(v * 100);
-  return { pct, v, n: mages[0].n, nMage: mages.length, d: `${mages[0].n}${mages.length > 1 ? `等 ${mages.length} 人` : ''}的援護：全體攻擊・防禦 +${pct}%（看法師等級與指揮）` };
+  return { pct, v, n: mages[0].n, nMage: mages.length, d: `${mages[0].n}${mages.length > 1 ? `等 ${mages.length} 人` : ''}的援護魔法罩住了全隊：攻擊、防禦 +${pct}%。` };
 }
 
 function step(c, x) {
@@ -115,7 +115,7 @@ function step(c, x) {
       if (h > q.mx * .006 && miss > q.mx * .02) {
         q.hf = Math.max(q.hf || 0, 5);
         if (q.st === 'ok' && (q.duty === 'van' || q.duty === 'atk') && !(S.fightHealCd > 0)) {
-          S.fightHealCd = 4; sqLog(S, `支援小隊邊打邊補——${q.n}的光還亮著。`);
+          S.fightHealCd = 4; sqLog(S, `治療的光一直落在${q.n}身上，他們還撐得住。`);
         }
       }
     }
@@ -141,12 +141,12 @@ function step(c, x) {
   for (const q of S.squads) {
     if (q.st !== 'ok' || !(q.duty === 'van' || q.duty === 'atk' || q.duty === 'jr') || q.hp >= q.mx * thr) { q.healHold = 0; continue; }
     if (healers.length && q.hp >= q.mx * hardLine) {
-      if (!q.healHold) { q.healHold = 1; sqLog(S, `${cm ? cm.n + '：' : ''}「${q.n}先撐住！支援邊打邊補！」`); }
+      if (!q.healHold) { q.healHold = 1; sqLog(S, `${cm ? cm.n + '：' : ''}「${q.n}先撐住！治療，往前補！」`); }
       continue;
     }
     const r = S.squads.filter((y) => y.duty === 'res' && y.st === 'ok' && y.hp >= y.mx * .7).sort((a, b) => b.hp - a.hp)[0];
     if (r) { const was = q.duty; r.duty = was === 'jr' ? 'atk' : was; r.jr = 0; q.st = 'back'; q.duty = 'res'; q.jr = 0; q.healHold = 0; S.swaps++; sqLog(S, `${cm ? cm.n + '：' : ''}「${q.n}退下來喘口氣！${r.n}頂上${DUTY[r.duty]}！」`); }
-    else if (!q.hard) { q.hard = 1; sqLog(S, `${q.n}的血掉得很低，後面沒有人能換——只能硬撐，靠支援補。`); }
+    else if (!q.hard) { q.hard = 1; sqLog(S, `${q.n}傷得很重，可是後面已經沒有人能換了——只能咬牙撐著，等治療把血拉回來。`); }
   }
   for (const q of S.squads) if (q.hard && q.hp >= q.mx * .6) q.hard = 0;
   // 支援有餘韻＋指揮夠：叫後備裡較弱的後輩上去遊擊；壓力大就收回
@@ -173,7 +173,7 @@ function step(c, x) {
       const junior = resOk.shift();
       junior.duty = 'jr'; junior.jr = 1;
       jrNow.push(junior);
-      if (!S.jrPushSaid) { S.jrPushSaid = 1; sqLog(S, `${cm ? cm.n + '：' : ''}「支援還有餘韻——${junior.n}也上去打！後輩別客氣。」`); }
+      if (!S.jrPushSaid) { S.jrPushSaid = 1; sqLog(S, `${cm ? cm.n + '：' : ''}「治療那邊還有餘力——${junior.n}，你們也上去打！別客氣。」`); }
     }
     if (want === 0) S.jrPullSaid = 0;
   }
@@ -185,7 +185,7 @@ function step(c, x) {
   }
   // 法師援護開場說一次
   const mb = mageBuffOf(S);
-  if (mb && !S.buffSaid) { S.buffSaid = 1; sqLog(S, `${mb.n}施放援護——全體攻擊・防禦 +${mb.pct}%。`); }
+  if (mb && !S.buffSaid) { S.buffSaid = 1; sqLog(S, `${mb.n}念完了援護的咒文，全隊的身子一下子輕了起來（攻擊、防禦 +${mb.pct}%）。`); }
 }
 
 // 每個戰鬥 tick：隊長推進小隊
@@ -198,11 +198,11 @@ H.on('combatTick', (c) => {
     const cm = x.sq.cmdr && A.npcById(x.sq.cmdr);
     sqLog(x.sq, `${cm ? cm.n : '後援隊'}把後援隊分成 ${x.sq.squads.length} 個小隊：${x.sq.squads.map((q) => `${q.n}（${DUTY[q.duty]}）`).join('、')}。`);
     const healN0 = x.sq.squads.flatMap((q) => q.ids.map(A.npcById).filter((n) => n && n.role === 'heal')).length;
-    if (!healN0) sqLog(x.sq, '支援小隊沒有治療——只能靠自然回血與換班。');
-    else sqLog(x.sq, '支援會邊打邊補；血掉太低才換班喘口氣。');
-    if ((c.loc.f || 0) >= SCOUT_MIN_F) sqLog(x.sq, '不打仗的小隊分頭去找往下的樓梯。');
+    if (!healN0) sqLog(x.sq, '隊裡沒有治療。受了傷，只能退到後面慢慢緩過來。');
+    else sqLog(x.sq, '治療跟在後面補血；哪一隊撐不住，就換後備上去。');
+    if ((c.loc.f || 0) >= SCOUT_MIN_F) sqLog(x.sq, '沒輪到上場的小隊，分頭去找往下的樓梯。');
     const atkN = x.sq.squads.filter((q) => q.duty === 'atk').length;
-    sqLog(x.sq, `你在前線（不佔小隊名額）——眼前的怪你來打；${DUTY.van}替你擋、主攻 ${atkN} 隊清周圍，支援邊打邊補、法師援護、後備換班；支援有餘韻時指揮官會叫後輩遊擊。`);
+    sqLog(x.sq, `你站在最前面，眼前的怪由你來打。${DUTY.van}擋在你身邊，${atkN} 支主攻小隊清掉周圍的怪，治療在後面補血，後備等著換班。`);
   }
   x.sq.t = (x.sq.t || 0) + .5;
   if (x.sq.t >= STEP) { x.sq.t -= STEP; step(c, x); }
@@ -261,12 +261,12 @@ function view(c) {
     cmdr: cm ? { n: cm.n, cmd: CM().cmdOf(cm), r: CM().rankOf(CM().cmdOf(cm)) } : null,
     kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, log: S.log.slice(-6),
     healN, mageN, field, hard, hold, jr: jrs.length,
-    buff: buff ? { n: '法師援護', t: `攻防＋${buff.pct}%`, pct: buff.pct, d: buff.d } : null,
-    fieldBuff: field ? { n: '領域回復', d: '支援隊 Lv.3 以上治療展開領域，你與隊友持續回血。' } : null,
-    me: { front: true, cover: van ? van.n : null, tip: '你在前線（不佔小隊）。眼前的怪由你打；先鋒替你擋、主攻清周圍，支援邊打邊補、法師援護，後備換班；支援有餘韻時後輩也會遊擊清怪。' },
+    buff: buff ? { n: '法師援護', t: `攻擊、防禦 +${buff.pct}%`, pct: buff.pct, d: buff.d } : null,
+    fieldBuff: field ? { n: '領域回復', d: '治療展開了領域，你和隊友身上一直有光落下來。' } : null,
+    me: { front: true, cover: van ? van.n : null, tip: '眼前的怪由你來打。先鋒擋在你身邊，主攻清掉周圍的怪，治療在後面補血，後備等著換班。' },
     how: van || atks.length || jrs.length
-      ? `眼前這幾隻是你在打${van ? `・${van.n}守你` : ''}${atks.length ? `・主攻 ${atks.length} 隊清周圍` : ''}${jrs.length ? `・遊擊 ${jrs.length} 隊` : ''}${buff ? `・法師援護＋${buff.pct}%` : ''}${field ? '・領域回血' : ''}`
-      : '眼前的怪由你打；先鋒／主攻暫時不在前線',
+      ? `眼前這幾隻由你來打${van ? `，${van.n}擋在你身邊` : ''}${atks.length ? `；${atks.length} 支主攻小隊在清周圍的怪` : ''}${jrs.length ? `，${jrs.length} 支後輩的小隊也上來幫忙` : ''}。`
+      : '先鋒和主攻都退下去了，眼前的怪只能靠你自己。',
     scout: (() => { // 分頭找路：只在最深、還沒找到往下的路的那一層
       const f = c.loc && c.loc.f, n = scoutN(c), D = require('./data');
       if (!f || f < SCOUT_MIN_F || f !== c.maxFloor || f >= D.MAX_FLOOR || !n) return null;
@@ -276,7 +276,7 @@ function view(c) {
     boss: (() => { const b = (c.mons || []).find((m) => m.ext && m.hp > 0); return b ? { n: b.n, hp: Math.round(b.hp / b.maxhp * 100) } : null; })(),
     squads: S.squads.map((q) => ({
       n: q.n, bd: Math.round(q.boss || 0),
-      duty: q.st === 'back' ? '後退喘息' : q.st === 'down' ? '倒下' : DUTY[q.duty],
+      duty: q.st === 'back' ? '在後面喘口氣' : q.st === 'down' ? '倒下' : DUTY[q.duty],
       dk: q.st === 'ok' ? q.duty : q.st, hp: Math.round(q.hp / q.mx * 100), hard: !!q.hard,
       cover: !!(q.duty === 'van' && q.st === 'ok'),
       healFlash: (q.hf || 0) > 0,

@@ -106,7 +106,7 @@ function openStory(c) {
     const W = require('./world');
     if (W && typeof W._api === 'function') {
       const api = W._api();
-      if (api && api.inbox) api.inbox(c, '【工房】匠人捎來口信：到過 B40 的人，開放「神匠進化」——用深層素材重鍛紅裝。工錢從千萬起跳。', 'loot ev');
+      if (api && api.inbox) api.inbox(c, '【工房】匠人捎來口信：「聽說你下到 B40 了。帶深層的素材來，你那些紅色的傢伙，我可以替你重鍛一次——不過工錢，少說也要一千萬。」', 'loot ev');
     }
   } catch (_) { /* */ }
   try { require('./hooks').run('charDirty', c); } catch (_) { /* */ }

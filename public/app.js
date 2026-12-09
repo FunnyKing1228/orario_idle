@@ -983,7 +983,7 @@ function renderForge(v) {
     } else if (ME.length) {
       const evoOpen = store('oi_fevo', '1') === '1';
       const evoReady = ME.filter((e) => !e.done && e.ok && town).length;
-      h += `<details class="gsec" data-keep="oi_fevo" ${evoOpen ? 'open' : ''}><summary class="sech"><b>神匠進化</b><span class="dim small">工錢千萬起${MEo.n ? `・${MEo.n} 種` : ''}${MEo.smith ? '・鍛冶半價' : ''}${evoReady ? `・可進化 ${evoReady}` : ''}</span><span class="sp"></span><span class="dim small chev"></span></summary><div class="ilist">`;
+      h += `<details class="gsec" data-keep="oi_fevo" ${evoOpen ? 'open' : ''}><summary class="sech"><b>神匠進化</b><span class="dim small">${MEo.n ? `能重鍛的紅裝 ${MEo.n} 種` : ''}${MEo.smith ? '・你會鍛冶，工錢減半' : ''}${evoReady ? `・現在就能鍛 ${evoReady} 件` : ''}</span><span class="sp"></span><span class="dim small chev"></span></summary><div class="ilist">`;
       h += ME.map((e) => {
         const up = e.up || (e.pas && e.pas.up) || (e.pas && e.pas.d) || '';
         if (e.done) return `<div class="srow2 irow"><div class="in2"><b class="q-myth qn">${esc(e.n)}</b> <span class="dim small">${e.worn ? '裝備中・' : ''}已進化【${esc(e.pas.n)}】</span><div class="small">${esc(up)}</div></div></div>`;
