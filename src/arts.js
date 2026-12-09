@@ -849,10 +849,9 @@ function resolveCast(c, p, k, tg, free, ultra) {
   cnt(c, 'cast');
   if (!free) { spGain(c, k, 1 + Math.floor(S.ch / 2)); H.run('spellCast', c); }
   const pk = spK(c, k), ck = (S.t === 'hit' || S.t === 'aoe') ? spChantK(S.ch) : 1;
-  // 施法會成長魔力（一次施法算一次，詠唱越久長越多）
+  // 施法會成長魔力（一次施法算一次；長詠唱略多但有頂，魔力高了會收斂）
   const ref = tg && c.mons.includes(tg) ? tg : c.mons[0];
-  // （跟普攻的力量＋靈巧比起來少一點：魔力通常是新練的能力，遞減還沒開始，太多會讓能力總和長太快）
-  E.gain(c, 'mag', (.55 + S.ch * .3) * CAST_GK, ref ? powOf(ref) / E.pow(p) : .6); // CAST_GK：U3 白值讓怪更早倒、挨打變少（耐久長得慢），把那份成長還給魔力
+  E.gain(c, 'mag', castMagGain(c, S.ch), ref ? powOf(ref) / E.pow(p) : .6);
   const o = { mag: 1, el: S.el, spell: 1, spellMp: S.mp, int: S.int, st: S.st, drain: S.drain, ultra, flood, gsCast: !free && a.gsc, silent: !free && a.sil };
   if (!free) { a.gsc = 0; a.sil = 0; }
   switch (S.t) {
@@ -1247,7 +1246,15 @@ const spRank = (c, k) => { const x = ((c.arts && c.arts.mxp) || {})[k] || 0; let
 // U3（使用者 12-08「像英雄聯盟那樣的固定白值」）：咒文的威力＝（固定白值＋魔法攻擊）× 咒文倍率。
 // 白值跟著等級長（Lv1 8、Lv2 約 20、Lv3 約 33、Lv5 約 65），前期沒練魔力也打得痛；後期主要還是靠魔力。
 const SP_BASE = 8;
-const CAST_GK = 2.2; // sim 校準（12-08）：施法的魔力成長跟法杖普攻差不多，法杖 8h Σ 維持原本水準
+// 施法魔力成長（2026-12-09 砍）：舊 CAST_GK=2.2 × 詠唱秒線性，精靈法杖狂噴咒文會把當級魔力練到 500+（Lv.1–3 連續頂 999）。
+// 前期（魔力薄）仍略補（U3 白值讓怪早倒、耐久少長）；魔力起來後收斂。長詠唱成長有頂，不再跟 ch 線性爆。
+const CAST_GK_LO = .85, CAST_GK_HI = 1.85, CAST_GK_SOFT = 280;
+const castMagGain = (c, ch) => {
+  const cur = ((c.st && c.st.mag) || 0) + ((c.pend && c.pend.mag) || 0);
+  const early = Math.max(0, 1 - cur / CAST_GK_SOFT);
+  const gk = CAST_GK_LO + (CAST_GK_HI - CAST_GK_LO) * early;
+  return (.45 + Math.min(Math.max(0, ch || 0), 3) * .18) * gk;
+};
 // 詠唱補償（2026-12-09）：長詠唱單發太弱，對「一秒多刀」站不住。瞬發不變；詠唱秒數折進威力（上限 ×2.4）
 const SP_CHANT_K = .35, SP_CHANT_CAP = 4;
 const spChantK = (ch) => 1 + Math.min(SP_CHANT_CAP, Math.max(0, ch || 0)) * SP_CHANT_K;

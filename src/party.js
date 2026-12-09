@@ -97,9 +97,12 @@ function init(c) {
   p.ids = Array.isArray(p.ids) ? p.ids.map(String).slice(0, PD.PARTY_MAX) : [];
   p.mem = Array.isArray(p.mem) ? p.mem.filter((a) => a && a.id && a.st && PD.ROLE[a.role]) : [];
   for (const a of p.mem) { a.wt = normWt(a.wt); a.cd = a.cd || {}; a.fx = a.fx || {}; a.s = allyStats(a); if (!(a.hp >= 0)) a.hp = a.s.maxhp; a.hp = Math.min(a.hp, a.s.maxhp); }
+  // 遠征補位舊 bug：倒下的後援堆在 mem 裡（曾出現 29/4）。前線只留還站著的，最多 PARTY_MAX
+  if (p.mem.length > PD.PARTY_MAX) p.mem = p.mem.filter((a) => !a.ko).slice(0, PD.PARTY_MAX);
   p.down = p.down && typeof p.down === 'object' ? p.down : {};
+  if (!Array.isArray(p.gone)) p.gone = [];
   if (p.res === undefined) p.res = null;
-  if (c.loc && c.loc.town) p.mem = [];   // 在地面就不該有隨行的隊友（舊存檔、當機時存的）
+  if (c.loc && c.loc.town) { p.mem = []; p.gone = []; }   // 在地面就不該有隨行的隊友（舊存檔、當機時存的）
   c.party = p;
   // 樓層主是全伺服器共用的物件：存檔裡的是舊的複本，載入時拿掉（boss.js 會在大廳裡重新放回去）
   if (Array.isArray(c.mons)) c.mons = c.mons.filter((m) => !(m && m.ext));
@@ -414,13 +417,20 @@ function fxAlly(a, m, k, secs) {
 function down(c, a, by) {
   a.ko = true; a.hp = 0; a.fx = {}; a.doing = '倒下';
   if (a.stu) { for (const m of c.mons) if (m.ag) delete m.ag[tkey(c, m, a.id)]; H.run('stuDown', c, a, by); return; } // 實習生：school.js 處理
-  c.party.down[a.id] = now() + PD.DOWN_SECS;
+  const P = c.party;
+  P.down[a.id] = now() + PD.DOWN_SECS;
   log(c, 'danger', `${a.n} 被${by}打倒了！${pick(PD.LINES.down).replace('{n}', a.n)}——其他冒險者扶著 ${a.n} 撤回地面休養。`);
   for (const m of c.mons) if (m.ag) delete m.ag[tkey(c, m, a.id)];
   event(c, a.id, 'down', { by, f: c.loc && c.loc.f });
-  // 遠征的後援隊：有人倒下就補上（world.js 的 corpsSub）
-  let sub = null; try { sub = normNpc(H.first('corpsSub', c)); } catch (_) { sub = null; }
-  if (sub) { const b = mkAlly(sub); c.party.mem.push(b); log(c, 'ally', `${b.n} 從後援隊衝上來補了位置。「換我上！」`); event(c, b.id, 'join', { f: c.loc && c.loc.f }); return; }
+  // 撤回前線（不再佔隊伍格）；這趟戰果記在 gone，回城再結算
+  P.gone = P.gone || [];
+  P.gone.push({ id: a.id, n: a.n, dmg: a.dmg || 0, heal: a.heal || 0, kills: a.kills || 0, ko: 1, src: a.src });
+  P.mem = P.mem.filter((x) => x !== a);
+  // 遠征的後援隊：前線還沒滿才補上（world.js 的 corpsSub）——不可把倒下的人堆在 mem 裡
+  if (alive(c).length < PD.PARTY_MAX) {
+    let sub = null; try { sub = normNpc(H.first('corpsSub', c)); } catch (_) { sub = null; }
+    if (sub) { const b = mkAlly(sub); P.mem.push(b); log(c, 'ally', `${b.n} 從後援隊衝上來補了位置。「換我上！」`); event(c, b.id, 'join', { f: c.loc && c.loc.f }); return; }
+  }
   if (!alive(c).length) log(c, 'sys', '隊友都撤退了，剩下你一個人。');
 }
 
@@ -477,13 +487,14 @@ function onTown(c, fainted) {
   const P = c.party; if (!P) return;
   const t = now();
   for (const id of Object.keys(P.down)) if (P.down[id] <= t) delete P.down[id];
-  if (!P.mem.length) return;
+  const trip = [...(P.mem || []), ...(P.gone || [])];
+  if (!trip.length) { P.mem = []; P.gone = []; return; }
   const up = P.mem.filter((a) => !a.ko);
   if (fainted && up.length) log(c, 'sys', `${up.map((a) => a.n).join('、')} 把你扛回了地面。`);
-  const parts = P.mem.map((a) => `${a.n} 傷害 ${fmt(a.dmg)}${a.heal ? `・治療 ${fmt(a.heal)}` : ''}${a.kills ? `・擊倒 ${a.kills}` : ''}${a.ko ? '（倒下）' : ''}`);
+  const parts = trip.map((a) => `${a.n} 傷害 ${fmt(a.dmg || 0)}${a.heal ? `・治療 ${fmt(a.heal)}` : ''}${a.kills ? `・擊倒 ${a.kills}` : ''}${a.ko ? '（倒下）' : ''}`);
   log(c, 'sys', `這趟的隊伍：${parts.join('；')}`);
   for (const a of P.mem) if (!a.ko) event(c, a.id, 'leave', { dmg: a.dmg, kills: a.kills, fainted: !!fainted });
-  P.mem = [];
+  P.mem = []; P.gone = [];
 }
 
 // ---------------- 里維拉（B18）----------------

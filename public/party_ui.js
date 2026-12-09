@@ -34,7 +34,8 @@
     const E_ = v.world && v.world.esc && v.world.esc.on && !town ? v.world.esc : null; // 護衛委託的委託人：跟在你身邊、不會打架
     const sig = [ids, mem.map((a) => [a.id, a.ko]), (px.down || []).map((d) => d.id), town, v.name, E_ && E_.who, E_ && E_.away];
     if (changed('card', sig)) {
-      let h = `<div class="cardh">隊伍 <span class="dim">${1 + (town ? ids.length : mem.filter((a) => !a.stu).length)}/${(px.max || 3) + 1}</span>${!town && mem.some((a) => a.stu) ? `<span class="gold small">＋實習生 ${mem.filter((a) => a.stu).length}</span>` : ''}<span class="sp"></span>${town ? '<button class="btn small" data-pa="form">編組</button>' : ''}</div>`;
+      const frontN = town ? ids.length : mem.filter((a) => !a.stu && !a.ko).length;
+      let h = `<div class="cardh">隊伍 <span class="dim">${1 + frontN}/${(px.max || 3) + 1}</span>${!town && mem.some((a) => a.stu) ? `<span class="gold small">＋實習生 ${mem.filter((a) => a.stu).length}</span>` : ''}<span class="sp"></span>${town ? '<button class="btn small" data-pa="form">編組</button>' : ''}</div>`;
       h += `<div class="member me"><div class="line"><b>${esc(v.name)}</b><span class="sp"></span><span class="role">你</span></div>
         <div class="line small dim"><span class="msub"></span></div><div class="hpbar thin"><i class="mhp"></i></div><div class="line small"><span class="sp"></span><span class="mhpt"></span></div></div>`;
       if (town) {

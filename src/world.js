@@ -2831,9 +2831,11 @@ function corpsRelease(x, ok) {
     else if (rnd() < .3) { n.st = 'hurt'; n.rest = 8 + Math.floor(rnd() * 16); } else n.st = 'town';
   }
 }
-// 前線有人倒下：後援隊補上（party.js 的 down 呼叫）
+// 前線有人倒下：後援隊補上（party.js 的 down 呼叫）。前線活著的人數已滿就不補（上限 PARTY_MAX）
 H.on('corpsSub', (c) => {
   const x = pexpOf(c); if (!x || !(x.corps || []).length) return undefined;
+  const live = ((c.party && c.party.mem) || []).filter((a) => a && !a.ko && !a.stu);
+  if (live.length >= require('./partydata').PARTY_MAX) return undefined;
   const inP = new Set(((c.party && c.party.mem) || []).map((a) => String(a.id)));
   const n = corpsOf(x).find((y) => y.st === 'exp' && !inP.has(String(y.id)) && !(y.sub > 0) && (y.lv || 1) <= (c.lv || 1) + 1);
   if (!n) return undefined;
