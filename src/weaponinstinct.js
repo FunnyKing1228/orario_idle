@@ -1,12 +1,13 @@
 'use strict';
 const { SPELLS } = require('./artsdata');
 const Sp = require('./spellinstinct');
-// 長劍／重武／長槍／法杖的自動選招。短刀仍走 daggerinstinct。
+// 長劍／重武／長槍／弓／法杖的自動選招。短刀仍走 daggerinstinct。
 // 只決定這次行動；冷卻、精神力、行動條、成長由既有戰鬥流程處理。
 const INT = {
   sword: ['s_pommel', 'sw_rush', 'sw_break'],
   heavy: ['h_quake', 'hv_slam'],
   spear: ['p_lunge', 'sp_hook', 'sp_sky'],
+  bow: ['o_shot', 'bw_pin'],
   staff: ['t_bolt', 'st_lance', 'st_seal'],
 };
 function hasBuff(c, k) { return Sp.hasBuff(c, k); }
@@ -48,6 +49,10 @@ function choose(c, p, tg, o) {
   if (wt === 'spear' && hp < .55 && !hasBuff(c, 'brace') && !hasBuff(c, 'shield')) {
     if (ready('sp_wall')) return art('sp_wall');
     if (ready('p_brace')) return art('p_brace');
+  }
+  if (wt === 'bow' && hp < .55 && !hasBuff(c, 'blur') && !hasBuff(c, 'shield')) {
+    if (ready('bw_hawk')) return art('bw_hawk');
+    if (ready('o_cover')) return art('o_cover');
   }
   if (wt === 'staff' && hp < .55 && !hasBuff(c, 'shield')) {
     if (ready('st_barrier')) return art('st_barrier');
@@ -121,6 +126,22 @@ function choose(c, p, tg, o) {
     offer('sp_hook', lasting && !slowed && (tg.atb >= .65 || pressure));
     offer('p_lunge', lasting && (wounded || tg.acted));
     offer('p_brace', !hasBuff(c, 'brace') && pressure && hp < .85);
+  } else if (wt === 'bow') {
+    const marked = tg.st?.marked?.t > 0, bled = tg.st?.bleed?.t > 0;
+    offer('bw_meteor', (after(c, 'bw_snipe') || after(c, 'bw_heart')) && lasting);
+    offer('bw_snipe', (after(c, 'o_mark') || marked) && lasting && wounded);
+    offer('bw_heart', bled && lasting);
+    offer('bw_storm', after(c, 'o_rain') && crowd >= 2 && sweepOK);
+    offer('o_pierce', crowd >= 2 && lasting);
+    offer('o_rain', crowd >= 2 && sweepOK && (wounded || pressure));
+    offer('bw_fan', crowd >= 3 && sweepOK && (wounded || tg.acted));
+    offer('bw_barrage', crowd >= 2 && wounded && lasting);
+    offer('bw_triple', lasting && (wounded || tg.acted));
+    offer('o_mark', lasting && !marked && wounded);
+    offer('bw_retreat', lasting && wounded);
+    offer('bw_pin', lasting && !slowed && (tg.atb >= .65 || pressure));
+    offer('o_shot', lasting && (wounded || tg.acted));
+    offer('o_cover', !hasBuff(c, 'blur') && pressure && hp < .85);
   } else if (wt === 'staff') {
     offer('st_cannon', after(c, 't_focus') && lasting);
     offer('st_storm', after(c, 'st_frost') && crowd >= 2 && sweepOK);
@@ -155,6 +176,9 @@ function choose(c, p, tg, o) {
     if (wt === 'spear' && fav === 'sp_dragon' && ready('p_lunge')) return art('p_lunge');
     if (wt === 'staff' && fav === 'st_cannon' && ready('t_focus')) return art('t_focus');
     if (wt === 'staff' && fav === 'st_storm' && ready('st_frost')) return art('st_frost');
+    if (wt === 'bow' && fav === 'bw_meteor' && ready('bw_snipe')) return art('bw_snipe');
+    if (wt === 'bow' && fav === 'bw_snipe' && ready('o_mark')) return art('o_mark');
+    if (wt === 'bow' && fav === 'bw_storm' && ready('o_rain')) return art('o_rain');
   }
   return choices[0] || basic();
 }

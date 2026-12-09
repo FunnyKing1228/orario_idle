@@ -35,6 +35,7 @@ const STYLE_PLAN = {
   sword:  ['g_block', 'g_brace', 'g_auto', 'g_vigor', 'g_wall', 'g_last', 'g_grudge', 'g_bash', 'g_stagger', 'g_ks_fort', 'g_cap'],
   heavy:  ['b_thick', 'b_frenzy', 'b_lust', 'b_cleave', 'b_rage', 'b_charge', 'b_storm', 'b_numb', 'b_undying', 'b_ks_mad', 'b_cap'],
   spear:  ['r_herb', 'r_trap', 'r_pin', 'r_eye', 'r_kite', 'r_tempo', 'r_prey', 'r_hunt', 'r_scout', 'r_ks_volley', 'r_cap'],
+  bow:    ['r_herb', 'r_trap', 'r_pin', 'r_eye', 'r_kite', 'r_tempo', 'r_prey', 'r_hunt', 'r_scout', 'r_ks_volley', 'r_cap'], // 弓：遊俠
   staff:  ['c_focus', 'c_short', 'c_parallel', 'c_amp', 'c_well', 'c_over', 'c_chain', 'c_crit', 'c_ward', 'c_ks_free', 'c_cap'], // 法杖（R1）：詠唱流派
 };
 // --build 名字：比較兇的組合（看紅線用）。--tp N：多給 N 點（模擬任務做得比機器人多的玩家）
@@ -50,7 +51,7 @@ const BUILDS = {
   hunter: ['r_trap', 'r_snare', 'a_ambush', 'a_slip', 'a_rend', 'r_scout', 'x_ar', 'a_feint', 'a_chain', 'r_eye', 'a_shadow', 'r_tempo'],
   shield: ['g_wall', 'g_block', 'g_brace', 'b_thick', 'b_frenzy', 'b_cleave', 'x_gb', 'g_vigor', 'b_lust', 'g_bash', 'b_rage', 'g_grudge'],
 };
-const AOE = { sword: 's_whirl', heavy: 'h_quake', spear: 'p_sweep' };
+const AOE = { sword: 's_whirl', heavy: 'h_quake', spear: 'p_sweep', bow: 'o_rain' };
 // 機器人的戰術清單：喝藥、撤退、打斷蓄力、（治療魔法）、範圍、最強的武技／魔法、普攻
 function botGam(c) {
   const t = c.wt, a = c.arts, n = E.H.api && require('./src/arts').slots(c);

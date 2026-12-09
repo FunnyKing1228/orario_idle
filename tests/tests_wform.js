@@ -5,7 +5,7 @@ process.env.DATA_DIR = __dirname + '/P_wform_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
 const E = require(ROOT + '/src/engine'), D = require(ROOT + '/src/data'), I = require(ROOT + '/src/items'), WF = require(ROOT + '/src/wforms');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
-t('五種武器都有三型', Object.keys(D.WTYPE).every((k) => I.WFORM[k] && I.WFORM[k].length === 3));
+t('每種武器都有三型', Object.keys(D.WTYPE).every((k) => I.WFORM[k] && I.WFORM[k].length === 3));
 t('非基本型都有特色、沒有負數', Object.values(I.WFORM).flatMap((L) => L.slice(1)).every((F) => F.atkK > .8 && F.atkK < 1 && Object.values(F.fx).every((v) => v > 0)));
 let seed = 11; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 // B1–18：數值照舊、只換名字；不多吃亂數
@@ -25,7 +25,7 @@ t('深層基本型數值照舊', plain.every((it) => JSON.stringify(it.fixed) ==
 t('深層非基本型：攻擊打折、多一個特色', alt.every((it) => it.fixed.atk < base(it).atk && Object.keys(I.formOf(it).fx).every((k) => it.fixed[k] > (base(it)[k] || 0))), alt.find((it) => !(it.fixed.atk < base(it).atk)));
 const rap = deep.find((it) => it.form === 'rapier'); t('細劍：命中照階加', rap && rap.fixed.dex === 3 * rap.band && rap.n.endsWith('細劍'), rap);
 // 訂做款
-t('補了 20 把訂做', WF.ADDED.length === 20, WF.ADDED.length);
+t('補了 24 把訂做（每種武器非基本型各 2）', WF.ADDED.length === 24, WF.ADDED.length);
 const G = WF.ADDED.map((k) => D.GEAR[k]);
 t('訂做款都有型、素材、沒有負屬性', G.every((g) => g.form && g.need && g.src === 'craft' && Object.values(g.fixed).every((v) => v > 0)));
 const mats = new Set(Object.values(D.DROPS).flat().map((x) => x[0]));

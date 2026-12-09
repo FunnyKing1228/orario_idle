@@ -76,7 +76,7 @@ test('副手短刀不會套用短刀偏好；別的主武器恢復預設不清�
   assert.equal(E.unequip(c,'shield'),null); assert.equal(E.equip(c,dagger.id),null);
   assert.equal(view(c).favorite,'d_throat');
 });
-for (const w of ['sword','spear','heavy','staff']) test('其他主武器一樣有自動戰術，也能用原本的進階清單：'+w, () => {
+for (const w of ['sword','spear','heavy','bow','staff']) test('其他主武器一樣有自動戰術，也能用原本的進階清單：'+w, () => {
   const c=mk(w), old=A.defGam(c);
   assert.equal(view(c).supported,true); assert.equal(view(c).active,true);
   assert.equal(mode(c,false),null); assert.equal(typeof fav(c,'d_back'),'string');

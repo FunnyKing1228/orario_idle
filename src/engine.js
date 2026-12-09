@@ -204,8 +204,11 @@ function spawn(c, forceK) {
   else if (m.rare) log(c, 'rare', `稀有怪物 ${m.n} 出現了！`, 1); // 不廣播（使用者 12-08：稀有怪不要佔頻道）
   else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));
   AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
-  // 長槍：新的怪一出現就先刺一下
-  if (gw(c).t === 'spear' && c.hp > 0 && c.mons.includes(m)) strike(c, stats(c), m, .6, '搶先刺出', false, { gk: PY().rateK(c) }); // 組隊時怪來得快，搶先刺的成長照比例縮（不會因為人多長更快）
+  // 長槍：新的怪一出現就先刺一下；弓：先射一箭（×0.55，略弱於槍，因為普攻還有連射）
+  if (c.hp > 0 && c.mons.includes(m)) {
+    if (gw(c).t === 'spear') strike(c, stats(c), m, .6, '搶先刺出', false, { gk: PY().rateK(c) });
+    else if (gw(c).t === 'bow') strike(c, stats(c), m, .55, '搶先射出一箭', false, { gk: PY().rateK(c) });
+  } // 組隊時怪來得快，搶先出手的成長照比例縮（不會因為人多長更快）
   return m;
 }
 
@@ -403,13 +406,16 @@ function basicAttack(c, p, tg, o = {}) {
   }
   // 短刀：只有一隻的時候專心刺（×1.25）
   const solo = t === 'dagger' && !others.length;
-  strike(c, p, tg, solo ? 1.25 : 1, pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]), false, o);
+  const bowVerb = pick([`拉弓射向 ${tg.n}`, `一箭射向 ${tg.n}`, `瞄準 ${tg.n} 放箭`]);
+  strike(c, p, tg, solo ? 1.25 : 1, t === 'bow' ? bowVerb : pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]), false, o);
   const ow = offWeapon(c);
   if (ow && tg.hp > 0 && c.mons.includes(tg) && rnd() < (OFF_HIT[ow.sub] || 0)) strike(c, p, tg, OFF_MUL, `反手用${ow.n}追擊`, false, { ...o, noGain: 1 });
   // 長槍：刺中就把怪往後推（行動條倒退；強敵減半）
   if (t === 'spear' && tg.hp > 0 && c.mons.includes(tg)) tg.atb = Math.max(0, tg.atb - (tg.ext || tg.boss ? .08 : .15));
   // 劍：每下帶到旁邊一隻（×0.45），第三下掃到全部（×0.6）
   if (t === 'sword' && others.length) { if (third) for (const m of others) strike(c, p, m, .6, '順勢一掃', true, side); else strike(c, p, others[0], .5, '順勢帶到', true, side); }
+  // 弓：連射旁邊一隻（×0.35，弱於劍），第三下箭雨掃全部（×0.5）——雙手、沒有推條，靠連射換輸出
+  if (t === 'bow' && others.length) { if (third) for (const m of others) strike(c, p, m, .5, '的箭雨掃中', true, side); else strike(c, p, others[0], .35, '連射出第二箭，打中', true, side); }
   // 大劍：每下的餘勁波及其他全部（×0.4）
   if (t === 'heavy' && others.length) for (const m of others) strike(c, p, m, .4, '的餘勁波及', true, side);
   // 影分身：每第三下，影子在另一隻（沒有就同一隻）身上重複一次

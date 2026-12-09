@@ -3,7 +3,7 @@
 // 怪物機制（蓄力、弱點、特性）、雙方的狀態效果。資料在 artsdata.js；規格見 ARCH.md 第 7 節。
 // 引擎的 strike／playerAct／monAct 都轉到這裡；數值成長一律走 engine 的 gain()。
 'use strict';
-const AGI_SPLIT = { dagger: Number(process.env.AGI_D ?? .35), spear: Number(process.env.AGI_S ?? .08) }; // PLAYTEST A1
+const AGI_SPLIT = { dagger: Number(process.env.AGI_D ?? .35), spear: Number(process.env.AGI_S ?? .08), bow: Number(process.env.AGI_B ?? .2) }; // PLAYTEST A1；弓偏敏捷
 const D = require('./data');
 const AD = require('./artsdata');
 const daggerInstinct = require('./daggerinstinct');
@@ -284,7 +284,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   const r = powOf(m) / E.pow(p), gk = o.gk == null ? 1 : o.gk;
   if (!mag && !snipe) {
     let mist = E.areaHere(c).mist;
-    if (tags.includes('flying') && E.gw(c).t !== 'spear') { if (has(c, 'r_eye')) X(c, 'r_eye'); else mist += .12; }
+    if (tags.includes('flying') && !['spear', 'bow'].includes(E.gw(c).t)) { if (has(c, 'r_eye')) X(c, 'r_eye'); else mist += .12; }
     if (!E.hitRoll(p.dex, m.dex, mist)) {
       log(c, 'me miss hit', `你${verb}，被 ${m.n} 躲開了。`);
       if (!o.noGain) E.gain(c, 'dex', .15 * gk, r);
@@ -313,6 +313,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (a.tide > 0 && !o.noAct && E.PAS(c, 'tide')) { mult *= 1 + .25 * a.tide; tag += `（潮汐 ×${a.tide}）`; a.tide = 0; } // 神匠：潮汐
   if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) mult *= 1.4; // 神匠：巨眼
   let critP = mag ? p.crit * M(c, 'c_crit') : p.crit + (o.crit || 0);
+  if (!mag && on(S, 'marked')) critP += .25; // 弓「標記」
   if (o.autoCrit) critP = 1;
   if (has(c, 'a_mark') && (on(S, 'stun') || on(S, 'slow')) && rnd() < M(c, 'a_mark')) { critP = 1; X(c, 'a_mark'); }
   if (has(c, 'a_feint') && !m.acted && !m.ext && rnd() < M(c, 'a_feint')) { critP = 1; X(c, 'a_feint'); } // 虛招：還沒出過手的怪
@@ -686,7 +687,7 @@ function runArt(c, p, k, tg, pin = takePin(c)) {
     if (k === 'd_storm') c.arts.daggerSweepBeats = 0;
   } else if (A.w !== 'any' && instinctOn(c)) {
     const b = profile(c); b.breaths = 2;
-    if (A.g?.all || ['s_whirl','h_quake','p_sweep','p_impale','t_burst'].includes(k)) b.beats = 0;
+    if (A.g?.all || ['s_whirl','h_quake','p_sweep','p_impale','t_burst','o_rain','o_pierce'].includes(k)) b.beats = 0;
   }
   c.arts.vgo = 0;
   c.arts.la = { k, t: COMBO_T }; // 接招：下一招 8 秒內算「接在這招之後」
@@ -779,6 +780,12 @@ const AFX = {
   t_focus: (c, p) => { const a = c.arts, before = a.mp; a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .25); log(c, 'me', `你閉上眼睛調息（精神力 +${Math.round(a.mp - before)}）。`); },
   t_ward: (c, p) => { c.arts.st.shield = { t: 10, v: p.maxhp * .25 }; log(c, 'me', `杖尖畫了一個圈，一層淡淡的護壁張開了（可以擋 ${Math.round(p.maxhp * .25)} 點傷害）。`); },
   t_nova: (c, p) => { for (let i = 0; i < 6 && c.mons.length; i++) strike(c, p, c.mons[Math.floor(rnd() * c.mons.length)], .4, '的星屑落下，打中', false, { art: 1, gk: .2 }); },
+  // 弓
+  o_shot: (c, p, tg) => strike(c, p, tg, 1.5, '仔細瞄準後一箭射中', false, { art: 1, single: 1, int: 1 }),
+  o_rain: (c, p) => { for (const m of [...c.mons]) strike(c, p, m, .65, '的箭雨打中', true, { art: 1 }); },
+  o_mark: (c, p, tg) => { strike(c, p, tg, .8, '在牠身上釘下一支記號箭', false, { art: 1, single: 1 }); if (c.mons.includes(tg) && tg.hp > 0) { tg.st = tg.st || {}; tg.st.marked = { t: 8 }; log(c, 'me', `${tg.n} 被標記了（8 秒內打牠暴擊率 +25%）。`); } },
+  o_cover: (c) => { c.arts.st.blur = { t: 8 }; log(c, 'me', '你退到掩體後面（迴避 +35%，8 秒）。'); },
+  o_pierce: (c, p, tg) => { for (const m of [tg, ...others(c, tg)].slice(0, 2)) strike(c, p, m, 1.15, '的貫穿箭穿過', true, { art: 1, st: { bleed: [1, 5] } }); },
   g_bash: (c, p, tg) => strike(c, p, tg, .6, '用盾牌猛撞', false, { art: 1, single: 1, int: 1, st: { stun: [1, 2 * Math.max(.4, M(c, 'g_bash'))] } }),
 };
 
