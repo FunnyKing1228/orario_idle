@@ -1119,7 +1119,7 @@ function renderShop(v) {
       h += `<section class="gsec"><div class="sech"><b>公會的打造委託</b><span class="dim small">${v.od.can ? '你有鍛冶，可以接單' : '只有恩惠上有鍛冶的人能接'}</span></div>`;
       if (v.od.titles && v.od.titles.length) h += `<div class="dim small">你的稱號：${v.od.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}${v.od.odN ? `・接完 ${v.od.odN} 張` : ''}</div>`;
       h += `<div class="ilist">` + (v.od.list.length ? v.od.list.map((o) => `<div class="srow2 irow"><div class="in2"><b class="q-${o.q} qn">${esc(o.n)}</b> <span class="dim small">${esc(o.bn)}${o.picks.length ? `・指定 ${o.picks.map(esc).join('、')}` : ''}・還有 ${o.left} 小時</span></div>
-        <span class="gact">${o.mine ? `<button class="btn small" data-od="od_cancel" data-id="${o.id}">撤下</button>` : v.od.can ? `<button class="btn small gold" data-od="od_take" data-id="${o.id}" ${town ? '' : 'disabled title="要在地面"'}>接單 ₣${fmt(o.pay)}</button>` : `<span class="dim small">₣${fmt(o.pay)}</span>`}</span></div>`).join('') : '<div class="dim small">布告欄上還沒有委託。</div>') + '</div></section>';
+        <span class="gact">${o.mine ? `<button class="btn small" data-od="od_cancel" data-id="${o.id}">撤下</button>` : v.od.can ? `<button class="btn small gold" data-od="od_take" data-id="${o.id}" ${town ? '' : 'disabled title="要在地面"'}>接單 ₣${fmt(o.pay)}</button>` : `<span class="dim small">₣${fmt(o.pay)}</span>`}</span></div>`).join('') : '<div class="dim small pempty">布告欄上還沒有委託。訂做時可「貼委託」等有鍛冶的人來接；有鍛冶的人過一陣子再來看。</div>') + '</div></section>';
     }
     if (v.mixv) {
       const M = v.mixv;

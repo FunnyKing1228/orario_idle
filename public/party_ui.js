@@ -117,7 +117,7 @@ OI.openPartyForm = () => openForm();
     }).join('');
     modal.innerHTML = `<div class="mbox pform"><div class="ph1">編組隊伍</div>
       <div class="dim small">最多帶 ${max} 人。</div>
-      <div class="prows">${rows || '<div class="dim">沒有人能跟你下去。</div>'}</div>
+      <div class="prows">${rows || '<div class="dim small pempty">沒有人能跟你下去。先在眷族頁招募家人，或等家裡有人養好傷再來編組。</div>'}</div>
       <div class="pbtns"><button class="btn" data-pf2="cancel">取消</button><button class="btn" data-pf2="solo">單獨行動</button><button class="btn primary" data-pf2="ok">確定（${pick.length}/${max}）</button></div></div>`;
   }
   modal.addEventListener('click', (e) => {
@@ -320,7 +320,7 @@ OI.openPartyForm = () => openForm();
     coModal.innerHTML = `<div class="mbox pform"><div class="ph1">邀請冒險者</div>
       <div class="dim small">只能邀請在線上、跟你在同一層（或都在地面）的人。</div>
       <form class="coname" data-co="byname"><input name="n" maxlength="12" placeholder="輸入名字" autocomplete="off"><button class="btn small">邀請</button></form>
-      <div class="prows">${L.map((x) => `<div class="corow"><b>${esc(x.n)}</b><span class="small dim">Lv${x.lv} ・ ${esc(x.at || '')}${x.busy ? ' ・ 已在隊伍' : ''}</span><span class="sp"></span><button class="btn small" data-co="c_inv" data-n="${esc(x.n)}" ${x.busy || !x.here ? `disabled title="${x.busy ? '已經在別的隊伍' : '要在同一層（或都在地面）才能邀請'}"` : ''}>邀請</button></div>`).join('') || '<div class="dim">現在沒有其他人在線上。</div>'}</div>
+      <div class="prows">${L.map((x) => `<div class="corow"><b>${esc(x.n)}</b><span class="small dim">Lv${x.lv} ・ ${esc(x.at || '')}${x.busy ? ' ・ 已在隊伍' : ''}</span><span class="sp"></span><button class="btn small" data-co="c_inv" data-n="${esc(x.n)}" ${x.busy || !x.here ? `disabled title="${x.busy ? '已經在別的隊伍' : '要在同一層（或都在地面）才能邀請'}"` : ''}>邀請</button></div>`).join('') || '<div class="dim small pempty">現在沒有其他人在線上。也可以在上面用名字邀請；對方要在同一層（或都在地面）。</div>'}</div>
       <div class="pbtns"><button class="btn" data-co="close">關閉</button></div></div>`;
   }
   function coClick(e) {
