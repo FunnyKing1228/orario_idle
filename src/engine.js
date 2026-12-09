@@ -694,7 +694,7 @@ function sellAll(c, what = 'all') {
   if (!n) return what === 'mats' ? '倉庫沒有素材。' : '沒有魔石。';
   v = Math.round(v);
   c.money += v;
-  log(c, 'loot', `你在公會換掉 ${n} 件${what === 'mats' ? '素材' : what === 'stones' ? '魔石' : '魔石和素材'}，拿到 ${fmt(v)} 法利。`);
+  log(c, 'loot', `【公會】你換掉 ${n} 件${what === 'mats' ? '素材' : what === 'stones' ? '魔石' : '魔石和素材'}，拿到 ${fmt(v)} 法利。`);
   return null;
 }
 // 稀有素材：蒼晶／金核（見 data.js RDROP）
@@ -720,7 +720,7 @@ function sellMat(c, name) {
   const q = (c.mats || {})[name]; if (!q) return '倉庫沒有這個素材。';
   const v = Math.round(priceOf(name) * q * (1 + stats(c).val) * H.mul('priceK', c, name));
   delete c.mats[name]; c.money += v;
-  log(c, 'loot', `賣掉 ${name} ×${q}，拿到 ${fmt(v)} 法利。`);
+  log(c, 'loot', `【公會】賣掉 ${name} ×${q}，拿到 ${fmt(v)} 法利。`);
   return null;
 }
 
@@ -908,7 +908,7 @@ function buyGear(c, k) {
   if (c.money < g.cost) return '法利不夠。';
   if (c.inv.length >= INV_MAX) return '背包滿了。';
   c.money -= g.cost; c.inv.push(fromGear(k)); c.invVer++;
-  log(c, 'loot', `買了 ${g.n}（${fmt(g.cost)} 法利），放進背包了。`);
+  log(c, 'loot', `【商店】買了 ${g.n}（${fmt(g.cost)} 法利），放進背包了。`);
   return null;
 }
 // 訂做的品質：q = plain／fine／rare／named（見 data.js CRAFT_Q）。越高級素材越多，還要同一級的蒼晶、金核
@@ -1131,7 +1131,7 @@ function buyPotions(c, n) {
   const cost = n * D.POTION.cost;
   if (c.money < cost) return '法利不夠。';
   c.money -= cost; addPot(c, n); potRefill(c);
-  log(c, 'loot', `買了 ${n} 瓶${D.POTION.n}（${fmt(cost)} 法利）。${c.potStash ? '腰包塞不下的放回家裡了。' : ''}`);
+  log(c, 'loot', `【商店】買了 ${n} 瓶${D.POTION.n}（${fmt(cost)} 法利）。${c.potStash ? '腰包塞不下的放回家裡了。' : ''}`);
   return null;
 }
 

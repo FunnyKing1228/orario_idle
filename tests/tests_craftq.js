@@ -18,8 +18,15 @@ t('名匠可強化 10 次', I.enhLimit(it) === 10);
 t('正品照舊', E.craftGear(c, 'fangknife') === null && c.inv[c.inv.length - 1].q === 'plain');
 // 全部賣：蒼晶、金核留著
 c.mats = { '哥布林的牙': 3, '蒼晶': 2 }; c.bag = { '金核': 1, '哥布林的牙': 1 }; c.stones = 5; c.stoneN = 1;
+c.log = [];
 E.sellAll(c, 'all'); t('全部賣不賣蒼晶金核', c.mats['蒼晶'] === 2 && c.bag['金核'] === 1 && c.mats['哥布林的牙'] === 3 && !c.bag['哥布林的牙']); // 牙是訂做要用的，留著
-E.sellMat(c, '蒼晶'); t('單獨賣可以', !c.mats['蒼晶']);
+t('換貨日誌帶【公會】', c.log.some((l) => /【公會】/.test(l.s) && /換掉/.test(l.s)), c.log.map((l) => l.s));
+c.log = []; E.sellMat(c, '蒼晶'); t('單獨賣可以', !c.mats['蒼晶']);
+t('單賣日誌帶【公會】', c.log.some((l) => /【公會】/.test(l.s) && /賣掉/.test(l.s)), c.log.map((l) => l.s));
+{ const sk = Object.keys(D.GEAR).find((k) => D.GEAR[k].src === 'shop'); c.log = [];
+  t('商店買得到', sk && E.buyGear(c, sk) == null);
+  t('商店日誌帶【商店】', c.log.some((l) => /【商店】/.test(l.s) && /買了/.test(l.s)), c.log.map((l) => l.s));
+  c.log = []; t('藥水日誌帶【商店】', E.buyPotions(c, 1) == null && c.log.some((l) => /【商店】/.test(l.s) && /藥水|瓶/.test(l.s)), c.log.map((l) => l.s)); }
 // 掉落：強化種很常掉、一般怪不掉
 c.loc = { f: 6, zone: 'main' }; c.bag = {}; c.sess = c.sess || { val: 0, dealt: 0, secs: 0, faints: 0 };
 console.log(`${ok} 通過，${bad} 失敗`);
