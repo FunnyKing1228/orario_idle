@@ -176,6 +176,8 @@ test('手冊保留原戰術條目並說明自動出招、拿手技和進階規�
   const f = fixture(), manual = f.run('RULES');
   assert.match(manual, /<summary>戰術清單<\/summary>/); assert.match(manual, /<summary>自動出招<\/summary>/);
   assert.match(manual, /我的拿手技/); assert.match(manual, /各自記住/);
+  assert.match(manual, /七種主武器/); assert.match(manual, /弓、拳套/);
+  assert.match(manual, /<summary>魔劍武器<\/summary>/); assert.match(manual, /七種武器（含弓、拳套、法杖）/);
 });
 process.exitCode = fail ? 1 : 0;
 console.log(`${pass} 通過，${fail} 失敗`);
