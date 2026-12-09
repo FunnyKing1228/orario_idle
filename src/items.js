@@ -22,11 +22,11 @@ const QORDER = ['plain', 'fine', 'rare', 'set', 'named', 'myth'];
 const MAX_LINES = { fine: 3, rare: 5, set: 4, named: 6, myth: 4 }; // 添石最多加到幾條（神匠仍不能用魔石）
 
 // ---------------- 樓層帶：B1–2 第 1 帶 … B11–12 第 6 帶 ----------------
-// B18 以前照舊（最多 8 帶，B17–18 不變）；B19 起接著往上：B19–20 帶 9……B50 帶 24
-const bandOf = (f) => f <= 18 ? Math.min(8, Math.max(1, Math.ceil(f / 2))) : Math.min(25, Math.ceil((f - 2) / 2));
-// 2026-12-07 加深到 B50：帶數延伸到 25（每 2 層一帶）
-const BAND_PRE = ['', '粗製', '鐵', '鋼', '精鋼', '黑鐵', '秘銀', '精金', '山銅', '魔鋼', '龍骨', '星鐵', '蒼鋼', '緋金', '黑曜', '玄鐵', '金剛', '天鋼', '魔金', '冥鐵', '聖銀', '龍鱗', '深淵', '神鋼', '天鐵', '神金'];
-const ACC_PRE = ['', '銅', '銀', '金', '白金', '魔晶', '秘銀', '精金', '山銅', '翡翠', '紅玉', '藍玉', '月長石', '星辰', '龍眼', '虹晶', '黑珍珠', '琥珀', '天青', '緋晶', '冥晶', '聖晶', '龍晶', '神晶', '天晶', '星晶'];
+// B18 以前照舊（最多 8 帶，B17–18 不變）；B19 起接著往上：B19–20 帶 9……B50 帶 24、B60 帶 29
+const bandOf = (f) => f <= 18 ? Math.min(8, Math.max(1, Math.ceil(f / 2))) : Math.min(30, Math.ceil((f - 2) / 2));
+// 2026-12-09：無圖地帶延伸到 B60（帶數上限 30）
+const BAND_PRE = ['', '粗製', '鐵', '鋼', '精鋼', '黑鐵', '秘銀', '精金', '山銅', '魔鋼', '龍骨', '星鐵', '蒼鋼', '緋金', '黑曜', '玄鐵', '金剛', '天鋼', '魔金', '冥鐵', '聖銀', '龍鱗', '深淵', '神鋼', '天鐵', '神金', '回響', '裂縫', '紫晶', '深瞳', '無圖'];
+const ACC_PRE = ['', '銅', '銀', '金', '白金', '魔晶', '秘銀', '精金', '山銅', '翡翠', '紅玉', '藍玉', '月長石', '星辰', '龍眼', '虹晶', '黑珍珠', '琥珀', '天青', '緋晶', '冥晶', '聖晶', '龍晶', '神晶', '天晶', '星晶', '殘響', '縫晶', '瞳晶', '虛晶', '無圖晶'];
 
 // ---------------- 底材（正品的固定屬性，照帶數成長）----------------
 // 武器四型沿用原本的戰鬥特色；重武器是雙手，不能拿盾
@@ -59,13 +59,13 @@ const formByName = (sub, n) => { const L = formsOf(sub); return (L.find((F) => F
 const hashS = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 // 隨機掉落的武器種類：法杖／弓／拳從 B19 起才混進來（B1–18 的掉落照舊，紅線）；前期靠商店和訂做
 const DROP_SUBS = (slot, f) => slot === 'weapon' && !(f >= 19) ? Object.keys(WEAPON_T).filter((k) => k !== 'staff' && k !== 'bow' && k !== 'fist') : subsOf(slot);
-const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52]; for (let b = 9; b <= 25; b++) W_ATK[b] = Math.round(W_ATK[b - 1] * 1.12); // 帶 9 以後每帶 ×1.12
+const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52]; for (let b = 9; b <= 30; b++) W_ATK[b] = Math.round(W_ATK[b - 1] * 1.12); // 帶 9 以後每帶 ×1.12（無圖到 B60＝帶 29）
 const ARMOR_T = {
   heavy: { noun: '板甲', def: 1, spd: -.06 },
   mid:   { noun: '鎖子甲', def: .7 },
   light: { noun: '皮甲', def: .45, evade: .02 },
 };
-const A_DEF = [0, 2, 4, 7, 10, 14, 18, 23, 29]; for (let b = 9; b <= 25; b++) A_DEF[b] = Math.round(A_DEF[b - 1] * 1.12);
+const A_DEF = [0, 2, 4, 7, 10, 14, 18, 23, 29]; for (let b = 9; b <= 30; b++) A_DEF[b] = Math.round(A_DEF[b - 1] * 1.12);
 function baseStats(slot, sub, b) {
   const o = rawBase(slot, sub, b);
   for (const k of Object.keys(o)) if (o[k] < 0) delete o[k]; // 不要負面詞條
@@ -247,6 +247,17 @@ const NAMED = [
   { f: 48, slot: 'shield', n: '荒野入口的骨盾', pas: 'guard', d: '入口處堆著的巨獸肩胛骨，擋得住也還得回去。', fixed: { block: .11, hpPct: .08 } },
   { f: 49, slot: 'neck', n: '獨眼巨魔的眼', pas: 'giant', d: '摩伊特拉的獨眼巨魔留下的眼珠，一直盯著最大的獵物。', fixed: { hpPct: .12, atkPct: .1 } },
   { f: 50, slot: 'ear', n: '營地的歸途耳環', pas: 'lure', d: '深層營地匠人敲的耳環，戴著就容易碰上稀奇的傢伙。', fixed: { lure: .1, val: .12 } },
+  // 無圖地帶 B51–60（地圖到 B50 為止；以下是公會沒有名字的地方）
+  { f: 51, slot: 'feet', n: '無圖的第一步', pas: 'first', d: '踏出深層營地之後撿到的靴子。靴底還沒有別人的腳印。', fixed: { travel: .12, evade: .05 } },
+  { f: 52, slot: 'shield', n: '裂鏡碎片盾', pas: 'mirror', d: '鏡廊碎掉的一片，擋下來的力會照原樣還回去。', fixed: { block: .12, defPct: .1 } },
+  { f: 53, slot: 'ear', n: '低語井的耳塞', pas: 'king', d: '塞上之後聽不見回聲——也聽不見自己想退的念頭。', fixed: { atkPct: .1, speedPct: .05 } },
+  { f: 54, slot: 'hands', n: '空洞兵的護手', pas: 'shell', d: '空殼套在手上，意外地合身。', fixed: { defPct: .1, hpPct: .08 } },
+  { f: 55, slot: 'weapon', sub: 'dagger', n: '迷宮底的殘響刃', pas: 'shadow', d: '刀身會多出一截聽不見的刃。', fixed: { atkPct: .14, crit: .07 } },
+  { f: 56, slot: 'neck', n: '裂縫邊的紫晶墜', pas: 'tide', d: '貼著胸口的紫晶會跟著裂縫一起跳。', fixed: { hpPct: .1, regenPct: .005 } },
+  { f: 57, slot: 'weapon', sub: 'bow', n: '虛空側廊的無聲弓', pas: 'ambush', d: '弦振的時候沒有聲音，第一箭特別狠。', fixed: { atkPct: .12, crit: .06, critDmg: .25 } },
+  { f: 58, slot: 'armor', sub: 'heavy', n: '紫晶殿的板甲', pas: 'shell', d: '整塊紫晶挖空做成的鎧，重，但縫打不穿。', fixed: { defPct: .14, hpPct: .1 } },
+  { f: 59, slot: 'ring', n: '地核外緣的熱戒', pas: 'ember', d: '戒圈燙手，暴擊時火星會濺到旁邊。', fixed: { atkPct: .12, critDmg: .28 } },
+  { f: 60, slot: 'weapon', sub: 'staff', n: '深淵之瞳的凝視', pas: 'giant', d: '杖頂嵌著一小片虹膜。它看著最大的獵物。', fixed: { atkPct: .15, magPct: .12, hpPct: .08 } },
 ];
 
 // ---------------- 產生一件裝備 ----------------

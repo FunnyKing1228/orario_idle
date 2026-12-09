@@ -174,9 +174,10 @@ const BODY = ['str', 'end', 'dex', 'agi'];
 const DEN_GK = Number(process.env.DEN_GK || .18);
 
 // ---------------- 地下城 ----------------
-function spawn(c, forceK) {
+function spawn(c, forceK, opt) {
   const f = c.loc.f, z = areaHere(c);
   const k = forceK || (z.rare && rnd() < z.rare[1] * (PAS(c, 'lure') ? 3 : 1) * (H.api.ecoRareK ? H.api.ecoRareK(c) : 1) ? z.rare[0] : pick(z.mons)), b = D.MON[k], fk = b.fixed ? 1 : D.floorK(f);
+  opt = opt || {};
   // 稀有怪不吃區域倍率（牠本身就是重點）
   const hk = b.rare ? 1 : z.hpK, ak = b.rare ? 1 : z.atkK;
   const pk = PY().hpK(c); // 組隊：人多，怪也比較耐打（成長照原本的強度算，見 arts 的 powOf）
@@ -198,14 +199,15 @@ function spawn(c, forceK) {
   c.mons.push(m);
   { const co = PY().CO().coOf(c); if (co) m.co = co; } // 真人組隊：整隊共用的怪
   F.decorate(c, m);
-  if (H.api.ecoSpawn && !forceK) H.api.ecoSpawn(c, m); // 地城的生態：區域之主
-  if (!forceK) H.run('spawned', c, m); // Y3 樓層的特別種（named.js）
-  if (m.elite || m.k === 'mino' || m.named || b.hidden) {} // 強化種、牛頭人在 fun.js 另外寫紀錄；特別種在 named.js
+  if (H.api.ecoSpawn && !forceK && !opt.quiet) H.api.ecoSpawn(c, m); // 地城的生態：區域之主
+  if (!forceK && !opt.quiet) H.run('spawned', c, m); // Y3 樓層的特別種（named.js）
+  if (opt.quiet) { /* 殘響等：外面自己寫紀錄 */ }
+  else if (m.elite || m.k === 'mino' || m.named || b.hidden) {} // 強化種、牛頭人在 fun.js 另外寫紀錄；特別種在 named.js
   else if (m.rare) log(c, 'rare', `稀有怪物 ${m.n} 出現了！`, 1); // 不廣播（使用者 12-08：稀有怪不要佔頻道）
   else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));
   AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
   // 長槍：新的怪一出現就先刺一下；弓：先射一箭（×0.55，略弱於槍，因為普攻還有連射）
-  if (c.hp > 0 && c.mons.includes(m)) {
+  if (!opt.quiet && c.hp > 0 && c.mons.includes(m)) {
     if (gw(c).t === 'spear') strike(c, stats(c), m, .6, '搶先刺出', false, { gk: PY().rateK(c) });
     else if (gw(c).t === 'bow') strike(c, stats(c), m, .55, '搶先射出一箭', false, { gk: PY().rateK(c) });
   } // 組隊時怪來得快，搶先出手的成長照比例縮（不會因為人多長更快）
@@ -243,6 +245,19 @@ function reward(c, m) {
   { const p = stats(c); if (p.kheal) c.hp = Math.min(p.maxhp, c.hp + p.kheal); }
   if (m.lord) lordDown(c, m);
   { const z = areaHere(c); if (z && z.frenzy) { const L = c.mons.filter((o) => o !== m && o.hp > 0 && !o.frenzy); for (const o of L) { o.frenzy = 1; o.atk *= 1.3; o.atb = Math.max(o.atb, .6); } if (L.length) log(c, 'enemy hit', '石英柱旁的怪物全都停下了進食，朝你撲了過來！'); } }
+  // 回聲迷宮：打倒後有機率留下殘響（較弱；殘響本身不再殘響）
+  { const z = areaHere(c);
+    if (z && z.echo && !m.echo && !m.lord && !m.rare && !m.elite && !m.named && c.state === 'hunt' && rnd() < z.echo) {
+      const ex = spawn(c, m.k, { quiet: 1 });
+      if (ex) {
+        ex.echo = 1; ex.n = `${(D.MON[m.k] || {}).n || m.n}的殘響`;
+        ex.hp = ex.maxhp = Math.max(1, Math.round(ex.maxhp * .55));
+        ex.atk *= .55; ex.val = Math.max(1, Math.round(ex.val * .45));
+        ex.atb = .35 + rnd() * .4;
+        log(c, 'enemy hit', `走廊裡還留著剛才的聲音——${ex.n}凝了出來。`);
+      }
+    }
+  }
   const f = c.loc.f;
   if (f === 0) { surfaceReward(c, m); return; } // 地面（怪物祭、鬥技場、戰爭遊戲）：不是地城，沒有掉落和探索
   c.floorKills[f] = (c.floorKills[f] || 0) + 1;
@@ -509,6 +524,11 @@ function tickChar(c, now) {
     c.tideIn = (c.tideIn == null ? z0.tide : c.tideIn) - TICK;
     if (c.tideIn <= 0) { c.tideIn = z0.tide * (.7 + rnd() * .6); log(c, 'danger', '地平線上揚起沙塵——怪潮來了！'); for (let i = 0; i < 3; i++) spawn(c); }
   }
+  // 紫晶裂縫：每隔一陣子從縫裡再湧出怪
+  if (z0.rift && c.hunt && !duel && c.state === 'hunt' && !F.paused(c)) {
+    c.riftIn = (c.riftIn == null ? z0.rift : c.riftIn) - TICK;
+    if (c.riftIn <= 0) { c.riftIn = z0.rift * (.75 + rnd() * .5); log(c, 'danger', '紫晶裂縫忽然撐大——又湧出怪物！'); for (let i = 0; i < 2; i++) spawn(c); }
+  }
   // 激流（瀑布邊）：每分鐘有機會被沖到下一層
   if (z0.falls && c.state === 'hunt' && rnd() < z0.falls * TICK / 60) { const e = swept(c); if (e) return; }
   if (c.hunt && !duel && !F.paused(c) && !z0.noSpawn && PY().CO().canSpawn(c)) { // 真人組隊：只有隊長叫怪
@@ -551,6 +571,8 @@ function tickChar(c, now) {
   if (p.regen) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * p.regen * TICK);
   const az = areaHere(c);
   if (az.lava && !(c.mix && c.mix.t.fire > 0)) c.hp = Math.max(1, c.hp - p.maxhp * az.lava * TICK); // 熔岩：打起來就一直被烤（不會烤死，但血會被慢慢削掉）
+  // 紫晶裂縫：打起來精神力被縫吸走（不會吸成負數）
+  if (az.mpDrain && c.arts && p.maxmp) c.arts.mp = Math.max(0, c.arts.mp - p.maxmp * az.mpDrain * TICK);
   // 行動條（詠唱中、暈眩、Mind Down 時不會動）
   if (AR().canAct(c)) {
     c.atb += p.spd / 100 * TICK / p.gap * AR().speedK(c) * (1 - (c.mix && c.mix.t.cold > 0 ? 0 : az.chill || 0)); // 冰原：手腳凍僵，出手慢

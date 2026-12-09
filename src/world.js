@@ -1180,7 +1180,7 @@ function golKill(k, back, e) {
   return true;
 }
 // 深層的樓層主（全城 raid，B27／37／49）：遠征隊路過時也順手打（使用者 12-09）。一層一層來，打不過就在巢外紮營，過幾小時再闖
-const DEEP_LORD_F = [27, 37, 49];
+const DEEP_LORD_F = [27, 37, 49, 60];
 function lordKill(k, f, e) {
   const b = bossApi(); if (!b || typeof b.killByNpc !== 'function') return true;
   let alive_ = false, nm = '樓層主';
@@ -1196,7 +1196,7 @@ function lordKill(k, f, e) {
     }
     return false;
   }
-  famPts(k, f >= 49 ? 900 : f >= 37 ? 600 : 400);
+  famPts(k, f >= 60 ? 1200 : f >= 49 ? 900 : f >= 37 ? 600 : 400);
   addNews(`【討伐】${famN(k)}的遠征隊在 B${f} 擊敗了樓層主「${nm}」！往下的路暫時通了。`, 'boss', true);
   return true;
 }
@@ -1589,6 +1589,12 @@ H.on('enterFloor', (c, f, zone) => {
   b50Arrive(c);
   if (zone === 'camp' || (c.loc && c.loc.zone === 'camp')) b50CampMood(c);
 });
+// 踏出 B50 進入無圖地帶：只講一次
+H.on('enterFloor', (c, f) => {
+  if (f !== 51 || c.beyond51) return;
+  c.beyond51 = 1;
+  A.log(c, 'sys feat', '營火的光被拋在身後。公會地圖在這一層畫了一條虛線——再往下，沒有名字。');
+});
 // 葬禮當天回地面：認識的人／家人給一句餘韻（每人每場一次）
 function funeralEcho(c) {
   const e = c.funEcho; if (!e) return;
@@ -1600,23 +1606,30 @@ function funeralEcho(c) {
 H.on('town', (c) => { c.b50Mood = 0; c.rvMood = 0; c.rvRaidMood = 0; c.sosMoodId = 0; c.sosMoodF = 0; c.anomMood = 0; philiaEcho(c); funeralEcho(c); });
 
 // ---------------- 護衛委託（DEEP_PLAN K5）：委託人跟著你下地城，他不會打架、會被怪盯上 ----------------
-// 學者：到 B{f} 待 10 分鐘讓他記錄，再帶回地面。商人：把貨送到里維拉。救援：到 B{f} 找到受傷的冒險者，帶回地面
+// 學者：到 B{f} 待 10 分鐘讓他記錄（停駐壓力高），再帶回地面。
+// 商人：到 B{f} 守攤 N 分鐘幫他趕怪（當場完成，不當電梯送貨）。
+// 救援：到 B{f} 找到受傷的冒險者，帶回地面（回程壓力較高）。
 const ESC_KIND = {
   scholar: { n: '學者', who: ['公會的怪物學者埃伊娜的老師', '學區的研究生', '迪安凱特眷族的藥師', '寫冒險小說的作家'], d: (e) => `護送委託人到 B${e.f}，讓他在那裡記錄 10 分鐘，再帶回地面`, stay: 600 },
-  merchant: { n: '商人', who: ['里維拉的雜貨商', '「水晶亭」的老闆', '背著大包袱的行商'], d: () => '護送商人把貨送到 B18 的里維拉', f: 18 },
+  merchant: { n: '商人', who: ['里維拉的雜貨商', '「水晶亭」的老闆', '背著大包袱的行商'], d: (e) => `護送商人到 B${e.f}，幫他守攤趕怪 ${Math.round((e.stay || 360) / 60)} 分鐘`, stay: 360 },
   rescue: { n: '救援', who: ['受傷的新人', '跟隊伍走散的支援者', '腿斷了的老冒險者'], d: (e) => `到 B${e.f} 找到受傷的冒險者，把他帶回地面` },
 };
 const ESC_PERS = [['膽小', 1.35], ['冷靜', 1], ['愛說話', 1], ['逞強', .85]]; // 被盯上的機率倍率
 const ESC_TG = .2;
 const escW = () => W.esc || (W.esc = []);
+function escPickF(top) {
+  let f = clamp(top - Math.floor(rnd() * 3), 5, Math.min(D.MAX_FLOOR, top));
+  if (f === D.SAFE_FLOOR) f = D.SAFE_FLOOR - 1; // 安全層沒怪可趕，守攤／記錄改到相鄰層
+  return f;
+}
 function escNew() {
   const fs_ = chars().map((o) => o.maxFloor || 1).filter((f) => f >= 5); if (!fs_.length) return;
-  const top = pick(fs_), canM = fs_.some((f) => f >= 18);
-  const kind = canM && rnd() < .25 ? 'merchant' : rnd() < .5 ? 'scholar' : 'rescue', K = ESC_KIND[kind];
-  const f = K.f || clamp(top - Math.floor(rnd() * 3), 5, D.MAX_FLOOR);
+  const top = pick(fs_);
+  const kind = rnd() < .28 ? 'merchant' : rnd() < .5 ? 'scholar' : 'rescue', K = ESC_KIND[kind];
+  const f = escPickF(top);
   const [pers, tk] = pick(ESC_PERS);
-  const e = { id: 'e' + (++W.seq), kind, f, who: pick(K.who), pers, tk, until: W.sec + DAY * 2 };
-  e.rew = Math.round(floorHourV(f) * (kind === 'merchant' ? .5 : .6) / 10) * 10; e.goal = K.d(e);
+  const e = { id: 'e' + (++W.seq), kind, f, who: pick(K.who), pers, tk, stay: K.stay || 0, until: W.sec + DAY * 2 };
+  e.rew = Math.round(floorHourV(f) * (kind === 'merchant' ? .55 : .6) / 10) * 10; e.goal = K.d(e);
   escW().push(e);
 }
 function escHour() {
@@ -1633,9 +1646,13 @@ function escTake(c, id) {
   if ((c.maxFloor || 1) < e.f) return `你還沒到過 B${e.f}。`;
   e.taken = c.id; W.ver++;
   const p = A.stats(c), hp = Math.round(p.maxhp * .6);
-  d.esc = { ...e, st: e.kind === 'rescue' ? 'find' : 'go', on: e.kind !== 'rescue', hp, max: hp, t: 0, potCd: 0 };
+  const stay = e.stay != null ? e.stay : (ESC_KIND[e.kind].stay || 0);
+  d.esc = { ...e, stay, st: e.kind === 'rescue' ? 'find' : 'go', on: e.kind !== 'rescue', hp, max: hp, t: 0, potCd: 0 };
   d.ver++;
-  A.log(c, 'ev', e.kind === 'rescue' ? `你接下了救援委託：${e.goal}。` : `${e.who}（${e.pers}）跟上了你。「拜託了……我只會拿筆，不會拿劍。」（${e.goal}）`);
+  const open = e.kind === 'rescue' ? `你接下了救援委託：${e.goal}。`
+    : e.kind === 'merchant' ? `${e.who}（${e.pers}）跟上了你，背著一袋要在地下城賣的貨。「到了那層幫我守攤就行——電梯我自己會搭。」（${e.goal}）`
+    : `${e.who}（${e.pers}）跟上了你。「拜託了……我只會拿筆，不會拿劍。」（${e.goal}）`;
+  A.log(c, 'ev', open);
   return null;
 }
 function escFail(c, why) {
@@ -1661,7 +1678,7 @@ function escDone(c) {
   d.esc = null; d.ver++;
   const v = Math.round(e.rew * (d.god === 'ganesha' ? 1.3 : 1));
   c.money += v; addGuild(c, 4);
-  const line = { scholar: '「這份記錄能寫成一整本書了！」', merchant: '「貨一件都沒少，你是我見過最可靠的護衛。」', rescue: '「……謝謝你，我以為我回不來了。」' }[e.kind];
+  const line = { scholar: '「這份記錄能寫成一整本書了！」', merchant: '「攤守住了，貨也賣得差不多——你是我見過最可靠的護衛。」', rescue: '「……謝謝你，我以為我回不來了。」' }[e.kind];
   A.log(c, 'loot q-named', `【護衛完成】${e.who}：${line}拿到 ₣${fmt(v)}。`);
   // 委託人才會給的東西（EXPERT §5）：學者＝怪物筆記、商人＝里維拉熟客折扣、救援＝一瓶高等藥謝禮
   if (e.kind === 'scholar') {
@@ -1700,17 +1717,39 @@ function escHand(c, toId) {
   A.log(o, 'ev', `${c.name}把護衛委託交給你：${e.who}跟上了你。（${e.goal}）`);
   return null;
 }
+// 停駐任務中（守攤／記錄／救援回程）：怪更愛盯委託人、更容易亂跑
+function escOnJob(c, e) {
+  if (!e || !c.loc || c.loc.town) return false;
+  const f = c.loc.f;
+  if (e.kind === 'merchant' && e.st === 'go' && f === e.f) return true;
+  if (e.kind === 'scholar' && e.st === 'go' && f === e.f) return true;
+  if (e.kind === 'rescue' && e.st === 'back') return true;
+  return false;
+}
 // 地城裡：進度、委託人的回復和喝藥
 function escTick(c, p) {
   const d = c.wd, e = d && d.esc; if (!e) return;
   const f = c.loc.f, az = A.area(c);
   if (e.st === 'find' && f === e.f && rnd() < .02) { e.st = 'back'; e.on = true; A.log(c, 'ev', `你在岩壁的陰影裡找到了${e.who}。他靠著你的肩膀站起來：「……得救了。」接下來得把他平安帶回地面。`); }
-  if (e.st === 'go' && e.kind === 'merchant' && f === D.SAFE_FLOOR && az.safe) { escDone(c); return; }
-  if (e.st === 'go' && e.kind === 'scholar' && f === e.f) { e.t += TICK; if (e.t >= ESC_KIND.scholar.stay) { e.st = 'back'; A.log(c, 'ev', `${e.who}啪地闔上筆記本：「記好了！回去吧。」`); } }
+  // 舊委託相容：沒有 stay、目標是 B18 的商人＝送到里維拉
+  if (e.st === 'go' && e.kind === 'merchant' && e.f === D.SAFE_FLOOR && !(e.stay > 0) && f === D.SAFE_FLOOR && az && az.safe) { escDone(c); return; }
+  // 商人：到目標層守攤；亂跑時進度變慢；時間到當場結算（不必回地面）
+  if (e.st === 'go' && e.kind === 'merchant' && f === e.f && (e.stay > 0 || e.f !== D.SAFE_FLOOR)) {
+    const need = e.stay || ESC_KIND.merchant.stay;
+    e.t += e.away ? TICK * .35 : TICK;
+    if (e.t >= need) { A.log(c, 'ev', `${e.who}把攤布收起來，拍了拍你的肩：「夠了！剩下的我自己回里維拉。」`); escDone(c); return; }
+  }
+  // 學者：目標層記錄；亂跑時進度變慢；記完再帶回地面
+  if (e.st === 'go' && e.kind === 'scholar' && f === e.f) {
+    const need = e.stay || ESC_KIND.scholar.stay;
+    e.t += e.away ? TICK * .4 : TICK;
+    if (e.t >= need) { e.st = 'back'; e.t = need; A.log(c, 'ev', `${e.who}啪地闔上筆記本：「記好了！回去吧——這一層的怪好像盯上我了。」`); }
+  }
   if (!e.on) return;
-  // Z7：委託人偶爾亂跑（加風險，不秒失敗）
-  if (e.away) { e.awayT = (e.awayT || 0) + TICK; if (e.awayT >= 8) { e.away = 0; e.awayT = 0; A.log(c, 'sys', `${e.who}又縮回你身後。`); } }
-  else if (c.mons.length && rnd() < .01) { e.away = 1; e.awayT = 0; A.log(c, 'sys', `${e.who}一緊張就往旁邊鑽……你得盯緊一點。`); }
+  // Z7：委託人偶爾亂跑（停駐／回程時更常鑽走）
+  const job = escOnJob(c, e);
+  if (e.away) { e.awayT = (e.awayT || 0) + TICK; if (e.awayT >= (job ? 10 : 8)) { e.away = 0; e.awayT = 0; A.log(c, 'sys', `${e.who}又縮回你身後。`); } }
+  else if (c.mons.length && rnd() < (job ? .028 : .01)) { e.away = 1; e.awayT = 0; A.log(c, 'sys', job ? `${e.who}被怪一嚇就往岩縫鑽……守不住的話進度會拖。` : `${e.who}一緊張就往旁邊鑽……你得盯緊一點。`); }
   if (!c.mons.length) e.hp = Math.min(e.max, e.hp + e.max * .02 * TICK);
   if (e.potCd > 0) e.potCd -= TICK;
   if (e.cd > 0) e.cd -= TICK;
@@ -1721,7 +1760,8 @@ function escHit(c, m, rel) {
   const d = c.wd, e = d && d.esc; if (!e || !e.on || m.ext || m.co || !c.loc || c.loc.town || (m.taunt > 0)) return false;
   if ((c.arts && c.arts.st && c.arts.st.guard && c.arts.st.guard.t > 0) && rnd() < .5) return false; // 防禦姿態：守在他前面
   if (e.cd > 0) return false; // 剛挨了一下：你已經擋到他前面
-  const pk = ESC_TG * e.tk * (e.away ? 1.6 : 1) * (m.eng ? .3 : 1) * ((c.party && c.party.mem || []).some((a) => a.hp > 0) ? .7 : 1); // 正在跟你纏鬥的怪很少轉頭；有隊友幫忙看著更少
+  const job = escOnJob(c, e);
+  const pk = ESC_TG * e.tk * (e.away ? 1.6 : 1) * (job ? 1.45 : 1) * (m.eng ? .3 : 1) * ((c.party && c.party.mem || []).some((a) => a.hp > 0) ? .7 : 1); // 停駐／回程更常被盯；纏鬥的怪很少轉頭；有隊友更少
   if (rnd() >= pk) return false;
   let dm = Math.max(1, Math.round(m.atk * (rel ? rel.k : 1) * (.85 + rnd() * .3) * .8));
   if (rel && rel.mag && !rel.warned) dm = Instant.single(e.max, dm);
@@ -3970,7 +4010,7 @@ function lightView(c) {
     const friends = (!c.loc.town && !c.trip) ? chars().filter((o) => o !== c && o.loc && !o.loc.town && !o.trip && o.loc.f === c.loc.f && !wdOf(o).esc
       && ((c.party && (c.party.ids || []).includes(o.id)) || (o.party && (o.party.ids || []).includes(c.id)) || (pexpOf(c) && pexpOf(c) === pexpOf(o))))
       .map((o) => ({ id: o.id, n: o.name })) : [];
-    v.esc = { who: e.who, goal: e.goal, st: e.st, on: e.on, hp: Math.max(0, Math.round(e.hp)), max: e.max, t: Math.round(e.t), stay: ESC_KIND.scholar.stay, away: !!e.away, friends };
+    v.esc = { who: e.who, goal: e.goal, st: e.st, on: e.on, hp: Math.max(0, Math.round(e.hp)), max: e.max, t: Math.round(e.t || 0), stay: e.stay || (ESC_KIND[e.kind] && ESC_KIND[e.kind].stay) || 0, kind: e.kind, away: !!e.away, friends };
   }
   if (W.philia && W.philia.st === 'on') v.philia = { on: true, k: d.phK, left: Math.max(0, 20 - h), here: c.loc.f === 0 && c.loc.zone === 'philia' };
   if (d.god === 'hermes' && c.ev && !c.loc.town && !c.ev.cur && !c.ev.ask) v.intel = Math.max(0, Math.round(c.ev.cd));

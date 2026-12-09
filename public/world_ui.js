@@ -363,7 +363,9 @@
       else if (k === 'esc') {
         const e = w.esc;
         const hand = (e.friends || []).length ? `<div class="row small">${e.friends.map((f) => `<button class="btn small" data-wa="w_eschand" data-wid="${esc(f.id)}" data-wn="${esc(f.n)}">交給${esc(f.n)}</button>`).join('')}</div>` : '';
-        ban.innerHTML = e.st === 'find' ? `<div><b class="gold">【護衛】</b>${esc(e.goal)}。</div>` : `<div><b class="gold">【護衛】</b>${esc(e.who)} HP ${e.hp}/${e.max} ${bar(e.hp, 0, e.max)}${e.away ? ' <span class="red small">亂跑中</span>' : ''}</div><div class="dim small">${e.st === 'back' ? '帶他回地面。' : e.stay && /記錄/.test(e.goal) && e.t ? `記錄中 ${Math.floor(e.t / 60)}/${Math.round(e.stay / 60)} 分鐘・` : ''}${e.st === 'back' ? '' : esc(e.goal)}${e.away ? '・他鑽到旁邊去了，風險較高' : ''}</div>${hand}`;
+        const stayLbl = e.kind === 'merchant' || /守攤/.test(e.goal || '') ? '守攤中' : '記錄中';
+        const stayProg = e.st === 'go' && e.stay > 0 && e.t != null ? `${stayLbl} ${Math.floor(e.t / 60)}/${Math.round(e.stay / 60)} 分鐘・` : '';
+        ban.innerHTML = e.st === 'find' ? `<div><b class="gold">【護衛】</b>${esc(e.goal)}。</div>` : `<div><b class="gold">【護衛】</b>${esc(e.who)} HP ${e.hp}/${e.max} ${bar(e.hp, 0, e.max)}${e.away ? ' <span class="red small">亂跑中</span>' : ''}</div><div class="dim small">${e.st === 'back' ? '帶他回地面。' : stayProg}${e.st === 'back' ? '' : esc(e.goal)}${e.away ? '・他鑽到旁邊去了，風險較高' : ''}</div>${hand}`;
       }
       else if (k === 'intel') ban.innerHTML = `<div class="dim small">【赫爾墨斯的情報】下一次異常事態大約在 <span class="wi"></span> 後。</div>`;
     });

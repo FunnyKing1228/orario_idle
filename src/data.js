@@ -97,11 +97,23 @@ const MON = {
   wwyvern: { n: '荒野飛龍',   lv: 43, hp: 900, atk: 96, def: 20, spd: 100, dex: 230, val: 3400, tags: ['flying'], weak: ['wind', 'ice'], tele: { every: 3, k: 2.6, n: '在高空盤旋', verb: '俯衝抓起最虛弱的人', tg: 'weak', st: { bleed: [.8, 6] } } },
   hwolf:   { n: '荒野狼群',   lv: 41, hp: 700, atk: 82, def: 16, spd: 105, dex: 220, val: 3100, tags: ['swarm'], weak: ['fire'], tele: { every: 3, k: 1.9, n: '四面八方傳來嚎叫', verb: '整群咬了上來', aoe: 1, st: { bleed: [.5, 6] } } },
   behem:   { n: '古代巨獸',   lv: 45, hp: 6000, atk: 98, def: 44, spd: 40, dex: 160, val: 40000, rare: 1, tags: ['armored', 'regen'], weak: ['thunder'], tele: { every: 4, k: 3, n: '大地開始震動', verb: '整隻踩了下來', aoe: 1, brk: 1, st: { stun: [.8, 2] } } },
+  // 無圖地帶 B51–55：回聲迷宮（打倒後有機率留下殘響）；B56–60：紫晶裂縫（精神力流失＋裂縫湧怪）
+  echos:   { n: '回聲影',     lv: 46, hp: 900,  atk: 100, def: 18, spd: 105, dex: 240, val: 4200, tags: ['swarm'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.2, n: '影子裂成兩半', verb: '兩道殘影同時撲向最虛弱的人', tg: 'weak', st: { bleed: [.6, 6] } } },
+  glassm:  { n: '裂鏡人',     lv: 47, hp: 1400, atk: 96,  def: 40, spd: 55,  dex: 180, val: 4400, tags: ['armored', 'guardian'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 4, k: 2.6, n: '鏡面全身裂開', verb: '碎鏡四散，割傷整隊', aoe: 1, st: { bleed: [.7, 7] } } },
+  whisper: { n: '低語者',     lv: 47, hp: 720,  atk: 88,  def: 12, spd: 70,  dex: 210, val: 4300, tags: ['caster', 'flying'], weak: ['light', 'fire'], resist: ['dark'], tele: { every: 3, k: 1.5, n: '牆壁開始重複你的名字', verb: '低語鑽進腦子裡', aoe: 1, mag: 1, cast: 1, st: { slow: [.8, 5], stun: [.25, 1] } } },
+  hollow:  { n: '空洞兵',     lv: 48, hp: 1600, atk: 104, def: 34, spd: 45,  dex: 170, val: 4600, tags: ['armored', 'regen', 'berserk'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.8, n: '空洞的胸膛吸進空氣', verb: '整具空殼撞了過來', aoe: 1, brk: 1, st: { stun: [.55, 2] } } },
+  echolord:{ n: '迴響之主',   lv: 50, hp: 7000, atk: 110, def: 42, spd: 70,  dex: 220, val: 90000, rare: 1, tags: ['berserk'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.8, n: '整條迴廊都在共振', verb: '殘響同時從四面襲來', aoe: 1, mag: 1, st: { stun: [.5, 2] } } },
+  riftw:   { n: '裂縫蟲',     lv: 50, hp: 1100, atk: 108, def: 28, spd: 90,  dex: 230, val: 5200, tags: ['swarm', 'regen'], weak: ['fire'], resist: ['dark'], hit: { poison: [.4, 8] }, tele: { every: 3, k: 2, n: '蟲體鑽進裂縫', verb: '從腳下的縫鑽出來咬人', tg: 'weak', st: { poison: [.8, 8] } } },
+  voidbat: { n: '虛空蝠',     lv: 51, hp: 820,  atk: 112, def: 14, spd: 110, dex: 250, val: 5300, tags: ['flying', 'swarm'], weak: ['wind', 'light'], resist: ['dark'], hit: { drain: [.6, 8] }, tele: { every: 3, k: 2.4, n: '翅膀捲起沒有聲音的風', verb: '俯衝吸取最虛弱的人', tg: 'weak', st: { drain: [1, 10] } } },
+  cryshulk:{ n: '紫晶巨像',   lv: 52, hp: 2000, atk: 118, def: 50, spd: 32,  dex: 150, val: 5600, tags: ['armored', 'guardian'], weak: ['thunder'], resist: ['fire', 'ice', 'dark'], tele: { every: 4, k: 2.9, n: '紫晶核心開始脈動', verb: '巨拳砸裂地面，晶片飛濺', aoe: 1, brk: 1, st: { bleed: [.5, 6], stun: [.4, 1.5] } } },
+  riftmage:{ n: '裂縫術士',   lv: 52, hp: 900,  atk: 100, def: 16, spd: 65,  dex: 220, val: 5500, tags: ['caster'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 1.7, n: '雙手撕開一道縫', verb: '縫裡湧出吞噬的黑光', aoe: 1, mag: 1, cast: 1, st: { slow: [.7, 5], poison: [.4, 6] } } },
+  coreg:   { n: '地核守護者', lv: 54, hp: 9000, atk: 120, def: 48, spd: 50,  dex: 200, val: 120000, rare: 1, tags: ['armored', 'regen'], weak: ['thunder'], resist: ['dark', 'fire'], tele: { every: 3, k: 3, n: '地核的熱氣噴出', verb: '紫晶與岩漿一起轟過來', aoe: 1, mag: 1, brk: 1, st: { burn: [.8, 8], stun: [.5, 2] } } },
   // 異端兒（world.js XENOS）：會說話的怪物。被打倒時才會變成這個怪（名字照角色換）
   xenos:   { n: '異端兒',     lv: 26, hp: 700, atk: 50, def: 20, spd: 70, dex: 180, val: 4000, rare: 1, tags: ['berserk'], tele: { every: 3, k: 2, n: '牠哭著舉起了爪子', verb: '拼命地反擊', st: { bleed: [.4, 6] } } },
   // 深層的樓層主（個人戰，DEEP_PLAN）：在主房（lair）裡等你，打倒一次才找得到往下的樓梯；一段時間後會再出現
   // 樓層主（迷宮的孤王）：原作階梯約 Lv4 歌利亞／Lv5–6 雙頭／Lv6 烏戴歐斯／Lv7–8 巴洛爾；個人巢穴不能跟全城 raid 歌利亞比血量，但要比同層怪隔絕、且越深越兇
   balor:   { n: '獨眼巨魔',   lv: 55, hp: 140000, atk: 168, def: 52, spd: 50, dex: 220, val: 200000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'fire'], tele: { every: 2.6, k: 3.4, n: '巨大的獨眼開始蓄光', verb: '一道深紅光束掃過整片荒野', aoe: 1, mag: 1, cast: 1, st: { burn: [1, 10] } } },
+  voidgaze:{ n: '深淵之瞳',   lv: 62, hp: 220000, atk: 200, def: 58, spd: 52, dex: 240, val: 320000, lord: 1, tags: ['armored', 'berserk', 'regen'], weak: ['light'], resist: ['dark', 'fire', 'ice'], tele: { every: 2.4, k: 3.6, n: '虛空中央睜開一隻沒有瞳孔的眼', verb: '視線壓碎整條裂縫——黑光掃過全場', aoe: 1, mag: 1, cast: 1, st: { slow: [.8, 6], burn: [.6, 8] } } },
   udaeus:  { n: '黑骸骨巨人', lv: 42, hp: 70000, atk: 128, def: 42, spd: 48, dex: 200, val: 100000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'ice'], tele: { every: 2.8, k: 3, n: '從地面拔出一把漆黑的大劍', verb: '黑劍掃過整個白宮——斬擊撕開空氣', aoe: 1, brk: 1, cast: 1, st: { bleed: [.9, 10] } } },
   amphis:  { n: '雙頭水蛇',   lv: 32, hp: 28000, atk: 108, def: 34, spd: 62, dex: 200, val: 55000, lord: 1, tags: ['regen', 'berserk'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 2.5, k: 2.8, n: '右頭吐出紅霧、左頭燃起藍焰', verb: '紅霧吞掉魔法、藍焰貼著水面燒過來', aoe: 1, mag: 1, cast: 1, st: { slow: [.7, 5], burn: [.5, 6] } } },
   // 樓層主（boss.js 自己生成，不會從牆壁裡出來；hidden：手冊另外列）
@@ -189,6 +201,17 @@ const DROPS = {
   hwolf:   [['荒野狼的毛皮', 3600, .3]],
   behem:   [['古代巨獸的骨', 80000, .9]],
   balor:   [['獨眼巨魔的眼', 200000, 1], ['獨眼巨魔的角', 80000, 1]],
+  echos:   [['回聲影的殘片', 4800, .3]],
+  glassm:  [['裂鏡人的鏡片', 5200, .28]],
+  whisper: [['低語者的聲囊', 5000, .28]],
+  hollow:  [['空洞兵的空殼', 5400, .25]],
+  echolord:[['迴響之主的核', 160000, .9]],
+  riftw:   [['裂縫蟲的甲殼', 6000, .3]],
+  voidbat: [['虛空蝠的翼膜', 6200, .28]],
+  cryshulk:[['紫晶巨像的核', 6800, .25]],
+  riftmage:[['裂縫術士的杖尖', 6500, .25]],
+  coreg:   [['地核守護者的碎片', 200000, .9]],
+  voidgaze:[['深淵之瞳的虹膜', 400000, 1], ['深淵之瞳的外殼', 160000, 1]],
   xenos:   [['異端兒的魔石', 30000, 1]],
   amphis:  [['雙頭水蛇的毒牙', 30000, 1], ['雙頭水蛇的鱗', 16000, 1]],
   // 歌利亞：不從擊殺掉落（機率 0），討伐的結算另外發。放在這裡是為了 priceOf 查得到價格
@@ -225,6 +248,10 @@ const TRAITS = {
   dwood:  { s: '闇之森・先手＋迷霧', d: '不見天日的森林。霧裡看不清，怪物總是先出手', firstK: 1, mist: .15, valK: 1.4, lv: 2 },
   // 怪潮（B49）：每隔幾分鐘，一整波怪從地平線湧過來（不管上限）
   tide:   { s: '怪潮', d: '荒野的另一頭揚起沙塵。每隔一陣子，就有一整波怪湧過來', valK: 1.2, tide: 180, lv: 2 },
+  // 回聲迷宮（B51–55）：打倒後有機率留下殘響（較弱、立刻出現；殘響本身不再殘響）
+  echo:   { s: '回聲・殘響', d: '走廊會重複剛才的戰鬥。打倒一隻，有時會留下牠的殘響', valK: 1.35, echo: .38, lv: 2 },
+  // 紫晶裂縫（B56–60）：精神力被縫吸走；每隔一陣子裂縫再湧出怪
+  rift:   { s: '裂縫・吸精神', d: '紫晶裂縫開著。精神力會被慢慢抽走，偶爾又從縫裡湧出怪物', valK: 1.4, rift: 100, mpDrain: .01, lv: 2 },
   // 深層樓層主的巢：不會冒出一般的怪，主在的時候就在這裡等你
   lair:   { s: '樓層主', d: '樓層主的巢。打倒牠，才找得到往下的樓梯', noSpawn: 1, noEv: 1, cap: 1, lair: 1 },
   // 組隊模組：樓層主的房間（不會自己出怪，異常事態不會發生）、安全樓層（沒有怪物）
@@ -402,6 +429,38 @@ const FLOORS = {
   50: { n: '深層營地', areas: [
     { k: 'camp', n: '營地', t: 'safe', mons: [] },
     { k: 'edge', n: '營地外圍', t: 'spring', mons: ['hwolf', 'wlizard', 'fomor'], rare: ['behem', .008] }] },
+  // 無圖地帶（B50 以下）：公會地圖到此為止。B50 仍是前線營地；更深沒有第二個安全點。
+  51: { n: '無圖・回聲迷宮', areas: [
+    { k: 'main', n: '迴廊入口', mons: ['echos', 'hollow', 'whisper'] },
+    { k: 'echo', n: '回聲的迴廊', t: 'echo', mons: ['echos', 'echos', 'glassm'] }] },
+  52: { n: '無圖・鏡廊', areas: [
+    { k: 'main', n: '鏡廊', mons: ['glassm', 'echos', 'hollow'], rare: ['echolord', .006] },
+    { k: 'echo', n: '碎鏡廳', t: 'echo', mons: ['glassm', 'whisper', 'echos'] }] },
+  53: { n: '無圖・低語井', areas: [
+    { k: 'main', n: '低語井', mons: ['whisper', 'hollow', 'echos', 'glassm'], rare: ['echolord', .008] },
+    { k: 'echo', n: '井壁', t: 'echo', mons: ['whisper', 'whisper', 'hollow'] }] },
+  54: { n: '無圖・空洞兵營', areas: [
+    { k: 'main', n: '空洞兵營', mons: ['hollow', 'glassm', 'echos'], rare: ['echolord', .01] },
+    { k: 'echo', n: '空殼堆積處', t: 'echo', mons: ['hollow', 'hollow', 'echos'] }] },
+  55: { n: '無圖・迷宮底', areas: [
+    { k: 'main', n: '迷宮底', mons: ['hollow', 'whisper', 'glassm', 'echos'], rare: ['echolord', .012] },
+    { k: 'echo', n: '最吵的迴廊', t: 'echo', mons: ['echos', 'glassm', 'whisper'] }] },
+  56: { n: '無圖・紫晶裂縫', areas: [
+    { k: 'main', n: '裂縫邊', mons: ['riftw', 'voidbat', 'riftmage'] },
+    { k: 'rift', n: '張開的縫', t: 'rift', mons: ['riftw', 'riftw', 'cryshulk'] }] },
+  57: { n: '無圖・虛空側廊', areas: [
+    { k: 'main', n: '虛空側廊', mons: ['voidbat', 'riftmage', 'riftw'], rare: ['coreg', .006] },
+    { k: 'rift', n: '無聲的縫', t: 'rift', mons: ['voidbat', 'voidbat', 'riftmage'] }] },
+  58: { n: '無圖・紫晶殿', areas: [
+    { k: 'main', n: '紫晶殿', mons: ['cryshulk', 'riftmage', 'riftw', 'voidbat'], rare: ['coreg', .008] },
+    { k: 'rift', n: '核心裂隙', t: 'rift', mons: ['cryshulk', 'cryshulk', 'riftw'] }] },
+  59: { n: '無圖・地核外緣', areas: [
+    { k: 'main', n: '地核外緣', mons: ['cryshulk', 'voidbat', 'riftmage'], rare: ['coreg', .01] },
+    { k: 'rift', n: '熱縫', t: 'rift', mons: ['riftw', 'cryshulk', 'voidbat'] }] },
+  60: { n: '無圖・深淵之底', areas: [
+    { k: 'main', n: '深淵之底', mons: ['cryshulk', 'riftmage', 'voidbat', 'hollow'], rare: ['coreg', .012] },
+    { k: 'rift', n: '瞳前的裂縫', t: 'rift', mons: ['cryshulk', 'riftw', 'voidbat'] },
+    { k: 'lair', n: '深淵的中央', t: 'lair', lord: 'voidgaze', mons: [] }] },
 };
 // 深層的樓層主：打倒一次才找得到往下的樓梯；resp 是再出現的秒數（世界時間）
 // resp：個人打倒後多久可再挑戰（世界秒；一天≈1800）。原作約 1 個月／3 個月／9 個月，這裡縮成可玩的節奏但仍越深越久。
@@ -411,15 +470,16 @@ const LORDS = {
   27: { k: 'amphis', zone: 'lair', shared: 1, mist: .55, wake: '水面……不，整個深潭都在動。雙頭的白龍從瀑布潭裡抬起頭。' },
   37: { k: 'udaeus', zone: 'lair', shared: 1, summon: { k: 'spartoi', every: 10, max: 4 }, wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。骨縫裡湧出士兵的腳步聲。' },
   49: { k: 'balor', zone: 'lair', shared: 1, summon: { k: 'fomor', every: 12, max: 3 }, wake: '地平線上站起一座山。山的正中間，睜開了一隻眼睛。荒野的風忽然靜了。' },
+  60: { k: 'voidgaze', zone: 'lair', shared: 1, summon: { k: 'cryshulk', every: 14, max: 3 }, wake: '裂縫中央，一隻沒有瞳孔的眼睛慢慢睜開。公會的地圖，到這裡就畫完了。' },
 };
 // 深層收入壓平（2026-12-07 使用者決定，DEEP_PLAN H）：B19 起魔石和素材每深一層 ×0.975（B37 約 ×0.62、B49 約 ×0.46）。B1–18 不變
 const deepK = (f) => f <= 18 ? 1 : Math.pow(.975, f - 18);
 { const first = {}; for (const [f, F] of Object.entries(FLOORS)) for (const a of F.areas) for (const k of [...(a.mons || []), ...(a.rare ? [a.rare[0]] : []), ...(a.lord ? [a.lord] : [])]) first[k] = Math.min(first[k] || 99, +f);
   for (const [k, L] of Object.entries(DROPS)) if (first[k] > 18) for (const d of L) d[1] = Math.round(d[1] * deepK(first[k])); }
-const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 2026-12-07：照 FLOORS 最深的一層（目標 B50，見 DEEP_PLAN.md）
+const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 照 FLOORS 最深的一層（現 B60 無圖地帶；B50 仍是前線營地）
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 // 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）
-for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座'], [20, '毒妖蛆的溫床'], [24, '食人花的花圃'], [28, '黑曜石兵的刑場'], [32, '晶蠍的晶窟'], [36, '亡者的大墓'], [40, '地獄犬的火窟'], [44, '冰原巨猿的雪洞'], [48, '影獸的獵場']]) {
+for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座'], [20, '毒妖蛆的溫床'], [24, '食人花的花圃'], [28, '黑曜石兵的刑場'], [32, '晶蠍的晶窟'], [36, '亡者的大墓'], [40, '地獄犬的火窟'], [44, '冰原巨猿的雪洞'], [48, '影獸的獵場'], [52, '裂鏡人的鏡塚'], [56, '裂縫蟲的溫床'], [60, '紫晶巨像的祭壇']]) {
   const F = FLOORS[f]; if (!F || F.areas.some((a) => a.t === 'den')) continue;
   F.areas.push({ k: 'den', n, t: 'den', mons: [...new Set(F.areas.flatMap((a) => a.mons || []))] });
 }
@@ -562,6 +622,12 @@ const GEAR = {
   fomorsword:  { slot: 'w', n: '弗摩爾角劍',   t: 'sword',  atk: 230, dex: 170, crit: .12, cost: 12000000, b: 24, src: 'craft', need: { '弗摩爾的角': 4, '荒野巨蜥的鱗': 4 } },
   behemhammer: { slot: 'w', n: '古代巨獸骨鎚', t: 'heavy',  atk: 348, crit: .1, cost: 12000000, b: 24, src: 'craft', need: { '古代巨獸的骨': 3, '獨眼巨魔的角': 1 } },
   wyvernspear: { slot: 'w', n: '飛龍翼槍',     t: 'spear',  atk: 227, dex: 380, cost: 12000000, b: 24, src: 'craft', need: { '荒野飛龍的翼膜': 4, '黑角獸的角': 2 } },
+  // 無圖地帶訂做（B51+）：帶數接在 B50 後面
+  echoknife:   { slot: 'w', n: '殘響短刀',     t: 'dagger', atk: 210, spd: .19, crit: .19, cost: 28000000, b: 26, src: 'craft', need: { '回聲影的殘片': 6, '裂鏡人的鏡片': 3 } },
+  glasssword:  { slot: 'w', n: '裂鏡長劍',     t: 'sword',  atk: 310, dex: 200, crit: .13, cost: 28000000, b: 26, src: 'craft', need: { '裂鏡人的鏡片': 5, '迴響之主的核': 1 } },
+  hollowaxe:   { slot: 'w', n: '空洞戰斧',     t: 'heavy',  atk: 470, crit: .11, cost: 28000000, b: 26, src: 'craft', need: { '空洞兵的空殼': 5, '迴響之主的核': 1 } },
+  riftspear:   { slot: 'w', n: '裂縫刺槍',     t: 'spear',  atk: 305, dex: 420, cost: 32000000, b: 28, src: 'craft', need: { '裂縫蟲的甲殼': 5, '紫晶巨像的核': 2 } },
+  voidstaff:   { slot: 'w', n: '深淵瞳杖',     t: 'staff',  atk: 220, mag: .9, mp: .4, cost: 36000000, b: 29, src: 'craft', need: { '深淵之瞳的虹膜': 1, '裂縫術士的杖尖': 4 } },
   // 防具
   none:      { slot: 'a', n: '布衣',       def: 0, cost: 0, src: 'start' },
   coat:      { slot: 'a', n: '冒險者外套', def: 1, dex: 5, cost: 400, src: 'shop' },
@@ -622,6 +688,9 @@ Object.assign(GEAR, {
   bonecharm:   { slot: 'neck',   n: '骸骨王的護符', fixed: { hpPct: .14 },          cost: 1600000,  b: 16, src: 'craft', need: { '骸骨王的王冠': 1, '亡靈的骨杖': 1 } },
   birdear:     { slot: 'ear',    n: '火鳥羽耳飾',   fixed: { regenPct: .012 },      cost: 4000000,  b: 18, src: 'craft', need: { '火鳥的羽毛': 4, '白焰的燈芯': 2 } },
   balorring:   { slot: 'ring',   n: '獨眼巨魔之眼', fixed: { crit: .09 },           cost: 10000000, b: 24, src: 'craft', need: { '獨眼巨魔的眼': 1, '夜蛾的鱗粉': 4 } },
+  echomail:    { slot: 'armor',  n: '殘響鏡甲',     fixed: { def: 210, hpPct: .19 }, cost: 26000000, b: 26, src: 'craft', need: { '裂鏡人的鏡片': 6, '空洞兵的空殼': 3 } },
+  cryoshield:  { slot: 'shield', n: '紫晶裂盾',     fixed: { def: 140, block: .19 }, cost: 30000000, b: 28, src: 'craft', need: { '紫晶巨像的核': 3, '地核守護者的碎片': 1 } },
+  voidring:    { slot: 'ring',   n: '深淵虹膜戒',   fixed: { crit: .11, magPct: .08 }, cost: 36000000, b: 29, src: 'craft', need: { '深淵之瞳的虹膜': 1, '虛空蝠的翼膜': 4 } },
 });
 for (const [k, g] of Object.entries(GEAR)) { g.k = k; g.sub = g.sub || ''; g.b = g.b || bandOfCost(g.cost); g.need = g.need || null; }
 // 移動：每層要走幾秒（回地面、下樓都要走）。2026-12-09：15→8→2（掛機少等）
@@ -642,10 +711,10 @@ const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag:
 // 照「剛到這層時玩家該有的戰力」對齊（sim --arrive 1 量的：每深一層玩家輸出約 ×1.3、HP 約 ×1.22、防禦約 +2.6）。
 // 目標：剛到新樓層時，一隻普通怪要打 5 秒多，每下打掉你大約 9% HP（要喝藥、要調戰術）；在這層練一陣子就會變輕鬆。
 // 每層的倍率 = 目標 ÷ 這層普通怪的平均基礎值（不同怪之間的強弱照舊）。魔石價值還是照 floorK。
-// B19 以後（DEEP_PLAN.md）：接在 B18 後面，每層 HP ×1.08、攻擊 ×1.06（初值，各段再用 scratchpad/deep 校準），進入新的一段（B25、B37、B49）再跳一階
+// B19 以後（DEEP_PLAN.md）：接在 B18 後面，每層 HP ×1.08、攻擊 ×1.06（初值，各段再用 scratchpad/deep 校準），進入新的一段（B25、B37、B49、B51）再跳一階
 // 深層的怪出手比較快（2026-12-07 使用者：怪物出手超慢、打不到人）：B19 起每層 +3%，B1–18 不變
 const MON_SPD_K = (f) => (f <= 18 ? 1 : 1 + .03 * (f - 18));
-const STRATA_JUMP = (f) => (f >= 25 ? 1.15 : 1) * (f >= 37 ? 1.2 : 1) * (f >= 49 ? 1.2 : 1);
+const STRATA_JUMP = (f) => (f >= 25 ? 1.15 : 1) * (f >= 37 ? 1.2 : 1) * (f >= 49 ? 1.2 : 1) * (f >= 51 ? 1.18 : 1);
 const MON_HP = (f) => f <= 18 ? 34 * Math.pow(1.3, f - 1) : 34 * Math.pow(1.3, 17) * Math.pow(1.08, f - 18) * STRATA_JUMP(f); // 實際輸出（暴擊、武技、流派、副手）大約是公式估的 2 倍
 const MON_ATK = (f) => f <= 18 ? .075 * 48 * Math.pow(1.22, f - 1) + (3 + 2.6 * (f - 1)) / 2 : MON_ATK(18) * Math.pow(1.06, f - 18) * STRATA_JUMP(f);
 const MONK = {};

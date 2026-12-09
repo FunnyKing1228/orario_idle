@@ -15,7 +15,7 @@ t('精神力上限 ×1.3', ps.maxmp === Math.round(pw.maxmp * 1.3), [ps.maxmp, p
 t('魔法攻擊比拿劍高', ps.matk > pw.matk * 1.15, [ps.matk, pw.matk]);
 // 裝備表
 const staves = Object.values(D.GEAR).filter((g) => g.sub === 'staff');
-t('商店 2 把、訂做 7 把', staves.filter((g) => g.src === 'shop').length === 2 && staves.filter((g) => g.src === 'craft' && !g.form).length === 7); // 另外 R2 補的短杖、長杖在 tests_wform
+t('商店 2 把、訂做 8 把', staves.filter((g) => g.src === 'shop').length === 2 && staves.filter((g) => g.src === 'craft' && !g.form).length === 8); // 另外 R2 補的短杖、長杖在 tests_wform；含無圖深淵瞳杖
 t('法杖都有魔法威力、沒有負屬性', staves.every((g) => g.fixed.magPct > 0 && Object.values(g.fixed).every((v) => v > 0)));
 const mats = new Set(Object.values(D.DROPS).flat().map((x) => x[0]));
 t('訂做素材都掉得到', staves.filter((g) => g.need).every((g) => Object.keys(g.need).every((m) => mats.has(m))), staves.filter((g) => g.need).flatMap((g) => Object.keys(g.need)).filter((m) => !mats.has(m)));

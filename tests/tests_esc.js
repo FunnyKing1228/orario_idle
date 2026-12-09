@@ -14,7 +14,7 @@ const cmd = (c, m) => H.first('command', c, m);
 X.escHour();
 const escCap = WM.weekTheme(WM.clock().day).k === 'esc' ? 3 : 2;
 t('有委託（護衛日 3、平常 2）', W.esc.length === escCap, W.esc.length);
-const mkE = (kind, f) => { W.esc = []; X.escNew(); const e = W.esc[0]; e.kind = kind; e.f = f; e.goal = X.ESC_KIND[kind].d(e); e.tk = 1; return e; };
+const mkE = (kind, f) => { W.esc = []; X.escNew(); const e = W.esc[0]; e.kind = kind; e.f = f; e.stay = X.ESC_KIND[kind].stay || 0; e.goal = X.ESC_KIND[kind].d(e); e.tk = 1; return e; };
 // 學者
 let e = mkE('scholar', 6);
 t('接下', cmd(A, { a: 'w_esc', id: e.id }) === null && A.wd.esc && A.wd.esc.on);
@@ -50,10 +50,18 @@ t('分藥水', A.potions === 4 && A.wd.esc.hp > 1);
 // 玩家倒下＝失敗
 A.loc = { town: true }; H.run('town', A, true);
 t('玩家倒下失敗', !A.wd.esc);
-// 商人：到里維拉就完成
-e = mkE('merchant', 18); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 18, zone: 'rivira' }; const m1 = A.money; X.escTick(A, E.stats(A));
-t('商人到里維拉完成', !A.wd.esc && A.money > m1);
+// 商人：到指定層守攤，時間到當場完成（不是送到里維拉）
+e = mkE('merchant', 12); cmd(A, { a: 'w_esc', id: e.id });
+t('商人目標不是里維拉送貨', A.wd.esc.f === 12 && A.wd.esc.stay === 360 && /守攤/.test(A.wd.esc.goal));
+A.loc = { f: 12, zone: 'main' }; A.mons = [];
+for (let i = 0; i < 800; i++) X.escTick(A, E.stats(A));
+t('商人守攤完成', !A.wd.esc);
 t('商人給熟客木牌', A.wd.rvFav >= WM.clock().day + 3, A.wd.rvFav);
+// 舊委託相容：沒 stay、f=18 → 到里維拉仍完成
+{ A.loc = { town: true }; e = mkE('merchant', 18); e.stay = 0; e.goal = '護送商人把貨送到 B18 的里維拉';
+  cmd(A, { a: 'w_esc', id: e.id }); A.wd.esc.stay = 0; A.wd.esc.f = 18;
+  const mOld = A.money; A.loc = { f: 18, zone: 'rivira' }; X.escTick(A, E.stats(A));
+  t('舊商人送里維拉仍完成', !A.wd.esc && A.money > mOld); }
 // 救援：要先找到，才跟著
 A.loc = { town: true }; e = mkE('rescue', 7); cmd(A, { a: 'w_esc', id: e.id });
 t('救援一開始不在身邊', A.wd.esc.on === false && !X.escHit(A, mon, null));
@@ -81,14 +89,15 @@ A.wd.esc = null; t('沒委託不影響', X.escHit(A, mon, null) === false);
   t('對方已有就不能再交', (() => { A.wd.esc = { ...B.wd.esc }; return typeof cmd(A, { a: 'w_eschand', id: B.id }) === 'string'; })());
   A.wd.esc = null; B.wd.esc = null; A.party = null; B.party = null;
 }
-// 累積完成稱號
-{ A.loc = { town: true }; A.wd.esc = null; A.wd.escN = 4; A.wd.escT = [];
-  e = mkE('merchant', 18); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 18, zone: 'rivira' }; X.escTick(A, E.stats(A));
+// 累積完成稱號（商人守攤當場結）
+{ const finM = () => { e = mkE('merchant', 12); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 12, zone: 'main' }; A.mons = []; for (let i = 0; i < 800; i++) X.escTick(A, E.stats(A)); };
+  A.loc = { town: true }; A.wd.esc = null; A.wd.escN = 4; A.wd.escT = [];
+  finM();
   t('第 5 趟稱號', A.wd.escN === 5 && (A.wd.escT || []).includes('可靠的護衛') && A.log.some((l) => /可靠的護衛/.test(l.s)));
-  A.wd.escN = 14; A.loc = { town: true }; e = mkE('merchant', 18); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 18, zone: 'rivira' }; X.escTick(A, E.stats(A));
+  A.wd.escN = 14; A.loc = { town: true }; finM();
   t('第 15 趟稱號', A.wd.escN === 15 && (A.wd.escT || []).includes('公會指名的護衛'));
   const nTitle = A.log.filter((l) => /公會指名的護衛/.test(l.s)).length;
-  A.wd.escN = 14; A.loc = { town: true }; e = mkE('merchant', 18); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 18, zone: 'rivira' }; X.escTick(A, E.stats(A));
+  A.wd.escN = 14; A.loc = { town: true }; finM();
   t('稱號不重複', A.wd.escT.filter((x) => x === '公會指名的護衛').length === 1 && A.log.filter((l) => /公會指名的護衛/.test(l.s)).length === nTitle);
 }
 // 地面主動放棄：日誌是【護衛】退掉，不是【護衛失敗】

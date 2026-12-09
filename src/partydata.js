@@ -161,7 +161,38 @@ const BALOR_RAID = {
   },
   nextN: '往 B50 的路',
 };
-const SHARED_LORDS = { 27: AMPHIS_RAID, 37: UDAEUS_RAID, 49: BALOR_RAID };
+const VOIDGAZE_RAID = {
+  f: 60, zone: 'lair', k: 'voidgaze', feat: 'voidgaze',
+  n: '深淵之瞳', lv: 62, title: '無圖地帶的監視者',
+  hp: 2800000, atk: 620, def: 150, spd: 52, dex: 240,
+  respawnDays: 70,
+  regen: { fight: .001, idle: .016, steam: .06 },
+  atkGap: 1.05,
+  phases: [
+    { at: 1, n: '第一階段', gapK: 1, atkK: 1 },
+    { at: .55, n: '第二階段・裂縫睜眼', gapK: .65, atkK: 1.28 },
+    { at: .2, n: '第三階段・深淵凝視', gapK: .45, atkK: 1.55 },
+  ],
+  moves: {
+    slam: { n: '裂縫塌陷', tell: '紫晶裂縫開始往內塌——（{t} 秒後全體砸落！）', verb: '整條裂縫砸了下來', t: 2.7, k: 2.9, aoe: 1, int: 0, st: { stun: [.55, 2] }, every: [16, 12, 9] },
+    roar: { n: '無瞳視線', tell: '虛空中央的眼睛對準全場——（{t} 秒後黑光掃過，打斷牠！）', verb: '沒有瞳孔的視線壓碎空氣', t: 2.7, k: .9, aoe: 1, int: 1, mag: 1, st: { slow: [.8, 6], burn: [.5, 8] }, every: [0, 18, 12] },
+    summon: { n: '喚出紫晶巨像', tell: '裂縫深處有東西在爬……（{t} 秒後紫晶巨像湧出）', t: 2.2, int: 0, every: [0, 30, 22] },
+    howl: { n: '點名凝視', tell: '眼睛盯上血最少的人——（{t} 秒後凝視轟擊）', verb: '視線像釘子一樣釘了下去', t: 2.1, k: 3.6, mag: 1, tg: 'weak', int: 1, every: [22, 15, 0] },
+    steam: { n: '深淵再生', tell: '虹膜的裂紋自己合上——（{t} 秒內打斷，否則大量再生！）', t: 4.6, int: 1, every: [0, 0, 24] },
+  },
+  summonMons: ['cryshulk', 'cryshulk', 'riftw'],
+  exc: { join: 7, share: 9, last: 5, minShare: .02 },
+  loot: { shard: '深淵之瞳的外殼', fang: '深淵之瞳的虹膜', hide: '深淵之瞳的外殼' },
+  lines: {
+    wake: '裂縫中央，一隻沒有瞳孔的眼睛慢慢睜開。公會的地圖，到這裡就畫完了。',
+    enter: '你走到深淵的中央。腳下的紫晶在跳——有什麼東西在看著你。',
+    idle: '深淵空了。那隻眼睛已經閉上。',
+    flee: '你們退出了深淵。背後那道縫，還是半開著……',
+    regen: '沒有人在戰鬥——虹膜上的裂紋自己合了起來。',
+  },
+  nextN: '已知世界的盡頭（目前到此為止）',
+};
+const SHARED_LORDS = { 27: AMPHIS_RAID, 37: UDAEUS_RAID, 49: BALOR_RAID, 60: VOIDGAZE_RAID };
 
 // ---------------- 歌利亞（B17 嘆息大廳的樓層主）----------------
 // 全伺服器共用一隻；HP 共用，傷害累加。數值是「Lv.2～3 的四人隊伍」的強度（sim 校準）
@@ -260,4 +291,4 @@ const SIM_ALLIES = [
   { id: 'sim_c', n: '模擬治療', wt: 'mage', role: 'heal', pers: 'gentle' },
 ];
 
-module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };
+module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };
