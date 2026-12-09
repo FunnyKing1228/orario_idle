@@ -1,46 +1,48 @@
-// 神匠深層進化：每件紅裝都能進化（難度依來源樓層；早期六件保留專用被動敘事）
+// 神匠深層進化：B40 起開放；工錢千萬級；每件紅裝都能進化
 'use strict';
 const H = require('./hooks');
 const I = require('./items');
 const X = H.api;
 
-// 早期六件：專用深層被動（對熔岩／冰／闇／競技場）
+const UNLOCK_F = 40; // 到過 B40 才開神匠進化
+
+// 早期六件：專用深層被動（對熔岩／冰／闇／競技場）——工錢皆 ≥1000 萬
 const SPECIAL = [
   {
     from: '暗道獵手', pas: 'ambush2', n: '深層・夜襲手套',
     d: '暗道獵手浸過闇之森的蛾鱗。就算獵物已經醒了，也能從死角補一刀。',
-    need: { '金核': 8, '蒼晶': 24, '晶狼的牙': 4, '硬甲獸的甲片': 6 },
-    cost: 800000, minF: 28, band: 14,
+    need: { '金核': 14, '蒼晶': 48, '晶狼的牙': 6, '硬甲獸的甲片': 8 },
+    cost: 12000000, minF: 40, band: 14,
   },
   {
     from: '苔光步靴', pas: 'first2', n: '深層・破霜踏靴',
     d: '靴底嵌了永不融化的碎晶。冰原上也能踩出第一道光。',
-    need: { '金核': 6, '蒼晶': 20, '火蜥蜴的鱗': 3, '藍蝶的翅膀': 2 },
-    cost: 600000, minF: 25, band: 12,
+    need: { '金核': 12, '蒼晶': 40, '火蜥蜴的鱗': 5, '藍蝶的翅膀': 4 },
+    cost: 10000000, minF: 40, band: 12,
   },
   {
     from: '藍蝶的耳墜', pas: 'lure2', n: '深層・選蝶耳墜',
     d: '鱗粉被煉過，只引得動稀奇的、吃過魔石的。熔岩裡也不再因為多引怪而被多烤。',
-    need: { '金核': 8, '蒼晶': 22, '藍蝶的翅膀': 4, '地獄犬的火焰袋': 2 },
-    cost: 750000, minF: 28, band: 13,
+    need: { '金核': 14, '蒼晶': 44, '藍蝶的翅膀': 6, '地獄犬的火焰袋': 3 },
+    cost: 11000000, minF: 40, band: 13,
   },
   {
     from: '硬甲獸的背殼', pas: 'shell2', n: '深層・玄甲背殼',
     d: '背殼補了熔岩魔像的核粉，競技場的潮湧也能多擋幾下。',
-    need: { '金核': 10, '蒼晶': 28, '硬甲獸的甲片': 10, '熔岩魔像的核': 2 },
-    cost: 1000000, minF: 37, band: 16,
+    need: { '金核': 18, '蒼晶': 56, '硬甲獸的甲片': 12, '熔岩魔像的核': 3 },
+    cost: 15000000, minF: 40, band: 16,
   },
   {
     from: '大廳之王的戒指', pas: 'king2', n: '深層・不退深戒',
     d: '戒面嵌進白宮的耳骨碎片。殺意疊得更深，被打斷也不那麼容易散。',
-    need: { '金核': 8, '蒼晶': 24, '幼龍的鱗片': 3, '地獄犬的牙': 3 },
-    cost: 850000, minF: 36, band: 15,
+    need: { '金核': 16, '蒼晶': 50, '幼龍的鱗片': 5, '地獄犬的牙': 4 },
+    cost: 13000000, minF: 40, band: 15,
   },
   {
     from: '蜥蜴之心', pas: 'tail2', n: '深層・再生心墜',
     d: '墜飾裡的魔石重新搏動。撐過致命傷時，血能回到一半。',
-    need: { '金核': 6, '蒼晶': 18, '火蜥蜴的鱗': 4, '藍蝶的翅膀': 2 },
-    cost: 550000, minF: 25, band: 12,
+    need: { '金核': 12, '蒼晶': 36, '火蜥蜴的鱗': 6, '藍蝶的翅膀': 3 },
+    cost: 10000000, minF: 40, band: 12,
   },
 ];
 
@@ -54,19 +56,21 @@ const PAS_EVO = {
 
 // 依來源樓層挑素材包（越深越貴、越難凑）
 function matPack(f) {
-  if (f <= 12) return { '硬甲獸的甲片': 6 + Math.floor(f / 3), '幼龍的鱗片': 2 };
-  if (f <= 27) return { '火蜥蜴的鱗': 3 + Math.floor((f - 19) / 3), '藍蝶的翅膀': 2 };
-  if (f <= 37) return { '晶狼的牙': 3, '硬甲獸的甲片': 4, '地獄犬的牙': 2 };
-  if (f <= 45) return { '熔岩魔像的核': 1, '地獄犬的火焰袋': 2, '霜狼的毛皮': 3 };
-  return { '熔岩魔像的核': 2, '霜狼的毛皮': 4, '藍蝶的翅膀': 3 };
+  if (f <= 12) return { '硬甲獸的甲片': 8 + Math.floor(f / 3), '幼龍的鱗片': 3 };
+  if (f <= 27) return { '火蜥蜴的鱗': 4 + Math.floor((f - 19) / 3), '藍蝶的翅膀': 3 };
+  if (f <= 37) return { '晶狼的牙': 4, '硬甲獸的甲片': 6, '地獄犬的牙': 3 };
+  if (f <= 45) return { '熔岩魔像的核': 2, '地獄犬的火焰袋': 3, '霜狼的毛皮': 4 };
+  return { '熔岩魔像的核': 3, '霜狼的毛皮': 5, '藍蝶的翅膀': 4 };
 }
 
 function autoEvo(N) {
   const f = N.f, deep = f >= 19;
-  const gold = deep ? 10 + Math.floor((f - 19) / 3) : 5 + Math.floor(f / 3);
-  const blue = deep ? 28 + (f - 19) * 2 : 16 + f;
-  const cost = deep ? 900000 + (f - 19) * 80000 : 400000 + f * 40000;
-  const minF = deep ? Math.min(50, f + 2) : Math.min(40, 22 + Math.floor(f / 2));
+  const gold = deep ? 16 + Math.floor((f - 19) / 2) : 10 + Math.floor(f / 2);
+  const blue = deep ? 48 + (f - 19) * 3 : 32 + f * 2;
+  // 工錢：早期紅裝約 1000–1400 萬；深層來源再往上爬到兩千萬級
+  const cost = deep ? 14000000 + (f - 19) * 500000 : 10000000 + f * 300000;
+  // 一律 B40 才開；更深來源的件仍可要求再深一點（但不低於 40）
+  const minF = Math.max(UNLOCK_F, deep ? Math.min(55, f + 2) : UNLOCK_F);
   const band = Math.min(25, I.bandOf(f) + (deep ? 3 : 4));
   const pas2 = PAS_EVO[N.pas];
   if (!pas2 || !I.PASSIVE[pas2]) return null;
@@ -91,6 +95,30 @@ const EVO = Object.values(byFrom);
 const hasSmith = (c) => !!(c.dev && c.dev.includes('smith'));
 const evoCost = (c, e) => (hasSmith(c) ? Math.round(e.cost * .5) : e.cost);
 
+// 第一次達到 B40：簡短解鎖劇情（只講一次）
+function openStory(c) {
+  if (!c || (c.maxFloor || 1) < UNLOCK_F || c.mythevoOpen) return false;
+  c.mythevoOpen = 1;
+  X.log(c, 'sys feat', '工房爐火旁，滿手灼傷的匠人抬起頭：「……你到過 B40 了？那下面的神匠，跟上面不是同一回事。」');
+  X.log(c, 'sys', '「拿金核、蒼晶，再加一點深層的材——我可以幫你『再鍛』一回。價錢不便宜：一開始就是千萬。」');
+  X.log(c, 'loot q-myth', '✦ 工房開放「神匠進化」。回地面的工坊看看。');
+  try {
+    const W = require('./world');
+    if (W && typeof W._api === 'function') {
+      const api = W._api();
+      if (api && api.inbox) api.inbox(c, '【工房】匠人捎來口信：到過 B40 的人，開放「神匠進化」——用深層素材重鍛紅裝。工錢從千萬起跳。', 'loot ev');
+    }
+  } catch (_) { /* */ }
+  try { require('./hooks').run('charDirty', c); } catch (_) { /* */ }
+  return true;
+}
+
+function unlocked(c) {
+  if ((c.maxFloor || 1) < UNLOCK_F) return false;
+  openStory(c); // 已達門檻但還沒聽過劇情的（含舊存檔）補講一次
+  return true;
+}
+
 function findIt(c, id) {
   id = String(id);
   for (const sl of I.SLOTS) {
@@ -105,6 +133,7 @@ function findIt(c, id) {
 function canEvo(c, it) {
   if (!it || it.q !== 'myth' || it.evo) return null;
   const e = byFrom[it.n]; if (!e) return null;
+  if (!unlocked(c)) return { e, why: `要先到過 B${UNLOCK_F}，工房才肯動神匠的深層重鍛。` };
   if ((c.maxFloor || 1) < e.minF) return { e, why: `要先到過 B${e.minF}。` };
   for (const [n, q] of Object.entries(e.need)) {
     const have = ((c.mats || {})[n] || 0) + ((c.bag || {})[n] || 0);
@@ -125,6 +154,7 @@ function takeMat(c, n, q) {
 function evolve(c, id) {
   if (!c.loc || !c.loc.town || c.trip) return '要在地面的工房才能進化神匠。';
   if (c.mons && c.mons.length) return '戰鬥中不能進化。';
+  if (!unlocked(c)) return `要先到過 B${UNLOCK_F}，工房才肯動神匠的深層重鍛。`;
   const r = findIt(c, id); if (!r) return '找不到這件裝備。';
   const chk = canEvo(c, r.it); if (!chk || !chk.e) return '這件神匠不能進化（或已經進化過了）。';
   if (chk.why) return chk.why;
@@ -150,6 +180,7 @@ function evolve(c, id) {
 
 function listFor(c) {
   const out = [];
+  if (!unlocked(c)) return out;
   const push = (it, worn) => {
     const chk = canEvo(c, it);
     if (!chk || !chk.e) {
@@ -169,7 +200,13 @@ function listFor(c) {
   return out;
 }
 
-H.on('view', (c) => ({ mythevo: { list: listFor(c), smith: hasSmith(c), n: EVO.length } }));
+H.on('enterFloor', (c, f) => {
+  if ((c.maxFloor || 1) >= UNLOCK_F || f >= UNLOCK_F) openStory(c);
+});
+H.on('view', (c) => {
+  const open = unlocked(c);
+  return { mythevo: { list: open ? listFor(c) : [], smith: hasSmith(c), n: EVO.length, open, gate: UNLOCK_F } };
+});
 H.on('command', (c, m) => (m.a === 'mythevo' ? evolve(c, m.id) : undefined));
 
-module.exports = { EVO, SPECIAL, PAS_EVO, evolve, canEvo, listFor, evoCost, byFrom };
+module.exports = { EVO, SPECIAL, PAS_EVO, UNLOCK_F, evolve, canEvo, listFor, evoCost, byFrom, unlocked, openStory };
