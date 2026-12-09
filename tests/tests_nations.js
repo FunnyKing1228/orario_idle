@@ -1,0 +1,55 @@
+'use strict';
+// 外國有競爭力（使用者 12-09「其他國家跟雜魚一樣」）：國力照歐拉麗的幾成、會追趕、有高手、戰爭的帶頭者是高手、挖角、收購單、搶特別種
+const ROOT = require('path').join(__dirname, '..');
+process.env.DATA_DIR = __dirname + '/P_nations_tmp';
+const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), WD = require(ROOT + '/src/worlddata'), NM = require(ROOT + '/src/named');
+let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+let seed = 3; E.setRandom(() => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648));
+const world = { chars: {} };
+const c = E.newChar('na', 'na', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; world.chars.na = c;
+H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure(); c.wd = c.wd || {}; WM._pvp.lightView(c); c.wd.god = 'hestia';
+const W = WM.W, N2 = WM._nat2, S = WM._nat.natW(), ks = Object.keys(WD.NATIONS), O = N2.orPower();
+// 1. 國力
+t('每一國的國力約是歐拉麗的 R 成（不再是十分之一）', ks.every((k) => Math.abs(N2.natPower(k) / O - WD.NAT_POWER[k].R) < .05), ks.map((k) => (N2.natPower(k) / O).toFixed(2)));
+t('歐拉麗仍是第一', ks.every((k) => N2.natPower(k) < O));
+const V = WM._nat.natView ? WM._nat.natView() : null;
+// 2. 追趕：國力被打低，會慢慢追回來；R 自己慢慢長、有上限
+{ const s = S.kaios, k0 = s.k; s.k = k0 * .5; const p0 = N2.natPower('kaios'); for (let d = 0; d < 20; d++) N2.natGrow();
+  t('落後了會追趕', N2.natPower('kaios') > p0 * 1.3, [p0, N2.natPower('kaios')]);
+  for (let d = 0; d < 400; d++) N2.natGrow(); t('R 慢慢長、不超過上限', s.R <= WD.NAT_POWER.kaios.Rmax + 1e-9 && s.R > WD.NAT_POWER.kaios.R, s.R); }
+// 3. 高手跟著國力長
+{ const s = S.rakia, lv0 = N2.natElites('rakia')[0].lv; s.R = WD.NAT_POWER.rakia.R + .31; t('國力目標高了，高手升級（每 0.15 一級）', N2.natElites('rakia')[0].lv === Math.min(7, lv0 + 2), [lv0, N2.natElites('rakia')[0].lv]);
+  s.R = 2; t('高手最多 Lv.7', N2.natElites('rakia').every((e) => e.lv <= 7)); s.R = WD.NAT_POWER.rakia.R; }
+// 4. 戰爭的對手：最後一個是叫得出名字的高手
+{ const foes = N2.nwFoes('rakia', false);
+  const cap = foes[foes.length - 1] || {}, top = Math.max(...N2.natElites('rakia').map((e) => e.lv));
+  t('帶頭的是高手（有稱號、名字、等級＝最強的高手）', cap.elite === 1 && /「.+」/.test(cap.n) && cap.lv === top, cap);
+  t('兵的等級照「訓練過的平均」（拉基亞不再是 Lv.1）', foes.slice(0, 4).every((e) => e.lv >= 2), foes.map((e) => e.lv)); }
+// 5. 挖角：只挖沒有真人玩家的眷族；人不在城裡；回來會變強
+{ const R0 = E.H ? null : null; WD.NAT_POWER.altena.poach = 1e9; const rnd0 = H.api.rnd;
+  for (const n of W.npcs) if (n.st === 'abroad') { n.st = 'town'; n.abroad = null; }
+  W.npcs.filter((n) => n.lv >= 3 && n.st !== 'dead').slice(0, 30).forEach((n) => { n.st = 'town'; });
+  N2.poachDaily(); const ab = W.npcs.filter((n) => n.st === 'abroad');
+  t('挖走了一個 Lv.3 以上', ab.length === 1 && ab[0].lv >= 3, ab.map((n) => [n.n, n.lv]));
+  const n = ab[0];
+  if (n) {
+    t('不是玩家的眷族', n.fam !== 'hestia');
+    t('人不在城裡（不算眷族成員）', !W.npcs.filter((x) => x.fam === n.fam && x.st !== 'dead' && x.st !== 'abroad').includes(n));
+    t('上新聞', W.news.some((x) => x.s.includes(n.n) && /挖角/.test(x.s)));
+    const lv0 = n.lv, e0 = n.exc; n.abroad.back = 0; N2.poachDaily();
+    t('到期回來：回到城裡、偉業多了一截', n.st === 'town' && !n.abroad && (n.lv > lv0 || n.exc > e0), [n.st, lv0, n.lv, e0, n.exc]);
+  }
+  WD.NAT_POWER.altena.poach = .35; }
+// 6. 收購單：在懸賞板上、價錢 ×1.6、到期有新聞
+{ W.bounties = W.bounties.filter((b) => !b.nat); WD.NAT_POWER.kaios.buy = 1e9; N2.natBuyDaily(); WD.NAT_POWER.kaios.buy = .5;
+  const b = W.bounties.find((x) => x.nat && !x.done);
+  t('外國收購單貼在懸賞板', b && b.kind === 'mat' && b.who === WD.NATIONS[b.nat].n && /收購/.test(b.goal), b);
+  if (b) { b.until = W.sec - 1; WM._hourly(); t('到期沒人交：上新聞', W.news.some((x) => /收購單到期/.test(x.s))); } }
+// 7. 外國高手搶特別種
+{ const A = WM._api(); const sc = NM.S(); sc.list = [];
+  const api = WM._api; WM._api = () => ({ ...api(), natHunter: () => ({ k: 'telskyura', nat: '特爾斯庫拉', n: '娜爾・梵蒂', title: '迦梨的雙刃', lv: 6 }) });
+  const N = NM.birth(0); WM._api = api;
+  t('特別種被外國高手盯上：寫在傳聞、時間變短', N && N.rival && N.until <= W.sec + 1800 + 1 && W.news.some((x) => /娜爾・梵蒂/.test(x.s)), N);
+  if (N) { NM.gone(N, null); t('沒人搶到：被外國高手搶先打倒', W.news.some((x) => /搶先打倒/.test(x.s) && x.s.includes('特爾斯庫拉'))); } }
+console.log(`nations: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

@@ -854,7 +854,7 @@
           if (Wh.last && Wh.st !== 'on') h += `<div class="small">上一次（第 ${Wh.last.d} 天）：${Wh.last.rank.map((x, i) => `${i + 1}. ${esc(x.n)}`).join('　')}${Wh.last.fam && Wh.last.fam.length ? `<div class="dim small">眷族：${Wh.last.fam.map((x, i) => `${i + 1}. ${esc(x.n)}`).join('　')}</div>` : ''}${Wh.last.top.length ? `<div class="dim small">歐拉麗貢獻：${Wh.last.top.map((x) => esc(x.n)).join('、')}</div>` : ''}</div>`;
         }
         h += `<div class="wnats">${N.list.map((x, i) => `<div class="wnat ${x.me ? 'me' : ''}"><div class="wch"><span class="wrkp">${i + 1}</span><b>${esc(x.n)}</b><span class="dim small">${esc(x.god)}</span><span class="sp"></span>${x.me ? '<span class="gold small">我們的城市</span>' : `<span class="small ${x.rel >= 10 ? 'green' : x.rel <= -20 ? 'red' : ''}">${esc(x.relN)}</span>`}</div>
-          <div class="small">有恩惠的人 ${fmt(x.pop)}・平均 Lv.${x.avg.toFixed(2)}・國力 ${fmt(x.pow)}</div><div class="dim small">${esc(x.d)}</div></div>`).join('')}</div>`;
+          <div class="small">有恩惠的人 ${fmt(x.pop)}・平均 Lv.${x.avg.toFixed(2)}・國力 ${fmt(x.pow)}${x.trend ? ` <span class="${x.trend > 0 ? 'red' : 'green'} small">${x.trend > 0 ? '▲' : '▼'}${Math.abs(x.trend)}%</span>` : ''}</div>${x.el && x.el.length ? `<div class="small">高手：${x.el.map((e) => `「${esc(e.t)}」${esc(e.n)} <b>Lv.${e.lv}</b>`).join('・')}</div>` : ''}${x.abroad && x.abroad.length ? `<div class="dim small">從歐拉麗請去的：${x.abroad.map(esc).join('、')}</div>` : ''}<div class="dim small">${esc(x.d)}</div></div>`).join('')}</div>`;
         if (N.news.length) h += '<div class="cardh">外面的消息</div>' + N.news.map((n) => `<div class="wnews k-nat"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
         return h;
       }
@@ -897,7 +897,7 @@
       case 'bounty': {
         let h = '<div class="dim small">公會的懸賞板。別的冒險者也盯著這些委託。</div>';
         { const Nm = WH.named; // Y3 傳聞中的特別個體
-          if (Nm && Nm.list.length) h += `<div class="cardh">傳聞中的個體</div>` + Nm.list.map((N) => `<div class="wbnt"><div class="wch"><b class="${N.up >= 2 ? 'red' : 'gold'}">${esc(N.n)}</b><span class="dim small">B${N.f}「${esc(N.zn)}」${N.up >= 2 ? '・遠遠超出這一層' : '・比同類強上一截'}</span><span class="sp"></span><span class="dim small">剩約 ${mins(N.left)}</span></div>
+          if (Nm && Nm.list.length) h += `<div class="cardh">傳聞中的個體</div>` + Nm.list.map((N) => `<div class="wbnt"><div class="wch"><b class="${N.up >= 2 ? 'red' : 'gold'}">${esc(N.n)}</b><span class="dim small">B${N.f}「${esc(N.zn)}」${N.up >= 2 ? '・遠遠超出這一層' : '・比同類強上一截'}</span><span class="sp"></span><span class="dim small">剩約 ${mins(N.left)}</span></div>${N.rival ? `<div class="small red">${esc(N.rival)}</div>` : ''}
             <div class="row">${N.hunt ? '<span class="gold small">你正在找牠</span>' : ''}<button class="btn small ${N.hunt ? '' : 'primary'}" data-wa="nm_hunt" data-wid="${N.id}" ${dis(!N.can, `還沒到過 B${N.f}`)}>${N.hunt ? '回到那裡' : '去找牠'}</button></div></div>`).join('');
           if (Nm && Nm.hist.length) h += `<div class="dim small">${Nm.hist.map((x) => {
             const mine = x.by && Nm.me && x.by === Nm.me;

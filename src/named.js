@@ -40,6 +40,9 @@ function birth(b) {
   const N = { id: 'nm' + (++sc.seq), k, f, z: ar.k, up, n: `「${A.pick(EPI)}」${D.MON[k].n}`, until: A.W.sec + A.DAY * NM.life, at: A.W.sec };
   sc.list.push(N);
   A.addNews(`【傳聞】${fill(A.pick(LINES.rumor), { f, z: zoneN(f, ar.k), n: N.n })}`, 'bounty');
+  // 外國的高手也盯上了：牠待不了那麼久（高手大約半天到一天後就會下去收拾牠）
+  const R = A.natHunter && A.natHunter(f);
+  if (R) { N.rival = R; N.until = Math.min(N.until, A.W.sec + A.DAY * (.5 + A.rnd() * .5)); A.addNews(`【傳聞】${R.nat}的「${R.title}」${R.n}（Lv.${R.lv}）也聽說了 ${N.n} 的事，正往 B${f} 去。`, 'bounty'); }
   return N;
 }
 // 每個世界小時：過期的離開；沒有的段落照冷卻生一隻（只生在有人到得了的段落）
@@ -62,7 +65,8 @@ function gone(N, by) {
   sc.list = sc.list.filter((x) => x !== N);
   sc.next[bandOf(N.f)] = A.W.sec + A.DAY * (NM.cdMin + A.rnd() * (NM.cdMax - NM.cdMin));
   sc.hist = [...sc.hist, { n: N.n, f: N.f, by: by ? by.name : null, d: A.clock().day }].slice(-6);
-  if (!by) { const fams = Object.keys(require('./worlddata').FAMS).filter((k) => k !== 'thanatos'); A.addNews(`【傳聞】${fill(A.pick(LINES.gone), { f: N.f, n: N.n, fam: A.famN(A.pick(fams)) })}`, 'bounty'); }
+  if (!by && N.rival) A.addNews(`【傳聞】${N.rival.nat}的${N.rival.n}搶先打倒了 B${N.f} 的 ${N.n}，把牠的角帶回國去了。歐拉麗的冒險者晚了一步。`, 'bounty');
+  else if (!by) { const fams = Object.keys(require('./worlddata').FAMS).filter((k) => k !== 'thanatos'); A.addNews(`【傳聞】${fill(A.pick(LINES.gone), { f: N.f, n: N.n, fam: A.famN(A.pick(fams)) })}`, 'bounty'); }
   for (const c of A.chars()) if (c.nmHunt === N.id) c.nmHunt = null;
 }
 
@@ -118,7 +122,7 @@ function hunt(c, id) {
 H.on('command', (c, m) => (m.a === 'nm_hunt' ? hunt(c, String(m.id)) : undefined));
 H.on('worldView', (c) => {
   const A = X(), sc = S(), d = A.wdOf(c);
-  return { named: { list: sc.list.map((N) => ({ id: N.id, n: N.n, f: N.f, zn: zoneN(N.f, N.z), up: N.up, left: Math.max(0, Math.round((N.until - A.W.sec) / 60)), can: (c.maxFloor || 1) >= N.f, hunt: c.nmHunt === N.id })), hist: sc.hist.slice(-3).reverse(), titles: (d.nmT || []).slice(), nmN: d.nmN || 0, me: c.name } };
+  return { named: { list: sc.list.map((N) => ({ id: N.id, n: N.n, f: N.f, zn: zoneN(N.f, N.z), up: N.up, rival: N.rival ? `${N.rival.nat}的${N.rival.n}（Lv.${N.rival.lv}）也在找牠` : null, left: Math.max(0, Math.round((N.until - A.W.sec) / 60)), can: (c.maxFloor || 1) >= N.f, hunt: c.nmHunt === N.id })), hist: sc.hist.slice(-3).reverse(), titles: (d.nmT || []).slice(), nmN: d.nmN || 0, me: c.name } };
 });
 
 module.exports = { NM, NM_TITLE, LINES, S, birth, hour, gone, spawned, hunt, bandOf };

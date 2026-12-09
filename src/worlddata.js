@@ -1168,6 +1168,14 @@ const NEWFAMS = {
     up: ['……不錯。', '你的眼睛變利了。', '像雪狼一樣。', '……雪化了一點。', '……很好。', '……你的箭，越來越準了。', '……冬天的獵人，就該這樣。', '……（她點了點頭）'], den: '這孩子是好獵人，取個冬天的名字吧。' }),
 };
 
+// 各國的高手與國力（使用者 12-09：外國不該像雜魚）。R：國力目標是歐拉麗的幾成（會隨時間、輸贏慢慢變）；
+// el：叫得出名字的高手（等級會跟著國力長）；poach：挖角的積極度；buy：收購單的積極度
+const NAT_POWER = {
+  rakia:     { R: .55, Rmax: .9,  poach: .2,  buy: .1, el: [['戰神的長槍', '馬克西姆・瓦格', 5, 'spear'], ['鐵蹄將軍', '洛倫佐・凱勒', 4, 'sword'], ['第七軍團長', '塔多爾', 4, 'heavy']] },
+  telskyura: { R: .5,  Rmax: .85, poach: .15, buy: .1, el: [['迦梨的雙刃', '娜爾・梵蒂', 6, 'dagger'], ['血祭的鬥士', '卡拉・梵蒂', 6, 'heavy'], ['戰場的蛇', '伊瑪', 5, 'spear']] },
+  altena:    { R: .45, Rmax: .85, poach: .35, buy: .3, el: [['大賢者', '歐利歐斯・范恩', 6, 'staff'], ['九重詠唱', '瑟菲拉', 5, 'staff'], ['魔導兵團長', '赫曼・克羅斯', 5, 'sword']] },
+  kaios:     { R: .35, Rmax: .75, poach: .25, buy: .5, el: [['砂海的商王', '阿齊茲', 4, 'dagger'], ['駝隊的護衛長', '薩拉丁・哈米', 5, 'sword'], ['風蝕的弓手', '法麗達', 4, 'dagger']] },
+};
 const NAT_REL = (r) => (r >= 40 ? '友好' : r >= 10 ? '良好' : r > -20 ? '普通' : r > -50 ? '緊張' : '敵對');
 
 // 回到淺層：曾經要命的地方，現在一路碾過去（{m} 怪物）
@@ -1178,4 +1186,4 @@ const FAME = {
   4: ['你走過北大街，好幾個冒險者停下來跟你點頭。{n} 也在裡面，臉有點紅。', '公會職員把你的文件直接拿到最前面：「{a}的手續，優先處理。」', '一個年輕的冒險者鼓起勇氣問你，要怎麼樣才能變得跟你一樣強。', '吟遊詩人在廣場上唱著某個 Lv.4 冒險者的事。歌詞裡的那個人，好像是你。', '小吃攤的老闆不收你的錢：「上次怪物祭，是你擋下來的吧？」', '{n} 一路跟在你後面走了兩條街，最後還是沒敢開口。', '別的眷族的主神在路上停下來，饒有興味地打量你。', '有新人在公會門口抄你的裝備搭配，抄得很認真。'],
   5: ['你一走進廣場，喧鬧聲就小了一截。有人小聲說：「是『{a}』……第一級冒險者。」', '別的眷族的團長遠遠地跟你打了招呼。{n} 站在他後面，不敢抬頭。', '酒館老闆把你最常坐的位子擦得特別乾淨，誰都不准坐。', '巴別塔前圍了一圈人，只是為了看你一眼。{fam}的名字被喊得很響。', '公會長親自出來跟你握手，手心全是汗。', '{n} 把自己的武器擦得發亮，就為了在你經過時看起來像樣一點。', '街上的吟遊詩人換了新歌，主角叫「{a}」。你假裝沒聽到。', '你去買藥水，店裡其他的客人全部自動往旁邊讓開。'],
 };
-module.exports = { HOME_MS, DONATE, FRANK_GATE, NEWFAMS, NATIONS, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN, XENOS_GIFT };
+module.exports = { HOME_MS, DONATE, FRANK_GATE, NEWFAMS, NATIONS, NAT_POWER, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN, XENOS_GIFT };
