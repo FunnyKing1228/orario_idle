@@ -325,6 +325,8 @@ function defeat(c, a) {
   S.lastKiller = lastName; S.lastDay = P.today();
   // 打完就能下去：找到大廳、被擋在這裡的人，路馬上就通了
   for (const x of P.chars()) if (x.maxFloor === F && x.lordHint && x.lordHint[F]) { try { require('./engine').explore(x, F, require('./data').exploreNeed(F)); } catch (e) { /* */ } }
+  // 遠征隊卡在大廳：defeat 不發 kill，巢又不刷怪——開路後要主動接續（cmdexp.lead）
+  try { H.run('bossDown', F); } catch (e) { /* */ }
   S.hist.push({ day: S.lastDay, by: lastName, names, secs: Math.round(f.t) }); S.hist = S.hist.slice(-10);
   S.fight = null; S.signup = []; S.got = {};
 }

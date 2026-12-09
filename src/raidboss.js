@@ -273,6 +273,8 @@ function defeat(c, a) {
   P.news(`【討伐】${names.join('、') || c.name} 打倒了 B${F} 的樓層主「${G.n}」！最後一擊：${lastName}。${G.nextN}打開了（大約第 ${day} 天重生）。`);
   S.lastKiller = lastName; S.lastDay = P.today();
   for (const x of P.chars()) if (x.maxFloor === F && x.lordHint && x.lordHint[F]) { try { require('./engine').explore(x, F, require('./data').exploreNeed(F)); } catch (e) { /* */ } }
+  // 遠征隊卡在樓層主巢：defeat 不發 kill，巢 noSpawn——開路後接續（cmdexp.lead）
+  try { H.run('bossDown', F); } catch (e) { /* */ }
   S.hist.push({ day: S.lastDay, by: lastName, names, secs: Math.round(f.t) }); S.hist = S.hist.slice(-10);
   S.fight = null; S.signup = []; S.got = {};
 }

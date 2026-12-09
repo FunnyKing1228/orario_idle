@@ -94,6 +94,16 @@ t('還有怪的時候不下令', !c.trip); c.mons = [];
   t('歌利亞擋路：指揮官帶大家進大廳', toHall, [c.trip, c.loc]);
   t('他的命令有寫', c.log.some((l) => (l.s || '').includes('進大廳')));
   BS._state().alive = al0; c.maxFloor = mf0; c.lordHint = lh0; c.trip = null; c.loc = { f: 21, zone: D.FLOORS[21].areas[0].k }; c.mons = []; }
+// 6c. 遠征途中打倒樓層主後要繼續往下（defeat 不發 kill、大廳 noSpawn → 以前會卡死）
+{ const BS = require(ROOT + '/src/boss'); const al0 = BS._state().alive, mf0 = c.maxFloor, lh0 = c.lordHint, n0 = c.log.length;
+  BS._state().alive = true; BS._state().hp = BS._state().maxhp || 1;
+  c.trip = null; c.mons = []; c.maxFloor = 17; c.lordHint = { 17: 1 }; c.loc = { f: 17, zone: 'hall' }; c.state = 'hunt';
+  x.cmd.t = W.sec; // 剛進大廳下過令：若仍吃 gap 就會再卡死
+  BS.defeat(c, null);
+  const cont = (c.trip && c.trip.to === 18) || (c.loc && c.loc.f === 18);
+  t('打倒歌利亞後遠征繼續往 B18', cont && c.maxFloor >= 18, [c.trip, c.loc, c.maxFloor]);
+  t('打倒後有「路通了」的命令', c.log.slice(n0).some((l) => /路通了/.test(l.s || '')), c.log.slice(n0).map((l) => l.s));
+  BS._state().alive = al0; c.maxFloor = mf0; c.lordHint = lh0; c.trip = null; c.loc = { f: 21, zone: D.FLOORS[21].areas[0].k }; c.mons = []; }
 // 7. 撤退：補給見底、HP 低、沒藥
 x.sup = 0; c.potions = 0; c.hp = 1; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
 t('撐不住：撤退', c.trip && c.trip.to === 0, c.trip); c.trip = null; c.loc = { f: 21, zone: 'main' }; x.sup = 30; c.hp = 100;

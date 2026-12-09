@@ -170,17 +170,30 @@ function cancel(c) {
 }
 
 // 遠征中：每打倒一隻怪看一次（戰鬥中不動）
+// 樓層主戰走 boss.js／raidboss.defeat，不發 kill；巢穴又 noSpawn——打完若不主動下令就永遠卡在房間裡。
 function lead(c) {
   const P = PX(), x = P.pexpOf(c); if (!x || !x.cmd || !c.loc || c.loc.town || c.trip || !c.loc.f) return;
   if ((c.mons || []).length) return;
-  const A = X(), sec = A.W.sec || 0; if (sec - (x.cmd.t || 0) < CX.gap) return;
+  const A = X(), sec = A.W.sec || 0;
   const f = c.loc.f, say = (s) => { H.api.log(c, 'ev', `【${x.cmd.n}】${s}`); x.cmd.t = sec; };
-  x.cmd.fk[f] = (x.cmd.fk[f] || 0) + 1;
   const E = require('./engine'), hp = E.stats(c).maxhp;
+  const LD = D.LORDS[f];
+  const inBossNest = (LD && c.loc.zone === LD.zone) || (f === D.BOSS_FLOOR && c.loc.zone === 'hall');
+  const nestClear = inBossNest && (LD
+    ? (LD.shared ? require('./boss').passable(f) : !!(c.lords && c.lords[f]))
+    : require('./boss').passable());
+  // 樓層主巢打通：立刻往下（巢不刷怪，不能再磨練；也不吃下令間隔——否則進房後很快打死會再卡死）
+  if (nestClear && f < c.maxFloor && f < x.to) {
+    const n = f + 1;
+    say(n >= (x.to || n) ? `「路通了。下一層就是 B${n}——最後一段。」` : `「路通了。往 B${n}。」`);
+    E.goDungeon(c, n, D.FLOORS[n].areas[0].k);
+    return;
+  }
+  if (sec - (x.cmd.t || 0) < CX.gap) return;
+  x.cmd.fk[f] = (x.cmd.fk[f] || 0) + 1;
   // 撤退：補給見底、你也撐不住
   if (x.sup < 1 && (c.potions || 0) <= 0 && c.hp < hp * .4) { say('「撤退！營地留著，下次再來。」'); E.toTown(c); return; }
   // 深層的樓層主擋路：全隊圍上去（全城 raid：看 passable）
-  const LD = D.LORDS[f];
   const lordBlock = LD && f === c.maxFloor && c.lordHint && c.lordHint[f] && c.loc.zone !== LD.zone
     && (LD.shared ? !require('./boss').passable(f) : !(c.lords && c.lords[f]));
   if (lordBlock) { say(`「${D.MON[LD.k].n}就在前面。前衛擋住牠，其他人跟我上！」`); E.goDungeon(c, f, LD.zone); return; }
@@ -190,6 +203,17 @@ function lead(c) {
   if (f < c.maxFloor && f < x.to && x.cmd.fk[f] >= CX.train) { const n = f + 1; say(n >= (x.to || n) ? `「下一層就是 B${n}。最後一段了。」` : `「這一層夠了。往 B${n}。」`); E.goDungeon(c, n, D.FLOORS[n].areas[0].k); }
 }
 H.on('kill', (c) => { try { lead(c); } catch (e) { /* 遠征結束的瞬間 */ } });
+// 全城樓層主倒下：開路後讓遠征隊接續（defeat 不發 kill；順便讓 pexpKill 認目標是否已到）
+H.on('bossDown', (f) => {
+  try {
+    const A = X(), P = PX(), fl = Number(f);
+    for (const c of A.chars()) {
+      if (!c.loc || c.loc.town || c.loc.f !== fl) continue;
+      try { P.pexpKill(c); } catch (e) { /* */ }
+      try { lead(c); } catch (e) { /* */ }
+    }
+  } catch (e) { /* */ }
+});
 // 抵達目標：指揮官帶大家回去
 H.on('pexpDone', (L, x, all) => {
   if (!x.cmd) return;
