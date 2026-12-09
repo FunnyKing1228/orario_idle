@@ -70,11 +70,14 @@
     for (let i = 1; i < RK.length; i++) if (x >= RK[i]) r = i + 1;
     return { r, x, nx: RK[r], k: 1 + (CAT.spRankK || 0) * (r - 1) };
   };
+  const chantK = (ch) => 1 + Math.min(CAT.spChantCap || 4, Math.max(0, ch || 0)) * (CAT.spChantK != null ? CAT.spChantK : .35);
   const spDmgLine = (ax, k) => {
     const S = CAT.spells[k]; if (!S || !(S.k > 0) || !['hit', 'aoe', 'summon'].includes(S.t)) return '';
     const R = spRank(ax, k), matk = ax.matk || 0, spb = ax.spb || 0;
-    const base = S.t === 'summon' ? matk : matk + spb, est = Math.round(base * S.k * R.k);
+    const ck = (S.t === 'hit' || S.t === 'aoe') ? chantK(S.ch) : 1;
+    const base = S.t === 'summon' ? matk : matk + spb, est = Math.round(base * S.k * R.k * ck);
     const who = S.t === 'summon' ? '每下' : S.t === 'aoe' ? '每隻' : '';
+    const chant = ck > 1.01 ? ` × 詠唱 ${ck.toFixed(2)}` : '';
     const expr = S.t === 'summon' ? `魔攻 ${matk} × ${S.k}` : `(白值 ${spb} ＋ 魔攻 ${matk}) × ${S.k}`;
     let foe = '';
     const F = ax.foe;
@@ -82,7 +85,7 @@
       if ((F.weak || []).includes(S.el)) foe = `<div class="spdmg weak"><b>對 ${esc(F.n)} 約 ${fmt(Math.round(est * 1.5))} 點</b><span class="dim">（弱點 ×1.5）</span></div>`;
       else if ((F.res || []).includes(S.el)) foe = `<div class="spdmg res"><b>對 ${esc(F.n)} 約 ${fmt(Math.round(est * .5))} 點</b><span class="dim">（抗性 ×0.5）</span></div>`;
     }
-    return `<div class="spdmg"><b>${who}約 ${fmt(est)} 點</b><span class="dim"> ＝ ${expr}${R.r > 1 ? ` × 熟練 ${R.k.toFixed(2)}` : ''}（未算暴擊／怪防；戰歌不加咒文）</span></div>${foe}`;
+    return `<div class="spdmg"><b>${who}約 ${fmt(est)} 點</b><span class="dim"> ＝ ${expr}${R.r > 1 ? ` × 熟練 ${R.k.toFixed(2)}` : ''}${chant}（未算暴擊／怪防；戰歌不加咒文）</span></div>${foe}`;
   };
   const resSel = (ax) => { let o = ''; for (let x = 0; x <= 60; x += 5) o += `<option value="${x}" ${x === ax.res ? 'selected' : ''}>${x}%</option>`; return o; };
   // 戰術頁上的「帶著的魔法」：傷害、精神力保留、一鍵排進清單
@@ -255,7 +258,7 @@
       }
       const staffTip = ax.wt === 'staff' ? '' : `<div class="dim small">你現在是${esc((CAT.wtype && CAT.wtype[ax.wt]) || '近戰')}：咒文吃「魔攻」（多半比攻擊低），戰歌／修羅道也不加成咒文。短刀技能打幾千上萬很正常；這邊的「約 N 點」是單發咒文基準。輔助（戰歌、疾風）才是你帶魔法的主菜。</div>`;
       body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}${ax.matk != null ? `・魔攻 ${ax.matk}${ax.spb ? `＋白值 ${ax.spb}` : ''}` : ''}</span></div>
-        <div class="dim small">咒文傷害＝（白值＋魔攻）×倍率×熟練。場上有怪時會另標弱點／抗性後的預估。要不要自動施放，到「出招」頁設定。</div>
+        <div class="dim small">咒文傷害＝（白值＋魔攻）×倍率×熟練×詠唱補償（詠唱越長單發越痛，瞬發不變）。場上有怪時另標弱點／抗性。要不要自動施放，到「出招」頁設定。</div>
         ${staffTip}
         <div class="dim small">${town ? '點「收回書架」可拿掉不要的咒文，再從下面書架帶上。' : '現在在地下城：可以手動施放，但要換帶哪些魔法請先回地面——每張卡上的「收回書架」會提示。'}</div>
         <div class="spells">${slots.join('')}</div>
