@@ -53,5 +53,9 @@ function fightOnce(seed) {
 }
 const rows = []; for (let i = 0; i < N; i++) rows.push(fightOnce(1000 + i * 97));
 const wins = rows.filter((r) => r.win).length;
-console.log(JSON.stringify({ save: path.basename(SAVE), name: raw.name, lv: raw.lv, N, wins, winRate: Math.round(wins / N * 1000) / 10 + '%', avgDur: Math.round(rows.reduce((a, r) => a + r.dur, 0) / N), avgMinHp: Math.round(rows.reduce((a, r) => a + r.min, 0) / N * 10) / 10 + '%', sample: rows.slice(0, 5) }, null, 2));
-process.exit(wins / N > 0.15 ? 2 : 0);
+const winRate = wins / N;
+console.log(JSON.stringify({ save: path.basename(SAVE), name: raw.name, lv: raw.lv, N, wins, winRate: Math.round(winRate * 1000) / 10 + '%', avgDur: Math.round(rows.reduce((a, r) => a + r.dur, 0) / N), avgMinHp: Math.round(rows.reduce((a, r) => a + r.min, 0) / N * 10) / 10 + '%', sample: rows.slice(0, 5) }, null, 2));
+// 第 4 參：lose＝期望現機體打不過；win＝期望多半能過；省略則只印結果
+const expect = process.argv[4];
+if (expect === 'lose' && winRate > 0.15) process.exit(2);
+if (expect === 'win' && winRate < 0.3) process.exit(2);

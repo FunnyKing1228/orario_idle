@@ -13,16 +13,12 @@ const BROS = [
   { id: 'berling', n: '貝林', w: '大斧', role: 'scout' },
   { id: 'grer', n: '格雷爾', w: '大劍', role: 'read' },
 ];
-const MUL = {
-  bros: { hp: 300, hit: .05, spd: .28, dex: 1.15, hitCap: .028, combo: .13 },
-  ryu: { hp: 420, hit: .095, spd: 1.1, dex: 1.35, hitCap: .11, wind: .12 },
-  ottar: { hp: 580, hit: .105, spd: .85, dex: 1.2, hitCap: .13, vini: .2, regen: .006 },
-};
-// 關卡強度下限（照 Lv）：弱機體不會遇到「跟著變弱」的對手；超過下限只吃 OVER 比例
-const FLOOR = {
-  4: { out: 15500, hp: 10000, spd: 240, dex: 200 },
-  5: { out: 24000, hp: 15000, spd: 280, dex: 240 },
-  6: { out: 38000, hp: 24000, spd: 320, dex: 280 },
+// 固定強度（不跟玩家縮放）：現機體應打不過，練滿並補裝才有機會
+const FIXED = {
+  // 血厚、單下有上限：弱機體輸出不夠會先被磨死；練起來輸出夠才砍得完
+  bros: { hp: 780000, atk: 820, def: 190, spd: 88, dex: 255, hitCap: .034, combo: .13, syncAtk: 1.14 },
+  ryu: { hp: 2000000, atk: 950, def: 130, spd: 300, dex: 300, hitCap: .11, wind: .12, heal: .18 },
+  ottar: { hp: 3800000, atk: 1100, def: 220, spd: 230, dex: 280, hitCap: .13, vini: .2, regen: .007 },
 };
 const G = (c) => (c.lvGate = c.lvGate || { cleared: {}, hinted: {}, loses: {}, cdUntil: 0 });
 const cleared = (c, fromLv) => !!(G(c).cleared && G(c).cleared[fromLv]);
@@ -40,52 +36,58 @@ function onExc(c) {
   g.hinted[c.lv] = 1; const msg = `【升級試煉】偉業只差最後一截。${gate.wait}（前往 B${gate.floor}）`;
   H.api.log(c, 'feat', msg); const d = c.wd || (c.wd = {}); d.inbox = d.inbox || []; d.inbox.unshift({ t: Date.now(), s: msg, c: 'feat' }); d.inbox = d.inbox.slice(0, 20); d.ver = (d.ver || 0) + 1;
 }
-// 下限保底；超過下限只吃一部分超額（OVER），否則越練對手越強、永遠 0%
-const OVER = .28;
-function blend(raw, floor) { return floor + Math.max(0, raw - floor) * OVER; }
-function scaleBase(c) {
-  const p = H.api.stats(c);
-  const raw = Math.max(80, p.atk, p.matk || 0) * Math.max(1, Math.min(2.4, (p.spd || 100) / 200));
-  const fl = FLOOR[c.lv] || FLOOR[4];
-  return {
-    p, out: blend(raw, fl.out), fl,
-    refHp: blend(p.maxhp, fl.hp),
-    refSpd: blend(p.spd || 40, fl.spd),
-    refDex: blend(p.dex || 40, fl.dex),
-  };
+function spawnOne(c, name, kind, extra = {}) {
+  const F0 = FIXED[kind]; if (!F0) return null;
+  const m = H.api.spawnK(c, 'lvgate'); if (!m) return null;
+  m.n = name; m.lv = (c.lv || 1) + 2;
+  m.hp = m.maxhp = Math.round(F0.hp * (extra.hpK || 1));
+  m.atk = F0.atk * (extra.atkK || 1); m.def = F0.def * (extra.mageResist ? 1.4 : 1);
+  m.spd = F0.spd; m.dex = F0.dex; m.hitCap = F0.hitCap;
+  m.lvGate = 1; m.gateKind = kind; m.val = 0; m.noFlee = 1; m.boss = 1;
+  m.atb = .05 + Math.random() * .15; Object.assign(m, extra); m._atk0 = m.atk; m._spd0 = m.spd; return m;
 }
-function spawnOne(c, name, kind, mul, extra = {}) {
-  const { p, out, fl, refHp, refSpd, refDex } = scaleBase(c); const m = H.api.spawnK(c, 'lvgate'); if (!m) return null;
-  m.n = name; m.lv = (c.lv || 1) + 2; m.hp = m.maxhp = Math.round(out * mul.hp * (extra.hpK || 1));
-  m.atk = refHp * mul.hit * (extra.atkK || 1) + Math.max(p.def, fl.hp * .02) * .55;
-  m.def = extra.mageResist ? Math.max(p.matk, 80) * .025 : Math.max(p.def, 40) * .05;
-  m.spd = refSpd * (mul.spd || 1); m.dex = refDex * (mul.dex || 1.05); m.lvGate = 1; m.gateKind = kind; m.val = 0; m.noFlee = 1; m.boss = 1;
-  m.hitCap = mul.hitCap || .1; m.atb = .05 + Math.random() * .15; Object.assign(m, extra); m._atk0 = m.atk; m._spd0 = m.spd; return m;
-}
-function startBros(c) { const mul = MUL.bros, L = []; for (const b of BROS) { const m = spawnOne(c, b.n, 'bros', mul, { bro: b.id, broRole: b.role, mageResist: b.role === 'mage', tele: { every: 5, k: 1.4, n: `${b.n} 舉起${b.w}`, verb: `${b.n} 揮下${b.w}` } }); if (m) L.push(m); } return L; }
-function startRyu(c) { const m = spawnOne(c, '琉·璃昂', 'ryu', MUL.ryu, { mind: 100, mindMax: 100, aero: 1 }); if (m) m.tele = { every: 3.5, k: 1.6, n: '琉踏出疾風步', verb: '琉的斬擊掃過通道' }; return m; }
-function startOttar(c) { const m = spawnOne(c, '奧塔爾', 'ottar', MUL.ottar, { rage: 0, stortus: 1 }); if (m) m.tele = { every: 4, k: 1.9, n: '奧塔爾沉下腰', verb: '大斧橫掃整條通道' }; return m; }
+function startBros(c) { const L = []; for (const b of BROS) { const m = spawnOne(c, b.n, 'bros', { bro: b.id, broRole: b.role, mageResist: b.role === 'mage', tele: { every: 5, k: 1.4, n: `${b.n} 舉起${b.w}`, verb: `${b.n} 揮下${b.w}` } }); if (m) L.push(m); } return L; }
+function startRyu(c) { const m = spawnOne(c, '琉·璃昂', 'ryu', { mind: 100, mindMax: 100, aero: 1 }); if (m) m.tele = { every: 3.5, k: 1.6, n: '琉踏出疾風步', verb: '琉的斬擊掃過通道' }; return m; }
+function startOttar(c) { const m = spawnOne(c, '奧塔爾', 'ottar', { rage: 0, stortus: 1 }); if (m) m.tele = { every: 4, k: 1.9, n: '奧塔爾沉下腰', verb: '大斧橫掃整條通道' }; return m; }
 function sayArt(c, who, art, s) { const g = G(c), key = who + ':' + art, t = now(); g.artCd = g.artCd || {}; if (g.artCd[key] && t - g.artCd[key] < 8) return; g.artCd[key] = t; H.api.log(c, 'danger enemy', `${who}・${art}${s ? '——' + s : ''}`); }
 function tickBros(c, p) {
-  const L = living(c); if (!L.length) return; const n = L.length; const sync = n >= 4 ? 1.1 : n === 3 ? 1.0 : n === 2 ? .88 : .7;
-  for (const m of L) { m.spd = m._spd0 * sync; m.atk = m._atk0 * (n >= 3 ? 1.1 : .8); if (m.broRole === 'mage') m.def = Math.max(m.def, p.matk * .05); }
+  const L = living(c); if (!L.length) return; const n = L.length; const sync = n >= 4 ? 1.12 : n === 3 ? 1.0 : n === 2 ? .88 : .7;
+  for (const m of L) { m.spd = m._spd0 * sync; m.atk = m._atk0 * (n >= 3 ? FIXED.bros.syncAtk : .8); }
   const g = G(c); g.comboT = (g.comboT || 0) + .5;
-  if (n >= 3 && g.comboT >= 12) { g.comboT = 0; const fin = L.find((m) => m.broRole === 'read') || L[L.length - 1]; const dmg = Math.min(p.maxhp * .18, Math.round(p.maxhp * MUL.bros.combo * (n / 4))); c.hp = Math.max(1, c.hp - dmg); sayArt(c, '賈里巴四兄弟', '合擊陣型', `${fin.n} 補上致命一擊（${dmg}）`); }
+  if (n >= 3 && g.comboT >= 12) {
+    g.comboT = 0; const fin = L.find((m) => m.broRole === 'read') || L[L.length - 1];
+    const dmg = Math.min(p.maxhp * .18, Math.round(p.maxhp * FIXED.bros.combo * (n / 4)));
+    c.hp = Math.max(1, c.hp - dmg); sayArt(c, '賈里巴四兄弟', '合擊陣型', `${fin.n} 補上致命一擊（${dmg}）`);
+  }
 }
 function tickRyu(c, p) {
-  const m = living(c)[0]; if (!m) return; const aero = 1 + Math.min(1.4, (m.spd / Math.max(40, p.spd)) * .65); m.atk = m._atk0 * aero;
-  if ((m.mind || 0) > 0) { m.mind = Math.max(0, m.mind - 5); m.atk *= 1.12; if (m.mind <= 0) sayArt(c, '琉', '精神裝填', '精神見底，劍勢一滯'); } else { m.atk *= .8; m.mind = Math.min(m.mindMax || 100, (m.mind || 0) + 7); }
+  const m = living(c)[0]; if (!m) return;
+  const aero = 1 + Math.min(1.2, Math.max(0, (m.spd - (p.spd || 40)) / 200));
+  m.atk = m._atk0 * (1 + aero * .35);
+  if ((m.mind || 0) > 0) { m.mind = Math.max(0, m.mind - 5); m.atk *= 1.12; if (m.mind <= 0) sayArt(c, '琉', '精神裝填', '精神見底，劍勢一滯'); }
+  else { m.atk *= .8; m.mind = Math.min(m.mindMax || 100, (m.mind || 0) + 7); }
   const g = G(c); g.windT = (g.windT || 0) + .5;
-  if (g.windT >= 8) { g.windT = 0; const k = night() ? 1.4 : 1; const dmg = Math.min(p.maxhp * .2, Math.round(p.maxhp * MUL.ryu.wind * k)); c.hp = Math.max(1, c.hp - dmg); sayArt(c, '琉', night() ? '妖精星唱・光明之風' : '光明之風', `光彈炸開（${dmg}）`); }
-  if (m.hp < m.maxhp * .35 && !(g.healCd > now())) { g.healCd = now() + 18; const heal = Math.round(m.maxhp * .2); m.hp = Math.min(m.maxhp, m.hp + heal); sayArt(c, '琉', '諾亞治癒', `傷口合攏（+${heal}）`); }
+  if (g.windT >= 8) {
+    g.windT = 0; const k = night() ? 1.4 : 1;
+    const dmg = Math.min(p.maxhp * .2, Math.round(p.maxhp * FIXED.ryu.wind * k));
+    c.hp = Math.max(1, c.hp - dmg); sayArt(c, '琉', night() ? '妖精星唱・光明之風' : '光明之風', `光彈炸開（${dmg}）`);
+  }
+  if (m.hp < m.maxhp * .35 && !(g.healCd > now())) {
+    g.healCd = now() + 18; const heal = Math.round(m.maxhp * FIXED.ryu.heal);
+    m.hp = Math.min(m.maxhp, m.hp + heal); sayArt(c, '琉', '諾亞治癒', `傷口合攏（+${heal}）`);
+  }
 }
 function tickOttar(c, p) {
   const m = living(c)[0]; if (!m) return; const g = G(c);
-  if (m.stortus) m.hp = Math.min(m.maxhp, m.hp + Math.round(m.maxhp * MUL.ottar.regen));
+  if (m.stortus) m.hp = Math.min(m.maxhp, m.hp + Math.round(m.maxhp * FIXED.ottar.regen));
   if (!m.rage && m.hp < m.maxhp * .55) { m.rage = 1; m.rageT = 16; m.atk = m._atk0 * 1.85; m.spd = m._spd0 * 1.3; sayArt(c, '奧塔爾', '戰豬招來', '獸化本能炸開'); }
   if (m.rage) { m.rageT -= .5; if (m.rageT <= 0) { m.rage = 0; m.atk = m._atk0 * .7; m.spd = m._spd0 * .75; sayArt(c, '奧塔爾', '戰豬招來', '餘勁散去，動作一頓'); g.weakT = 8; } }
   if (g.weakT > 0) g.weakT -= .5; g.viniT = (g.viniT || 0) + .5;
-  if (g.viniT >= 10 && !(g.weakT > 0)) { g.viniT = 0; sayArt(c, '奧塔爾', '希爾帝斯・惟尼', '金色纏上斧刃'); const dmg = Math.min(p.maxhp * .32, Math.round(p.maxhp * MUL.ottar.vini)); c.hp = Math.max(1, c.hp - dmg); H.api.log(c, 'danger enemy', `惟尼的一擊砸下（${dmg}）`); }
+  if (g.viniT >= 10 && !(g.weakT > 0)) {
+    g.viniT = 0; sayArt(c, '奧塔爾', '希爾帝斯・惟尼', '金色纏上斧刃');
+    const dmg = Math.min(p.maxhp * .32, Math.round(p.maxhp * FIXED.ottar.vini));
+    c.hp = Math.max(1, c.hp - dmg); H.api.log(c, 'danger enemy', `惟尼的一擊砸下（${dmg}）`);
+  }
 }
 function combatTick(c, p) { const g = c.lvGate; if (!g || !g.fight) return; if (g.kind === 'bros') tickBros(c, p); else if (g.kind === 'ryu') tickRyu(c, p); else if (g.kind === 'ottar') tickOttar(c, p); if (living(c).length && (c.hp <= 0 || c.hp <= p.maxhp * .05)) end(c, 'lose'); }
 function begin(c, fromLv) {
@@ -119,4 +121,4 @@ H.on('town', (c) => { if (c.lvGate && c.lvGate.fight) end(c, 'flee'); });
 H.on('enterFloor', (c) => { tryAuto(c); });
 H.on('view', (c) => view(c));
 H.on('command', (c, m) => (m.a === 'lvgate' ? (begin(c, c.lv) || null) : undefined));
-module.exports = { GATES, BROS, MUL, G, CD, cleared, gateOf, nearHint, onExc, stripPas, begin, end, checkWin, view, live, scaleBase, spawnOne, startBros, startRyu, startOttar, tickBros, tickRyu, tickOttar, living, tryAuto };
+module.exports = { GATES, BROS, FIXED, G, CD, cleared, gateOf, nearHint, onExc, stripPas, begin, end, checkWin, view, live, spawnOne, startBros, startRyu, startOttar, tickBros, tickRyu, tickOttar, living, tryAuto };
