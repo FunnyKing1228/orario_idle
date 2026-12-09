@@ -12,14 +12,13 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // ================= 升級（原作：偉業＋能力夠高，主神才能讓你升級）=================
 // LV_NEED：從這一級升到下一級要的偉業；LV_STAT：至少一項能力要到 D（500）
-const LV_NEED = { 1: 50, 2: 120, 3: 400, 4: 1200, 5: 3600, 6: 10000 }; // Lv5／6；升 5／6／7 另要傳奇試煉（lvgate.js）
+const LV_NEED = { 1: 50, 2: 120, 3: 400, 4: 1200, 5: 3600, 6: 10000 }; // Lv5／6／7：偉業滿後還要過隱藏關卡（lvgate.js）
 // Lv3 起：在「比自己等級低的人該待的樓層」（GATE）拿到的偉業只算 1/4——卡等靠的是強敵，不是刷淺層
 const WEAK_EXC = .25, WEAK_FROM = 3;
 const LV_STAT = 500;
 const LV_K = .2;          // 每多一級，攻擊、防禦、HP 再 ×1.2
 const MAX_LV = 7;
 const LV_GATE_FROM = 4;
-const LV_GATE_HINT = 100;
 const MID_LV = 2;         // 公會規定：Lv2 以上才能進中層（B13 起）
 
 // 發展能力：升級時從還沒有的裡面選一個
@@ -455,4 +454,4 @@ function view(c) {
 }
 
 module.exports = { WB, wbuff, wbExplore, _room: (c, f) => room(c, f, D.floorK(f)), EV, bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
-  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, lvGateOk, firstVictory, migrateVictory, addExc, tier, tierOf, SKILLS, DEV, LV_NEED, MID_LV, MAX_LV, LV_GATE_FROM, LV_GATE_HINT };
+  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, lvGateOk, firstVictory, migrateVictory, addExc, tier, tierOf, SKILLS, DEV, LV_NEED, MID_LV, MAX_LV, LV_GATE_FROM };

@@ -19,8 +19,8 @@ function cloneChar() {
   c.id = 'bench_' + Math.random().toString(36).slice(2, 8);
   c.online = true; c.log = []; c.mons = []; c.nextId = 1; c.atb = 0;
   c.loc = { f: 28, zone: 'main' }; c.state = 'hunt';
-  c.lvGate = { cleared: {}, hinted: { 4: 1 }, loses: {}, cdUntil: 0 };
-  c.exc = Math.max(c.exc || 0, 1100);
+  c.lvGate = { cleared: {}, hinted: { 4: 1 }, loses: {}, cdDay: 0 };
+  c.exc = Math.max(c.exc || 0, 1200);
   // 量測世界可能沒有存檔眷族（例如 hecate）：沒有 home 時先拔掉主神，避免 perkStats 炸掉
   const g = c.wd && c.wd.god;
   if (g) {
