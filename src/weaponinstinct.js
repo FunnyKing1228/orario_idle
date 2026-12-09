@@ -8,6 +8,7 @@ const INT = {
   heavy: ['h_quake', 'hv_slam'],
   spear: ['p_lunge', 'sp_hook', 'sp_sky'],
   bow: ['o_shot', 'bw_pin'],
+  fist: ['f_jab', 'f_kick', 'ft_upper'],
   staff: ['t_bolt', 'st_lance', 'st_seal'],
 };
 function hasBuff(c, k) { return Sp.hasBuff(c, k); }
@@ -53,6 +54,11 @@ function choose(c, p, tg, o) {
   if (wt === 'bow' && hp < .55 && !hasBuff(c, 'blur') && !hasBuff(c, 'shield')) {
     if (ready('bw_hawk')) return art('bw_hawk');
     if (ready('o_cover')) return art('o_cover');
+  }
+  if (wt === 'fist' && hp < .55 && !hasBuff(c, 'wall') && !hasBuff(c, 'shield')) {
+    if (ready('ft_iron')) return art('ft_iron');
+    if (ready('f_guard')) return art('f_guard');
+    if (ready('ft_counter')) return art('ft_counter');
   }
   if (wt === 'staff' && hp < .55 && !hasBuff(c, 'shield')) {
     if (ready('st_barrier')) return art('st_barrier');
@@ -142,6 +148,21 @@ function choose(c, p, tg, o) {
     offer('bw_pin', lasting && !slowed && (tg.atb >= .65 || pressure));
     offer('o_shot', lasting && (wounded || tg.acted));
     offer('o_cover', !hasBuff(c, 'blur') && pressure && hp < .85);
+  } else if (wt === 'fist') {
+    offer('ft_god', (after(c, 'f_burst') || after(c, 'ft_crush')) && lasting);
+    offer('ft_crush', stunned && lasting, stunned || tg);
+    offer('f_burst', (stunned || lasting) && wounded, stunned || tg);
+    offer('ft_rage', after(c, 'f_flurry') && crowd >= 2 && sweepOK);
+    offer('ft_upper', c.arts.li > 0 && lasting);
+    offer('ft_break', (sundered || armored) && lasting);
+    offer('f_flurry', crowd >= 2 && sweepOK && (wounded || pressure));
+    offer('ft_sweep', crowd >= 2 && sweepOK && lasting);
+    offer('ft_storm', crowd >= 2 && wounded && lasting);
+    offer('ft_combo', lasting && (wounded || tg.acted));
+    offer('f_kick', lasting && !stunned && (tg.atb >= .65 || pressure));
+    offer('f_jab', lasting && (wounded || tg.acted));
+    offer('ft_counter', !hasBuff(c, 'wall') && pressure && hp < .85);
+    offer('f_guard', !hasBuff(c, 'wall') && pressure && hp < .85);
   } else if (wt === 'staff') {
     offer('st_cannon', after(c, 't_focus') && lasting);
     offer('st_storm', after(c, 'st_frost') && crowd >= 2 && sweepOK);
@@ -179,6 +200,8 @@ function choose(c, p, tg, o) {
     if (wt === 'bow' && fav === 'bw_meteor' && ready('bw_snipe')) return art('bw_snipe');
     if (wt === 'bow' && fav === 'bw_snipe' && ready('o_mark')) return art('o_mark');
     if (wt === 'bow' && fav === 'bw_storm' && ready('o_rain')) return art('o_rain');
+    if (wt === 'fist' && fav === 'ft_god' && ready('f_burst')) return art('f_burst');
+    if (wt === 'fist' && fav === 'ft_rage' && ready('f_flurry')) return art('f_flurry');
   }
   return choices[0] || basic();
 }

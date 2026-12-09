@@ -5,7 +5,7 @@ process.env.DATA_DIR = __dirname + '/P_arts15_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
 const E = require(ROOT + '/src/engine'), AD = require(ROOT + '/src/artsdata'), A = require(ROOT + '/src/arts'), D = require(ROOT + '/src/data');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
-const W = ['dagger', 'sword', 'heavy', 'spear', 'bow', 'staff'];
+const W = ['dagger', 'sword', 'heavy', 'spear', 'bow', 'fist', 'staff'];
 for (const w of W) {
   const L = AD.ART_ORDER[w];
   t(w + '：15 招', L.length === 15, L.length);

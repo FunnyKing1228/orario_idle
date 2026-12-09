@@ -128,6 +128,12 @@ const ARTS = {
   o_mark:   { w: 'bow',    n: '標記',   m: 4000,  cd: 16, d: '在目標身上做記號（×0.8）：8 秒內打牠暴擊率 +25%。' },
   o_cover:  { w: 'bow',    n: '掩護',   m: 8000,  cd: 22, d: '退到掩體後 8 秒：迴避 +35%。' },
   o_pierce: { w: 'bow',    n: '貫穿箭', m: 14000, cd: 14, d: '貫穿前兩隻（×1.15），流血 5 秒。' },
+  // 拳套（2026-12-09）：近身連打、暈眩、破甲
+  f_jab:    { w: 'fist',   n: '直拳',   m: 100,   cd: 8,  d: '紮實的一拳（×1.5），可以打斷蓄力。', int: 1 },
+  f_flurry: { w: 'fist',   n: '亂拳',   m: 1500,  cd: 14, d: '亂拳打全部的怪（×0.6）。' },
+  f_guard:  { w: 'fist',   n: '鐵臂',   m: 4000,  cd: 18, d: '雙臂護身 8 秒：受到的傷害 −50%。' },
+  f_kick:   { w: 'fist',   n: '迴旋踢', m: 8000,  cd: 12, d: '迴旋踢（×1.1），暈 1.5 秒，可以打斷蓄力。', int: 1 },
+  f_burst:  { w: 'fist',   n: '爆拳',   m: 14000, cd: 16, d: '把力氣壓進一拳（×2.2）；目標暈眩中：×1.5。' },
   // 法杖（2026-12-08 R1）：魔力打出去的招式，都算魔法傷害
   t_bolt:   { w: 'staff',  n: '魔力箭', m: 100,   cd: 8,  d: '把魔力凝成一支箭射出去（魔法 ×1.5），可以打斷蓄力。', int: 1 },
   t_burst:  { w: 'staff',  n: '魔力爆發', m: 1500, cd: 14, d: '杖尖炸開一圈魔力，打到全部的怪（魔法 ×0.7）。' },
@@ -140,6 +146,7 @@ const ARTS = {
 const ART_ORDER = { dagger: ['d_twin', 'd_pin', 'd_back', 'd_rend', 'd_blur'], sword: ['s_iron', 's_whirl', 's_stance', 's_pommel', 's_cross'],
   heavy: ['h_quake', 'h_charge', 'h_sunder', 'h_wall', 'h_crush'], spear: ['p_lunge', 'p_sweep', 'p_brace', 'p_impale', 'p_star'],
   bow: ['o_shot', 'o_rain', 'o_mark', 'o_cover', 'o_pierce'],
+  fist: ['f_jab', 'f_flurry', 'f_guard', 'f_kick', 'f_burst'],
   staff: ['t_bolt', 't_burst', 't_focus', 't_ward', 't_nova'] };
 // S3：第 6–15 招（artsmore.js）
 { const AM = require('./artsmore'); Object.assign(ARTS, AM.ARTS2); for (const [w, L] of Object.entries(AM.ORDER2)) ART_ORDER[w] = [...ART_ORDER[w], ...L]; }

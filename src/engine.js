@@ -407,7 +407,10 @@ function basicAttack(c, p, tg, o = {}) {
   // 短刀：只有一隻的時候專心刺（×1.25）
   const solo = t === 'dagger' && !others.length;
   const bowVerb = pick([`拉弓射向 ${tg.n}`, `一箭射向 ${tg.n}`, `瞄準 ${tg.n} 放箭`]);
-  strike(c, p, tg, solo ? 1.25 : 1, t === 'bow' ? bowVerb : pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]), false, o);
+  const fistVerb = pick([`一拳揍向 ${tg.n}`, `揮拳打向 ${tg.n}`, `朝 ${tg.n} 肘擊`]);
+  const fistFin = third && t === 'fist';
+  const verb = t === 'bow' ? bowVerb : t === 'fist' ? (fistFin ? `蓄力一記重拳砸向 ${tg.n}` : fistVerb) : pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]);
+  strike(c, p, tg, solo ? 1.25 : fistFin ? 1.35 : 1, verb, false, fistFin ? { ...o, st: { stun: [.5, 1] } } : o);
   const ow = offWeapon(c);
   if (ow && tg.hp > 0 && c.mons.includes(tg) && rnd() < (OFF_HIT[ow.sub] || 0)) strike(c, p, tg, OFF_MUL, `反手用${ow.n}追擊`, false, { ...o, noGain: 1 });
   // 長槍：刺中就把怪往後推（行動條倒退；強敵減半）
@@ -416,6 +419,8 @@ function basicAttack(c, p, tg, o = {}) {
   if (t === 'sword' && others.length) { if (third) for (const m of others) strike(c, p, m, .6, '順勢一掃', true, side); else strike(c, p, others[0], .5, '順勢帶到', true, side); }
   // 弓：連射旁邊一隻（×0.35，弱於劍），第三下箭雨掃全部（×0.5）——雙手、沒有推條，靠連射換輸出
   if (t === 'bow' && others.length) { if (third) for (const m of others) strike(c, p, m, .5, '的箭雨掃中', true, side); else strike(c, p, others[0], .35, '連射出第二箭，打中', true, side); }
+  // 拳：第三下餘波掃到旁邊一隻（×0.35）——沒有每下範圍，靠連打節奏
+  if (t === 'fist' && third && others.length) strike(c, p, others[0], .35, '的餘拳掃到', true, side);
   // 大劍：每下的餘勁波及其他全部（×0.4）
   if (t === 'heavy' && others.length) for (const m of others) strike(c, p, m, .4, '的餘勁波及', true, side);
   // 影分身：每第三下，影子在另一隻（沒有就同一隻）身上重複一次

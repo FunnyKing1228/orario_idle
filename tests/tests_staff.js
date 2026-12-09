@@ -26,7 +26,7 @@ let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647
 const subs = (f) => { const n = {}; for (let i = 0; i < 4000; i++) { const it = I.makeItem(R, { slot: 'weapon', band: I.bandOf(f), q: 'plain', f }); n[it.sub] = (n[it.sub] || 0) + 1; } return n; };
 t('B10 不掉法杖', !subs(10).staff, subs(10));
 t('B18 不掉法杖', !subs(18).staff);
-const s25 = subs(25); t('B25 會掉法杖（約 1/5）', s25.staff > 600 && s25.staff < 1000, s25);
+const s25 = subs(25); t('B25 會掉法杖（約 1/7）', s25.staff > 350 && s25.staff < 900, s25);
 { const it = I.makeItem(R, { slot: 'weapon', sub: 'staff', band: 12, q: 'plain', f: 30 }); t('掉落的法杖帶魔法威力、精神力', it.fixed.magPct > .15 && it.fixed.mpPct > .1 && it.n.endsWith('杖'), it); }
 // 實戰：魔力彈長魔力、不長力量；武技都放得出來
 c.maxFloor = 3; c.potions = 30; c.log = []; c.online = true;

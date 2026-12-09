@@ -16,7 +16,7 @@ const MW_G = {
 };
 // 送修價：整把修好的價錢（使用者 12-08 定魔劍 ₣300,000），只用掉一部分就照比例
 const MW = { statK: .85, costK: 1.5, strongCap: .15 };
-const SUBS = ['sword', 'dagger', 'spear', 'heavy', 'bow', 'staff'];
+const SUBS = ['sword', 'dagger', 'spear', 'heavy', 'bow', 'fist', 'staff'];
 const VERB = { fire: '劍身噴出一道火流，整條通道都燒了起來', thunder: '劍尖迸出雷光，在怪物之間來回炸開', ice: '劍身揮出的寒氣把前方的怪物凍成一片' };
 
 // 參照的訂做品

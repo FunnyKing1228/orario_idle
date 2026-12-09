@@ -3,7 +3,7 @@
 // 怪物機制（蓄力、弱點、特性）、雙方的狀態效果。資料在 artsdata.js；規格見 ARCH.md 第 7 節。
 // 引擎的 strike／playerAct／monAct 都轉到這裡；數值成長一律走 engine 的 gain()。
 'use strict';
-const AGI_SPLIT = { dagger: Number(process.env.AGI_D ?? .35), spear: Number(process.env.AGI_S ?? .08), bow: Number(process.env.AGI_B ?? .2) }; // PLAYTEST A1；弓偏敏捷
+const AGI_SPLIT = { dagger: Number(process.env.AGI_D ?? .35), spear: Number(process.env.AGI_S ?? .08), bow: Number(process.env.AGI_B ?? .2), fist: Number(process.env.AGI_F ?? .18) }; // PLAYTEST A1；弓／拳偏敏捷
 const D = require('./data');
 const AD = require('./artsdata');
 const daggerInstinct = require('./daggerinstinct');
@@ -687,7 +687,7 @@ function runArt(c, p, k, tg, pin = takePin(c)) {
     if (k === 'd_storm') c.arts.daggerSweepBeats = 0;
   } else if (A.w !== 'any' && instinctOn(c)) {
     const b = profile(c); b.breaths = 2;
-    if (A.g?.all || ['s_whirl','h_quake','p_sweep','p_impale','t_burst','o_rain','o_pierce'].includes(k)) b.beats = 0;
+    if (A.g?.all || ['s_whirl','h_quake','p_sweep','p_impale','t_burst','o_rain','o_pierce','f_flurry'].includes(k)) b.beats = 0;
   }
   c.arts.vgo = 0;
   c.arts.la = { k, t: COMBO_T }; // 接招：下一招 8 秒內算「接在這招之後」
@@ -786,6 +786,12 @@ const AFX = {
   o_mark: (c, p, tg) => { strike(c, p, tg, .8, '在牠身上釘下一支記號箭', false, { art: 1, single: 1 }); if (c.mons.includes(tg) && tg.hp > 0) { tg.st = tg.st || {}; tg.st.marked = { t: 8 }; log(c, 'me', `${tg.n} 被標記了（8 秒內打牠暴擊率 +25%）。`); } },
   o_cover: (c) => { c.arts.st.blur = { t: 8 }; log(c, 'me', '你退到掩體後面（迴避 +35%，8 秒）。'); },
   o_pierce: (c, p, tg) => { for (const m of [tg, ...others(c, tg)].slice(0, 2)) strike(c, p, m, 1.15, '的貫穿箭穿過', true, { art: 1, st: { bleed: [1, 5] } }); },
+  // 拳
+  f_jab: (c, p, tg) => strike(c, p, tg, 1.5, '直拳打中', false, { art: 1, single: 1, int: 1 }),
+  f_flurry: (c, p) => { for (const m of [...c.mons]) strike(c, p, m, .6, '的亂拳打中', true, { art: 1 }); },
+  f_guard: (c) => { c.arts.st.wall = { t: 8 }; log(c, 'me', '你雙臂護在身前（受到的傷害 −50%，8 秒）。'); },
+  f_kick: (c, p, tg) => strike(c, p, tg, 1.1, '迴旋踢踢中', false, { art: 1, single: 1, int: 1, st: { stun: [1, 1.5] } }),
+  f_burst: (c, p, tg) => { const k = on(tg.st, 'stun') ? 3.3 : 2.2; strike(c, p, tg, k, '把力氣壓進爆拳', false, { art: 1, single: 1 }); },
   g_bash: (c, p, tg) => strike(c, p, tg, .6, '用盾牌猛撞', false, { art: 1, single: 1, int: 1, st: { stun: [1, 2 * Math.max(.4, M(c, 'g_bash'))] } }),
 };
 
