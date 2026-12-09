@@ -125,7 +125,21 @@ function freshWorld() {
 function normalize(w) {
   for (const k of w.newFams || []) if (WD.NEWFAMS[k] && !WD.FAMS[k]) WD.FAMS[k] = WD.NEWFAMS[k]; // N4：後來成立／移入的眷族
   w.fam = w.fam || {}; w.mkt = w.mkt || {}; w.wars = w.wars || []; w.tension = w.tension || {}; w.bounties = w.bounties || []; for (const b of w.bounties) if (!b.done && !b.v2) bountyRew(b); w.denQ = w.denQ || [];
-  if (!w.needV2) { for (const n of w.npcs || []) { const o = NPC_NEED_OLD0[n.lv]; if (o && n.exc > 0) n.exc = Math.floor(n.exc * NPC_NEED0[n.lv] / o); } w.needV2 = 1; }
+  // 舊偉業換算到現行 NPC_NEED。早期 needV2 誤用 NPC_NEED0（未乘加速係數），相對進度被壓低，
+  // 剛升 Lv.4 的玩家會排到同級最前、前面一名直接變成 Lv.5——needV3 把那次誤差補回來。
+  if (!w.needV2) {
+    for (const n of w.npcs || []) {
+      const o = NPC_NEED_OLD0[n.lv];
+      if (o && n.exc > 0) n.exc = Math.floor(n.exc * (NPC_NEED[n.lv] || NPC_NEED0[n.lv]) / o);
+    }
+    w.needV2 = 1; w.needV3 = 1;
+  } else if (!w.needV3) {
+    for (const n of w.npcs || []) {
+      const lv = n.lv, base = NPC_NEED0[lv], need = NPC_NEED[lv];
+      if (base && need && need > base && n.exc > 0) n.exc = Math.floor(n.exc * need / base);
+    }
+    w.needV3 = 1;
+  }
   w.news = w.news || []; w.npcs = w.npcs || []; w.exp = w.exp || {}; w.stat = w.stat || { deaths: 0, rookies: 0, lvups: 0 }; w.warSeq = w.warSeq || 0;
   for (const [k, f] of Object.entries(WD.FAMS)) {
     const s = w.fam[k] = w.fam[k] || {};
@@ -4563,8 +4577,19 @@ function rankView(c) {
   const L = rankList(), i = L.findIndex((e) => e.id === c.id);
   const top = L.slice(0, 10).map((e, j) => ({ pos: j + 1, n: e.n, alias: e.alias, lv: e.lv, fam: e.fam, pc: !!e.pc, me: e.id === c.id }));
   if (i < 0) return { top, n: L.length };
-  const up = L.slice(0, i).reverse().find((e) => e.lv === L[i].lv + 1) || null; // 下一個要追的：比你高一級的人裡最後一名
-  return { top, n: L.length, me: { pos: i + 1, pct: Math.max(1, Math.round((i + 1) / L.length * 100)), above: i > 0 ? { n: L[i - 1].n, lv: L[i - 1].lv, alias: L[i - 1].alias } : null, nextLv: up ? { n: up.n, lv: up.lv, pos: L.indexOf(up) + 1 } : null } };
+  const me = L[i];
+  const above = i > 0 ? L[i - 1] : null;
+  const peer = L.slice(0, i).reverse().find((e) => e.lv === me.lv) || null; // 同級前面那一個
+  const up = L.slice(0, i).reverse().find((e) => e.lv === me.lv + 1) || null; // 下一級最末
+  const pack = (e) => (e ? { n: e.n, lv: e.lv, alias: e.alias, pos: L.indexOf(e) + 1 } : null);
+  return {
+    top, n: L.length,
+    me: {
+      pos: i + 1, pct: Math.max(1, Math.round((i + 1) / L.length * 100)), lv: me.lv,
+      above: pack(above), peer: pack(peer), nextLv: pack(up),
+      topOfLv: !peer && !!above, // 本級已沒有人排在你前面
+    },
+  };
 }
 function heavyView(c) {
   const d = wdOf(c), { day, h, part } = clock(), g = d.god;

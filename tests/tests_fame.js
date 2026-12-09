@@ -19,11 +19,13 @@ const lv2 = W.npcs.find((n) => n.lv === 2 && n.fam !== 'thanatos'); t('下一級
 { const n4 = W.npcs.filter((n) => n.lv === 4 && n.fam !== 'thanatos')[0];
   t('世界裡有 Lv4 NPC', !!n4);
   if (n4) {
-    n4.exc = Math.max(n4.exc || 0, 4000);
+    n4.exc = Math.max(n4.exc || 0, Math.floor(WM._need[4] * .5));
     const rf = X.rankView(fresh);
     t('剛升級不靠舊樓層擠前十', rf.me.pos > 10, JSON.stringify(rf.me));
     const need = WM._need[4], nk = 4 + Math.min(.99, n4.exc / need), pk = 4 + Math.min(.98, 5 / 1200) + Math.min(.01, 40 / 6000);
     t('剛升級分數低於高偉業 Lv4 NPC', pk < nk, { pk, nk, n4: n4.n, n4exc: n4.exc });
+    t('前面一名是同級', rf.me.above && rf.me.above.lv === 4, JSON.stringify(rf.me.above));
+    t('下一級目標另標', rf.me.nextLv && rf.me.nextLv.lv === 5 && rf.me.nextLv.pos < rf.me.pos, JSON.stringify(rf.me.nextLv));
   } }
 // 城裡的反應
 let got = 0; for (let i = 0; i < 60; i++) { hi.wd.fameAt = 0; const n0 = hi.log.length; X.fameTown(hi); if (hi.log.length > n0) got++; }

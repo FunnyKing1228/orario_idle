@@ -933,7 +933,16 @@
         if (rosterF === 'rank' && WH.rank) {
           const K = WH.rank, me = K.me;
           h += '<div class="cardh">歐拉麗冒險者排行</div>';
-          if (me) h += `<div class="wrankme">你是第 <b class="gold">${me.pos}</b> 名（共 ${K.n} 人・${me.pct <= 50 ? `前 ${me.pct}%` : `後 ${Math.max(1, 101 - me.pct)}%`}）${me.above ? `<div class="dim small">前面一名：${me.above.alias ? `『${esc(me.above.alias)}』` : ''}${esc(me.above.n)}（Lv.${me.above.lv}）</div>` : '<div class="gold small">歐拉麗最強的冒險者。</div>'}${me.nextLv ? `<div class="dim small">再升一級，就能跟第 ${me.nextLv.pos} 名的 ${esc(me.nextLv.n)}（Lv.${me.nextLv.lv}）站在一起。</div>` : ''}</div>`;
+          if (me) {
+            const who = (e) => `${e.alias ? `『${esc(e.alias)}』` : ''}${esc(e.n)}（Lv.${e.lv}）`;
+            let tip = '';
+            if (!me.above) tip = '<div class="gold small">歐拉麗最強的冒險者。</div>';
+            else if (me.peer && me.peer.pos === me.above.pos) tip = `<div class="dim small">前面一名：${who(me.above)}</div>`;
+            else if (me.peer) tip = `<div class="dim small">同級前面：第 ${me.peer.pos} 名 ${who(me.peer)}</div><div class="dim small">總排名前面一名：${who(me.above)}</div>`;
+            else tip = `<div class="dim small">前面一名：${who(me.above)}——你已是 Lv.${me.lv} 裡排最前的。</div>`;
+            if (me.nextLv) tip += `<div class="dim small">升上 Lv.${me.lv + 1} 後，會靠近目前該級最後一名（第 ${me.nextLv.pos} 名 ${esc(me.nextLv.n)}）。</div>`;
+            h += `<div class="wrankme">你是第 <b class="gold">${me.pos}</b> 名（共 ${K.n} 人・${me.pct <= 50 ? `前 ${me.pct}%` : `後 ${Math.max(1, 101 - me.pct)}%`}）${tip}</div>`;
+          }
           h += `<div class="wranks">${K.top.map((e) => `<div class="wrk ${e.me ? 'me' : ''}"><span class="wrkp">${e.pos}</span><span><b>${esc(e.n)}</b>${e.alias ? ` <span class="walias small">『${esc(e.alias)}』</span>` : ''}${e.pc ? ' <span class="green small">冒險者</span>' : ''}</span><span class="sp"></span><span class="dim small">${esc(e.fam)}</span><b>Lv.${e.lv}</b></div>`).join('')}</div>`;
           return h;
         }
