@@ -136,6 +136,13 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
   t('同層無人提示', shop.includes('這一層現在沒有其他人') && shop.includes('編組') && shop.includes('pempty'));
   const arts2 = fs.readFileSync(ROOT + '/public/arts_ui.js', 'utf8');
   t('魔法欄空提示', arts2.includes('魔法欄是空的') && arts2.includes('魔導書') && arts2.includes('pempty'));
-  t('書架空提示', arts2.includes('書架是空的') && arts2.includes('魔導書店') && arts2.includes('pempty')); }
+  t('書架空提示', arts2.includes('書架是空的') && arts2.includes('魔導書店') && arts2.includes('pempty'));
+  t('流派空提示', arts2.includes('還沒點任何節點') && arts2.includes('流派點數') && arts2.includes('pempty'));
+  t('任務做完提示', shop.includes('公會的任務都做完了') && shop.includes('懸賞板') && shop.includes('pempty'));
+  t('下潛空提示', shop.includes('還沒下過地下城') && shop.includes('這一頁會記') && shop.includes('pempty'));
+  t('背包空提示', shop.includes('背包是空的') && shop.includes('打怪會掉裝備') && shop.includes('pempty'));
+  t('素材空提示', shop.includes('素材倉庫是空的') && shop.includes('訂做裝備') && shop.includes('pempty'));
+  t('強化空提示', shop.includes('現在沒有能強化的裝備') && shop.includes('商店貨不能強化') && shop.includes('pempty'));
+  t('樓層主排行空提示', pui.includes('還沒有人打中牠') && pui.includes('出手後排行') && pui.includes('pempty')); }
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);

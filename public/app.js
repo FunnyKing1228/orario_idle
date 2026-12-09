@@ -924,7 +924,7 @@ function renderGearTab(v) {
       <div class="chips">${['all', ...CAT.slots].map((s) => { const n = cnt(s); return `<button class="chip ${invSlot === s ? 'on' : ''}" data-islot="${s}" ${dis(!(n || s === 'all' || invSlot === s), `背包裡沒有${s === 'all' ? '' : SN(s)}`)}>${s === 'all' ? '全部' : esc(SN(s))}<i>${n}</i></button>`; }).join('')}</div>
       <div class="ilist">`;
     h += list.length ? list.map((it) => invRow(it) + (cur && cur.id === it.id ? gearDetail(it, town) : '')).join('')
-      : `<div class="empty-s">${G.inv.length ? `背包裡沒有${esc(SN(invSlot))}。<button class="btn small" data-islot="all">看全部</button>` : '背包是空的。打怪會掉裝備，商店也買得到。'}</div>`;
+      : `<div class="dim small pempty">${G.inv.length ? `背包裡沒有${esc(SN(invSlot))}。<button class="btn small" data-islot="all">看全部</button>` : '背包是空的。打怪會掉裝備，商店也買得到。'}</div>`;
     const j1 = junkInfo(['plain']), j2 = junkInfo(['plain', 'fine']);
     h += `</div><div class="row junk"><span class="dim small">一次賣掉沒上鎖的：</span>
       <button class="btn small" data-act="junk" data-qs="plain" ${dis(!town || !j1.n, !town ? '要回到地面才能賣' : '背包裡沒有沒上鎖的正品')}>正品 ${j1.n} 件 ₣${fmt(j1.v)}</button>
@@ -935,7 +935,7 @@ function renderGearTab(v) {
     const mats = Object.entries(v.mats), matN = mats.reduce((a, [, q]) => a + q, 0);
     h += `<details class="gsec" data-keep="oi_gmats" ${store('oi_gmats', '0') === '1' ? 'open' : ''}><summary class="sech"><b>倉庫的素材</b><span class="dim small">${matN} 個</span><span class="sp"></span><span class="dim small chev"></span></summary>`;
     h += mats.length ? mats.map(([n, q]) => `<div class="grow"><div>${esc(n)} <span class="dim">×${q}</span></div><div class="gact"><span class="dim small">單價 ₣${CAT.matPrice[n] || 0}</span>${town ? `<button class="btn small" data-sellmat="${esc(n)}">全部賣掉 ₣${fmt((CAT.matPrice[n] || 0) * q)}</button>` : ''}</div></div>`).join('')
-      : '<div class="empty-s">素材回到地面時會自動收進倉庫，可以拿去商店訂做裝備。</div>';
+      : '<div class="dim small pempty">素材倉庫是空的。回到地面時會自動收進這裡，可以拿去商店訂做裝備。</div>';
     h += '</details>';
     const page = $('tab-gear'), top = page.scrollTop;
     page.innerHTML = h; page.scrollTop = top;
@@ -1040,7 +1040,7 @@ function renderForge(v) {
     const cand = allItems().filter((x) => x.lim > x.tries || !x.stone);
     const it = sel && cand.find((x) => x.id === sel);
     h += `<section class="gsec"><div class="sech"><b>可以處理的裝備</b><span class="dim small">${cand.length}</span><span class="sp"></span><span class="dim small">強化石 ${ws.enh || 0}・₣${fmt(v.money)}</span></div><div class="ilist">`;
-    h += cand.length ? cand.map((x) => irow(x) + (it && it.id === x.id ? forgeDetail(x, v, town, ws) : '')).join('') : '<div class="empty-s">商店貨不能強化；訂做和打怪掉的才行。</div>';
+    h += cand.length ? cand.map((x) => irow(x) + (it && it.id === x.id ? forgeDetail(x, v, town, ws) : '')).join('') : '<div class="dim small pempty">現在沒有能強化的裝備。商店貨不能強化；訂做和打怪掉的才行。</div>';
     h += `</div></section><section class="gsec"><div class="sech"><b>買石頭</b></div>`;
     h += Object.entries(CAT.stones).filter(([, s]) => s.cost != null).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div></div><div class="gact">` +
       [1, 5].map((n) => `<button class="btn small" data-act="buystone" data-k="${k}" data-n="${n}" ${dis(!town || v.money < s.cost * n, !town ? '要回到地面才能買' : '法利不夠')}>${n} 顆 ₣${fmt(s.cost * n)}</button>`).join('') + `</div></div>`).join('');
@@ -1243,7 +1243,7 @@ function renderTab0(v) {
       <div class="qprog"><span>${esc(q.goal)}</span><span class="sp"></span><b class="${q.done ? 'gold' : ''}">${fmt(Math.min(q.have, q.need))}/${fmt(q.need)}</b></div><div class="qbar"><i style="width:${Math.min(100, q.have / Math.max(1, q.need) * 100)}%"></i></div>
       <div class="small">獎勵：<span class="gold">${esc(q.reward)}</span></div>
       <div class="row"><button class="btn ${q.done && town ? 'gold' : ''}" data-act="quest" ${q.done && town ? '' : `disabled title="${q.done ? '要回到地面才能領' : '還沒完成'}"`}>${q.done ? (town ? '領獎勵' : '回地面才能領獎勵') : '進行中'}</button></div></div>`
-      : '<div class="empty-s">公會的任務都做完了。城市分頁的懸賞板每天都有新的委託。</div>';
+      : '<div class="dim small pempty">公會的任務都做完了。城市分頁的懸賞板每天都有新的委託；也可以去做護衛或神意。</div>';
     h += `</section><section class="gsec"><div class="sech"><b>流派點數</b><span class="dim small">剩 <b class="${v.tp > 0 ? 'gold' : ''}">${v.tp}</b> 點・已用 ${v.tpUsed} 點</span></div>
       <div class="small">任務給的點數和每次升級的 2 點，拿去點「流派樹」：盾衛、刺客、狂戰士、魔法劍士、詠唱者、遊俠、祈禱師（回血、加速、聖域，組隊時最有用）。節點會改變打法，不只是加數字。</div>
       <div><button class="btn ${v.tp > 0 ? 'gold' : ''}" data-tabgo="arts" data-axgo="sty">點流派 ›</button></div></section>`;
@@ -1251,7 +1251,7 @@ function renderTab0(v) {
   });
   else if (tab === 'sess') once('sess', [Math.floor(Date.now() / 2000), !!v.sess, v.sess?.artsMoment, v.sess?.artUses], () => {
     const s = v.sess;
-    if (!s) { $('tab-sess').innerHTML = '<div class="empty-s">還沒下過地下城。</div>'; return; }
+    if (!s) { $('tab-sess').innerHTML = '<div class="dim small pempty">還沒下過地下城。從地面出發後，這一頁會記這趟的擊倒、撿到的價值和倒下次數。</div>'; return; }
     const h = Math.max(1 / 60, s.secs / 3600);
     $('tab-sess').innerHTML = `<section class="gsec"><div class="sech"><b>這趟下潛</b><span class="dim small">每小時是用這趟的速度估的</span></div><div class="kv num">
       <span>戰鬥時間</span><span>${Math.floor(s.secs / 60)} 分 ${Math.floor(s.secs % 60)} 秒</span>

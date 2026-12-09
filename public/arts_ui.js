@@ -344,7 +344,7 @@
   // 組合摘要：「這個組合在做什麼」
   function summary(v, ax) {
     const N = NODE(), got = ax.sn.filter((k) => N[k]);
-    if (!got.length) return `<div class="empty-s">還沒點任何節點。挑一個流派，從第 1 層開始點；同一個流派點得越深，越下面的層才會打開。</div>`;
+    if (!got.length) return `<div class="dim small pempty">還沒點任何節點。上面挑一個流派，從第 1 層開始點；同一個流派點得越深，越下面的層才會打開。任務和升級會給流派點數。</div>`;
     const by = Object.keys(CAT.styles).map((s) => [s, inSty(got, s)]).filter(([, n]) => n).sort((x, y) => y[1] - x[1]);
     const main = by.map(([s, n]) => `${CAT.styles[s].n}（${n}）`).join('＋');
     const flavor = by.slice(0, 2).map(([s]) => CAT.styles[s].k).join('，');
