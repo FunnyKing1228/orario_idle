@@ -19,8 +19,26 @@ const o = W.npcs.find((x) => x.fam !== 'thanatos' && x.fam !== k && x.lv >= 2 &&
 W.denQ = []; X.aliasBackfill(); X.aliasBackfill();
 t('自己眷族的排進神會（只排一次）', W.denQ.filter((e) => e.id === n.id).length === 1 && !n.alias);
 t('別人眷族的直接補上', !!o.alias);
+c.denEchoDay = 0; c.log = [];
 X.denatus();
 t('神會給了名字', !!n.alias && JSON.stringify(W.news).includes(n.n), n.alias);
+t('落幕設 echo', W.denEcho && W.denEcho.n >= 1 && W.denEcho.day === WM.clock().day, W.denEcho);
+t('在地面路過當場唸', c.denEchoDay === W.denEcho.day && c.log.some((l) => /巴別塔頂樓的窗還亮著|街上有人在傳/.test(l.s)), c.log.map((l) => l.s).filter((s) => /神會/.test(s)).slice(-2));
+{ const day = WM.clock().day;
+  W.denEcho = { day, n: 1, named: [c.id] }; c.denEchoDay = 0; c.log = []; X.denEcho(c);
+  t('自己被命名餘韻', c.denEchoDay === day && c.log.some((l) => /念你的二つ名/.test(l.s)));
+  const nEcho = c.log.filter((l) => /念你的二つ名|窗還亮著|喝酒大會/.test(l.s)).length; X.denEcho(c);
+  t('神會餘韻不重複', c.log.filter((l) => /念你的二つ名|窗還亮著|喝酒大會/.test(l.s)).length === nEcho);
+  W.denEcho = { day, n: 0, named: [] }; c.denEchoDay = 0; c.log = []; X.denEcho(c);
+  t('喝酒大會餘韻', c.log.some((l) => /喝酒大會/.test(l.s)));
+  const c2 = E.newChar('al2', 'al2', 'dagger'); c2.online = true; c2.loc = { f: 3, zone: 'main' }; world.chars.al2 = c2; WM.ensure(); c2.wd = c2.wd || {}; require(ROOT + '/src/world')._pvp.lightView(c2); c2.wd.god = 'hestia'; c2.denEchoDay = 0; c2.log = [];
+  W.denEcho = { day, n: 1, named: [] }; H.run('town', c2, false);
+  t('地城不唸', !c2.denEchoDay);
+  c2.loc = { town: true }; H.run('town', c2, false);
+  t('回地面補唸', c2.denEchoDay === day && c2.log.some((l) => /窗還亮著|街上有人在傳/.test(l.s)));
+  W.denEcho.day = day - 2; c2.denEchoDay = 0; c2.log = []; H.run('town', c2, false);
+  t('神會過期不唸', !c2.denEchoDay && !c2.log.some((l) => /巴別塔|喝酒大會/.test(l.s)));
+}
 // 不撞名
 const all = W.npcs.map((x) => x.alias).filter(Boolean);
 t('二つ名幾乎不重複', new Set(all).size >= all.length - 3, `${all.length} ${new Set(all).size}`);
