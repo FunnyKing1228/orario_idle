@@ -103,7 +103,36 @@ t('還有怪的時候不下令', !c.trip); c.mons = [];
   const cont = (c.trip && c.trip.to === 18) || (c.loc && c.loc.f === 18);
   t('打倒歌利亞後遠征繼續往 B18', cont && c.maxFloor >= 18, [c.trip, c.loc, c.maxFloor]);
   t('打倒後有「路通了」的命令', c.log.slice(n0).some((l) => /路通了/.test(l.s || '')), c.log.slice(n0).map((l) => l.s));
+  // 不能走進里維拉（noSpawn）：否則沒有 kill，遠征會只多一層就停死
+  const z18 = (c.trip && c.trip.to === 18 && c.trip.zone) || (c.loc && c.loc.f === 18 && c.loc.zone);
+  const a18 = D.FLOORS[18].areas.find((a) => a.k === z18) || {};
+  t('打倒後下一站是能刷怪的區、不是里維拉', !!z18 && z18 !== 'rivira' && !(D.TRAITS[a18.t || ''] || {}).noSpawn, z18);
   BS._state().alive = al0; c.maxFloor = mf0; c.lordHint = lh0; c.trip = null; c.loc = { f: 21, zone: D.FLOORS[21].areas[0].k }; c.mons = []; }
+// 6d. 多層推進：磨練夠了會連續往下，不會只走一層
+{ const mf0 = c.maxFloor; x.to = Math.max(x.to || 0, 24); x.cmd.fk = {}; x.cmd.t = 0;
+  c.trip = null; c.mons = []; c.state = 'hunt'; c.maxFloor = 23;
+  const saw = [];
+  for (const f of [20, 21, 22]) {
+    c.trip = null; c.loc = { f, zone: CX.huntZone(f) }; x.cmd.fk[f] = 0;
+    for (let i = 0; i < 12; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); if (c.trip) break; }
+    t(`B${f} 磨練後下令往 B${f + 1}`, c.trip && c.trip.to === f + 1, c.trip);
+    if (c.trip) saw.push(c.trip.to);
+    if (c.trip) { c.loc = { f: c.trip.to, zone: c.trip.zone }; c.trip = null; }
+  }
+  t('連續推進至少三層', saw.length >= 3 && saw[0] === 21 && saw[1] === 22 && saw[2] === 23, saw);
+  c.maxFloor = mf0; c.trip = null; c.loc = { f: 21, zone: D.FLOORS[21].areas[0].k }; c.mons = []; x.cmd.fk = {}; }
+// 6e. 卡在里維拉（舊路徑／noSpawn）時，進門或 tick 要繼續往 B19，不能停死
+{ const mf0 = c.maxFloor, n0 = c.log.length; x.to = Math.max(x.to || 0, 22); x.cmd.t = W.sec; x.cmd.fk = {};
+  c.trip = null; c.mons = []; c.maxFloor = 19; c.loc = { f: 18, zone: 'rivira' }; c.state = 'hunt';
+  H.run('enterFloor', c, 18, 'rivira');
+  const cont = (c.trip && c.trip.to === 19) || (c.loc && c.loc.f === 19);
+  t('卡在里維拉：進門後繼續往 B19', cont, [c.trip, c.loc]);
+  t('里維拉續進有命令', c.log.slice(n0).some((l) => /沒怪可練|往 B19/.test(l.s || '')), c.log.slice(n0).map((l) => l.s));
+  // boss 後一路：大廳 → B18 能刷怪區 → 再往更深（模擬抵達後繼續磨）
+  c.trip = null; c.loc = { f: 18, zone: CX.huntZone(18) }; c.maxFloor = 20; x.cmd.fk = {}; x.cmd.t = 0;
+  for (let i = 0; i < 12; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); if (c.trip) break; }
+  t('B18 刷怪區磨完繼續往 B19', c.trip && c.trip.to === 19, c.trip);
+  c.maxFloor = mf0; c.trip = null; c.loc = { f: 21, zone: D.FLOORS[21].areas[0].k }; c.mons = []; x.cmd.fk = {}; }
 // 7. 撤退：補給見底、HP 低、沒藥
 x.sup = 0; c.potions = 0; c.hp = 1; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
 t('撐不住：撤退', c.trip && c.trip.to === 0, c.trip); c.trip = null; c.loc = { f: 21, zone: 'main' }; x.sup = 30; c.hp = 100;

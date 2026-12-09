@@ -141,7 +141,7 @@ function go(c) {
   d.cxPlan = null;
   H.api.log(c, 'feat', `【遠征】${J.cmN}：「出發。跟緊我。」——全隊直接往 B${J.mf} 下去。`);
   // 出發要真的進地城：歌利亞擋路就先帶去大廳（跟遠征中 lead 一樣），不要人還站在地面、只留一句「先等等」
-  const E = require('./engine'), f = Math.min(c.maxFloor || 1, J.mf), z = D.FLOORS[f].areas[0].k;
+  const E = require('./engine'), f = Math.min(c.maxFloor || 1, J.mf), z = huntZone(f);
   let er = E.goDungeon(c, f, z);
   if (er && f > D.BOSS_FLOOR && !require('./boss').passable()) {
     H.api.log(c, 'danger', `【遠征】${J.cmN}：「歌利亞還在嘆息大廳擋路——不打倒牠誰都過不去。全員，先去大廳！」`);
@@ -169,8 +169,20 @@ function cancel(c) {
   return null;
 }
 
+// 往下一層要去能刷怪的區：B18 areas[0] 是里維拉（safe／noSpawn），若走進那裡就再也沒有 kill 觸發 lead，遠征會只多走一層就停死。
+function huntZone(f) {
+  const areas = D.FLOORS[f] && D.FLOORS[f].areas; if (!areas || !areas.length) return 'main';
+  const a = areas.find((x) => !(D.TRAITS[x.t || ''] || {}).noSpawn) || areas[0];
+  return a.k;
+}
+function pushDown(c, E, say, n, why) {
+  say(why);
+  E.goDungeon(c, n, huntZone(n));
+}
+
 // 遠征中：每打倒一隻怪看一次（戰鬥中不動）
 // 樓層主戰走 boss.js／raidboss.defeat，不發 kill；巢穴又 noSpawn——打完若不主動下令就永遠卡在房間裡。
+// 安全層／空巢同理：沒有 kill 就不會再進 lead，所以抵達後也要主動接一次。
 function lead(c) {
   const P = PX(), x = P.pexpOf(c); if (!x || !x.cmd || !c.loc || c.loc.town || c.trip || !c.loc.f) return;
   if ((c.mons || []).length) return;
@@ -182,11 +194,16 @@ function lead(c) {
   const nestClear = inBossNest && (LD
     ? (LD.shared ? require('./boss').passable(f) : !!(c.lords && c.lords[f]))
     : require('./boss').passable());
-  // 樓層主巢打通：立刻往下（巢不刷怪，不能再磨練；也不吃下令間隔——否則進房後很快打死會再卡死）
-  if (nestClear && f < c.maxFloor && f < x.to) {
+  const az = D.areaOf(f, c.loc.zone) || {};
+  const canDown = f < c.maxFloor && f < x.to;
+  // 不能磨練卻還能往下：樓層主巢打通、或里維拉／營地這種 noSpawn——立刻推進（不吃 gap；否則沒有 kill 永遠卡死）
+  // 巢裡王還在：不能跳過，等討伐（defeat → bossDown 再進 lead）
+  if (canDown && az.noSpawn && (!inBossNest || nestClear)) {
     const n = f + 1;
-    say(n >= (x.to || n) ? `「路通了。下一層就是 B${n}——最後一段。」` : `「路通了。往 B${n}。」`);
-    E.goDungeon(c, n, D.FLOORS[n].areas[0].k);
+    const why = nestClear
+      ? (n >= (x.to || n) ? `「路通了。下一層就是 B${n}——最後一段。」` : `「路通了。往 B${n}。」`)
+      : (n >= (x.to || n) ? `「這裡沒怪可練。下一層就是 B${n}——最後一段。」` : `「這裡沒怪可練。往 B${n}。」`);
+    pushDown(c, E, say, n, why);
     return;
   }
   if (sec - (x.cmd.t || 0) < CX.gap) return;
@@ -200,7 +217,10 @@ function lead(c) {
   // B17 的歌利亞擋在嘆息大廳：全隊進大廳討伐（使用者 12-08：樓層主擋在路上，打完才能下去）
   if (f === D.BOSS_FLOOR && f === c.maxFloor && c.lordHint && c.lordHint[f] && !require('./boss').passable() && c.loc.zone !== 'hall') { say('「歌利亞擋在大廳裡。不打倒牠，誰都過不去——全員，進大廳！」'); E.goDungeon(c, f, 'hall'); return; }
   // 往下：在這一層磨練夠了，而且樓梯已經找到
-  if (f < c.maxFloor && f < x.to && x.cmd.fk[f] >= CX.train) { const n = f + 1; say(n >= (x.to || n) ? `「下一層就是 B${n}。最後一段了。」` : `「這一層夠了。往 B${n}。」`); E.goDungeon(c, n, D.FLOORS[n].areas[0].k); }
+  if (canDown && x.cmd.fk[f] >= CX.train) {
+    const n = f + 1;
+    pushDown(c, E, say, n, n >= (x.to || n) ? `「下一層就是 B${n}。最後一段了。」` : `「這一層夠了。往 B${n}。」`);
+  }
 }
 H.on('kill', (c) => { try { lead(c); } catch (e) { /* 遠征結束的瞬間 */ } });
 // 全城樓層主倒下：開路後讓遠征隊接續（defeat 不發 kill；順便讓 pexpKill 認目標是否已到）
@@ -214,6 +234,17 @@ H.on('bossDown', (f) => {
     }
   } catch (e) { /* */ }
 });
+// 抵達／停在 noSpawn：沒有 kill 觸發，要主動再下一次令（救「只多走一層就停在里維拉」）；有刷怪的區仍只靠 kill，避免進門灌 fk）
+function leadIfNoSpawn(c) {
+  try {
+    if (!c.loc || c.loc.town || !c.loc.f || c.trip) return;
+    const az = D.areaOf(c.loc.f, c.loc.zone);
+    if (!az || !az.noSpawn) return;
+    lead(c);
+  } catch (e) { /* */ }
+}
+H.on('enterFloor', (c) => { leadIfNoSpawn(c); });
+H.on('dungeonTick', (c) => { leadIfNoSpawn(c); });
 // 抵達目標：指揮官帶大家回去
 H.on('pexpDone', (L, x, all) => {
   if (!x.cmd) return;
@@ -248,4 +279,4 @@ function view(c) {
 }
 H.on('command', (c, m) => (m.a === 'cx_ask' ? ask(c) : m.a === 'cx_go' ? go(c) : m.a === 'cx_no' ? cancel(c) : m.a === 'cx_decline' ? decline(c) : undefined));
 
-module.exports = { quota, useTurn, decline, setNow: (f) => { nowMs = f; }, CX, CD_MS, judge, ask, go, lead, view, depthOf, gateMax, onCd, migrateXq };
+module.exports = { quota, useTurn, decline, setNow: (f) => { nowMs = f; }, CX, CD_MS, judge, ask, go, lead, huntZone, view, depthOf, gateMax, onCd, migrateXq };
