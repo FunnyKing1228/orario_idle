@@ -59,6 +59,14 @@ t('解散後各自有自己的怪陣列', A.mons !== B.mons || !A.mons.length);
   t('隊長也知道被婉拒', L.log.some((l) => /婉拒/.test(l.s)), L.log.map((l) => l.s));
   t('婉拒後沒入隊', !T.coop && (!CO.grp(L) || !CO.grp(L).inv[T.id])); }
 t('空狀態文案有邀請提示', require('fs').readFileSync(ROOT + '/public/party_ui.js', 'utf8').includes('上面有邀請等你回覆'));
+// 踢人：被踢者要用「你被…」，不能跟隊長同一句第三人稱
+{ const L = mk('cf', 'sword'), T = mk('cg', 'dagger'), U = mk('ch', 'spear');
+  t('三人組隊', !E.command(L, { a: 'c_inv', n: 'cg' }) && !E.command(T, { a: 'c_acc', g: L.coop.g }) && !E.command(L, { a: 'c_inv', n: 'ch' }) && !E.command(U, { a: 'c_acc', g: L.coop.g }));
+  L.log = []; T.log = []; U.log = [];
+  t('踢人', !E.command(L, { a: 'c_kick', id: T.id }) && !T.coop);
+  t('被踢者日誌用你', T.log.some((l) => /你被隊長請出了隊伍/.test(l.s)), T.log.map((l) => l.s));
+  t('其餘人仍是第三人稱', L.log.some((l) => /cg 被隊長請出了隊伍/.test(l.s)) && U.log.some((l) => /cg 被隊長請出了隊伍/.test(l.s)), [...L.log, ...U.log].map((l) => l.s));
+  t('踢完還有隊伍', !!CO.grp(L) && CO.grp(L).mem.length === 2); }
 console.log(`\n${pass} 通過，${fail} 失敗`);
 require('fs').rmSync(process.env.DATA_DIR, { recursive: true, force: true });
 process.exit(fail ? 1 : 0);
