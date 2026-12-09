@@ -49,6 +49,23 @@ t('眷族第一：謝禮和眷族點數', Ev.last.fam[0].k === 'hestia' && c.mon
 t('新聞寫眷族第一', W.news.some((n) => /眷族裡出力最多的是赫斯緹雅眷族/.test(n.s)));
 t('第一名的人拿強祝福', c.wbuff && c.wbuff.m === 1.5 && c.wbuff.until > Date.now() + 2.9 * 3600e3, JSON.stringify(c.wbuff));
 t('全城拿祝福', P2.wbuff && P2.wbuff.m >= 1);
+// 落幕餘韻（出力／路過；一天內一次）
+t('落幕設 echo', Ev.echo === Ev.id && Ev.echoWin === true, [Ev.echo, Ev.echoWin]);
+t('在地面出力者當場唸', c.whEchoId === Ev.echo && c.log.some((l) => /城門邊還堆著|聽說你打了不少/.test(l.s)), (c.log || []).map((l) => l.s).filter((s) => /野外大討伐|城門/.test(s)).slice(-3));
+{ const EvE = Y.whW(), day = WM.clock().day;
+  EvE.echo = 77; EvE.echoDay = day; EvE.echoWin = true; EvE.echoPos = 1; EvE.me = { na: 100 };
+  c.whEchoId = 0; c.loc = { town: true }; c.log = []; Y.whEcho(c);
+  t('出力餘韻', c.whEchoId === 77 && c.log.some((l) => /城門邊還堆著/.test(l.s)));
+  const n = c.log.filter((l) => /城門邊|廣場上還在談|旗收了|貼著名次/.test(l.s)).length; Y.whEcho(c);
+  t('餘韻不重複', c.log.filter((l) => /城門邊|廣場上還在談|旗收了|貼著名次/.test(l.s)).length === n);
+  const P3 = E.newChar('nc', 'nc', 'dagger'); P3.online = true; P3.loc = { town: true }; world.chars.nc = P3; WM.ensure(); P3.wd = P3.wd || {}; require(ROOT + '/src/world')._pvp.lightView(P3); P3.wd.god = 'hestia'; P3.log = [];
+  H.run('town', P3, false);
+  t('路過餘韻', P3.whEchoId === 77 && P3.log.some((l) => /廣場上還在談|酒氣/.test(l.s)), P3.log.map((l) => l.s));
+  EvE.echoWin = false; EvE.echoPos = 3; EvE.me = { na: 1 }; c.whEchoId = 0; c.log = []; Y.whEcho(c);
+  t('輸了出力餘韻', c.log.some((l) => /第 3 名/.test(l.s) && /下次再拚/.test(l.s)));
+  EvE.echoDay = day - 2; c.whEchoId = 0; c.log = []; Y.whEcho(c);
+  t('過期不唸', !c.whEchoId && !c.log.length);
+}
 const g0 = F.bonus(c, {}); t('祝福的加成', Math.abs(g0.dropK - .45) < 1e-9 && Math.abs(g0.travel - .45) < 1e-9, JSON.stringify(g0));
 t('探索加成（B19 以後）', Math.abs(F.wbExplore(c, 30) - 1.45) < 1e-9 && F.wbExplore(c, 10) === 1);
 t('成長沒有加', !F.WB.growth);
