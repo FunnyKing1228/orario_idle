@@ -967,11 +967,25 @@ function monAct(c, m, p) {
   hitPlayer(c, m, p, rel);
 }
 // 怪物的一下打在玩家身上（rel：蓄力的那一下；樓層主也用這個）
-function hitPlayer(c, m, p, rel) {
+// o.segs／o.si：多段連擊（硬殼每下封頂；總傷拆段後各自結算）
+function hitPlayer(c, m, p, rel, o) {
+  o = o || {};
+  if (!o.segs) {
+    const n = D.monHitSegs(m, (c.loc && c.loc.f) || 1);
+    if (n > 1) {
+      for (let i = 0; i < n; i++) {
+        if (c.hp <= 0 || c.state !== 'hunt') break;
+        const ok = hitPlayer(c, m, p, rel, { segs: n, si: i });
+        if (i === 0 && ok === false) break; // 第一下閃過／卸掉 → 整段連擊取消
+      }
+      return;
+    }
+  }
+  const segs = o.segs || 1, si = o.si || 0, first = si === 0, follow = si > 0;
   const a = c.arts, b = MONB(m);
   const mag = !!(rel && rel.mag), r = powOf(m) / E.pow(p);
   const dance = has(c, 'a_ks_dance'), fort = has(c, 'g_ks_fort');
-  if (on(a.st, 'holy')) { log(c, 'me hit', `聖光擋下了 ${m.n} 的${rel ? `「${rel.n}」` : '攻擊'}。`); return; } // 聖戰：無敵
+  if (on(a.st, 'holy')) { if (first) log(c, 'me hit', `聖光擋下了 ${m.n} 的${rel ? `「${rel.n}」` : '攻擊'}。`); return false; } // 聖戰：無敵
   let ev = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + E.areaHere(c).mist * .8 + p.ev, .02, dance ? .5 + .25 * M(c, 'a_ks_dance') : .5);
   if (E.gw(c).t === 'dagger' && c.mons.length >= 3) ev *= .5; // 短刀被圍住就閃不開
   if (on(a.st, 'blur')) ev += .35;
@@ -983,12 +997,13 @@ function hitPlayer(c, m, p, rel) {
   let blockP = p.block;
   if (fort) { if (!mag) blockP = Math.min(.75, blockP + ev * M(c, 'g_ks_fort')); ev = 0; }
   let vanish = false;
-  if (has(c, 'a_vanish') && c.hp / p.maxhp < .25 && !(a.cd._vanish > 0) && a.md <= 0) { vanish = true; a.cd._vanish = 30 / M(c, 'a_vanish'); X(c, 'a_vanish'); }
-  const what = rel ? `「${rel.n}」` : '攻擊';
+  if (first && has(c, 'a_vanish') && c.hp / p.maxhp < .25 && !(a.cd._vanish > 0) && a.md <= 0) { vanish = true; a.cd._vanish = 30 / M(c, 'a_vanish'); X(c, 'a_vanish'); }
+  const what = rel ? `「${rel.n}」` : (segs > 1 ? '連擊' : '攻擊');
   const hide = on(a.st, 'hide');
-  if (vanish || hide || rnd() < ev) {
+  // 連擊：只在第一下檢閃；後段視為掃中
+  if (first && (vanish || hide || rnd() < ev)) {
     log(c, 'me hit', vanish ? `你的身影一晃就消失了，${m.n} 的${what}撲了空。` : hide ? `${m.n} 找不到你，${what}落了空。` : `你閃開了 ${m.n} 的${what}。`);
-    if (hide) return;
+    if (hide) return false;
     E.gain(c, 'agi', 1, r); F.onEvade(c);
     if (E.gw(c).t === 'dagger') c.riposte = true;
     X(c, 'a_shadow');
@@ -996,20 +1011,21 @@ function hitPlayer(c, m, p, rel) {
     if (dance) { c.atb = Math.min(1.2, c.atb + .15 * M(c, 'a_ks_dance')); X(c, 'a_ks_dance'); }
     if (has(c, 'a_slip')) { X(c, 'a_slip'); strike(c, p, m, .5 * M(c, 'a_slip'), '閃身反手一刀', false, { gk: .3, noAct: 1 }); }
     H.run('evaded', c, m, p);
-    return;
+    return false;
   }
-  if (on(a.st, 'stance')) {
+  if (first && on(a.st, 'stance')) {
     delete a.st.stance;
     log(c, 'me hit', `你用架式卸開了 ${m.n} 的${what}——`);
     if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 };
     strike(c, p, m, 1.3, '順勢反擊', false, { noAct: 1 });
-    return;
+    return false;
   }
-  if (on(a.st, 'brace')) { if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; strike(c, p, m, .6, '的槍陣先刺中迎上來的牠', false, { gk: .5, noAct: 1 }); if (!c.mons.includes(m)) return; }
+  if (first && on(a.st, 'brace')) { if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; strike(c, p, m, .6, '的槍陣先刺中迎上來的牠', false, { gk: .5, noAct: 1 }); if (!c.mons.includes(m)) return false; }
   const guard = on(a.st, 'guard');
-  const parry = !!(rel && guard && has(c, 'g_cap')); // 不落：姿態彈反蓄力
+  const parry = !!(first && rel && guard && has(c, 'g_cap')); // 不落：姿態彈反蓄力（只算第一下）
   const crit = !rel && rnd() < .05;
   let d = Math.max(1, m.atk * (rel ? rel.k : 1) * monAtkK(m) * (.85 + rnd() * .3) - (mag ? 0 : p.def * .5));
+  if (segs > 1) d = Math.max(1, d / segs); // 總傷拆段；硬殼各段獨立封頂
   if (crit) d *= 1.5;
   const blk = !mag && rnd() < blockP, pre = d;
   if (blk) { d *= fort ? .15 : .3; if (fort) X(c, 'g_ks_fort'); if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; }
@@ -1021,8 +1037,8 @@ function hitPlayer(c, m, p, rel) {
   if (on(a.st, 'watch')) k *= .7;                        // 獵人之盾：打斷後的守勢
   if (dance) k *= 1.3;
   if (has(c, 'a_ks_toxin')) k *= 1.15;
-  if (rel && has(c, 'g_brace')) { k *= 1 - .35 * M(c, 'g_brace'); X(c, 'g_brace'); }
-  if (a.chant && has(c, 'c_ward')) { k *= 1 - .4 * M(c, 'c_ward'); X(c, 'c_ward'); }
+  if (first && rel && has(c, 'g_brace')) { k *= 1 - .35 * M(c, 'g_brace'); X(c, 'g_brace'); }
+  if (first && a.chant && has(c, 'c_ward')) { k *= 1 - .4 * M(c, 'c_ward'); X(c, 'c_ward'); }
   d = Math.max(1, d * k);
   if (m.hitCap) d = Math.min(d, p.maxhp * m.hitCap); // Y3 特別種：一擊最多打掉這麼多（不會被秒掉）
   const raw = d;
@@ -1061,45 +1077,54 @@ function hitPlayer(c, m, p, rel) {
   H.run('taken', c, m, d, { blk, guard, crit, mag, rel: !!rel, p, raw: pre });
   F.onHit(c); X(c, 'b_thick');
   if (on(a.st, 'shura') && d > 0) { a.st.shura.n = Math.floor(a.st.shura.n / 2); if (!a.st.shura.n) delete a.st.shura; } // 修羅道：被打中層數掉一半
-  if (rel) log(c, 'danger', `${m.n} ${rel.verb}！`);
-  log(c, 'enemy hit' + (crit ? ' crit' : ''), blk ? `你用盾擋下了 ${m.n} 的攻擊，只受到 ${fmt(d)} 點傷害。${note}`
-    : `${rel ? '' : m.n + ' ' + ['撲了上來', '咬了過來', '狠狠一擊'][Math.floor(rnd() * 3)] + '，'}你受到 ${fmt(d)} 點傷害${crit ? '（暴擊！）' : ''}${guard ? '（防禦姿態）' : ''}${note}。`);
-  if (m.co) PA().CO().echo(c, 'ally ah', `${m.n}${rel ? `的「${rel.n}」` : ''} 打中 ${c.name}${blk ? '（盾擋）' : ''}，${fmt(d)} 點傷害${crit ? '（暴擊）' : ''}。（HP ${fmt(Math.max(0, c.hp))}/${fmt(p.maxhp)}）`); // 真人組隊：隊友看得到
-  E.gain(c, 'end', 1, r);
-  // 反擊、反彈
-  if (guard && has(c, 'g_wall') && c.mons.includes(m)) {
+  if (first && rel) log(c, 'danger', `${m.n} ${rel.verb}${segs > 1 ? '（連擊）' : ''}！`);
+  else if (first && segs > 1) log(c, 'enemy', `${m.n} ${segs === 2 ? '兩連' : segs === 3 ? '三連' : '連擊'} thrash！`, 1);
+  if (follow) {
+    log(c, 'enemy hit' + (crit ? ' crit' : ''), blk ? `又一下被盾擋下，只受到 ${fmt(d)} 點傷害。${note}`
+      : `又一下，你受到 ${fmt(d)} 點傷害${crit ? '（暴擊！）' : ''}${note}。`);
+  } else {
+    log(c, 'enemy hit' + (crit ? ' crit' : ''), blk ? `你用盾擋下了 ${m.n} 的攻擊，只受到 ${fmt(d)} 點傷害。${note}`
+      : `${rel ? '' : m.n + ' ' + ['撲了上來', '咬了過來', '狠狠一擊'][Math.floor(rnd() * 3)] + '，'}你受到 ${fmt(d)} 點傷害${crit ? '（暴擊！）' : ''}${guard ? '（防禦姿態）' : ''}${note}。`);
+  }
+  if (m.co) PA().CO().echo(c, 'ally ah', `${m.n}${rel ? `的「${rel.n}」` : ''}${segs > 1 && follow ? '又一下' : ''} 打中 ${c.name}${blk ? '（盾擋）' : ''}，${fmt(d)} 點傷害${crit ? '（暴擊）' : ''}。（HP ${fmt(Math.max(0, c.hp))}/${fmt(p.maxhp)}）`); // 真人組隊：隊友看得到
+  if (first) E.gain(c, 'end', 1, r);
+  // 反擊、反彈（連擊只在第一下觸發，避免刷爆）
+  if (first && guard && has(c, 'g_wall') && c.mons.includes(m)) {
     const rf = Math.min(m.hp, Math.round(raw / k * .3 * M(c, 'g_wall')));
     if (rf > 0) { m.hp -= rf; log(c, 'me hit', `姿態把 ${fmt(rf)} 點傷害彈回給 ${m.n}。`); if (m.hp <= 0) E.kill(c, m); }
   }
-  if (blk && has(c, 'g_block') && c.mons.includes(m)) { X(c, 'g_block'); strike(c, p, m, .6 * M(c, 'g_block'), '用盾頂回去', false, { gk: .5, int: 1, noAct: 1 }); }
+  if (first && blk && has(c, 'g_block') && c.mons.includes(m)) { X(c, 'g_block'); strike(c, p, m, .6 * M(c, 'g_block'), '用盾頂回去', false, { gk: .5, int: 1, noAct: 1 }); }
   // 影盾：格擋成功 → 閃到背後刺一刀（3 秒一次）
-  if (blk && has(c, 'x_ga') && c.mons.includes(m) && m.hp > 0 && !(a.cd._xga > 0)) { a.cd._xga = 3; CBt(c, 'x_ga', `盾一放下，你已經在 ${m.n} 背後了——`, 15); strike(c, p, m, M(c, 'x_ga'), '從背後刺進去', false, { gk: .3, noAct: 1, autoCrit: 1 }); }
+  if (first && blk && has(c, 'x_ga') && c.mons.includes(m) && m.hp > 0 && !(a.cd._xga > 0)) { a.cd._xga = 3; CBt(c, 'x_ga', `盾一放下，你已經在 ${m.n} 背後了——`, 15); strike(c, p, m, M(c, 'x_ga'), '從背後刺進去', false, { gk: .3, noAct: 1, autoCrit: 1 }); }
   if (parry && c.mons.includes(m) && m.hp > 0) {
     log(c, 'me hit feat', `你用姿態彈開了「${rel.n}」！`); X(c, 'g_cap');
     strike(c, p, m, 1.5 * M(c, 'g_cap'), '順勢反擊', false, { gk: .5, noAct: 1 });
     if (c.mons.includes(m)) applyM(c, p, m, 'stun', 2 * M(c, 'g_cap'));
   }
-  // 附加狀態
-  for (const [sk, [ch, secs]] of Object.entries((rel && rel.st) || {})) if (rnd() < ch) applyP(c, m, sk, secs);
-  for (const [sk, [ch, v]] of Object.entries(b.hit || {})) {
-    if (rnd() >= ch) continue;
-    if (sk === 'drain') { const x = Math.min(a.mp, v); if (x >= 1) { a.mp -= x; log(c, 'enemy', `${m.n} 的超音波刺進腦袋，精神力 −${Math.round(x)}。`); } }
-    else applyP(c, m, sk, v);
+  // 附加狀態：只算第一下，避免連擊把出血／毒機率乘段數
+  if (first) {
+    for (const [sk, [ch, secs]] of Object.entries((rel && rel.st) || {})) if (rnd() < ch) applyP(c, m, sk, secs);
+    for (const [sk, [ch, v]] of Object.entries(b.hit || {})) {
+      if (rnd() >= ch) continue;
+      if (sk === 'drain') { const x = Math.min(a.mp, v); if (x >= 1) { a.mp -= x; log(c, 'enemy', `${m.n} 的超音波刺進腦袋，精神力 −${Math.round(x)}。`); } }
+      else applyP(c, m, sk, v);
+    }
   }
   // 詠唱被打斷
-  if (a.chant && rel && rel.brk) breakChant(c, `${m.n} 的衝撞把你撞飛`);
-  else if (a.chant && !(has(c, 'x_cr') && on(m.st, 'slow'))) {
+  if (first && a.chant && rel && rel.brk) breakChant(c, `${m.n} 的衝撞把你撞飛`);
+  else if (first && a.chant && !(has(c, 'x_cr') && on(m.st, 'slow'))) {
     if (has(c, 'c_parallel')) X(c, 'c_parallel'); if (has(c, 'c_focus')) X(c, 'c_focus');
     if (rnd() < (rel ? 1 : .5) * (1 - .5 * M(c, 'c_focus')) * (1 - M(c, 'c_parallel'))) breakChant(c, `${m.n} 的攻擊打中你`);
   }
-  if (has(c, 'b_frenzy')) { c.atb = Math.min(1.2, c.atb + .2 * M(c, 'b_frenzy')); X(c, 'b_frenzy'); }
-  if (has(c, 'g_grudge')) a.gr = Math.min(5, (a.gr || 0) + 1);
-  if (has(c, 'g_auto') && c.hp > 0 && c.hp < p.maxhp * .35 * M(c, 'g_auto') && !(a.cd._auto > 0) && !guard) {
+  if (first && has(c, 'b_frenzy')) { c.atb = Math.min(1.2, c.atb + .2 * M(c, 'b_frenzy')); X(c, 'b_frenzy'); }
+  if (first && has(c, 'g_grudge')) a.gr = Math.min(5, (a.gr || 0) + 1);
+  if (first && has(c, 'g_auto') && c.hp > 0 && c.hp < p.maxhp * .35 * M(c, 'g_auto') && !(a.cd._auto > 0) && !guard) {
     a.st.guard = { t: GUARD_T }; a.cd._auto = 20 / M(c, 'g_auto'); X(c, 'g_auto'); log(c, 'me', '身體自己動了——你擺出防禦姿態。');
   }
   if (on(a.st, 'undying')) c.hp = Math.max(1, c.hp);
   if (c.hp > 0) tryAutoPot(c, p);
   if (c.hp <= 0 && !saveFromDeath(c, p)) E.faint(c, m);
+  return true;
 }
 function saveFromDeath(c, p) {
   const a = c.arts;

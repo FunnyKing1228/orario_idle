@@ -758,6 +758,30 @@ const MON_SPD_K = (f) => {
   if (f > 47) k *= 1 + .015 * (f - 47);
   return k;
 };
+// 怪物普攻／蓄力拆成幾段（硬殼每下封頂；多段各自結算才能磨穿）
+// 淺層幾乎不拆；B30+／高敏／swarm／精英較容易連擊；樓層主／首領最多輕拆兩段。
+function monHitSegs(m, f) {
+  f = Math.max(1, f | 0);
+  if (!m) return 1;
+  if (m.ext || m.boss) return f >= 40 ? 2 : 1;
+  if (m.rare && !m.elite && !m.named) return 1;
+  const tags = m.tags || (MON[m.k] && MON[m.k].tags) || [];
+  const spd = m.spd || 0;
+  const swarm = tags.includes('swarm');
+  const fast = spd >= 85 || swarm;
+  const elite = !!(m.elite || m.named);
+  let n = 1;
+  if (f >= 50) n = 3;
+  else if (f >= 40) n = 3;
+  else if (f >= 30) n = 2;
+  else if (f >= 20) n = fast ? 2 : 1;
+  else if (fast && spd >= 90) n = 2; // 淺層：只有超快才兩連
+  if (f >= 30 && fast) n = Math.max(n, 3);
+  if (f >= 45 && (fast || elite)) n = Math.max(n, 4);
+  if (elite && f >= 20) n = Math.max(n, f >= 30 ? 3 : 2);
+  if (tags.includes('berserk') && f >= 30) n = Math.max(n, 2);
+  return Math.min(4, n);
+}
 const STRATA_JUMP = (f) => (f >= 25 ? 1.15 : 1) * (f >= 37 ? 1.2 : 1) * (f >= 49 ? 1.2 : 1) * (f >= 51 ? 1.18 : 1);
 // 目標 HP：B1–18 照舊；B19–30 仍 ×1.08／層；B31 起改 ×1.125／層；B41 起再 ×1.05／層（抗秒怪，仍要喝藥而非軟鎖）
 const MON_HP = (f) => {
@@ -840,4 +864,4 @@ const CRAFT_Q = {
   named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
 };
 
-module.exports = { MON_SPD_K, deepK, deepPack, deepDefK, deepTeleK, deepGapK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { MON_SPD_K, monHitSegs, deepK, deepPack, deepDefK, deepTeleK, deepGapK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
