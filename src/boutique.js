@@ -35,14 +35,14 @@ H.on('command', (c, m) => {
   const B = ensure(c);
   if (m.a === 'bt_reroll') {
     const v = rerollCost(B); if (c.money < v) return `換一批要 ₣${fmt(v)}。`;
-    c.money -= v; ensure(c, true); H.api.log(c, 'sys', `你塞給店員 ₣${fmt(v)}，請他從倉庫搬一批新貨出來。`); return null;
+    c.money -= v; ensure(c, true); H.api.log(c, 'sys', `【二手攤】你塞給店員 ₣${fmt(v)}，請他從倉庫搬一批新貨出來。`); return null;
   }
   const i = B.L.findIndex((x) => x.it.id === m.id); if (i < 0) return '這件已經賣掉了。';
   const x = B.L[i];
   if (c.money < x.price) return '法利不夠。';
   if (c.inv.length >= 100) return '背包滿了。';
   c.money -= x.price; B.L.splice(i, 1); x.it.isNew = true; c.inv.push(x.it); c.invVer++;
-  H.api.log(c, 'loot', `在巴別塔二手攤買了 ${x.it.n}（₣${fmt(x.price)}），放進背包了。`);
+  H.api.log(c, 'loot', `【二手攤】買了 ${x.it.n}（₣${fmt(x.price)}），放進背包了。`);
   return null;
 });
 
