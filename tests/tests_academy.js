@@ -104,4 +104,23 @@ c.mats = { 'a': 5, 'b': 3, 'c': 1, '金核': 40, '蒼晶': 30 }; for (let i = 0;
   c.loc = { town: true }; H.run('town', c, false);
   t('回地面補唸', c.acFestYr === sc2.yr && c.log.some((l) => /帳篷|廣場/.test(l.s)));
 }
+// 11. 落幕餘韻：參加過／路過兩種；每屆一次；過期不唸
+{ const sc3 = AC.S();
+  sc3.st = 'on'; sc3.yr = 9; sc3.end = A.clock().day; sc3.pc = { [c.id]: { n: c.name, ans: [{ ok: 1 }], demo: { v: 10 }, res: null }, [c2.id]: { n: c2.name, ans: [], demo: { v: 1 }, res: null } }; sc3.npc = [{ n: 'x', v: 1 }];
+  c.loc = { town: true }; c2.loc = { f: 3, zone: 'main' }; c.acEchoYr = 0; c2.acEchoYr = 0; c.log = []; c2.log = [];
+  AC.onDay(A.clock().day);
+  const echoRe = /帳篷收了|握手告別|寫滿公式|風一吹/;
+  t('落幕設 echo', sc3.echo === 9 && sc3.echoDid.includes(c.id), [sc3.echo, sc3.echoDid]);
+  t('在地面參加者當場唸', c.acEchoYr === 9 && c.log.some((l) => echoRe.test(l.s)), c.log.map((l) => l.s).filter((s) => /學術/.test(s)));
+  t('地城的人不當場唸餘韻', !c2.acEchoYr && !c2.log.some((l) => echoRe.test(l.s)), c2.acEchoYr);
+  c2.loc = { town: true }; H.run('town', c2, false);
+  t('參加者回地面補唸', c2.acEchoYr === 9 && c2.log.some((l) => /帳篷收了|握手告別/.test(l.s)));
+  const nEcho = c.log.filter((l) => echoRe.test(l.s)).length; H.run('town', c, false);
+  t('餘韻不重複', c.log.filter((l) => echoRe.test(l.s)).length === nEcho);
+  const c3 = E.newChar('ac3', 'ac3', 'dagger'); c3.online = true; c3.loc = { town: true }; world.chars.ac3 = c3; c3.wd = A.wdOf(c3); c3.wd.god = 'hestia'; c3.log = [];
+  H.run('town', c3, false);
+  t('沒參加過的路過餘韻', c3.acEchoYr === 9 && c3.log.some((l) => /寫滿公式|風一吹/.test(l.s)), c3.log.map((l) => l.s));
+  sc3.echoDay = A.clock().day - 2; c3.acEchoYr = 0; c3.log = []; H.run('town', c3, false);
+  t('過期不唸', !c3.acEchoYr && !c3.log.some((l) => echoRe.test(l.s)));
+}
 console.log(`academy: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

@@ -158,7 +158,7 @@ function bump(c) { const A = X(); A.wdOf(c).ver++; A.W.ver++; }
 // ---------------- 日程 ----------------
 function open(sc, day) {
   const A = X();
-  sc.st = 'on'; sc.yr++; sc.end = day + AC.len; sc.pc = {};
+  sc.st = 'on'; sc.yr++; sc.end = day + AC.len; sc.pc = {}; sc.echo = 0; sc.echoDid = [];
   // 阿爾提納的學者＋歐拉麗的魔導士（等級高的家人）也來參加
   const mages = A.W.npcs.filter((n) => n.st !== 'dead' && n.st !== 'exp' && n.st !== 'abroad' && (n.wt === 'staff' || n.role === 'heal') && WD.FAMS[n.fam]).sort((a, b) => (b.lv || 1) - (a.lv || 1)).slice(0, 3);
   sc.npc = [...A.pick([SCHOLARS.slice(0, 3), SCHOLARS.slice(3)]).map((n, i) => ({ n, v: Math.round(120 + 40 * i + A.rnd() * 70) })),
@@ -175,7 +175,19 @@ function acFestMood(c) {
   c.acFestYr = sc.yr;
   H.api.log(c, 'sys', `【學術交流祭】公會前的廣場搭滿了帳篷。${hostN()}的學者們在門口排成一列，墨水和羊皮紙的味道混在一起。`);
 }
-H.on('town', (c) => { acFestMood(c); });
+// 落幕後第一次回地面：廣場一句餘韻（參加過／路過兩種；落幕後一天內）
+function acFestEcho(c) {
+  const sc = S(); if (!sc || !sc.echo) return;
+  if (!c || !c.loc || !c.loc.town) return;
+  const day = X().clock().day; if (day > (sc.echoDay || 0) + 1) return;
+  if (c.acEchoYr === sc.echo) return;
+  c.acEchoYr = sc.echo;
+  const did = (sc.echoDid || []).includes(c.id);
+  H.api.log(c, 'sys', did
+    ? `【學術交流祭】廣場上的帳篷收了。幾個${hostN()}的學者還在跟公會的人握手告別——看到你時點了點頭。`
+    : `【學術交流祭】公會前的帳篷拆了大半。地上還有幾張寫滿公式的紙，風一吹就飛走。`);
+}
+H.on('town', (c) => { acFestMood(c); acFestEcho(c); });
 
 function close(sc, day) {
   const A = X(), Ar = require('./arts');
@@ -200,7 +212,9 @@ function close(sc, day) {
   try { const N = require('./world')._nat.natW()[AC.host]; if (N) N.rel += Math.min(3, pcs.length); } catch (e) { /* sim */ }
   A.addNews(`【世界】${A.pick(LINES.close)}${champ ? `第一名是${champ.n}（${champ.v} 分）。` : ''}`, 'nat', true);
   sc.hist = [...(sc.hist || []), { d: day, yr: sc.yr, top: R.slice(0, 5).map((r) => ({ n: r.n, v: r.v, pc: !!r.id })) }].slice(-3);
+  sc.echo = sc.yr; sc.echoDay = day; sc.echoDid = pcs.map((x) => x.id);
   sc.st = 'idle'; sc.at = day + AC.every; sc.pc = {}; sc.npc = [];
+  for (const c of A.chars()) if (c.loc && c.loc.town) acFestEcho(c);
 }
 const title = (c, t) => { const d = X().wdOf(c); d.acT = d.acT || []; if (d.acT.includes(t)) return false; d.acT.push(t); d.ver++; return true; };
 function onDay(day) {
@@ -232,4 +246,4 @@ H.on('worldView', (c) => ({ acad: view(c) }));
 H.on('command', (c, m) => { if (m.a !== 'ac_open') return undefined; const e = canGo(c); if (e) return e; const p = me(c); if (!p.q) p.q = makeQuiz(c, X().rnd); bump(c); return null; });
 const lightOf = () => { const sc = S(); return sc.st === 'on' ? { left: Math.max(0, sc.end - X().clock().day) } : null; };
 
-module.exports = { AC, S, makeQuiz, mkQ, mkSQ, firstFloor, quiz, demo, research, onDay, view, lightOf, scoreOf, _close: close, _open: open, acFestMood };
+module.exports = { AC, S, makeQuiz, mkQ, mkSQ, firstFloor, quiz, demo, research, onDay, view, lightOf, scoreOf, _close: close, _open: open, acFestMood, acFestEcho };
