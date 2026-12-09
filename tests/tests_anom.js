@@ -25,5 +25,24 @@ A.anomMood = 0; A.loc = { f: 11, zone: 'main' }; A.log = []; AN.anomFloorMood(A)
 t('幼龍樓層氣氛', A.anomMood === 'dragon' && A.log.some((l) => /幼龍|地城現象/.test(l.s)), A.log.map((l) => l.s));
 A.anomMood = 'dragon'; H.run('town', A, false);
 t('回地面清旗', !A.anomMood);
+// 平息後回地面餘韻（走過相關樓層／路過；一天內一次）
+{ W.anom = { k: 'papilio', st: 'on', until: W.sec - 1 }; A.anomSaw = 'papilio'; A.anomMood = 'papilio'; A.loc = { town: true }; A.anomEchoDay = 0; A.anomEchoK = ''; A.log = [];
+  AN.anomHour();
+  t('平息設 echo', W.anomEcho && W.anomEcho.k === 'papilio' && W.anomEcho.day === WM.clock().day && !W.anom, W.anomEcho);
+  t('走過餘韻', A.anomEchoDay === W.anomEcho.day && A.log.some((l) => /公會門口有人在聊|腳上還沾著/.test(l.s)), A.log.map((l) => l.s).filter((s) => /地城現象/.test(s)).slice(-2));
+  const nEcho = A.log.filter((l) => /公會門口有人在聊|廣場上有人說/.test(l.s)).length;
+  H.run('town', A, false); t('現象餘韻不重複', A.log.filter((l) => /公會門口有人在聊|廣場上有人說/.test(l.s)).length === nEcho);
+  const day = WM.clock().day;
+  const B = E.newChar('anom2', 'anom2', 'dagger'); B.online = true; B.loc = { town: true }; world.chars.anom2 = B; B.anomSaw = 0; B.anomMood = 0; B.anomEchoDay = 0; B.log = [];
+  W.anomEcho = { k: 'dragon', day, n: '幼龍的目擊情報' }; H.run('town', B, false);
+  t('路過餘韻', B.anomEchoDay === day && B.log.some((l) => /廣場上有人說.*幼龍/.test(l.s)), B.log.map((l) => l.s));
+  const C = E.newChar('anom3', 'anom3', 'bow'); C.online = true; C.loc = { f: 6, zone: 'main' }; world.chars.anom3 = C; C.anomSaw = 'papilio'; C.anomEchoDay = 0; C.log = [];
+  W.anomEcho = { k: 'papilio', day, n: '藍蝶大量出沒' }; H.run('town', C, false);
+  t('地城不唸', !C.anomEchoDay);
+  C.loc = { town: true }; H.run('town', C, false);
+  t('回地面補唸', C.anomEchoDay === day && C.log.some((l) => /公會門口有人在聊|腳上還沾著/.test(l.s)));
+  W.anomEcho.day = day - 2; C.anomEchoDay = 0; C.log = []; H.run('town', C, false);
+  t('現象過期不唸', !C.anomEchoDay && !C.log.some((l) => /公會門口|廣場上有人說/.test(l.s)));
+}
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
