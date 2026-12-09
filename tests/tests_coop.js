@@ -67,6 +67,14 @@ t('空狀態文案有邀請提示', require('fs').readFileSync(ROOT + '/public/p
   t('被踢者日誌用你', T.log.some((l) => /你被隊長請出了隊伍/.test(l.s)), T.log.map((l) => l.s));
   t('其餘人仍是第三人稱', L.log.some((l) => /cg 被隊長請出了隊伍/.test(l.s)) && U.log.some((l) => /cg 被隊長請出了隊伍/.test(l.s)), [...L.log, ...U.log].map((l) => l.s));
   t('踢完還有隊伍', !!CO.grp(L) && CO.grp(L).mem.length === 2); }
+// 交出隊長：本人／新隊長／其他人各一句
+{ const L = mk('ci', 'sword'), T = mk('cj', 'dagger'), U = mk('ck', 'spear');
+  t('再組三人', !E.command(L, { a: 'c_inv', n: 'cj' }) && !E.command(T, { a: 'c_acc', g: L.coop.g }) && !E.command(L, { a: 'c_inv', n: 'ck' }) && !E.command(U, { a: 'c_acc', g: L.coop.g }));
+  L.log = []; T.log = []; U.log = [];
+  t('交出隊長', !E.command(L, { a: 'c_lead', id: T.id }) && CO.grp(L).lead === T.id);
+  t('舊隊長日誌用你', L.log.some((l) => /你把隊長交給了 cj/.test(l.s)), L.log.map((l) => l.s));
+  t('新隊長日誌用你', T.log.some((l) => /ci 把隊長交給了你/.test(l.s)), T.log.map((l) => l.s));
+  t('其他人第三人稱', U.log.some((l) => /ci 把隊長交給了 cj/.test(l.s)), U.log.map((l) => l.s)); }
 console.log(`\n${pass} 通過，${fail} 失敗`);
 require('fs').rmSync(process.env.DATA_DIR, { recursive: true, force: true });
 process.exit(fail ? 1 : 0);

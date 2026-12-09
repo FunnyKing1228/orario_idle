@@ -216,7 +216,8 @@ function passLead(g, why) {
   const nx = M.find((x) => locKey(x)) || M.find((x) => x.online) || M[0];
   if (!nx) return;
   g.lead = nx.id; g.key = null;
-  tell(g, `${why}${nx.name} 接手當隊長。`);
+  const why0 = why || '';
+  for (const x of mems(g)) log(x, 'sys', x === nx ? `${why0}你接手當隊長。` : `${why0}${nx.name} 接手當隊長。`);
 }
 function fixLead(g) {
   const L = lead(g);
@@ -330,7 +331,13 @@ function command(c, m) {
     case 'c_lead': {
       const g = grp(c); if (!g || String(g.lead) !== String(c.id)) return '只有隊長能交出隊長。';
       const t = byId(m.id); if (!t || t === c || !g.mem.some((id) => String(id) === String(t.id))) return '這個人不在隊伍裡。';
-      g.lead = t.id; g.key = null; tell(g, `${c.name} 把隊長交給了 ${t.name}。`); return null;
+      g.lead = t.id; g.key = null;
+      for (const x of mems(g)) {
+        if (x === c) log(x, 'sys', `你把隊長交給了 ${t.name}。`);
+        else if (x === t) log(x, 'sys', `${c.name} 把隊長交給了你。`);
+        else log(x, 'sys', `${c.name} 把隊長交給了 ${t.name}。`);
+      }
+      return null;
     }
     case 'c_follow': return follow(c);
     case 'c_list': c._coList = Date.now(); return null;
