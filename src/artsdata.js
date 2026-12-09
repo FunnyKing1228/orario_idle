@@ -215,6 +215,35 @@ const SPELLS = {
   guardian:{ n: '冰之守衛', el: 'ice',     t: 'summon', k: .5,  ch: 4,   mp: 18, sum: { kind: 'tank', t: 30, n: '冰之守衛' }, d: '召喚冰之守衛 30 秒：替你擋下 40% 的攻擊（守衛有你 50% 最大 HP），碰到牠的怪會緩速。', chant: '冰原的騎士，以你的盾守住我——' },
   wisp:    { n: '光精靈',   el: 'light',   t: 'summon', k: .4,  ch: 3,   mp: 15, sum: { kind: 'heal', t: 30, n: '光精靈' }, d: '召喚光精靈 30 秒：每 2 秒射光（×0.4），每秒替你回復 1.5% HP。', chant: '迷途的光，跟著我——' },
   shade:   { n: '影之僕',   el: 'dark',    t: 'summon', k: 1.0, ch: 4,   mp: 20, sum: { kind: 'atk', t: 25, n: '影之僕', drain: .2 }, d: '召喚影之僕 25 秒：每 2 秒撕咬（×1.0），吸取 20% 傷害回復你的 HP。', chant: '影中之影，聽從我的名——' },
+  // ---- 2026-12-10 池子加深：屬性分化／輔助／強化，避免幾抽就集滿 ----
+  ember:   { n: '餘火',     el: 'fire',    t: 'hit',    k: 1.15, ch: 0,  mp: 4,  st: { burn: [.4, 4] }, d: '超短文詠唱。指尖的餘燼（×1.15），40% 燃燒。', chant: '燼。' },
+  drip:    { n: '寒露',     el: 'ice',     t: 'hit',    k: .95,  ch: 0,  mp: 3,  st: { slow: [.4, 3] }, d: '超短文詠唱。一滴寒露打中目標（×0.95），可能緩速。', chant: '露。' },
+  puff:    { n: '微風',     el: 'wind',    t: 'hit',    k: .95,  ch: 0,  mp: 3,  d: '超短文詠唱。一陣微風割過（×0.95）。', chant: '拂。' },
+  glow:    { n: '光塵',     el: 'light',   t: 'hit',    k: .85,  ch: 0,  mp: 3,  d: '超短文詠唱。灑出光塵（×0.85）。', chant: '塵。' },
+  needle:  { n: '影針',     el: 'dark',    t: 'hit',    k: 1.05, ch: 0,  mp: 4,  d: '超短文詠唱。影子凝成細針（×1.05）。', chant: '刺。' },
+  veil:    { n: '薄紗',     el: 'wind',    t: 'buff',   k: 0,    ch: 1,  mp: 6,  buff: ['blur', 8], d: '風紗覆身：8 秒迴避 +35%。', chant: '紗啊，遮住我——' },
+  mend:    { n: '癒合',     el: 'light',   t: 'heal',   k: .22,  ch: 1.5, mp: 8, d: '回復 22% HP。', chant: '合上吧——' },
+  warcry:  { n: '戰意',     el: 'light',   t: 'buff',   k: 0,    ch: 1.5, mp: 9,  buff: ['might', 18], d: '18 秒內普攻和武技 ×1.15。', chant: '燃起吧，戰意——' },
+  iceedge: { n: '霜刃',     el: 'ice',     t: 'ench',   k: 8,    ch: 1,  mp: 7,  d: '武器纏上寒氣：接下來 8 次普攻帶冰屬性。', chant: '霜啊，宿於刃上——' },
+  stormcoat:{ n: '雷纏',    el: 'thunder', t: 'ench',   k: 8,    ch: 1,  mp: 7,  d: '武器纏上雷光：接下來 8 次普攻帶雷屬性。', chant: '雷啊，宿於刃上——' },
+  darkcoat:{ n: '闇纏',     el: 'dark',    t: 'ench',   k: 8,    ch: 1,  mp: 8,  d: '武器纏上闇氣：接下來 8 次普攻帶闇屬性。', chant: '闇啊，宿於刃上——' },
+  flare:   { n: '閃焰',     el: 'fire',    t: 'aoe',    k: 1.15, ch: 2.5, mp: 12, st: { burn: [.45, 4] }, d: '一瞬間的閃焰掃過全場（全體 ×1.15），可能燃燒。', chant: '閃光與熱——' },
+  arc:     { n: '弧雷',     el: 'thunder', t: 'hit',    k: 2.0,  ch: 2,  mp: 9,  int: 1, st: { stun: [.6, 1.2] }, d: '弧狀的雷擊（×2.0），可能暈眩並打斷蓄力。', chant: '弧光，落下——' },
+  glacier: { n: '冰槍',     el: 'ice',     t: 'hit',    k: 2.2,  ch: 2.5, mp: 10, st: { slow: [1, 5] }, d: '凝結成槍的冰（×2.2），緩速 5 秒。', chant: '凍土之槍，貫穿——' },
+  shear:   { n: '風剪',     el: 'wind',    t: 'aoe',    k: .95,  ch: 2,  mp: 10, d: '隱形的風刃掃過全場（全體 ×0.95）。', chant: '剪斷吧——' },
+  radiant: { n: '聖輝',     el: 'light',   t: 'aoe',    k: .85,  ch: 2.5, mp: 11, d: '聖光擴散開來（全體 ×0.85）。', chant: '光啊，遍照——' },
+  nightfall:{ n: '夜幕',    el: 'dark',    t: 'aoe',    k: .75,  ch: 2.5, mp: 11, st: { weak: [.7, 8] }, d: '夜色落下（全體 ×0.75），可能虛弱。', chant: '夜，降臨——' },
+  purify:  { n: '淨化',     el: 'light',   t: 'heal',   k: .12,  ch: 1.5, mp: 9,  d: '回復 12% HP，並清除流血、燃燒、中毒。', chant: '穢汚退去——' },
+  wardlight:{ n: '光幕',    el: 'light',   t: 'shield', k: .18,  ch: 2,  mp: 11, d: '薄薄的光幕：擋下 18% 最大 HP 的傷害，20 秒。', chant: '幕啊，張開——' },
+  windwalk:{ n: '風行',     el: 'wind',    t: 'buff',   k: 0,    ch: 2,  mp: 11, buff: ['haste', 28], d: '28 秒內行動條 +35%。', chant: '風啊，載我遠行——' },
+  ironveil:{ n: '鐵膚',     el: 'ice',     t: 'buff',   k: 0,    ch: 2,  mp: 12, buff: ['wall', 10], d: '皮膚覆上一層寒鐵：10 秒受到的傷害 −50%。', chant: '鐵與冰，覆於肌膚——' },
+  dread:   { n: '畏縮',     el: 'dark',    t: 'debuff', k: 0,    ch: 1.5, mp: 8,  st: { weak: [1, 14] }, d: '目標虛弱 14 秒（攻擊 −30%）。', chant: '跪吧。' },
+  brand:   { n: '烙印',     el: 'fire',    t: 'debuff', k: 0,    ch: 2,  mp: 10, st: { curse: [1, 12], burn: [1, 6] }, d: '烙下火印：12 秒受到的傷害 +25%，並燃燒。', chant: '烙下吧——' },
+  inferno: { n: '煉獄',     el: 'fire',    t: 'aoe',    k: 2.0,  ch: 5,  mp: 24, st: { burn: [1, 8] }, grim: 880000, d: '通道化作煉獄（全體 ×2.0），必定燃燒。', chant: '深淵之火，吞沒此處——' },
+  judgment:{ n: '天罰',     el: 'light',   t: 'hit',    k: 2.8,  ch: 4,  mp: 20, grim: 800000, d: '從天而降的審判（×2.8）。', chant: '天上之秤，裁定吧——' },
+  abyss:   { n: '深淵',     el: 'dark',    t: 'hit',    k: 2.4,  ch: 4,  mp: 20, drain: .35, grim: 800000, d: '深淵撕咬目標（×2.4），吸取 35% 傷害回復 HP。', chant: '深淵啊，張開嘴——' },
+  cataclysm:{ n: '災風',    el: 'wind',    t: 'aoe',    k: 2.15, ch: 5,  mp: 22, st: { slow: [.8, 5] }, grim: 860000, d: '災厄之風席捲全場（全體 ×2.15），可能緩速。', chant: '災之息，捲走一切——' },
+  phoenix: { n: '鳳翼',     el: 'fire',    t: 'regen',  k: .045, ch: 3,  mp: 18, dur: 20, grim: 720000, d: '20 秒內每秒回復 4.5% HP。', chant: '鳳凰之翼，覆我——' },
 };
 const SPELL_MAX = 3;
 // 魔法加深 M1（2026-12-07 使用者：改成在書店抽）：會的魔法收在書架，帶在身上的格數照等級（Lv1–2：3、Lv3：4、Lv4+：5）
@@ -223,7 +252,11 @@ const SPELL_SLOTS = (lv) => (lv >= 4 ? 5 : lv >= 3 ? 4 : 3);
 const SPELL_R = { spark: 1, bolt: 1, spike: 1, blade: 1, gale: 1, frost: 2, lance: 2, heal: 2, rot: 2, bind: 2, aegis: 2, blaze: 3, thunder: 3,
   static: 1, shard: 1, smite: 1, mirage: 1, hex: 1, flamecoat: 1, bless: 1,
   fang: 2, cutter: 2, chain: 2, miasma: 2, icewall: 2, valor: 2, mark: 2, sprite: 2, wisp: 2,
-  tempest: 3, mpow: 3, sanct: 3, guardian: 3, shade: 3 };
+  tempest: 3, mpow: 3, sanct: 3, guardian: 3, shade: 3,
+  // 12-10 擴充
+  ember: 1, drip: 1, puff: 1, glow: 1, needle: 1, veil: 1, mend: 1, warcry: 1, iceedge: 1, stormcoat: 1, darkcoat: 1,
+  flare: 2, arc: 2, glacier: 2, shear: 2, radiant: 2, nightfall: 2, purify: 2, wardlight: 2, windwalk: 2, ironveil: 2, dread: 2, brand: 2,
+  inferno: 3, judgment: 3, abyss: 3, cataclysm: 3, phoenix: 3 };
 // 書店分類（M2）：攻擊魔法照屬性；強化、治療、守護是輔助；召喚另一類
 const SPELL_CAT = (k, S) => (S.t === 'summon' ? 'summon' : ['buff', 'ench', 'regen'].includes(S.t) ? 'aid' : S.t === 'heal' || S.t === 'shield' ? 'light' : S.t === 'debuff' || S.el === 'dark' ? 'dark' : S.el === 'light' ? 'light' : 'elem');
 const R_N = ['', '普通', '稀有', '傳說'];

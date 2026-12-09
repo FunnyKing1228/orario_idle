@@ -14,8 +14,8 @@ const P = (c) => E.stats(c);
   c.arts.mxp.smite = 1000; t('V', A.spRank(c, 'smite') === 5); }
 { const c = mk(); const m = spawn(c), p = P(c); c.arts.mp = 9999; A.cast(c, p, 'smite', m); const d1 = 99999 - m.hp; m.hp = 99999;
   c.arts.mxp.smite = 1000; A.cast(c, p, 'smite', m); const d2 = 99999 - m.hp; t('V 威力 +20%', Math.abs(d2 / d1 - 1.2) < .02, `${d1} ${d2}`); }
-{ const c = mk(); const m = spawn(c), p = P(c); c.arts.mp = 9999; c.arts.mxp.lance = 1000; const mp0 = c.arts.mp; A.cast(c, p, 'lance', m);
-  t('V 精神力 −20%', mp0 - c.arts.mp === Math.round(AD.SPELLS.lance.mp * .8), mp0 - c.arts.mp); t('spMp', A.spMp(c, 'lance') === Math.round(AD.SPELLS.lance.mp * .8)); }
+{ const c = mk(); const m = spawn(c), p = P(c); c.arts.mp = 9999; c.arts.mxp.lance = 1000; const mp0 = c.arts.mp; const expect = A.spMp(c, 'lance'); A.cast(c, p, 'lance', m);
+  t('V 精神力依熟練略減（在成長倍率上 −20%）', mp0 - c.arts.mp === expect && expect === Math.round(AD.SPELLS.lance.mp * A.spMpMul(c, 'lance') * .8), [mp0 - c.arts.mp, expect]); }
 { const c = mk(); const m = spawn(c), p = P(c); c.arts.spells = ['lance']; c.arts.mp = 9999; A.startSpell(c, p, 'lance', m); const t1 = c.arts.chant.total; c.arts.chant = null;
   c.arts.mxp.lance = 1000; A.startSpell(c, p, 'lance', m); const t2 = c.arts.chant.total; t('V 詠唱 −20%', Math.abs(t2 / t1 - .8) < .01, `${t1} ${t2}`); }
 // 書店重複 → 熟練

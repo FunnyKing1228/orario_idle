@@ -416,6 +416,7 @@ function styleK(c, p, m, o) {
   if (o.flood) k *= o.flood;                                                 // 魔力傾注
   if (o.mag && o.spell && on(a.st, 'mpow')) k *= 1.3;                       // 魔力增幅
   if (!o.mag && on(a.st, 'valor')) k *= 1.25;                               // 戰歌
+  if (!o.mag && on(a.st, 'might')) k *= 1.15;                               // 戰意（迷宮燉肉／戰意咒文）
   if (on(mst(m), 'curse')) k *= 1.25;                                         // 死之烙印
   return k;
 }
@@ -474,6 +475,7 @@ function artReady(c, k) {
 function spellReady(c, p, k) {
   const S = SPELLS[k], a = c.arts;
   if (!S || !a.spells.includes(k) || a.cd[k] > 0) return false;
+  if (a.cd._mgcd > 0) return false; // 施法後的短共用冷卻，避免瞬發連射／換咒洗版
   if (a.chant) return false; // 詠唱中（並行詠唱）不能再起第二個魔法
   if (has(c, 'c_ks_free')) return true;
   const mp = spMp(c, k);
@@ -846,14 +848,20 @@ function resolveCast(c, p, k, tg, free, ultra) {
   const endless = has(c, 'c_ks_free');
   let flood = 0;
   let scFree = false;
-  if (!free && endless) { a.cd[k] = Math.max(4, (S.ch * 4 + S.mp * .75) / M(c, 'c_ks_free')); X(c, 'c_ks_free'); }   // 無盡詠唱：不花精神力，改冷卻
+  const paid = (!free && !endless && !(a.scFree && has(c, 'x_sc'))) ? spMp(c, k) : 0;
+  if (!free && endless) { a.cd[k] = Math.max(4, (S.ch * 4 + spMp(c, k) * .75) / M(c, 'c_ks_free')); X(c, 'c_ks_free'); }   // 無盡詠唱：不花精神力，改冷卻
   else if (!free && a.scFree && has(c, 'x_sc')) { a.scFree = 0; scFree = true; CBt(c, 'x_sc', `劍招的節奏帶著咒文——「${S.n}」不花精神力。`, 20); }
   else if (!free) {
-    a.mp -= spMp(c, k); X(c, 'c_well');
+    a.mp -= paid; X(c, 'c_well');
     if (has(c, 'c_ks_flood') && (S.t === 'hit' || S.t === 'aoe')) {    // 魔力傾注：保留量以上全部灌進去
       const extra = Math.max(0, a.mp - p.maxmp * (a.res || 0) / 100) / 2;
-      if (extra >= 1) { a.mp -= extra; X(c, 'c_ks_flood'); flood = Math.min(1 + M(c, 'c_ks_flood'), Math.sqrt((S.mp + extra) / S.mp)); log(c, 'me spell', `你把 ${Math.round(extra)} 點精神力全部灌進「${S.n}」（威力 ×${flood.toFixed(2)}）。`); }
+      if (extra >= 1) { a.mp -= extra; X(c, 'c_ks_flood'); flood = Math.min(1 + M(c, 'c_ks_flood'), Math.sqrt((paid + extra) / Math.max(1, paid))); log(c, 'me spell', `你把 ${Math.round(extra)} 點精神力全部灌進「${S.n}」（威力 ×${flood.toFixed(2)}）。`); }
     }
+  }
+  if (!free) {
+    // 單咒冷卻＋短共用冷卻（無盡詠唱已寫入單咒 CD）
+    if (!endless) a.cd[k] = Math.max(a.cd[k] || 0, spCd(c, k));
+    a.cd._mgcd = Math.max(a.cd._mgcd || 0, SP_GCD);
   }
   cnt(c, 'cast');
   if (!free) { spGain(c, k, 1 + Math.floor(S.ch / 2)); H.run('spellCast', c); }
@@ -861,7 +869,7 @@ function resolveCast(c, p, k, tg, free, ultra) {
   // 施法會成長魔力（一次施法算一次；長詠唱略多但有頂，魔力高了會收斂）
   const ref = tg && c.mons.includes(tg) ? tg : c.mons[0];
   E.gain(c, 'mag', castMagGain(c, S.ch), ref ? powOf(ref) / E.pow(p) : .6);
-  const o = { mag: 1, el: S.el, spell: 1, spellMp: S.mp, int: S.int, st: S.st, drain: S.drain, ultra, flood, gsCast: !free && a.gsc, silent: !free && a.sil };
+  const o = { mag: 1, el: S.el, spell: 1, spellMp: paid || spMp(c, k), int: S.int, st: S.st, drain: S.drain, ultra, flood, gsCast: !free && a.gsc, silent: !free && a.sil };
   if (!free) { a.gsc = 0; a.sil = 0; }
   switch (S.t) {
     case 'hit': {
@@ -1129,7 +1137,8 @@ function fightTick(c, p) {
   if (a.li > 0) a.li -= TICK;
   if (a.md > 0) { a.md -= TICK; if (a.md <= 0) { a.md = 0; log(c, 'sys', '你搖搖晃晃地站了起來。'); } }
   const fight = c.mons.length > 0;
-  a.mp = Math.min(p.maxmp, a.mp + p.maxmp * (fight ? .006 : .03) * (1 + M(c, 'c_well')) * TICK);
+  // 戰鬥中回魔收斂（.006→.0035），避免邊打邊灌滿再連射
+  a.mp = Math.min(p.maxmp, a.mp + p.maxmp * (fight ? .0035 : .022) * (1 + M(c, 'c_well')) * TICK);
   // 玩家身上的狀態
   let undyEnd = false;
   for (const [k, s] of Object.entries(a.st)) {
@@ -1216,7 +1225,7 @@ function restTick(c, p) {
   for (const [k, s] of Object.entries(a.st)) { s.t -= TICK; if (s.t <= 0 || k === 'undying') delete a.st[k]; }
   a.md = Math.max(0, a.md - TICK); a.chant = null;
   if (c.hp < p.maxhp) { X(c, 'r_herb', TICK); X(c, 'r_kite', TICK); } // 兩波之間回血：草藥學、游擊的熟練度
-  a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .03 * (1 + M(c, 'c_well')) * TICK);
+  a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .022 * (1 + M(c, 'c_well')) * TICK);
 }
 const canAct = (c) => (!c.arts.chant || has(c, 's_ks_chant') || has(c, 'c_parallel')) && !(c.arts.md > 0) && !on(c.arts.st, 'stun');
 const speedK = (c) => (on(c.arts.st, 'haste') ? 1.35 : 1) * (on(c.arts.st, 'slow') ? .7 : 1) * (madOn(c) ? 1 + .3 * M(c, 'b_ks_mad') : 1) * (has(c, 'r_ks_snipe') ? .7 : 1) * (on(c.arts.st, 'shura') ? 1 + .03 * c.arts.st.shura.n : 1);
@@ -1286,7 +1295,27 @@ const spChantK = (ch) => 1 + Math.min(SP_CHANT_CAP, Math.max(0, ch || 0)) * SP_C
 const spBase = (c) => SP_BASE * Math.pow(c.lv || 1, 1.3);
 const spK = (c, k) => 1 + AD.SPELL_RANK_K * (spRank(c, k) - 1);        // 威力
 const spCut = (c, k) => 1 - AD.SPELL_RANK_K * (spRank(c, k) - 1);      // 詠唱、精神力
-const spMp = (c, k) => Math.max(1, Math.round(SPELLS[k].mp * spCut(c, k)));
+// 2026-12-10：消耗隨倍率／詠唱／稀有度／冒險者等級成長；熟練仍略減耗（最多 −20%）
+const SP_MP = { powExtra: .45, powBase: .8, healExtra: 1.1, healBase: .2, ch: .12, tier: { 1: 1, 2: 1.28, 3: 1.6 }, lv: .12 };
+const SP_GCD = 1.0; // 施法後共用軟冷卻（秒）
+const spPowTerm = (S) => {
+  if (S.t === 'hit' || S.t === 'aoe' || S.t === 'debuff') return Math.max(0, (S.k || 0) - SP_MP.powBase) * SP_MP.powExtra;
+  if (S.t === 'heal' || S.t === 'shield') return Math.max(0, (S.k || 0) - SP_MP.healBase) * SP_MP.healExtra;
+  if (S.t === 'summon') return .2;
+  return 0; // buff／ench／regen：靠底耗＋詠唱＋稀有＋等級
+};
+const spMpMul = (c, k) => {
+  const S = SPELLS[k], tier = AD.SPELL_R[k] || 1, lv = c.lv || 1;
+  return (1 + spPowTerm(S) + (S.ch || 0) * SP_MP.ch) * (SP_MP.tier[tier] || 1) * (1 + Math.max(0, lv - 1) * SP_MP.lv);
+};
+const spMp = (c, k) => Math.max(1, Math.round(SPELLS[k].mp * spMpMul(c, k) * spCut(c, k)));
+// 單咒冷卻：瞬發要有感；長詠唱已花時間，收招後略短但仍隨強度／稀有度拉長
+const spCd = (c, k) => {
+  const S = SPELLS[k], tier = AD.SPELL_R[k] || 1;
+  const base = (S.ch || 0) <= 0 ? 3.2 : Math.max(2, 1.2 + (S.ch || 0) * .55);
+  const pow = 1 + Math.max(0, (S.t === 'hit' || S.t === 'aoe' ? (S.k || 0) : 0) - 1) * .3 + (tier - 1) * .7;
+  return Math.round(base * pow * 10) / 10;
+};
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 function spGain(c, k, x) {
   const a = c.arts; a.mxp = a.mxp || {};
@@ -1447,9 +1476,9 @@ const CATALOG = {
   elem: ELEM, tags: TAGS, buffs: AD.BUFFS.map((k) => [k, STATUS[k].n]),
   arts: Object.fromEntries(Object.entries(ARTS).map(([k, A]) => [k, { n: A.n, d: A.d, w: A.w, m: A.m, cd: A.cd, int: !!A.int, node: A.node || null }])),
   order: AD.ART_ORDER,
-  spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, k: S.k, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw, r: AD.SPELL_R[k] || 1 }])),
+  spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, k: S.k, d: S.d, mp: S.mp, ch: S.ch, cd: spCd({ lv: 1 }, k), grim: S.grim || 0, aw: !!S.aw, r: AD.SPELL_R[k] || 1 }])),
   rank: AD.SPELL_RANK, spRankK: AD.SPELL_RANK_K, // 不能叫 rankK：下面流派節點的 rankK 會蓋掉它
-  spChantK: SP_CHANT_K, spChantCap: SP_CHANT_CAP,
+  spChantK: SP_CHANT_K, spChantCap: SP_CHANT_CAP, spMpScale: SP_MP, spGcd: SP_GCD,
   books: { cat: AD.BOOK_CAT, tier: AD.BOOK_TIER, rn: AD.R_N, ok: Object.fromEntries(Object.keys(AD.BOOK_CAT).map((ck) => [ck, Object.keys(AD.BOOK_TIER).filter((tk) => tierOk(ck, tk))])) },
   styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, brs: S.brs || null, nodes: Object.fromEntries(Object.entries(S.nodes).map(([nk, N]) => [nk, { ...N, fx: undefined }])) }])),
   combos: Object.fromEntries(Object.entries(AD.COMBOS).map(([k, x]) => [k, { ...x, fx: undefined }])), comboNeed: AD.COMBO_NEED, tierLv: AD.TIER_LV, rankK: AD.RANK_K, rankAt: AD.RANK_AT, rankN: AD.RANK_N,
@@ -1612,5 +1641,5 @@ function freeBook(c, cat, tier, why) { const e = drawBook(c, cat, tier, why || '
 module.exports = { spBase, spChantK, SP_CHANT_K, SP_CHANT_CAP, _cast: cast, _freeBook: freeBook,
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p), tryAutoPot,
   learnNode, resetStyle, unlearnNode, setGam, defGam, refreshPreset, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
-  CATALOG, spRank, spMp, rankK: M, use: X, runArt, artReady, artCond,
+  CATALOG, spRank, spMp, spCd, spMpMul, SP_MP, SP_GCD, rankK: M, use: X, runArt, artReady, artCond, spellReady,
 };

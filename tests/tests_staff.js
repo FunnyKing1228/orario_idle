@@ -11,7 +11,7 @@ t('十五招武技（S3）', AD.ART_ORDER.staff.length === 15 && AD.ART_ORDER.st
 const c = E.newChar('st', 'st', 'staff'), s0 = E.newChar('sw', 'sw', 'sword');
 t('創角拿見習法杖', E.gw(c).t === 'staff' && c.eq.weapon && c.eq.weapon.n === '見習法杖', E.gw(c));
 const ps = E.stats(c), pw = E.stats(s0);
-t('精神力上限 ×1.3', ps.maxmp === Math.round(pw.maxmp * 1.3), [ps.maxmp, pw.maxmp]);
+t('精神力上限 ×1.2', ps.maxmp === Math.round(pw.maxmp * 1.2), [ps.maxmp, pw.maxmp]);
 t('魔法攻擊比拿劍高', ps.matk > pw.matk * 1.15, [ps.matk, pw.matk]);
 // 裝備表
 const staves = Object.values(D.GEAR).filter((g) => g.sub === 'staff');
