@@ -319,12 +319,23 @@ function explore(c, f, pts) {
     safeStair(c);
   }
 }
-// 這一層有樓層主擋在往下的路上：探索找的是牠的房間（畫面用）
+// 這一層有樓層主：探索找的是牠的房間（畫面用）。王倒了也要回傳（alive:0），
+// 不然側欄會變成一般「找樓梯」，分不清是王不在還是還沒摸清往下的路。
 function lordGate(c, f) {
   const LD = D.LORDS[f];
-  if (LD && LD.shared && !PY().passable(f)) return { n: D.MON[LD.k].n, room: D.areaOf(f, LD.zone).n, found: !!(c.lordHint && c.lordHint[f]), shared: 1 };
-  if (LD && !LD.shared && !(c.lords && c.lords[f])) return { n: D.MON[LD.k].n, room: D.areaOf(f, LD.zone).n, found: !!(c.lordHint && c.lordHint[f]) };
-  if (f === D.BOSS_FLOOR && !PY().passable()) return { n: '歌利亞', room: '嘆息大廳', found: !!(c.lordHint && c.lordHint[f]), shared: 1 };
+  if (LD && LD.shared) {
+    const alive = !PY().passable(f) ? 1 : 0;
+    return { n: D.MON[LD.k].n, room: D.areaOf(f, LD.zone).n, found: !!(c.lordHint && c.lordHint[f]), shared: 1, alive };
+  }
+  if (LD && !LD.shared) {
+    const alive = !(c.lords && c.lords[f]) ? 1 : 0;
+    if (!alive) return null; // 個人王打完當下就開路，不會停在「王倒了還在探索」
+    return { n: D.MON[LD.k].n, room: D.areaOf(f, LD.zone).n, found: !!(c.lordHint && c.lordHint[f]), alive: 1 };
+  }
+  if (f === D.BOSS_FLOOR) {
+    const alive = !PY().passable() ? 1 : 0;
+    return { n: '歌利亞', room: '嘆息大廳', found: !!(c.lordHint && c.lordHint[f]), shared: 1, alive };
+  }
   return null;
 }
 // ---------------- 深層的樓層主（個人戰殘件；共用王改走 raidboss）----------------
