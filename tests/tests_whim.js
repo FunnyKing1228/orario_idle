@@ -91,4 +91,26 @@ A.loc = { town: true }; W.sec += 1800 * 7; H.run('town', A, false); t('新的一
   E1.log = []; X.whimEcho(E1);
   t('沒旗不唸', !E1.log.length);
 }
+// 幫助：需求隨家人數；家人可幫忙湊進度
+{
+  const Hlp = mk('whhelp'); Hlp.wd.god = 'miach'; Hlp.online = true; Hlp.log = [];
+  const n0 = X.whimHelpNeed('miach');
+  t('幫助底數至少 3', n0 >= 3);
+  const alive = W.npcs.filter((n) => n.fam === 'miach' && n.st !== 'dead');
+  // 暫時把別家的人掛進來拉高需求
+  const borrow = W.npcs.filter((n) => n.fam !== 'miach' && n.st !== 'dead').slice(0, 8);
+  const oldFam = borrow.map((n) => n.fam);
+  for (const n of borrow) n.fam = 'miach';
+  const n1 = X.whimHelpNeed('miach');
+  t('家人多需求更高', n1 > n0 && n1 <= 12, [n0, n1, alive.length + borrow.length]);
+  for (let i = 0; i < borrow.length; i++) borrow[i].fam = oldFam[i];
+  w = setup(Hlp, 'miach', 'help');
+  t('幫助神意用動態人數', w.t === 'help' && w.n === X.whimHelpNeed('miach'), w.n);
+  const need = w.n; Hlp.wd.whimPts = 0;
+  const helper = W.npcs.find((n) => n.fam === 'miach' && n.st !== 'dead');
+  t('有家人可幫忙', !!helper);
+  for (let i = 0; i < need; i++) X.whimHelpNpc(helper);
+  t('家人幫忙可完成幫助神意', w.done && Hlp.wd.whimPts >= 2, [w.p, need, w.done, Hlp.wd.whimPts]);
+  t('幫忙有日誌', Hlp.log.some((l) => /家人.*藥水/.test(l.s)), Hlp.log.slice(-3).map((l) => l.s));
+}
 console.log(`whim: ${pass} 通過，${fail} 失敗`); process.exit(fail ? 1 : 0);

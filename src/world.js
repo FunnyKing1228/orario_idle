@@ -376,6 +376,8 @@ function npcHour() {
           s.fund += t; s.today.dun += t; n.money += v;
           if (rnd() < .2) storeMat(n.fam, n.f);
         } else if (s && n.fam !== 'thanatos') { const t = Math.round(v * TITHE); s.fund += t; n.money += v - t; } else n.money += v;
+        // 神意「幫助」：狩獵中的家人偶爾也會把藥水分給傷者（人數多需求也高，見 whimHelpNeed）
+        if (n.fam !== 'thanatos' && rnd() < .14) whimHelpNpc(n);
       }
       if (n.f <= D.MAX_FLOOR) for (const m of F_MATS[n.f] || []) W.mkt[m] = Math.max(.6, (W.mkt[m] || 1) - .004);
       if (n.f > n.best) { n.best = n.f; if (n.lv >= 3 && (!n.grp || n.grp === n.id) && rnd() < .3) { const P = palsOf(n); addNews(P.length ? `【深層】${famN(n.fam)}的 ${palNames([n, ...P])} 結伴推進到了第 ${n.f} 層。` : isLone(n) ? `【深層】${famN(n.fam)}的 ${n.n} 一個人闖到了第 ${n.f} 層。公會的人聽了直搖頭。` : fill(pick(WD.NEWS.deep), { n: n.n, fam: famN(n.fam), f: n.f }), 'deep'); } }
@@ -2472,6 +2474,7 @@ function answerOffer(c, yes, ch) {
     if (!yes) { A.log(c, 'sys npc', `你搖了搖頭。${n.n} 嘆了口氣走開了。`); return null; }
     if (c.potions < 1) return '你沒有藥水了。';
     c.potions--; c.money += o.p; addAff(c, n, 8); addRep(c, n.fam, 2);
+    c.cnt = c.cnt || {}; c.cnt.help = (c.cnt.help || 0) + 1; whimOnHelp(c);
     A.log(c, 'loot', `你賣了一瓶藥水給 ${n.n}，拿到 ₣${fmt(o.p)}。「得救了！」`);
     return null;
   }
@@ -2669,11 +2672,17 @@ const WHIM_KIND = {
   nofaint: { n: 300, pts: 1 }, help: { n: 3, pts: 2 }, elite: { n: 4, pts: 2 }, trip: { n: 250, pts: 1 },
   weapon: { n: 150, pts: 2 }, nopot: { n: 3, pts: 3 }, mat: { n: 6, pts: 1 },
 };
+// 幫助受傷者：底 3 人；眷族活人越多需求越高（每多 2 人 +1，最多 12）——家人也會在地城幫忙湊進度
+const whimHelpNeed = (g) => {
+  const n = g ? npcMembers(g).filter((x) => x && x.st !== 'dead').length : 0;
+  return Math.min(12, 3 + Math.floor(Math.max(0, n - 1) / 2));
+};
 const whimWk = () => Math.floor((clock().day - 1) / 7);
 function whimNew(c) {
   const d = wdOf(c), g = d.god, L = g && WD.WHIM[g]; if (!L) { d.whim = null; return; }
   const pickL = pick(L), K = WHIM_KIND[pickL.t], mf = Math.max(1, c.maxFloor || 1);
   const w = { t: pickL.t, wk: whimWk(), n: K.n, p: 0, done: 0, k0: (c.cnt || {}).kill || 0, h0: (c.cnt || {}).help || 0, f0: c.faintN || 0, p0: (c.cnt || {}).pot || 0 };
+  if (w.t === 'help') w.n = whimHelpNeed(g);
   if (w.t === 'elite') w.f = Math.max(3, mf - 2);
   if (w.t === 'weapon') { const ms = (c.arts && c.arts.mastery) || {}, cur = A.gw(c).t; w.w = Object.keys(D.WEAP).filter((x) => x !== cur).sort((a, b) => (ms[a] || 0) - (ms[b] || 0))[0]; }
   if (w.t === 'mat') { const fs_ = [mf, mf - 1, mf - 2].filter((f) => f >= 1 && F_MATS[f] && F_MATS[f].length); w.m = pick(F_MATS[fs_[0] || 1] || ['魔石']); }
@@ -2684,10 +2693,27 @@ function whimNew(c) {
 function whimProg(c) {
   const d = wdOf(c), w = d.whim; if (!w) return 0;
   if (w.t === 'nofaint') return ((c.cnt || {}).kill || 0) - w.k0;
-  if (w.t === 'help') return ((c.cnt || {}).help || 0) - w.h0;
+  // help：你自己分藥（cnt）＋家人在地城分藥（w.p）
+  if (w.t === 'help') return (w.p || 0) + Math.max(0, ((c.cnt || {}).help || 0) - (w.h0 || 0));
   if (w.t === 'mat') return Math.min(w.n, (c.mats || {})[w.m] || 0);
   return w.p;
 }
+// 玩家分／賣藥水後：若神意是幫助就檢查完成
+function whimOnHelp(c) {
+  const d = wdOf(c), w = d.whim; if (!w || w.done || w.t !== 'help') return;
+  if (whimProg(c) >= w.n) whimDone(c);
+}
+// 家人在地城順手救人：同眷族有「幫助」神意的冒險者都算進度
+function whimHelpNpc(n) {
+  if (!n || !n.fam || n.fam === 'thanatos') return;
+  for (const c of pcMembers(n.fam)) {
+    const d = wdOf(c), w = d.whim; if (!w || w.done || w.t !== 'help') continue;
+    w.p = (w.p || 0) + 1; d.ver++;
+    if (c.online) A.log(c, 'sys', `【神意】家人${n.n}在地城裡把藥水分給了受傷的冒險者。（${whimProg(c)}／${w.n}）`);
+    if (whimProg(c) >= w.n) whimDone(c);
+  }
+}
+H.api.whimOnHelp = (c) => whimOnHelp(c);
 const WHIM_DONE_TITLE = [[3, '聽懂神意的人'], [10, '神意的常客']];
 function whimDoneTitle(c, t) {
   const d = wdOf(c); d.whimDT = d.whimDT || []; if (d.whimDT.includes(t)) return false;
@@ -4907,4 +4933,4 @@ H.on('view', (c) => {
   return v;
 });
 
-module.exports = { _inCity: inCity, _nwScene: nwScene, _nat2: { natRanking, natRankNews, nwFoes, natPower, orPower, natGrow, natElites, natHunter, poachDaily, poachBack, natBuyDaily, NATK }, _help: { cohunt: (c, n, t) => cohunt(c, n, t), helpTick: (c) => helpTick(c) }, _gol: { golHour, trapBelow, lordKill, DEEP_LORD_F }, _need: NPC_NEED, _grow: { npcGrowView, npcNear, npcLevel: (n) => npcLevel(n) }, _pals: { PAL, isLone, palChance, formGroup, palsOf, palSync, palTag, bondOf, npcHour: () => npcHour() }, _expn: { EXPN, healCost, feastCost: (g) => feastCost(g) }, _kit: { PEXP_KIT, kitCost, payFam: (c, v) => payFam(c, v) }, _up: { UPKEEP, TAX_R, upOf, upkeepOf, payUpkeep: (k, d) => payUpkeep(k, d) }, _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ natHunter, W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, weekTheme, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c), declareWar: (a, b, pc) => declareWar(a, b, pc), wx: (c) => wx(c) }, _wh: { WH_LAX, whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _ml: { arenaStart: (c, m, o) => arenaStart(c, m, o), massUnits: (k, e) => massUnits(k, e), pcUnit: (o) => pcUnit(o), famPts: (k, n) => famPts(k, n), npcById: (id) => npcById(id), wx: (c) => wx(c) }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w, b, k) => pexpEnd(c, ok, w, b, k), PEXP, PEXP_TITLE, pexpStart: (c, t, s, n, k, ids, cx) => pexpStart(c, t, s, n, k, ids, cx), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), expDepth, soloSave, soloBack, CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c), pexpOf: (c) => pexpOf(c), pexpRoot: (c) => pexpRoot(c), corpsOf: (x) => corpsOf(x), pexpMembers: (L, x) => pexpMembers(L, x), npcById: (id) => npcById(id), npcStats: (n) => npcStats(n), rosterOf: (n, s) => rosterOf(n, s) }, _theme: { themeFor, nowTip: (c, v) => nowTip(c, v) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), whimDone: (c) => whimDone(c), whimEcho: (c) => whimEcho(c), WHIM_KIND, WHIM_DONE_TITLE, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour(), ECO_LORD_TITLE }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, escHand, ESC_KIND, ESC_TITLE }, _anom: { anomFloorMood, anomHour, anomDaily, applyAnom, ANOM_MOOD }, _philia: { philiaHour, philiaEnd, philiaEcho }, _funer: { funeralEcho }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView, rvCampMood, rvRaidMood, rvRaidEcho, RV_HOLD_TITLE }, _b50: { b50W, b50Donate, b50View, b50Built, b50Arrive, b50CampMood, B50_TITLE }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk, xenosTown, xenosGAnswer, XENOS_G, xenosRoomTip, xenosRoomNudge, xenosTrade, xenosTradeOk, carryOf, xenosRaidStart, xenosRaidEnd, xenosRaidAnswer, xenosRaidHour, XEN_TITLE, xenTrustTitle }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView, sosFloorMood }, _pack: { dropPack, packKill, packTown, packCoopCarry, packV, PACK_NEED, PACK_LIFE, PACK_MAX, PACK_TITLE } };
+module.exports = { _inCity: inCity, _nwScene: nwScene, _nat2: { natRanking, natRankNews, nwFoes, natPower, orPower, natGrow, natElites, natHunter, poachDaily, poachBack, natBuyDaily, NATK }, _help: { cohunt: (c, n, t) => cohunt(c, n, t), helpTick: (c) => helpTick(c) }, _gol: { golHour, trapBelow, lordKill, DEEP_LORD_F }, _need: NPC_NEED, _grow: { npcGrowView, npcNear, npcLevel: (n) => npcLevel(n) }, _pals: { PAL, isLone, palChance, formGroup, palsOf, palSync, palTag, bondOf, npcHour: () => npcHour() }, _expn: { EXPN, healCost, feastCost: (g) => feastCost(g) }, _kit: { PEXP_KIT, kitCost, payFam: (c, v) => payFam(c, v) }, _up: { UPKEEP, TAX_R, upOf, upkeepOf, payUpkeep: (k, d) => payUpkeep(k, d) }, _foe: { ADV, advLv, scaleFoe: (c, m, e) => scaleFoe(c, m, e), pvpBuff: (m) => pvpBuff(m) }, _api: () => ({ natHunter, W, clock, DAY, HOUR, addNews, inbox, makeApplicant, mkNpc, famN, godN, chars, wdOf, repOf, addRep, pcMembers, npcMembers, famState, rnd, pick, clamp, fmt, fill, npcTitle, roleOf, addGuild }), _npcStats: (n) => npcStats(n), clock, weekTheme, ensure: () => ensure(), get W() { return W; }, genTitle, DAY, HOUR, _hourly: () => hourly(), _wx: wx, _pop: { popDaily: () => popDaily(), addFam: (k) => addFam(k), natRankBonus: () => natRankBonus(), POP }, _nw: { nwStart: (k, kd) => nwStart(k, kd), nwHour: () => nwHour(), nwGo: (c) => nwGo(c), nwScore: (c, n) => nwScore(c, n), nwEnd: (e) => nwEnd(e), nwView: (c) => nwView(c), nwCheck: () => nwCheck(), nwSign: (c) => nwSign(c), nwFamRank: (e) => nwFamRank(e), nwNpcHour: (e) => nwNpcHour(e), NW, nwAuto: (c) => nwAuto(c), warSign: (c) => warSign(c), warAuto: (c) => warAuto(c), warGo: (c) => warGo(c), declareWar: (a, b, pc) => declareWar(a, b, pc), wx: (c) => wx(c) }, _wh: { WH_LAX, whHour: () => whHour(), whKill: (c) => whKill(c), whView: (c) => whView(c), whW: () => whW(), whEnd: (e) => whEnd(e), whFamRank: (e) => whFamRank(e), WHT }, _nat: { natDaily: () => natDaily(), natEvent: (f) => natEvent(f), natView: () => natView(), natW: () => natW() }, _exp: { expHour: () => expHour(), expReturn: (k, e) => expReturn(k, e) }, _fame: { rankView: (c) => rankView(c), fameTown: (c) => fameTown(c) }, _alias: { aliasBackfill: () => aliasBackfill(), denatus: () => denatus() }, _pvp: { famDuel: (w, l, a) => famDuel(w, l, a), famWar: (w) => famWar(w), warSend: (c) => warSend(c), PVP, pvpDeclare: (c, b) => pvpDeclare(c, b), pvpSnap: (k) => pvpSnap(k), pvpEnd: (w) => pvpEnd(w), pvpScore: (w, c, n) => pvpScore(w, c, n), arenaEnd: (c, won, why) => arenaEnd(c, won, why), lightView: (c) => lightView(c), heavyView: (c) => heavyView(c), warHour: () => warHour() }, _ml: { arenaStart: (c, m, o) => arenaStart(c, m, o), massUnits: (k, e) => massUnits(k, e), pcUnit: (o) => pcUnit(o), famPts: (k, n) => famPts(k, n), npcById: (id) => npcById(id), wx: (c) => wx(c) }, _pexp: { pexpJoin: (c, id, sp) => pexpJoin(c, id, sp), pexpEnd: (c, ok, w, b, k) => pexpEnd(c, ok, w, b, k), PEXP, PEXP_TITLE, pexpStart: (c, t, s, n, k, ids, cx) => pexpStart(c, t, s, n, k, ids, cx), pexpKill: (c) => pexpKill(c), pexpHour: () => pexpHour(), pexpTown: (c, f) => pexpTown(c, f), pexpGo: (c) => pexpGo(c), pexpView: (c) => pexpView(c), expDepth, soloSave, soloBack, CORPS, corpsCap: (c) => corpsCap(c), corpsPool: (c) => corpsPool(c), pexpOf: (c) => pexpOf(c), pexpRoot: (c) => pexpRoot(c), corpsOf: (x) => corpsOf(x), pexpMembers: (L, x) => pexpMembers(L, x), npcById: (id) => npcById(id), npcStats: (n) => npcStats(n), rosterOf: (n, s) => rosterOf(n, s) }, _theme: { themeFor, nowTip: (c, v) => nowTip(c, v) }, _whim: { whimNew: (c) => whimNew(c), whimTown: (c) => whimTown(c), whimBuy: (c, k) => whimBuy(c, k), whimProg: (c) => whimProg(c), whimDone: (c) => whimDone(c), whimEcho: (c) => whimEcho(c), whimOnHelp: (c) => whimOnHelp(c), whimHelpNpc: (n) => whimHelpNpc(n), whimHelpNeed: (g) => whimHelpNeed(g), WHIM_KIND, WHIM_DONE_TITLE, whimWk: () => whimWk() }, _eco: { ecoOf: (k) => ecoOf(k), ecoBounty: () => ecoBounty(), ecoRumor: () => ecoRumor(), ecoDaily: () => ecoDaily(), bountyHour: () => bountyHour(), ECO_LORD_TITLE }, _esc: { escW, escNew, escHour, escTake, escTick, escHit, escFail, escDone, escHand, ESC_KIND, ESC_TITLE }, _anom: { anomFloorMood, anomHour, anomDaily, applyAnom, ANOM_MOOD }, _philia: { philiaHour, philiaEnd, philiaEcho }, _funer: { funeralEcho }, _rv: { rvW, rvDonate, rvHour, rvEnd, rvKill, rvMods, rvView, rvCampMood, rvRaidMood, rvRaidEcho, RV_HOLD_TITLE }, _b50: { b50W, b50Donate, b50View, b50Built, b50Arrive, b50CampMood, B50_TITLE }, _xen: { XENOS, xenD, xenW, answerOffer, ikelosAsk, xenosTown, xenosGAnswer, XENOS_G, xenosRoomTip, xenosRoomNudge, xenosTrade, xenosTradeOk, carryOf, xenosRaidStart, xenosRaidEnd, xenosRaidAnswer, xenosRaidHour, XEN_TITLE, xenTrustTitle }, _sos: { SOS, sosStart, sosHour, sosFound, sosTick, sosHelpers, sosView, sosFloorMood }, _pack: { dropPack, packKill, packTown, packCoopCarry, packV, PACK_NEED, PACK_LIFE, PACK_MAX, PACK_TITLE } };

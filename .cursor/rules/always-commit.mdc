@@ -1,0 +1,14 @@
+---
+description: 多 agent 並行時改完必 commit，避免未入庫改動被蓋掉
+alwaysApply: true
+---
+
+# 改完就 commit
+
+這個 repo 常有多個 agent／對話同時改 `fun` 分支。
+
+- **功能做完、測過就立刻 `git commit`**，不要等到使用者提醒。
+- 不要把可獨立入庫的改動長期留在工作區或 `git stash`。
+- Commit 訊息用繁中、寫「為什麼」；一次一事，避免把無關改動捆在一起。
+- 不要 `push --force`、不要改 git config；使用者沒叫就不要 push。
+- 若發現先前做過的功能不在版庫（例如檔案失踪），先從 transcript／stash 救回並 **立刻 commit**，再繼續別的事。

@@ -207,14 +207,19 @@ function fire(c, p) {
       tell(c, 'rare ev', '【異常事態】空氣變得沉重……附近有吃了同類魔石的「強化種」。');
       break;
     case 'bag': for (const x of crew(c)) bag(x, f, fk); break; // 組隊：每個人各撿到一份
-    case 'hurt':
-      if (c.potions >= 3) {
+    case 'hurt': {
+      // 神意「幫助」進行中：有藥就分；平常仍要腰包 ≥3 瓶才自動分（留點自用）
+      const helpWhim = c.wd && c.wd.whim && c.wd.whim.t === 'help' && !c.wd.whim.done;
+      const need = helpWhim ? 1 : 3;
+      if (c.potions >= need) {
         c.potions--; cnt(c, 'help');
         const fam = FAMILIA[Math.floor(X.rnd() * FAMILIA.length)];
         c.favor.push({ fam, v: Math.round(f * 70 * fk) });
         X.log(c, 'sys ev', `【相遇】${fam}的冒險者受了傷靠在牆邊。你分了一瓶藥水過去。「謝了……回到地面一定答謝你。」`);
+        if (H_.api.whimOnHelp) H_.api.whimOnHelp(c);
       } else X.log(c, 'sys ev', '【相遇】一個受傷的冒險者靠在牆邊。你沒有多的藥水，只能指給對方往上的路。');
       break;
+    }
     case 'spring':
       for (const x of crew(c)) {
         if (x.hp <= 0) continue;
