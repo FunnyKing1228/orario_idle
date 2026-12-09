@@ -192,7 +192,8 @@ function fire(c, p) {
   const ok = Object.entries(EV).filter(([k, v]) => f >= v.f && (!v.to || f <= v.to) && (!v.maxLv || c.lv <= v.maxLv)
     && !(k === 'party' && z.cap <= 1) && !(k === 'mino' && c.cnt.minoSeen && X.rnd() < .5));
   const H_ = require('./hooks'), ep = H_.api.ecoP ? H_.api.ecoP(c) : 0; // 地城的生態：壓力高，強化種的比例變高（事件總頻率不變）
-  const wOf = (kk, v) => v.w * (kk === 'elite' ? 1 + ep / 100 : 1);
+  const lure2 = !!(c.eq && Object.values(c.eq).some((it) => it && it.pas === 'lure2'));
+  const wOf = (kk, v) => v.w * (kk === 'elite' ? (1 + ep / 100) * (lure2 ? 1.6 : 1) : 1); // 選蝶：強化種較常出現
   let r = X.rnd() * ok.reduce((a, [kk, v]) => a + wOf(kk, v), 0), k = ok[0][0];
   for (const [kk, v] of ok) { r -= wOf(kk, v); if (r <= 0) { k = kk; break; } }
   const fk = D.floorK(f);

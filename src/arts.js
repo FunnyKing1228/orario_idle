@@ -309,16 +309,22 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (tags.includes('armored') && !on(S, 'sunder') && !mag) { mult *= .65; if (!tag) tag = '（硬甲）'; }
   { const g = guardK(c, m); if (g < 1) { mult *= g; if (!tag) tag = '（被守護）'; } }
   mult *= styleK(c, p, m, o);
-  if (E.PAS(c, 'swarm')) { const n = (c.mons || []).filter((x) => x.hp > 0).length; if (n > 1) mult *= 1 + .08 * Math.min(5, n - 1); } // 神匠：蟲群
-  if (a.tide > 0 && !o.noAct && E.PAS(c, 'tide')) { mult *= 1 + .25 * a.tide; tag += `（潮汐 ×${a.tide}）`; a.tide = 0; } // 神匠：潮汐
-  if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) mult *= 1.4; // 神匠：巨眼
+  if (E.PAS(c, 'swarm')) { const n = (c.mons || []).filter((x) => x.hp > 0).length; if (n > 1) mult *= 1 + (E.PASe(c, 'swarm2') ? .1 : .08) * Math.min(5, n - 1); } // 神匠：蟲群／深層
+  if (a.tide > 0 && !o.noAct && E.PAS(c, 'tide')) { mult *= 1 + (E.PASe(c, 'tide2') ? .3 : .25) * a.tide; tag += `（潮汐 ×${a.tide}）`; a.tide = 0; } // 神匠：潮汐／深層
+  if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) mult *= E.PASe(c, 'giant2') ? 1.55 : 1.4; // 神匠：巨眼／深層
   let critP = mag ? p.crit * M(c, 'c_crit') : p.crit + (o.crit || 0);
   if (!mag && on(S, 'marked')) critP += .25; // 弓「標記」
   if (o.autoCrit) critP = 1;
   if (has(c, 'a_mark') && (on(S, 'stun') || on(S, 'slow')) && rnd() < M(c, 'a_mark')) { critP = 1; X(c, 'a_mark'); }
   if (has(c, 'a_feint') && !m.acted && !m.ext && rnd() < M(c, 'a_feint')) { critP = 1; X(c, 'a_feint'); } // 虛招：還沒出過手的怪
   if (o.silent) critP = 1;                                           // 無聲詠唱
-  if (!m.acted && !m.ext && E.PAS(c, 'ambush') && !(m.co && PA().CO().syncK(c) < 1)) { critP = 1; if (m.elite || m.rare || m.boss || m.k === 'mino') mult *= 2; tag += '（暗殺）'; } // 神匠：暗殺（×2 只對強化種、稀有怪、樓層主；專家評測二 D1）
+  if (!m.ext && E.PAS(c, 'ambush') && !(m.co && PA().CO().syncK(c) < 1)) { // 神匠：暗殺／深闇暗殺
+    const evo = E.PASe(c, 'ambush2'), awake = !!m.acted;
+    if (!awake || (evo && rnd() < .5)) {
+      critP = 1; if (m.elite || m.rare || m.boss || m.k === 'mino') mult *= 2; tag += '（暗殺）';
+      if (evo && tags.includes('armored')) mult *= 1.25;
+    }
+  }
   if (!o.noAct) {
     if (on(a.st, 'hide')) { mult *= 1 + .8 * M(c, 'a_cap'); critP = 1; delete a.st.hide; tag += '（從暗處）'; if (has(c, 'x_ac')) a.st.silent = { t: 10 }; } // 無影
     if (a.nc) { critP = 1; mult *= 1 + .3 * M(c, 'x_ar'); a.nc = 0; }  // 伏擊：踩到陷阱後的下一擊
@@ -335,7 +341,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
     else if (rnd() < M(c, 't_arb')) { d = m.hp; CB(c, 't_arb', Instant.limit(c, m, d) < d ? `陷阱、弱點、暴擊——${m.n} 受到重創！` : `陷阱、弱點、暴擊——${m.n} 被一擊處決！`); }
   }
   if (weakHit) m.wk = 1;
-  if (o.basic && !aoe && a.rev > 0 && E.gw(c).t === 'spear' && E.PAS(c, 'scale')) { d += a.rev * 2; tag += `（逆鱗 +${fmt(a.rev * 2)}）`; a.rev = 0; } // 神匠：逆鱗
+  if (o.basic && !aoe && a.rev > 0 && E.gw(c).t === 'spear' && E.PAS(c, 'scale')) { const sk2 = E.PASe(c, 'scale2') ? 2.5 : 2; d += a.rev * sk2; tag += `（逆鱗 +${fmt(a.rev * sk2)}）`; a.rev = 0; } // 神匠：逆鱗／深層
   if (o.art && a.vgo) { X(c, 'g_ks_venge'); d += a.vgo; tag += `（復仇 +${fmt(a.vgo)}）`; a.vgo = 0; } // 復仇：累積的傷害一口氣打出去
   const cz = mag ? E.areaHere(c).crystal : 0; // 晶石區：魔法被削弱，一部分彈回自己
   if (cz) d *= .7;
@@ -345,9 +351,9 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   d = Instant.limit(c, m, Math.min(Math.round(d * sk), m.hp));
   m.hp -= d; m.lastEl = el || null;
   if (cz && d > 0) { const rb = Math.min(c.hp - 1, Math.round(d * cz)); if (rb > 0) { c.hp -= rb; tag += `（晶石彈回 ${fmt(rb)}）`; } }
-  if (m.hp > 0 && m.hp < m.maxhp * .2 && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec') && Instant.limit(c, m, m.hp) >= m.hp) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑
+  if (m.hp > 0 && m.hp < m.maxhp * (E.PASe(c, 'exec2') ? .25 : .2) && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec') && Instant.limit(c, m, m.hp) >= m.hp) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑／深層
   { // 神匠：收割（打倒時）、餘燼（暴擊時）——波及場上其他的怪，但不會因此倒下
-    const sp = (m.hp <= 0 && E.PAS(c, 'reap') ? m.maxhp * .15 : 0) + (crit && E.PAS(c, 'ember') ? d * .3 : 0);
+    const sp = (m.hp <= 0 && E.PAS(c, 'reap') ? m.maxhp * (E.PASe(c, 'reap2') ? .22 : .15) : 0) + (crit && E.PAS(c, 'ember') ? d * (E.PASe(c, 'ember2') ? .4 : .3) : 0);
     if (sp > 0) { let hit = 0; for (const o2 of c.mons || []) if (o2 !== m && o2.hp > 1 && !o2.ext) { o2.hp -= Instant.limit(c, o2, Math.min(o2.hp - 1, Math.round(sp))); hit++; } if (hit) tag += m.hp <= 0 && E.PAS(c, 'reap') ? '（收割）' : '（餘燼）'; }
   }
   c.sess.dealt += d;
@@ -1023,21 +1029,23 @@ function hitPlayer(c, m, p, rel) {
   if (a.chant && has(c, 'x_bc') && a.mp >= 1 && d > 0) { const s = Math.min(d * .25 * M(c, 'x_bc'), a.mp * 2); a.mp -= s / 2; d -= s; }
   if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .6 * M(c, 'g_ks_venge'), (a.venge || 0) + d * (guard ? 2 : 1));
   if (has(c, 'g_stagger') && d > 0) { X(c, 'g_stagger'); const s = d * .3 * M(c, 'g_stagger'); d -= s; const st = a.st.stagger || (a.st.stagger = { t: 4, v: 0 }); st.v += s; st.t = 4; }
-  if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) d *= .8; // 神匠：巨眼
-  // 神匠硬殼：一般怪一下最多 12%；樓層主（共用戰）無視——不然再痛也無感
-  if (E.PAS(c, 'shell')) {
-    if (m.ext) { if (d > p.maxhp * .12) note += '（硬殼擋不住樓層主）'; }
-    else d = Math.min(d, p.maxhp * .12);
-  }
+  if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) d *= E.PASe(c, 'giant2') ? .7 : .8; // 神匠：巨眼／深層
   d *= H.mul('takenK', c, m, { blk, guard, crit, mag, rel: !!rel, p });
   d = Math.round(d);
   // 樓層主的魔法／大招也不吃瞬發九成上限（warned 的大招本來就不吃；普通魔擊對樓層主同樣貫穿）
   if (mag && !(rel && rel.warned) && !m.ext) d = Instant.single(p.maxhp, d);
-  if (E.PAS(c, 'tide') && d > 0) a.tide = Math.min(3, (a.tide || 0) + 1); // 神匠：潮汐（存起來）
-  if (E.PAS(c, 'mirror') && d > 0 && !m.ext && c.mons.includes(m) && m.hp > 0) { const rf = Math.min(m.hp, Math.round(d * .15)); m.hp -= rf; note += `（鏡晶彈回 ${fmt(rf)}）`; if (m.hp <= 0) E.kill(c, m); } // 神匠：鏡晶
-  if (E.PAS(c, 'scale') && d > 0) a.rev = Math.min(p.maxhp * 1.5, (a.rev || 0) + d); // 神匠：逆鱗（存起來）
-  if (E.PAS(c, 'king') && d >= p.maxhp * .1 && a.king) { a.king = Math.max(0, a.king - 5); log(c, 'danger', `被重擊打亂了氣勢（不退之王剩 ${a.king} 層）。`, 1); }
-  if (blk && E.PAS(c, 'guard') && c.mons.includes(m)) { const rf = Math.round((pre - pre * (fort ? .15 : .3)) * 2); m.hp -= rf; log(c, 'me hit', `守門盾把 ${fmt(rf)} 點傷害撞了回去！`); applyM(c, p, m, 'stun', 1, null, 1); if (m.hp <= 0) { if (m.ext) BO().defeat(c, null); else E.kill(c, m); } }
+  // 神匠硬殼：最後封頂（競技場未進化 18%、進化 12%；一般 12%/10%）；樓層主無視
+  if (E.PAS(c, 'shell')) {
+    const evo = E.PASe(c, 'shell2'), az = E.areaHere(c) || {};
+    const cap = evo ? (az.arena ? .12 : .10) : (az.arena ? .18 : .12);
+    if (m.ext) { if (d > p.maxhp * cap) note += '（硬殼擋不住樓層主）'; }
+    else d = Math.min(d, Math.round(p.maxhp * cap));
+  }
+  if (E.PAS(c, 'tide') && d > 0) a.tide = Math.min(E.PASe(c, 'tide2') ? 4 : 3, (a.tide || 0) + 1); // 神匠：潮汐／深層（存起來）
+  if (E.PAS(c, 'mirror') && d > 0 && !m.ext && c.mons.includes(m) && m.hp > 0) { const rf = Math.min(m.hp, Math.round(d * (E.PASe(c, 'mirror2') ? .22 : .15))); m.hp -= rf; note += `（鏡晶彈回 ${fmt(rf)}）`; if (m.hp <= 0) E.kill(c, m); } // 神匠：鏡晶／深層
+  if (E.PAS(c, 'scale') && d > 0) a.rev = Math.min(p.maxhp * (E.PASe(c, 'scale2') ? 2 : 1.5), (a.rev || 0) + d); // 神匠：逆鱗／深層（存起來）
+  if (E.PAS(c, 'king') && d >= p.maxhp * .1 && a.king) { a.king = Math.max(0, a.king - (E.PASe(c, 'king2') ? 3 : 5)); log(c, 'danger', `被重擊打亂了氣勢（不退之王剩 ${a.king} 層）。`, 1); }
+  if (blk && E.PAS(c, 'guard') && c.mons.includes(m)) { const evo = E.PASe(c, 'guard2'); const rf = Math.round((pre - pre * (fort ? .15 : .3)) * (evo ? 2.5 : 2)); m.hp -= rf; log(c, 'me hit', `守門盾把 ${fmt(rf)} 點傷害撞了回去！`); applyM(c, p, m, 'stun', evo ? 1.5 : 1, null, 1); if (m.hp <= 0) { if (m.ext) BO().defeat(c, null); else E.kill(c, m); } }
   c.hp -= d; c.sess.taken += d; a.lastHit = m.n;
   H.run('taken', c, m, d, { blk, guard, crit, mag, rel: !!rel, p, raw: pre });
   F.onHit(c); X(c, 'b_thick');
@@ -1084,7 +1092,12 @@ function hitPlayer(c, m, p, rel) {
 }
 function saveFromDeath(c, p) {
   const a = c.arts;
-  if (E.PAS(c, 'tail') && !(a.cd._tail > 0)) { c.hp = Math.round(p.maxhp * .4); a.cd._tail = 180; log(c, 'feat', '斷尾！蜥蜴之心一陣發燙，你在倒下前硬是撐了回來。'); return true; } // 神匠：斷尾
+  if (E.PAS(c, 'tail') && !(a.cd._tail > 0)) {
+    const evo = E.PASe(c, 'tail2');
+    c.hp = Math.round(p.maxhp * (evo ? .5 : .4)); a.cd._tail = evo ? 150 : 180;
+    log(c, 'feat', evo ? '再生斷尾！墜飾一陣發燙，你撐了回來（HP 一半）。' : '斷尾！蜥蜴之心一陣發燙，你在倒下前硬是撐了回來。');
+    return true;
+  } // 神匠：斷尾／再生斷尾
   if (has(c, 'g_last') && !(a.cd._last > 0)) {
     c.hp = 1; a.st.shield = { t: 20, v: p.maxhp * .3 * M(c, 'g_last') }; a.cd._last = 300 / M(c, 'g_last'); X(c, 'g_last');
     log(c, 'feat', '最後防線！你咬牙撐住了，身上浮起一層護盾。');
@@ -1210,7 +1223,12 @@ const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : (on(m.st, 'slow') ? .6 : 1) *
 let spawning = false;
 function onSpawn(c, m) {
   m.st = {};
-  if (E.PAS(c, 'first') && !(PA().CO().syncK(c) < 1)) c.atb = Math.max(c.atb, 1); // 神匠：踏光（只讓自己先動，不再壓怪的行動條）
+  // 神匠：踏光——冰原會凍住（除非進化破霜或抗寒藥）
+  if (E.PAS(c, 'first') && !(PA().CO().syncK(c) < 1)) {
+    const z = E.areaHere(c) || {};
+    const iced = z.chill && !E.PASe(c, 'first2') && !(c.mix && c.mix.t.cold > 0);
+    if (!iced) c.atb = Math.max(c.atb, 1);
+  }
   if (m.elite && !teleOf(m) && c.loc.f >= 3) m.tele = { every: 4, k: 2.2, n: '低吼蓄力', verb: '全力撲了上來', st: { stun: [.4, 1.5] } };
   const z = E.areaHere(c);
   if (!spawning && tagsOf(m).includes('swarm') && c.mons.length < z.cap + F.capAdd(c) && rnd() < .35) {
@@ -1553,7 +1571,7 @@ H.on('stats', (c, o) => {
 H.on('kill', (c, m) => {
   const a = c.arts; if (!a) return;
   if (E.PAS(c, 'exec')) c.atb = Math.max(c.atb, 1); // 處刑：收掉之後下一刀立刻出手
-  if (E.PAS(c, 'king')) a.king = Math.min(20, (a.king || 0) + 1);
+  if (E.PAS(c, 'king')) a.king = Math.min(20, (a.king || 0) + 1); // 深王仍 20 層（每層 2% → +40%）
   const p = E.stats(c);
   if (has(c, 'a_chain')) { c.atb = Math.min(1.2, Math.max(c.atb, c.atb + M(c, 'a_chain'))); X(c, 'a_chain'); }
   if (has(c, 'b_lust')) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .05 * M(c, 'b_lust')); X(c, 'b_lust'); }

@@ -63,10 +63,10 @@ function stats(c) {
   return {
     maxhp,
     // 出手越慢每下越重（乘上間隔倍率），各武器的基本每秒傷害一樣，差別在類型係數和特色
-    atk: (6 + s.str * .05) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * t.dmg * t.gap * (1 + g('atkPct')) * L * F.lowHpK(c, maxhp) * (PAS(c, 'king') ? 1 + .015 * ((c.arts && c.arts.king) || 0) : 1), // 不退之王
+    atk: (6 + s.str * .05) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * t.dmg * t.gap * (1 + g('atkPct')) * L * F.lowHpK(c, maxhp) * (PAS(c, 'king') ? 1 + (PASe(c, 'king2') ? .02 : .015) * ((c.arts && c.arts.king) || 0) : 1), // 不退之王／進化
     // 裝備的防禦 ×0.6 加上去（動作版的數字直接用會太硬）
     def: (1 + s.end * .03 + g('def') * .6) * (1 + g('defPct')) * L,
-    spd: (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')) * (PAS(c, 'rage') && c.hp < maxhp * .5 ? 1.4 : 1), // 狂暴
+    spd: (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')) * (PAS(c, 'rage') && c.hp < maxhp * (PASe(c, 'rage2') ? .6 : .5) ? (PASe(c, 'rage2') ? 1.55 : 1.4) : 1), // 狂暴／進化
     dex: 45 + s.dex + g('dex'),
     crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)) + g('crit'),
     // 魔法攻擊：魔力＋武器的攻擊力（一部分）；精神力上限跟魔力掛鉤（系統 B）
@@ -82,8 +82,15 @@ function stats(c) {
   };
 }
 // 目前的武器類型和名字（空手就用創角選的類型）
-// 神匠被動：身上有沒有帶這個被動的裝備
-const PAS = (c, k) => !!(c.eq && Object.values(c.eq).some((it) => it && it.pas === k));
+// 神匠被動：進化版 (*2) 仍算進基礎被動；PASe 只認精確鍵（進化專用效果）
+const PAS_BASE = {
+  ambush2: 'ambush', first2: 'first', lure2: 'lure', shell2: 'shell', king2: 'king', tail2: 'tail',
+  exec2: 'exec', guard2: 'guard', shadow2: 'shadow', quake2: 'quake', rage2: 'rage',
+  swarm2: 'swarm', tide2: 'tide', mirror2: 'mirror', reap2: 'reap', ember2: 'ember',
+  giant2: 'giant', scale2: 'scale',
+};
+const PAS = (c, k) => !!(c.eq && Object.values(c.eq).some((it) => it && (it.pas === k || PAS_BASE[it.pas] === k)));
+const PASe = (c, k) => !!(c.eq && Object.values(c.eq).some((it) => it && it.pas === k));
 function gw(c) { const w = c.eq && c.eq.weapon; return w ? { t: w.sub, n: w.n } : { t: c.wt || 'dagger', n: '拳頭' }; }
 // 九格裝備的屬性加總
 // 副手：盾牌，或第二把單手武器（短刀、劍）。副手武器屬性算一半，普攻後有機率用副手追擊（追擊不長能力）
@@ -192,6 +199,8 @@ function spawn(c, forceK, opt) {
   // 同名的怪加上編號，紀錄比較好認：用第一個沒人用的
   const used = new Set(c.mons.filter((x) => x.k === k).map((x) => x.n));
   m.n = ['', 'Ｂ', 'Ｃ', 'Ｄ', 'Ｅ'].map((s) => b.n + s).find((n) => !used.has(n)) || b.n;
+  // 闇之森：怪一出現就醒著——未進化暗殺吃不到；進化暗殺才不強制預醒
+  if (z.dwood && !PASe(c, 'ambush2')) m.acted = 1;
   // 凶地的加成、和 monK 比舊曲線（floorK）多出來的強度，都是為了難度，不算進成長（arts 的 powOf 會除掉）
   if (z.arena) { const n = c.arenaN || 0; m.val = Math.round(m.val * (1 + Math.min(1, n * .01))); } // 競技場：連殺越多魔石越大
   if (z.bone && b.undead) m.rise = z.bone; // 骸骨區：亡者倒下一次會再站起來
@@ -416,7 +425,7 @@ function basicAttack(c, p, tg, o = {}) {
     log(c, 'me hit', `你掄起${w}橫掃一圈！`);
     strike(c, p, tg, 1.15, '的橫掃掃中目標', false, o); tg.atb = Math.max(0, tg.atb - .5);
     for (const m of others) { strike(c, p, m, .9, '的橫掃掃中目標', true, side); m.atb = Math.max(0, m.atb - .5); }
-    if (PAS(c, 'quake')) { for (const m of [...c.mons]) AR().applyM(c, p, m, 'stun', 1.5, null, 1); if (c.mons.length) log(c, 'me hit', '地面被震裂了，怪物們站不穩（震地）！', 1); }
+    if (PAS(c, 'quake')) { const st = PASe(c, 'quake2') ? 2.5 : 1.5; for (const m of [...c.mons]) AR().applyM(c, p, m, 'stun', st, null, 1); if (c.mons.length) log(c, 'me hit', '地面被震裂了，怪物們站不穩（震地）！', 1); }
     return;
   }
   // 短刀：只有一隻的時候專心刺（×1.25）
@@ -438,8 +447,9 @@ function basicAttack(c, p, tg, o = {}) {
   if (t === 'fist' && third && others.length) strike(c, p, others[0], .35, '的餘拳掃到', true, side);
   // 大劍：每下的餘勁波及其他全部（×0.4）
   if (t === 'heavy' && others.length) for (const m of others) strike(c, p, m, .4, '的餘勁波及', true, side);
-  // 影分身：每第三下，影子在另一隻（沒有就同一隻）身上重複一次
-  if (third && PAS(c, 'shadow') && c.mons.length) { const L = c.mons.filter((m) => m !== tg), m = L.length ? pick(L) : c.mons[0]; strike(c, p, m, .8, '的影子跟著斬了過去', true, side); }
+  // 影分身：每第三下（進化：每第二下 ×1.0），影子在另一隻（沒有就同一隻）身上重複一次
+  const shEvo = PASe(c, 'shadow2'), shHit = shEvo ? (c.combo % 2 === 0) : third;
+  if (shHit && PAS(c, 'shadow') && c.mons.length) { const L = c.mons.filter((m) => m !== tg), m = L.length ? pick(L) : c.mons[0]; strike(c, p, m, shEvo ? 1 : .8, '的影子跟著斬了過去', true, side); }
 }
 
 // 怪物出手（蓄力、狀態、架式反擊等都在 arts.js）
@@ -532,7 +542,7 @@ function tickChar(c, now) {
   // 激流（瀑布邊）：每分鐘有機會被沖到下一層
   if (z0.falls && c.state === 'hunt' && rnd() < z0.falls * TICK / 60) { const e = swept(c); if (e) return; }
   if (c.hunt && !duel && !F.paused(c) && !z0.noSpawn && PY().CO().canSpawn(c)) { // 真人組隊：只有隊長叫怪
-    const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c, z) + (PAS(c, 'lure') ? 1 : 0); // 組隊：每多一位隊友上限 +1
+    const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c, z) + (PAS(c, 'lure') && !PASe(c, 'lure2') ? 1 : 0); // 誘蝶 +1；選蝶不再塞普通怪
     // 身邊沒怪：很快就找到下一隻（SEARCH 秒內）
     if (!c.mons.length) c.spawnIn = Math.min(c.spawnIn, SEARCH);
     c.spawnIn -= TICK;
@@ -570,7 +580,10 @@ function tickChar(c, now) {
   if (!c.mons.length) { if (AR().canAct(c)) c.atb = Math.min(1, c.atb + p.spd / 100 * TICK); c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * (1 + p.idleK) * TICK); return; }
   if (p.regen) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * p.regen * TICK);
   const az = areaHere(c);
-  if (az.lava && !(c.mix && c.mix.t.fire > 0)) c.hp = Math.max(1, c.hp - p.maxhp * az.lava * TICK); // 熔岩：打起來就一直被烤（不會烤死，但血會被慢慢削掉）
+  if (az.lava && !(c.mix && c.mix.t.fire > 0)) {
+    const lavaK = (PAS(c, 'lure') && !PASe(c, 'lure2')) ? 1.75 : 1; // 未進化誘蝶：多引怪＝多被烤
+    c.hp = Math.max(1, c.hp - p.maxhp * az.lava * lavaK * TICK);
+  }
   // 紫晶裂縫：打起來精神力被縫吸走（不會吸成負數）
   if (az.mpDrain && c.arts && p.maxmp) c.arts.mp = Math.max(0, c.arts.mp - p.maxmp * az.mpDrain * TICK);
   // 行動條（詠唱中、暈眩、Mind Down 時不會動）
@@ -1229,7 +1242,7 @@ module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, lvGK, addPot,
   levelNow,
   buildCraft, gearFx, gearView, itemView, explore, pickUp, bagSwap, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
-  PAS, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, MON_GAP,
+  PAS, PASe, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, MON_GAP,
 };
 
 // 外部模組（世界事件、求救、里維拉遇襲…）叫怪：黑角一對一時不准別的怪加進來（rival 自己除外）
@@ -1242,4 +1255,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./race', './expsquad', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './msword', './mwep', './accfx', './school', './academy', './cmdexp', './melee', './named', './rival', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./race', './expsquad', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './mythevo', './msword', './mwep', './accfx', './school', './academy', './cmdexp', './melee', './named', './rival', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

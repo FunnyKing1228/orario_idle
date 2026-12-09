@@ -464,7 +464,7 @@ function renderTown(v) {
         <div class="row"><button class="btn" data-sell="stones" ${v.stoneN ? '' : 'disabled title="身上沒有魔石"'}>換魔石 ₣${fmt(v.bagV)}</button><button class="btn" data-sell="mats" ${matV ? '' : `disabled title="${matN ? '剩下的都是訂做要用的素材' : '倉庫沒有素材'}"`}>賣素材 ₣${fmt(matV)}</button></div>
         ${v.quest ? `<div class="row"><small>任務「${esc(v.quest.n)}」${v.quest.have}/${v.quest.need}</small>${v.quest.done ? '<button class="btn" data-act="quest">領獎勵</button>' : ''}</div>` : ''}</div>
       <button class="tile" data-tabgo="shop"><span class="ic">⚒</span><b>商店</b><small>九格裝備・訂做</small></button>
-      <button class="tile" data-tabgo="forge"><span class="ic">✧</span><b>工坊</b><small>強化・魔石</small></button>
+      <button class="tile" data-tabgo="forge"><span class="ic">✧</span><b>工坊</b><small>強化・神匠進化</small></button>
       <button class="tile ${pendN || v.canLv ? 'hot' : ''}" data-a="update" ${pendN || (v.canLv && !v.tactic?.lvHold) ? '' : 'disabled'}><span class="ic">✦</span><b>主神</b><small>${v.canLv && !v.tactic?.lvHold ? `更新恩惠，升到 Lv.${v.lv + 1}` : pendN ? `更新恩惠 +${pendN}` : '沒有待更新的能力'}</small></button>${v.canLv && v.tactic && v.tactic.lvHold ? `<button class="tile hot" data-a="lvup"><span class="ic">★</span><b>升級</b><small>請主神現在替你升到 Lv.${v.lv + 1}</small></button>` : ''}
       <div class="tile shop"><span class="ic">⚗</span><b>藥舖</b><small>回復藥水 ₣${c}</small>
         <form class="row" id="buyForm"><input type="number" id="potN" min="1" max="9999" value="${potQty}"><button class="btn">買</button><button type="button" class="btn" id="potMax">最多</button></form>
@@ -690,7 +690,8 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['強化與鍛造的境界', '強化到 +3、+6、+9 時，整件裝備會「磨合」「共鳴」「鍛透」：固定數值各 +8%，另外依部位多一條特別加成（裝備詳細裡看得到）。'],
   ['訂做與品階', '商店的「訂做」拿素材和法利請鐵匠打，打出來的可以強化。品階只差附加的屬性，基本數值都一樣：正品沒有、上品 1–2 條、極品 3–4 條、名匠 4 條並刻上名號；品階越高素材越多，極品、名匠還要蒼晶、金核。附加的屬性和數值隨機（鍛冶能指定幾條），越深的配方能出的數值越高。B19 以後的怪物素材能訂做更強的武器、鎧甲、盾和飾品，大約每 8 層一批。'],
   ['蒼晶與金核', '稀有怪、強化種、凶地的怪會留下蒼晶，強化種和牛頭人偶爾留下金核。越深的層一次掉越多顆；訂做極品、名匠品要用，越深的配方要越多顆。'],
-  ['神匠裝備', '紅色的傳說裝備。B1–12 每層一件；深層 B19–50 幾乎每層也各藏一件（對應該層的怪和風景）。每件都有改變打法的被動，外加 4 條依被動流派配好的詞條（約 T1–T2 強度），不能用魔石重洗——舊的神匠進遊戲時會自動補上詞條。同一件已經有了，再撿到會碎成金核。一般怪約 0.04%、稀有怪約 0.2%；掛哪層就刷哪層的神匠。B19 起詞條池也多了魔法威力、精神力、熟練、休息回復，以及暴擊傷害／無視防禦／攻速／減傷能出現的部位。'],
+  ['神匠裝備', '紅色的傳說裝備。B1–12 每層一件；深層 B19–50 幾乎每層也各藏一件（對應該層的怪和風景）。每件都有改變打法的被動，外加 4 條依被動流派配好的詞條（約 T1–T2 強度），不能用魔石重洗——舊的神匠進遊戲時會自動補上詞條。同一件已經有了，再撿到會碎成金核。一般怪約 0.04%、稀有怪約 0.2%；掛哪層就刷哪層的神匠。全部紅裝都能進化（見「神匠進化」）。B19 起詞條池也多了魔法威力、精神力、熟練、休息回復，以及暴擊傷害／無視防禦／攻速／減傷能出現的部位。'],
+  ['神匠進化', '全部神匠（紅裝）在工坊可用深層素材＋金核／蒼晶進化。進化後被動改名並解鎖深層效果：暗殺在闇之森仍能半機率觸發、踏光不怕冰原、誘蝶改成選蝶（不塞普通怪、熔岩不多燙）、硬殼在競技場較穩、不退之王疊得更深、斷尾回血更多等。鍛冶發展能力時工錢半價。深層區域也會壓未進化的萬用被動——熔岩多烤引怪的人、冰原凍住踏光、闇之森的怪一出現就醒著、競技場潮湧硬殼較難擋完——所以換裝／進化才有動力。'],
   ['稱號', '稱號是別人記住你的方式，不加能力、不加成長，只是一個名字。全部列在眷族頁的總覽。拿法：第一次走到 B50；平安送完 5／15 趟護衛；異端兒對你的信任夠高、或常帶東西下去給牠們；在一對一裡贏黑角 1／5／10 次；神意完成 3／10 次，或用神意點跟主神換一個只有祂會給的稱號；學術交流祭拿第一、參加 3 次；學區的實戰指導打贏老兵、學區祭當 3 次主人、聽過一次發表、平安帶完實習 3／10 趟；里維拉遇襲時有參與且守住 1／5 次；遠征抵達目標 1／5 次；打倒傳聞中的特別種 1／5 隻；把遺落的背包送回地面 1／5 次；鍛冶接完委託 3／10 張；打倒區域之主 1／5 隻；調合 5／20 次；戰爭遊戲／外國戰爭／大亂戰出陣 1／5 次。Lv 升級時神會給的『二つ名』另外列。'],
   ['二つ名與神會', '每 7 個世界日的中午，眾神在巴別塔頂樓開神會，替這段時間升上 Lv.2 以上的冒險者取二つ名（城市的日曆看得到下一次）。從外面來的老手早就有名字；你的眷族裡要是有 Lv.2 以上卻沒名字的人，下一次神會會補上。'],
   ['歐拉麗的冒險者', '城市的日曆看得到全城冒險者的人數和平均等級；名冊的「排行」把冒險者和所有家人一起排（同一級看這一級的偉業進度；剛升級、偉業還很少的人不會靠舊樓層擠到前面），也看得到你前面的人是誰。等級越高，城裡的人看你的眼神也會不一樣。城裡的冒險者也一直在長：點開認識的人看得到他這一級的偉業進度和升級紀錄，三天內升過級的名字旁有「↑升級」；你熟的人（好感 30 以上）快升級時，酒館會先傳出風聲。'],
@@ -858,7 +859,7 @@ function renderGearTab(v) {
     const cur = sel && findIt(sel);
     if (sel && !cur) sel = null;
     const eqN = CAT.slots.filter((s) => G.eq[s]).length;
-    let h = `<section class="gsec"><div class="sech"><b>裝備中</b><span class="dim small">${eqN}/${CAT.slots.length}</span><span class="sp"></span><button class="btn small" data-tabgo="forge">工坊：強化・魔石 ›</button></div>
+    let h = `<section class="gsec"><div class="sech"><b>裝備中</b><span class="dim small">${eqN}/${CAT.slots.length}</span><span class="sp"></span><button class="btn small" data-tabgo="forge">工坊：強化・進化 ›</button></div>
       <div class="eqgrid">` + CAT.slots.map((s) => {
       const it = G.eq[s], on = it && sel === it.id;
       return `<div class="eqslot ${it ? 'q-' + it.q : 'empty'} ${on ? 'sel' : ''} ${invSlot === s ? 'flt' : ''}" data-eqslot="${s}" ${it ? `data-item="${it.id}"` : ''} tabindex="0" title="${it ? '看詳細，背包只列這個部位' : '背包只列這個部位'}">` +
@@ -955,10 +956,28 @@ function enhRateC(it, n, b = 0) {
 // 放到 100% 要幾顆祝福石（多放的只是浪費）
 function needB(it, n) { let b = 0; while (b < 40 && enhRateC(it, n, b) < 1 - 1e-9) b++; return b; }
 function renderForge(v) {
-  once('forge', [v.invVer, sel, enhN, enhB, v.money, !!v.loc.town, !!CAT], () => {
+  once('forge', [v.invVer, sel, enhN, enhB, v.money, !!v.loc.town, !!CAT, JSON.stringify(v.mythevo && v.mythevo.list)], () => {
     if (!G || !CAT) { $('tab-forge').innerHTML = '<div class="empty-s">讀取裝備中…</div>'; return; }
     const town = !!v.loc.town, ws = G.ws || {};
     let h = town ? '' : '<div class="note warn">鐵匠的爐火在地面上。</div>';
+    const ME = (v.mythevo && v.mythevo.list) || [];
+    if (ME.length) {
+      const evoOpen = store('oi_fevo', '1') === '1';
+      const evoReady = ME.filter((e) => !e.done && e.ok && town).length;
+      h += `<details class="gsec" data-keep="oi_fevo" ${evoOpen ? 'open' : ''}><summary class="sech"><b>神匠進化</b><span class="dim small">全部紅裝可進化${v.mythevo && v.mythevo.n ? `・${v.mythevo.n} 種` : ''}${v.mythevo && v.mythevo.smith ? '・鍛冶半價' : ''}${evoReady ? `・可進化 ${evoReady}` : ''}</span><span class="sp"></span><span class="dim small chev"></span></summary><div class="ilist">`;
+      h += ME.map((e) => {
+        if (e.done) return `<div class="srow2 irow"><div class="in2"><b class="q-myth qn">${esc(e.n)}</b> <span class="dim small">${e.worn ? '裝備中・' : ''}已進化【${esc(e.pas.n)}】</span><div class="small">${esc(e.pas.d)}</div></div></div>`;
+        const need = Object.entries(e.need || {}).map(([n, q]) => {
+          const have = (v.mats && v.mats[n] || 0) + (v.bagL && v.bagL[n] || 0);
+          return `<span class="${have >= q ? 'ok' : 'lack'}">${esc(n)} ${have}/${q}</span>`;
+        }).join('、');
+        const why = !town ? '要先回歐拉麗地面（頂部「回地面」）' : (e.why || (!e.ok ? '條件不足' : ''));
+        return `<div class="srow2 irow"><div class="in2"><b class="q-myth qn">${esc(e.n)}</b> → <b class="q-myth qn">${esc(e.to)}</b> <span class="dim small">${e.worn ? '裝備中・' : ''}B${e.minF}+・【${esc(e.pas0.n)}】→【${esc(e.pas.n)}】</span>
+          <div class="small">${esc(e.pas.d)}</div><div class="need small">${need}</div>${why ? `<div class="small down">${esc(why)}</div>` : ''}</div>
+          <span class="gact"><button class="btn small gold" data-mythevo="${e.id}" ${why ? `disabled title="${esc(why)}"` : ''}>進化 ₣${fmt(e.cost)}</button></span></div>`;
+      }).join('');
+      h += '</div></details>';
+    }
     const cand = allItems().filter((x) => x.lim > x.tries || !x.stone);
     const it = sel && cand.find((x) => x.id === sel);
     h += `<section class="gsec"><div class="sech"><b>可以處理的裝備</b><span class="dim small">${cand.length}</span><span class="sp"></span><span class="dim small">強化石 ${ws.enh || 0}・₣${fmt(v.money)}</span></div><div class="ilist">`;
@@ -1266,7 +1285,12 @@ document.body.addEventListener('click', (e) => {
       case 'dev': { const n = ac.querySelector('b'); if (confirm(`選「${n ? n.textContent : d.k}」當新的發展能力？\n一旦選了，就沒有回頭路。`)) cmd('dev', { k: d.k }); return; }
     }
   }
-  const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat],[data-mix],[data-odpost],[data-od]'); if (!b || b.disabled || !V) return;
+  const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat],[data-mix],[data-odpost],[data-od],[data-mythevo]'); if (!b || b.disabled || !V) return;
+  if (b.dataset.mythevo) {
+    const row = (V.mythevo && V.mythevo.list || []).find((x) => x.id === b.dataset.mythevo);
+    if (!confirm(row ? `把「${row.n}」進化成「${row.to}」？\n被動【${row.pas0.n}】→【${row.pas.n}】\n工錢 ₣${fmt(row.cost)}` : '進化這件神匠？')) return;
+    return cmd('mythevo', { id: b.dataset.mythevo });
+  }
   if (b.dataset.odpost) { const mn = +b.dataset.min, s = prompt(`工錢要給多少？（至少 ₣${fmt(mn)}；素材從你的倉庫出，貼了就先交給公會保管）`, mn); if (s == null) return; return cmd('od_post', { k: b.dataset.odpost, q: b.dataset.cq2, pay: Math.max(mn, +s || 0), p: (craftP[b.dataset.odpost] || []).filter(Boolean) }); }
   if (b.dataset.od) return cmd(b.dataset.od, { id: +b.dataset.id });
   if (b.dataset.mix) return cmd('mix', { k: b.dataset.mix });
