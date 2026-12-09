@@ -229,9 +229,23 @@ function applyResult(E, r) {
     const won = teamOfFam(k, E) === winTeam;
     A.inbox(c, `【大亂戰・${TEAM_N[teamOfFam(k, E)]}${won ? '勝' : '負'}】\n${hot.join('\n')}`, 'ev');
   }
-  S().last = { id: E.id, day: A.clock().day, rank: r.rank, winTeam, red: E.red.slice(), blue: E.blue.slice(), hot, mvp: r.mvp, pcs: E.pcs, scene: r.scene, names: Object.fromEntries(E.fams.map((k) => [k, A.famN(k)])) };
+  S().last = { id: E.id, day: A.clock().day, echo: 1, rank: r.rank, winTeam, red: E.red.slice(), blue: E.blue.slice(), hot, mvp: r.mvp, pcs: E.pcs, scene: r.scene, names: Object.fromEntries(E.fams.map((k) => [k, A.famN(k)])) };
   S().cur = null; S().next = A.clock().day + ML.every; A.W.ver++;
+  for (const c of A.chars()) if (c.loc && c.loc.town) mlEcho(c);
   return r;
+}
+// 落幕後第一次回地面：古戰場／廣場一句（上場過／路過；贏輸不同）
+function mlEcho(c) {
+  const L = S().last; if (!L || !L.echo) return;
+  if (!c || !c.loc || !c.loc.town) return;
+  if (X().clock().day - (L.day || 0) > 1) return;
+  if (c.mlEchoId === L.id) return;
+  c.mlEchoId = L.id;
+  const P = L.pcs && L.pcs[c.id], did = !!P, won = did && P.team === L.winTeam;
+  const wn = TEAM_N[L.winTeam] || '';
+  H.api.log(c, 'sys', did
+    ? (won ? `【大亂戰】古戰場的煙散了。有人朝你喊：「${wn}贏了！你那一路，守得漂亮。」` : `【大亂戰】古戰場收兵了。同陣營的人拍拍你的肩：「下次再來。」`)
+    : `【大亂戰】城外還飄著煙。廣場上有人在傳：${wn}贏了。`);
 }
 function resolve(E) {
   if (E.live && E.live.R && !E.live.done) return finishLive(E);
@@ -261,7 +275,7 @@ H.on('worldHour', () => {
     resolve(E);
   }
 });
-H.on('town', (c) => arrive(c));
+H.on('town', (c) => { arrive(c); mlEcho(c); });
 function sign(c) {
   const A = X(), E = S().cur, g = A.wdOf(c).god;
   if (!E || E.st === 'done') return '現在沒有大亂戰。';
@@ -325,4 +339,4 @@ function liveFrame(c) {
   if (F) { F.phase = E.live.phase; F.ruleN = '大亂戰・紅藍'; F.teamN = TEAM_N; }
   return F;
 }
-module.exports = { light, ML, S, pickFams, splitTeams, teamOfFam, announce, open, march, arrive, go, sign, resolve, view, myLane, foesFor, tickLive, liveFrame, openLive, finishLive, sideOf, famOf };
+module.exports = { light, ML, S, pickFams, splitTeams, teamOfFam, announce, open, march, arrive, go, sign, resolve, view, myLane, foesFor, tickLive, liveFrame, openLive, finishLive, sideOf, famOf, mlEcho, applyResult };

@@ -101,6 +101,19 @@ t('客將：賞金、交情、戰報', o2.money > mo2 && o2.wd.rep[host] > r2 &&
 t('偉業最多 +3', (c.exc || 0) - e0 <= 3.01);
 t('倒下的家人在養傷', Ev.res.units.filter((u) => u.down && !u.pc).every((u) => { const n = WM._ml.npcById(u.id); return !n || n.st === 'hurt' || n.st === 'dead'; }));
 t('下一場排好了', ML.S().next > A.clock().day);
+t('落幕設 echo', last.echo === 1, last);
+{ const L = ML.S().last, day = A.clock().day, snap = { echo: L.echo, day: L.day, winTeam: L.winTeam, pcs: L.pcs };
+  c.loc = { town: true }; c.mlEchoId = 0; c.log = []; H.run('town', c);
+  t('上場餘韻', c.mlEchoId === L.id && c.log.some((l) => /古戰場的煙散了|古戰場收兵了|守得漂亮|下次再來/.test(l.s)), c.log.map((l) => l.s).filter((s) => /大亂戰/.test(s)).slice(-2));
+  const n = c.log.filter((l) => /古戰場的煙散了|古戰場收兵了|守得漂亮|下次再來/.test(l.s)).length; H.run('town', c);
+  t('大亂戰餘韻不重複', c.log.filter((l) => /古戰場的煙散了|古戰場收兵了|守得漂亮|下次再來/.test(l.s)).length === n);
+  const c5 = E.newChar('ml5', 'ml5', 'dagger'); c5.online = true; c5.loc = { town: true }; world.chars.ml5 = c5; c5.wd = A.wdOf(c5); c5.wd.god = 'hestia'; c5.log = [];
+  H.run('town', c5);
+  t('路過餘韻', c5.mlEchoId === L.id && c5.log.some((l) => /廣場上有人在傳/.test(l.s)), c5.log.map((l) => l.s));
+  L.day = day - 2; c5.mlEchoId = 0; c5.log = []; H.run('town', c5);
+  t('大亂戰過期不唸', !c5.mlEchoId && !c5.log.some((l) => /廣場上有人在傳|古戰場/.test(l.s)));
+  Object.assign(L, snap);
+}
 t('畫面：上一場的名次', (() => { const v = H.merge('worldView', c).melee; return v.last && v.last.rank.length === fams.length && v.next != null; })());
 const scOk = (S) => S && Array.isArray(S.u) && S.u.length > 0 && S.f.length >= 2 && S.f.every((F) => F.h.length === S.u.length && F.l.length === S.u.length && F.l.every((x) => x >= 0 && x <= 2) && F.a.every(([a, b, k]) => a >= 0 && a < S.u.length && b >= 0 && b < S.u.length && k >= 0 && k <= 2)) && S.f.slice(1).some((F) => F.a.length) && S.f[0].a.length === 0 && S.f[S.f.length - 1].h.some((h) => h === 0);
 { const v = H.merge('worldView', c).melee.last; t('大亂戰重播：每家都在場上', scOk(v.scene) && fams.every((k) => v.scene.u.some((u) => u.s === k)) && fams.every((k) => v.names[k]), v.scene && v.scene.f.length);
