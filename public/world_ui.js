@@ -483,7 +483,7 @@
       const who = ids.map((id) => { const n = R.find((r) => r.id === id); return n ? `${n.n}（Lv.${n.lv}・${n.rn || ''}）` : ''; }).filter(Boolean);
       h += `<div class="row small"><span>隊員：${who.length ? `<b>${esc(who.join('、'))}</b>` : '<span class="warn-t">只有你一個人</span>'}</span><span class="sp"></span><button class="btn small" data-wa="w_party" ${dis(!town, '要在地面')}>前線隊員（${ids.length}/${px.max || 3}）</button></div>
         ${P.corpsCap ? `<div class="row small"><span>後援隊</span><input id="wPxCorps" type="number" min="0" max="${Math.min(P.corpsCap, P.corpsFree)}" value="${Math.min(P.corpsCap, P.corpsFree, 6)}" class="winp" style="width:4em"><span class="dim">人（最多 ${P.corpsCap}，現在能下去的家人 ${P.corpsFree} 位）</span></div>` : ''}
-        ${WH && WH.my && WH.my.comp && WH.my.comp.needHeal ? '<div class="small gold">眷族缺治療——這次遠征深層會缺回血，建議先去「找人」。</div>' : ''}
+        ${WH && WH.my && WH.my.comp && WH.my.comp.needHeal ? '<div class="small gold">眷族裡沒有治療。往深處走，傷會越積越多。</div>' : ''}
         ${P.themePexp ? '<div class="dim small">遠征日：補給單價九折。</div>' : ''}
         <div class="dim small">前線 ${px.max || 3} 位跟你一起打；後援隊搬補給（每人補給上限 +${P.corpsSup || 10}）、${P.corpsCamp || 4} 人以上替你紮營，前線有人倒下就補上。有別的眷族在求救時，他們的人也願意跟你走。朋友（真人）的遠征在下面加入。</div>`;
       let opt = ''; for (let f = P.mf + 1; f <= P.maxTo; f++) opt += `<option value="${f}">B${f}</option>`;
@@ -630,7 +630,7 @@
     if (my.comp) h += `<div class="small">組成：前衛 ${my.comp.front}・後排 ${my.comp.back}・治療 <b class="${my.comp.heal ? '' : 'red'}">${my.comp.heal}</b>${my.comp.tip ? ` <span class="gold">· ${esc(my.comp.tip)}</span>` : ''}</div>`;
     if (my.pcs.length > 1 || !my.npcs.length) h += `${my.npcs.length ? '<div class="dim small">冒險者</div>' : ''}<div class="wmem">${my.pcs.map((p) => `<div class="wnpc known"><b>${esc(p.n)}</b>${p.alias ? ` <span class="walias">『${esc(p.alias)}』</span>` : ''}<span class="dim small"> Lv.${p.lv}${p.me ? '（你）' : p.on ? '・在線' : ''}</span></div>`).join('')}</div>`;
     if (!my.npcs.length) {
-      h += my.big ? '<div class="dim small">現在沒有其他成員在本部。</div>' : `<div class="wempty small">還沒有 NPC 家人。<br>・在公會貼<b>招募告示</b>（下面），半天內會有人來應徵。<br>・或在酒館跟好感度 60 以上的冒險者喝一杯，然後邀請他。</div>`;
+      h += my.big ? '<div class="dim small">現在沒有其他成員在本部。</div>' : `<div class="wempty small">家裡還沒有其他人。<br>・在公會貼<b>招募告示</b>（下面），半天內會有人來應徵。<br>・或在酒館跟好感度 60 以上的冒險者喝一杯，然後邀請他。</div>`;
       return h;
     }
     if (my.mng) {
@@ -662,7 +662,7 @@
       : `<button class="btn small" data-wa="w_recruit" data-wk="${my.recCost}" ${dis(full || my.fund + v.money < my.recCost, full ? '本部住不下了' : '眷族資金加你的錢都不夠')}>貼招募告示 ₣${fmt(my.recCost)}</button><span class="dim small">${full ? '本部住不下了：擴建本部或客房' : '先從眷族資金扣，不夠的自己出'}</span>`}</div>`;
     if (my.scout) {
       const full2 = my.npcs.length + my.apps.length >= my.cap;
-      h += `<div class="cardh">找人 <span class="dim small">花錢請人去打聽正在找眷族的冒險者，當場就知道找到誰。${my.comp && my.comp.needHeal ? '<span class="gold">現在缺治療，獵頭會優先找治療／法杖。</span>' : ''}</span></div><div class="wscout">`;
+      h += `<div class="cardh">找人 <span class="dim small">花錢請人去打聽正在找眷族的冒險者，當場就知道找到誰。${my.comp && my.comp.needHeal ? '<span class="gold">眷族裡缺治療，打聽的人會先替你找會治療的。</span>' : ''}</span></div><div class="wscout">`;
       for (const t of my.scout) {
         const odds = Object.entries(t.w).map(([l, w]) => `Lv.${l} ${w}%`).join('・');
         h += `<div class="grow"><div><b>${esc(t.n)}</b> <span class="small">₣${fmt(t.cost)}</span><div class="dim small">${esc(t.d)}</div><div class="dim small">${odds}${t.pity ? `・再 ${t.pity} 次內必有 Lv.4 以上` : ''}</div></div>

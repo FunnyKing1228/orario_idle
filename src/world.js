@@ -2923,7 +2923,7 @@ function pexpStart(c, to, sup, corpsN, kit, ids, cx) { // ids：指定後援隊�
   soloSave(c); d.ver++; W.ver++;
   addNews(`${c.name}${d.god ? `（${famN(d.god)}）` : ''}組了一支${corps.length ? ` ${corps.length + 1 + ((c.party && c.party.ids) || []).length} 人的` : ''}遠征，目標 B${to}。`, 'exp', corps.length >= 8);
   A.log(c, 'feat', `【遠征】目標 B${to}。補給 ${sup} 份裝上了推車${K.length ? `，還帶了${K.map((k) => PEXP_KIT[k].n).join('、')}` : ''}（₣${fmt(cost)}${sc < PEXP.supCost ? '・遠征日九折' : ''}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。${corps.length ? `後援隊 ${corps.length} 人（${corps.slice(0, 4).map((n) => n.n).join('、')}${corps.length > 4 ? '……' : ''}）跟在後面。` : ''}期限 ${days} 個世界日（約現實 ${days * DAY / 60} 分鐘）。離線退到安全處後不耗補給，期限照走。`);
-  if (corps.length >= 2 && healN === 0) A.log(c, 'sys', '【遠征】後援裡沒有治療——深層只能靠自然回血與換班。下次出發前，優先補治療。');
+  if (corps.length >= 2 && healN === 0) A.log(c, 'sys', '【遠征】後援裡沒有治療——到了深處，傷只能靠換班慢慢養。');
   return null;
 }
 // 加入朋友的遠征（可以順便捐補給）
@@ -4090,7 +4090,7 @@ function nowTip(c, v) {
   // 公會的任務辦完了、人還在地下城：提醒回公會領（排在神意進度前：神意一直都在，不然這句永遠輪不到；在地面時行動頁本來就有「領獎勵」）
   if (c.loc && !c.loc.town) { try { const Q = require('./quest'), q = Q.cur(c); if (q && Q.done(c)) return { t: `公會：「${q.n}」辦完了，回地面領報酬`, tab: 'act' }; } catch (_) { /* */ } }
   if (v.whim && !v.whim.done)
-    return { t: `神意進行中（${v.whim.prog}/${v.whim.n}）${v.whimCoop ? '・同眷族可加成' : ''}`, tab: 'fam', fsub: 'home' };
+    return { t: `神意進行中（${v.whim.prog}/${v.whim.n}）${v.whimCoop ? '・家人也在一起做' : ''}`, tab: 'fam', fsub: 'home' };
   try {
     const nm = require('./named').S();
     const live = (nm.list || []).find((N) => (c.maxFloor || 1) >= N.f);
@@ -4118,7 +4118,7 @@ function weekTheme(day) {
     { n: '里維拉日', tab: 'city', sub: 'rv', k: 'rv', tip: '捐款進度多算一成' },
     { n: '神意日', tab: 'fam', fsub: 'home', k: 'whim', tip: '完成神意多 1 點' },
     { n: '遠征日', tab: 'fam', fsub: 'exp', k: 'pexp', tip: '補給單價九折' },
-    { n: '休養日', tab: 'fam', fsub: 'fund', k: 'rest', tip: '治療院八五折・宴會冷卻 −1 天' },
+    { n: '休養日', tab: 'fam', fsub: 'fund', k: 'rest', tip: '治療院八五折・宴會可以早一天再辦' },
   ];
   return T[((day || 1) - 1) % 7];
 }
@@ -4889,7 +4889,7 @@ function heavyView(c) {
   o.escs = escW().filter((e) => !e.taken).map((e) => ({ id: e.id, kind: e.kind, kn: ESC_KIND[e.kind].n, who: e.who, pers: e.pers, goal: e.goal, f: e.f, rew: e.rew, left: Math.max(0, Math.round((e.until - W.sec) / 60)), mem: (W.escMem || {})[e.who] || 0 }));
   o.escT = (d.escT || []).slice();
   o.bounties = W.bounties.map((b) => ({ id: b.id, kind: b.kind, txt: b.txt, goal: b.goal, rew: Math.round(b.rew * (g === 'ganesha' ? 1.3 : 1)), stone: b.stone || 0, have: b.kind === 'mat' ? Math.min(b.n, (c.mats || {})[b.m] || 0) : Math.min(b.n, b.prog[c.id] || 0), n: b.n, f: b.f,
-    left: Math.max(0, Math.round((b.until - W.sec) / 60)), done: b.done ? (b.done.exp ? '過期了' : b.done.cid ? `${b.done.name} 完成` : b.done.npc ? `${(npcById(b.done.npc) || {}).n || 'NPC'} 搶先完成` : '結束') : null,
+    left: Math.max(0, Math.round((b.until - W.sec) / 60)), done: b.done ? (b.done.exp ? '過期了' : b.done.cid ? `${b.done.name} 完成` : b.done.npc ? `${(npcById(b.done.npc) || {}).n || '別人'} 搶先完成` : '結束') : null,
     rival: b.npc && !b.done ? { n: d.met[b.npc.id] ? (npcById(b.npc.id) || {}).n : '某個冒險者', pct: Math.min(99, Math.round(b.npc.p / b.n * 100)) } : null }));
   o.market = Object.keys(W.mkt).filter((m) => MAT_BASE[m]).map((m) => ({ m, f: MAT_F[m], base: MAT_BASE[m], k: W.mkt[m], p: Math.round(MAT_BASE[m] * priceKPreview(c, m)), have: ((c.mats || {})[m] || 0) }))
     .sort((a, b) => (a.f || 99) - (b.f || 99) || a.base - b.base);

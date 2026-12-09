@@ -101,7 +101,7 @@ function openStory(c) {
   c.mythevoOpen = 1;
   X.log(c, 'sys feat', '工房爐火旁，滿手灼傷的匠人抬起頭：「……你到過 B40 了？那下面的神匠，跟上面不是同一回事。」');
   X.log(c, 'sys', '「拿金核、蒼晶，再加一點深層的材——我可以幫你『再鍛』一回。價錢不便宜：一開始就是千萬。」');
-  X.log(c, 'loot q-myth', '✦ 工房開放「神匠進化」。回地面的工坊看看。');
+  X.log(c, 'loot q-myth', '✦ 工房的匠人捎話來：你的紅裝可以重鍛了。回地面去工坊看看。');
   try {
     const W = require('./world');
     if (W && typeof W._api === 'function') {
