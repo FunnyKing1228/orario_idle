@@ -16,10 +16,10 @@ const QUALITY = {
   rare:  { n: '極品', lines: [3, 4], enh: 8, price: 5, color: 'rare', base: 1.25 },
   set:   { n: '珍品', lines: [2, 3], enh: 8, price: 8, color: 'set', base: 1.3 },
   named: { n: '名品', lines: [4, 4], enh: 10, price: 20, color: 'named', base: 1.4 },  // 金色：4 條，可以用魔石
-  myth:  { n: '神匠', lines: [0, 0], enh: 10, price: 50, color: 'myth', base: 1.5 },   // 紅色：每層一件的傳說裝備，帶改變玩法的被動，不能用魔石
+  myth:  { n: '神匠', lines: [4, 4], enh: 10, price: 50, color: 'myth', base: 1.5 },   // 紅色：被動＋出廠 4 條流派詞條（不能用魔石重洗）
 };
 const QORDER = ['plain', 'fine', 'rare', 'set', 'named', 'myth'];
-const MAX_LINES = { fine: 3, rare: 5, set: 4, named: 6 }; // 添石最多加到幾條
+const MAX_LINES = { fine: 3, rare: 5, set: 4, named: 6, myth: 4 }; // 添石最多加到幾條（神匠仍不能用魔石）
 
 // ---------------- 樓層帶：B1–2 第 1 帶 … B11–12 第 6 帶 ----------------
 // B18 以前照舊（最多 8 帶，B17–18 不變）；B19 起接著往上：B19–20 帶 9……B50 帶 24
@@ -114,14 +114,25 @@ const AFFIX = {
   lure:      { n: '引怪',       cat: 'utility', unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['neck', 'ear', 'ring'] },
   val:       { n: '賣價',       cat: 'utility', unit: 'pct',  v: [.1, .08, .06, .04, .02],    slots: ['ring', 'neck', 'ear'] },
   // R5 飾品效果（12-08）：只在帶 9 以上（B19 起）才會出現——B1–18 的詞條池和亂數完全照舊。效果在 accfx.js
-  leech:     { n: '吸血',       cat: 'life',    unit: 'pct',  v: [.05, .035, .025, .018, .01], slots: ['ring', 'neck'], minB: 9 },
-  counter:   { n: '反擊',       cat: 'defense', unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['ring', 'ear', 'neck'], minB: 9 },
-  mpRegen:   { n: '魔力回復',   cat: 'life',    unit: 'pct',  v: [.008, .006, .004, .003, .002], slots: ['neck', 'ear'], minB: 9 },
-  dropK:     { n: '掉落率',     cat: 'utility', unit: 'pct',  v: [.2, .15, .1, .07, .04],     slots: ['ring', 'neck'], minB: 9 },
-  stairs:    { n: '探索',       cat: 'utility', unit: 'pct',  v: [.2, .15, .1, .07, .04],     slots: ['ear', 'neck'], minB: 9 },
-  vsStrong:  { n: '強敵傷害',   cat: 'attack',  unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['ring', 'neck'], minB: 9 },
-  stRes:     { n: '狀態抗性',   cat: 'resist',  unit: 'pct',  v: [.3, .22, .15, .1, .05],     slots: ['ear', 'ring', 'neck'], minB: 9 },
+  leech:     { n: '吸血',       cat: 'life',    unit: 'pct',  v: [.05, .035, .025, .018, .01], slots: ['ring', 'neck', 'weapon', 'hands'], minB: 9 },
+  counter:   { n: '反擊',       cat: 'defense', unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['ring', 'ear', 'neck', 'shield', 'armor'], minB: 9 },
+  mpRegen:   { n: '魔力回復',   cat: 'life',    unit: 'pct',  v: [.008, .006, .004, .003, .002], slots: ['neck', 'ear', 'ring'], minB: 9 },
+  dropK:     { n: '掉落率',     cat: 'utility', unit: 'pct',  v: [.2, .15, .1, .07, .04],     slots: ['ring', 'neck', 'ear'], minB: 9 },
+  stairs:    { n: '探索',       cat: 'utility', unit: 'pct',  v: [.2, .15, .1, .07, .04],     slots: ['ear', 'neck', 'feet'], minB: 9 },
+  vsStrong:  { n: '強敵傷害',   cat: 'attack',  unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['ring', 'neck', 'weapon', 'hands'], minB: 9 },
+  stRes:     { n: '狀態抗性',   cat: 'resist',  unit: 'pct',  v: [.3, .22, .15, .1, .05],     slots: ['ear', 'ring', 'neck', 'head', 'armor'], minB: 9 },
+  // 2026-12-09：深層詞條擴充（minB 9，B1–18 亂數池不動）——法師／熟練／休息也要有得換
+  magPct:    { n: '魔法威力',   cat: 'attack',  unit: 'pct',  v: [.15, .11, .08, .05, .03],   slots: ['weapon', 'neck', 'ear', 'ring'], minB: 9 },
+  mpPct:     { n: '精神力上限', cat: 'life',    unit: 'pct',  v: [.12, .09, .06, .04, .02],   slots: ['weapon', 'neck', 'ear'], minB: 9 },
+  masteryK:  { n: '熟練度',     cat: 'utility', unit: 'pct',  v: [.2, .15, .1, .07, .04],     slots: ['weapon', 'hands', 'ear', 'ring'], minB: 9 },
+  restK:     { n: '休息回復',   cat: 'life',    unit: 'pct',  v: [.2, .15, .1, .07, .04],     slots: ['armor', 'head', 'neck'], minB: 9 },
+  // 深層才開的部位擴充（獨立 key 避免動到 B1–18 的 slots；戰鬥時併進同名屬性）
+  critDmg2:  { n: '暴擊傷害',   cat: 'crit',    unit: 'pct',  v: [.4, .3, .2, .12, .06],      slots: ['ear', 'head'], minB: 9, as: 'critDmg' },
+  armorPen2: { n: '無視防禦',   cat: 'attack',  unit: 'pct',  v: [.3, .22, .15, .1, .05],     slots: ['ring'], minB: 9, as: 'armorPen' },
+  speed2:    { n: '攻速',       cat: 'speed',   unit: 'pct',  v: [.1, .075, .05, .03, .015],  slots: ['head', 'neck'], minB: 9, as: 'speedPct' },
+  dmgTaken2: { n: '減傷',       cat: 'defense', unit: 'pct',  v: [.08, .06, .045, .03, .015], slots: ['head', 'feet'], minB: 9, as: 'dmgTaken' },
 };
+const affAs = (k) => (AFFIX[k] && AFFIX[k].as) || k;
 const affOk = (k, slot, b) => AFFIX[k].slots.includes(slot) && (!AFFIX[k].minB || b >= AFFIX[k].minB);
 const CATN = { attack: '攻擊', crit: '暴擊', speed: '速度', defense: '防禦', life: '生命', resist: '抗性', utility: '輔助' };
 // 階級機率：第 5 階最常見
@@ -140,14 +151,20 @@ function rollValue(rnd, s, tier, b) {
   return v;
 }
 function rollLine(rnd, slot, b, exclude = [], cat = null) {
-  const pool = Object.keys(AFFIX).filter((k) => affOk(k, slot, b) && !exclude.includes(k) && (!cat || AFFIX[k].cat === cat));
+  const taken = new Set(exclude.map(affAs));
+  const pool = Object.keys(AFFIX).filter((k) => affOk(k, slot, b) && !taken.has(affAs(k)) && (!cat || AFFIX[k].cat === cat));
   if (!pool.length) return null;
   const s = pick(rnd, pool), tier = pickW(rnd, TIER_W) + 1;
   const l = { s, tier, v: rollValue(rnd, s, tier, b) }; if (s === 'hp') l.h2 = 1;
   return l;
 }
-// C1 遷移：舊裝備的 HP 平屬性減半（新的 HP 詞條有 h2 記號）
-function c1Fix(it) { let n = 0; for (const l of (it && it.lines) || []) if (l.s === 'hp' && !l.h2) { l.v = Math.round(l.v * 5) / 10; l.h2 = 1; n++; } return n; }
+// C1 遷移：舊裝備的 HP 平屬性減半（新的 HP 詞條有 h2 記號）；舊神匠補出廠詞條
+function c1Fix(it) {
+  let n = 0;
+  for (const l of (it && it.lines) || []) if (l.s === 'hp' && !l.h2) { l.v = Math.round(l.v * 5) / 10; l.h2 = 1; n++; }
+  n += mythFix(it);
+  return n;
+}
 // 指定詞條（鍛冶）：階級照常隨機
 function rollLineOf(rnd, s, b) { const tier = pickW(rnd, TIER_W) + 1, l = { s, tier, v: rollValue(rnd, s, tier, b) }; if (s === 'hp') l.h2 = 1; return l; }
 function rollLines(rnd, slot, b, n) {
@@ -257,12 +274,71 @@ function mythDef(f) {
   if (!L.length) return null;
   return L.reduce((a, b) => (a.f >= b.f ? a : b));
 }
+// 神匠出廠詞條：不能洗，但依被動／部位塞 4 條偏強（T1×2＋T2×2）的流派向屬性
+const MYTH_N = 4;
+const PAS_LINE = {
+  exec: ['crit', 'critDmg', 'atkPct', 'killHeal', 'armorPen', 'vsStrong'],
+  first: ['speedPct', 'travel', 'evade', 'crit', 'speed2'],
+  tail: ['hpPct', 'regenPct', 'dmgTaken', 'defPct', 'potionHeal', 'restK'],
+  guard: ['block', 'defPct', 'dmgTaken', 'hp', 'counter'],
+  ambush: ['crit', 'critDmg', 'atkPct', 'vsStrong', 'speedPct'],
+  shadow: ['crit', 'critDmg', 'armorPen', 'atkPct', 'aoeDmg'],
+  lure: ['lure', 'dropK', 'val', 'stairs', 'atkPct'],
+  shell: ['defPct', 'hpPct', 'dmgTaken', 'hp', 'regenPct', 'restK'],
+  king: ['atkPct', 'speedPct', 'killHeal', 'crit', 'critDmg'],
+  quake: ['aoeDmg', 'atkPct', 'armorPen', 'atk', 'critDmg'],
+  rage: ['speedPct', 'hpPct', 'atkPct', 'regenPct', 'crit'],
+  swarm: ['aoeDmg', 'atkPct', 'lure', 'crit', 'killHeal'],
+  tide: ['atkPct', 'hpPct', 'regenPct', 'dmgTaken', 'killHeal', 'leech'],
+  mirror: ['defPct', 'counter', 'dmgTaken', 'block', 'hpPct'],
+  reap: ['critDmg', 'atkPct', 'aoeDmg', 'crit', 'killHeal', 'vsStrong', 'armorPen2'],
+  ember: ['critDmg', 'crit', 'aoeDmg', 'atkPct', 'armorPen'],
+  giant: ['vsStrong', 'atkPct', 'hpPct', 'dmgTaken', 'critDmg'],
+  scale: ['atkPct', 'crit', 'critDmg', 'armorPen', 'hpPct'],
+};
+function mythLineKeys(N) {
+  const band = bandOf(N.f), slot = N.slot;
+  if (N.aff && N.aff.length) return N.aff.filter((k) => AFFIX[k] && affOk(k, slot, band)).slice(0, MYTH_N);
+  const want = [...(PAS_LINE[N.pas] || ['atkPct', 'crit', 'hpPct', 'speedPct'])];
+  const ok = [], taken = new Set();
+  for (const k of want) {
+    if (!AFFIX[k] || !affOk(k, slot, band) || taken.has(affAs(k))) continue;
+    ok.push(k); taken.add(affAs(k));
+    if (ok.length >= MYTH_N) break;
+  }
+  if (ok.length < MYTH_N) {
+    for (const k of Object.keys(AFFIX)) {
+      if (!affOk(k, slot, band) || taken.has(affAs(k))) continue;
+      ok.push(k); taken.add(affAs(k));
+      if (ok.length >= MYTH_N) break;
+    }
+  }
+  return ok;
+}
+function makeMythLines(N, band) {
+  return mythLineKeys(N).map((s, i) => {
+    const tier = i < 2 ? 1 : 2; // 前兩條 T1 頂、後兩條 T2 頂
+    const A = AFFIX[s];
+    let v = A.v[tier - 1];
+    if (A.unit === 'flat') v = Math.max(1, Math.round(v * flatK(band)));
+    else v = Math.round(v * 1000) / 1000;
+    const l = { s, tier, v, myth: 1 }; if (s === 'hp') l.h2 = 1;
+    return l;
+  });
+}
+function mythFix(it) {
+  if (!it || it.q !== 'myth' || ((it.lines || []).length > 0)) return 0;
+  const N = NAMED.find((x) => x.n === it.n) || mythDef(it.f);
+  if (!N) return 0;
+  it.lines = makeMythLines(N, it.band || bandOf(it.f || 1));
+  return 1;
+}
 function makeNamed(rnd, f) {
   const N = mythDef(f); if (!N) return null;
   const band = bandOf(N.f), sub = N.sub ?? pick(rnd, DROP_SUBS(N.slot, N.f));
   const fixed = { ...baseStats(N.slot, sub, band) };
   for (const [k, v] of Object.entries(N.fixed)) fixed[k] = (fixed[k] || 0) + v;
-  return { id: newId(), slot: N.slot, sub, band, q: 'myth', pas: N.pas, f: N.f, n: N.n, d: N.d, fixed, lines: [], tries: 0, plus: 0, enh: {}, isNew: true };
+  return { id: newId(), slot: N.slot, sub, band, q: 'myth', pas: N.pas, f: N.f, n: N.n, d: N.d, fixed, lines: makeMythLines(N, band), tries: 0, plus: 0, enh: {}, isNew: true };
 }
 // 怪物掉裝備：一般怪 3%、稀有怪一定掉（而且至少上品）；名品 0.15%
 const DROP = { chance: .03, rareMon: 1, named: .0004, namedRare: 5, q: { plain: 62, fine: 30, rare: 8, named: .5 }, qRare: { fine: 57, rare: 40, named: 3 } }; // named（金）偶爾掉；神匠走 makeNamed（.15%）
@@ -368,15 +444,15 @@ function mileView(it) {
 const fixedOf = (it) => { const k = ((QUALITY[it.q] || QUALITY.plain).base || 1) * (1 + .08 * mileOf(it)); const o = {}; for (const [a, v] of Object.entries(it.fixed)) o[a] = v * k; return o; };
 function itemStats(it) {
   const o = fixedOf(it);
-  for (const l of it.lines) o[l.s] = (o[l.s] || 0) + l.v;
+  for (const l of it.lines) { const k = affAs(l.s); o[k] = (o[k] || 0) + l.v; }
   for (const [d, n] of Object.entries(it.enh || {})) { const D = ENH_DIR[d]; o[D.s] = (o[D.s] || 0) + D.v * n; }
   const sp = MILE_SP[it.slot === 'weapon' ? 'weapon' : ACC.has(it.slot) ? 'acc' : 'armor'];
   for (let i = 0; i < mileOf(it); i++) o[sp[i][0]] = (o[sp[i][0]] || 0) + sp[i][1];
   return o;
 }
 
-module.exports = { rollLineOf, affOk,
+module.exports = { rollLineOf, affOk, affAs,
   SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, WFORM, formsOf, formOf, formByName, ARMOR_T, AFFIX, CATN, NAMED, mythDef,
-  c1Fix, makeItem, makeNamed, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, ENH_BAND_K, DEEP_DROP_K, breakRate,
+  c1Fix, mythFix, makeItem, makeNamed, makeMythLines, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, ENH_BAND_K, DEEP_DROP_K, breakRate,
   STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE, mileOf, mileView, MILE,
 };

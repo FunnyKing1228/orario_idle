@@ -6,7 +6,7 @@ const rnd = Math.random;
 require(R + 'hooks').run('worldLoad', process.env.DATA_DIR, { chars: {} }); require(R + 'world').ensure();
 const FS = I.NAMED.filter((x) => x.f >= 19).map((x) => x.f);
 t('深層神匠至少 20 件', FS.length >= 20, FS.length);
-for (const f of FS) { const it = I.makeNamed(rnd, f); t('B' + f + ' 有神匠', it && it.q === 'myth' && it.f === f && I.PASSIVE[it.pas] && Object.values(it.fixed).every((v) => v >= 0), JSON.stringify(it && it.fixed)); }
+for (const f of FS) { const it = I.makeNamed(rnd, f); t('B' + f + ' 有神匠', it && it.q === 'myth' && it.f === f && I.PASSIVE[it.pas] && Object.values(it.fixed).every((v) => v >= 0) && it.lines.length === 4, JSON.stringify(it && { n: it.n, lines: it.lines })); }
 t('B1–18 空隙仍無神匠', [13, 14, 15, 16, 17, 18].every((f) => !I.makeNamed(rnd, f)));
 t('B30 本層是翼盾', I.mythDef(30).n === '石像鬼的翼盾');
 t('B19 本層是根鬚纏足', I.makeNamed(rnd, 19).n === '根鬚纏足');

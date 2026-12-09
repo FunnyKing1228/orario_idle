@@ -7,7 +7,8 @@ const E = require(ROOT + '/engine'), I = require(ROOT + '/items'), H = require(R
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const NEW = ['leech', 'counter', 'mpRegen', 'dropK', 'stairs', 'vsStrong', 'stRes'];
 t('七個新詞條', NEW.every((k) => I.AFFIX[k] && I.AFFIX[k].minB === 9));
-t('只出現在飾品', NEW.every((k) => I.AFFIX[k].slots.every((s) => I.ACC.has(s))));
+t('帶 9 以下不出（保 B1–18）', NEW.every((k) => I.AFFIX[k].minB === 9));
+t('深層可出到武器／手套等', I.AFFIX.leech.slots.includes('weapon') && I.AFFIX.vsStrong.slots.includes('hands') && I.AFFIX.counter.slots.includes('shield'));
 t('數值都是正的', NEW.every((k) => I.AFFIX[k].v.every((v) => v > 0)));
 // 掉落：B1–18 飾品不會有，B19 起會有
 let seed = 11; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
