@@ -281,7 +281,7 @@
     { const al = { world: [], city: [], fam: [] }, M = w.mlOn, N = w.nwOn, Wr = w.war, PX = w.pexp;
       if (M && M.can && !M.went && M.st !== 'on' && (!M.sign || (M.st === 'gather' && !M.ready))) al.world.push(M.sign ? '大亂戰：集合中，回到地面報到' : '大亂戰：還沒報名');
       if (N && !N.went && !N.signed) al.world.push(N.kind === 'war' ? `城外戰場：${N.n}軍來了，還沒出陣` : `切磋大會：${N.n}，還沒出陣`);
-      if (PX && PX.cx && PX.cx.call && !PX.on) al.fam.push(`遠征：${PX.cx.cm ? PX.cx.cm.replace(/（.*$/, '') : '指揮官'}在召集，回到地面找他`);
+      if (PX && PX.cx && PX.cx.call && !PX.on) al.fam.push(`遠征：${PX.cx.cm ? PX.cx.cm.replace(/（.*$/, '') : '指揮官'}在問要不要去遠征，回到地面找他`);
       if (Wr && !Wr.went && !Wr.signed && (Wr.phase === 'fight' || Wr.phase === 'prep')) al.city.push(`戰爭遊戲：對 ${Wr.aN}，還沒報名`);
       for (const [k, L] of Object.entries(al)) for (const b of document.querySelectorAll(`#tabs [data-tab=${k}], [data-subtab=${k}]`)) { b.classList.toggle('tab-alert', L.length > 0); b.title = L.join('\n'); } }
     renderPexpRes(w);
@@ -454,7 +454,8 @@
       return `<div class="small">${esc(J.why)}</div><div class="small">目標 <b>B${J.to}</b>・後援 ${J.n} 人（治療 ${J.heal}）・補給 ${J.sup} 份${J.kit.length ? `・${J.kit.map(esc).join('、')}` : ''}・<b class="gold">₣${fmt(J.cost)}</b><span class="dim">（先從眷族資金付）</span></div>
         <div class="dim small">${deadline(OI.V?.world?.pexp, J.kit.includes('延長許可'))}</div><div class="row"><button class="btn small primary" data-wa="cx_go" ${dis(!town, '要在地面')}>照他的安排出發</button><button class="btn small" data-wa="cx_no">再想想</button></div>`; }
     const can = CX.call || (!CX.self && !CX.low);
-    const st = CX.call ? '' : `<div class="dim small">${CX.inv ? '今天已經跟他去過了。' : CX.next ? `你上次說先不去，他大約 ${CX.next} 個世界日後再來問。` : '他今天還會來問一次。'}${CX.low ? '' : CX.self ? '今天自己請他安排的那一次也用掉了，明天再說。' : '也可以自己去請他安排一次。'}</div>`;
+    const rs = CX.reset ? `每天現實 0 點重新算（還有約 ${CX.reset >= 60 ? `${Math.round(CX.reset / 60)} 小時` : `${CX.reset} 分鐘`}）。` : '';
+    const st = CX.call ? '' : `<div class="dim small">${CX.inv ? '今天已經跟他去過了。' : CX.next ? `你上次說先不去，他大約 ${CX.next} 個世界日後再來問。` : '他今天還會來問一次。'}${CX.low ? '' : CX.self ? '今天自己請他安排的那一次也用掉了，明天再說。' : '也可以自己去請他安排一次。'}${CX.inv || CX.self ? rs : ''}</div>`;
     return `<div class="dim small">他會看名單，判斷這個隊伍走得到哪、定目標和補給，帶全眷族能下去的人一起走。路上什麼時候往下、在哪裡磨練、什麼時候撤退，都由他決定。</div>${st}<div class="row">${can ? `<button class="btn small primary" data-wa="cx_ask" ${dis(!town, '要在地面')}>${ask}</button>` : ''}${CX.call ? '<button class="btn small" data-wa="cx_decline">這次不去</button>' : ''}</div>`;
   }
   function pexpHtml(v, town) {
@@ -472,7 +473,7 @@
         ${o.kit && o.kit.length ? `<div class="dim small">帶著：${o.kit.map(esc).join('、')}${o.flare ? `（信號彈${esc(o.flare)}）` : ''}</div>` : ''}
         ${o.mem && o.mem.length > 1 ? `<div class="dim small">隊伍：${o.mem.map(esc).join('、')}${o.lead ? '' : `（隊長 ${esc(o.leadN)}）`}</div>` : ''}</div>`;
     } else if (!P.can) {
-      if (CX && CX.cm) h += `<div class="wbnt wcx"><div class="wch"><b>跟著指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在召集遠征</span>' : ''}</div>` + (CX.call ? cxBody(CX, town, '報名，跟他走') : `<div class="dim small">Lv.${CX.minLv} 以前不能自己帶隊。指揮官每天會來問一次要不要一起去遠征（會寄信來），兩天內回地面找他就能跟他走；說不去的話，他過兩個世界日再問。</div>`) + '</div>';
+      if (CX && CX.cm) h += `<div class="wbnt wcx"><div class="wch"><b>跟著指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在問你要不要去</span>' : ''}</div>` + (CX.call ? cxBody(CX, town, '報名，跟他走') : `<div class="dim small">Lv.${CX.minLv} 以前不能自己帶隊。指揮官每天會來問一次要不要一起去遠征（會寄信來），兩天內回地面找他就能跟他走；說不去的話，他過兩個世界日再問。</div>`) + '</div>';
     } else if (P.can) {
       if (CX && CX.cm) {
         h += `<div class="wbnt wcx"><div class="wch"><b>交給指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在問你要不要去</span>' : ''}</div>` + cxBody(CX, town, CX.call ? '跟他商量' : '請他安排一次') + '</div>';
@@ -545,9 +546,9 @@
     const badge = { exp: (v.world && v.world.sos && v.world.sos.length) || my.exp ? '●' : '', mem: (my.apps || []).length ? (my.apps || []).length : '' };
     const PX = v.world && v.world.pexp, CXc = PX && PX.cx && PX.cx.call && !PX.on ? PX.cx : null; // 指揮官在召集遠征
     const cxWho = CXc ? (CXc.cm ? CXc.cm.replace(/（.*$/, '') : '指揮官') : '';
-    let h = `<div class="chips wsubs">${FSUBS.map(([k, n]) => `<button class="chip ${famSub === k ? 'on' : ''}${k === 'exp' && CXc ? ' tab-alert' : ''}" ${k === 'exp' && CXc ? `title="${esc(cxWho)}在召集遠征"` : ''} data-fsub="${k}">${n}${badge[k] ? `<sup class="gold">${badge[k]}</sup>` : ''}</button>`).join('')}</div>`;
+    let h = `<div class="chips wsubs">${FSUBS.map(([k, n]) => `<button class="chip ${famSub === k ? 'on' : ''}${k === 'exp' && CXc ? ' tab-alert' : ''}" ${k === 'exp' && CXc ? `title="${esc(cxWho)}在問你要不要去遠征"` : ''} data-fsub="${k}">${n}${badge[k] ? `<sup class="gold">${badge[k]}</sup>` : ''}</button>`).join('')}</div>`;
     if (famSub === 'home') {
-      if (CXc) h += `<button class="wtile hot" data-fsub="exp"><b class="red">【遠征】${esc(cxWho)}在召集</b><span class="dim small">${town ? '去「遠征」看他的安排，點頭就出發。' : '回到地面，到「遠征」找他。'}</span></button>`;
+      if (CXc) h += `<button class="wtile hot" data-fsub="exp"><b class="red">【遠征】${esc(cxWho)}在問你要不要去遠征</b><span class="dim small">${town ? '去「遠征」跟他商量，或回絕這次。' : '回到地面，到「遠征」找他。'}</span></button>`;
       { const Mc = WH.melee && WH.melee.cur; if (Mc && (Mc.in || Mc.host) && Mc.st !== 'done') h += `<button class="wtile hot" data-tabgo="world"><b class="red">【大亂戰】${Mc.in ? '眷族被神會點名了' : `可以替${esc(Mc.host)}助陣`}</b><span class="dim small">${Mc.st === 'on' ? '開打中' : Mc.st === 'gather' ? `集合中・剩 ${mins(Mc.left)}・到了 ${Mc.readyN}/${Mc.signN} 人` : `${mins(Mc.left)}後集合`}${Mc.ready ? '・你已報到' : Mc.sign ? (Mc.st === 'gather' ? '・快回地面報到' : '・已報名') : Mc.st === 'on' ? '' : '・到「世界」頁報名'}</span></button>`; }
       h += `<div class="wgod"><div class="wch"><span class="wgodn">${esc(my.god)}</span><span class="dim">${esc(my.dom)}之神</span><span class="sp"></span><span class="wrank big ${my.rank === 'SS' ? 'ss' : ''}">${my.rank}</span></div>
         <div class="wq">「${esc(my.line)}」</div><div class="dim small">${esc(my.pers)}</div>

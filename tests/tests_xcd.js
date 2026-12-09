@@ -66,4 +66,6 @@ t('拒絕了邀請，自己請的那次還能用', cmd(c, { a: 'cx_ask' }) === n
   t('Lv2：沒人問時不能請', /召集/.test(cmd(L, { a: 'cx_ask' }) || ''));
   H.run('worldDay', exp + 6); t('Lv2 也會被問', !!L.wd.cxCall && L.wd.inbox.some((i) => /你也來/.test(i.s)));
   t('Lv2：被問了可以跟', cmd(L, { a: 'cx_ask' }) === null && L.wd.cxPlan && L.wd.cxPlan.via === 'inv'); }
+// 10. 畫面：每天幾點重新算（剩幾分鐘）
+{ now = new Date(2026, 11, 10, 23, 0).getTime(); const v = CX.view(c); t('畫面：離現實 0 點還有約 60 分鐘', v.reset === 60, v.reset); }
 console.log(`xcd: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

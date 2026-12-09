@@ -185,7 +185,7 @@ function view(c) {
   const cm = CMD().commander(g), x = PX().pexpOf(c), day = A.clock().day;
   const q = quota(c);
   const o = { cm: cm ? `${cm.n}（指揮 ${CMD().cmdOf(cm)}）` : null, call: !!(d.cxCall && d.cxCall >= day), low: low(c) ? 1 : 0, minLv: PX().PEXP.minLv,
-    inv: q.inv, self: q.self, next: !q.inv && d.cxNext != null && d.cxNext > day ? d.cxNext - day : 0 };
+    reset: (() => { const t = new Date(nowMs()), m = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1); return Math.max(1, Math.round((m - t) / 60000)); })(), inv: q.inv, self: q.self, next: !q.inv && d.cxNext != null && d.cxNext > day ? d.cxNext - day : 0 };
   const J = d.cxPlan; if (J && J.day === day) o.plan = { to: J.to, sup: J.sup, n: J.n, heal: J.heal, cost: J.cost, why: J.why, kit: J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n) };
   if (x && x.cmd) o.on = { n: x.cmd.n };
   return o;

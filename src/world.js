@@ -4080,7 +4080,7 @@ function nowTip(c, v) {
     return { t: `戰爭遊戲：對 ${Wr.aN}，還沒報名`, tab: 'city', sub: 'war' };
   const PX = v.pexp;
   if (PX && PX.cx && PX.cx.call && !PX.on)
-    return { t: `遠征：${(PX.cx.cm || '指揮官').replace(/（.*$/, '')}在召集`, tab: 'fam', fsub: 'exp' };
+    return { t: `遠征：${(PX.cx.cm || '指揮官').replace(/（.*$/, '')}在問要不要去遠征`, tab: 'fam', fsub: 'exp' };
   if (v.offer && v.offer.k === 'xenosG')
     return { t: '地上：有人為異端兒的事來找你', tab: 'act' };
   if (v.esc) {
