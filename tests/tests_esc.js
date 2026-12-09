@@ -57,6 +57,26 @@ A.loc = { f: 12, zone: 'main' }; A.mons = [];
 for (let i = 0; i < 800; i++) X.escTick(A, E.stats(A));
 t('商人守攤完成', !A.wd.esc);
 t('商人給熟客木牌', A.wd.rvFav >= WM.clock().day + 3, A.wd.rvFav);
+t('地城結算留下餘韻', A.escEcho && A.escEcho.ok === 1, A.escEcho);
+{ A.log = []; A.loc = { town: true }; H.run('town', A, false);
+  t('回地面公會門口餘韻', !A.escEcho && A.log.some((l) => /公會門口還貼著|櫃台小姐朝你點了點頭/.test(l.s)), A.log.map((l) => l.s).filter((s) => /護衛/.test(s)).slice(-2));
+  const n = A.log.filter((l) => /公會門口還貼著|櫃台小姐朝你點了點頭/.test(l.s)).length; H.run('town', A, false);
+  t('護衛餘韻不重複', A.log.filter((l) => /公會門口還貼著|櫃台小姐朝你點了點頭/.test(l.s)).length === n);
+}
+// 地城失敗：回地面也有公會門口餘韻
+{ e = mkE('scholar', 6); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 6, zone: 'main' }; A.log = [];
+  X.escFail(A, '委託人倒下了。');
+  t('地城失敗留下餘韻', A.escEcho && A.escEcho.ok === 0, A.escEcho);
+  A.log = []; A.loc = { town: true }; H.run('town', A, false);
+  t('失敗回地面餘韻', !A.escEcho && A.log.some((l) => /懸賞板少了一張單|沒人送回來/.test(l.s)), A.log.map((l) => l.s).filter((s) => /護衛/.test(s)));
+}
+// 回地面才結算（學者）：不當場重複門口餘韻
+{ e = mkE('scholar', 6); cmd(A, { a: 'w_esc', id: e.id }); A.loc = { f: 6, zone: 'main' }; A.mons = [];
+  for (let i = 0; i < 1210; i++) X.escTick(A, E.stats(A));
+  t('學者回程不預設餘韻', A.wd.esc && A.wd.esc.st === 'back' && !A.escEcho);
+  A.log = []; A.loc = { town: true }; H.run('town', A, false);
+  t('學者回地面只有完成句', !A.escEcho && A.log.some((l) => /護衛完成/.test(l.s)) && !A.log.some((l) => /公會門口還貼著/.test(l.s)));
+}
 // 舊委託相容：沒 stay、f=18 → 到里維拉仍完成
 { A.loc = { town: true }; e = mkE('merchant', 18); e.stay = 0; e.goal = '護送商人把貨送到 B18 的里維拉';
   cmd(A, { a: 'w_esc', id: e.id }); A.wd.esc.stay = 0; A.wd.esc.f = 18;
