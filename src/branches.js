@@ -129,8 +129,18 @@ H.on('takenK', (c, mon, o) => {
   return x;
 });
 H.on('dealt', (c, m, d, o) => run(c, 'dealt', { ...o, m, d, inStrike: 1 }));
-H.on('taken', (c, m, d, o) => run(c, 'taken', { ...o, m, d }));
-H.on('evaded', (c, m, p) => run(c, 'evaded', { m, p }));
+H.on('taken', (c, m, d, o) => {
+  run(c, 'taken', { ...o, m, d });
+  // 純被動：被打中／格擋／組隊時被打／殘血被打（看節點的 u 與 if）
+  trainPassive(c, '被打中', o);
+  if (o && o.blk) trainPassive(c, '格擋', o);
+  trainPassive(c, '組隊時被打', o);
+  trainPassive(c, '殘血被打', o);
+});
+H.on('evaded', (c, m, p) => {
+  run(c, 'evaded', { m, p });
+  trainPassive(c, '閃避', { p }); // 暗處等：純迴避被動靠閃避練
+});
 H.on('kill', (c, m) => { if (c.arts) { run(c, 'kill', { m }); if (!c.mons.length) c.arts._brWave = 0; } });
 H.on('combatTick', (c, p) => {
   const L = mine(c); if (!L.length) return;
@@ -142,13 +152,20 @@ H.on('combatTick', (c, p) => {
     fire(c, k, f, { p });
   }
 });
-// 純被動（只有 p: 加成、不會自己觸發 use）照 u 練熟練：導魔／調和＝施法，凝神＝暴擊，箭袋／間合＝出手，工具包＝喝藥
-const PASSIVE_U = new Set(['施法', '出手', '暴擊', '喝藥']);
-function trainPassive(c, u) {
+// 純被動（整顆只有 p: 加成、不會自己觸發 use）照 u 練熟練
+// 施法／出手／暴擊／喝藥／閃避／格擋／被打中／組隊時被打／殘血被打
+const PASSIVE_U = new Set(['施法', '出手', '暴擊', '喝藥', '閃避', '格擋', '被打中', '組隊時被打', '殘血被打']);
+function trainPassive(c, u, ctx) {
   if (!c.arts || !c.arts.sn) return;
-  for (const [k, f] of mine(c)) {
-    if (!f.p || f.on || f.deal != null || f.take != null) continue;
+  const p = ctx && ctx.p, done = new Set();
+  for (const [k] of mine(c)) {
+    if (done.has(k)) continue;
     const N = AD.NODE[k]; if (!N || N.u !== u || !PASSIVE_U.has(u)) continue;
+    const all = N.fx || [];
+    // 有 on／deal／take 的會自己 use；這裡只練「整顆純 p:」
+    if (!all.length || all.some((x) => x.on || x.deal != null || x.take != null) || !all.some((x) => x.p)) continue;
+    if (!all.filter((x) => x.p).some((x) => cond(c, x, p))) continue;
+    done.add(k);
     AR().use(c, k);
   }
 }

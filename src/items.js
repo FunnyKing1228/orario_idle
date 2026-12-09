@@ -15,11 +15,12 @@ const QUALITY = {
   fine:  { n: '上品', lines: [1, 2], enh: 6, price: 2, color: 'fine', base: 1.1 },
   rare:  { n: '極品', lines: [3, 4], enh: 8, price: 5, color: 'rare', base: 1.25 },
   set:   { n: '珍品', lines: [2, 3], enh: 8, price: 8, color: 'set', base: 1.3 },
+  violet:{ n: '紫裝', lines: [3, 4], enh: 9, price: 12, color: 'violet', base: 1.35 }, // B40+ 主題套裝；成套才有區域答案
   named: { n: '名品', lines: [4, 4], enh: 10, price: 20, color: 'named', base: 1.4 },  // 金色：4 條，可以用魔石
   myth:  { n: '神匠', lines: [4, 4], enh: 10, price: 50, color: 'myth', base: 1.5 },   // 紅色：被動＋出廠 4 條流派詞條（不能用魔石重洗）
 };
-const QORDER = ['plain', 'fine', 'rare', 'set', 'named', 'myth'];
-const MAX_LINES = { fine: 3, rare: 5, set: 4, named: 6, myth: 4 }; // 添石最多加到幾條（神匠仍不能用魔石）
+const QORDER = ['plain', 'fine', 'rare', 'set', 'violet', 'named', 'myth'];
+const MAX_LINES = { fine: 3, rare: 5, set: 4, violet: 4, named: 6, myth: 4 }; // 添石最多加到幾條（神匠仍不能用魔石）
 
 // ---------------- 樓層帶：B1–2 第 1 帶 … B11–12 第 6 帶 ----------------
 // B18 以前照舊（最多 8 帶，B17–18 不變）；B19 起接著往上：B19–20 帶 9……B50 帶 24、B60 帶 29
@@ -374,11 +375,15 @@ function makeNamed(rnd, f) {
   return { id: newId(), slot: N.slot, sub, band, q: 'myth', pas: N.pas, f: N.f, n: N.n, d: N.d, fixed, lines: makeMythLines(N, band), tries: 0, plus: 0, enh: {}, isNew: true };
 }
 // 怪物掉裝備：一般怪 3%、稀有怪一定掉（而且至少上品）；名品 0.15%
-const DROP = { chance: .03, rareMon: 1, named: .0004, namedRare: 5, q: { plain: 62, fine: 30, rare: 8, named: .5 }, qRare: { fine: 57, rare: 40, named: 3 } }; // named（金）偶爾掉；神匠走 makeNamed（.15%）
+const DROP = { chance: .03, rareMon: 1, named: .0004, namedRare: 5, violet: .0012, violetRare: 8, q: { plain: 62, fine: 30, rare: 8, named: .5 }, qRare: { fine: 57, rare: 40, named: 3 } }; // named（金）偶爾掉；神匠走 makeNamed（.15%）；B40+ 紫裝
 // B19 起一般怪掉裝備的機率減半（2026-12-08 使用者決定收緊經濟；B1–18 不動）。稀有怪、寶箱照舊
 const DEEP_DROP_K = (f) => f >= 19 ? .5 : 1;
 function rollDrop(rnd, f, rareMon, k = 1) {
   if (rnd() < DROP.named * (rareMon ? DROP.namedRare : 1) * (f <= 4 ? .25 : 1)) return makeNamed(rnd, f); // B1–4 只有 1/4（專家評測：新人第 7 分鐘就拿到牙刃） // 神匠：一般怪 .04%、稀有怪 .2%（原本 .15%／3% 太常見）
+  // B40+：紫裝主題套（熔灰／霜紋／暮影）——比神匠常見一點，成套才有區域答案
+  if (f >= 40 && rnd() < DROP.violet * (rareMon ? DROP.violetRare : 1)) {
+    try { const it = require('./vsets').makeViolet(rnd, f); if (it) return it; } catch (_) { /* */ }
+  }
   if (!(rareMon || rnd() < DROP.chance * k * DEEP_DROP_K(f))) return null;
   const Q = rareMon ? DROP.qRare : DROP.q, ks = Object.keys(Q);
   const q = ks[pickW(rnd, ks.map((k) => Q[k]))];
@@ -397,14 +402,14 @@ const ENH_DIR = {
 const dirsOf = (slot) => slot === 'weapon' ? ['sharp', 'quick', 'acc'] : ACC.has(slot) ? ['vital', 'swift', 'fatal'] : ['hard', 'thick', 'light'];
 const enhLimit = (it) => it.shop ? 0 : QUALITY[it.q].enh;
 // 成功率：max(.3, .92 − .07×+數 − 品質懲罰)，多放強化石會加，最多到 max(.6, .97 − .045×+數)
-const qPen = (it) => ['rare', 'named', 'set', 'myth'].includes(it.q) ? .24 : it.q === 'fine' ? .12 : 0;
+const qPen = (it) => ['rare', 'named', 'set', 'violet', 'myth'].includes(it.q) ? .24 : it.q === 'fine' ? .12 : 0;
 const capRate = (plus) => Math.max(.6, .97 - .045 * plus);
 const stoneBonus = (n) => .4 * (1 - Math.pow(.8, Math.max(1, n) - 1));
 // 祝福石（2026-12-07）：放在強化石旁邊，每顆 +5%，不受上面的上限，放幾顆都行（最多到 100%）
 function enhRate(it, stones = 1, bless = 0) { return Math.min(1, Math.min(capRate(it.plus), Math.max(.3, .92 - .07 * it.plus - qPen(it)) + stoneBonus(stones)) + .05 * Math.max(0, bless)); }
 // 中層起的裝備強化更貴（2026-12-08 使用者決定收緊經濟）：裝備階 1–3 不變，之後每階 +40%（階 6 ×2.2、階 12 ×4.6、階 18 ×7）
 const ENH_BAND_K = (b) => b <= 3 ? 1 : 1 + .4 * (b - 3);
-function enhCost(it) { const base = { plain: 80, fine: 120, rare: 240, set: 400, named: 800, myth: 1200 }[it.q] || 800; return Math.round(base * it.band * 3 * (1 + it.plus * .5) * 1.3 ** it.plus * ENH_BAND_K(it.band)); } // 越後面越貴（PLAYTEST B3：中後期錢沒地方花）
+function enhCost(it) { const base = { plain: 80, fine: 120, rare: 240, set: 400, violet: 600, named: 800, myth: 1200 }[it.q] || 800; return Math.round(base * it.band * 3 * (1 + it.plus * .5) * 1.3 ** it.plus * ENH_BAND_K(it.band)); } // 越後面越貴（PLAYTEST B3：中後期錢沒地方花）
 // 2026-12-07：強化失敗不會再碎掉（使用者：後面要成功就已經不容易了）
 const breakRate = () => 0;
 

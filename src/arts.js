@@ -1223,10 +1223,14 @@ const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : (on(m.st, 'slow') ? .6 : 1) *
 let spawning = false;
 function onSpawn(c, m) {
   m.st = {};
-  // 神匠：踏光——冰原會凍住（除非進化破霜或抗寒藥）
+  // 神匠：踏光——冰原會凍住（除非進化破霜、抗寒藥或霜紋四件）
   if (E.PAS(c, 'first') && !(PA().CO().syncK(c) < 1)) {
     const z = E.areaHere(c) || {};
-    const iced = z.chill && !E.PASe(c, 'first2') && !(c.mix && c.mix.t.cold > 0);
+    let chillOn = !!(z.chill && !(c.mix && c.mix.t.cold > 0));
+    if (chillOn) {
+      try { const VS = require('./vsets'); if (VS.chillK(c) === 0) chillOn = false; } catch (_) { /* */ }
+    }
+    const iced = chillOn && !E.PASe(c, 'first2');
     if (!iced) c.atb = Math.max(c.atb, 1);
   }
   if (m.elite && !teleOf(m) && c.loc.f >= 3) m.tele = { every: 4, k: 2.2, n: '低吼蓄力', verb: '全力撲了上來', st: { stun: [.4, 1.5] } };

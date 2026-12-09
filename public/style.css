@@ -446,6 +446,7 @@ details.gsec:not([open]) { gap: 0; }
 .cqs { display: inline-flex; gap: 4px; margin-right: 8px; vertical-align: middle; } .cqs .chip { padding: 0 6px; font-size: 11px; } .cqs .chip.qn { color: var(--q); }
 /* 神匠（紅）：每層一件的傳說裝備 */
 .q-myth { --q: var(--red); } #log .q-myth { color: var(--red); font-weight: 700; }
+.q-violet { --q: #a855f7; } #log .q-violet { color: #c084fc; font-weight: 600; }
 .ist.pas { border-left: 2px solid var(--red); padding-left: 6px; margin-top: 4px; }
 .rules details { border-bottom: 1px solid var(--line, #333); padding: 4px 0; }
 .rules summary { cursor: pointer; }

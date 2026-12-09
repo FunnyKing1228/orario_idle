@@ -62,6 +62,14 @@ t('商人給熟客木牌', A.wd.rvFav >= WM.clock().day + 3, A.wd.rvFav);
   cmd(A, { a: 'w_esc', id: e.id }); A.wd.esc.stay = 0; A.wd.esc.f = 18;
   const mOld = A.money; A.loc = { f: 18, zone: 'rivira' }; X.escTick(A, E.stats(A));
   t('舊商人送里維拉仍完成', !A.wd.esc && A.money > mOld); }
+// 安全層歇腳：引擎 tick 也要能結算（先前 noEv 跳過 dungeonTick 會卡死）
+{ A.loc = { town: true }; A.wd.esc = null; e = mkE('merchant', 18); e.stay = 0; e.goal = '護送商人把貨送到 B18 的里維拉';
+  cmd(A, { a: 'w_esc', id: e.id }); A.wd.esc.stay = 0; A.wd.esc.f = 18;
+  A.loc = { f: 18, zone: 'rivira' }; A.state = 'hunt'; A.hunt = true; A.mons = []; A.online = true; A.trip = null;
+  const m2 = A.money;
+  E.tickChar(A, Date.now());
+  t('里維拉歇腳 tick 也能完成商人護衛', !A.wd.esc && A.money > m2, [!!A.wd.esc, A.money - m2]);
+}
 // 救援：要先找到，才跟著
 A.loc = { town: true }; e = mkE('rescue', 7); cmd(A, { a: 'w_esc', id: e.id });
 t('救援一開始不在身邊', A.wd.esc.on === false && !X.escHit(A, mon, null));

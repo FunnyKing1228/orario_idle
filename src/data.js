@@ -81,6 +81,10 @@ const MON = {
   lgolem:  { n: '熔岩魔像',   lv: 34, hp: 1100, atk: 72, def: 40, spd: 30, dex: 110, val: 1750, tags: ['armored', 'guardian'], weak: ['ice'], resist: ['fire', 'thunder'], tele: { every: 4, k: 2.8, n: '胸口的岩漿發亮', verb: '熔岩的拳頭砸在地上', aoe: 1, brk: 1, st: { burn: [.6, 6], stun: [.4, 1.5] } } },
   hellhnd: { n: '地獄犬',     lv: 33, hp: 560, atk: 68, def: 16, spd: 90, dex: 190, val: 1650, tags: ['swarm', 'berserk'], weak: ['ice'], resist: ['fire'], hit: { burn: [.3, 5] }, tele: { every: 3, k: 1.8, n: '低吼，嘴角冒煙', verb: '整群噴出火焰', aoe: 1, mag: 1, st: { burn: [.6, 6] } } },
   fwyrm:   { n: '赤炎龍',     lv: 36, hp: 3200, atk: 76, def: 38, spd: 60, dex: 180, val: 22000, rare: 1, tags: ['flying', 'armored'], weak: ['ice'], resist: ['fire'], tele: { every: 3, k: 2.4, n: '深吸一口氣，喉嚨發紅', verb: '吐出一整道烈焰', aoe: 1, mag: 1, cast: 1, st: { burn: [1, 8] } } },
+  // B40+ 機制怪：比同層一般怪難掛；紫套／進化神匠才比較穩
+  ashfiend:{ n: '灰燼惡魔',   lv: 38, hp: 980, atk: 88, def: 22, spd: 85, dex: 210, val: 2400, tags: ['berserk', 'caster'], weak: ['ice'], resist: ['fire'], hit: { burn: [.5, 8] }, tele: { every: 2.8, k: 2.6, n: '灰燼在腳邊旋轉', verb: '整片灰燼爆燃起來', aoe: 1, mag: 1, cast: 1, st: { burn: [1, 10] } } },
+  frostward:{ n: '霜看守',   lv: 39, hp: 1100, atk: 82, def: 36, spd: 55, dex: 180, val: 2500, tags: ['armored', 'guardian'], weak: ['fire'], resist: ['ice'], hit: { slow: [.5, 5] }, tele: { every: 3, k: 2.5, n: '舉起結霜的戟', verb: '戟尖刺出一道凍氣', aoe: 1, mag: 1, st: { slow: [1, 6], stun: [.4, 1.5] } } },
+  nightreaver:{ n: '夜掠者', lv: 40, hp: 900, atk: 96, def: 18, spd: 110, dex: 240, val: 2700, tags: ['berserk'], weak: ['light'], resist: ['dark'], hit: { bleed: [.5, 8] }, tele: { every: 2.6, k: 2.8, n: '霧裡只剩兩點紅光', verb: '從死角撕開最虛弱的人', tg: 'weak', st: { bleed: [1, 10] } } },
   fwolf:   { n: '霜狼',       lv: 35, hp: 600, atk: 70, def: 18, spd: 95, dex: 200, val: 1800, tags: ['swarm'], weak: ['fire'], resist: ['ice'], tele: { every: 3, k: 1.8, n: '仰頭長嚎，吐出白霧', verb: '整群撲了上來', aoe: 1, st: { slow: [.6, 4] } } },
   yeti:    { n: '冰原巨猿',   lv: 36, hp: 1200, atk: 78, def: 30, spd: 45, dex: 140, val: 1950, tags: ['berserk', 'guardian'], weak: ['fire'], resist: ['ice'], tele: { every: 4, k: 2.8, n: '捶胸咆哮', verb: '舉起冰塊砸了下來', aoe: 1, brk: 1, st: { stun: [.6, 2] } } },
   iwyrm:   { n: '冰晶蛇',     lv: 35, hp: 700, atk: 72, def: 24, spd: 75, dex: 190, val: 1850, weak: ['fire'], resist: ['ice', 'thunder'], hit: { slow: [.3, 3] }, tele: { every: 3, k: 2.2, n: '鱗片豎起', verb: '咬住最虛弱的人，傷口結了霜', tg: 'weak', st: { slow: [.8, 5] } } },
@@ -185,6 +189,9 @@ const DROPS = {
   lgolem:  [['熔岩魔像的核', 2300, .25]],
   hellhnd: [['地獄犬的牙', 1900, .3]],
   fwyrm:   [['赤炎龍的逆鱗', 44000, .9]],
+  ashfiend:[['灰燼惡魔的角', 2800, .35], ['熔岩魔像的核', 2300, .08]],
+  frostward:[['霜看守的戟尖', 2900, .35], ['霜狼的毛皮', 2100, .12]],
+  nightreaver:[['夜掠者的牙', 3100, .35], ['夜蛾的鱗粉', 2400, .1]],
   fwolf:   [['霜狼的毛皮', 2100, .3]],
   yeti:    [['冰原巨猿的毛', 2400, .25]],
   iwyrm:   [['冰晶蛇的鱗', 2200, .28]],
@@ -246,6 +253,10 @@ const TRAITS = {
   ice:    { s: '冰原・行動變慢', d: '風雪刺骨，手腳凍得發僵；踏光也會凍住（除非進化或抗寒）', valK: 1.3, chill: .2, lv: 1 },
   // 闇之森（B46–48）：怪先手＋霧；怪一出現就醒著，未進化暗殺吃不到
   dwood:  { s: '闇之森・先手＋迷霧', d: '不見天日的森林。霧裡看不清，怪物總是先醒、先出手', firstK: 1, mist: .15, valK: 1.4, lv: 2, dwood: 1 },
+  // B40+ 可選掛機區：較安全、較少機制壓，但魔石與掉落較薄——適合還沒湊齊紫套時
+  ashpath:{ s: '灰道・較穩', d: '冷卻過的灰道。幾乎不被烤，怪也比較好打，但魔石較薄', cap: 2, every: 1.1, valK: .85, lava: .001, lv: 0 },
+  snowlee:{ s: '雪蔭・較穩', d: '背風的雪蔭。凍得沒那麼僵，適合慢慢掛', cap: 2, every: 1.1, valK: .85, chill: .08, lv: 0 },
+  dimedge:{ s: '林緣・較穩', d: '闇之森外緣。霧薄一點，怪不一定先醒', cap: 2, every: 1.05, valK: .9, mist: .05, lv: 0 },
   // 怪潮（B49）：每隔幾分鐘，一整波怪從地平線湧過來（不管上限）
   tide:   { s: '怪潮', d: '荒野的另一頭揚起沙塵。每隔一陣子，就有一整波怪湧過來', valK: 1.2, tide: 180, lv: 2 },
   // 回聲迷宮（B51–55）：打倒後有機率留下殘響（較弱、立刻出現；殘響本身不再殘響）
@@ -395,32 +406,41 @@ const FLOORS = {
     { k: 'main', n: '火山洞', mons: ['hellhnd', 'firebird', 'lgolem'], rare: ['fwyrm', .006] },
     { k: 'lava', n: '熔岩池', t: 'lava', mons: ['lgolem', 'mslug', 'firebird'] }] },
   40: { n: '深層・灰燼平原', areas: [
-    { k: 'main', n: '灰燼平原', mons: ['firebird', 'lgolem', 'hellhnd', 'mslug'], rare: ['fwyrm', .008] },
-    { k: 'hall', n: '火山口', t: 'hall', mons: ['hellhnd', 'hellhnd', 'firebird'] }] },
+    { k: 'main', n: '灰燼平原', mons: ['firebird', 'lgolem', 'hellhnd', 'ashfiend'], rare: ['fwyrm', .008] },
+    { k: 'lava', n: '熱灰灘', t: 'lava', mons: ['ashfiend', 'hellhnd', 'lgolem'] },
+    { k: 'path', n: '冷卻灰道', t: 'ashpath', mons: ['firebird', 'hellhnd', 'mslug'] }] },
   41: { n: '深層・熔岩瀑布', areas: [
-    { k: 'main', n: '熔岩瀑布', mons: ['lgolem', 'firebird', 'hellhnd'], rare: ['fwyrm', .01] },
-    { k: 'lava', n: '瀑布底', t: 'lava', mons: ['lgolem', 'mslug', 'hellhnd'] }] },
+    { k: 'main', n: '熔岩瀑布', mons: ['lgolem', 'firebird', 'ashfiend'], rare: ['fwyrm', .01] },
+    { k: 'lava', n: '瀑布底', t: 'lava', mons: ['lgolem', 'ashfiend', 'hellhnd'] },
+    { k: 'path', n: '岩架小路', t: 'ashpath', mons: ['hellhnd', 'mslug', 'firebird'] }] },
   42: { n: '深層・冰原', areas: [
-    { k: 'main', n: '冰原', mons: ['fwolf', 'iwyrm', 'yeti'] },
-    { k: 'ice', n: '暴風雪', t: 'ice', mons: ['fwolf', 'fwolf', 'yeti'] }] },
+    { k: 'main', n: '冰原', mons: ['fwolf', 'iwyrm', 'frostward'] },
+    { k: 'ice', n: '暴風雪', t: 'ice', mons: ['frostward', 'fwolf', 'yeti'] },
+    { k: 'lee', n: '背風雪蔭', t: 'snowlee', mons: ['fwolf', 'iwyrm', 'yeti'] }] },
   43: { n: '深層・冰河', areas: [
-    { k: 'main', n: '冰河', mons: ['iwyrm', 'yeti', 'fwitch'], rare: ['wdeer', .006] },
-    { k: 'ice', n: '冰河裂縫', t: 'ice', mons: ['iwyrm', 'fwitch', 'fwolf'] }] },
+    { k: 'main', n: '冰河', mons: ['iwyrm', 'yeti', 'frostward'], rare: ['wdeer', .006] },
+    { k: 'ice', n: '冰河裂縫', t: 'ice', mons: ['frostward', 'fwitch', 'fwolf'] },
+    { k: 'lee', n: '裂縫邊', t: 'snowlee', mons: ['iwyrm', 'fwolf', 'yeti'] }] },
   44: { n: '深層・冰之迴廊', areas: [
-    { k: 'main', n: '冰之迴廊', mons: ['fwitch', 'yeti', 'fwolf', 'iwyrm'], rare: ['wdeer', .008] },
-    { k: 'mist', n: '冰霧', t: 'mist', mons: ['fwitch', 'fwolf', 'iwyrm'] }] },
+    { k: 'main', n: '冰之迴廊', mons: ['fwitch', 'frostward', 'fwolf', 'iwyrm'], rare: ['wdeer', .008] },
+    { k: 'ice', n: '凍廊', t: 'ice', mons: ['frostward', 'fwitch', 'yeti'] },
+    { k: 'lee', n: '迴廊側室', t: 'snowlee', mons: ['fwitch', 'fwolf', 'iwyrm'] }] },
   45: { n: '深層・凍土', areas: [
-    { k: 'main', n: '凍土', mons: ['yeti', 'iwyrm', 'fwitch'], rare: ['wdeer', .01] },
-    { k: 'ice', n: '冰窟', t: 'ice', mons: ['yeti', 'yeti', 'fwitch'] }] },
+    { k: 'main', n: '凍土', mons: ['yeti', 'frostward', 'fwitch'], rare: ['wdeer', .01] },
+    { k: 'ice', n: '冰窟', t: 'ice', mons: ['yeti', 'frostward', 'fwitch'] },
+    { k: 'lee', n: '凍土窪地', t: 'snowlee', mons: ['yeti', 'iwyrm', 'fwolf'] }] },
   46: { n: '深層・闇之森', areas: [
-    { k: 'main', n: '森的邊緣', mons: ['nmoth', 'shade', 'dent'] },
-    { k: 'dwood', n: '闇之森', t: 'dwood', mons: ['shade', 'nmoth', 'stalker'] }] },
+    { k: 'main', n: '森的邊緣', mons: ['nmoth', 'shade', 'nightreaver'] },
+    { k: 'dwood', n: '闇之森', t: 'dwood', mons: ['nightreaver', 'shade', 'stalker'] },
+    { k: 'edge', n: '林緣小路', t: 'dimedge', mons: ['nmoth', 'shade', 'dent'] }] },
   47: { n: '深層・闇之森深處', areas: [
-    { k: 'main', n: '樹海', mons: ['dent', 'stalker', 'nmoth', 'shade'], rare: ['dunicorn', .006] },
-    { k: 'dwood', n: '霧中', t: 'dwood', mons: ['stalker', 'shade', 'dent'] }] },
+    { k: 'main', n: '樹海', mons: ['dent', 'nightreaver', 'nmoth', 'shade'], rare: ['dunicorn', .006] },
+    { k: 'dwood', n: '霧中', t: 'dwood', mons: ['nightreaver', 'stalker', 'shade'] },
+    { k: 'edge', n: '薄霧林緣', t: 'dimedge', mons: ['dent', 'nmoth', 'shade'] }] },
   48: { n: '深層・荒野的入口', areas: [
-    { k: 'main', n: '森與荒野的交界', mons: ['stalker', 'dent', 'shade', 'yeti'], rare: ['dunicorn', .01] },
-    { k: 'dwood', n: '最後的樹林', t: 'dwood', mons: ['shade', 'stalker', 'nmoth'] }] },
+    { k: 'main', n: '森與荒野的交界', mons: ['nightreaver', 'dent', 'shade', 'stalker'], rare: ['dunicorn', .01] },
+    { k: 'dwood', n: '最後的樹林', t: 'dwood', mons: ['nightreaver', 'stalker', 'shade'] },
+    { k: 'edge', n: '出口林緣', t: 'dimedge', mons: ['shade', 'nmoth', 'dent'] }] },
   // 摩伊特拉大荒野（Lv.5）、深層營地
   49: { n: '摩伊特拉大荒野', areas: [
     { k: 'main', n: '荒野', mons: ['fomor', 'wlizard', 'wwyvern', 'hwolf'], rare: ['behem', .006] },

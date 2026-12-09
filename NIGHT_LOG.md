@@ -8,6 +8,10 @@
 - 隊長踢人時 leave 同一句給被踢者與其他人，被踢者看到「XX 被隊長請出了隊伍」像在看別人。
 - leave 可分本人／其他人兩句；踢人改「你被隊長請出了隊伍」。驗證：tests_coop。不代重開 8742。
 
+## 2026-12-09：補回被 stash 蓋掉的換裝／紫套／B40 分區
+- stash 裡 overnight 改動未入庫；補回 loadouts／vsets、B40+ 機制怪與灰道／雪蔭／林緣、里維拉 dungeonTick、刺客暗處 PASSIVE_U（閃避）。
+- 與神匠進化一併可跑；驗證：tests_mythevo、tests_loadouts_vsets、tests_esc。不代重開 8742。
+
 ## 2026-12-09 overnight：真人隊伍婉拒／空狀態
 - 婉拒邀請只有隊長有日誌，受邀者靜默；有邀請時「真人隊伍」空狀態還是空白一塊。
 - c_dec 受邀者也寫婉拒句；空狀態改成有邀請／沒邀請兩種說明。驗證：tests_coop。不代重開 8742。

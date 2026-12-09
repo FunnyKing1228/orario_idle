@@ -691,7 +691,9 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['訂做與品階', '商店的「訂做」拿素材和法利請鐵匠打，打出來的可以強化。品階只差附加的屬性，基本數值都一樣：正品沒有、上品 1–2 條、極品 3–4 條、名匠 4 條並刻上名號；品階越高素材越多，極品、名匠還要蒼晶、金核。附加的屬性和數值隨機（鍛冶能指定幾條），越深的配方能出的數值越高。B19 以後的怪物素材能訂做更強的武器、鎧甲、盾和飾品，大約每 8 層一批。'],
   ['蒼晶與金核', '稀有怪、強化種、凶地的怪會留下蒼晶，強化種和牛頭人偶爾留下金核。越深的層一次掉越多顆；訂做極品、名匠品要用，越深的配方要越多顆。'],
   ['神匠裝備', '紅色的傳說裝備。B1–12 每層一件；深層 B19–50 幾乎每層也各藏一件（對應該層的怪和風景）。每件都有改變打法的被動，外加 4 條依被動流派配好的詞條（約 T1–T2 強度），不能用魔石重洗——舊的神匠進遊戲時會自動補上詞條。同一件已經有了，再撿到會碎成金核。一般怪約 0.04%、稀有怪約 0.2%；掛哪層就刷哪層的神匠。全部紅裝都能進化（見「神匠進化」）。B19 起詞條池也多了魔法威力、精神力、熟練、休息回復，以及暴擊傷害／無視防禦／攻速／減傷能出現的部位。'],
-  ['神匠進化', '全部神匠（紅裝）在工坊可用深層素材＋金核／蒼晶進化。進化後被動改名並解鎖深層效果：暗殺在闇之森仍能半機率觸發、踏光不怕冰原、誘蝶改成選蝶（不塞普通怪、熔岩不多燙）、硬殼在競技場較穩、不退之王疊得更深、斷尾回血更多等。鍛冶發展能力時工錢半價。深層區域也會壓未進化的萬用被動——熔岩多烤引怪的人、冰原凍住踏光、闇之森的怪一出現就醒著、競技場潮湧硬殼較難擋完——所以換裝／進化才有動力。'],
+  ['神匠進化', '到過 B40 後，工房才開放神匠（紅裝）的深層重鍛：用金核／蒼晶／深層素材進化，工錢從千萬起跳（更深來源更貴；鍛冶發展能力半價）。進化後被動改名並解鎖深層效果：暗殺在闇之森仍能半機率觸發、踏光不怕冰原、誘蝶改成選蝶（不塞普通怪、熔岩不多燙）、硬殼在競技場較穩、不退之王疊得更深、斷尾回血更多等。深層區域也會壓未進化的萬用被動——熔岩多烤引怪的人、冰原凍住踏光、闇之森的怪一出現就醒著、競技場潮湧硬殼較難擋完——所以換裝／進化才有動力。'],
+  ['換裝方案', '裝備頁可「記住這套」：把現在身上穿的存成方案（最多 6 套）。同一件裝可以掛在多套裡；在地面一鍵「換上」會先卸光再穿回方案裡還在身上或背包的件。戰鬥中不能換。'],
+  ['紫裝套裝', 'B40 起會掉「紫裝」（熔灰／霜紋／暮影）：對應熔岩、冰原、闇之森。湊齊二件／四件才有區域答案（減烤、減凍、闇之森怪較不預醒等）。B40+ 也有較穩的灰道／雪蔭／林緣可掛，魔石較薄。'],
   ['稱號', '稱號是別人記住你的方式，不加能力、不加成長，只是一個名字。全部列在眷族頁的總覽。拿法：第一次走到 B50；平安送完 5／15 趟護衛；異端兒對你的信任夠高、或常帶東西下去給牠們；在一對一裡贏黑角 1／5／10 次；神意完成 3／10 次，或用神意點跟主神換一個只有祂會給的稱號；學術交流祭拿第一、參加 3 次；學區的實戰指導打贏老兵、學區祭當 3 次主人、聽過一次發表、平安帶完實習 3／10 趟；里維拉遇襲時有參與且守住 1／5 次；遠征抵達目標 1／5 次；打倒傳聞中的特別種 1／5 隻；把遺落的背包送回地面 1／5 次；鍛冶接完委託 3／10 張；打倒區域之主 1／5 隻；調合 5／20 次；戰爭遊戲／外國戰爭／大亂戰出陣 1／5 次。Lv 升級時神會給的『二つ名』另外列。'],
   ['二つ名與神會', '每 7 個世界日的中午，眾神在巴別塔頂樓開神會，替這段時間升上 Lv.2 以上的冒險者取二つ名（城市的日曆看得到下一次）。從外面來的老手早就有名字；你的眷族裡要是有 Lv.2 以上卻沒名字的人，下一次神會會補上。'],
   ['歐拉麗的冒險者', '城市的日曆看得到全城冒險者的人數和平均等級；名冊的「排行」把冒險者和所有家人一起排（同一級看這一級的偉業進度；剛升級、偉業還很少的人不會靠舊樓層擠到前面），也看得到你前面的人是誰。等級越高，城裡的人看你的眼神也會不一樣。城裡的冒險者也一直在長：點開認識的人看得到他這一級的偉業進度和升級紀錄，三天內升過級的名字旁有「↑升級」；你熟的人（好感 30 以上）快升級時，酒館會先傳出風聲。'],
@@ -747,7 +749,7 @@ function itemCard(it, acts) {
 // 魔劍武器（R4）：屬性、自己放的魔法、耐久
 const mwBox = (it) => (it.mw ? `<div class="ist mwb"><div class="isth">魔劍<span class="dim">${it.mw.dur > 0 ? `還能放 ${it.mw.dur}/${it.mw.max} 發` : '劍身裂了'}</span></div><div>普攻帶${esc(it.mw.el)}屬性</div><div>戰鬥中約每 ${it.mw.cd} 秒自己放出攻擊力 ×${it.mw.k} 的整片${esc(it.mw.el)}魔法</div>${it.mw.dur > 0 ? '' : '<div class="down">裂了：屬性和魔法都沒了，要回工房送修。</div>'}</div>` : '');
 // 神匠被動：卡片和詳細頁都用這個
-const pasBox = (it) => (it.pas ? `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b></div><div>${esc(it.pas.d)}</div></div>` : '');
+const pasBox = (it) => (it.pas ? `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b>${it.evo ? ' <span class="dim small">已進化</span>' : ''}</div><div>${esc(it.pas.d)}</div></div>` : '') + (it.vset && V && V.vsets && V.vsets.sets && V.vsets.sets[it.vset] ? `<div class="ist"><div class="q-violet qn"><b>紫套【${esc(V.vsets.sets[it.vset].n)}】</b></div><div class="dim small">${esc(V.vsets.sets[it.vset].d)}</div></div>` : '');
 function attrBlock(it) {
   const hd = (t, n) => `<div class="isth">${t}${n ? `<span class="dim">${n}</span>` : ''}</div>`;
   let h = it.fixed.length ? `<div class="ist">${hd(it.q === 'myth' ? '神匠固定屬性' : `基本屬性${CAT && CAT.qbase && CAT.qbase[it.q] > 1 ? `（${esc(CAT.quality[it.q].n)} ×${CAT.qbase[it.q]}）` : ''}`, '')}${it.fixed.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
@@ -854,7 +856,7 @@ const SELL_HI = ['rare', 'named', 'myth'];
 function junkInfo(qs) { const L = G.inv.filter((x) => !x.lock && qs.includes(x.q) && !(SELL_HI.includes(x.q) && x.plus > 0)); return { n: L.length, v: L.reduce((a, x) => a + x.price, 0), L }; }
 function renderGearTab(v) {
   const town = !!v.loc.town;
-  once('gear', [v.invVer, sel, invSlot, invSort, cmpOff, town, !!CAT, !!G], () => {
+  once('gear', [v.invVer, sel, invSlot, invSort, cmpOff, town, !!CAT, !!G, JSON.stringify(v.loadouts && v.loadouts.list), JSON.stringify(v.vsets && v.vsets.active)], () => {
     if (!G || !CAT) { $('tab-gear').innerHTML = '<div class="empty-s">讀取裝備中…</div>'; return; }
     const cur = sel && findIt(sel);
     if (sel && !cur) sel = null;
@@ -864,7 +866,19 @@ function renderGearTab(v) {
       const it = G.eq[s], on = it && sel === it.id;
       return `<div class="eqslot ${it ? 'q-' + it.q : 'empty'} ${on ? 'sel' : ''} ${invSlot === s ? 'flt' : ''}" data-eqslot="${s}" ${it ? `data-item="${it.id}"` : ''} tabindex="0" title="${it ? '看詳細，背包只列這個部位' : '背包只列這個部位'}">` +
         `<span class="sl">${esc(SN(s))}${it && it.slot === 'weapon' && s === 'shield' ? '・武器' : ''}</span><b>${it ? iname(it) : '—'}</b></div>`;
-    }).join('') + `</div>${cur && cur.worn ? gearDetail(cur, town) : ''}</section>`;
+    }).join('') + `</div>${cur && cur.worn ? gearDetail(cur, town) : ''}`;
+    const LO = v.loadouts || { list: [], max: 6 };
+    h += `<div class="sech" style="margin-top:8px"><b>換裝方案</b><span class="dim small">${(LO.list || []).length}/${LO.max || 6}</span><span class="sp"></span>
+      <button class="btn small" data-a="loadoutSave" ${dis(!town, '要在地面')} title="記住現在身上這套">記住這套</button></div>`;
+    if ((LO.list || []).length) {
+      h += `<div class="ilist">` + LO.list.map((x) => `<div class="srow2 irow"><div class="in2"><b>${esc(x.n)}</b> <span class="dim small">${x.have}/${x.nSlot} 件在</span></div>
+        <span class="gact"><button class="btn small primary" data-a="loadoutApply" data-i="${x.i}" ${dis(!town || x.have < 1, !town ? '要在地面' : '一件都不在')}>換上</button>
+        <button class="btn small" data-a="loadoutDel" data-i="${x.i}">刪</button></span></div>`).join('') + `</div>`;
+    }
+    if (v.vsets && v.vsets.active && v.vsets.active.length) {
+      h += `<div class="small" style="margin-top:6px">${v.vsets.active.map((b) => `<span class="q-violet qn">${esc(b.n)}</span> <span class="dim">${esc(b.d)}</span>`).join('・')}</div>`;
+    }
+    h += `</section>`;
     // 角色數值（內容由 gearLive 填，這裡只放外框；收合狀態記在 localStorage）
     const open = store('oi_gstats', innerWidth > 700 ? '1' : '0') === '1';
     h += `<details class="gsec gstats" data-keep="oi_gstats" ${open ? 'open' : ''}><summary class="sech"><b>角色數值</b><span class="dim small" id="gHead"></span><span class="sp"></span><span class="dim small chev"></span></summary><div id="gStats"></div></details>`;
@@ -956,15 +970,20 @@ function enhRateC(it, n, b = 0) {
 // 放到 100% 要幾顆祝福石（多放的只是浪費）
 function needB(it, n) { let b = 0; while (b < 40 && enhRateC(it, n, b) < 1 - 1e-9) b++; return b; }
 function renderForge(v) {
-  once('forge', [v.invVer, sel, enhN, enhB, v.money, !!v.loc.town, !!CAT, JSON.stringify(v.mythevo && v.mythevo.list)], () => {
+  once('forge', [v.invVer, sel, enhN, enhB, v.money, !!v.loc.town, !!CAT, !!(v.mythevo && v.mythevo.open), JSON.stringify(v.mythevo && v.mythevo.list)], () => {
     if (!G || !CAT) { $('tab-forge').innerHTML = '<div class="empty-s">讀取裝備中…</div>'; return; }
     const town = !!v.loc.town, ws = G.ws || {};
     let h = town ? '' : '<div class="note warn">鐵匠的爐火在地面上。</div>';
-    const ME = (v.mythevo && v.mythevo.list) || [];
-    if (ME.length) {
+    const MEo = v.mythevo || {};
+    const ME = MEo.list || [];
+    const gate = MEo.gate || 40;
+    if (!MEo.open) {
+      h += `<section class="gsec"><div class="sech"><b>神匠進化</b><span class="dim small">B${gate} 後開放</span></div>
+        <div class="note">工房的匠人還不肯動手：「到過 B${gate} 再說。那下面的神匠，跟上面不是同一回事——重鍛從千萬起跳。」</div></section>`;
+    } else if (ME.length) {
       const evoOpen = store('oi_fevo', '1') === '1';
       const evoReady = ME.filter((e) => !e.done && e.ok && town).length;
-      h += `<details class="gsec" data-keep="oi_fevo" ${evoOpen ? 'open' : ''}><summary class="sech"><b>神匠進化</b><span class="dim small">全部紅裝可進化${v.mythevo && v.mythevo.n ? `・${v.mythevo.n} 種` : ''}${v.mythevo && v.mythevo.smith ? '・鍛冶半價' : ''}${evoReady ? `・可進化 ${evoReady}` : ''}</span><span class="sp"></span><span class="dim small chev"></span></summary><div class="ilist">`;
+      h += `<details class="gsec" data-keep="oi_fevo" ${evoOpen ? 'open' : ''}><summary class="sech"><b>神匠進化</b><span class="dim small">工錢千萬起${MEo.n ? `・${MEo.n} 種` : ''}${MEo.smith ? '・鍛冶半價' : ''}${evoReady ? `・可進化 ${evoReady}` : ''}</span><span class="sp"></span><span class="dim small chev"></span></summary><div class="ilist">`;
       h += ME.map((e) => {
         if (e.done) return `<div class="srow2 irow"><div class="in2"><b class="q-myth qn">${esc(e.n)}</b> <span class="dim small">${e.worn ? '裝備中・' : ''}已進化【${esc(e.pas.n)}】</span><div class="small">${esc(e.pas.d)}</div></div></div>`;
         const need = Object.entries(e.need || {}).map(([n, q]) => {
@@ -1300,6 +1319,9 @@ document.body.addEventListener('click', (e) => {
   if (b.dataset.sellmat) return cmd('sellmat', { n: b.dataset.sellmat });
   if (b.dataset.go) { const [f, zone] = b.dataset.go.split(':'); cmd('go', { f: +f, zone }); }
   else if (b.dataset.buy) cmd('buy', { n: +b.dataset.buy });
+  else if (b.dataset.a === 'loadoutSave') cmd('loadoutSave', {});
+  else if (b.dataset.a === 'loadoutApply') cmd('loadoutApply', { i: +b.dataset.i });
+  else if (b.dataset.a === 'loadoutDel') { if (confirm('刪掉這套換裝方案？')) cmd('loadoutDel', { i: +b.dataset.i }); }
   else if (b.dataset.a) cmd(b.dataset.a);
 });
 $('townBtn').onclick = () => cmd('town');

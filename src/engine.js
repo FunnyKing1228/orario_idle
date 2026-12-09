@@ -199,8 +199,11 @@ function spawn(c, forceK, opt) {
   // 同名的怪加上編號，紀錄比較好認：用第一個沒人用的
   const used = new Set(c.mons.filter((x) => x.k === k).map((x) => x.n));
   m.n = ['', 'Ｂ', 'Ｃ', 'Ｄ', 'Ｅ'].map((s) => b.n + s).find((n) => !used.has(n)) || b.n;
-  // 闇之森：怪一出現就醒著——未進化暗殺吃不到；進化暗殺才不強制預醒
-  if (z.dwood && !PASe(c, 'ambush2')) m.acted = 1;
+  // 闇之森：怪一出現就醒著——未進化暗殺吃不到；進化暗殺／暮影紫套可讓怪不預醒
+  if (z.dwood && !PASe(c, 'ambush2')) {
+    const VS = (() => { try { return require('./vsets'); } catch (_) { return null; } })();
+    if (!VS || VS.duskMaybeAwake(c, rnd)) m.acted = 1;
+  }
   // 凶地的加成、和 monK 比舊曲線（floorK）多出來的強度，都是為了難度，不算進成長（arts 的 powOf 會除掉）
   if (z.arena) { const n = c.arenaN || 0; m.val = Math.round(m.val * (1 + Math.min(1, n * .01))); } // 競技場：連殺越多魔石越大
   if (z.bone && b.undead) m.rise = z.bone; // 骸骨區：亡者倒下一次會再站起來
@@ -507,6 +510,7 @@ function tickChar(c, now) {
     c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .02 * areaHere(c).regen * (1 + p.restK) * campR * TICK);
     AR().restTick(c, p); // 精神力、冷卻、狀態慢慢退掉
     PY().restTick(c, p, .02 * areaHere(c).regen * campR); // 隊友一起休息
+    if (areaHere(c).safe) H.run('dungeonTick', c, p); // 安全樓層休息也要結算護衛等到站
     if (c.hp >= p.maxhp && c.hunt && PY().restDone(c)) { c.state = 'hunt'; log(c, 'sys', PY().alive(c).length ? '大家的 HP 都回滿了，繼續狩獵。' : 'HP 回滿了，繼續狩獵。'); }
     return;
   }
@@ -514,6 +518,7 @@ function tickChar(c, now) {
   if (!c.hunt && !c.mons.length) {
     if (c.ev && (c.ev.cur || c.ev.ask)) F.tick(c, p);
     if (!c.mons.length) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * areaHere(c).regen * campR * TICK);
+    if (areaHere(c).safe) H.run('dungeonTick', c, p); // 里維拉歇腳也要讓商人護衛結算
     return;
   }
   if (!c.sess) c.sess = newSess(); // 舊存檔或手寫存檔可能沒有 sess
@@ -555,11 +560,9 @@ function tickChar(c, now) {
     }
   }
   if ((c.mons || []).some((m) => m.lord)) lordSummon(c);
-  // 異常事態（樓層主的房間、安全樓層不會發生；W 的相遇也一樣）
-  if (!z0.noEv) {
-    if (!duel && (c.hunt || c.ev.ask || c.ev.cur)) { F.tick(c, p); if (c.state !== 'hunt') return; }
-    H.run('dungeonTick', c, p);
-  }
+  // 異常事態（樓層主的房間、安全樓層不會發生）；但 dungeonTick 仍要跑——護衛商人送到里維拉等掛在這裡
+  if (!z0.noEv && !duel && (c.hunt || c.ev.ask || c.ev.cur)) { F.tick(c, p); if (c.state !== 'hunt') return; }
+  H.run('dungeonTick', c, p);
   if (c.state !== 'hunt' || c.loc.town || c.trip) return;
   // 兩波怪之間喘口氣：每秒回 1.5% HP
   explore(c, c.loc.f, TICK);
@@ -581,14 +584,19 @@ function tickChar(c, now) {
   if (p.regen) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * p.regen * TICK);
   const az = areaHere(c);
   if (az.lava && !(c.mix && c.mix.t.fire > 0)) {
-    const lavaK = (PAS(c, 'lure') && !PASe(c, 'lure2')) ? 1.75 : 1; // 未進化誘蝶：多引怪＝多被烤
-    c.hp = Math.max(1, c.hp - p.maxhp * az.lava * lavaK * TICK);
+    const VS = (() => { try { return require('./vsets'); } catch (_) { return null; } })();
+    const setK = VS ? VS.lavaK(c) : 1;
+    const lureK = (PAS(c, 'lure') && !PASe(c, 'lure2')) ? 1.75 : 1; // 未進化誘蝶：多引怪＝多被烤
+    if (setK > 0) c.hp = Math.max(1, c.hp - p.maxhp * az.lava * lureK * setK * TICK);
   }
   // 紫晶裂縫：打起來精神力被縫吸走（不會吸成負數）
   if (az.mpDrain && c.arts && p.maxmp) c.arts.mp = Math.max(0, c.arts.mp - p.maxmp * az.mpDrain * TICK);
   // 行動條（詠唱中、暈眩、Mind Down 時不會動）
   if (AR().canAct(c)) {
-    c.atb += p.spd / 100 * TICK / p.gap * AR().speedK(c) * (1 - (c.mix && c.mix.t.cold > 0 ? 0 : az.chill || 0)); // 冰原：手腳凍僵，出手慢
+    const VS = (() => { try { return require('./vsets'); } catch (_) { return null; } })();
+    const chillRaw = (c.mix && c.mix.t.cold > 0 ? 0 : az.chill || 0);
+    const chill = chillRaw * (VS ? VS.chillK(c) : 1); // 霜紋紫套減免冰原減速
+    c.atb += p.spd / 100 * TICK / p.gap * AR().speedK(c) * (1 - chill);
     if (c.atb >= 1) { c.atb -= 1; playerAct(c); }
   }
   for (const m of [...c.mons]) {
@@ -907,7 +915,7 @@ function seenAll(c) { let n = 0; for (const it of c.inv) if (it.isNew) { it.isNe
 // 掉落篩選：grid {欄位: {品質: bool}}、minF 不撿幾樓以前的、preset 快速設定
 function setFilter(c, o) {
   const F = c.filter = c.filter || defFilter();
-  const P = { all: () => true, top: (s, q) => q === 'named' || q === 'set' || q === 'myth', noLow: (s, q) => q !== 'plain' && q !== 'fine', acc: (s) => I.ACC.has(s) };
+  const P = { all: () => true, top: (s, q) => q === 'named' || q === 'set' || q === 'violet' || q === 'myth', noLow: (s, q) => q !== 'plain' && q !== 'fine', acc: (s) => I.ACC.has(s) };
   if (o.preset && P[o.preset]) for (const s of I.SLOTS) for (const q of I.QORDER) F.grid[s][q] = P[o.preset](s, q);
   if (o.grid) for (const s of I.SLOTS) for (const q of I.QORDER) if (o.grid[s] && typeof o.grid[s][q] === 'boolean') F.grid[s][q] = o.grid[s][q];
   if (o.minF !== undefined) F.minF = clamp(Math.floor(Number(o.minF) || 0), 0, D.MAX_FLOOR);
@@ -1018,7 +1026,7 @@ function itemView(it, worn, at) {
   const lim = I.enhLimit(it);
   return { id: it.id, slot: it.slot, at: at || it.slot, offOk: it.slot === 'weapon' && OFF_OK.includes(it.sub), sub: it.sub, form: it.slot === 'weapon' ? (I.formOf(it) || {}).k || '' : '', n: it.n, q: it.q, f: it.f, band: it.band, plus: it.plus, tries: it.tries, lim,
     lock: !!it.lock, isNew: !!it.isNew, d: it.d || '', shop: !!it.shop, worn: !!worn, twoHand: !!twoHand(it),
-    fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null, mile: lim >= 3 ? I.mileView(it).filter((m) => m.at <= lim) : [],
+    fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null, evo: !!it.evo, evoFrom: it.evoFrom || null, vset: it.vset || null, mile: lim >= 3 ? I.mileView(it).filter((m) => m.at <= lim) : [],
     lines: it.lines.map((l) => ({ t: I.lineText(l), tier: l.tier })),
     enh: Object.entries(it.enh || {}).map(([d, n]) => ({ d, n, t: I.fmtStat(I.ENH_DIR[d].s, I.ENH_DIR[d].v * n) })),
     price: sellPrice(it), cost: lim > it.tries ? I.enhCost(it) : 0,
@@ -1255,4 +1263,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./race', './expsquad', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './mythevo', './msword', './mwep', './accfx', './school', './academy', './cmdexp', './melee', './named', './rival', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./race', './expsquad', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './mythevo', './loadouts', './vsets', './msword', './mwep', './accfx', './school', './academy', './cmdexp', './melee', './named', './rival', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }

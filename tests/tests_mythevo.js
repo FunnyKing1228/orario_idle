@@ -14,6 +14,8 @@ const t = (n, v, x = '') => { if (v) ok++; else { bad++; console.log('FAIL', n, 
 t('進化配方蓋過全部神匠', ME.EVO.length === I.NAMED.length, [ME.EVO.length, I.NAMED.length]);
 t('每件有來源名與進化被動', ME.EVO.every((e) => e.from && e.pas && e.pas.endsWith('2') && I.PASSIVE[e.pas]));
 t('早期六件仍在', ['暗道獵手', '苔光步靴', '藍蝶的耳墜', '硬甲獸的背殼', '大廳之王的戒指', '蜥蜴之心'].every((n) => ME.byFrom[n]));
+t('工錢皆 ≥1000 萬', ME.EVO.every((e) => e.cost >= 1e7), ME.EVO.map((e) => e.cost).slice(0, 3));
+t('門檻皆 ≥B40', ME.EVO.every((e) => e.minF >= ME.UNLOCK_F), ME.UNLOCK_F);
 
 const mk = (name) => {
   const c = E.newChar(name, name, 'dagger');
@@ -30,6 +32,16 @@ const giveMyth = (c, fromName) => {
   c.inv.push(it);
   return it;
 };
+
+{
+  const c = mk('gate'); c.maxFloor = 39; c.mythevoOpen = 0;
+  const it = giveMyth(c, '暗道獵手');
+  for (const [n, q] of Object.entries(ME.byFrom['暗道獵手'].need)) c.mats[n] = q;
+  t('B39 不能進化', !!ME.evolve(c, it.id));
+  t('B39 清單空白', ME.listFor(c).length === 0);
+  c.maxFloor = 40;
+  t('B40 解鎖劇情', ME.openStory(c) || c.mythevoOpen === 1);
+}
 
 {
   const c = mk('evo1');
@@ -112,10 +124,11 @@ const giveMyth = (c, fromName) => {
 
 {
   const c = mk('lure2');
+  c.maxFloor = 45;
   const ear = giveMyth(c, '藍蝶的耳墜');
   for (const [n, q] of Object.entries(ME.byFrom['藍蝶的耳墜'].need)) c.mats[n] = (c.mats[n] || 0) + q;
-  c.maxFloor = 30;
-  ME.evolve(c, ear.id);
+  const err = ME.evolve(c, ear.id);
+  t('選蝶可進化', !err, err);
   E.equip(c, ear.id);
   t('選蝶 PASe', E.PASe(c, 'lure2') && E.PAS(c, 'lure'));
 }
