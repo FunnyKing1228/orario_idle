@@ -808,6 +808,7 @@
         const can = town || v.loc.f === 18;
         let h = `<div class="dim small">安全樓層的冒險者城鎮。設施是大家一起捐錢、捐素材蓋起來的；被怪物踏平過 ${300 + R.n} 次，這幾次守住了 ${R.held} 次。${can ? '' : '<br>捐獻要在地面（公會代收）或里維拉。'}</div>`;
         if (R.vibe) h += `<div class="small">${esc(R.vibe)}</div>`;
+        else h += '<div class="dim small pempty">還沒蓋起任何設施。下面可以捐法利或素材；在地面（公會代收）或人在里維拉都行。</div>';
         if (R.titles && R.titles.length) h += `<div class="dim small">你的稱號：${R.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}${R.holdN ? `・守過 ${R.holdN} 次` : ''}</div>`;
         if (R.raid) h += `<div class="wtile hot"><b class="red">${R.raid.st === 'on' ? `【遇襲中】擋下 ${R.raid.kills}/${R.raid.need} 隻・你 ${R.raid.me} 隻・剩約 ${mins(R.raid.left)}` : `【快來了】嘆息之壁那頭有地鳴（約 ${mins(R.raid.left)}後）`}</b><span class="dim small">在 B16–18 打倒的怪都算守城。沒守住的話，設施會被毀掉一部分。</span></div>`;
         for (const f of R.fac) {
@@ -827,6 +828,7 @@
         const can = town || v.loc.f === 50;
         let h = `<div class="dim small">B50 遠征隊留下來的帳篷。大家一起捐錢、捐深層素材蓋設施：藥商帳篷讓藥水變便宜，休息帳讓在營地回血更快。${can ? '' : '<br>捐獻要在地面（公會代收）或人在 B50 營地。'}</div>`;
         if (R.vibe) h += `<div class="small">${esc(R.vibe)}</div>`;
+        else h += '<div class="dim small pempty">帳篷還是空的。下面可以捐法利或深層素材；在地面（公會代收）或人在 B50 都行。</div>';
         if (R.first) h += `<div class="small">第一個抵達的人：<b class="gold">${esc(R.first.n)}</b><span class="dim">（第 ${R.first.day} 天）</span></div>`;
         if (R.titles && R.titles.length) h += `<div class="dim small">你的稱號：${R.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
         for (const f of R.fac) {
