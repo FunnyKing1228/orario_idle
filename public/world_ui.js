@@ -885,6 +885,7 @@
         h += `<div class="wnats">${N.list.map((x, i) => `<div class="wnat ${x.me ? 'me' : ''}"><div class="wch"><span class="wrkp">${i + 1}</span><b>${esc(x.n)}</b><span class="dim small">${esc(x.god)}</span><span class="sp"></span>${x.me ? '<span class="gold small">我們的城市</span>' : `<span class="small ${x.rel >= 10 ? 'green' : x.rel <= -20 ? 'red' : ''}">${esc(x.relN)}</span>`}</div>
           <div class="small">有恩惠的人 ${fmt(x.pop)}・平均 Lv.${x.avg.toFixed(2)}・國力 ${fmt(x.pow)}${x.trend ? ` <span class="${x.trend > 0 ? 'red' : 'green'} small">${x.trend > 0 ? '▲' : '▼'}${Math.abs(x.trend)}%</span>` : ''}</div>${x.el && x.el.length ? `<div class="small">高手：${x.el.map((e) => `「${esc(e.t)}」${esc(e.n)} <b>Lv.${e.lv}</b>`).join('・')}</div>` : ''}${x.abroad && x.abroad.length ? `<div class="dim small">從歐拉麗請去的：${x.abroad.map(esc).join('、')}</div>` : ''}<div class="dim small">${esc(x.d)}</div></div>`).join('')}</div>`;
         if (N.news.length) h += '<div class="cardh">外面的消息</div>' + N.news.map((n) => `<div class="wnews k-nat"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
+        else h += '<div class="cardh">外面的消息</div><div class="dim small pempty">外面暫時沒有傳來新消息。國家之間的動向、切磋與進攻結束後會寫在這裡。</div>';
         return h;
       }
       case 'school': {
@@ -929,6 +930,7 @@
         { const Nm = WH.named; // Y3 傳聞中的特別個體
           if (Nm && Nm.list.length) h += `<div class="cardh">傳聞中的個體</div>` + Nm.list.map((N) => `<div class="wbnt"><div class="wch"><b class="${N.up >= 2 ? 'red' : 'gold'}">${esc(N.n)}</b><span class="dim small">B${N.f}「${esc(N.zn)}」${N.up >= 2 ? '・遠遠超出這一層' : '・比同類強上一截'}</span><span class="sp"></span><span class="dim small">剩約 ${mins(N.left)}</span></div>${N.rival ? `<div class="small red">${esc(N.rival)}</div>` : ''}
             <div class="row">${N.hunt ? '<span class="gold small">你正在找牠</span>' : ''}<button class="btn small ${N.hunt ? '' : 'primary'}" data-wa="nm_hunt" data-wid="${N.id}" ${dis(!N.can, `還沒到過 B${N.f}`)}>${N.hunt ? '回到那裡' : '去找牠'}</button></div></div>`).join('');
+          else if (Nm) h += '<div class="cardh">傳聞中的個體</div><div class="dim small pempty">現在沒有特別的傳聞。過一陣子，公會板會貼出比同類強一截的怪物。</div>';
           if (Nm && Nm.hist.length) h += `<div class="dim small">${Nm.hist.map((x) => {
             const mine = x.by && Nm.me && x.by === Nm.me;
             return `B${x.f} ${esc(x.n)}${mine ? '：<b class="gold">你結案了</b>' : x.by ? `：${esc(x.by)}打倒` : '：不見了'}`;
@@ -981,11 +983,19 @@
         }
         const sel = selNpc && WH.roster.find((n) => n.id === selNpc && n.known);
         if (sel) h += npcCard(sel, town);
-        h += `<div class="wroster">${L.map((n) => n.pc
-          ? `<div class="wnpc known wpc ${n.me ? 'me' : ''}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, 0)} <span class="green small">${n.me ? '你' : '冒險者'}</span></div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="dim small">最深 B${n.best}</div></div>`
-          : n.known
-          ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}${n.upNew != null && !n.dead ? ` <span class="gold small" title="${n.upNew ? `${n.upNew} 天前` : '今天'}升上 Lv.${n.lv}">↑升級</span>` : ''}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
-          : `<div class="wnpc ${n.dead ? 'dead' : ''}"><div><b class="dim">？？？</b></div><div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.dead ? '・' + esc(n.st) : ''}</div></div>`).join('')}</div>`;
+        if (L.length) {
+          h += `<div class="wroster">${L.map((n) => n.pc
+            ? `<div class="wnpc known wpc ${n.me ? 'me' : ''}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, 0)} <span class="green small">${n.me ? '你' : '冒險者'}</span></div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="dim small">最深 B${n.best}</div></div>`
+            : n.known
+            ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}${n.upNew != null && !n.dead ? ` <span class="gold small" title="${n.upNew ? `${n.upNew} 天前` : '今天'}升上 Lv.${n.lv}">↑升級</span>` : ''}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
+            : `<div class="wnpc ${n.dead ? 'dead' : ''}"><div><b class="dim">？？？</b></div><div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.dead ? '・' + esc(n.st) : ''}</div></div>`).join('')}</div>`;
+        } else {
+          const tip = rosterF === 'known' ? '還沒認識誰。地下城碰面、酒館聊幾句，名字就會出現在這裡。'
+            : rosterF === 'dead' ? '名冊上還沒有殉職的紀錄。'
+            : rosterF === 'fam' ? '這個分類目前沒有家人。先招募或邀請，再回來看看。'
+            : '這個分類目前沒有人。換一個標籤試試看。';
+          h += `<div class="dim small pempty">${tip}</div>`;
+        }
         return h + '<div class="dim small">在地下城碰面、在酒館聊上幾句，認識的人就多了。</div>';
       }
       case 'tavern': {
@@ -996,14 +1006,14 @@
         if (WH.rumor) h += `<div class="wq">「${esc(WH.rumor.s)}」</div>`;
         if (WH.date) h += `<div class="small green">已經跟 ${esc(WH.date)} 約好下次一起下地城。</div>`;
         h += `<div class="cardh">現在在店裡的人 <span class="dim small">${WH.tavern.length}</span></div>`;
-        if (!WH.tavern.length) h += '<div class="dim small">現在沒什麼人。傍晚（暮）之後比較熱鬧。</div>';
+        if (!WH.tavern.length) h += '<div class="dim small pempty">現在沒什麼人。傍晚（暮）之後比較熱鬧。</div>';
         h += WH.tavern.map((n) => n.known ? npcCard(n, true, true) : `<div class="wnpc"><b class="dim">陌生的${esc(n.wt)}使</b> <span class="dim small">${esc(n.fam)}</span><div class="row"><button class="btn small" data-wa="w_treat" data-wid="${n.id}">請他喝一杯（₣80）</button></div></div>`).join('');
         return h + '<div class="dim small">請一頓飯、送點小東西，交情就是這樣來的。</div>';
       }
       case 'war': {
         let h = '<div class="dim small">眷族之間的火藥味濃到極點，就會打起戰爭遊戲。全城都在下注。</div>';
         if (WH.melee && WH.melee.cur) h += meleeHtml(WH.melee, town); // 大亂戰：也放在這裡（使用者 12-08：到處都找不到怎麼參戰）
-        if (!WH.wars.length) h += '<div class="dim">現在沒有戰爭遊戲。</div>';
+        if (!WH.wars.length) h += '<div class="dim small pempty">現在沒有戰爭遊戲。眷族之間的緊張拉高後，全城會吵著下注。</div>';
         if (WH.pvp && WH.pvp.length) {
           const cd = WH.pvpCd > 0;
           h += `<div class="cardh">向其他眷族宣戰 <span class="dim small">${cd ? `下一次要等到第 ${WH.pvpCd} 天` : '每個人出陣一次，打倒對方越多人的一方贏'}</span></div>`;
