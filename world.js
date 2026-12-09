@@ -1314,11 +1314,13 @@ function rvW() {
 }
 const rvBuilt = (k) => !!(W && W.rv && W.rv.fac[k] && W.rv.fac[k].done);
 function rvPlate(f) { return Object.entries(f.by).sort((a, b) => b[1].v - a[1].v).slice(0, 3).map(([, o]) => o.n); }
-function rvCheckDone(F, f) {
+function rvCheckDone(F, f, c) {
   if (f.done || f.m < F.m || Object.entries(F.mats).some(([n, q]) => (f.mats[n] || 0) < q)) return;
   f.done = true; W.ver++;
   const who = rvPlate(f);
   addNews(`【里維拉】${F.n}蓋好了！${who.length ? `門口的木牌：「由 ${who.join('、')} 捐建」。` : ''}${F.d}`, 'boss', true);
+  // 新聞全城看得到；當下最後一捐的人戰鬥紀錄也要一句，不然像只捐出去、沒看見蓋好
+  if (c) A.log(c, 'feat', `【里維拉】${F.n}在你這一捐之後蓋好了！${who.length ? `門口木牌寫著：${who.join('、')}。` : ''}`);
 }
 // 捐獻：錢（m.n）或素材（倉庫＋背包裡符合的全部捐出）
 function rvDonate(c, m) {
@@ -1348,7 +1350,7 @@ function rvDonate(c, m) {
     A.log(c, 'loot', `你捐了 ₣${fmt(n)} 給里維拉的${F.n}。工頭在帳本上寫下你的名字。${bonus ? `（里維拉日・進度多算 ₣${fmt(bonus)}）` : ''}`);
   }
   addGuild(c, .5); W.ver++; wdOf(c).ver++;
-  rvCheckDone(F, f);
+  rvCheckDone(F, f, c);
   return null;
 }
 // 遇襲：每隔幾個世界日，怪物從嘆息之壁湧上來。B16–18 的冒險者擋下的怪物算數
@@ -1497,11 +1499,12 @@ function b50W() {
   return w;
 }
 const b50Built = (k) => !!(W && W.b50 && W.b50.fac[k] && W.b50.fac[k].done);
-function b50CheckDone(F, f) {
+function b50CheckDone(F, f, c) {
   if (f.done || f.m < F.m || Object.entries(F.mats).some(([n, q]) => (f.mats[n] || 0) < q)) return;
   f.done = true; W.ver++;
   const who = rvPlate(f);
   addNews(`【深層營地】${F.n}蓋好了！${who.length ? `帳篷邊的木牌：「由 ${who.join('、')} 捐建」。` : ''}${F.d}`, 'deep', true);
+  if (c) A.log(c, 'feat', `【深層營地】${F.n}在你這一捐之後蓋好了！${who.length ? `帳篷邊木牌寫著：${who.join('、')}。` : ''}`);
 }
 function b50Donate(c, m) {
   const w = b50W(), R = B50F(), F = R.fac.find((x) => x.k === String(m.k)); if (!F) return '沒有這個設施。';
@@ -1527,7 +1530,7 @@ function b50Donate(c, m) {
     A.log(c, 'loot', `你捐了 ₣${fmt(n)} 給深層營地的${F.n}。工頭在凍得發硬的帳本上寫下你的名字。`);
   }
   addGuild(c, .5); W.ver++; wdOf(c).ver++;
-  b50CheckDone(F, f);
+  b50CheckDone(F, f, c);
   return null;
 }
 function b50View(c) {
