@@ -348,7 +348,9 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   const sk = m.co ? PA().CO().syncK(c) : 1; // 壓等：跟比自己弱很多的人組隊時
   d *= H.mul('dealK', c, m, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, noAct: !!o.noAct, weak: weakHit, el: el || null }); // 流派分支（branches.js）
   // 流血、再生會留下小數 HP。取整的是出手威力，不是目標餘血；最後 0.3 HP 也能被打掉。
-  d = Instant.limit(c, m, Math.min(Math.round(d * sk), m.hp));
+  const d0 = Math.min(Math.round(d * sk), m.hp);
+  d = Instant.limit(c, m, d0);
+  const held = d0 > 0 && d === 0; // 瞬發上限吃光了這一下（12-09 朋友回報「0 點傷害（暗殺）（暴擊！）」）
   m.hp -= d; m.lastEl = el || null;
   if (cz && d > 0) { const rb = Math.min(c.hp - 1, Math.round(d * cz)); if (rb > 0) { c.hp -= rb; tag += `（晶石彈回 ${fmt(rb)}）`; } }
   if (m.hp > 0 && m.hp < m.maxhp * (E.PASe(c, 'exec2') ? .25 : .2) && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec') && Instant.limit(c, m, m.hp) >= m.hp) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑／深層
@@ -363,7 +365,8 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
     if (o.basic) H.run('basicHit', c);
     if (crit) H.run('crit', c);
   }
-  log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
+  if (held) log(c, 'me hit', `你${verb}，${m.n}硬是撐住了。`);
+  else log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
   // 出手慢的武器每下長得多，每秒的成長跟快武器一樣（魔法的成長在施放時另外算）
   // 短刀靠速度：力量的成長分一部分給敏捷（總量不變）；長槍分一點點
   if (staffB(c, o) && !o.noGain) { const gk2 = gk * 40 / (40 + c.st.agi * .12); E.gain(c, 'mag', p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); } // 法杖的魔力彈：成長給魔力（取代力量）
@@ -386,7 +389,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   }
   if (o.basic && !o.noGain && has(c, 's_flow')) { a.mp = Math.min(p.maxmp, a.mp + M(c, 's_flow')); X(c, 's_flow'); }
   if (o.drain) c.hp = Math.min(p.maxhp, c.hp + d * o.drain);
-  if (reso && m.hp > 0 && c.mons.includes(m)) strike(c, p, m, .8, `劍上的${ELEM[infEl]}共鳴，追擊`, false, { mag: 1, el: infEl, noGain: 1, noAct: 1 });
+  if (reso && m.hp > 0 && c.mons.includes(m)) { X(c, 's_cap'); strike(c, p, m, .8 * M(c, 's_cap'), `劍上的${ELEM[infEl]}共鳴，追擊`, false, { mag: 1, el: infEl, noGain: 1, noAct: 1 }); } // 12-09：以前沒累積熟練度、倍率也沒照熟練度
   if (m.hp <= 0 && c.mons.includes(m)) { // 追擊（共鳴、分支的影子）可能已經先把牠打倒了：不重複結算
     if (o.spell && X(c, 's_echo')) a.mp = Math.min(p.maxmp, a.mp + (o.spellMp || 0) * .5 * M(c, 's_echo'));
     if (m.ext) BO().defeat(c, null); else E.kill(c, m);
