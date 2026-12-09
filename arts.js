@@ -835,7 +835,7 @@ function resolveCast(c, p, k, tg, free, ultra) {
   }
   cnt(c, 'cast');
   if (!free) { spGain(c, k, 1 + Math.floor(S.ch / 2)); H.run('spellCast', c); }
-  const pk = spK(c, k);
+  const pk = spK(c, k), ck = (S.t === 'hit' || S.t === 'aoe') ? spChantK(S.ch) : 1;
   // 施法會成長魔力（一次施法算一次，詠唱越久長越多）
   const ref = tg && c.mons.includes(tg) ? tg : c.mons[0];
   // （跟普攻的力量＋靈巧比起來少一點：魔力通常是新練的能力，遞減還沒開始，太多會讓能力總和長太快）
@@ -845,10 +845,10 @@ function resolveCast(c, p, k, tg, free, ultra) {
   switch (S.t) {
     case 'hit': {
       const t = tg && c.mons.includes(tg) ? tg : defTarget(c);
-      strike(c, p, t, pk * S.k * (k === 'blade' && tagsOf(t).includes('flying') ? 2 : 1), `的「${S.n}」打中`, false, o);
+      strike(c, p, t, pk * S.k * ck * (k === 'blade' && tagsOf(t).includes('flying') ? 2 : 1), `的「${S.n}」打中`, false, o);
       break;
     }
-    case 'aoe': for (const m of [...c.mons]) strike(c, p, m, pk * S.k, `的「${S.n}」波及`, true, o); break;
+    case 'aoe': for (const m of [...c.mons]) strike(c, p, m, pk * S.k * ck, `的「${S.n}」波及`, true, o); break;
     case 'heal': {
       const before = c.hp; c.hp = Math.min(p.maxhp, c.hp + p.maxhp * S.k * pk);
       for (const x of ['bleed', 'burn', 'poison']) delete a.st[x];
@@ -1235,6 +1235,9 @@ const spRank = (c, k) => { const x = ((c.arts && c.arts.mxp) || {})[k] || 0; let
 // 白值跟著等級長（Lv1 8、Lv2 約 20、Lv3 約 33、Lv5 約 65），前期沒練魔力也打得痛；後期主要還是靠魔力。
 const SP_BASE = 8;
 const CAST_GK = 2.2; // sim 校準（12-08）：施法的魔力成長跟法杖普攻差不多，法杖 8h Σ 維持原本水準
+// 詠唱補償（2026-12-09）：長詠唱單發太弱，對「一秒多刀」站不住。瞬發不變；詠唱秒數折進威力（上限 ×2.4）
+const SP_CHANT_K = .35, SP_CHANT_CAP = 4;
+const spChantK = (ch) => 1 + Math.min(SP_CHANT_CAP, Math.max(0, ch || 0)) * SP_CHANT_K;
 const spBase = (c) => SP_BASE * Math.pow(c.lv || 1, 1.3);
 const spK = (c, k) => 1 + AD.SPELL_RANK_K * (spRank(c, k) - 1);        // 威力
 const spCut = (c, k) => 1 - AD.SPELL_RANK_K * (spRank(c, k) - 1);      // 詠唱、精神力
@@ -1401,6 +1404,7 @@ const CATALOG = {
   order: AD.ART_ORDER,
   spells: Object.fromEntries(Object.entries(SPELLS).map(([k, S]) => [k, { n: S.n, el: S.el, t: S.t, k: S.k, d: S.d, mp: S.mp, ch: S.ch, grim: S.grim || 0, aw: !!S.aw, r: AD.SPELL_R[k] || 1 }])),
   rank: AD.SPELL_RANK, spRankK: AD.SPELL_RANK_K, // 不能叫 rankK：下面流派節點的 rankK 會蓋掉它
+  spChantK: SP_CHANT_K, spChantCap: SP_CHANT_CAP,
   books: { cat: AD.BOOK_CAT, tier: AD.BOOK_TIER, rn: AD.R_N, ok: Object.fromEntries(Object.keys(AD.BOOK_CAT).map((ck) => [ck, Object.keys(AD.BOOK_TIER).filter((tk) => tierOk(ck, tk))])) },
   styles: Object.fromEntries(Object.entries(STYLES).map(([k, S]) => [k, { n: S.n, d: S.d, k: S.k, brs: S.brs || null, nodes: Object.fromEntries(Object.entries(S.nodes).map(([nk, N]) => [nk, { ...N, fx: undefined }])) }])),
   combos: Object.fromEntries(Object.entries(AD.COMBOS).map(([k, x]) => [k, { ...x, fx: undefined }])), comboNeed: AD.COMBO_NEED, tierLv: AD.TIER_LV, rankK: AD.RANK_K, rankAt: AD.RANK_AT, rankN: AD.RANK_N,
@@ -1560,7 +1564,7 @@ H.on('command', command);
 
 // 送的書（學術交流祭的謝禮）：這一類沒有那種裝幀就換「雜學全書」
 function freeBook(c, cat, tier, why) { const e = drawBook(c, cat, tier, why || '你收到了'); return e ? drawBook(c, 'all', tier, why || '你收到了') : null; }
-module.exports = { spBase, _cast: cast, _freeBook: freeBook,
+module.exports = { spBase, spChantK, SP_CHANT_K, SP_CHANT_CAP, _cast: cast, _freeBook: freeBook,
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p), tryAutoPot,
   learnNode, resetStyle, unlearnNode, setGam, defGam, refreshPreset, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
   CATALOG, spRank, spMp, rankK: M, use: X, runArt, artReady, artCond,
