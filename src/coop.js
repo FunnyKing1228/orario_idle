@@ -228,13 +228,13 @@ function detach(c, g) {
   if (c.mons === g.mons) c.mons = c.mons.filter((m) => m.ext); // 自己退開（共用的怪留給隊伍）
   delete c.coop; c._co = null;
 }
-function leave(c, msg) {
+function leave(c, msg, others) {
   const g = grp(c); if (!g) { delete c.coop; return; }
   flush(c, g);
   g.mem = g.mem.filter((id) => String(id) !== String(c.id));
   detach(c, g);
   log(c, 'sys', msg || '你離開了隊伍。');
-  tell(g, msg || `${c.name} 離開了隊伍。`);
+  tell(g, others || msg || `${c.name} 離開了隊伍。`);
   if (g.mem.length <= 1) return dissolve(g, '隊伍只剩一個人，解散了。');
   if (String(g.lead) === String(c.id)) passLead(g, '');
 }
@@ -325,7 +325,7 @@ function command(c, m) {
     case 'c_kick': {
       const g = grp(c); if (!g || String(g.lead) !== String(c.id)) return '只有隊長能請人離開。';
       const t = byId(m.id); if (!t || t === c || !g.mem.some((id) => String(id) === String(t.id))) return '這個人不在隊伍裡。';
-      leave(t, `${t.name} 被隊長請出了隊伍。`); return null;
+      leave(t, '你被隊長請出了隊伍。', `${t.name} 被隊長請出了隊伍。`); return null;
     }
     case 'c_lead': {
       const g = grp(c); if (!g || String(g.lead) !== String(c.id)) return '只有隊長能交出隊長。';
