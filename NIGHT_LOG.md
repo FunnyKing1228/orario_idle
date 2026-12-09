@@ -4,6 +4,11 @@
 
 
 
+## 2026-12-09 overnight：UI 半截閉環（快升級／遠征再想想）
+- 眷族家人卡、名冊偉業 ≥90% 標「快升級了」，對齊 npcNear 酒館風聲。
+- 遠征「再想想」清計畫時補【遠征】日誌（先前 ask／go 有字、cancel 靜默）。
+- 驗證：tests_famnear、tests_cmdexp。不代重開 8742。
+
 ## 2026-12-09 排行：共用偉業分母，剛升不該贏過大半同級
 - 原因：排行分數各用各的 need（玩家 LV_NEED[4]=1200、NPC 4333），同樣絕對偉業玩家進度被放大；個人條約 1/4 就只差 Lv.5 末位幾名。
 - 改：`rankNeed` 取 max(NPC_NEED, LV_NEED) 當共用分母；樓層仍只做極小 tie-break。驗證：tests_fame。

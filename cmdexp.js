@@ -100,7 +100,14 @@ function go(c) {
   else if (!c.trip && !(c.loc && c.loc.f)) H.api.log(c, 'sys', `【遠征】${J.cmN}：「……先等等。」（沒走出巴別塔）`);
   A.W.ver++; d.ver++; return null;
 }
-function cancel(c) { const d = X().wdOf(c); d.cxPlan = null; d.ver++; return null; }
+function cancel(c) {
+  const A = X(), d = A.wdOf(c);
+  if (!d.cxPlan) return null;
+  const cmN = d.cxPlan.cmN || '指揮官';
+  d.cxPlan = null; d.ver++;
+  H.api.log(c, 'sys', `【遠征】你把${cmN}的計畫先擱下來了。`);
+  return null;
+}
 
 // 遠征中：每打倒一隻怪看一次（戰鬥中不動）
 function lead(c) {
