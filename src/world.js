@@ -729,7 +729,12 @@ function familyDaily(k, day) {
   if (e.mats) parts.push(`倉庫多了 ${e.mats} 個素材`);
   if (e.lv.length) parts.push(`${e.lv.join('、')}！`);
   if (e.hurt.length) parts.push(`${e.hurt.join('、')} 受傷了`);
-  if (parts.length) for (const c of pcMembers(k)) A.log(c, 'sys', `【家計簿・第 ${e.d} 天】${parts.join('，')}。（眷族點數 +${pts}）`);
+  if (parts.length) {
+    const star = pick(ms.filter((n) => alive(n) && n.st !== 'hurt'));
+    const homePool = star && WD.HOME_DAY && (WD.HOME_DAY[star.pers] || WD.HOME_DAY._);
+    const homeBit = homePool ? ` ${fill(pick(homePool), { n: star.n })}` : '';
+    for (const c of pcMembers(k)) A.log(c, 'sys', `【家計簿・第 ${e.d} 天】${parts.join('，')}。（眷族點數 +${pts}）${homeBit}`);
+  }
 }
 function harassDaily(k, s, ms) {
   const ri = rankIdx(s.pts, k);
@@ -1024,12 +1029,13 @@ function pcWarCheck() {
     if (!rising) continue;
     const atk = ['apollo', 'ishtar', 'soma'].filter((a) => a !== k && !busy(a) && ms.some((o) => repOf(o, a) < (a === 'apollo' ? 30 : -30)));
     if (!atk.length || rnd() > .3) continue;
-    const a = atk.includes('apollo') ? 'apollo' : pick(atk);
+    const a = pick(atk); // 不再永遠優先阿波羅
     const w = declareWar(a, k, true);
     w.prize = 8000 + 4000 * Math.max(...ms.map((o) => o.lv || 1));
     s.warCd = clock().day + 12;
     const capN = npcMembers(a).filter((x) => x.st !== 'exp').sort((x, y) => y.lv - x.lv)[0];
-    notifyFam(k, `【宣戰】${godN(a)}：「${pick(WD.FAMS[a].lines)}」——${famN(a)}向你的眷族提出了戰爭遊戲（${w.ruleN}）。賭注 ₣${fmt(w.prize)}。${capN ? `對方會派出團長 ${capN.n}（Lv.${capN.lv}）。` : ''}一天內決定接受或拒絕。`);
+    const taunt = pick((WD.WAR_SAY && (WD.WAR_SAY[a] || WD.WAR_SAY._)) || WD.FAMS[a].lines);
+    notifyFam(k, `【宣戰】${godN(a)}：「${taunt}」——${famN(a)}向你的眷族提出了戰爭遊戲（${w.ruleN}）。賭注 ₣${fmt(w.prize)}。${capN ? `對方會派出團長 ${capN.n}（Lv.${capN.lv}）。` : ''}一天內決定接受或拒絕。`);
   }
 }
 // ---------------- 眷族之間的戰爭遊戲（K9，真人對真人）----------------
@@ -2035,10 +2041,10 @@ function encounter(c, p) {
 }
 function greet(c, n) {
   if (n.fam === 'thanatos') { A.log(c, 'danger npc', `通道的另一頭站著一個披著灰色兜帽的人影。你眨了一下眼——人影不見了。（${n.n}）`); return; }
-  const pals = palsOf(n);
-  if (pals.length) A.log(c, 'sys npc', `${n.n} ${pick(WD.WEAPV[n.wt] || WD.WEAPV.sword)}，${pick(pals).n}從旁補上一擊，打倒了一隻怪物。${pick([`${palNames([n, ...pals])}朝你點了點頭。`, '「喲。」', '他們擦了擦汗，往更深處走去。', `${pick(pals).n}回頭喊了一聲：「走了！」`])}`);
-  else if (isLone(n) && n.f >= 20) A.log(c, 'sys npc', `${n.n} 一個人站在怪物的殘骸中間，${pick(['連看都沒看你一眼。', '甩掉武器上的血，往更深處走去。', '「……別擋路。」', '身上沒有一道新傷。'])}`);
-  else A.log(c, 'sys npc', `${n.n} ${pick(WD.WEAPV[n.wt] || WD.WEAPV.sword)}，打倒了一隻怪物。${pick(['他朝你點了點頭。', '「喲。」', '他擦了擦汗，往更深處走去。', '你們擦身而過。'])}`);
+  const pals = palsOf(n), line = npcLine(n, 'greet');
+  if (pals.length) A.log(c, 'sys npc', `${n.n} ${pick(WD.WEAPV[n.wt] || WD.WEAPV.sword)}，${pick(pals).n}從旁補上一擊，打倒了一隻怪物。「${line}」${pick([`${palNames([n, ...pals])}繼續往前。`, `${pick(pals).n}回頭喊了一聲：「走了！」`, '他們擦了擦汗，往更深處走去。'])}`);
+  else if (isLone(n) && n.f >= 20) A.log(c, 'sys npc', `${n.n} 一個人站在怪物的殘骸中間。「${line}」${pick(['然後頭也不回地往深處走。', '身上沒有一道新傷。', '你讓開一點路，他擦身而過。'])}`);
+  else A.log(c, 'sys npc', `${n.n} ${pick(WD.WEAPV[n.wt] || WD.WEAPV.sword)}，打倒了一隻怪物。「${line}」${pick(['然後繼續往前。', '你們擦身而過。', '他朝你揚了揚下巴。'])}`);
   addAff(c, n, 1);
 }
 function cohunt(c, n, t) {
@@ -2732,10 +2738,12 @@ function whimDone(c) {
   if (weekTheme(clock().day).k === 'whim') { pts += 1; bits.push('神意日'); }
   d.whimPts = (d.whimPts || 0) + pts;
   d.whimN = (d.whimN || 0) + 1; d.ver++;
-  A.log(c, 'loot q-named', `【神意】${godN(d.god)}看起來非常滿意。（神意點 +${pts}${bits.length ? '・' + bits.join('・') : ''}）`);
+  const doneL = (WD.WHIM_DONE && WD.WHIM_DONE[d.god]) || ['看起來非常滿意。'];
+  A.log(c, 'loot q-named', `【神意】${godN(d.god)}：「${pick(doneL)}」（神意點 +${pts}${bits.length ? '・' + bits.join('・') : ''}）`);
   c.whimEcho = { wk: w.wk, god: d.god }; // 回地面再說一句餘韻
   for (const [n, title] of WHIM_DONE_TITLE) if (d.whimN === n && whimDoneTitle(c, title)) {
-    A.log(c, 'feat', `${godN(d.god)}捏著下巴看你：「……你還挺聽得懂的嘛。」——你得到稱號「${title}」。`);
+    const react = (WD.WHIM_TITLE_SAY && WD.WHIM_TITLE_SAY[d.god]) || '……你還挺聽得懂的嘛。';
+    A.log(c, 'feat', `${godN(d.god)}看著你：「${react}」——你得到稱號「${title}」。`);
     inbox(c, `【神意】你得到稱號「${title}」。`, 'loot ev');
   }
 }
@@ -2766,10 +2774,11 @@ function whimTown(c) {
 function whimEcho(c) {
   const e = c.whimEcho; if (!e || !e.god) return;
   c.whimEcho = null;
-  A.log(c, 'sys', pick([
-    `【神意】回到地面時，${godN(e.god)}的本部燈還亮著。門口有人朝你揮手：「主神說你做得不錯。」`,
-    `【神意】醉鹿亭裡有人壓低聲音：「${godN(e.god)}剛才還在笑。說是眷族裡有人聽懂了。」`,
-  ]));
+  const pool = (WD.WHIM_ECHO && WD.WHIM_ECHO[e.god]) || [
+    `回到地面時，${godN(e.god)}的本部燈還亮著。門口有人朝你揮手：「主神說你做得不錯。」`,
+    `醉鹿亭裡有人壓低聲音：「${godN(e.god)}剛才還在笑。說是眷族裡有人聽懂了。」`,
+  ];
+  A.log(c, 'sys', `【神意】${fill(pick(pool), { god: godN(e.god) })}`);
 }
 function whimBuy(c, k) {
   const d = wdOf(c), S = WD.WHIM_SHOP[k]; if (!S) return '沒有這個。';
@@ -3830,7 +3839,8 @@ function expnCmd(c, a, m) {
     const v = feastCost(g), paid = payFam(c, v); if (!paid) return `眷族資金加上你身上的錢不夠（要 ₣${fmt(v)}）。`;
     for (const n of L) addAff(c, n, EXPN.feastAff);
     s.feastD = day; s.spent = s.spent || []; s.spent.unshift({ d: day, k: '宴會', v }); s.spent = s.spent.slice(0, 8);
-    A.log(c, 'loot ev', `【${famN(g)}】在${WD.TAVERN.n}包下了整層樓（₣${fmt(v)}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。${pick(L).n} 喝醉了站上桌子唱歌，${famN(g).replace('眷族', '')}笑到停不下來。全家對你的好感 +${EXPN.feastAff}。`);
+    const star = pick(L), feastPool = (WD.FEAST_L && (WD.FEAST_L[star.pers] || WD.FEAST_L._)) || ['{n} 喝醉了站上桌子唱歌，大家笑到停不下來。'];
+    A.log(c, 'loot ev', `【${famN(g)}】在${WD.TAVERN.n}包下了整層樓（₣${fmt(v)}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。${fill(pick(feastPool), { n: star.n, fam: famN(g).replace('眷族', '') })}全家對你的好感 +${EXPN.feastAff}。`);
     d.ver++; W.ver++; return null;
   }
   return undefined;
@@ -3901,7 +3911,10 @@ function famCmd(c, d, a, m, n) {
     if (n.job === j) return null;
     n.job = j;
     if (['work', 'guard', 'train'].includes(n.st)) n.st = 'town';
-    A.log(c, 'sys npc', `${n.n}：「${{ dun: '好，我去地下城了！', gather: '採集嗎？交給我。', work: '打工？……好吧，為了眷族。', guard: '家裡就交給我守。', train: '去訓練場揮到手斷為止！' }[j]}」（${WD.JOBS[j].n}）`);
+    const say = (WD.PERS[n.pers] && WD.PERS[n.pers].L && WD.PERS[n.pers].L['job_' + j] && npcLine(n, 'job_' + j))
+      || (WD.JOB_SAY && WD.JOB_SAY[j] && pick(WD.JOB_SAY[j]))
+      || '……知道了。';
+    A.log(c, 'sys npc', `${n.n}：「${say}」（${WD.JOBS[j].n}）`);
     return null;
   }
   if (a === 'w_dismiss') {
