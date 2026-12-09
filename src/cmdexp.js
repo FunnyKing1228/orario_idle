@@ -61,7 +61,10 @@ function useTurn(c, dry) {
   if (!dry) { q.selfAt = nowMs(); d.ver++; }
   return null;
 }
-const CX = { noGap: 2, lvDepth: [[1, 8], [2, 16], [3, 26], [4, 38], [5, 47], [6, 52]], errMax: 5, train: 6, gap: 20, call: 12, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50, cdMs: CD_MS };
+const CX = { noGap: 2, lvDepth: [[1, 8], [2, 16], [3, 26], [4, 38], [5, 47], [6, 52]], errMax: 5, train: 6, gap: 20, call: 12, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50, cdMs: CD_MS,
+  // 12-10 澄清：玩家嫌每次遠征目標只比上次 +1 太龜——不是途中卡一層，是「邀請／出發」訂的 to 每次只深一層。
+  // 有空間時至少再深 minPush 層（缺治療略保守用 2）；上限仍吃 PEXP.maxAhead／公會門檻，單次不會一路衝到底。
+  minPush: 3 };
 // 公會的等級門檻（fun.js GATE）：B13 Lv2、B19 Lv3、B37 Lv4、B49 Lv5
 const GATE = [[49, 5], [37, 4], [19, 3], [13, 2]];
 const gateMax = (lv) => { let m = D.MAX_FLOOR; for (const [f, need] of GATE) if (lv < need) m = Math.min(m, f - 1); return m; };
@@ -71,6 +74,14 @@ function depthOf(lv) {
   const T = CX.lvDepth; if (lv <= T[0][0]) return T[0][1];
   for (let i = 1; i < T.length; i++) if (lv <= T[i][0]) { const [a, fa] = T[i - 1], [b, fb] = T[i]; return fa + (fb - fa) * (lv - a) / (b - a); }
   return T[T.length - 1][1];
+}
+// 選遠征目標樓層：戰力估得深就往 aim 推（受 hi 卡住）；估到貼近／落後最深時，也不准只訂 mf+1。
+function targetOf(mf, aim, hi, heal) {
+  if (!(hi > mf)) return mf;
+  const room = hi - mf;
+  const minP = Math.min(heal ? CX.minPush : Math.min(2, CX.minPush), room);
+  const want = Math.max(Math.round(aim), mf + minP);
+  return Math.min(hi, Math.max(mf + 1, want));
 }
 
 // 指揮官的判斷：回 { err } 或計畫
@@ -96,10 +107,10 @@ function judge(c) {
   const est = Math.round(real + bold * err + (A.rnd() - .5) * err);
   const mf = P.expDepth(c), hi = Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead, gateMax(c.lv || 1));
   if (hi <= mf) return { err: `${cm.n}：「公會不會讓你再往下了。先把等級提上來。」` };
-  // 沒有治療：指揮官會明顯保守，並說出來
+  // 沒有治療：指揮官會明顯保守，並說出來（仍走 targetOf，不會退化成只 +1）
   let aim = est;
   if (heal === 0) aim = Math.min(aim, Math.max(mf + 1, Math.round(real - Math.max(1, err * .6))));
-  const to = Math.max(mf + 1, Math.min(hi, aim));
+  const to = targetOf(mf, aim, hi, heal > 0);
   // 補給：照要推進的層數和人數；指揮 50 以上會多帶信號彈（付得起的話）、人多帶乾糧
   let sup = Math.min(P.PEXP.supMax + team.length * P.CORPS.sup, CX.supBase + CX.supPer * (to - mf + 1) + Math.ceil(team.length / 2));
   const KIT = require('./world')._kit;
@@ -115,8 +126,8 @@ function judge(c) {
   if (cost > can) return { err: `${cm.n}算了算帳：「這次的補給要 ₣${A.fmt(cost)}，眷族現在付不出來。」` };
   // 他說的話
   const lvTxt = lvs[0] === lvs[lvs.length - 1] ? `清一色 Lv.${lvs[0]}` : `主力 Lv.${Math.round(avg)}、最高 Lv.${lvs[0]}`;
-  const read = aim - Math.round(real), mood = heal === 0 ? '「名單上沒有治療。這次不能推太深，靠換班硬撐。」' : read >= 2 ? '「我覺得還能再往下推一點。」' : read <= -2 ? '「保險起見，這次不要太深。」' : '「差不多就是這樣。」';
-  const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, aim)}。」${aim > hi ? `「不過公會只准我們到 B${hi}。」` : ''}${mood}`;
+  const read = to - Math.round(real), mood = heal === 0 ? '「名單上沒有治療。這次不能推太深，靠換班硬撐。」' : read >= 2 ? '「這次一次多推幾層。」' : read <= -2 ? '「保險起見，這次不要太深。」' : '「差不多就是這樣。」';
+  const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, Math.round(aim))}——這次目標訂 B${to}。」${aim > hi || to < Math.round(aim) ? `「不過公會／補給節奏只准我們到 B${hi}。」` : ''}${mood}`;
   return { via: called(c) ? 'inv' : 'self', low: low(c) ? 1 : 0, cm: cm.id, cmN: cm.n, cmd, to, sup, kit, cost, ids: team.map((n) => n.id), n: team.length, heal, why, mf, day: A.clock().day };
 }
 
@@ -279,4 +290,4 @@ function view(c) {
 }
 H.on('command', (c, m) => (m.a === 'cx_ask' ? ask(c) : m.a === 'cx_go' ? go(c) : m.a === 'cx_no' ? cancel(c) : m.a === 'cx_decline' ? decline(c) : undefined));
 
-module.exports = { quota, useTurn, decline, setNow: (f) => { nowMs = f; }, CX, CD_MS, judge, ask, go, lead, huntZone, view, depthOf, gateMax, onCd, migrateXq };
+module.exports = { quota, useTurn, decline, setNow: (f) => { nowMs = f; }, CX, CD_MS, judge, ask, go, lead, huntZone, view, depthOf, gateMax, targetOf, onCd, migrateXq };

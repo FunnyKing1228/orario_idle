@@ -16,24 +16,50 @@ fam.forEach((n, i) => { n.fam = g; n.lv = i === 0 ? 4 : 3; n.st = 'town'; n.trap
 fam[0].pers = 'serious'; fam[0].cmdXp = 2000; // 指揮官
 const cmd = (m) => H.first('command', c, m);
 
-// 1. 深度表、門檻
+// 1. 深度表、門檻、目標選層（連續遠征不能每次只 +1）
 t('Lv3 走得到 B26 左右', Math.round(CX.depthOf(3)) === 26);
 t('門檻：Lv3 最深 B36、Lv2 最深 B18', CX.gateMax(3) === 36 && CX.gateMax(2) === 18);
+t('minPush 至少 3', CX.CX.minPush >= 3, CX.CX.minPush);
+{ const hi = (mf) => Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead, CX.gateMax(3));
+  t('戰力遠高於最深：一次推到 aim（受 maxAhead）', CX.targetOf(20, 30, hi(20), true) === 25, CX.targetOf(20, 30, hi(20), true));
+  t('戰力貼近最深：仍至少 +minPush，不是 +1', CX.targetOf(25, 26, hi(25), true) === 25 + CX.CX.minPush, CX.targetOf(25, 26, hi(25), true));
+  t('戰力落後最深：仍至少 +minPush', CX.targetOf(28, 26, hi(28), true) === 28 + CX.CX.minPush, CX.targetOf(28, 26, hi(28), true));
+  // 連續三次遠征（假設每次都達標）：深度一次跳一截，不是 B20→21→22
+  let mf = 20; const got = [];
+  for (let i = 0; i < 3; i++) { const to = CX.targetOf(mf, 26, hi(mf), true); got.push(to); mf = to; }
+  t('連續三次目標每次至少 +minPush', got.every((to, i) => to - (i ? got[i - 1] : 20) >= CX.CX.minPush), got);
+  t('連續三次不是 +1 爬行', got[0] >= 23 && got[1] - got[0] >= 3 && got[2] - got[1] >= 3, got);
+  t('靠近門檻：不會超過 hi', CX.targetOf(34, 40, Math.min(hi(34), 36), true) === 36, CX.targetOf(34, 40, 36, true));
+  t('只剩 1 層空間：可以只 +1', CX.targetOf(35, 40, 36, true) === 36);
+  t('缺治療：至少 +2、比有治療保守', CX.targetOf(25, 26, hi(25), false) === 27 && CX.targetOf(25, 30, hi(25), false) <= CX.targetOf(25, 30, hi(25), true), [CX.targetOf(25, 26, hi(25), false), CX.targetOf(25, 30, hi(25), true)]);
+}
 // 2. 判斷
 { const cm = CMD.commander(g); t('指揮官是 fam[0]', cm && cm.id === fam[0].id, cm && cm.n);
   const J = CX.judge(c);
   t('有計畫', !J.err, J.err);
   t('目標比你到過的深、不超過 +5、不超過門檻', J.to > 20 && J.to <= 25, J.to);
+  t('理由寫出這次目標', J.why.includes('走得到') && J.why.includes(`目標訂 B${J.to}`) && J.why.includes(fam[0].n), J.why);
   t('大團隊：照眷族大小帶滿（4＋家人×0.5）', J.n === P.corpsCap(c) && J.n === 10, J.n);
   t('指揮官在名單裡', J.ids[0] === fam[0].id);
-  t('說出理由', J.why.includes('走得到') && J.why.includes(fam[0].n), J.why);
   t('有補給與費用', J.sup >= 10 && J.cost > 0);
   t('指揮高：帶信號彈', J.kit.includes('flare'), J.kit);
   const toHeal = J.to;
   fam.forEach((n) => { if (n.role === 'heal') n.role = 'front'; });
   const J0 = CX.judge(c);
   t('缺治療：目標偏保守', J0.to <= toHeal && /沒有治療/.test(J0.why), [J0.to, toHeal, J0.why]);
-  fam.forEach((n, i) => { n.role = i % 4 === 3 ? 'heal' : 'front'; }); }
+  fam.forEach((n, i) => { n.role = i % 4 === 3 ? 'heal' : 'front'; });
+  // 戰力已貼近最深：連續邀請的目標仍一次多層，不是 B25→26→27
+  { const seq = []; let mf = 25; c.lv = 3;
+    for (let i = 0; i < 3; i++) {
+      c.maxFloor = mf; c.expMax = mf;
+      const J2 = CX.judge(c); t(`貼近戰力第 ${i + 1} 次有計畫`, !J2.err, J2.err);
+      if (J2.err) break;
+      t(`貼近戰力第 ${i + 1} 次至少 +${CX.CX.minPush}`, J2.to >= mf + CX.CX.minPush, [mf, J2.to]);
+      seq.push(J2.to); mf = J2.to;
+    }
+    t('連續遠征目標不是每次 +1', seq.length === 3 && seq[0] - 25 >= 3 && seq[1] - seq[0] >= 3, seq);
+    c.maxFloor = 20; c.expMax = 0;
+  } }
 // 3. 指揮越高越準
 { const spread = (xp) => { fam[0].cmdXp = xp; const L = []; for (let i = 0; i < 200; i++) { c.maxFloor = 1; c.lv = 6; const J = CX.judge(c); L.push(J.why.match(/走得到 B(\d+)/)[1] * 1); } c.lv = 3; c.maxFloor = 20; const m = L.reduce((a, b) => a + b, 0) / L.length; return Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length); };
   const lo = spread(0), hi = spread(5000); fam[0].cmdXp = 2000;
