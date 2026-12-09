@@ -55,6 +55,10 @@ const ASK = {
 const TAUNT = { n: '挑釁', cd: 14 };            // 前衛（和玩家）用：把怪物的注意力全部拉過來
 const HEAL = { n: '治癒之光', cd: 5, k: .3, magK: 1.6, at: .6 };  // 治療：回 30% 最大 HP＋魔法攻擊 ×1.6；HP 低於 60% 才補
 const CURE = { n: '解毒', cd: 12 };               // 治療：清掉中毒、流血、燃燒
+// 隊友的支援（12-09 使用者：「支援技能很少，每次都只看到同一招」）——只給防守：補血、護盾、減傷，不加攻擊（不動成長）
+const MASS = { n: '群體治癒', cd: 14, k: .15, magK: .8, at: .7, lv: 2 };   // 治療 Lv.2：兩人以上低於 70% 時，全隊各回 15%＋魔攻 ×0.8
+const WARD = { n: '結界', cd: 20, k: .2, at: .45, lv: 3, t: 10 };         // 法師 Lv.3：最危險的人低於 45% 時張一層護盾（最大 HP 的 20%），隊友則是 10 秒內受傷 −40%
+const GUARD = { n: '援護', cd: 30, k: .8, lv: 2, t: 15 };                 // 法師 Lv.2：開戰時替隊友（不含你）加護，15 秒內受傷 −20%
 
 // 隊友的台詞（W 沒給 line 時的備用）；{n} 是名字
 const LINES = {
@@ -291,4 +295,4 @@ const SIM_ALLIES = [
   { id: 'sim_c', n: '模擬治療', wt: 'mage', role: 'heal', pers: 'gentle' },
 ];
 
-module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };
+module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };

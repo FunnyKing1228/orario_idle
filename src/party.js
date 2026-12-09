@@ -265,6 +265,8 @@ function act(c, a, p) {
   const charging = mons.find((m) => m.ch && !m.ch.noInt);
   // 治療：補 HP 最低的人、解毒；沒事才攻擊
   if (a.role === 'heal') {
+    const hurt = units(c, p).filter((u) => u.hp > 0 && u.hp / u.max < PD.MASS.at);
+    if ((a.lv || 1) >= PD.MASS.lv && hurt.length >= 2 && !(a.cd.mass > 0)) return massHeal(c, a, p);
     const U = units(c, p).filter((u) => u.hp > 0).sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
     if (U && U.hp / U.max < PD.HEAL.at && !(a.cd.heal > 0)) return heal(c, a, p, U);
     const bad = (fx) => fx && ['poison', 'bleed', 'burn'].some((k) => on(fx, k));
@@ -272,6 +274,14 @@ function act(c, a, p) {
       if (bad(c.arts && c.arts.st)) return cure(c, a, null);
       const t = alive(c).find((x) => bad(x.fx)); if (t) return cure(c, a, t);
     }
+  }
+  // 法師：結界（Lv.3，最危險的人）、援護（Lv.2，隊友）
+  if (isMage(a)) {
+    if ((a.lv || 1) >= PD.WARD.lv && !(a.cd.ward > 0)) {
+      const U = units(c, p).filter((u) => u.hp > 0 && u.hp / u.max < PD.WARD.at && !(u.me ? on(c.arts && c.arts.st, 'shield') : on(u.a.fx, 'ward'))).sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
+      if (U) return ward(c, a, p, U);
+    }
+    if ((a.lv || 1) >= PD.GUARD.lv && !(a.cd.guard > 0) && alive(c).some((x) => !on(x.fx, 'guard'))) return guard(c, a);
   }
   // 前衛：有怪在打後排（或快倒下的玩家）就挑釁
   if (a.role === 'front' && !(a.cd.taunt > 0)) {
@@ -372,6 +382,29 @@ function heal(c, a, p, U) {
     a.heal += t.hp - before; healThreat(c, a, t.hp - before);
   }
 }
+const isMage = (a) => a.role !== 'heal' && !!(PD.WT[a.wt] && PD.WT[a.wt].magic);
+function massHeal(c, a, p) {
+  a.cd.mass = PD.MASS.cd; a.cd.heal = Math.max(a.cd.heal || 0, 2);
+  a.doing = PD.MASS.n; let tot = 0;
+  for (const U of units(c, p)) {
+    if (!(U.hp > 0)) continue;
+    const v = U.max * PD.MASS.k + a.s.matk * PD.MASS.magK;
+    if (U.me) { const b = c.hp; c.hp = Math.min(p.maxhp, c.hp + v); tot += c.hp - b; }
+    else { const b = U.a.hp; U.a.hp = Math.min(U.a.s.maxhp, U.a.hp + v); tot += U.a.hp - b; }
+  }
+  a.heal += tot; healThreat(c, a, tot);
+  log(c, 'ally heal', `${a.n}：「${PD.MASS.n}」——光落在每個人身上。`);
+}
+function ward(c, a, p, U) {
+  a.cd.ward = PD.WARD.cd; a.doing = `${PD.WARD.n} ${U.n}`;
+  if (U.me) { const v = Math.round(p.maxhp * PD.WARD.k); c.arts.st.shield = { t: PD.WARD.t, v }; log(c, 'ally heal', `${a.n}：「${PD.WARD.n}」——你面前張開了一層光（擋 ${fmt(v)}）。`); }
+  else { U.a.fx.ward = { t: PD.WARD.t }; log(c, 'ally heal', `${a.n}：「${PD.WARD.n}」→ ${U.n}`); }
+}
+function guard(c, a) {
+  a.cd.guard = PD.GUARD.cd; a.doing = PD.GUARD.n;
+  for (const x of alive(c)) x.fx.guard = { t: PD.GUARD.t };
+  log(c, 'ally heal', `${a.n}：「${PD.GUARD.n}」——隊友身上罩了一層微光。`);
+}
 function cure(c, a, t) {
   a.cd.cure = PD.CURE.cd;
   if (!t) { for (const k of ['poison', 'bleed', 'burn']) delete c.arts.st[k]; log(c, 'ally heal', `${a.n} 替你${PD.CURE.n}，身上的毒和傷口都清乾淨了。`); }
@@ -397,6 +430,7 @@ function hitAlly(c, m, a, rel) {
   if (rnd() < ev) { log(c, 'ally ah', `${a.n} 閃開了 ${m.n} 的${what}。`); return; }
   let d = Math.max(1, (m.atk * (rel ? rel.k : 1) * AR().monAtkK(m)) * (.85 + rnd() * .3) - (mag ? 0 : s.def * .5));
   if (a.role === 'front' && !mag) d *= .85; // 前衛會用武器和身體擋
+  if (on(a.fx, 'ward')) d *= 1 - .4; else if (on(a.fx, 'guard')) d *= PD.GUARD.k; // 法師的結界／援護
   d = Math.round(d);
   if (mag && !rel.warned) d = Instant.single(s.maxhp, d);
   a.hp -= d;
