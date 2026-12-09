@@ -49,6 +49,16 @@ E.command(B, { a: 'c_leave' });
 t('剩一人自動解散', !A.coop && !B.coop && CO.G.size === 0);
 tick(20);
 t('解散後各自有自己的怪陣列', A.mons !== B.mons || !A.mons.length);
+// 婉拒：雙方都有日誌（隊長本來就有，受邀者以前靜默）——用全新角色，避開前面地城狀態
+{ const L = mk('cd', 'sword'), T = mk('ce', 'dagger'); L.log = []; T.log = [];
+  const err = E.command(L, { a: 'c_inv', n: 'ce' });
+  t('再邀請', !err && L.coop, err || JSON.stringify(L.coop));
+  const g0 = L.coop && L.coop.g; L.log = []; T.log = [];
+  t('婉拒', g0 && !E.command(T, { a: 'c_dec', g: g0 }));
+  t('受邀者婉拒有日誌', T.log.some((l) => /婉拒/.test(l.s) && /邀請/.test(l.s)), T.log.map((l) => l.s));
+  t('隊長也知道被婉拒', L.log.some((l) => /婉拒/.test(l.s)), L.log.map((l) => l.s));
+  t('婉拒後沒入隊', !T.coop && (!CO.grp(L) || !CO.grp(L).inv[T.id])); }
+t('空狀態文案有邀請提示', require('fs').readFileSync(ROOT + '/public/party_ui.js', 'utf8').includes('上面有邀請等你回覆'));
 console.log(`\n${pass} 通過，${fail} 失敗`);
 require('fs').rmSync(process.env.DATA_DIR, { recursive: true, force: true });
 process.exit(fail ? 1 : 0);
