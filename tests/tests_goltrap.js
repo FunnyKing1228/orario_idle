@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_goltrap_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), Wm = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), Wm = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const c = E.newChar('gt', 'gt', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = 3; world.chars.gt = c;
@@ -23,7 +23,7 @@ t('困住：信件合成一句', logs0().length === lBefore + 1 && /名冒險者
 t('困住：標了 trap', fam.every((n) => n.trap));
 // 放人（模擬歌利亞被打倒：W.gol 還是 true→false）
 W.gol = true;
-const B = require(ROOT + '/boss'); B._state().alive = false;
+const B = require(ROOT + '/src/boss'); B._state().alive = false;
 const n1 = news0().length, l1 = logs0().length;
 G.golHour();
 t('放人：廣播合成「終於可以回家」', news0().length === n1 + 1 && /終於可以回家/.test(news0().slice(-1)[0]), news0().slice(-1));

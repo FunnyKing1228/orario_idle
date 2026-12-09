@@ -1,5 +1,5 @@
 process.env.DATA_DIR = __dirname + '/cqdata'; require('fs').mkdirSync(process.env.DATA_DIR, { recursive: true });
-const R = (require('path').join(__dirname, '..') + '/');
+const R = (require('path').join(__dirname, '..', 'src') + '/');
 const E = require(R + 'engine'), D = require(R + 'data'), I = require(R + 'items');
 let ok = 0, bad = 0; const t = (n, v) => { if (v) ok++; else { bad++; console.log('FAIL', n); } };
 const c = E.newChar('cq1', '鐵匠客', 'dagger'); c.loc = { town: true }; c.money = 1e7; c.maxFloor = 3;

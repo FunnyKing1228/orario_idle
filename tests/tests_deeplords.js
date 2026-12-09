@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_deeplords_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), BO = require(ROOT + '/boss'), RB = require(ROOT + '/raidboss'), PD = require(ROOT + '/partydata');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), BO = require(ROOT + '/src/boss'), RB = require(ROOT + '/src/raidboss'), PD = require(ROOT + '/src/partydata');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 let s = 7; E.setRandom(() => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648));
 const world = { chars: {} }; H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
@@ -30,6 +30,6 @@ t('打不過時只上一則「擋下來」新聞', W.news.slice(W.news.indexOf(n
 t('倒下後全城過得去', G.DEEP_LORD_F.every((f) => BO.passable(f)));
 // 剛重生的窗口：遠征隊不搶
 RB._bag(27).S.alive = true; RB._bag(27).S.hp = RB._bag(27).S.maxhp; RB._bag(27).S.bornAt = Date.now() / 1000;
-const pnow = require(ROOT + '/party').now; RB._bag(27).S.bornAt = pnow();
+const pnow = require(ROOT + '/src/party').now; RB._bag(27).S.bornAt = pnow();
 t('剛重生：遠征隊不打（grace）', G.lordKill('loki', 27, {}) === false && BO.api.npcNo === 'grace', BO.api.npcNo);
 console.log(`deeplords: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

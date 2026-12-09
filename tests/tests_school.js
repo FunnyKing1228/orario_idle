@@ -1,10 +1,10 @@
 'use strict';
-const INT_LINES = () => require('../school').INT_TALK;
+const INT_LINES = () => require('../src/school').INT_TALK;
 // 學區第一段（12-08）：預告、靠岸、參訪、接待、畢業生來應徵或加入別的眷族、開船
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_school_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), SC = require(ROOT + '/school');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), SC = require(ROOT + '/src/school');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const c = E.newChar('sc', 'sc', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = 3; c.money = 1e6; world.chars.sc = c;
@@ -88,7 +88,7 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
     t('都帶了就說明', E.command(c, { a: 'sch_intern', id: 'all' }).includes('都已經在隊上'));
     t('畫面：學生標在隊上', H.merge('worldView', c).sch.stu.filter((x) => x.inMine).length === 5);
     t('樓層照最低的', c.intern.cap === 5);
-    { const PY = require(ROOT + '/party'); PY.depart(c); const L = c.party.mem.filter((a) => a.stu);
+    { const PY = require(ROOT + '/src/party'); PY.depart(c); const L = c.party.mem.filter((a) => a.stu);
       t('出發：學生編進隊伍、有血條', L.length === 5 && L.every((a) => a.hp > 0 && a.s.maxhp > 0 && a.s.atk > 0), L.map((a) => [a.n, a.hp]));
       t('學生照自己的職責出手', L.every((a) => ['front', 'back', 'heal'].includes(a.role)));
       c.loc = { f: 3, zone: 'main' }; c.mons = []; const a0 = L[0], af0 = want[0].aff.sc;
@@ -112,7 +112,7 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   t('流派理論', E.command(c, { a: 'sch_lesson', k: 'style', how: 'p' }) === null && c.wd.schReset === 1);
   t('沒用到不能再上', E.command(c, { a: 'sch_lesson', k: 'style', how: 'p' }).includes('還沒用到'));
   // 退一點半價
-  const AR = require(ROOT + '/arts'), AD = require(ROOT + '/artsdata'); c.arts.sn = { g_block: 1 };
+  const AR = require(ROOT + '/src/arts'), AD = require(ROOT + '/src/artsdata'); c.arts.sn = { g_block: 1 };
   const m1 = c.money; AR.unlearnNode(c, 'g_block'); t('退一點半價、用掉', c.money === m1 - AD.STYLE_RESET / 2 && !c.wd.schReset, [m1 - c.money]);
   // 實戰指導
   c.wd.schP = 20; c.lv = 7; let got = false; for (let i = 0; i < 30 && !got; i++) { c.wd.schVet = null; c.wd.schP = 20; E.command(c, { a: 'sch_vet' }); got = (c.wd.schT || []).includes(SC.VET.title); }

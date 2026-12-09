@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_warlive_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), Q = require(ROOT + '/squad');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), Q = require(ROOT + '/src/squad');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const R = ['front', 'front', 'back', 'heal', 'front', 'back'];

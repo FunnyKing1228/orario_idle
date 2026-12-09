@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
-const E = require('../engine'), A = require('../arts'), D = require('../artsdata');
-const P = require('../party'), MS = require('../msword'), I = require('../instant');
+const E = require('../src/engine'), A = require('../src/arts'), D = require('../src/artsdata');
+const P = require('../src/party'), MS = require('../src/msword'), I = require('../src/instant');
 let pass = 0, fail = 0;
 const test = (name, f) => {
   try { E.setRandom(() => .55); f(); pass++; }

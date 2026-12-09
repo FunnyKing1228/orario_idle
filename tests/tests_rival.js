@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_rival_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), RV = require(ROOT + '/rival'), AR = require(ROOT + '/arts');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), RV = require(ROOT + '/src/rival'), AR = require(ROOT + '/src/arts');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const c = E.newChar('rv', 'rv', 'spear'); c.online = true; c.lastSeen = Date.now(); c.lv = 2; c.maxFloor = 8; c.sess = { start: Date.now(), secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 };
 const P = RV.RV, p0 = P.p; P.p = 1;
@@ -68,7 +68,7 @@ H.run('town', c); t('回城：算退開', c.rival.on === 0 && c.rival.n === 3 &&
   let extra = 0; for (let i = 0; i < 240; i++) { if (!has()) break; c.spawnIn = 0; c.hp = E.stats(c).maxhp; E.tickChar(c, Date.now()); extra = Math.max(extra, (c.mons || []).filter((x) => !x.rival).length); }
   t('決鬥中沒有別的怪加進來', !!m3 && extra === 0, extra); if (c.rival.on) RV.end(c, 'flee'); c.mons = []; }
 // 9c. 怪潮的樓層：一對一時整波怪也不會湧進來（以前偶爾會多 3 隻）
-{ const D = require(ROOT + '/data'), ao = D.areaOf; D.areaOf = (f, z) => ({ ...ao(f, z), tide: 1 });
+{ const D = require(ROOT + '/src/data'), ao = D.areaOf; D.areaOf = (f, z) => ({ ...ao(f, z), tide: 1 });
   c.rival.last = null; hunt(5); c.hunt = true; kill(); const m4 = has(); c.tideIn = 0;
   let extra = 0; for (let i = 0; i < 40; i++) { if (!has()) break; c.spawnIn = 99; c.hp = E.stats(c).maxhp; E.tickChar(c, Date.now()); extra = Math.max(extra, (c.mons || []).filter((x) => !x.rival).length); }
   t('怪潮樓層：決鬥中也沒有怪潮', !!m4 && extra === 0, [!!m4, extra]); if (c.rival.on) RV.end(c, 'flee'); c.mons = [];
@@ -105,5 +105,5 @@ t('血量係數加厚', P.hp >= 200);
   E.H.api.stats = fake({ atk: 10, matk: 300 }); const a = RV.make(c).maxhp; E.H.api.stats = fake({ atk: 300, matk: 10 }); const b = RV.make(c).maxhp;
   E.H.api.stats = st0; t('法杖：HP 照魔力算（跟同樣攻擊力的劍一樣耐打）', a === b && a > 10000, [a, b]); }
 // 12-09：同行的 NPC 不插手一對一
-{ const src = require('fs').readFileSync(ROOT + '/world.js', 'utf8'); t('helpTick：黑角一對一時同行的人不出手', /function helpTick[\s\S]{0,800}c\.rival && c\.rival\.on/.test(src)); }
+{ const src = require('fs').readFileSync(ROOT + '/src/world.js', 'utf8'); t('helpTick：黑角一對一時同行的人不出手', /function helpTick[\s\S]{0,800}c\.rival && c\.rival\.on/.test(src)); }
 console.log(`rival: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

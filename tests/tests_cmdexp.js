@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_cmdexp_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), CX = require(ROOT + '/cmdexp'), CMD = require(ROOT + '/command'), D = require(ROOT + '/data');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), CX = require(ROOT + '/src/cmdexp'), CMD = require(ROOT + '/src/command'), D = require(ROOT + '/src/data');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const c = E.newChar('cx', 'cx', 'sword'); c.online = true; c.lastSeen = Date.now(); c.loc = { town: true }; c.lv = 3; c.maxFloor = 20; c.money = 5e6; world.chars.cx = c;
@@ -50,7 +50,7 @@ t('商量', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan);
   t('再想想會清掉計畫', cmd({ a: 'cx_no' }) === null && !c.wd.cxPlan);
   t('再想想有日誌', c.log.slice(n0).some((l) => /【遠征】/.test(l.s || '') && /擱下/.test(l.s || '') && (l.s || '').includes(cmN)), c.log.slice(n0).map((l) => l.s));
   t('再商量一次', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan); }
-require(ROOT + '/boss')._state().alive = false; // 歌利亞已經被打倒（不然到不了 B18 以下）
+require(ROOT + '/src/boss')._state().alive = false; // 歌利亞已經被打倒（不然到不了 B18 以下）
 let to = c.wd.cxPlan.to; const m0 = c.money + (A.famState(g).fund || 0);
 t('出發', cmd({ a: 'cx_go' }) === null, cmd({ a: 'cx_go' }));
 let x = P.pexpOf(c);
@@ -60,13 +60,13 @@ t('付了錢', c.money + (A.famState(g).fund || 0) < m0);
 t('直接往最深的樓層走', c.trip && c.trip.to === 20, c.trip);
 // 5b. 歌利亞擋路：出發不要卡在地面，指揮官改帶去大廳
 { c.trip = null; c.loc = { town: true }; c.wd.pexp = null; c.solo = null; c.maxFloor = 20; for (const n of fam) { n.st = 'town'; n.sub = 0; }
-  require(ROOT + '/boss')._state().alive = true;
+  require(ROOT + '/src/boss')._state().alive = true;
   t('商量（歌利亞擋路）', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan);
   t('出發（歌利亞擋路）', cmd({ a: 'cx_go' }) === null && c.wd.pexp);
   const toHall = (c.trip && c.trip.to === 17 && c.trip.zone === 'hall') || (c.loc && c.loc.f === 17 && c.loc.zone === 'hall');
   t('歌利亞擋路：出發改去大廳、人不停在地面', toHall && !c.loc.town, [c.trip, c.loc]);
   t('有帶去大廳的命令', c.log.some((l) => /大廳/.test(l.s || '') && /歌利亞/.test(l.s || '')));
-  require(ROOT + '/boss')._state().alive = false;
+  require(ROOT + '/src/boss')._state().alive = false;
   // 清掉這趟，後面測試重新出發一次
   c.trip = null; c.loc = { town: true }; if (c.wd.pexp) { for (const id of c.wd.pexp.corps || []) { const n = P.npcById(id); if (n) { n.st = 'town'; n.sub = 0; } } c.wd.pexp = null; } c.solo = null; c.maxFloor = 20;
   t('商量（清完再出發）', cmd({ a: 'cx_ask' }) === null);
@@ -86,7 +86,7 @@ c.trip = null; c.loc = { f: 21, zone: D.FLOORS[21].areas[0].k }; c.maxFloor = 22
 for (let i = 0; i < 10; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); }
 t('還有怪的時候不下令', !c.trip); c.mons = [];
 // 6b. B17 歌利亞擋路：指揮官帶全隊進嘆息大廳
-{ const BS = require(ROOT + '/boss'); const al0 = BS._state().alive, mf0 = c.maxFloor, lh0 = c.lordHint; BS._state().alive = true;
+{ const BS = require(ROOT + '/src/boss'); const al0 = BS._state().alive, mf0 = c.maxFloor, lh0 = c.lordHint; BS._state().alive = true;
   c.trip = null; c.mons = []; c.maxFloor = 17; c.lordHint = { 17: 1 }; c.loc = { f: 17, zone: 'main' }; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
   const toHall = (c.trip && c.trip.zone === 'hall') || (c.loc.f === 17 && c.loc.zone === 'hall');
   t('歌利亞擋路：指揮官帶大家進大廳', toHall, [c.trip, c.loc]);

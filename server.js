@@ -7,8 +7,8 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const { WebSocketServer } = require('ws');
-const E = require('./engine');
-const D = require('./data');
+const E = require('./src/engine');
+const D = require('./src/data');
 const H = E.H;
 
 const PORT = Number(process.argv[2] || process.env.PORT || 8742); // fun 分支用 8742，跟原版 8740 分開
@@ -27,7 +27,7 @@ for (const f of fs.readdirSync(DATA_DIR)) {
   // 只讀角色存檔：檔名一定是 tok_xxx.json（瀏覽器 token）或 ts_xxx.json（Tailscale），world.json 之類的世界狀態不是角色
   if (!/^(tok|ts)_[a-zA-Z0-9_-]+\.json$/.test(f)) continue;
   try {
-    const c = require('./safeio').readJSON(path.join(DATA_DIR, f), f, (x) => { if (!x || !x.loc || !x.id) throw new Error('內容不完整'); }); // 主檔壞了用 .bak
+    const c = require('./src/safeio').readJSON(path.join(DATA_DIR, f), f, (x) => { if (!x || !x.loc || !x.id) throw new Error('內容不完整'); }); // 主檔壞了用 .bak
     if (!c) continue;
     c.online = false;
     // 舊存檔：safe/danger 改成新的區域代號
@@ -42,7 +42,7 @@ for (const f of fs.readdirSync(DATA_DIR)) {
     if (c.loc.trip && !c.trip) c.loc = { town: true };
     // 2026-12-06：每層一件的名品升為「神匠」（紅），帶被動
     if (!Number.isFinite(c.money)) { const v = ({ PINGU: 78000 })[c.name] || 0; console.log(`修復：${c.name} 的法利壞掉了（${c.money}），補回 ₣${v}`); c.money = v; } // 神匠強化工錢 NaN 的 bug（2026-12-06）；PINGU 照專家早上 9 點的複本補回
-    for (const it of [...(c.inv || []), ...Object.values(c.eq || {})]) { if (!it || it.q !== 'named') continue; const N = require('./items').NAMED.find((x) => x.n === it.n); if (N) { it.q = 'myth'; it.pas = N.pas; } }
+    for (const it of [...(c.inv || []), ...Object.values(c.eq || {})]) { if (!it || it.q !== 'named') continue; const N = require('./src/items').NAMED.find((x) => x.n === it.n); if (N) { it.q = 'myth'; it.pas = N.pas; } }
     world.chars[c.id] = c;
   } catch (e) { console.error('讀不到存檔', f, e.message); }
 }
@@ -124,7 +124,7 @@ E.setEmit((s, c) => say('news', '', s, c));
 H.api.say = say; // 外掛模組可以發聊天／廣播：say('news', '', 文字) 或 say('chat', 名字, 文字)
 H.run('worldLoad', DATA_DIR, world);
 // 裝備目錄和素材價格（不會變，連線時給一次）
-const I = require('./items');
+const I = require('./src/items');
 const CATALOG = { t: 'cat',
   gear: Object.entries(D.GEAR).map(([k, g]) => ({ k, n: g.n, slot: g.slot, src: g.src, cost: g.cost, need: g.need || null, sub: g.sub, form: g.slot === 'weapon' ? g.form || I.formByName(g.sub, g.n) : '', st: { ...g.fixed }, twoHand: !!(g.slot === 'weapon' && I.WEAPON_T[g.sub] && I.WEAPON_T[g.sub].twoHand),
     line: [g.sub && D.WTYPE[g.sub] ? (() => { const F = g.slot === 'weapon' && I.formsOf(g.sub).find((x) => x.k === (g.form || I.formByName(g.sub, g.n))); return F && F !== I.formsOf(g.sub)[0] ? `${F.n}（${D.WTYPE[g.sub].n}）` : D.WTYPE[g.sub].n; })() : '', ...Object.entries(g.fixed).map(([a, v]) => I.fmtStat(a, v))].filter(Boolean).join('・'),
@@ -135,7 +135,7 @@ const CATALOG = { t: 'cat',
   // 裝備屬性的名稱和單位（itemView 的 st 是原始數字）：pct 的要 ×100 顯示成 %
   aff: Object.fromEntries([...Object.keys(I.AFFIX), 'atk', 'def', 'dex', 'hp', 'block'].map((k) => { const t = I.fmtStat(k, 1); return [k, { n: t.replace(/ [+-][\d.]+%?$/, ''), pct: t.endsWith('%') }]; })),
   stones: Object.fromEntries(Object.entries(I.STONES).map(([k, x]) => [k, { n: x.n, d: x.d, cost: x.cost, pick: !!x.pick }])),
-  talent: (() => { const Q = require('./quest'); return { list: Object.fromEntries(Object.entries(Q.TALENT).map(([k, t]) => [k, { n: t.n, d: t.d, max: t.max, per: I.fmtStat(t.s === 'dropK' ? 'lure' : t.s, t.v).replace(/^\S+ /, '') }])), reset: Q.TALENT_RESET }; })(),
+  talent: (() => { const Q = require('./src/quest'); return { list: Object.fromEntries(Object.entries(Q.TALENT).map(([k, t]) => [k, { n: t.n, d: t.d, max: t.max, per: I.fmtStat(t.s === 'dropK' ? 'lure' : t.s, t.v).replace(/^\S+ /, '') }])), reset: Q.TALENT_RESET }; })(),
   wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])), wform: Object.fromEntries(Object.entries(I.WFORM).map(([k, L]) => [k, L.map((F) => [F.k, F.n])])), maxFloor: D.MAX_FLOOR,
   matPrice: Object.fromEntries(Object.values(D.DROPS).flat().map(([n, v]) => [n, Math.max(1, Math.round(v * D.VAL_K))])),
   // 訂做品質：每件配方各品質要的素材和工錢
@@ -198,7 +198,7 @@ wss.on('connection', (ws, req) => {
       if (old && old !== ws.key) setOnline(old); // 同一條連線換了身分：舊的角色要標成離線
       setOnline(ws.key);
       const c = world.chars[ws.key];
-      if (!c) return send(ws, { t: 'create', weapons: Object.entries(D.WEAP).map(([k, w]) => ({ k, n: w.n, type: D.WTYPE[w.t].n, d: D.WEAP_DESC[k] })), races: require('./race').list() });
+      if (!c) return send(ws, { t: 'create', weapons: Object.entries(D.WEAP).map(([k, w]) => ({ k, n: w.n, type: D.WTYPE[w.t].n, d: D.WEAP_DESC[k] })), races: require('./src/race').list() });
       ws.lastLog = 0;
       send(ws, { t: 'chat', l: world.chat, full: true });
       send(ws, CATALOG);

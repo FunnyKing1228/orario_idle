@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_whim_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), WD = require(ROOT + '/worlddata');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), WD = require(ROOT + '/src/worlddata');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
 const mk = (id, god) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; c.loc = { town: true }; c.maxFloor = 8; world.chars[id] = c; return c; };
@@ -52,14 +52,14 @@ t('重選餘韻', A.log.some((l) => /選好了再來找我|我不催/.test(l.s))
 t('沒發展不能重選', typeof X.whimBuy(A, 'redev') === 'string');
 { const M = mk('wm2'); M.wd.god = 'loki'; M.loc = { f: 7, zone: 'main' }; A.loc = { f: 7, zone: 'main' };
   A.wd.whim = { t: 'elite', n: 1, p: 1, f: 6, line: 'x', done: 0, wk: X.whimWk() }; A.wd.whimPts = 0;
-  const pts0 = A.wd.whimPts; require(ROOT + '/world')._whim; // ensure
+  const pts0 = A.wd.whimPts; require(ROOT + '/src/world')._whim; // ensure
   // 直接呼叫完成路徑：塞 done via kill prog
   A.wd.whim.done = 0; const before = A.wd.whimPts;
   // 用內部：whimProg path — 設 p 夠大並觸發 whimDone via kill hook
   const killN = () => { E.spawn(A, 'goblin'); const m = A.mons.pop(); m.elite = true; A.cnt.kill = (A.cnt.kill || 0) + 1; H.run('kill', A, m); };
   A.wd.whim = { t: 'elite', n: 1, p: 0, f: 6, line: 'x', done: 0, wk: X.whimWk() };
   killN();
-  const th = require(ROOT + '/world').weekTheme(require(ROOT + '/world').clock().day);
+  const th = require(ROOT + '/src/world').weekTheme(require(ROOT + '/src/world').clock().day);
   const expect = before + 2 + 1 + (th.k === 'whim' ? 1 : 0); // 基礎＋同眷族＋神意日
   t('同眷族同層完成多 1 點', A.wd.whim.done && A.wd.whimPts === expect, [A.wd.whimPts, expect, th.k, A.log.slice(-1)]);
 }

@@ -12,14 +12,14 @@ const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.error('FAIL'
 const ids = {};
 {
   process.env.DATA_DIR = DIR;
-  const E = require(ROOT + '/engine'), I = require(ROOT + '/items');
+  const E = require(ROOT + '/src/engine'), I = require(ROOT + '/src/items');
   for (const [k, w, deep] of [['rbvet', 'dagger', false], ['rbdeep', 'spear', true]]) {
     const c = E.newChar('tok_' + k, k.toUpperCase(), w);
     c.lv = 3; c.maxFloor = 25; c.money = 1e7; c.potions = 30; for (const s of E.STAT_KEYS) c.st[s] = 900;
     for (const sl of ['weapon', 'armor', 'head', 'neck', 'ring']) c.eq[sl] = I.makeItem(Math.random, { slot: sl, band: I.bandOf(20), q: 'rare', f: 20, wt: w });
     for (let i = 0; i < 6; i++) c.inv.push(I.makeItem(Math.random, { slot: ['weapon', 'armor', 'feet'][i % 3], band: I.bandOf(15), q: ['plain', 'fine', 'rare'][i % 3], f: 15, wt: w }));
     c.mats = { 哥布林的牙: 30 }; c.ws = { enh: 5 };
-    if (deep) { c.loc = { f: 20, zone: require(ROOT + '/data').areaOf(20).k }; c.state = 'hunt'; c.hunt = true; }
+    if (deep) { c.loc = { f: 20, zone: require(ROOT + '/src/data').areaOf(20).k }; c.state = 'hunt'; c.hunt = true; }
     c.hp = E.stats(c).maxhp; ids[k] = c.inv.map((x) => x.id);
     fs.writeFileSync(path.join(DIR, 'tok_' + k + '.json'), JSON.stringify({ ...c, online: false }));
   }

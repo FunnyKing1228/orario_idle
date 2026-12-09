@@ -1,7 +1,7 @@
 'use strict';
 // 存檔壞掉時用 .bak；兩個都壞就把壞檔改名留著，不會在下次存檔時蓋掉備份
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
-const ROOT = path.join(__dirname, '..'), { readJSON } = require(ROOT + '/safeio'), WS = require(ROOT + '/node_modules/ws');
+const ROOT = path.join(__dirname, '..'), { readJSON } = require(ROOT + '/src/safeio'), WS = require(ROOT + '/node_modules/ws');
 let pass = 0, fail = 0;
 const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.error('FAIL', n, info === undefined ? '' : info); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -20,7 +20,7 @@ const broken = (d) => fs.readdirSync(d).filter((f) => f.includes('.broken-'));
 // 伺服器：角色主檔壞了，玩家連上來還是原本的角色（不是被叫去重新建角）
 (async () => {
   const DIR = tmp(), PORT = Number(process.env.ORARIO_SAFEIO_TEST_PORT || 8799);
-  { process.env.DATA_DIR = DIR; const E = require(ROOT + '/engine'); const c = E.newChar('tok_safeio01', '老玩家', 'sword'); c.money = 123456;
+  { process.env.DATA_DIR = DIR; const E = require(ROOT + '/src/engine'); const c = E.newChar('tok_safeio01', '老玩家', 'sword'); c.money = 123456;
     fs.writeFileSync(path.join(DIR, 'tok_safeio01.json.bak'), JSON.stringify(c)); fs.writeFileSync(path.join(DIR, 'tok_safeio01.json'), '{"id":"tok_safeio01","na'); }
   fs.writeFileSync(path.join(DIR, 'world.json'), '{"壞掉'); // 世界也壞了、沒有備份：重新建立世界，伺服器照樣開得起來
   const srv = spawn('node', ['server.js', String(PORT)], { cwd: ROOT, env: { ...process.env, DATA_DIR: DIR, HOST: '127.0.0.1' } });

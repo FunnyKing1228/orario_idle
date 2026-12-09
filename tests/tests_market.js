@@ -2,7 +2,7 @@
 'use strict';
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_mk_tmp';
-const E = require(ROOT + '/engine'), MK = require(ROOT + '/market'), I = require(ROOT + '/items'), H = require(ROOT + '/hooks'), P = require(ROOT + '/party');
+const E = require(ROOT + '/src/engine'), MK = require(ROOT + '/src/market'), I = require(ROOT + '/src/items'), H = require(ROOT + '/src/hooks'), P = require(ROOT + '/src/party');
 let pass = 0, fail = 0;
 const t = (n, ok, info) => { if (ok) pass++; else fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${ok || info === undefined ? '' : '  ' + info}`); };
 require('fs').mkdirSync(process.env.DATA_DIR, { recursive: true });
@@ -57,7 +57,7 @@ t('畫面有完整清單', v.mk && v.mk.full && v.mk.full.list.length === 1 && !
 // 介面的最低總價（market_ui.js minOf）＝伺服器 floorOf：照預填的價格、任何數量都上得了架
 {
   const C = mk('sc'); C.maxFloor = 5; C.loc = { town: true }; C.state = 'town';
-  const mn = Object.keys(require(ROOT + '/data').DROPS).flatMap((k) => require(ROOT + '/data').DROPS[k].map((x) => x[0]))[0];
+  const mn = Object.keys(require(ROOT + '/src/data').DROPS).flatMap((k) => require(ROOT + '/src/data').DROPS[k].map((x) => x[0]))[0];
   C.mats = { [mn]: 7 }; C.ws = { enh: 5 }; C._mkV = null;
   E.command(C, { a: 'mk_open' }); const sv = H.merge('view', C), S = sv.mk && sv.mk.full && sv.mk.full.sell;
   t('上架選單有素材和石頭', !!(S && S.mat.length && S.stone.length));

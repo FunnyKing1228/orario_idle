@@ -4,7 +4,7 @@ const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_sshall_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), WD = require(ROOT + '/worlddata');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), WD = require(ROOT + '/src/worlddata');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 
 t('CAP 有 9 級', WD.CAP.length === 10 && WD.CAP[7] === 120 && WD.CAP[8] === 200 && WD.CAP[9] === 320);
@@ -23,7 +23,7 @@ const freyaN = W.npcs.filter((n) => n.fam === 'freya' && n.st !== 'dead').length
 t('洛基人數遠超 A 級上限', lokiN >= 150, lokiN);
 t('芙蕾雅人數遠超 A 級上限', freyaN >= 150, freyaN);
 t('成員上限 SS 級', (() => {
-  const src = require('fs').readFileSync(ROOT + '/world.js', 'utf8');
+  const src = require('fs').readFileSync(ROOT + '/src/world.js', 'utf8');
   // memberCap 走 CAP[hall]；hall 9 → 320 + guest
   const cap = WD.CAP[9] + 2 * (A.famState('loki').home.guest || 0);
   return cap >= 320;

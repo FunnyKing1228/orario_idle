@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_rvnpc_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-require(ROOT + '/engine'); const Wm = require(ROOT + '/world'), RV = require(ROOT + '/partydata').RIVIRA.raid;
+require(ROOT + '/src/engine'); const Wm = require(ROOT + '/src/world'), RV = require(ROOT + '/src/partydata').RIVIRA.raid;
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 Wm.ensure(); const W = Wm.W, { rvW, rvHour } = Wm._rv, HOUR = Wm.HOUR, DAY = Wm.DAY;
 const mid = W.npcs.filter((n) => n.st !== 'dead').slice(0, 6);

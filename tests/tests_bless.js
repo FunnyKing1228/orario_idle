@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_bless_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), I = require(ROOT + '/items');
+const E = require(ROOT + '/src/engine'), I = require(ROOT + '/src/items');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const c = E.newChar('bl', 'bl', 'sword'); c.loc = { town: true }; c.money = 1e9;
 let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

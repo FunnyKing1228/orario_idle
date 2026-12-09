@@ -4,9 +4,9 @@
 'use strict';
 process.env.ORARIO_SIM = '1'; // rival.js：sim 裡宿敵預設不出現
 if (process.argv.includes('--rival')) process.env.ORARIO_RIVAL = '1';
-const E = require('./engine');
-const D = require('./data');
-const AD = require('./artsdata');
+const E = require('./src/engine');
+const D = require('./src/data');
+const AD = require('./src/artsdata');
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const HOURS = Number(arg('hours', 3)), RUNS = Number(arg('runs', 3));
@@ -15,14 +15,14 @@ const POT_STOCK = Number(arg('pots', 8));
 const GEAR = arg('gear', '1') === '1';
 const MAGIC = arg('magic', '1') === '1';
 const DBG = Number(arg('dbg', 0));
-const SIZE = arg('size', '0') === '1'; const wTop = () => { const W = require('./world').W || {}; return Object.entries(W).map(([k, v]) => [k, (JSON.stringify(v) || '').length]).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, n]) => `${k}:${n}`).join(' '); }; // --size 1：每小時印存檔大小和最大的欄位
+const SIZE = arg('size', '0') === '1'; const wTop = () => { const W = require('./src/world').W || {}; return Object.entries(W).map(([k, v]) => [k, (JSON.stringify(v) || '').length]).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, n]) => `${k}:${n}`).join(' '); }; // --size 1：每小時印存檔大小和最大的欄位
 const SCAN = arg('scan', '0') === '1', BADTXT = /undefined|NaN|null|\[object|Infinity/, SCANHIT = new Map(); // --scan 1：抓紀錄裡壞掉的字串
 process.on('exit', () => { if (SCAN) { console.log(`SCAN ${SCANHIT.size} 種壞字串`); for (const v of SCANHIT.values()) console.log('  ' + v); } });
 const CASTER = arg('caster', '0') === '1';
 // --nolv 1：拿掉流派節點的等級門檻（只用來量熟練度的累積速度）
 if (arg('nolv', '0') === '1') for (const N of Object.values(AD.NODE)) N.lv = 1;
 const PARTY = Math.max(0, Math.min(3, Number(arg('party', 0)))); // 組隊：給機器人 N 位假隊友（sim 沒有 W 的名單）
-const PY = require('./party'), PD = require('./partydata'), FN = require('./fun');
+const PY = require('./src/party'), PD = require('./src/partydata'), FN = require('./src/fun');
 // 假隊友：等級跟機器人一樣，能力值總和是機器人的 85%，照 W 的比例分配（前衛劍、後衛槍、治療杖）
 const ST_W = { sword: { str: .46, end: .24, dex: .22, agi: .06, mag: .02 }, spear: { str: .36, end: .16, dex: .34, agi: .12, mag: .02 }, mage: { str: .06, end: .2, dex: .22, agi: .08, mag: .44 } };
 function fakeRoster(c) {
@@ -53,7 +53,7 @@ const BUILDS = {
 const AOE = { sword: 's_whirl', heavy: 'h_quake', spear: 'p_sweep' };
 // 機器人的戰術清單：喝藥、撤退、打斷蓄力、（治療魔法）、範圍、最強的武技／魔法、普攻
 function botGam(c) {
-  const t = c.wt, a = c.arts, n = E.H.api && require('./arts').slots(c);
+  const t = c.wt, a = c.arts, n = E.H.api && require('./src/arts').slots(c);
   const got = AD.ART_ORDER[t].filter((k) => (a.mastery[t] || 0) >= AD.ARTS[k].m);
   const intArt = got.find((k) => AD.ARTS[k].int);
   const L = [{ c: 'hpLt', x: 30, a: 'flee' }];
@@ -95,8 +95,8 @@ function run(weapon, seed) {
     E.tick(world, 0);
     if (DBG) bots.forEach((b, i) => { const c = b.c; if ((c.faintN || 0) > fl[i][0]) console.log(`FAINT ${c.wt} ${(t / 3600).toFixed(2)}h B${fl[i][1]} 最大HP${fl[i][2]} 剩藥${fl[i][3]} 精神力${fl[i][4]} 身邊${fl[i][5]}隻\n  ` + c.log.slice(-DBG).map((l) => l.s).join('\n  ')); }); // --dbg N：倒下時印最後 N 行
     for (const b of [...bots].reverse()) b.step(t);
-    if (SIZE && t % 3600 < E.TICK) for (const b of bots) { const top = Object.entries(b.c).map(([k, v]) => [k, (JSON.stringify(v) || '').length]).sort((x, y) => y[1] - x[1]).slice(0, 8); if (arg('sizek', '')) { const [o, k] = arg('sizek').split('.'); const src = o === 'W' ? (require('./world').W || {})[k] : b.c[k]; if (src && typeof src === 'object') console.log(`SIZEK ${(t / 3600).toFixed(0)}h ${arg('sizek')} ` + Object.entries(src).map(([kk, v]) => [kk, (JSON.stringify(v) || '').length]).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([kk, n]) => `${kk}:${n}`).join(' ')); } console.log(`SIZE ${b.c.wt} ${(t / 3600).toFixed(0)}h 角色 ${JSON.stringify(b.c).length}B  ` + top.map(([k, n]) => `${k}:${n}`).join(' ') + (world ? `  世界 ${JSON.stringify(require('./world').W || {}).length}B ${wTop()}` : '')); }
-    if (SCAN && t % 3600 < E.TICK) for (const b of bots) { const seen = new Set(); const walk = (o, path, d) => { if (d > 8 || o == null) return; if (typeof o === 'number') { if (!isFinite(o)) SCANHIT.set('view:' + path.replace(/\.\d+/g, '.#'), `${b.c.wt} ${(t / 3600).toFixed(0)}h view ${path} = ${o}`); return; } if (typeof o === 'string') { if (BADTXT.test(o)) SCANHIT.set('viewS:' + path.replace(/\.\d+/g, '.#'), `${b.c.wt} ${(t / 3600).toFixed(0)}h view ${path} = ${o.slice(0, 80)}`); return; } if (typeof o !== 'object' || seen.has(o)) return; seen.add(o); for (const [k, v] of Object.entries(o)) walk(v, path + '.' + k, d + 1); }; try { walk(E.view(b.c), 'v', 0); walk(require('./world')._pvp.heavyView(b.c), 'wh', 0); } catch (e) { SCANHIT.set('viewErr', `${b.c.wt} view 例外 ${e.message}`); } }
+    if (SIZE && t % 3600 < E.TICK) for (const b of bots) { const top = Object.entries(b.c).map(([k, v]) => [k, (JSON.stringify(v) || '').length]).sort((x, y) => y[1] - x[1]).slice(0, 8); if (arg('sizek', '')) { const [o, k] = arg('sizek').split('.'); const src = o === 'W' ? (require('./src/world').W || {})[k] : b.c[k]; if (src && typeof src === 'object') console.log(`SIZEK ${(t / 3600).toFixed(0)}h ${arg('sizek')} ` + Object.entries(src).map(([kk, v]) => [kk, (JSON.stringify(v) || '').length]).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([kk, n]) => `${kk}:${n}`).join(' ')); } console.log(`SIZE ${b.c.wt} ${(t / 3600).toFixed(0)}h 角色 ${JSON.stringify(b.c).length}B  ` + top.map(([k, n]) => `${k}:${n}`).join(' ') + (world ? `  世界 ${JSON.stringify(require('./src/world').W || {}).length}B ${wTop()}` : '')); }
+    if (SCAN && t % 3600 < E.TICK) for (const b of bots) { const seen = new Set(); const walk = (o, path, d) => { if (d > 8 || o == null) return; if (typeof o === 'number') { if (!isFinite(o)) SCANHIT.set('view:' + path.replace(/\.\d+/g, '.#'), `${b.c.wt} ${(t / 3600).toFixed(0)}h view ${path} = ${o}`); return; } if (typeof o === 'string') { if (BADTXT.test(o)) SCANHIT.set('viewS:' + path.replace(/\.\d+/g, '.#'), `${b.c.wt} ${(t / 3600).toFixed(0)}h view ${path} = ${o.slice(0, 80)}`); return; } if (typeof o !== 'object' || seen.has(o)) return; seen.add(o); for (const [k, v] of Object.entries(o)) walk(v, path + '.' + k, d + 1); }; try { walk(E.view(b.c), 'v', 0); walk(require('./src/world')._pvp.heavyView(b.c), 'wh', 0); } catch (e) { SCANHIT.set('viewErr', `${b.c.wt} view 例外 ${e.message}`); } }
     if (SCAN) for (const b of bots) { const L = b.c.log, from = b._scanI || 0; for (const l of L) if (l.i > from && BADTXT.test(l.s)) SCANHIT.set(l.s.replace(/\d+/g, '#'), `${b.c.wt} ${(t / 3600).toFixed(2)}h ${l.s}`); b._scanI = L.length ? L[L.length - 1].i : from; }
   }
   return bots.map((b) => b.out());
@@ -204,7 +204,7 @@ function mkBot(idx, weapon, world, now, bots) {
 // --named P：每次生怪有 P 的機率換成「特別種」（Y3 校準用：一場打多久、掉多少血、倒下幾次；不給偉業）
 const NAMED_P = Number(arg('named', 0)), NMR = [];
 if (NAMED_P > 0) {
-  const H_ = require('./hooks'), NMm = require('./named');
+  const H_ = require('./src/hooks'), NMm = require('./src/named');
   H_.on('spawned', (c, m) => {
     if (c._nm || m.rare || m.elite || Math.random() > NAMED_P) return;
     const up = NMR.length % 2 ? 2 : 1, N = { id: 'sim' + NMR.length, k: m.k, f: c.loc.f, z: c.loc.zone, up, n: '「模擬」' + m.n, until: 1e12 };

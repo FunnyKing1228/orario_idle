@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_od_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), D = require(ROOT + '/data'), SM = require(ROOT + '/smith'), F = require(ROOT + '/fun'), MK = require(ROOT + '/market'), PY = require(ROOT + '/party');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), D = require(ROOT + '/src/data'), SM = require(ROOT + '/src/smith'), F = require(ROOT + '/src/fun'), MK = require(ROOT + '/src/market'), PY = require(ROOT + '/src/party');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
 const mk = (id) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; c.loc = { town: true }; world.chars[id] = c; return c; };

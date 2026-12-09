@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_pack_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
 const mk = (id) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; world.chars[id] = c; return c; };
@@ -54,7 +54,7 @@ t('過期就不見', !W.lost.some((x) => x.id === oldId)); // 同一小時 NPC �
 for (let i = 0; i < 4; i++) { here(A, 6 + i, 'main'); A.stones = 100; faint(A); }
 t('同一個人最多留 3 個', W.lost.filter((p) => p.owner === A.id).length === 3);
 // 8. 真人組隊：隊友當場背走
-{ const CO = require(ROOT + '/coop');
+{ const CO = require(ROOT + '/src/coop');
   const C = mk('pc'), D = mk('pd');
   C.loc = { town: true }; D.loc = { town: true };
   t('組隊', !E.command(C, { a: 'c_inv', n: 'pd' }) && !E.command(D, { a: 'c_acc', g: C.coop.g }));

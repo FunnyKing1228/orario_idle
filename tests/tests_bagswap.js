@@ -2,7 +2,7 @@
 // 背包滿時撿到更好的：丟下最差的那件換上（沒鎖、沒強化、品質較低）
 const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'orario-bagswap-'));
-const E = require('../engine');
+const E = require('../src/engine');
 let pass = 0, fail = 0, seq = 0;
 const test = (n, fn) => { try { fn(); pass++; } catch (e) { console.error('FAIL', n, e.stack); fail++; } };
 const char = () => { const id = 'bs' + (++seq); return E.newChar(id, id, 'sword'); };

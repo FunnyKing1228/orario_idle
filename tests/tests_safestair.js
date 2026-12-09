@@ -1,5 +1,5 @@
 process.env.DATA_DIR = __dirname + '/P_ss_tmp';
-const R = (require('path').join(__dirname, '..') + '/');
+const R = (require('path').join(__dirname, '..', 'src') + '/');
 const E = require(R + 'engine');
 let ok = 0, bad = 0; const t = (n, v, x = '') => { if (v) ok++; else { bad++; console.log('FAIL', n, x); } };
 require(R + 'hooks').run('worldLoad', process.env.DATA_DIR, { chars: {} }); require(R + 'world').ensure();

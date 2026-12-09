@@ -3,10 +3,10 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_blessdrop_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine');
+const E = require(ROOT + '/src/engine');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 
-const src = fs.readFileSync(ROOT + '/engine.js', 'utf8');
+const src = fs.readFileSync(ROOT + '/src/engine.js', 'utf8');
 t('普通怪（非凶地）機率 0', /m\.boss \? \.12 : m\.elite \? \.08 : m\.rare \? \.05 : az\.den \? \.008 : 0/.test(src));
 t('手冊寫一般怪不掉', fs.readFileSync(ROOT + '/public/app.js', 'utf8').includes('一般怪不會掉'));
 

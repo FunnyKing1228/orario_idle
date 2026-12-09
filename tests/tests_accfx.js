@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_accfx_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), I = require(ROOT + '/items'), H = require(ROOT + '/hooks'), AX = require(ROOT + '/accfx'), AR = require(ROOT + '/arts');
+const E = require(ROOT + '/src/engine'), I = require(ROOT + '/src/items'), H = require(ROOT + '/src/hooks'), AX = require(ROOT + '/src/accfx'), AR = require(ROOT + '/src/arts');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const NEW = ['leech', 'counter', 'mpRegen', 'dropK', 'stairs', 'vsStrong', 'stRes'];
 t('七個新詞條', NEW.every((k) => I.AFFIX[k] && I.AFFIX[k].minB === 9));

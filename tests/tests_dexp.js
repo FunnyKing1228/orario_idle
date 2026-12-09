@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_dexp_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
 const mk = (id, f) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.log = []; c.loc = f ? { f, zone: 'main' } : { town: true }; c.lv = 4; c.maxFloor = 40; c.potions = 0; world.chars[id] = c; return c; };

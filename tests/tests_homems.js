@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_homems_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), WD = require(ROOT + '/worlddata');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), WD = require(ROOT + '/src/worlddata');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const mk = (id) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.loc = { town: true }; c.log = []; c.money = 1e8; world.chars[id] = c; return c; };
@@ -40,6 +40,6 @@ t('戰報寫了好處', A.log.some((l) => /像樣的家/.test(JSON.stringify(l))
 const fv = WM._pvp.heavyView(A).fams.find((f) => f.k === K);
 t('名冊上看得到名號', fv && fv.homeN === '像樣的家', fv && fv.homeN);
 // 收入加成：同一個家人、同樣亂數，有名號收入比較多（用 kitchen 那行的公式間接看 msIncK）
-const src = fs.readFileSync(ROOT + '/world.js', 'utf8');
+const src = fs.readFileSync(ROOT + '/src/world.js', 'utf8');
 t('收入、點數、稅、招募、找麻煩都接上了', ['FAM_INC * (35', 'FAM_INC * (30', '* msIncK(s) * (.85', 'msIncK(s));', 'hasMs(s, 10)) pts += 10', 'hasMs(s, 20) ? .5 : 1', '(hasMs(s, 10) ? 1 : 0)', 'if (hasMs(s, 15)) p *= .5'].every((x) => src.includes(x)));
 console.log(`homems: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

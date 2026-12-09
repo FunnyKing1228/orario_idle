@@ -1,6 +1,6 @@
 'use strict';
 // 魔法加深 M2：新魔法
-const path = (require('path').join(__dirname, '..') + '/');
+const path = (require('path').join(__dirname, '..', 'src') + '/');
 const E = require(path + 'engine'), A = require(path + 'arts'), AD = require(path + 'artsdata'), H = require(path + 'hooks');
 let R = 0.5; E.setRandom(() => R);
 let ok = 0, bad = 0; const t = (n, c, x = '') => { if (c) ok++; else { bad++; console.log('FAIL ' + n + ' ' + x); } };
@@ -46,7 +46,7 @@ for (const cat of ['elem', 'light', 'dark', 'aid', 'summon']) t('分類 ' + cat,
 { const c = mk(); const m = spawn(c); const p = P(c); c.arts.spells = ['sprite']; c.arts.mp = 999; A.cast(c, p, 'sprite', m);
   const U = A.usable(c, p, 'spell:sprite', m); t('召喚中不重叫', U === false, U); }
 // 跑一段完整的戰鬥不出錯
-{ const c = mk(); c.arts.spells = ['sprite', 'mark', 'cutter']; require('../arts').setGam(c, [{ c: 'noBuff', x: 'summon', a: 'spell:sprite' }, { c: 'always', x: null, a: 'spell:mark' }, { c: 'foes', x: 2, a: 'spell:cutter' }, { c: 'always', x: null, a: 'attack' }]);
+{ const c = mk(); c.arts.spells = ['sprite', 'mark', 'cutter']; require('../src/arts').setGam(c, [{ c: 'noBuff', x: 'summon', a: 'spell:sprite' }, { c: 'always', x: null, a: 'spell:mark' }, { c: 'foes', x: 2, a: 'spell:cutter' }, { c: 'always', x: null, a: 'attack' }]);
   let err = null; try { for (let i = 0; i < 400; i++) { if (!c.mons.length) spawn(c); c.hp = 99999; c.arts.mp = 999; E.tick({ chars: { [c.id]: c } }); } } catch (e) { err = e; } t('長戰鬥不出錯', !err, err && err.stack); }
 { const c = mk(); c.loc = { town: true }; c.money = 1e9; A.init(c);
   t('召喚之書沒有普通本', typeof H.first('command', c, { a: 'grimdraw', cat: 'summon', tier: 'plain' }) === 'string' && c.money === 1e9);

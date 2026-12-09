@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_raidlords_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), RB = require(ROOT + '/raidboss'), B = require(ROOT + '/boss'), D = require(ROOT + '/data');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), RB = require(ROOT + '/src/raidboss'), B = require(ROOT + '/src/boss'), D = require(ROOT + '/src/data');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const c = E.newChar('rl', 'rl', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = 5; c.maxFloor = 28; world.chars.rl = c;

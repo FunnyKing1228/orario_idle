@@ -1,5 +1,5 @@
 'use strict';
-const assert = require('node:assert/strict'), E=require('../engine'), A=require('../arts');
+const assert = require('node:assert/strict'), E=require('../src/engine'), A=require('../src/arts');
 let pass=0,fail=0;
 const test=(name,fn)=>{try {E.setRandom(()=>.51);fn();pass++;}catch(e){fail++;console.error('FAIL',name,e.stack);}};
 for(const w of ['dagger','staff'])for(const hp of [.01,.49,.5,.75])test(`${w}能補最後 ${hp} 點，不超報傷害`,()=>{

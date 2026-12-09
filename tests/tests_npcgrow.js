@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_npcgrow_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} }; H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
 const W = WM.W, NEED = WM._need, G = WM._grow;
@@ -19,7 +19,7 @@ t('升級後：顯示剛升級、有紀錄', v.upNew === 0 && v.lvHist.length ==
 t('升級上新聞', W.news.some((x) => x.s.includes(n.n) && /Lv\.4/.test(x.s)));
 n.exc = NEED[4] * .95; G.npcNear(n); t('快升級：記下這一級已傳過風聲', n.nearLv === 4);
 // 舊存檔換算：照比例，不會一換門檻全城一起升級
-const src = fs.readFileSync(ROOT + '/world.js', 'utf8'); t('有舊存檔換算', /needV2/.test(src) && /needV3/.test(src));
+const src = fs.readFileSync(ROOT + '/src/world.js', 'utf8'); t('有舊存檔換算', /needV2/.test(src) && /needV3/.test(src));
 // needV3：誤用 NEED0 換算過的存檔，相對進度要補回
 {
   const dir = __dirname + '/P_npcgrow_v3'; fs.mkdirSync(dir, { recursive: true }); for (const f of fs.readdirSync(dir)) fs.unlinkSync(dir + '/' + f);

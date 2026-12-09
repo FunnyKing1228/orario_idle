@@ -1,5 +1,5 @@
 // 組隊、樓層主、里維拉的機制測試（agent P）：node tests_party.js
-const path = (require('path').join(__dirname, '..') + '/');
+const path = (require('path').join(__dirname, '..', 'src') + '/');
 const fs = require('fs');
 const E = require(path + 'engine'), A = require(path + 'arts'), D = require(path + 'data');
 const P = require(path + 'party'), B = require(path + 'boss'), PD = require(path + 'partydata'), H = E.H;
@@ -22,7 +22,7 @@ let seq = 0;
 const mk = (w = 'sword', lv = 2) => {
   const c = E.newChar('pt' + (++seq), '測試' + seq, w); c.log = []; c.online = true; c.lv = lv;
   c.base = { str: 900, end: 500, dex: 600, agi: 300, mag: 100 }; c.hp = E.stats(c).maxhp; c.potions = 20; c.money = 100000; c.maxFloor = 17;
-  c.arts.nm = Object.fromEntries(Object.keys(require('../artsdata').NODE).map((k) => [k, 1e9])); // 節點熟練度全滿
+  c.arts.nm = Object.fromEntries(Object.keys(require('../src/artsdata').NODE).map((k) => [k, 1e9])); // 節點熟練度全滿
   return c;
 };
 const into = (c, f, zone) => { c.trip = null; c.loc = { f, zone }; c.state = 'hunt'; c.mons = []; c.sess = { start: 0, secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 }; c.hunt = false; };

@@ -2,7 +2,7 @@
 // 稱號總表：各系統存在 c.wd 的稱號，眷族頁一次列出來（不加能力，只是名字）
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const dir = process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'orario-titles-'));
-const E = require('../engine'), WM = require('../world');
+const E = require('../src/engine'), WM = require('../src/world');
 const world = { chars: {} }; E.H.run('worldLoad', dir, world); WM.ensure();
 let pass = 0, fail = 0;
 const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.error('FAIL', n, info === undefined ? '' : info); } };
@@ -24,9 +24,9 @@ t('伺服器「這裡的人」帶名牌', /tip: E\.H\.api\.plate/.test(fs.readFi
 t('畫面：名牌放在 title', /p\.tip \? ` title=/.test(fs.readFileSync(path.join(__dirname, '..', 'public/app.js'), 'utf8')));
 t('二つ名不混進來', !L.some((x) => x.t === (d.alias || '__')));
 // 防呆：程式裡所有「d.xxxT = d.xxxT || []」的稱號欄位都要在總表裡
-const ROOT = path.join(__dirname, '..'), src = fs.readdirSync(ROOT).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+const ROOT = path.join(__dirname, '..'), src = fs.readdirSync(path.join(ROOT, 'src')).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).join('\n');
 const fields = [...new Set([...src.matchAll(/d\.(\w+T) = d\.\1 \|\| \[\]/g)].map((m) => m[1]))];
-const listed = (fs.readFileSync(path.join(ROOT, 'world.js'), 'utf8').match(/const ALL_T = \[(.*)\];/) || ['', ''])[1];
+const listed = (fs.readFileSync(path.join(ROOT, 'src', 'world.js'), 'utf8').match(/const ALL_T = \[(.*)\];/) || ['', ''])[1];
 t('找得到稱號欄位', fields.length >= 6, fields);
 for (const f of fields) t(`稱號欄位 ${f} 有在總表裡`, listed.includes(`'${f}'`), listed);
 t('手冊有「稱號」', /\['稱號', '/.test(fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf8')));

@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_wform_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), D = require(ROOT + '/data'), I = require(ROOT + '/items'), WF = require(ROOT + '/wforms');
+const E = require(ROOT + '/src/engine'), D = require(ROOT + '/src/data'), I = require(ROOT + '/src/items'), WF = require(ROOT + '/src/wforms');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 t('五種武器都有三型', Object.keys(D.WTYPE).every((k) => I.WFORM[k] && I.WFORM[k].length === 3));
 t('非基本型都有特色、沒有負數', Object.values(I.WFORM).flatMap((L) => L.slice(1)).every((F) => F.atkK > .8 && F.atkK < 1 && Object.values(F.fx).every((v) => v > 0)));

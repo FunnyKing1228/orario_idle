@@ -4,7 +4,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_golnews_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-require(ROOT + '/engine'); const H = require(ROOT + '/hooks'), Wm = require(ROOT + '/world');
+require(ROOT + '/src/engine'); const H = require(ROOT + '/src/hooks'), Wm = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 Wm.ensure(); const W = Wm.W;
 let why = 'lose', calls = 0;
@@ -24,6 +24,6 @@ t('剛重生的窗口：不發新聞', news().length === g0);
 // 下一支遠征重新算
 W.exp.loki = { st: 'away', g17: false, passAt: 0, at: 999 }; why = 'lose'; const x0 = news().length; Wm._exp.expHour();
 t('下一支遠征：又可以發一次', news().length - x0 === 1);
-t('出發時會清掉紀錄', /e\.g17 = false; e\.golNews = null;/.test(fs.readFileSync(ROOT + '/world.js', 'utf8')));
+t('出發時會清掉紀錄', /e\.g17 = false; e\.golNews = null;/.test(fs.readFileSync(ROOT + '/src/world.js', 'utf8')));
 H.api.boss = real;
 console.log(`golnews: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

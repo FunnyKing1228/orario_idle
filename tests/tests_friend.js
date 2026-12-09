@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_friend_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), AD = require(ROOT + '/artsdata'), A = require(ROOT + '/arts'), D = require(ROOT + '/data'), BR = require(ROOT + '/branches');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), AD = require(ROOT + '/src/artsdata'), A = require(ROOT + '/src/arts'), D = require(ROOT + '/src/data'), BR = require(ROOT + '/src/branches');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 
 t('跑地圖：每層 2 秒', D.TRAVEL_PER_FLOOR === 2, D.TRAVEL_PER_FLOOR);

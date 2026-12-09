@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_magic_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), A = require(ROOT + '/arts');
+const E = require(ROOT + '/src/engine'), A = require(ROOT + '/src/arts');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const b = (lv) => A.spBase({ lv });
 t('白值 Lv1 8', b(1) === 8);
@@ -11,7 +11,7 @@ t('白值跟著等級長', b(2) > 15 && b(2) < 25 && b(3) > b(2) && b(5) > 55 &&
 const s = E.newChar('mg1', 'mg1', 'staff');
 t('法杖起家會火花', s.arts.book.includes('spark') && s.arts.spells.includes('spark'));
 t('戰術清單有火花', s.arts.gam.some((g) => g.a === 'spell:spark' && g.c === 'mpGt'));
-t('只給一次', (() => { s.arts.spells = []; s.arts.book = []; require(ROOT + '/hooks').run('init', s); return !s.arts.book.length; })());
+t('只給一次', (() => { s.arts.spells = []; s.arts.book = []; require(ROOT + '/src/hooks').run('init', s); return !s.arts.book.length; })());
 const w = E.newChar('mg2', 'mg2', 'sword');
 t('劍士不會白拿', !w.arts.book.length && !w.arts.gam.some((g) => /spell/.test(g.a)));
 // 火花的傷害：魔力 0 的新手也明顯比魔攻本身高（白值×1.0 加上去）
@@ -22,7 +22,7 @@ if (A._cast) t('火花平均傷害 ≥ 白值＋魔攻的八成', tot / 200 >= (
 t('瞬發詠唱補償 ×1', A.spChantK(0) === 1);
 t('4 秒詠唱補償 ×2.4', Math.abs(A.spChantK(4) - 2.4) < 1e-9, A.spChantK(4));
 // 魔法欄：場上怪的弱點／抗性帶給畫面（對目前目標標預估）
-{ const H = require(ROOT + '/hooks');
+{ const H = require(ROOT + '/src/hooks');
   w.mons = [{ id: 1, k: 'cgolem', n: '晶石魔像', hp: 100, maxhp: 100, def: 0, dex: 0, st: {}, atk: 1 }];
   const foe = H.merge('view', w).ax.foe;
   t('畫面有目前目標的抗／弱', foe && foe.n === '晶石魔像' && foe.res.includes('fire') && foe.weak.includes('thunder'), foe);

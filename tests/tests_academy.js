@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_academy_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), AC = require(ROOT + '/academy'), D = require(ROOT + '/data');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), AC = require(ROOT + '/src/academy'), D = require(ROOT + '/src/data');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const c = E.newChar('ac', 'ac', 'staff'); c.online = true; c.lastSeen = Date.now(); c.loc = { town: true }; c.maxFloor = 12; world.chars.ac = c;
@@ -22,7 +22,7 @@ c.book = { goblin: 50, kobold: 30, armored: 4 };
   const mag = Q.filter((q) => q.sp); // 魔物題的題目也可能提到「魔法」（怕什麼魔法），用標記分
   t('六題魔法', mag.length === 6, mag.length);
   t('會的魔法優先（法杖會火花）', mag.some((q) => q.note.includes('火花')), mag.map((q) => q.q));
-  { let bad = 0; const AD = require(ROOT + '/artsdata'); for (const k of Object.keys(AD.SPELLS)) for (const kd of ['el', 'chant', 'type']) { const q = AC.mkSQ(kd, k, Math.random); if (q && (q.a < 0 || q.opts.length !== 3 || new Set(q.opts).size !== 3)) bad++; } t('魔法題正解都在選項裡、選項不重複', bad === 0, bad); }
+  { let bad = 0; const AD = require(ROOT + '/src/artsdata'); for (const k of Object.keys(AD.SPELLS)) for (const kd of ['el', 'chant', 'type']) { const q = AC.mkSQ(kd, k, Math.random); if (q && (q.a < 0 || q.opts.length !== 3 || new Set(q.opts).size !== 3)) bad++; } t('魔法題正解都在選項裡、選項不重複', bad === 0, bad); }
   const seen = Q.filter((q) => /^(哥布林|狗頭人|硬甲獸)：/.test(q.note)).length;
   t('打過的怪優先出題', seen >= 3, seen);
   const F = AC.firstFloor(); t('最早樓層：哥布林 B1', F.goblin === 1, F.goblin);

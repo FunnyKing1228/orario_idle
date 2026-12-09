@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const E = require('../engine'), Q = require('../quest');
+const E = require('../src/engine'), Q = require('../src/quest');
 
 // 只重建要點地面按鈕時的狀態：首趟擊倒 10 隻哥布林、有待更新的力量。
 // 擊殺走任務事件；不需要連線、存檔或隨機戰鬥。

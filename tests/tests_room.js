@@ -1,6 +1,6 @@
 // 深層的隱藏房間（G-2）
 process.env.DATA_DIR = __dirname + '/P_room_tmp';
-const R = (require('path').join(__dirname, '..') + '/');
+const R = (require('path').join(__dirname, '..', 'src') + '/');
 const E = require(R + 'engine'), F = require(R + 'fun');
 require(R + 'hooks').run('worldLoad', process.env.DATA_DIR, { chars: {} }); require(R + 'world').ensure();
 let ok = 0, bad = 0; const t = (n, v, x = '') => { if (v) ok++; else { bad++; console.log('FAIL', n, x); } };

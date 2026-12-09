@@ -1,5 +1,5 @@
 process.env.DATA_DIR = __dirname + '/b5data'; require('fs').mkdirSync(process.env.DATA_DIR, { recursive: true });
-const E = require('../engine'), H = require('../hooks'), I = require('../items');
+const E = require('../src/engine'), H = require('../src/hooks'), I = require('../src/items');
 let ok = 0, bad = 0; const t = (n, v) => { if (v) ok++; else { bad++; console.log('FAIL', n); } };
 const c = E.newChar ? E.newChar('b5t', '測試', 'dagger') : null;
 t('能建角色', !!c);

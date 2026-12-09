@@ -9,11 +9,11 @@ const fs = require('fs');
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(require('path').join(process.env.DATA_DIR, f));
 
-const E = require('../engine');
-const H = require('../hooks');
-const AD = require('../artsdata');
-const A = require('../arts');
-const WM = require('../world');
+const E = require('../src/engine');
+const H = require('../src/hooks');
+const AD = require('../src/artsdata');
+const A = require('../src/arts');
+const WM = require('../src/world');
 
 const SECS = 30;
 const TICK = .5;

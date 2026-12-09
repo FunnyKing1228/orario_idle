@@ -13,12 +13,12 @@ const t = (name, ok, info) => { if (ok) pass++; else fail++; console.log(`${ok ?
 fs.rmSync(DIR, { recursive: true, force: true }); fs.mkdirSync(DIR, { recursive: true });
 {
   process.env.DATA_DIR = DIR;
-  const E = require(ROOT + '/engine');
+  const E = require(ROOT + '/src/engine');
   for (const [k, w] of [['mpg1', 'sword'], ['mpg2', 'spear']]) {
     const c = E.newChar('tok_' + k, k.toUpperCase(), w);
     c.lv = 3; c.maxFloor = 18; for (const s of E.STAT_KEYS) c.st[s] = 900;
     // 歌利亞變強了（2026-12-07）：穿一套 B18 的稀有裝備，像真的 Lv3 一樣挨得住幾拳
-    const I = require(ROOT + '/items'); for (const sl of ['weapon', 'armor', 'head', 'hands', 'feet', 'shield', 'neck', 'ear', 'ring']) c.eq[sl] = I.makeItem(Math.random, { slot: sl, band: I.bandOf(18), q: 'rare', f: 18, wt: w });
+    const I = require(ROOT + '/src/items'); for (const sl of ['weapon', 'armor', 'head', 'hands', 'feet', 'shield', 'neck', 'ear', 'ring']) c.eq[sl] = I.makeItem(Math.random, { slot: sl, band: I.bandOf(18), q: 'rare', f: 18, wt: w });
     c.loc = { f: 17, zone: 'hall' }; c.state = 'hunt'; c.hunt = true; c.potions = 50; c.hp = E.stats(c).maxhp;
     fs.writeFileSync(path.join(DIR, 'tok_' + k + '.json'), JSON.stringify({ ...c, online: false }));
   }

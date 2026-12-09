@@ -1,6 +1,6 @@
 'use strict';
 // 魔法熟練度 M3
-const path = (require('path').join(__dirname, '..') + '/');
+const path = (require('path').join(__dirname, '..', 'src') + '/');
 const E = require(path + 'engine'), A = require(path + 'arts'), AD = require(path + 'artsdata'), H = require(path + 'hooks');
 let R = 0.5; E.setRandom(() => R);
 let ok = 0, bad = 0; const t = (n, c, x = '') => { if (c) ok++; else { bad++; console.log('FAIL ' + n + ' ' + x); } };

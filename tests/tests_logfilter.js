@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_logf_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
-const E = require(ROOT + '/engine');
+const E = require(ROOT + '/src/engine');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const c = E.newChar('lf', 'lf', 'sword'); c.mons = [{ hp: 1 }];
 const L = () => c.log[c.log.length - 1].c;

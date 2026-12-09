@@ -2,7 +2,7 @@
 'use strict';
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_coop_tmp';
-const E = require(ROOT + '/engine'), P = require(ROOT + '/party'), CO = require(ROOT + '/coop');
+const E = require(ROOT + '/src/engine'), P = require(ROOT + '/src/party'), CO = require(ROOT + '/src/coop');
 let s = 7; E.setRandom(() => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648));
 let pass = 0, fail = 0;
 const t = (n, ok, info) => { if (ok) pass++; else fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${ok || info === undefined ? '' : '  ' + info}`); };
@@ -42,7 +42,7 @@ t('C 離線太久：away、離開隊伍', !C.coop && C.state === 'away' && CO.gr
 t('C 身上不再有共用的怪', !C.mons.some((m) => m.co));
 // 伺服器重開：init 清掉
 const B2 = JSON.parse(JSON.stringify(B));
-P.init(B2); require(ROOT + '/hooks').run('init', B2);
+P.init(B2); require(ROOT + '/src/hooks').run('init', B2);
 t('重開：隊伍解散、留在原地', !B2.coop && B2.loc.f === 1 && !B2.mons.some((m) => m.co), JSON.stringify(B2.coop));
 // 單人不受影響：沒有隊伍時 G 是空的
 E.command(B, { a: 'c_leave' });

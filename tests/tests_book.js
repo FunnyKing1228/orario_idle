@@ -2,7 +2,7 @@
 // 怪物手冊：打倒 5 隻以上（或學了偵查）才寫出特性、弱點、抗性
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_book_tmp';
-const E = require(ROOT + '/engine'), D = require(ROOT + '/data'), AD = require(ROOT + '/artsdata');
+const E = require(ROOT + '/src/engine'), D = require(ROOT + '/src/data'), AD = require(ROOT + '/src/artsdata');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const c = E.newChar('bk', 'bk', 'sword'); c.loc = { town: true };
 const B = () => Object.fromEntries(E.view(c).book.map((b) => [b.n, b]));

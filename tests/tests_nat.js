@@ -3,12 +3,12 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_nat_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
 const c = E.newChar('na', 'na', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; world.chars.na = c;
 H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
-const W = WM.W, X = WM._nat, WD_ = require(ROOT + '/worlddata');
+const W = WM.W, X = WM._nat, WD_ = require(ROOT + '/src/worlddata');
 const v = X.natView();
 t('五個（含歐拉麗）', v.list.length === 5 && v.list.some((x) => x.me));
 t('照國力排', v.list.every((x, i) => i === 0 || x.pow <= v.list[i - 1].pow));
@@ -22,11 +22,11 @@ t('四種交流都出現過', ['envoy', 'trade', 'duel', 'friction'].every((k) =
 t('沒有大括號殘留', !nn.some((n) => /\{\w+\}|undefined/.test(n.s)));
 const r0 = S.altena.rel; X.natEvent({ k: 'altena', t: 'envoy' }); t('使節加好感', S.altena.rel > r0 || S.altena.rel === 100);
 const r1 = S.rakia.rel; X.natEvent({ k: 'rakia', t: 'friction' }); t('摩擦降好感', S.rakia.rel < r1 || S.rakia.rel === -100);
-t('畫面資料', require(ROOT + '/world')._pvp.heavyView(c).nat.list.length === 5);
+t('畫面資料', require(ROOT + '/src/world')._pvp.heavyView(c).nat.list.length === 5);
 // ---- N2 野外大討伐 ----
-const Y = WM._wh, F = require(ROOT + '/fun');
+const Y = WM._wh, F = require(ROOT + '/src/fun');
 c.wd.god = 'hestia';
-const P2 = E.newChar('nb', 'nb', 'sword'); P2.online = true; P2.log = []; P2.loc = { town: true }; world.chars.nb = P2; WM.ensure(); P2.wd = P2.wd || {}; require(ROOT + '/world')._pvp.lightView(P2); P2.wd.god = 'loki';
+const P2 = E.newChar('nb', 'nb', 'sword'); P2.online = true; P2.log = []; P2.loc = { town: true }; world.chars.nb = P2; WM.ensure(); P2.wd = P2.wd || {}; require(ROOT + '/src/world')._pvp.lightView(P2); P2.wd.god = 'loki';
 const Ev = Y.whW(); Ev.at = W.sec - 1; Y.whHour(); t('先預告', Ev.st === 'ann');
 Ev.at = W.sec - 1; Y.whHour(); t('開始', Ev.st === 'on' && Ev.sc.orario === 0);
 c.loc = { f: 30, zone: 'x' }; for (let i = 0; i < 3000; i++) Y.whKill(c); // NPC 也有個人戰果（2026-12-07），玩家要打得夠多才穩拿第一
@@ -36,7 +36,7 @@ c.loc = { town: true }; const pc0 = Ev.pc; Y.whKill(c); t('地面不算', Ev.pc 
 for (let i = 0; i < 10; i++) Y.whHour();
 t('各國都在累積', Object.values(Ev.sc).every((v) => v > 0), JSON.stringify(Ev.sc));
 const vw = Y.whView(c); t('畫面：排名和我的名次', vw.rank.length === 5 && vw.me && vw.me.pos === 1);
-t('城鎮小卡資料', require(ROOT + '/world')._pvp.lightView(c).whOn);
+t('城鎮小卡資料', require(ROOT + '/src/world')._pvp.lightView(c).whOn);
 // 眷族的貢獻
 t('擊殺記到自己眷族', Math.round(Ev.fm.hestia) >= 400 && Ev.fm.loki >= 75, JSON.stringify({ h: Ev.fm.hestia, l: Ev.fm.loki }));
 t('城裡的基本盤也分給眷族', Object.keys(Ev.fm).length > 5 && !('thanatos' in Ev.fm));
@@ -65,7 +65,7 @@ Z.nwStart('rakia', 'war');
 t('宣戰：預告', W.nw.st === 'ann' && W.nw.foes.length === 5 && W.nw.foes[4].cap);
 t('預告時不能出陣', typeof Z.nwGo(c) === 'string');
 W.nw.at = W.sec - 1; Z.nwHour(); t('開戰', W.nw.st === 'on');
-t('城鎮小卡', require(ROOT + '/world')._pvp.lightView(c).nwOn);
+t('城鎮小卡', require(ROOT + '/src/world')._pvp.lightView(c).nwOn);
 t('出陣', Z.nwGo(c) === null && c.loc.zone === 'arena', JSON.stringify(c.loc));
 t('不能出兩次', typeof Z.nwGo(c) === 'string');
 WM._pvp.arenaEnd(c, false, '倒下'); // 0 場
@@ -119,10 +119,10 @@ t('人口有上限', n1 <= Q.POP.cap + 10, n1);
 t('有新眷族', (W.newFams || []).length >= 1, JSON.stringify(W.newFams));
 // 全部加進來之後，其他系統照常
 for (const k of Object.keys(WD_.NEWFAMS)) Q.addFam(k);
-t('新眷族在列表', require(ROOT + '/world')._pvp.heavyView(c).fams.some((f) => f.k === 'janus'));
+t('新眷族在列表', require(ROOT + '/src/world')._pvp.heavyView(c).fams.some((f) => f.k === 'janus'));
 let crash = null; try { for (let i = 0; i < 24 * 30; i++) { W.sec += 75; WM._hourly(); } } catch (e) { crash = e.stack; }
 t('跑 30 天不出錯', !crash, crash);
-c.loc = { town: true }; c.wd.god = 'janus'; let crash2 = null; try { require(ROOT + '/world')._pvp.heavyView(c); require(ROOT + '/world')._pvp.lightView(c); } catch (e) { crash2 = e.stack; }
+c.loc = { town: true }; c.wd.god = 'janus'; let crash2 = null; try { require(ROOT + '/src/world')._pvp.heavyView(c); require(ROOT + '/src/world')._pvp.lightView(c); } catch (e) { crash2 = e.stack; }
 t('加入新眷族的畫面不出錯', !crash2, crash2);
 { for (const k of Object.keys(WD_.NEWFAMS)) WM._pop.addFam(k);
   c.wd.god = 'hestia'; delete c.wd.meal; const s0 = E.stats(c); c.wd.god = 'janus'; const s1 = E.stats(c); c.wd.god = 'bellona'; const s2 = E.stats(c); c.wd.god = 'iris'; const s3 = E.stats(c);
@@ -131,7 +131,7 @@ t('加入新眷族的畫面不出錯', !crash2, crash2);
   t('新眷族的加成有效（伊里斯移動）', Math.abs(s3.travel - s0.travel - .15) < 1e-9, s0.travel + '→' + s3.travel);
   t('每個新眷族都有自己的加成', Object.values(WD_.NEWFAMS).every((f) => f.perk.n !== '新來的' && f.ps && Object.keys(f.ps).length));
   c.wd.god = 'janus'; }
-{ const R = require(ROOT + '/world')._pvp.heavyView(c).roster, me = R.find((n) => n.pc && n.me);
+{ const R = require(ROOT + '/src/world')._pvp.heavyView(c).roster, me = R.find((n) => n.pc && n.me);
   t('名冊裡有自己（真人）', !!me && me.n === c.name, R.length);
   t('名冊照等級排（殉職放最後）', R.every((n, i) => !i || (R[i - 1].dead - n.dead) < 0 || (R[i - 1].dead === n.dead && (R[i - 1].lv || 0) >= (n.lv || 0)))); }
 console.log(`nat: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

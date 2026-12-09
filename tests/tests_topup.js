@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_topup_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), D = require(ROOT + '/data'), RC = require(ROOT + '/race');
+const E = require(ROOT + '/src/engine'), D = require(ROOT + '/src/data'), RC = require(ROOT + '/src/race');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const races = RC.list().map((r) => r.k);
 t('有種族可選', races.length >= 3, races);

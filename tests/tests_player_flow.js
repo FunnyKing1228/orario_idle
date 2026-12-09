@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const dir = process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'orario-player-flow-'));
-const E = require('../engine'), A = require('../arts'), WM = require('../world'), B = require('../boss'), Q = require('../quest');
+const E = require('../src/engine'), A = require('../src/arts'), WM = require('../src/world'), B = require('../src/boss'), Q = require('../src/quest');
 const X = WM._pexp, world = {chars:{}};
 E.H.run('worldLoad', dir, world); WM.ensure();
 const dirty = new Set(); E.H.on('charDirty', c => { dirty.add(c.id); });

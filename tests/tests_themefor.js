@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_themefor_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), Wm = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), Wm = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const { themeFor, nowTip } = Wm._theme;
 const th = (k) => [1, 2, 3, 4, 5, 6, 7].map((d) => Wm.weekTheme(d)).find((x) => x.k === k);

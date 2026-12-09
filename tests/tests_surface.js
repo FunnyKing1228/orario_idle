@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_surface_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), I = require(ROOT + '/items');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), I = require(ROOT + '/src/items');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const c = E.newChar('sf', 'sf', 'sword'); c.online = true; c.loc = { town: true }; world.chars.sf = c;
@@ -26,8 +26,8 @@ t('素材進倉庫', c.mats['測試素材'] === 3, c.mats);
 t('倒下的紀錄沒寫成 B0', !c.log.some((l) => /B0/.test(l.s || l.t || JSON.stringify(l))));
 // 地城照舊會掉
 c.loc = { f: 5, zone: D_first(5) }; let got = 0; const n0 = c.inv.length;
-function D_first(f) { return require(ROOT + '/data').FLOORS[f].areas[0].k; }
-for (let i = 0; i < 2000; i++) { const m = E.spawn(c, 'goblin') || E.spawn(c, Object.keys(require(ROOT + '/data').MON)[0]); m.hp = 0; E.kill(c, m); }
+function D_first(f) { return require(ROOT + '/src/data').FLOORS[f].areas[0].k; }
+for (let i = 0; i < 2000; i++) { const m = E.spawn(c, 'goblin') || E.spawn(c, Object.keys(require(ROOT + '/src/data').MON)[0]); m.hp = 0; E.kill(c, m); }
 t('地城照樣掉裝備', c.inv.length > n0, c.inv.length - n0);
 // 一鍵賣高品質
 c.loc = { town: true }; c.inv = [];

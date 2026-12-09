@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
-const AD = require('../artsdata');
-const W = require('../weaponinstinct');
+const AD = require('../src/artsdata');
+const W = require('../src/weaponinstinct');
 let pass = 0, fail = 0;
 const test = (name, fn) => { try { fn(); pass++; } catch (e) { fail++; console.error('FAIL', name, e.stack); } };
 const weapons = ['sword', 'heavy', 'spear', 'staff'];
@@ -146,7 +146,7 @@ test('劍士裝了強化／附魔會自動補上，不用手排', () => {
   assert.equal(choose().a, 'spell:flamecoat');
   c.arts.st.infuse = { t: 20, v: 'fire', n: 5 };
   // 附魔還在：有武技就打武技，不硬丟輸出咒
-  for (const k of Object.keys(require('../artsdata').ARTS)) if (k !== 's_cross') c.arts.cd[k] = 99;
+  for (const k of Object.keys(require('../src/artsdata').ARTS)) if (k !== 's_cross') c.arts.cd[k] = 99;
   assert.equal(choose().a, 'art:s_cross');
 });
 test('流派附魔斷了會先補屬性咒，範圍夠怪才放', () => {
@@ -157,14 +157,14 @@ test('流派附魔斷了會先補屬性咒，範圍夠怪才放', () => {
   assert.equal(choose().a, 'spell:spark'); // 一隻怪：瞬發屬性攻擊補附魔
   c.arts.st.infuse = { t: 20, v: 'fire', n: 3 };
   c.mons.push({ ...tg, id: 2, hp: 50, maxhp: 100 }, { ...tg, id: 3, hp: 50, maxhp: 100 });
-  for (const k of Object.keys(require('../artsdata').ARTS)) c.arts.cd[k] = 99;
+  for (const k of Object.keys(require('../src/artsdata').ARTS)) c.arts.cd[k] = 99;
   assert.equal(choose().a, 'spell:cutter');
 });
 test('低血會自動放治療／護盾咒', () => {
   const { c, tg, choose } = ctx('heavy');
   c.arts.spells = ['aegis', 'heal'];
   c.hp = 40; tg.hp = 90;
-  for (const k of Object.keys(require('../artsdata').ARTS)) c.arts.cd[k] = 99;
+  for (const k of Object.keys(require('../src/artsdata').ARTS)) c.arts.cd[k] = 99;
   assert.equal(choose().a, 'spell:heal');
   c.arts.spells = ['aegis'];
   assert.equal(choose().a, 'spell:aegis');

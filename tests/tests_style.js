@@ -1,11 +1,11 @@
 // 流派樹擴充（agent S）的測試：node tests_style.js
-const path = (require('path').join(__dirname, '..') + '/');
+const path = (require('path').join(__dirname, '..', 'src') + '/');
 const E = require(path + 'engine'), A = require(path + 'arts'), AD = require(path + 'artsdata'), D = require(path + 'data');
 const P = require(path + 'party');
 let R = 0.5; E.setRandom(() => R);
 let ok = 0, bad = 0;
 const t = (name, cond, extra = '') => { if (cond) ok++; else bad++; console.log((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  ' + extra : '')); };
-const FULLM = () => Object.fromEntries(Object.keys(require('../artsdata').NODE).map((k) => [k, 1e9])); // 測試預設：節點熟練度全滿（V）
+const FULLM = () => Object.fromEntries(Object.keys(require('../src/artsdata').NODE).map((k) => [k, 1e9])); // 測試預設：節點熟練度全滿（V）
 const mk = (w = 'sword') => { const c = E.newChar('s' + Math.random(), 'tester', w); c.log = []; E.goDungeon(c, 1, 'main'); c.trip = null; c.loc = { f: 3, zone: 'main' }; c.state = 'hunt'; c.hunt = false; c.sess = { start: 0, secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 }; c.arts.nm = FULLM(); return c; };
 const spawn = (c, k) => { E.spawn(c, k); return c.mons[c.mons.length - 1]; };
 const last = (c, n = 4) => c.log.slice(-n).map((l) => l.s).join(' / ');
@@ -214,7 +214,7 @@ const p0 = (c) => E.stats(c);
   t('重置流派：熟練度留著', c.arts.nm.a_shadow >= N.mx * AD.RANK_AT[1] && !Object.keys(c.arts.sn).length);
   t('目錄有 Lv 門檻、熟練度表', (() => { E.command(c, { a: 'artscat' }); const cat = E.view(c).artsCat; return cat && cat.lv.g_cap === 4 && cat.lv.x_gb === 2 && cat.lv.t_gbc === 3 && cat.rankK.length === 5 && cat.mx.a_shadow > 0; })()); }
 // 升級：列出解鎖的節點
-{ const c = mk('sword'); c.tp = 9; learn(c, 'g_wall', 'g_brace'); c.lv = 2; require('../hooks').run('levelUp', c);
+{ const c = mk('sword'); c.tp = 9; learn(c, 'g_wall', 'g_brace'); c.lv = 2; require('../src/hooks').run('levelUp', c);
   t('升級：「新的流派節點解鎖了」列出有投點流派的節點', c.log.some((l) => /新的流派節點解鎖了：.*最後防線/.test(l.s)), last(c, 1)); }
 // 影盾：格擋 → 背刺必暴
 { const c = mk('sword'); SN(c, 'x_ga'); c.eq.shield = E.fromGear('buckler'); const m = spawn(c, 'orc'); m.hp = m.maxhp = 9999; m.spd = 999; m.dex = 0;

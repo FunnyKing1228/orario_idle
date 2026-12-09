@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const dir = process.env.DATA_DIR = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'falna-journey-'));
-const E = require('../engine'), F = require('../fun'), D = require('../data'), B = require('../boss');
+const E = require('../src/engine'), F = require('../src/fun'), D = require('../src/data'), B = require('../src/boss');
 const world = {chars:{}};
 E.H.run('worldLoad',dir,world); E.setRandom(()=>.51);
 let pass=0, fail=0, seq=0;
@@ -75,7 +75,7 @@ test('替隊伍打斷後撤回地面，不靠尾刀或傷害也有個人首勝',
   B._reset();let stopped=false;
   for(let i=0;i<250&&!stopped;i++){
     a.hp=support.hp=1e6;B.tick();const m=B._M();
-    if(m?.ch&&!m.ch.noInt)stopped=require('../arts').interrupt(support,m);
+    if(m?.ch&&!m.ch.noInt)stopped=require('../src/arts').interrupt(support,m);
   }
   assert.equal(stopped,true);support.loc={town:true};support.state='town';
   B.credit(a,null,100);B.defeat(a,null);

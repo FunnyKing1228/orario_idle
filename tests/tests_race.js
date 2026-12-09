@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_race_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), R = require(ROOT + '/race'), H = require(ROOT + '/hooks');
+const E = require(ROOT + '/src/engine'), R = require(ROOT + '/src/race'), H = require(ROOT + '/src/hooks');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 t('七個種族', R.ORDER.length === 7 && R.ORDER.every((k) => R.RACE[k]));
 for (const k of R.ORDER) { const g = R.RACE[k].g, s = Object.values(g).reduce((a, b) => a + b, 0); t(`${k} 成長偏重加起來是 5`, Math.abs(s - 5) < 1e-9, s); t(`${k} 偏重在 ±15% 內`, Object.values(g).every((v) => v >= .85 && v <= 1.15)); t(`${k} 固定加成沒有負的`, Object.values(R.RACE[k].s).every((v) => v > 0)); }

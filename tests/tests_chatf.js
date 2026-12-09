@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_chatf_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const out = []; E.setEmit((s, c) => out.push({ s, c }));
 const world = { chars: {} };
@@ -47,6 +47,6 @@ t('server：廣播帶分類，預設 adv', /c: c \|\| 'adv'/.test(srv) && /setEm
   t('合併的那行帶 rep（前端拿掉舊行）', d.log.at(-1).rep > 0);
   d.log.at(-1).t -= 61000; E.log(d, 'combo', '◆ 組合技・血宴！樹精', 'combo:x');
   t('超過一分鐘：另起一行', d.log.filter((l) => l.c === 'combo').length === 3);
-  const arts = fs.readFileSync(ROOT + '/arts.js', 'utf8');
+  const arts = fs.readFileSync(ROOT + '/src/arts.js', 'utf8');
   t('組合技用招式當合併鍵', /'combo:' \+ k/.test(arts) && /const log = \(c, cls, s, merge\) => E\.log\(c, cls, s, merge\)/.test(arts)); }
 console.log(`chatf: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

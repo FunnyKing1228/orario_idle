@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_fame_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
 const mk = (id, lv, mf, exc) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = lv; c.maxFloor = mf; c.exc = exc || 0; world.chars[id] = c; return c; };
@@ -22,13 +22,13 @@ const lv2 = W.npcs.find((n) => n.lv === 2 && n.fam !== 'thanatos'); t('下一級
     n4.exc = Math.max(n4.exc || 0, Math.floor(WM._need[4] * .5));
     const rf = X.rankView(fresh);
     t('剛升級不靠舊樓層擠前十', rf.me.pos > 10, JSON.stringify(rf.me));
-    const need = Math.max(WM._need[4], require(ROOT + '/fun').LV_NEED[4] || 0);
+    const need = Math.max(WM._need[4], require(ROOT + '/src/fun').LV_NEED[4] || 0);
     const nk = 4 + Math.min(.99, n4.exc / need), pk = 4 + Math.min(.98, 5 / need) + Math.min(.01, 40 / 6000);
     t('剛升級分數低於高偉業 Lv4 NPC', pk < nk, { pk, nk, n4: n4.n, n4exc: n4.exc, need });
     t('前面一名是同級', rf.me.above && rf.me.above.lv === 4, JSON.stringify(rf.me.above));
     t('下一級目標另標', rf.me.nextLv && rf.me.nextLv.lv === 5 && rf.me.nextLv.pos < rf.me.pos, JSON.stringify(rf.me.nextLv));
     // 玩家 LV_NEED 較短：若各用各的分母，exc≈個人條 1/4 就會壓過大半同級；共用分母後應還有一截同級在前面
-    fresh.exc = Math.floor(require(ROOT + '/fun').LV_NEED[4] * .25);
+    fresh.exc = Math.floor(require(ROOT + '/src/fun').LV_NEED[4] * .25);
     const mid = X.rankView(fresh), gap = mid.me.nextLv ? mid.me.pos - mid.me.nextLv.pos : 0;
     const peersAhead = mid.me.peer ? mid.me.pos - mid.me.peer.pos : 0;
     t('個人條四分之一不該貼在 Lv5 屁股後面', gap >= 20, { pos: mid.me.pos, next: mid.me.nextLv, gap, peersAhead });

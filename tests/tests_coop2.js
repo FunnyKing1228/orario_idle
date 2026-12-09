@@ -2,7 +2,7 @@
 'use strict';
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_coop2_tmp';
-const E = require(ROOT + '/engine'), CO = require(ROOT + '/coop'), F = require(ROOT + '/fun'), H = require(ROOT + '/hooks');
+const E = require(ROOT + '/src/engine'), CO = require(ROOT + '/src/coop'), F = require(ROOT + '/src/fun'), H = require(ROOT + '/src/hooks');
 let s = 11, force = null; E.setRandom(() => (force != null ? force : (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648));
 let pass = 0, fail = 0;
 const t = (n, ok, info) => { if (ok) pass++; else fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${n}${ok || info === undefined ? '' : '  ' + info}`); };

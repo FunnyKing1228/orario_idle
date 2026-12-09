@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_pexp_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
 const mk = (id, lv = 3, mf = 20) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; c.loc = { town: true }; c.lv = lv; c.maxFloor = mf; c.money = 1e6; world.chars[id] = c; return c; };
@@ -20,7 +20,7 @@ t('成立', cmd(A, { a: 'w_pexp', to: 22, sup: 120 }) === null && A.wd.pexp && A
 t('不能兩支', typeof cmd(A, { a: 'w_pexp', to: 22, sup: 40 }) === 'string');
 // 在地城裡：藥水從補給拿
 A.loc = { f: 20, zone: D_zone() }; A.potions = 0; X.pexpKill(A); t('從補給拿藥水', A.potions > 0 && A.wd.pexp.sup < 120, `${A.potions} ${A.wd.pexp.sup}`);
-function D_zone() { return require(ROOT + '/data').FLOORS[20].areas[0].k; }
+function D_zone() { return require(ROOT + '/src/data').FLOORS[20].areas[0].k; }
 // 消耗
 const s0 = A.wd.pexp.sup; A.state = 'hunt'; X.pexpHour(); t('每小時吃補給', A.wd.pexp.sup < s0);
 A.state = 'away'; const s1 = A.wd.pexp.sup; X.pexpHour(); t('離開太久不吃', A.wd.pexp.sup === s1); A.state = 'hunt';
@@ -28,8 +28,8 @@ A.state = 'away'; const s1 = A.wd.pexp.sup; X.pexpHour(); t('離開太久不吃'
 A.maxFloor = 21; A.loc = { f: 21, zone: 'x' }; X.pexpKill(A); A.loc = { town: true }; const s2 = A.wd.pexp.sup; X.pexpTown(A, false);
 t('臨時營地', A.wd.pexp.camp === 21 && A.wd.pexp.sup === s2 - X.PEXP.camp, JSON.stringify(A.wd.pexp));
 // 回營地（歌利亞活著的話過不去）
-t('歌利亞擋路', typeof X.pexpGo(A) === 'string' || require(ROOT + '/boss').passable());
-require(ROOT + '/boss')._state().alive = false;
+t('歌利亞擋路', typeof X.pexpGo(A) === 'string' || require(ROOT + '/src/boss').passable());
+require(ROOT + '/src/boss')._state().alive = false;
 const s3 = A.wd.pexp.sup; const gr = X.pexpGo(A); t('回營地', gr === null && A.trip && A.trip.to === 21 && A.trip.left <= 10 && A.wd.pexp.sup === s3 - Math.ceil(21 / 5), JSON.stringify(A.trip));
 // 抵達
 A.trip = null; A.loc = { f: 21, zone: 'x' }; A.maxFloor = 22; const mm = A.money; X.pexpKill(A);
@@ -111,14 +111,14 @@ t('隊員退出', cmd(F6, { a: 'w_pexpq' }) === null && !F6.wd.pexp && L3.wd.pex
 for (const id of ['m1', 'm2', 'm3']) cmd(mk(id), { a: 'w_pexpj', id: 'gl3' });
 t('最多 4 人', typeof cmd(mk('m4'), { a: 'w_pexpj', id: 'gl3' }) === 'string');
 // 遠征目標 B50：成功時銜接深層營地首達
-{ require(ROOT + '/boss')._state().alive = false;
+{ require(ROOT + '/src/boss')._state().alive = false;
   const D50 = mk('pd50', 5, 49); D50.money = 1e7;
   t('B50 遠征成立', cmd(D50, { a: 'w_pexp', to: 50, sup: 40 }) === null);
   D50.loc = { f: 49, zone: 'main' }; D50.maxFloor = 50; X.pexpKill(D50);
   t('B50 遠征成功銜接首達', !D50.wd.pexp && D50.b50Arr && (D50.wd.b50T || []).includes('深層營地的旅人') && D50.log.some((l) => /遠征走到了盡頭/.test(l.s)), JSON.stringify({ arr: D50.b50Arr, t: D50.wd && D50.wd.b50T }));
 }
 // 第 5 次遠征稱號
-{ require(ROOT + '/boss')._state().alive = false;
+{ require(ROOT + '/src/boss')._state().alive = false;
   const T5 = mk('pt5', 3, 20); T5.wd.pexpN = 4; T5.wd.pexpT = ['遠征的腳印']; T5.log = [];
   cmd(T5, { a: 'w_pexp', to: 21, sup: 20 }); T5.loc = { f: 20, zone: 'x' }; T5.maxFloor = 21; X.pexpKill(T5);
   t('第 5 次遠征稱號', T5.wd.pexpN === 5 && (T5.wd.pexpT || []).includes('遠征課認得的人') && T5.log.some((l) => /遠征課認得的人/.test(l.s)));
@@ -128,7 +128,7 @@ t('最多 4 人', typeof cmd(mk('m4'), { a: 'w_pexpj', id: 'gl3' }) === 'string'
   const hv = X.pexpView(T5); t('pexpView 稱號', (hv.titles || []).includes('遠征課認得的人') && hv.pexpN >= 5, hv);
 }
 // 關結算畫面：成功／失敗各一句餘韻
-{ require(ROOT + '/boss')._state().alive = false;
+{ require(ROOT + '/src/boss')._state().alive = false;
   const E1 = mk('pe1', 3, 20); cmd(E1, { a: 'w_pexp', to: 21, sup: 20 }); E1.loc = { f: 20, zone: 'x' }; E1.maxFloor = 21; X.pexpKill(E1);
   t('成功有結算', E1.wd.pexpRes && E1.wd.pexpRes.ok); E1.log = [];
   t('關結算成功餘韻', cmd(E1, { a: 'w_pexpok' }) === null && !E1.wd.pexpRes && E1.log.some((l) => /遠征回來|先去休息|回來了/.test(l.s)), E1.log.map((l) => l.s));

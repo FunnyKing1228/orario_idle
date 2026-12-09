@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_kit_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const mk = (id) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; c.loc = { town: true }; c.lv = 3; c.maxFloor = 20; c.money = 1e6; world.chars[id] = c; return c; };
@@ -31,7 +31,7 @@ t('延長許可：期限 4 天', Math.abs(B.wd.pexp.until - until0 - WM.DAY * 4)
 t('沒有搬運工：250 份不行', typeof cmd(C, { a: 'w_pexp', to: 21, sup: 250 }) === 'string');
 B.maxFloor = 20; B.loc = { f: 20, zone: 'x' }; X.pexpKill(B); B.loc = { town: true }; X.pexpTown(B, false);
 const v = WM._pvp.heavyView ? null : null; const go = Math.ceil(20 / X.PEXP.goPer / 2);
-require(ROOT + '/boss')._state().alive = false; const s2 = B.wd.pexp.sup; const gr = X.pexpGo(B);
+require(ROOT + '/src/boss')._state().alive = false; const s2 = B.wd.pexp.sup; const gr = X.pexpGo(B);
 t('測繪圖：回營地補給減半', gr === null && B.wd.pexp.sup === s2 - go, [gr, s2 - B.wd.pexp.sup, go]);
 B.trip = null; B.loc = { town: true }; X.pexpTown(B, true);
 t('信號彈：第一次倒下不失敗', !!B.wd.pexp && B.wd.pexp.flared && B.log.some((l) => l.s.includes('信號彈')));

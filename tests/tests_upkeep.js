@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_upkeep_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), U = WM._up;
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), U = WM._up;
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const c = E.newChar('up', 'up', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = 2; world.chars.up = c;
@@ -16,7 +16,7 @@ const tot = U.upkeepOf(s).reduce((a, x) => a + x.v, 0);
 U.payUpkeep('hestia', day); t('從資金扣', s.fund === 100000 - tot && !s.due && s.upLast.paid === tot, [s.fund, tot]);
 s.fund = 100; U.payUpkeep('hestia', day + 1); t('不夠就欠著', s.fund === 0 && s.due === tot - 100, s.due);
 t('寄信說欠款', c.wd.inbox.some((x) => x.s.includes('付不出設施的維護費')));
-c.wd.dc = 0; const p0 = c.potions, e0 = (c.ws && c.ws.enh) || 0; WM._pvp && H.run; require(ROOT + '/world');
+c.wd.dc = 0; const p0 = c.potions, e0 = (c.ws && c.ws.enh) || 0; WM._pvp && H.run; require(ROOT + '/src/world');
 // dailyClaim 是在 daily 裡叫的；這裡直接跑一天
 const due0 = s.due; s.fund = 0; WM.W.sec += 0; c.wd.dc = 0;
 const v = WM._pvp.heavyView(c); t('畫面：維護費清單、欠款、稅', v.my && v.my.upkeep && v.my.upkeep.tot === tot && v.my.upkeep.due === due0 && v.my.tax && v.my.tax.next > day, v.my && [v.my.upkeep, v.my.tax]);

@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_pack_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
 const c = E.newChar('xa', 'xa', 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; world.chars.xa = c;
@@ -57,12 +57,12 @@ t('信任夠：樓層主戰有異端兒幫忙', L.hp < 10000, L.hp);
 }
 // K2→G-2：信任夠告訴你縫在哪；人到位就找到
 {
-  const F = require(ROOT + '/fun');
+  const F = require(ROOT + '/src/fun');
   X.xenD(c).t = 4; X.xenD(c).room = null; c.maxFloor = 25; c.loc = { f: 20, zone: 'main' }; c.state = 'hunt'; c.mons = [];
   F.init(c); c.log = [];
   t('提示縫隙', X.xenosRoomTip(c, X.XENOS[0]) && !!X.xenD(c).room && /後面有縫/.test((c.log.slice(-1)[0] || {}).s || ''), X.xenD(c).room);
   const tip = X.xenD(c).room;
-  c.loc = { f: tip.f, zone: tip.zone === 'main' ? (D => { const F = D.FLOORS[tip.f]; const a = (F.areas || []).find((x) => x.k !== tip.zone && !x.lord); return a ? a.k : tip.zone; })(require(ROOT + '/data')) : 'main' };
+  c.loc = { f: tip.f, zone: tip.zone === 'main' ? (D => { const F = D.FLOORS[tip.f]; const a = (F.areas || []).find((x) => x.k !== tip.zone && !x.lord); return a ? a.k : tip.zone; })(require(ROOT + '/src/data')) : 'main' };
   if (c.loc.zone !== tip.zone) {
     X.xenosRoomNudge(c);
     t('錯區提一次', tip.said === 1 && c.log.some((l) => /縫隙/.test(l.s)));

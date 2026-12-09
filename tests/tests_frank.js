@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_frank_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), WD = require(ROOT + '/worlddata');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), WD = require(ROOT + '/src/worlddata');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const c = E.newChar('fr', 'fr', 'sword'); c.online = true; c.loc = { town: true }; c.log = []; world.chars.fr = c;
@@ -32,7 +32,7 @@ st.pts = 100; t('點數少就照點數', my().rank === 'H', my().rank);
 const big = Object.keys(WD.FAMS).find((k) => WD.FAMS[k].big);
 if (big) { const v = WM._pvp.heavyView(c); const f = (v.fams || []).find((x) => x.k === big); t('大眷族照點數', !f || f.rank, f && f.rank); }
 // 點數來源：捐錢 ₣2000 一點、擴建 ₣800 一點
-const src = fs.readFileSync(ROOT + '/world.js', 'utf8');
+const src = fs.readFileSync(ROOT + '/src/world.js', 'utf8');
 t('捐錢 ₣2000 一點', src.includes('famPts(d.god, v / 2000)'));
 t('擴建 ₣800 一點', src.includes('famPts(d.god, cost / 800)'));
 console.log(`frank: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

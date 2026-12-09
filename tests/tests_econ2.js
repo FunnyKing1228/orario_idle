@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_econ2_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), I = require(ROOT + '/items'), D = require(ROOT + '/data'), MS = require(ROOT + '/msword');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), I = require(ROOT + '/src/items'), D = require(ROOT + '/src/data'), MS = require(ROOT + '/src/msword');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 // 強化費
 const old = (it) => Math.round(({ plain: 80, fine: 120, rare: 240 }[it.q]) * it.band * 3 * (1 + it.plus * .5) * 1.3 ** it.plus);

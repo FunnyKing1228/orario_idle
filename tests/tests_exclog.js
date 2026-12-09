@@ -1,7 +1,7 @@
 'use strict';
 // Y1：最近的偉業（側欄點開）＋手冊「偉業」
 const ROOT = require('path').join(__dirname, '..');
-const E = require(ROOT + '/engine'), F = require(ROOT + '/fun'), fs = require('fs');
+const E = require(ROOT + '/src/engine'), F = require(ROOT + '/src/fun'), fs = require('fs');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const c = E.newChar('xl', 'xl', 'sword'); c.loc = { f: 3, zone: 'main' };
 const e0 = c.exc || 0;

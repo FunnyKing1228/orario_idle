@@ -1,7 +1,7 @@
 'use strict';
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_carry_tmp';
-const E = require(ROOT + '/engine'), P = require(ROOT + '/party'), CO = require(ROOT + '/coop');
+const E = require(ROOT + '/src/engine'), P = require(ROOT + '/src/party'), CO = require(ROOT + '/src/coop');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
 const mk = (id, w) => { const c = E.newChar(id, id, w); c.online = true; c.lastSeen = Date.now(); c.log = []; world.chars[id] = c; return c; };

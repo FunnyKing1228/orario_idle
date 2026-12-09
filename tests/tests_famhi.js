@@ -2,7 +2,7 @@
 // 加入眷族那一刻，主神說的是迎新的話（不是「回來啦」那種日常台詞）
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const dir = process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'orario-famhi-'));
-const E = require('../engine'), WM = require('../world'), WD = require('../worlddata');
+const E = require('../src/engine'), WM = require('../src/world'), WD = require('../src/worlddata');
 const world = { chars: {} }; E.H.run('worldLoad', dir, world); WM.ensure();
 let pass = 0, fail = 0;
 const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.error('FAIL', n, info === undefined ? '' : info); } };

@@ -1,5 +1,5 @@
 process.env.DATA_DIR = __dirname + '/P_dm_tmp';
-const R = (require('path').join(__dirname, '..') + '/');
+const R = (require('path').join(__dirname, '..', 'src') + '/');
 const E = require(R + 'engine'), I = require(R + 'items'), AR = require(R + 'arts');
 let ok = 0, bad = 0; const t = (n, v, x = '') => { if (v) ok++; else { bad++; console.log('FAIL', n, x); } };
 const rnd = Math.random;

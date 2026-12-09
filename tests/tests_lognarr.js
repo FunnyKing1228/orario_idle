@@ -9,7 +9,7 @@ for (const f of files) fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').f
   for (const m of L.matchAll(/（([^）（]{1,30})）[`']/g)) if (/^(帶|回地面|去|現在可以|記得|請)/.test(m[1])) hits.push(`${f}:${i + 1} （${m[1]}）`);
 });
 t('紀錄結尾沒有括號指示', !hits.length, hits);
-const W = fs.readFileSync(path.join(ROOT, 'world.js'), 'utf8');
+const W = fs.readFileSync(path.join(ROOT, 'src', 'world.js'), 'utf8');
 t('找到受困者：用敘述說要帶回地面', /得救了。」接下來得把他平安帶回地面。/.test(W));
 t('入團考驗通過：用敘述說大門敞開', /的大門也為你敞開了。/.test(W));
 console.log(`lognarr: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

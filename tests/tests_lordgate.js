@@ -4,7 +4,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_lordgate_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), D = require(ROOT + '/data'), B = require(ROOT + '/boss'), RB = require(ROOT + '/raidboss');
+const E = require(ROOT + '/src/engine'), D = require(ROOT + '/src/data'), B = require(ROOT + '/src/boss'), RB = require(ROOT + '/src/raidboss');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const mk = (f) => { const c = E.newChar('lg' + f, 'lg' + f, 'sword'); c.lv = 5; c.maxFloor = f; c.loc = { f, zone: 'main' }; c.sess = { start: Date.now(), secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 }; return c; };
 const logHas = (c, re) => c.log.some((l) => re.test(l.s || ''));

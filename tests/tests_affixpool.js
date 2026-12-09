@@ -1,7 +1,7 @@
 'use strict';
 // 深層詞條池變大；B1–18 既有槽位池不變（紅線）
 const ROOT = require('path').join(__dirname, '..');
-const I = require(ROOT + '/items');
+const I = require(ROOT + '/src/items');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const pool = (slot, b) => Object.keys(I.AFFIX).filter((k) => I.affOk(k, slot, b));
 t('B1–18 武器池仍是 8', pool('weapon', 8).length === 8, pool('weapon', 8));

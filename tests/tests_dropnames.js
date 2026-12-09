@@ -1,16 +1,16 @@
 'use strict';
 // R3：掉落的名字變成一池子（照樓層的怪和素材），屬性、亂數順序都不變
 const ROOT = require('path').join(__dirname, '..');
-const I = require(ROOT + '/items'), DN = require(ROOT + '/dropnames');
+const I = require(ROOT + '/src/items'), DN = require(ROOT + '/src/dropnames');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 // 固定種子的亂數
 const seeded = (s) => () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
 // 亂數用量不變：同一個種子，rollDrop 之後下一個亂數一樣（跟不取名的 makeItem 路徑比）
 { const r1 = seeded(7), r2 = seeded(7); let same = true;
   const orig = DN.flavor; for (let i = 0; i < 300; i++) { I.rollDrop(r1, 5, true); } 
-  require.cache[require.resolve(ROOT + '/dropnames')].exports.flavor = (it) => it.n;
+  require.cache[require.resolve(ROOT + '/src/dropnames')].exports.flavor = (it) => it.n;
   for (let i = 0; i < 300; i++) { I.rollDrop(r2, 5, true); }
-  require.cache[require.resolve(ROOT + '/dropnames')].exports.flavor = orig;
+  require.cache[require.resolve(ROOT + '/src/dropnames')].exports.flavor = orig;
   same = r1() === r2(); t('取名不吃亂數', same); }
 const all = [];
 for (const f of [1, 3, 5, 8, 12, 17, 22, 30, 40]) for (let i = 0; i < 300; i++) { const it = I.rollDrop(seeded(f * 1000 + i), f, true); if (it) all.push(it); }
@@ -23,7 +23,7 @@ const names = new Set(plain.map((x) => x.n)), bases = new Set(plain.map((x) => x
 t('名字比種類多很多', names.size > bases.size * 2, [names.size, bases.size]);
 const P5 = DN.partsAt(5);
 t('B5 的素材名來自那一層的怪', P5.includes('針兔角') && P5.includes('蜥蜴鱗'), P5);
-t('不拿耳朵、舌頭取名', !Object.keys(require(ROOT + '/data').FLOORS).some((f) => DN.partsAt(+f).some((s) => /耳朵|舌頭|鱗粉/.test(s))));
+t('不拿耳朵、舌頭取名', !Object.keys(require(ROOT + '/src/data').FLOORS).some((f) => DN.partsAt(+f).some((s) => /耳朵|舌頭|鱗粉/.test(s))));
 const withPart = plain.filter((it) => DN.partsAt(it.f).some((p) => it.n.startsWith(p))).length / plain.length;
 t('大約 3 成帶素材名', withPart > .2 && withPart < .4, withPart);
 const same = plain.filter((it) => it.n === (it.form ? it.n : base(it))).length / plain.length;

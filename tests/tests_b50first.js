@@ -5,7 +5,7 @@ process.env.DATA_DIR = __dirname + '/P_b50f_tmp';
 const fs = require('fs');
 fs.mkdirSync(process.env.DATA_DIR, { recursive: true });
 for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const world = { chars: {} };
 const mk = (id) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; c.maxFloor = 50; world.chars[id] = c; return c; };
@@ -33,9 +33,9 @@ t('第二人稱號', (B.wd.b50T || []).includes(B50.B50_TITLE));
 t('第二人不是 first', W.b50.first.id === A.id);
 t('第二人新聞較短', W.news.length > n0 && W.news.some((n) => /也走到了 B50/.test(n.s) && n.s.includes(B.name)));
 // enterFloor hook
-require(ROOT + '/boss')._state().alive = false;
+require(ROOT + '/src/boss')._state().alive = false;
 // 深層三王改成全城共用（12-09）：這裡測的是 B50 首達，先讓路上的王都倒下（NPC 遠征隊打倒的情況）
-{ const BO = require(ROOT + '/boss'), RB = require(ROOT + '/raidboss'); for (const f of [27, 37, 49]) RB._bag(f).S.bornAt = -1e12; for (const f of [27, 37, 49]) for (let i = 0; i < 200 && BO.api.alive(f); i++) BO.api.killByNpc(f, '測試'); t('路上的樓層主都倒了', [27, 37, 49].every((f) => BO.passable(f))); }
+{ const BO = require(ROOT + '/src/boss'), RB = require(ROOT + '/src/raidboss'); for (const f of [27, 37, 49]) RB._bag(f).S.bornAt = -1e12; for (const f of [27, 37, 49]) for (let i = 0; i < 200 && BO.api.alive(f); i++) BO.api.killByNpc(f, '測試'); t('路上的樓層主都倒了', [27, 37, 49].every((f) => BO.passable(f))); }
 const C = mk('bfc'); C.maxFloor = 50; C.loc = { f: 49, zone: 'main' };
 E.goDungeon(C, 50, 'camp');
 if (C.trip) { C.trip.left = 0; E.tickChar(C, Date.now()); }

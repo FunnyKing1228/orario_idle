@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_npcpals_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), Wm = require(ROOT + '/world');
+const E = require(ROOT + '/src/engine'), Wm = require(ROOT + '/src/world');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 let s = 11; E.setRandom(() => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648));
 Wm.ensure(); const W = Wm.W, P = Wm._pals;

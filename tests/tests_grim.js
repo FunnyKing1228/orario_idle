@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_grim_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), AR = require(ROOT + '/arts'), AD = require(ROOT + '/artsdata');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), AR = require(ROOT + '/src/arts'), AD = require(ROOT + '/src/artsdata');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info || ''); } };
 const mk = (id) => { const c = E.newChar(id, id, 'sword'); c.log = []; c.loc = { town: true }; AR.init(c); return c; };
 const cmd = (c, m) => H.first('command', c, m);

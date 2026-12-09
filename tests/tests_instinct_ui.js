@@ -1,7 +1,7 @@
 'use strict';
 // 在隔離的 VM 載入兩支正式腳本；只替換 DOM、localStorage 與傳輸，不啟動遊戲或讀取玩家資料。
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const D = require('../artsdata');
+const D = require('../src/artsdata');
 const scripts = ['app.js', 'arts_ui.js'].map((name) => new vm.Script(fs.readFileSync(path.join(__dirname, '../public', name), 'utf8'), { filename: name }));
 const catalog = () => ({
   arts: D.ARTS, order: D.ART_ORDER, spells: D.SPELLS, wtype: { dagger: '短刀', sword: '劍' },

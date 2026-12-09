@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_expsq_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), X = require(ROOT + '/expsquad');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), X = require(ROOT + '/src/expsquad');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const c = E.newChar('xs', 'xs', 'sword'); c.online = true; c.log = []; c.loc = { town: true }; c.lv = 3; c.maxFloor = 24; c.money = 1e7; world.chars.xs = c;
@@ -24,7 +24,7 @@ H.run('combatTick', c, p);
 t('第一次戰鬥就編隊', x.sq && x.sq.squads.length >= 2, x.sq && x.sq.squads.length);
 const duties = x.sq.squads.map((q) => q.duty);
 t('有先鋒和支援', duties.includes('van') && duties.includes('sup'), duties);
-t('指揮官是後援隊裡指揮最高的', (() => { const L = PX.corpsOf(x); const best = Math.max(...L.map((n) => require(ROOT + '/command').cmdOf(n))); return require(ROOT + '/command').cmdOf(PX.npcById(x.sq.cmdr)) === best; })());
+t('指揮官是後援隊裡指揮最高的', (() => { const L = PX.corpsOf(x); const best = Math.max(...L.map((n) => require(ROOT + '/src/command').cmdOf(n))); return require(ROOT + '/src/command').cmdOf(PX.npcById(x.sq.cmdr)) === best; })());
 t('編隊有戰報', x.sq.log[0].includes('小隊'));
 t('戰報寫你在前線', x.sq.log.some((l) => /你在前線/.test(l)));
 // 指揮＋治療餘韻：少留乾等的後備、戰鬥中會叫後輩遊擊
@@ -52,7 +52,7 @@ const V0 = X.view(c);
 t('畫面標你在前線', V0 && V0.me && V0.me.front && V0.how);
 t('先鋒小隊標守你', V0.squads.some((q) => q.cover && /先鋒/.test(q.duty)));
 t('遠征多出怪', X.capAdd(c) >= 2 && X.rateK(c) < 1, [X.capAdd(c), X.rateK(c)]);
-t('fun 合併遠征出怪', require(ROOT + '/fun').capAdd(c) >= 2);
+t('fun 合併遠征出怪', require(ROOT + '/src/fun').capAdd(c) >= 2);
 // 先鋒擋傷：受到的傷害 ×0.85，B25 以後 ×1.2
 const tk = H.mul('takenK', c, { n: 'm' }, {});
 t('B26：先鋒擋著，還是比較痛', Math.abs(tk - X.DEEP_K.dmg * X.VAN_K) < 1e-9, tk);
@@ -100,7 +100,7 @@ t('B3 輕鬆：先鋒的血還很多', x.sq.squads.find((q) => q.duty === 'van')
 const res = X.settle(x);
 t('結算有小隊戰果', res && res.kills >= 0 && 'swaps' in res);
 // B25 以後的怪出手更快
-const AR = require(ROOT + '/arts');
+const AR = require(ROOT + '/src/arts');
 // 分頭找路（12-08）：B19 以後，每個還站得住的小隊算一個你；B18 以前不變；沒遠征不變
 { const up = x.sq.squads.filter((q) => q.st !== 'down').length;
   t('B26：探索倍率＝1＋還站得住的小隊數', H.mul('exploreK', c, 26) === 1 + up, [H.mul('exploreK', c, 26), up]);

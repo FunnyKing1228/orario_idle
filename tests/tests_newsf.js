@@ -8,7 +8,7 @@ t('world_ui 有分類表', !!blk);
 const { newsG } = new Function(blk + 'return { newsG };')();
 // 伺服器端用到的新聞種類
 const kinds = new Set();
-for (const f of fs.readdirSync(ROOT).filter((x) => x.endsWith('.js'))) for (const m of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/addNews\([^;]*?, '([a-z]+)'(?:, (?:true|false))?\)/g)) kinds.add(m[1]);
+for (const f of fs.readdirSync(path.join(ROOT, 'src')).filter((x) => x.endsWith('.js'))) for (const m of fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').matchAll(/addNews\([^;]*?, '([a-z]+)'(?:, (?:true|false))?\)/g)) kinds.add(m[1]);
 t('找得到新聞種類', kinds.size >= 10, [...kinds]);
 t('每種都分到三類之一', [...kinds].every((k) => ['big', 'adv', 'mkt'].includes(newsG(k))), [...kinds].map((k) => k + ':' + newsG(k)));
 t('受傷、升級、新人算「冒險者」', ['hurt', 'lvup', 'rookie'].every((k) => newsG(k) === 'adv'));

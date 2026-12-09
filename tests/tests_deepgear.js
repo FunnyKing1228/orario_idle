@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_deepgear_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const D = require(ROOT + '/data'), E = require(ROOT + '/engine');
+const D = require(ROOT + '/src/data'), E = require(ROOT + '/src/engine');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const DEEP = { dagger: ['crabknife', 'cwolfknife', 'hellknife', 'stalkblade'], sword: ['mermsword', 'bonekingsw', 'iwyrmsword', 'fomorsword'],
   heavy: ['salamblade', 'ghoulaxe', 'udaeusblade', 'behemhammer'], spear: ['serpspear', 'amphispear', 'fwyrmspear', 'wyvernspear'] };

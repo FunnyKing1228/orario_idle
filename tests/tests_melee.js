@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_melee_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), H = require(ROOT + '/hooks'), WM = require(ROOT + '/world'), ML = require(ROOT + '/melee'), SQ = require(ROOT + '/squad');
+const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world'), ML = require(ROOT + '/src/melee'), SQ = require(ROOT + '/src/squad');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const world = { chars: {} };
 const c = E.newChar('ml', 'ml', 'sword'); c.online = true; c.lastSeen = Date.now(); c.loc = { town: true }; c.lv = 2; c.maxFloor = 12; world.chars.ml = c;
@@ -33,7 +33,7 @@ t('預告：家人收到信（陣營＋祝福石）', c.wd.inbox.some((i) => /�
 t('預告：紅藍分邊寫進場次', Ev.red && Ev.blue && Ev.red.length && Ev.blue.length && Ev.red.length + Ev.blue.length === Ev.fams.length);
 t('預告階段不能上場', typeof ML.go(c) === 'string');
 // 3. 報名（不在名單上的人不行）
-o2.wd.god = Object.keys(require(ROOT + '/worlddata').FAMS).find((k) => k !== 'thanatos' && !Ev.fams.includes(k));
+o2.wd.god = Object.keys(require(ROOT + '/src/worlddata').FAMS).find((k) => k !== 'thanatos' && !Ev.fams.includes(k));
 o2.wd.rep = {}; for (const k of Ev.fams) o2.wd.rep[k] = -20;
 t('不在名單上、也沒有交情：不能報名', /交情/.test(H.first('command', o2, { a: 'ml_sign' }) || ''));
 const host = Ev.fams.find((k) => k !== g); o2.wd.rep[host] = 10; o2.loc = { f: 3, zone: 'main' };

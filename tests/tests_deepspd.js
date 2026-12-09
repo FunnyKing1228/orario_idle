@@ -3,9 +3,9 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_deepspd_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const D = require(ROOT + '/data'), E = require(ROOT + '/engine');
+const D = require(ROOT + '/src/data'), E = require(ROOT + '/src/engine');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
-const H = require(ROOT + '/hooks'), WM = require(ROOT + '/world');
+const H = require(ROOT + '/src/hooks'), WM = require(ROOT + '/src/world');
 const c = E.newChar('sp', 'sp', 'sword'); c.log = [];
 H.run('worldLoad', process.env.DATA_DIR, { chars: { sp: c } }); WM.ensure();
 const spawnAt = (f) => { c.loc = { f, zone: D.FLOORS[f].areas[0].k }; c.mons = []; E.spawn(c); return c.mons[0]; };

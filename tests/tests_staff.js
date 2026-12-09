@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_staff_tmp';
 const fs = require('fs'); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/engine'), D = require(ROOT + '/data'), I = require(ROOT + '/items'), AD = require(ROOT + '/artsdata');
+const E = require(ROOT + '/src/engine'), D = require(ROOT + '/src/data'), I = require(ROOT + '/src/items'), AD = require(ROOT + '/src/artsdata');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 t('武器種類有法杖', D.WTYPE.staff && D.WTYPE.staff.n === '法杖' && D.WEAP.staff && D.WEAP_DESC.staff);
 t('十五招武技（S3）', AD.ART_ORDER.staff.length === 15 && AD.ART_ORDER.staff.every((k) => AD.ARTS[k] && AD.ARTS[k].w === 'staff'));
@@ -30,7 +30,7 @@ const s25 = subs(25); t('B25 會掉法杖（約 1/5）', s25.staff > 600 && s25.
 { const it = I.makeItem(R, { slot: 'weapon', sub: 'staff', band: 12, q: 'plain', f: 30 }); t('掉落的法杖帶魔法威力、精神力', it.fixed.magPct > .15 && it.fixed.mpPct > .1 && it.n.endsWith('杖'), it); }
 // 實戰：魔力彈長魔力、不長力量；武技都放得出來
 c.maxFloor = 3; c.potions = 30; c.log = []; c.online = true;
-c.arts.mastery.staff = 20000; c.arts.mp = E.stats(c).maxmp; require(ROOT + '/arts').setGam(c, [...['t_nova', 't_burst', 't_bolt'].map((k) => ({ c: 'always', x: null, a: 'art:' + k })), ...c.arts.gam]);
+c.arts.mastery.staff = 20000; c.arts.mp = E.stats(c).maxmp; require(ROOT + '/src/arts').setGam(c, [...['t_nova', 't_burst', 't_bolt'].map((k) => ({ c: 'always', x: null, a: 'art:' + k })), ...c.arts.gam]);
 const world = { chars: { st: c } }; let now = Date.now(); E.goDungeon(c, 2, 'main');
 const str0 = c.pend.str, mag0 = c.pend.mag;
 let err = null; try { for (let i = 0; i < 2400; i++) { E.tick(world, Date.now()); } } catch (e) { err = e.stack; }

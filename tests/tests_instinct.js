@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
 const dir = process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'orario-instinct-'));
-const E = require('../engine'), A = require('../arts'), AD = require('../artsdata');
+const E = require('../src/engine'), A = require('../src/arts'), AD = require('../src/artsdata');
 let pass = 0, fail = 0, seq = 0;
 const test = (name, f) => {
   try { E.setRandom(() => .55); f(); pass++; }
