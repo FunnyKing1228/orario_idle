@@ -60,7 +60,7 @@ function mix(c, k) {
   c.money -= R.cost;
   const o = mixOut(c, R), M = mx(c);
   M.st[k] = (M.st[k] || 0) + o; c.mixN = (c.mixN || 0) + 1;
-  X.log(c, 'loot', `你在爐子前守了一整個下午，調出${R.n} ×${o}。（現在有 ${M.st[k]} 瓶）`);
+  X.log(c, 'loot', `【調合】你在爐子前守了一整個下午，調出${R.n} ×${o}。（現在有 ${M.st[k]} 瓶）`);
   if (MIX_STEP.includes(c.mixN)) X.log(c, 'feat', '手越來越穩了。同樣的素材，現在能多調出一瓶。');
   // 調合累積稱號（不加成長）
   const MIX_TITLE = [[5, '調過藥的人'], [20, '迪安凱特認得的藥師']];

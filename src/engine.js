@@ -942,7 +942,7 @@ function craftGear(c, k, q = 'plain', picks) {
   for (const [n, x] of Object.entries(need)) { c.mats[n] -= x; if (!c.mats[n]) delete c.mats[n]; }
   const it = buildCraft(c, k, q, picks);
   c.money -= cost; c.inv.push(it); c.invVer++;
-  log(c, q === 'plain' ? 'loot' : `loot rare q-${q}`, SM.has(c, 'smith') ? `你在工坊借了爐子，親手打好了 ${it.n}（${D.CRAFT_Q[q].n}）。` : `鐵匠替你做好了 ${it.n}（${D.CRAFT_Q[q].n}），放進背包了。`);
+  log(c, q === 'plain' ? 'loot' : `loot rare q-${q}`, SM.has(c, 'smith') ? `【訂做】你在工坊借了爐子，親手打好了 ${it.n}（${D.CRAFT_Q[q].n}）。` : `【訂做】鐵匠替你做好了 ${it.n}（${D.CRAFT_Q[q].n}），放進背包了。`);
   return null;
 }
 
