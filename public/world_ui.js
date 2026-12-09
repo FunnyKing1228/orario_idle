@@ -669,12 +669,12 @@
       for (const t of my.scout) {
         const odds = Object.entries(t.w).map(([l, w]) => `Lv.${l} ${w}%`).join('・');
         h += `<div class="grow"><div><b>${esc(t.n)}</b> <span class="small">₣${fmt(t.cost)}</span><div class="dim small">${esc(t.d)}</div><div class="dim small">${odds}${t.pity ? `・再 ${t.pity} 次內必有 Lv.4 以上` : ''}</div></div>
-          <div class="gact"><button class="btn small" data-wa="w_scout" data-wk="${t.k}" data-wc="${t.cost}" data-wn="${esc(t.n)}" ${dis(full2 || my.fund + v.money < t.cost, full2 ? '本部住不下了（應徵的人也算）' : '眷族資金加你的錢都不夠')}>找一次</button></div></div>`;
+          <div class="gact"><button class="btn small" data-wa="w_scout" data-wk="${t.k}" data-wc="${t.cost}" data-wn="${esc(t.n)}" ${dis(full2 || my.fund + v.money < t.cost, full2 ? '本部住不下了（應徵的人也算）' : '眷族資金加你的錢都不夠')}>找一次</button><button class="btn small" data-wa="w_scout10" data-wk="${t.k}" data-wc="${t.cost}" data-wn="${esc(t.n)}" ${dis(full2 || my.fund + v.money < t.cost, full2 ? '本部住不下了（應徵的人也算）' : '眷族資金加你的錢都不夠')}>找10次</button></div></div>`;
       }
       h += '</div>';
     }
     if (my.apps.length) {
-      h += '<div class="wfam">';
+      h += `<div class="row"><button class="btn small" data-wa="w_reject_all" data-wk="${my.apps.length}">一次婉拒</button><span class="dim small">把現在 ${my.apps.length} 位應徵者全部打發走</span></div><div class="wfam">`;
       for (const a of my.apps) h += `<div class="wfm app${a.lv >= 3 ? ' hi' : ''}"><div class="wch">${a.scout ? `<span class="gold">${'★'.repeat(a.lv)}</span> ` : ''}${a.sch ? `<span class="gold small">［學區・${esc(a.sch)}］</span> ` : ''}${a.alias ? `<span class="gold">「${esc(a.alias)}」</span>` : ''}<b>${esc(a.n)}</b><span class="wrole ${ROLE_CLS[a.role] || ''}">${esc(a.rn)}</span><span class="sp"></span><span class="small">Lv.<b>${a.lv}</b></span></div>
         <div class="dim small">${esc(a.wt)}・${esc(a.pers)}・能力 Σ${fmt(a.pw)}</div><div class="wq">「${esc(a.intro)}」</div><div class="dim small">${esc(a.style)}</div>
         <div class="row"><button class="btn small" data-wa="w_hire" data-wid="${a.id}" ${dis(full, '本部住不下了：擴建本部或客房')}>收下</button><button class="btn small" data-wa="w_reject" data-wid="${a.id}">婉拒</button><span class="dim small">剩 ${mins(a.left)}</span></div></div>`;
@@ -1284,8 +1284,10 @@
         if (confirm(`加入這支遠征${sup ? `，多帶 ${sup} 份補給` : ''}？${e?.left != null ? `\n期限剩約現實 ${e.left} 分鐘，離線也照走。` : ''}`)) cmd('w_pexpj', { id: d.wid, sup }); return; }
       case 'w_job': return cmd('w_job', { id: d.wid, job: d.wk });
       case 'w_hire': case 'w_reject': return cmd(a, { id: d.wid });
+      case 'w_reject_all': if (confirm(`一次婉拒現在所有應徵者（${d.wk} 人）？`)) cmd('w_reject_all'); return;
       case 'w_dismiss': if (confirm(`請 ${d.wk} 離開眷族？\n他會改宗到別的小眷族，對你的好感度會下降。`)) cmd('w_dismiss', { id: d.wid }); return;
       case 'w_scout': if (confirm(`花 ₣${fmt(+d.wc)} 透過「${d.wn}」找人？\n先從眷族資金扣，不夠的自己出。`)) cmd('w_scout', { k: d.wk }); return;
+      case 'w_scout10': if (confirm(`最多花 ₣${fmt(+d.wc * 10)} 透過「${d.wn}」找 10 次？\n先從眷族資金扣，不夠的自己出。中途錢不夠或住滿會停，並一次彙整結果。`)) cmd('w_scout10', { k: d.wk }); return;
       case 'w_recruit': if (confirm(`花 ₣${fmt(+d.wk)} 在公會貼招募告示？\n先從眷族資金扣，不夠的自己出。半天內會有人來應徵。`)) cmd('w_recruit'); return;
       case 'w_war': if (d.wk === 'refuse' && !confirm(`拒絕戰爭遊戲，賠 ₣${fmt(Math.round(((OI.V && OI.V.world.war) || {}).prize / 2 || 0))}？\n拒絕要付一半的賭注當賠款。`)) return; return cmd('w_war', { ans: d.wk });
       case 'w_nwsign': cmd('w_nwsign'); return;

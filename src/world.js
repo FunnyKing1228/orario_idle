@@ -3738,7 +3738,7 @@ function cmd(c, m) {
     case 'w_escq': { if (!d.esc) return null; if (!c.loc.town) return '要回到地面才能放棄。'; escQuit(c); return null; }
     case 'w_eschand': return escHand(c, String(m.id));
     case 'w_heal': case 'w_feast': return expnCmd(c, a, m);
-    case 'w_job': case 'w_jobauto': case 'w_recruit': case 'w_scout': case 'w_hire': case 'w_reject': case 'w_dismiss': case 'w_store':
+    case 'w_job': case 'w_jobauto': case 'w_recruit': case 'w_scout': case 'w_scout10': case 'w_hire': case 'w_reject': case 'w_reject_all': case 'w_dismiss': case 'w_store':
       return famCmd(c, d, a, m, n);
     case 'w_pot': {
       const e = inTownOnly(c); if (e) return e;
@@ -3994,21 +3994,49 @@ function famCmd(c, d, a, m, n) {
     A.log(c, 'sys', `你在公會的布告欄貼了${famN(g)}的招募告示（₣${fmt(cost)}${fromMe ? `，其中 ₣${fmt(fromMe)} 是你自己出的` : ''}）。幾個小時內應該會有人來。`);
     return null;
   }
-  if (a === 'w_scout') {
+  if (a === 'w_scout' || a === 'w_scout10') {
     const T = SCOUT[String(m.k)]; if (!T) return '沒有這種找人的門路。';
-    if (npcMembers(g).length + s.apps.length >= memberCap(g)) return `本部住不下了（上限 ${memberCap(g)} 人，應徵的人也算）。先擴建本部，或婉拒幾個應徵的人。`;
-    const fromFund = Math.min(s.fund, T.cost), fromMe = T.cost - fromFund;
-    if (c.money < fromMe) return `${T.n}要 ₣${fmt(T.cost)}（眷族資金 ₣${fmt(s.fund)} 不夠，差額 ₣${fmt(fromMe)} 要自己出）。`;
-    s.fund -= fromFund; c.money -= fromMe;
-    const P = (c.wd.scoutP = c.wd.scoutP || {}); P[m.k] = (P[m.k] || 0) + 1;
-    let lv = 1; { const E = Object.entries(T.w), tot = E.reduce((x, [, w]) => x + w, 0); let q = rnd() * tot; for (const [l, w] of E) { if ((q -= w) < 0) { lv = +l; break; } } }
-    if (T.pity && lv < 4 && P[m.k] >= T.pity) lv = 4;
-    if (lv >= 4) P[m.k] = 0;
+    const times = a === 'w_scout10' ? 10 : 1;
+    const cap = memberCap(g);
+    if (npcMembers(g).length + s.apps.length >= cap) return `本部住不下了（上限 ${cap} 人，應徵的人也算）。先擴建本部，或婉拒幾個應徵的人。`;
+    const fromFund0 = Math.min(s.fund, T.cost), fromMe0 = T.cost - fromFund0;
+    if (c.money < fromMe0) return `${T.n}要 ₣${fmt(T.cost)}（眷族資金 ₣${fmt(s.fund)} 不夠，差額 ₣${fmt(fromMe0)} 要自己出）。`;
+    const P = (c.wd.scoutP = c.wd.scoutP || {});
     const needHeal = npcMembers(g).filter((n) => n.role === 'heal').length < Math.max(1, Math.ceil(npcMembers(g).length / 6));
-    const ap = makeScouted(g, lv, needHeal); s.apps.push(ap);
-    const star = '★'.repeat(lv);
-    A.log(c, lv >= 3 ? 'loot q-named' : lv >= 2 ? 'loot q-rare' : 'loot ev', `【${T.n}】${star} ${ap.alias ? `「${ap.alias}」` : ''}${ap.n}（Lv.${lv}・${WD.WEAPN[ap.wt]}・${WD.ROLEN[ap.role]}）想見你一面。「${ap.intro}」${needHeal && ap.role === 'heal' ? '（剛好缺治療）' : ''}`);
-    if (lv >= 4) addNews(`有人看到 Lv.${lv} 的${ap.alias ? `「${ap.alias}」` : ''}${ap.n} 出入${famN(g)}的本部。`, 'fam', true);
+    const found = []; let spent = 0; let stop = '';
+    for (let i = 0; i < times; i++) {
+      if (npcMembers(g).length + s.apps.length >= cap) { stop = 'full'; break; }
+      const fromFund = Math.min(s.fund, T.cost), fromMe = T.cost - fromFund;
+      if (c.money < fromMe) { stop = 'money'; break; }
+      s.fund -= fromFund; c.money -= fromMe; spent += T.cost;
+      P[m.k] = (P[m.k] || 0) + 1;
+      let lv = 1; { const E = Object.entries(T.w), tot = E.reduce((x, [, w]) => x + w, 0); let q = rnd() * tot; for (const [l, w] of E) { if ((q -= w) < 0) { lv = +l; break; } } }
+      if (T.pity && lv < 4 && P[m.k] >= T.pity) lv = 4;
+      if (lv >= 4) P[m.k] = 0;
+      const ap = makeScouted(g, lv, needHeal); s.apps.push(ap); found.push(ap);
+      if (lv >= 4) addNews(`有人看到 Lv.${lv} 的${ap.alias ? `「${ap.alias}」` : ''}${ap.n} 出入${famN(g)}的本部。`, 'fam', true);
+    }
+    if (!found.length) return stop === 'money'
+      ? `${T.n}要 ₣${fmt(T.cost)}（眷族資金 ₣${fmt(s.fund)} 不夠，差額 ₣${fmt(T.cost - Math.min(s.fund, T.cost))} 要自己出）。`
+      : `本部住不下了（上限 ${cap} 人，應徵的人也算）。先擴建本部，或婉拒幾個應徵的人。`;
+    if (times === 1) {
+      const ap = found[0], lv = ap.lv, star = '★'.repeat(lv);
+      A.log(c, lv >= 3 ? 'loot q-named' : lv >= 2 ? 'loot q-rare' : 'loot ev', `【${T.n}】${star} ${ap.alias ? `「${ap.alias}」` : ''}${ap.n}（Lv.${lv}・${WD.WEAPN[ap.wt]}・${WD.ROLEN[ap.role]}）想見你一面。「${ap.intro}」${needHeal && ap.role === 'heal' ? '（剛好缺治療）' : ''}`);
+      return null;
+    }
+    const byLv = {}; for (const ap of found) byLv[ap.lv] = (byLv[ap.lv] || 0) + 1;
+    const odds = Object.keys(byLv).sort((a, b) => +a - +b).map((l) => `Lv.${l}×${byLv[l]}`).join('・');
+    const hi = found.filter((ap) => ap.lv >= 3).map((ap) => `${'★'.repeat(ap.lv)}${ap.alias ? `「${ap.alias}」` : ''}${ap.n}`).slice(0, 4);
+    const why = stop === 'money' ? `錢只夠找 ${found.length} 次` : stop === 'full' ? `本部住滿，只找了 ${found.length} 次` : `找了 ${found.length} 次`;
+    const tag = found.some((ap) => ap.lv >= 4) ? 'loot q-named' : found.some((ap) => ap.lv >= 3) ? 'loot q-rare' : 'loot ev';
+    A.log(c, tag, `【${T.n}】${why}（共 ₣${fmt(spent)}）：${odds}${hi.length ? `。較強的：${hi.join('、')}${found.filter((ap) => ap.lv >= 3).length > hi.length ? '…' : ''}` : ''}。`);
+    return null;
+  }
+  if (a === 'w_reject_all') {
+    if (!s.apps.length) return '現在沒有人在應徵。';
+    const n = s.apps.length, names = s.apps.slice(0, 3).map((x) => x.n);
+    s.apps = [];
+    A.log(c, 'sys', `你一次婉拒了 ${n} 位應徵者（${names.join('、')}${n > 3 ? '…' : ''}）。「……我知道了。」`);
     return null;
   }
   if (a === 'w_hire' || a === 'w_reject') {
