@@ -14,15 +14,15 @@ const BROS = [
   { id: 'grer', n: '格雷爾', w: '大劍', role: 'read' },
 ];
 const MUL = {
-  bros: { hp: 260, hit: .045, spd: .24, dex: 1.1, hitCap: .024, combo: .11 },
+  bros: { hp: 300, hit: .05, spd: .28, dex: 1.15, hitCap: .028, combo: .13 },
   ryu: { hp: 420, hit: .095, spd: 1.1, dex: 1.35, hitCap: .11, wind: .12 },
   ottar: { hp: 580, hit: .105, spd: .85, dex: 1.2, hitCap: .13, vini: .2, regen: .006 },
 };
-// 關卡強度下限（照 Lv）：弱機體不會遇到「跟著變弱」的對手；強機體仍會被自己的戰力再往上抬
+// 關卡強度下限（照 Lv）：弱機體不會遇到「跟著變弱」的對手；超過下限只吃 OVER 比例
 const FLOOR = {
-  4: { out: 14000, hp: 9000, spd: 220, dex: 180 },
-  5: { out: 22000, hp: 14000, spd: 260, dex: 220 },
-  6: { out: 36000, hp: 22000, spd: 300, dex: 260 },
+  4: { out: 15500, hp: 10000, spd: 240, dex: 200 },
+  5: { out: 24000, hp: 15000, spd: 280, dex: 240 },
+  6: { out: 38000, hp: 24000, spd: 320, dex: 280 },
 };
 const G = (c) => (c.lvGate = c.lvGate || { cleared: {}, hinted: {}, loses: {}, cdUntil: 0 });
 const cleared = (c, fromLv) => !!(G(c).cleared && G(c).cleared[fromLv]);
@@ -40,11 +40,19 @@ function onExc(c) {
   g.hinted[c.lv] = 1; const msg = `【升級試煉】偉業只差最後一截。${gate.wait}（前往 B${gate.floor}）`;
   H.api.log(c, 'feat', msg); const d = c.wd || (c.wd = {}); d.inbox = d.inbox || []; d.inbox.unshift({ t: Date.now(), s: msg, c: 'feat' }); d.inbox = d.inbox.slice(0, 20); d.ver = (d.ver || 0) + 1;
 }
+// 下限保底；超過下限只吃一部分超額（OVER），否則越練對手越強、永遠 0%
+const OVER = .28;
+function blend(raw, floor) { return floor + Math.max(0, raw - floor) * OVER; }
 function scaleBase(c) {
   const p = H.api.stats(c);
   const raw = Math.max(80, p.atk, p.matk || 0) * Math.max(1, Math.min(2.4, (p.spd || 100) / 200));
   const fl = FLOOR[c.lv] || FLOOR[4];
-  return { p, out: Math.max(raw, fl.out), fl, refHp: Math.max(p.maxhp, fl.hp), refSpd: Math.max(p.spd || 40, fl.spd), refDex: Math.max(p.dex || 40, fl.dex) };
+  return {
+    p, out: blend(raw, fl.out), fl,
+    refHp: blend(p.maxhp, fl.hp),
+    refSpd: blend(p.spd || 40, fl.spd),
+    refDex: blend(p.dex || 40, fl.dex),
+  };
 }
 function spawnOne(c, name, kind, mul, extra = {}) {
   const { p, out, fl, refHp, refSpd, refDex } = scaleBase(c); const m = H.api.spawnK(c, 'lvgate'); if (!m) return null;
