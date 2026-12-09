@@ -18,5 +18,6 @@ alwaysApply: true
 - **功能做完、測過就立刻 `git commit`**，不要等到使用者提醒。
 - 不要把可獨立入庫的改動長期留在工作區或 `git stash`。
 - Commit 訊息用繁中、寫「為什麼」；一次一事，避免把無關改動捆在一起。
-- 不要 `push --force`、不要改 git config；使用者沒叫就不要 push。
-- 若發現先前做過的功能不在版庫（例如檔案失踪），先從 transcript／stash／reflog 救回並 **立刻 commit**，再繼續別的事。
+- **commit 後立刻 `git push origin fun`**（或目前追蹤的遠端分支），讓另一邊 pull 看得到；只 commit 不 push 一樣會被蓋掉。
+- 不要 `push --force`、不要改 git config。
+- 若發現先前做過的功能不在版庫（例如檔案失踪），先從 transcript／stash／reflog 救回並 **立刻 commit＋push**，再繼續別的事。
