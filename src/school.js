@@ -72,7 +72,9 @@ function leave(sc, day) {
     const best = Object.entries(s.aff).sort((x, y) => y[1] - x[1]).map(([id, v]) => ({ c: A.chars().find((o) => o.id === id), v })).find((x) => x.c && x.v >= SCH.need && A.wdOf(x.c).god);
     if (best) {
       const g = A.wdOf(best.c).god, F = A.famState(g);
-      const app = { id: 'r' + (++W.seq), n: s.n, lv: s.lv, wt: s.wt, pers: s.pers, role: s.role, style: WD.STYLE_ROOKIE[s.wt], exc: 0,
+      const G = require('./world')._npcGear;
+      const app = { id: 'r' + (++W.seq), n: s.n, lv: s.lv, wt: s.wt, pers: s.pers, role: s.role, style: WD.STYLE_ROOKIE[s.wt],
+        exc: G.rollNpcExc(s.lv, 'recruit'), gq: G.rollNpcGearQ(s.lv, 'recruit', 'sch' + W.seq), scoutCh: 'recruit',
         intro: `學區的時候受您照顧了。${s.learn ? `實習的時候看您用${wtN(s.learn)}，我偷偷練了很久。` : ''}我畢業了——請讓我加入${A.famN(g)}！`, until: W.sec + A.DAY * SCH.applyDays, sch: sc.yr, pot: s.pot, potN: POT[s.pot].n, potK: POT[s.pot].k };
       F.apps.push(app); F.apps = F.apps.slice(-12);
       A.inbox(best.c, `【學區】${s.n}（${POT[s.pot].n}）在船開走之前跑來找你：「我想加入${A.famN(g)}。」手裡緊緊抓著一封寫了好幾遍的自薦信。`, 'loot ev');
@@ -80,8 +82,10 @@ function leave(sc, day) {
     } else if (A.rnd() < SCH.npcJoin) {
       const fams = Object.keys(WD.FAMS).filter((k) => k !== 'thanatos' && !WD.FAMS[k].hidden && !A.pcMembers(k).length);
       const k = A.pick(fams); if (!k) continue;
+      const G = require('./world')._npcGear;
       const n = A.mkNpc([s.id.slice(1), s.n, k, s.lv, s.wt, s.pers, WD.STYLE_ROOKIE[s.wt], '學區畢業的新人。', null, null]);
-      n.exc = 0; n.born = day; n.role = s.role; n.job = 'dun'; n.sch = sc.yr; n.pot = s.pot; n.potK = POT[s.pot].k;
+      n.exc = G.rollNpcExc(s.lv, 'recruit'); n.gq = G.rollNpcGearQ(s.lv, 'recruit', n.id);
+      n.born = day; n.role = s.role; n.job = 'dun'; n.sch = sc.yr; n.pot = s.pot; n.potK = POT[s.pot].k;
       W.npcs.push(n); W.stat.rookies++;
       s.gone = k; out.push(`${s.n}→${A.famN(k)}`);
       A.addNews(`學區的 ${s.n}（${POT[s.pot].n}）留在歐拉麗，加入了${A.famN(k)}。`, 'rookie');

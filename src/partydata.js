@@ -20,10 +20,11 @@ const WT = {
   mage:   { n: '法杖', dmg: .7,  gap: 1.15, magic: 1 },
 };
 const WT_ALIAS = { staff: 'mage', wand: 'mage', bow: 'spear', fist: 'dagger', axe: 'heavy' };
-// 隊友沒有裝備：用等級換算一份「看不見的裝備」（Lv.2 的隊友大約是剛升 Lv.2 的玩家）
-const GEAR_ATK = (lv) => 10 + 18 * (lv - 1);
-const GEAR_DEF = (lv) => 4 + 12 * (lv - 1);
-const GEAR_HP = (lv) => 60 * lv;
+// 隊友沒有實體裝備格：用等級×品級換算「身上的裝」
+// q=1 ≈ 同級良品；以前是「剛升等灰裝」偏弱。q 由 world.npcGearQ／找人門路決定
+const GEAR_ATK = (lv, q = 1) => Math.round((14 + 26 * (lv - 1)) * q);
+const GEAR_DEF = (lv, q = 1) => Math.round((6 + 16 * (lv - 1)) * q);
+const GEAR_HP = (lv, q = 1) => Math.round(90 * lv * q);
 const ALLY_K = Number(process.env.ALLY_K || .5); // 隊友的整體傷害（sim 校準：太強會讓怪在碰到玩家之前就死光，玩家的耐久、敏捷長不起來）
 // 隊友倒下後回地面休養幾秒（世界時間；1 世界日 = 1800 秒）
 const DOWN_SECS = 900;

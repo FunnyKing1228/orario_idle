@@ -651,7 +651,7 @@
         <div class="wch"><b class="wfn" data-wnpc="${n.id}">${esc(n.n)}</b><span class="wrole ${ROLE_CLS[n.role] || ''}">${esc(n.rn)}</span><span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}</div>
         ${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}
         <div class="dim small">${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}・${esc(n.pers)}・<span class="${hurt ? 'red' : n.inp ? 'cyan' : n.trap ? 'orange' : ''}">${esc(n.st)}</span></div>
-        <div class="small wfst" title="力/耐/靈/敏/魔 ${n.st6.str}/${n.st6.end}/${n.st6.dex}/${n.st6.agi}/${n.st6.mag}">能力 Σ${fmt(n.pw)} <span class="dim">指揮</span> ${n.cmdR || ''}${n.cmd != null ? `<span class="dim">${n.cmd}</span>` : ''}${my.cmdr && my.cmdr.id === n.id ? ' <span class="gold">★指揮官</span>' : ''} ${n.nlv != null ? `<span class="dim">偉業</span>${pbar(n.nlv, 'g')}${n.nlv >= 90 ? ' <span class="gold small" title="酒館裡大概很快會有人提起這名字">快升級了</span>' : ''}` : ''}</div>
+        <div class="small wfst" title="力/耐/靈/敏/魔 ${n.st6.str}/${n.st6.end}/${n.st6.dex}/${n.st6.agi}/${n.st6.mag}">能力 Σ${fmt(n.pw)}${n.gqN ? ` <span class="dim">${esc(n.gqN)}</span>` : ''} <span class="dim">指揮</span> ${n.cmdR || ''}${n.cmd != null ? `<span class="dim">${n.cmd}</span>` : ''}${my.cmdr && my.cmdr.id === n.id ? ' <span class="gold">★指揮官</span>' : ''} ${n.nlv != null ? `<span class="dim">偉業</span>${pbar(n.nlv, 'g')}${n.nlv >= 90 ? ' <span class="gold small" title="酒館裡大概很快會有人提起這名字">快升級了</span>' : ''}` : ''}</div>
         ${my.mng ? `<div class="wjobs">${JOB_ORDER.map((k) => `<button class="wjb ${n.job === k ? 'on' : ''}" data-wa="w_job" data-wid="${n.id}" data-wk="${k}" ${k === 'train' && !my.training ? 'disabled title="要先蓋訓練場"' : `title="${esc(my.jobs[k].d)}"`}>${esc(my.jobs[k].n)}</button>`).join('')}</div>` : ''}
         <div class="small wfp">${n.inp ? '<span class="cyan">正跟你同行</span>' : n.pwhy ? `<span class="dim">組隊：${esc(n.pwhy)}</span>` : '<span class="green">可以組隊</span>'}${my.mng && town && !n.inp ? `<span class="sp"></span><button class="wlink" data-wa="w_dismiss" data-wid="${n.id}" data-wk="${esc(n.n)}">送走</button>` : ''}</div>
       </div>`;
@@ -676,7 +676,7 @@
     if (my.apps.length) {
       h += `<div class="row"><button class="btn small" data-wa="w_reject_all" data-wk="${my.apps.length}">一次婉拒</button><span class="dim small">把現在 ${my.apps.length} 位應徵者全部打發走</span></div><div class="wfam">`;
       for (const a of my.apps) h += `<div class="wfm app${a.lv >= 3 ? ' hi' : ''}"><div class="wch">${a.scout ? `<span class="gold">${'★'.repeat(a.lv)}</span> ` : ''}${a.sch ? `<span class="gold small">［學區・${esc(a.sch)}］</span> ` : ''}${a.alias ? `<span class="gold">「${esc(a.alias)}」</span>` : ''}<b>${esc(a.n)}</b><span class="wrole ${ROLE_CLS[a.role] || ''}">${esc(a.rn)}</span><span class="sp"></span><span class="small">Lv.<b>${a.lv}</b></span></div>
-        <div class="dim small">${esc(a.wt)}・${esc(a.pers)}・能力 Σ${fmt(a.pw)}</div><div class="wq">「${esc(a.intro)}」</div><div class="dim small">${esc(a.style)}</div>
+        <div class="dim small">${esc(a.wt)}・${esc(a.pers)}・能力 Σ${fmt(a.pw)}${a.gqN ? `・${esc(a.gqN)}` : ''}</div><div class="wq">「${esc(a.intro)}」</div><div class="dim small">${esc(a.style)}</div>
         <div class="row"><button class="btn small" data-wa="w_hire" data-wid="${a.id}" ${dis(full, '本部住不下了：擴建本部或客房')}>收下</button><button class="btn small" data-wa="w_reject" data-wid="${a.id}">婉拒</button><span class="dim small">剩 ${mins(a.left)}</span></div></div>`;
       h += '</div>';
     } else if (!my.rec) {

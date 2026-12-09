@@ -61,7 +61,8 @@ function normNpc(n) {
   const st = {};
   for (const k of E.STAT_KEYS) st[k] = Math.max(0, Number(n.st && n.st[k]) || 0);
   return { id: String(n.id), n: String(n.n).slice(0, 16), lv: clamp(Math.floor(Number(n.lv) || 1), 1, 7), fam: n.fam ? String(n.fam) : '',
-    wt: normWt(n.wt), role: PD.ROLE[n.role] ? n.role : 'back', st, pers: n.pers || '', line: n.line ? String(n.line) : '', alias: n.alias || '', src: n.src || '' };
+    wt: normWt(n.wt), role: PD.ROLE[n.role] ? n.role : 'back', st, pers: n.pers || '', line: n.line ? String(n.line) : '', alias: n.alias || '', src: n.src || '',
+    gq: Math.max(.5, Number(n.gq) || 1) };
 }
 function roster(c) {
   let L;
@@ -72,15 +73,16 @@ function roster(c) {
   return out;
 }
 
-// ---------------- 隊友的戰鬥數值：跟玩家同一套公式（engine.stats），裝備用等級換算 ----------------
+// ---------------- 隊友的戰鬥數值：跟玩家同一套公式（engine.stats），裝備用等級×品級換算 ----------------
 function allyStats(n) {
   const s = n.st, R = PD.ROLE[n.role], t = PD.WT[n.wt], L = 1 + .2 * (n.lv - 1), K = PD.ALLY_K;
-  const g = PD.GEAR_ATK(n.lv), gk = 1 + Math.pow(g, .8) * .045;
+  const q = n.gq > 0 ? n.gq : 1;
+  const g = PD.GEAR_ATK(n.lv, q), gk = 1 + Math.pow(g, .8) * .045;
   return {
-    maxhp: Math.round((40 + s.end * .12 + s.str * .03 + PD.GEAR_HP(n.lv)) * L * R.hpK),
+    maxhp: Math.round((40 + s.end * .12 + s.str * .03 + PD.GEAR_HP(n.lv, q)) * L * R.hpK),
     atk: (6 + s.str * .05) * gk * t.dmg * t.gap * L * R.atkK * K,
     matk: (5 + s.mag * .06) * gk * L * (n.role === 'heal' ? 1 : R.atkK) * K * (t.magic ? 1.6 : 1),
-    def: (1 + s.end * .03 + PD.GEAR_DEF(n.lv) * .6) * L * R.defK,
+    def: (1 + s.end * .03 + PD.GEAR_DEF(n.lv, q) * .6) * L * R.defK,
     spd: 40 + s.agi * .12, dex: 45 + s.dex, crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)), gap: t.gap,
   };
 }
