@@ -519,7 +519,8 @@
   document.addEventListener('change', (e) => { if (e.target.id === 'wPxTo' || (e.target.dataset && e.target.dataset.kit)) pxCalc(); });
   // 受困求救（12-08）
   function sosHtml(v) {
-    const L = (v.world && v.world.sos) || []; if (!L.length) return '';
+    const L = (v.world && v.world.sos) || [];
+    if (!L.length) return '<div class="cardh">公會的求救單</div><div class="dim small pempty">現在沒有求救單。有人受困時，公會會貼在這裡。</div>';
     return `<div class="cardh">公會的求救單 <span class="dim small">${L.length} 張</span></div>` + L.map((s) => `<div class="row small"><span><b>${esc(s.n)}</b>（Lv.${s.lv}・${esc(s.fam)}）在 <b>B${s.f}</b> 受困</span><span class="sp"></span><span class="dim">${s.mine ? '自家人' : s.help ? '他們眷族的人願意跟你下去' : ''}・還撐得了約 ${s.h} 小時</span></div>`).join('')
       + '<div class="dim small">下到那一層狩獵，就有機會找到人。要帶人一起去，在「招募隊員」裡選。</div>';
   }
@@ -576,6 +577,7 @@
       h += whimHtml(v, town);
       if (WH.allT) h += `<div class="cardh">稱號 <span class="dim small">${WH.allT.length}</span></div>` + (WH.allT.length ? `<div class="small">${WH.allT.map((x) => `<b class="gold">「${esc(x.t)}」</b><span class="dim">${esc(x.n)}</span>`).join('・')}</div>` : '<div class="dim small">還沒有。（手冊「稱號」有各種拿法）</div>');
       if (WH.titles && WH.titles.length) h += `<div class="cardh">你的二つ名</div>` + WH.titles.map((t) => `<div class="small">Lv.${t.lv}：<b class="gold">『${esc(t.t)}』</b><span class="dim">（${esc(t.r)}）第 ${t.day} 天的神會</span></div>`).join('');
+      else h += '<div class="cardh">你的二つ名</div><div class="dim small pempty">還沒有。神會時升級的冒險者會拿到二つ名。</div>';
     } else if (famSub === 'mem') {
       h += membersHtml(v, my, town);
       if (!my.big) h += recruitHtml(my, v);
@@ -715,7 +717,7 @@
     const tot = my.store.reduce((a, x) => a + x.q, 0);
     h += `<div class="cardh">眷族倉庫 <span class="dim small">${tot}/${my.storeCap}・家人帶回來的素材</span>${tot ? `<span class="sp"></span><button class="btn small" data-wa="w_store" ${town ? '' : NT}>全部搬回去</button>` : ''}</div>`;
     h += tot ? `<div class="wstore small">${my.store.map((x) => `<span>${esc(x.m)} ×${x.q}</span>`).join('')}</div><div class="dim small">家人帶回來的東西堆在本部。${town ? '' : '（人在地下城，搬不了）'}</div>`
-      : '<div class="dim small">空的。</div>';
+      : '<div class="dim small pempty">倉庫是空的。家人從地下城回來後，素材會堆在這裡；人在地面就能搬回自己的背包。</div>';
     return h;
   }
 
@@ -800,6 +802,7 @@
         if (C.anom) h += `<span>地城現象</span><span class="${C.anom.st === 'on' ? 'gold' : 'dim'}">${esc(C.anom.n)}：${esc(C.anom.d)}${C.anom.st === 'on' ? '（進行中）' : '（赫爾墨斯的情報：快來了）'}</span>`;
         h += `</div>`;
         if (WH.tension.length) h += `<div class="cardh">眷族之間的緊張</div>` + WH.tension.map((t) => `<div class="wtens"><span>${esc(t.a)} × ${esc(t.b)}</span>${bar(Math.min(100, t.t), 0, 100)}<span class="dim small">${t.t >= 80 ? '一觸即發' : t.t >= 50 ? '火藥味很重' : '有摩擦'}</span></div>`).join('');
+        else h += '<div class="cardh">眷族之間的緊張</div><div class="dim small pempty">現在各眷族相安無事。摩擦拉高後會出現在這裡，再往上就是戰爭遊戲。</div>';
         if (C.pop) h += `<div class="small mt">歐拉麗的冒險者 ${C.pop.n} 人・平均 Lv.${C.pop.avg.toFixed(2)}・最高 Lv.${C.pop.top}${C.pop.hi ? `・第一級冒險者（Lv.5 以上）${C.pop.hi} 人` : ''}</div>`;
         h += `<div class="dim small mt">這個世界到現在：${C.stat.lvups} 次升級・${C.stat.deaths} 人殉職・公會登錄了 ${C.stat.rookies} 位新人。</div>`;
         return h;
