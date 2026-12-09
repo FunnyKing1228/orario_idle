@@ -117,4 +117,18 @@ for (const [w, L] of [['sword', ['s_infuse', 's_quick', 's_flow', 's_edge', 's_e
     t(`實戰（${w}）20 分鐘沒有錯誤`, !err, err); t(`實戰（${w}）有打倒怪`, won, [c.sess.kills, c.floorKills, c.sess.faints]); break;
   }
 }
+// 機率說明跟熟練度連動：fx.ch 對應的 % 要用 {N}%，I 階才會顯示比較低
+{
+  let miss = 0;
+  for (const [k, N] of Object.entries(AD.NODE)) {
+    if (!N.br || !N.fx) continue;
+    for (const f of N.fx) {
+      if (f.ch == null) continue;
+      const pct = Math.round(f.ch * 100);
+      if (!new RegExp('\\{' + pct + '\\}%').test(N.d)) { miss++; console.log('MISS ch fmt', k, N.d); }
+    }
+  }
+  t('分支機率說明都用 {N}%', miss === 0, miss);
+  t('火花 I 顯示較低機率', /10%/.test(AD.fmtD(AD.NODE.be_spark.d, .4)) && /25%/.test(AD.fmtD(AD.NODE.be_spark.d, 1)));
+}
 console.log(`branch: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
