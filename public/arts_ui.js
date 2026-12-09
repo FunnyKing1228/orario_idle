@@ -94,7 +94,7 @@
     let res = `<div class="slider"><span>戰術施法至少保留精神力</span><select data-axres="1">${resSel(ax)}</select></div>
       <div class="dim small">留一點精神力；見底會當場昏倒。換帶哪些魔法在「研究 › 魔法」${town ? '' : '（要回地面）'}。</div>`;
     if (!ax.spells.length) return `<section class="gsec magbox"><div class="sech"><b>帶著的魔法</b><span class="dim small">0/${smax}</span></div>
-      <div class="dim small">魔法欄是空的，戰術清單不會施放咒文。到「研究 › 魔法」從書架帶上。</div>${res}</section>`;
+      <div class="dim small pempty">魔法欄是空的，戰術清單不會施放咒文。到「研究 › 魔法」從書架帶上（地面可買魔導書）。</div>${res}</section>`;
     const cards = ax.spells.map((k) => {
       const S = CAT.spells[k]; if (!S) return '';
       const inGam = (ax.gam || []).some((g) => g.a === 'spell:' + k && !g.off);
@@ -266,7 +266,7 @@
         ${shelf.map((k) => { const S = CAT.spells[k];
           const why = !town ? '回到地面才能換' : full ? '魔法欄滿了：先按上面的「收回書架」' : '';
           return `<div class="grow"><div><b>${esc(S.n)}</b> <span class="el">${esc((CAT.elem || {})[S.el])}</span>${rtag(S)}${rkTag(k)}<div class="dim small">${esc(S.d)}（精神力 ${mpOf(k, S)}${S.ch ? `、詠唱 ${S.ch} 秒` : '、瞬發'}）</div>${spDmgLine(ax, k)}</div>
-            <div class="gact"><button class="btn small" data-axeq="${k}" ${town && !full ? '' : 'disabled'} title="${esc(why)}">帶上</button></div></div>`; }).join('') || '<div class="dim small">（書架是空的）</div>'}
+            <div class="gact"><button class="btn small" data-axeq="${k}" ${town && !full ? '' : 'disabled'} title="${esc(why)}">帶上</button></div></div>`; }).join('') || '<div class="dim small pempty">書架是空的。下面魔導書店可買（回來才知道是哪一本）；有些魔法要靠經歷覺醒。</div>'}
         <div class="cardh mt">魔導書店 <span class="dim small">${town ? '' : '回到地面才能買'}</span></div>
         <div class="dim small">買回來才知道是哪一本。</div>
         ${shop}

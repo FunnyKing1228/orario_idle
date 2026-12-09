@@ -343,10 +343,15 @@ function npcHour() {
     if (n.st === 'sos') { sosHour(n); continue; }
     if (n.st === 'dead' || n.st === 'exp' || n.st === 'abroad') continue;
     // 正跟玩家在地城裡（P 的 inParty）：世界模擬跳過，只讓傷慢慢好
-    if (inParty(n.id)) { if (n.st === 'hurt') { if (--n.rest <= 0) n.st = 'party'; } else n.st = 'party'; continue; }
+    if (inParty(n.id)) {
+      if (n.st === 'hurt') {
+        if (--n.rest <= 0) { n.st = 'party'; hurtBackSay(n, true); }
+      } else n.st = 'party';
+      continue;
+    }
     if (n.st === 'party') n.st = 'town';  // 隊伍散了（沒收到 leave 也一樣）
     const P = WD.PERS[n.pers], s = famState(n.fam), job = jobOf(n), mng = managed(n.fam);
-    if (n.st === 'hurt') { if (--n.rest <= 0) n.st = 'town'; continue; }
+    if (n.st === 'hurt') { if (--n.rest <= 0) { n.st = 'town'; hurtBackSay(n, false); } continue; }
     if (s && !n.trap && (job === 'work' || job === 'guard' || job === 'train')) { if (n.st === 'dun') n.st = 'town'; jobHour(n, job, h, s); continue; }
     if (n.st === 'work' || n.st === 'guard' || n.st === 'train') n.st = 'town';
     if (n.st === 'dun') {
@@ -829,6 +834,13 @@ function hire(c, k, a) {
   meet(c, n); addAff(c, n, 10);
   addNews(`${a.n} 看到告示，加入了${famN(k)}。${godN(k)}：「歡迎回家！」`, 'fam');
   return n;
+}
+// 家人養傷結束：自家冒險者一句（只動敘事；受傷上新聞時回來卻沒感覺）
+function hurtBackSay(n, inPt) {
+  for (const c of pcMembers(n.fam))
+    A.log(c, 'sys npc', inPt
+      ? `【家人】${n.n} 在隊伍裡站穩了：「……還能打。」`
+      : `【家人】${n.n} 的傷養好了，又出現在本部。「……我回來了。」`);
 }
 
 // ---------------- 加成（PERK）----------------
