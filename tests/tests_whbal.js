@@ -12,9 +12,11 @@ H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure(); c.wd = c.wd || {};
 const W = WM.W, Y = WM._wh, Z = WM._nw, X = WM._nat;
 // 打怪記在 pp，不直接加到歐拉麗
 const Ev = Y.whW(); Ev.st = 'ann'; Ev.at = W.sec - 1; Y.whHour(); t('開始', Ev.st === 'on' && Ev.pp === 0);
+t('開打當下各國就有分數（不會一開始全是 0）', Object.keys(Ev.sc).filter((k) => k !== 'orario').every((k) => Ev.sc[k] > 0) && Ev.sc.orario > 0, Ev.sc);
+const base0 = Ev.sc.orario;
 c.loc = { f: 20, zone: 'x' }; for (let i = 0; i < 100; i++) Y.whKill(c);
-t('戰果記在冒險者那邊', Ev.pp === 300 && Ev.sc.orario === 0, [Ev.pp, Ev.sc.orario]);
-const r = Y.whView(c).rank.find((x) => x.k === 'orario'); t('排名照平方根算', Math.abs(r.v - Math.round(Y.WHT.ppK * Math.sqrt(300))) <= 1, r.v);
+t('戰果記在冒險者那邊', Ev.pp === 300 && Ev.sc.orario === base0, [Ev.pp, Ev.sc.orario]);
+const r = Y.whView(c).rank.find((x) => x.k === 'orario'); t('排名照平方根算（基本盤＋冒險者）', Math.abs(r.v - Math.round(base0 + Y.WHT.ppK * Math.sqrt(300))) <= 1, r.v);
 t('個人排行照原本的數', Y.whView(c).me.v === 300);
 // 長期勝率：不打 0、少量偶爾贏、大量約一半
 const rate = (pph) => { const E_ = Y.whW(); E_.heat = 1; E_.lax = 1; seed = 11; let win = 0; const N = 60; for (let i = 0; i < N; i++) { E_.st = 'ann'; E_.at = W.sec - 1; Y.whHour(); for (let h = 0; h < 60 && E_.st === 'on'; h++) { W.sec += WM.HOUR; E_.pp += pph / 48; Y.whHour(); } if (E_.last.pos === 1) win++; } return win / N; };
