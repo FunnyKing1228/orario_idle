@@ -1643,6 +1643,13 @@ function escFail(c, why) {
   W.escMem = W.escMem || {}; W.escMem[e.who] = (W.escMem[e.who] || 0) + 1;
   A.log(c, 'danger ev', `【護衛失敗】${why}委託沒有完成，公會的評價掉了一點。`);
 }
+// 地面主動「放棄」：扣評價照舊，日誌不要寫成【護衛失敗】（跟確認框「放棄」對齊）
+function escQuit(c) {
+  const d = wdOf(c), e = d.esc; if (!e) return;
+  d.esc = null; d.ver++; addGuild(c, -3);
+  W.escMem = W.escMem || {}; W.escMem[e.who] = (W.escMem[e.who] || 0) + 1;
+  A.log(c, 'sys', '【護衛】你向公會退掉了這張委託。評價掉了一點。');
+}
 const ESC_TITLE = [[5, '可靠的護衛'], [15, '公會指名的護衛']];
 function escTitle(c, t) {
   const d = wdOf(c); d.escT = d.escT || []; if (d.escT.includes(t)) return false;
@@ -3527,7 +3534,7 @@ function cmd(c, m) {
     case 'w_build': return rvDonate(c, m);
     case 'w_b50': return b50Donate(c, m);
     case 'w_esc': return escTake(c, String(m.id));
-    case 'w_escq': { if (!d.esc) return null; if (!c.loc.town) return '要回到地面才能放棄。'; escFail(c, `你向公會退掉了委託。`); return null; }
+    case 'w_escq': { if (!d.esc) return null; if (!c.loc.town) return '要回到地面才能放棄。'; escQuit(c); return null; }
     case 'w_eschand': return escHand(c, String(m.id));
     case 'w_heal': case 'w_feast': return expnCmd(c, a, m);
     case 'w_job': case 'w_jobauto': case 'w_recruit': case 'w_scout': case 'w_hire': case 'w_reject': case 'w_dismiss': case 'w_store':
