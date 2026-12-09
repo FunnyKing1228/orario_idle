@@ -25,9 +25,11 @@ t('還沒蓋好（缺素材）', !W.rv.fac.apoth.done);
 A.mats = { '獠牙虎的牙': 50 }; A.bag = { '曼陀羅草的根': 10 };
 RV.rvDonate(A, { k: 'apoth', mat: 1 });
 t('素材只拿需要的', A.mats['獠牙虎的牙'] === 20 && !A.bag['曼陀羅草的根'] && W.rv.fac.apoth.mats['曼陀羅草的根'] === 10, JSON.stringify([A.mats, W.rv.fac.apoth.mats]));
-B.mats = { '曼陀羅草的根': 5 }; RV.rvDonate(B, { k: 'apoth', mat: 1 });
+B.mats = { '曼陀羅草的根': 5 }; B.log = [];
+RV.rvDonate(B, { k: 'apoth', mat: 1 });
 t('蓋好了', W.rv.fac.apoth.done);
 t('新聞有名牌', W.news.some((n) => /藥草屋蓋好了/.test(n.s) && /捐建/.test(n.s)));
+t('最後一捐有完工日誌', B.log.some((l) => /【里維拉】/.test(l.s || '') && /蓋好了/.test(l.s || '') && /這一捐/.test(l.s || '')), B.log.map((l) => l.s));
 // 3. 效果：藥水兩倍
 A.loc = { f: 18, zone: 'rivira' }; A.state = 'idle'; A.trip = null;
 const v = PY.view(A).rv;
