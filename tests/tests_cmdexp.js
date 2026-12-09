@@ -46,6 +46,10 @@ t('門檻：Lv3 最深 B36、Lv2 最深 B18', CX.gateMax(3) === 36 && CX.gateMax
 t('在地城不能商量', (() => { c.loc = { f: 3, zone: 'main' }; const r = cmd({ a: 'cx_ask' }); c.loc = { town: true }; return typeof r === 'string'; })());
 t('商量', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan);
 { const v = WM._pvp.lightView(c); t('畫面：遠征頁有計畫', v.pexp && v.pexp.cx && v.pexp.cx.plan && v.pexp.cx.plan.to === c.wd.cxPlan.to, v.pexp && v.pexp.cx); }
+{ const n0 = c.log.length, cmN = c.wd.cxPlan.cmN;
+  t('再想想會清掉計畫', cmd({ a: 'cx_no' }) === null && !c.wd.cxPlan);
+  t('再想想有日誌', c.log.slice(n0).some((l) => /【遠征】/.test(l.s || '') && /擱下/.test(l.s || '') && (l.s || '').includes(cmN)), c.log.slice(n0).map((l) => l.s));
+  t('再商量一次', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan); }
 require(ROOT + '/boss')._state().alive = false; // 歌利亞已經被打倒（不然到不了 B18 以下）
 let to = c.wd.cxPlan.to; const m0 = c.money + (A.famState(g).fund || 0);
 t('出發', cmd({ a: 'cx_go' }) === null, cmd({ a: 'cx_go' }));
