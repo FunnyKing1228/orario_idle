@@ -42,4 +42,12 @@ t('上鎖、強化過、別的品質都留著', c.inv.length === 5 && !c.inv.inc
 t('拿到錢', c.money > money);
 t('紅色要單獨賣', E.sellJunk(c, ['myth'], [m1.id]) === null && !c.inv.includes(m1) && c.inv.includes(n1));
 t('正品照舊不用清單', (c.inv.push(mk('plain')), E.sellJunk(c, ['plain']) === null));
+// 紫裝一鍵賣（與極品同防呆：要 ids；強化／上鎖不賣）
+const v1 = mk('violet'), v2 = mk('violet', { lock: true }), v3 = mk('violet', { plus: 1 });
+c.inv.push(v1, v2, v3);
+const moneyV = c.money;
+t('紫裝沒有清單不給賣', typeof E.sellJunk(c, ['violet']) === 'string');
+t('紫裝只賣確認過且沒強化的', E.sellJunk(c, ['violet'], [v1.id, v2.id, v3.id]) === null);
+t('紫裝上鎖與強化過留著', !c.inv.includes(v1) && c.inv.includes(v2) && c.inv.includes(v3));
+t('紫裝賣掉有拿到錢', c.money > moneyV);
 console.log(`surface: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

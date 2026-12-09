@@ -900,8 +900,8 @@ function sellItem(c, id) {
   return null;
 }
 // 一次賣掉背包裡沒鎖的某幾種品質
-// 高品質（極品、名品、神匠）一鍵賣：強化過的不賣；有 ids 時只賣玩家在確認視窗看過的那幾件（防呆）
-const SELL_HI = ['rare', 'named', 'myth'];
+// 高品質（極品、紫裝、名品、神匠）一鍵賣：強化過的不賣；有 ids 時只賣玩家在確認視窗看過的那幾件（防呆）
+const SELL_HI = ['rare', 'violet', 'named', 'myth'];
 function sellJunk(c, qs, ids, raw) { // raw：模擬器用，照舊全賣
   qs = (Array.isArray(qs) ? qs : []).filter((q) => I.QUALITY[q]);
   const pick = Array.isArray(ids) ? new Set(ids.map(String)) : null;

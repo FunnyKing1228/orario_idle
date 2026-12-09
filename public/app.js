@@ -860,7 +860,7 @@ function sortInv(L) {
     f: (a, b) => (b.f || 0) - (a.f || 0) || qo(b) - qo(a), slot: (a, b) => so(a) - so(b) || qo(b) - qo(a), pow: (a, b) => pw(b) - pw(a) || qo(b) - qo(a) }[invSort] || ((a, b) => 0);
   return L.sort(by);
 }
-const SELL_HI = ['rare', 'named', 'myth'];
+const SELL_HI = ['rare', 'violet', 'named', 'myth'];
 function junkInfo(qs) { const L = G.inv.filter((x) => !x.lock && qs.includes(x.q) && !(SELL_HI.includes(x.q) && x.plus > 0)); return { n: L.length, v: L.reduce((a, x) => a + x.price, 0), L }; }
 function renderGearTab(v) {
   const town = !!v.loc.town;
@@ -906,7 +906,7 @@ function renderGearTab(v) {
     h += `</div><div class="row junk"><span class="dim small">一次賣掉沒上鎖的：</span>
       <button class="btn small" data-act="junk" data-qs="plain" ${dis(!town || !j1.n, !town ? '要回到地面才能賣' : '背包裡沒有沒上鎖的正品')}>正品 ${j1.n} 件 ₣${fmt(j1.v)}</button>
       <button class="btn small" data-act="junk" data-qs="plain,fine" ${dis(!town || !j2.n, !town ? '要回到地面才能賣' : '背包裡沒有沒上鎖的正品、上品')}>正品＋上品 ${j2.n} 件 ₣${fmt(j2.v)}</button>
-      ${[['rare', '藍'], ['named', '金'], ['myth', '紅']].map(([q, cn]) => { const j = junkInfo([q]); return j.n ? `<button class="btn small q-${q} sellhi" data-act="junk" data-qs="${q}" ${dis(!town, '要回到地面才能賣')}>${QN(q)}（${cn}）${j.n} 件 ₣${fmt(j.v)}</button>` : ''; }).join('')}
+      ${[['rare', '藍'], ['violet', '紫'], ['named', '金'], ['myth', '紅']].map(([q, cn]) => { const j = junkInfo([q]); return j.n ? `<button class="btn small q-${q} sellhi" data-act="junk" data-qs="${q}" ${dis(!town, '要回到地面才能賣')}>${QN(q)}（${cn}）${j.n} 件 ₣${fmt(j.v)}</button>` : ''; }).join('')}
       ${town ? '' : '<span class="dim small">（要回到地面才能賣）</span>'}</div></section>`;
     // 倉庫的素材（收合）
     const mats = Object.entries(v.mats), matN = mats.reduce((a, [, q]) => a + q, 0);
