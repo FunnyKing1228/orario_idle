@@ -37,8 +37,10 @@ const V = WM._nat.natView ? WM._nat.natView() : null;
     t('不是玩家的眷族', n.fam !== 'hestia');
     t('人不在城裡（不算眷族成員）', !W.npcs.filter((x) => x.fam === n.fam && x.st !== 'dead' && x.st !== 'abroad').includes(n));
     t('上新聞', W.news.some((x) => x.s.includes(n.n) && /挖角/.test(x.s)));
+    c.wd.aff = c.wd.aff || {}; c.wd.aff[n.id] = 40; c.wd.inbox = [];
     const lv0 = n.lv, e0 = n.exc; n.abroad.back = 0; N2.poachDaily();
     t('到期回來：回到城裡、偉業多了一截', n.st === 'town' && !n.abroad && (n.lv > lv0 || n.exc > e0), [n.st, lv0, n.lv, e0, n.exc]);
+    t('回來通知有交情的人', (c.wd.inbox || []).some((m) => /回來了|路上學了不少/.test(m.s) && m.s.includes(n.n)), c.wd.inbox);
   }
   WD.NAT_POWER.altena.poach = .35; }
 // 6. 收購單：在懸賞板上、價錢 ×1.6、到期有新聞

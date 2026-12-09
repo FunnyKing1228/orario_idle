@@ -4367,9 +4367,13 @@ function poachDaily() {
   }
 }
 function poachBack(n) {
-  const k = n.abroad.k; n.st = 'town'; n.abroad = null;
+  const k = n.abroad.k, natN = WD.NATIONS[k].n;
+  n.st = 'town'; n.abroad = null;
   n.exc = (n.exc || 0) + Math.round((NPC_NEED[n.lv] < Infinity ? NPC_NEED[n.lv] : 2000) * .15); npcLevel(n);
-  addNews(`${n.n}（${famN(n.fam)}）從${WD.NATIONS[k].n}回來了，看起來比走之前更沉穩。`, 'lvup');
+  addNews(`${n.n}（${famN(n.fam)}）從${natN}回來了，看起來比走之前更沉穩。`, 'lvup');
+  // 離開時有交情／自家會收信；回來也補一句（只動敘事）
+  for (const c of chars()) if (affOf(c, n) >= 30 || wdOf(c).god === n.fam)
+    inbox(c, `【世界】${n.n} 從${natN}回來了。「我回來了——路上學了不少。」`, 'sys');
 }
 // ---- 外國的收購單（12-09）：商人多的國家在懸賞板貼高價收購（照市價 ×1.6）。城裡的 NPC 也會搶；沒人交就被別國的商隊買走 ----
 function natBuyDaily() {

@@ -528,7 +528,7 @@
   // 神意（主神每週的要求）
   function whimHtml(v, town) {
     const w = v.world || {}, x = w.whim, S = WH.whimShop || {};
-    if (!x && !w.whimPts) return '';
+    if (!x && !w.whimPts) return '<div class="cardh">神意</div><div class="dim small pempty">本週神意還沒來。主神過幾天會再出新的要求；做完能換神意點。</div>';
     let h = `<div class="cardh">神意 <span class="dim small">神意點 ${w.whimPts || 0}</span></div>`;
     if (x) h += `<div class="wbnt ${x.done ? 'done' : ''}"><div class="wq">「${esc(x.line)}」</div>
       <div class="row small">${x.done ? `<span class="green">${esc(x.god)}很滿意。下週還會有新的要求。</span>` : `<span>${x.trip ? '這一趟 ' : x.mat ? '手上 ' : ''}<b>${x.prog}/${x.n}</b></span>${pbar(x.prog / x.n * 100, 'o')}<span class="dim">・這週還剩 ${x.left} 天</span>`}</div></div>`;

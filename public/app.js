@@ -882,6 +882,8 @@ function renderGearTab(v) {
       h += `<div class="ilist">` + LO.list.map((x) => `<div class="srow2 irow"><div class="in2"><b>${esc(x.n)}</b> <span class="dim small">${x.have}/${x.nSlot} 件在</span></div>
         <span class="gact"><button class="btn small primary" data-a="loadoutApply" data-i="${x.i}" ${dis(!town || x.have < 1, !town ? '要在地面' : '一件都不在')}>換上</button>
         <button class="btn small" data-a="loadoutDel" data-i="${x.i}">刪</button></span></div>`).join('') + `</div>`;
+    } else {
+      h += '<div class="dim small pempty">還沒有換裝方案。地面穿好一套後點「記住這套」，之後可一鍵換上。</div>';
     }
     if (v.vsets && v.vsets.active && v.vsets.active.length) {
       h += `<div class="small" style="margin-top:6px">${v.vsets.active.map((b) => `<span class="q-violet qn">${esc(b.n)}</span> <span class="dim">${esc(b.d)}</span>`).join('・')}</div>`;
