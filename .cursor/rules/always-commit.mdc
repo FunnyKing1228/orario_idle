@@ -1,14 +1,22 @@
 ---
-description: 多 agent 並行時改完必 commit，避免未入庫改動被蓋掉
+description: 多 agent 並行時先對齊遠端、改完必 commit，避免互相蓋掉
 alwaysApply: true
 ---
 
-# 改完就 commit
+# 對齊遠端 + 改完就 commit
 
-這個 repo 常有多個 agent／對話同時改 `fun` 分支。
+這個 repo 常有多個 agent／對話同時改 `fun` 分支（本地與 `origin/fun`／PR 合入都會動）。
+
+## 開工前／開工中
+
+- 動手改之前先 `git fetch origin`，看 `origin/fun` 有沒有新 commit。
+- 若落後遠端：先 `git pull --rebase origin fun`（或 merge）把另一邊的更新接進來，再改自己的功能。
+- 不要假設「我本地的 fun 就是最新」；遠端合 PR 後本地會看起來像功能失踪。
+
+## 改完
 
 - **功能做完、測過就立刻 `git commit`**，不要等到使用者提醒。
 - 不要把可獨立入庫的改動長期留在工作區或 `git stash`。
 - Commit 訊息用繁中、寫「為什麼」；一次一事，避免把無關改動捆在一起。
 - 不要 `push --force`、不要改 git config；使用者沒叫就不要 push。
-- 若發現先前做過的功能不在版庫（例如檔案失踪），先從 transcript／stash 救回並 **立刻 commit**，再繼續別的事。
+- 若發現先前做過的功能不在版庫（例如檔案失踪），先從 transcript／stash／reflog 救回並 **立刻 commit**，再繼續別的事。
