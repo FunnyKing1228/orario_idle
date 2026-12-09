@@ -75,11 +75,11 @@ t('支援隊有法師的話有 buff', !hasMage || st.atk > p.atk * 0.999, [hasMa
   }
 }
 // 打很久：會換班、會回血
-c.loc.f = 55; c.hp = 1; for (let i = 0; i < 8000 && !(x.sq.swaps > 0 || x.sq.squads.some((q) => q.hard || q.st === 'down' || q.st === 'back' || q.healHold)); i++) { H.run('combatTick', c, p); if (c.hp < 5) c.hp = 5; }
+c.loc.f = 55; c.hp = 1; for (let i = 0; i < 8000 && !(x.sq.swaps > 0 || x.sq.squads.some((q) => q.hard || q.st === 'down' || q.st === 'back' || q.healHold || q.heal > 0)); i++) { H.run('combatTick', c, p); if (c.hp < 5) c.hp = 5; }
 for (let i = 0; i < 200; i++) H.run('combatTick', c, p);
 const V = X.view(c);
 t('畫面有所有小隊', V && V.squads.length === x.sq.squads.length && V.squads.every((q) => q.hp >= 0 && q.hp <= 100 && q.mem.length));
-t('B55 打久了有人換班或硬撐或倒下或邊打邊回', x.sq.swaps > 0 || x.sq.squads.some((q) => q.hard || q.st === 'down' || q.st === 'back' || q.healHold), [x.sq.swaps, x.sq.log.slice(-3)]);
+t('B55 打久了：有人換班、硬撐、倒下，或治療在補', x.sq.swaps > 0 || x.sq.squads.some((q) => q.hard || q.st === 'down' || q.st === 'back' || q.healHold || q.heal > 0), [x.sq.swaps, x.sq.log.slice(-3)]);
 t('小隊有戰果', x.sq.kills > 0);
 const healed = sup.heal > 0;
 t('支援隊有補血', healed || !x.sq.squads.find((q) => q.duty === 'sup'), sup.heal);

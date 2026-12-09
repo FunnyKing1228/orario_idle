@@ -198,9 +198,10 @@
     const open = crisis || sqOpen();
     const marks = (q) => [
       q.cover ? '<span class="gold small">★護著你</span>' : '',
-      q.healFlash ? '<span class="healmark small">剛補過血</span>' : '',
+      q.healFlash && !q.cast ? '<span class="healmark small">剛補過血</span>' : '',
       q.healHold ? '<span class="holdmark small">靠治療撐著</span>' : '',
       q.mageBuff ? '<span class="buffmark small">法師援護</span>' : '',
+      q.cast ? `<span class="healmark small">${esc(q.cast)}</span>` : '',
       q.fieldOn ? '<span class="fieldmark small">在領域裡</span>' : '',
     ].join('');
     sqp.innerHTML = `<details class="wsq" data-keep="oi_wsq"${open ? ' open' : ''}>

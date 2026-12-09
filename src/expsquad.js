@@ -5,6 +5,10 @@
 //   先鋒：擋在最前面吃傷害（你受到的傷害 −15%）
 //   主攻：清掉圍上來的怪（戰果算進遠征）
 //   支援：治療補所有小隊的血；Lv.3 以上的治療展開「領域回復」，你也一直回血；法師給全體加攻擊與防禦（看等級）
+//   （12-09 使用者：「大家都要好好做事」「就算不在支援隊也應該補血」）每個治療都出手：在支援隊的照看全體，
+//   在其他隊的先顧自己隊（邊打邊補，效率打折），自己隊沒事就幫最危險的那隊。招式看等級：
+//   急救（單隊）、群體治癒 Lv.2（兩隊以上受傷時）、領域 Lv.3（支援隊）、復甦 Lv.4（把倒下的小隊拉起來）；
+//   法師：援護（全體攻防，取最高等級那位，不疊加）、結界 Lv.3（先鋒快撐不住時替他擋幾輪）。
 //   後備：在後面待命；前面的小隊血掉到撤退線，就上去換人
 //   遊擊（jr）：支援有餘韻、指揮夠時，指揮官讓後輩也上去清怪（血壓一上來就收回後備）
 // 指揮越高：撤退線抓得越準、支援越好、越敢讓後輩上場。整個遠征結束時指揮官會成長（command.js）。
@@ -79,8 +83,7 @@ const memMage = (q) => { const A = px(); return q.ids.map(A.npcById).filter((n) 
 // 法師援護：攻防 +3%×等級（最多 15%），指揮越好越強
 function mageBuffOf(S) {
   if (!S) return null;
-  const A = px(), sup = S.squads.find((q) => q.duty === 'sup' && q.st === 'ok'); if (!sup) return null;
-  const mages = memMage(sup); if (!mages.length) return null;
+  const A = px(), mages = S.squads.filter((q) => q.st !== 'down').flatMap(memMage).sort((a, b) => b.lv - a.lv); if (!mages.length) return null;
   const lv = Math.max(...mages.map((n) => n.lv)), cm = S.cmdr && A.npcById(S.cmdr), ck = 1 + (cm ? CM().cmdOf(cm) : 0) / 200;
   const v = Math.min(.15, .03 * lv) * ck, pct = Math.round(v * 100);
   return { pct, v, n: mages[0].n, nMage: mages.length, d: `${mages[0].n}${mages.length > 1 ? `等 ${mages.length} 人` : ''}的援護：全隊攻擊、防禦 +${pct}%。` };
@@ -97,34 +100,24 @@ function step(c, x) {
   const lvOf = (q) => { const L = mem(q); return L.length ? L.reduce((s, n) => s + n.lv, 0) / L.length : 1; };
   const sup = S.squads.find((q) => q.duty === 'sup' && q.st === 'ok');
   const healers = sup ? mem(sup).filter((n) => n.role === 'heal') : [];
-  const hp = healers.reduce((s, n) => s + P(n.lv), 0) * ck, nUp = Math.max(1, S.squads.filter((q) => q.st !== 'down').length);
   if (S.fightHealCd > 0) S.fightHealCd -= 1;
+  S.cd = S.cd || {};
+  for (const k of Object.keys(S.cd)) if (S.cd[k] > 0) S.cd[k] -= 1;
   for (const q of S.squads) {
     if (q.hf > 0) q.hf -= 1; // 回血綠光剩餘 tick
     if (q.st === 'down') { q.dn = (q.dn || 0) + 1; if (q.dn >= 40) { q.dn = 0; q.st = 'back'; q.hp = q.mx * .3; sqLog(S, `${q.n}的人醒過來了，退在後面包紮。`); } continue; }
     q.hp = Math.min(q.mx, q.hp + q.mx * (q.duty === 'res' ? .02 : .004)); // 喘口氣：後備回得快
     // 吃傷害（後備、後撤中的不吃）
     if (q.st === 'ok' && DUTY_HIT[q.duty]) {
-      const d = q.mx * .014 * Math.pow(1.8, fl - lvOf(q)) * deep * DUTY_HIT[q.duty] * (.6 + rnd() * .8);
+      const d = q.mx * .014 * Math.pow(1.8, fl - lvOf(q)) * deep * DUTY_HIT[q.duty] * (.6 + rnd() * .8) * (q.ward > 0 ? .6 : 1);
       q.hp -= d; q.tank += d;
-    }
-    // 補血：支援隊邊打邊補全體（不必退後）；後撤中的自己回得快（缺血且真的補到才閃綠光）
-    if (hp > 0 && q.hp > 0) {
-      const miss = q.mx - q.hp, h = Math.min(miss, q.mx * .055 * hp / Math.max(1, P(lvOf(q))) / nUp);
-      q.hp += h; if (sup) sup.heal += h;
-      if (h > q.mx * .006 && miss > q.mx * .02) {
-        q.hf = Math.max(q.hf || 0, 5);
-        if (q.st === 'ok' && (q.duty === 'van' || q.duty === 'atk') && !(S.fightHealCd > 0)) {
-          S.fightHealCd = 4; sqLog(S, `${q.n}靠治療撐著。`);
-        }
-      }
     }
     if (q.st === 'back') {
       const miss = q.mx - q.hp, h = Math.min(miss, q.mx * .06); q.hp += h;
       if (h > q.mx * .01) q.hf = Math.max(q.hf || 0, 5);
       if (q.hp >= q.mx * .9) { q.st = 'ok'; q.duty = 'res'; sqLog(S, `${q.n}回好了血，回到後面待命。`); }
     }
-    if (q.hp <= 0) { q.hp = 0; q.st = 'down'; S.downs++; sqLog(S, `${q.n}撐不住了——整隊被抬到後面。`); for (const n of mem(q)) n.sqDown = 1; }
+    if (q.hp <= 0) { q.hp = 0; q.st = 'down'; q.dn = 0; S.downs++; sqLog(S, `${q.n}撐不住了——整隊被抬到後面。`); for (const n of mem(q)) n.sqDown = 1; }
     // 打王：先鋒擋王、主攻／遊擊砍王（各小隊的狀況在畫面上一次看到）
     if (boss && q.st === 'ok' && (q.duty === 'atk' || q.duty === 'van' || q.duty === 'jr')) {
       const d = boss.maxhp * .0015 * (q.duty === 'atk' ? 1 : q.duty === 'jr' ? .7 : .5) * mem(q).reduce((s, n) => s + P(n.lv), 0) / P(fl) * ck * (.7 + rnd() * .6);
@@ -137,10 +130,17 @@ function step(c, x) {
       q.kills += k; S.kills += k;
     }
   }
+  heal(S, ck, mem, lvOf, fl);
+  // 先鋒倒了、退了：指揮官叫血最多的後備（沒有就主攻）頂上先鋒
+  if (!S.squads.some((q) => q.duty === 'van' && q.st === 'ok')) {
+    const r = S.squads.filter((y) => y.st === 'ok' && (y.duty === 'res' || y.duty === 'jr') && y.hp >= y.mx * .6).sort((a, b) => b.hp - a.hp)[0]
+      || S.squads.filter((y) => y.st === 'ok' && y.duty === 'atk' && y.hp >= y.mx * .5).sort((a, b) => b.hp - a.hp)[0];
+    if (r) { r.duty = 'van'; r.jr = 0; sqLog(S, `${cm ? cm.n + '：' : ''}「${r.n}，頂上先鋒！」`); }
+  }
   // 換班：有治療時先邊打邊回；血掉過硬線、或沒治療撐不住，才叫後備上去（遊擊也算前線，可被後備換下）
   for (const q of S.squads) {
     if (q.st !== 'ok' || !(q.duty === 'van' || q.duty === 'atk' || q.duty === 'jr') || q.hp >= q.mx * thr) { q.healHold = 0; continue; }
-    if (healers.length && q.hp >= q.mx * hardLine) {
+    if (S.healUp && q.hp >= q.mx * hardLine) {
       if (!q.healHold) { q.healHold = 1; sqLog(S, `${cm ? cm.n + '：' : ''}「${q.n}撐住！治療，補！」`); }
       continue;
     }
@@ -186,6 +186,50 @@ function step(c, x) {
   // 法師援護開場說一次
   const mb = mageBuffOf(S);
   if (mb && !S.buffSaid) { S.buffSaid = 1; sqLog(S, `${mb.n}的援護落下。全隊攻擊、防禦 +${mb.pct}%。`); }
+}
+
+// 治療出手（12-09）：每個還站著的治療都動。支援隊的照看全體；其他隊的先顧自己隊（一邊打一邊補，打七折），
+// 自己隊沒事才幫最危險的那隊（打五折）。招式依等級：急救／群體治癒 Lv.2／復甦 Lv.4。法師的結界 Lv.3。
+const HEAL_K = .03;             // 一個治療一步補的量（集中補最需要的那隊；量表：2 治療 B55 開始倒，6 治療撐到 B60 左右）
+const SK = { aid: '急救', mass: '群體治癒', rev: '復甦', ward: '結界' };
+function heal(S, ck, mem, lvOf, fl) {
+  const up = S.squads.filter((q) => q.st !== 'down');
+  const cast = (q, n, k) => { q.cast = { n: n.n, k: SK[k], t: 2 }; };
+  for (const q of S.squads) if (q.cast && --q.cast.t <= 0) q.cast = null;
+  const hurt = (q) => q.st !== 'down' && q.hp < q.mx * .85;
+  const give = (q, amt, by) => { const h = Math.min(q.mx - q.hp, amt); if (h <= 0) return 0; q.hp += h; by.heal += h; if (h > q.mx * .006) q.hf = Math.max(q.hf || 0, 5); return h; };
+  let healUp = 0;
+  for (const own of up) {
+    for (const n of mem(own).filter((m) => m.role === 'heal')) {
+      healUp++;
+      const isSup = own.duty === 'sup', pw = P(n.lv) * ck, id = n.id;
+      // 復甦：把倒下的小隊拉起來（Lv.4 以上，一個人大約 2 分鐘一次）
+      const dn = n.lv >= 4 && !(S.cd['rev' + id] > 0) && S.squads.find((q) => q.st === 'down');
+      if (dn) { dn.st = 'back'; dn.hp = dn.mx * .35; dn.dn = 0; S.cd['rev' + id] = 40; cast(dn, n, 'rev'); sqLog(S, `${n.n}：復甦。${dn.n}站起來了，退到後面包紮。`); continue; }
+      // 群體治癒：兩隊以上受傷（Lv.2 以上，支援隊的人才放）
+      const many = up.filter(hurt);
+      if (isSup && n.lv >= 2 && many.length >= 2 && !(S.cd['mass' + id] > 0)) {
+        for (const q of many) give(q, q.mx * HEAL_K * pw / Math.max(1, P(lvOf(q))) * .75, own);
+        S.cd['mass' + id] = 3; cast(own, n, 'mass');
+        if (!(S.cd.massLog > 0) && many.some((q) => q.hp < q.mx * .5)) { S.cd.massLog = 30; sqLog(S, `${n.n}：群體治癒。`); }
+        continue;
+      }
+      // 急救：自己隊優先（不是支援隊的話），否則最危險的那隊
+      const tg = (!isSup && own.st === 'ok' && hurt(own)) ? own : [...up].filter(hurt).sort((a, b) => a.hp / a.mx - b.hp / b.mx)[0];
+      if (!tg) continue;
+      const eff = isSup ? 1 : tg === own ? .7 : .5;
+      const h = give(tg, tg.mx * HEAL_K * pw / Math.max(1, P(lvOf(tg))) * eff, own);
+      if (h > 0) { cast(tg, n, 'aid'); if (tg.st === 'ok' && (tg.duty === 'van' || tg.duty === 'atk') && tg.hp < tg.mx * .6 && !(S.fightHealCd > 0)) { S.fightHealCd = 4; sqLog(S, `${n.n}：急救。${tg.n}撐住了。`); } }
+    }
+  }
+  S.healUp = healUp;
+  // 結界：先鋒快撐不住時，Lv.3 以上的法師替他擋幾輪（這幾步先鋒受的傷減四成）
+  const van = S.squads.find((q) => q.duty === 'van' && q.st === 'ok');
+  if (van && van.ward > 0) van.ward -= 1;
+  if (van && !(van.ward > 0) && van.hp < van.mx * .45) {
+    const mg = up.flatMap(memMage).filter((n) => n.lv >= 3 && !(S.cd['ward' + n.id] > 0)).sort((a, b) => b.lv - a.lv)[0];
+    if (mg) { van.ward = 3; S.cd['ward' + mg.id] = 15; cast(van, mg, 'ward'); sqLog(S, `${mg.n}：結界。${van.n}前面張開了一層光。`); }
+  }
 }
 
 // 每個戰鬥 tick：隊長推進小隊
@@ -251,7 +295,7 @@ function view(c) {
   const jrs = S.squads.filter((q) => q.duty === 'jr' && q.st === 'ok');
   const sup = S.squads.find((q) => q.duty === 'sup' && q.st === 'ok');
   const all = S.squads.flatMap((q) => q.ids.map(A.npcById).filter(Boolean));
-  const healN = all.filter((n) => n.role === 'heal').length;
+  const healN = S.squads.filter((q) => q.st !== 'down').flatMap((q) => q.ids.map(A.npcById).filter(Boolean)).filter((n) => n.role === 'heal').length;
   const mageN = all.filter((n) => n.role === 'back' || n.wt === 'staff').length;
   const hard = S.squads.some((q) => q.hard);
   const field = !!(sup && memHeal(sup).some((n) => n.lv >= 3));
@@ -281,7 +325,8 @@ function view(c) {
       cover: !!(q.duty === 'van' && q.st === 'ok'),
       healFlash: (q.hf || 0) > 0,
       healHold: !!q.healHold,
-      mageBuff: !!(q.duty === 'sup' && q.st === 'ok' && buff),
+      mageBuff: !!(buff && q.st !== 'down' && q.ids.some((id) => (A.npcById(id) || {}).n === buff.n)),
+      cast: q.cast ? `${q.cast.n}・${q.cast.k}` : null,
       fieldOn: !!(q.duty === 'sup' && q.st === 'ok' && field),
       mem: q.ids.map(A.npcById).filter(Boolean).map((n) => ({ n: n.n, lv: n.lv, r: n.role })),
       kills: Math.floor(q.kills),
