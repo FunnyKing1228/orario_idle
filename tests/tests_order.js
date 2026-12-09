@@ -31,7 +31,9 @@ t('接單計次', S.wd.odN === 1);
 // 撤下：退回
 for (const [n, q] of Object.entries(need.need)) B.mats[n] = q;
 const bm = B.money; cmd(B, { a: 'od_post', k: gk, q: 'fine', pay: min });
-t('撤下退回', cmd(B, { a: 'od_cancel', id: MK.M.orders[0].id }) === null && B.money === bm && Object.entries(need.need).every(([n, q]) => B.mats[n] === q));
+{ const n0 = B.log.length;
+  t('撤下退回', cmd(B, { a: 'od_cancel', id: MK.M.orders[0].id }) === null && B.money === bm && Object.entries(need.need).every(([n, q]) => B.mats[n] === q));
+  t('撤下有【委託】日誌', B.log.slice(n0).some((l) => /【委託】/.test(l.s || '') && /撤下/.test(l.s || '')), B.log.slice(n0).map((l) => l.s)); }
 // 過期退回（離線：待領）
 cmd(B, { a: 'od_post', k: gk, q: 'fine', pay: min }); B.online = false;
 MK.M.orders[0].at -= 3 * 24 * 3600 * 1000; SM._odReset(); SM.odTick();
