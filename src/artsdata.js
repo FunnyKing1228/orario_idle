@@ -24,6 +24,7 @@ const STATUS = {
   poison: { n: '中毒', bad: 1 },
   slow:   { n: '緩速', bad: 1 },
   sunder: { n: '破甲', bad: 1 },
+  marked: { n: '標記', bad: 1 }, // 弓「標記」：被打時暴擊率 +25%
   // 玩家的增益
   guard:  { n: '防禦姿態' },
   stance: { n: '架式' },
@@ -121,6 +122,12 @@ const ARTS = {
   p_brace:  { w: 'spear',  n: '槍陣',   m: 4000,  cd: 18, d: '架起長槍 8 秒：每次被攻擊都先反刺一下（×0.6）。' },
   p_impale: { w: 'spear',  n: '穿刺',   m: 8000,  cd: 12, d: '貫穿前兩隻（×1.2），讓牠們流血。' },
   p_star:   { w: 'spear',  n: '流星',   m: 14000, cd: 16, d: '連刺五下（每下 ×0.45），隨機打到眼前的怪。' },
+  // 弓（2026-12-09）：遠程連射、打斷、箭雨
+  o_shot:   { w: 'bow',    n: '瞄準',   m: 100,   cd: 8,  d: '仔細瞄準一箭（×1.5），可以打斷蓄力。', int: 1 },
+  o_rain:   { w: 'bow',    n: '箭雨',   m: 1500,  cd: 14, d: '往天上連射，打全部的怪（×0.65）。' },
+  o_mark:   { w: 'bow',    n: '標記',   m: 4000,  cd: 16, d: '在目標身上做記號（×0.8）：8 秒內打牠暴擊率 +25%。' },
+  o_cover:  { w: 'bow',    n: '掩護',   m: 8000,  cd: 22, d: '退到掩體後 8 秒：迴避 +35%。' },
+  o_pierce: { w: 'bow',    n: '貫穿箭', m: 14000, cd: 14, d: '貫穿前兩隻（×1.15），流血 5 秒。' },
   // 法杖（2026-12-08 R1）：魔力打出去的招式，都算魔法傷害
   t_bolt:   { w: 'staff',  n: '魔力箭', m: 100,   cd: 8,  d: '把魔力凝成一支箭射出去（魔法 ×1.5），可以打斷蓄力。', int: 1 },
   t_burst:  { w: 'staff',  n: '魔力爆發', m: 1500, cd: 14, d: '杖尖炸開一圈魔力，打到全部的怪（魔法 ×0.7）。' },
@@ -132,6 +139,7 @@ const ARTS = {
 };
 const ART_ORDER = { dagger: ['d_twin', 'd_pin', 'd_back', 'd_rend', 'd_blur'], sword: ['s_iron', 's_whirl', 's_stance', 's_pommel', 's_cross'],
   heavy: ['h_quake', 'h_charge', 'h_sunder', 'h_wall', 'h_crush'], spear: ['p_lunge', 'p_sweep', 'p_brace', 'p_impale', 'p_star'],
+  bow: ['o_shot', 'o_rain', 'o_mark', 'o_cover', 'o_pierce'],
   staff: ['t_bolt', 't_burst', 't_focus', 't_ward', 't_nova'] };
 // S3：第 6–15 招（artsmore.js）
 { const AM = require('./artsmore'); Object.assign(ARTS, AM.ARTS2); for (const [w, L] of Object.entries(AM.ORDER2)) ART_ORDER[w] = [...ART_ORDER[w], ...L]; }

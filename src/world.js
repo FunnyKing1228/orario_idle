@@ -4113,14 +4113,19 @@ function whHour() {
     for (const k of Object.keys(WD.NATIONS)) { E_.sc[k] = 0; E_.focus[k] = .7 + rnd() * .8; }
     E_.focus.orario = .9 + rnd() * .2;
     addNews(E_.lax < .8 ? '【世界】野外大討伐開始了！各國都出動了——歐拉麗這邊倒是冷清：上次贏得太輕鬆，不少眷族說「反正會贏」，留在城裡沒出門。' : '【世界】野外大討伐開始了！各國的冒險者和士兵都出動了。', 'nat', true);
+    whAccum(E_); // 開打當下就先算第一個小時（以前要等一個世界小時，各國一開始都是 0，看起來像壞掉）
   } else if (E_.st === 'on') {
-    const S = natW(), O = orarioPop();
-    const inc = natPow(O.n, O.avg) * WHT.k * WHT.orK * E_.focus.orario * (E_.lax || 1) * (.75 + rnd() * .5);
-    E_.sc.orario += inc; whFamShare(E_, inc);
-    whNpcs(E_);
-    for (const k of Object.keys(WD.NATIONS)) E_.sc[k] += natPow(S[k].pop, S[k].avg) * WHT.k * E_.focus[k] * (E_.heat || 1) * (.75 + rnd() * .5);
+    whAccum(E_);
     if (W.sec >= E_.at) whEnd(E_);
   }
+}
+// 每個世界小時：歐拉麗的基本盤、NPC 冒險者、各國
+function whAccum(E_) {
+  const S = natW(), O = orarioPop();
+  const inc = natPow(O.n, O.avg) * WHT.k * WHT.orK * E_.focus.orario * (E_.lax || 1) * (.75 + rnd() * .5);
+  E_.sc.orario += inc; whFamShare(E_, inc);
+  whNpcs(E_);
+  for (const k of Object.keys(WD.NATIONS)) E_.sc[k] += natPow(S[k].pop, S[k].avg) * WHT.k * E_.focus[k] * (E_.heat || 1) * (.75 + rnd() * .5);
 }
 // NPC 冒險者的個人戰果（不只玩家在刷）：在地城裡的人每個世界小時依等級、所在樓層估擊殺數（越強越深越多）。
 // 城裡的基本盤（E_.sc.orario、眷族的貢獻）已經算過 NPC，這裡只記個人排行和「冒險者們的戰果」

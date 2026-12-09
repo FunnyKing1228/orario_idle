@@ -35,6 +35,7 @@ const WEAPON_T = {
   sword:  { noun: '單手劍', atk: 1 },
   heavy:  { noun: '大劍', atk: 1.6, spd: -.08, twoHand: true },
   spear:  { noun: '長槍', atk: 1.1, dex: 20 },
+  bow:    { noun: '弓', atk: 1.0, crit: .04, dex: 15, twoHand: true }, // 2026-12-09：暴擊／命中偏高，雙手
   staff:  { noun: '法杖', atk: .6, mag: true, twoHand: true }, // 2026-12-08 R1：魔法威力、精神力上限照階長
 };
 // 武器的「型」（2026-12-08 R2）：同一種武器底下的不同樣式。第一個是基本型。
@@ -45,6 +46,7 @@ const WFORM = {
   sword:  [{ k: 'blade', n: '單手劍' }, { k: 'rapier', n: '細劍', atkK: .88, fx: { speedPct: .03, dex: 3 }, re: /細劍|刺劍/ }, { k: 'saber', n: '彎刀', atkK: .92, fx: { crit: .03 }, re: /彎刀|刀$/ }],
   heavy:  [{ k: 'gs', n: '大劍' }, { k: 'axe', n: '戰斧', atkK: .93, fx: { crit: .04 }, re: /斧/ }, { k: 'maul', n: '戰鎚', atkK: .92, fx: { armorPen: .08 }, re: /鎚|錘/ }],
   spear:  [{ k: 'lance', n: '長槍' }, { k: 'halb', n: '戟', atkK: .92, fx: { aoeDmg: .1 }, re: /戟/ }, { k: 'pike', n: '長矛', atkK: .94, fx: { dex: 4 }, re: /矛/ }],
+  bow:    [{ k: 'bow', n: '弓' }, { k: 'short', n: '短弓', atkK: .9, fx: { speedPct: .05 }, re: /短弓/ }, { k: 'long', n: '長弓', atkK: .92, fx: { crit: .03 }, re: /長弓|翼弓/ }],
   staff:  [{ k: 'rod', n: '法杖' }, { k: 'wand', n: '短杖', atkK: .9, fx: { speedPct: .05 }, re: /短杖/ }, { k: 'long', n: '長杖', atkK: .9, fx: { mpPct: .08 }, re: /長杖|骨杖/ }],
 };
 const formsOf = (sub) => WFORM[sub] || [];
@@ -53,8 +55,8 @@ const formOf = (it) => formsOf(it.sub).find((F) => F.k === it.form) || formsOf(i
 const formByName = (sub, n) => { const L = formsOf(sub); return (L.find((F) => F.re && F.re.test(n)) || L[0] || {}).k || ''; };
 // 不吃亂數的雜湊（B1–18 用：不能改變掉落的亂數順序）
 const hashS = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
-// 隨機掉落的武器種類：法杖從 B19 起才混進來（B1–18 的掉落照舊，紅線）；前期的法杖靠商店和訂做
-const DROP_SUBS = (slot, f) => slot === 'weapon' && !(f >= 19) ? Object.keys(WEAPON_T).filter((k) => k !== 'staff') : subsOf(slot);
+// 隨機掉落的武器種類：法杖／弓從 B19 起才混進來（B1–18 的掉落照舊，紅線）；前期靠商店和訂做
+const DROP_SUBS = (slot, f) => slot === 'weapon' && !(f >= 19) ? Object.keys(WEAPON_T).filter((k) => k !== 'staff' && k !== 'bow') : subsOf(slot);
 const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52]; for (let b = 9; b <= 25; b++) W_ATK[b] = Math.round(W_ATK[b - 1] * 1.12); // 帶 9 以後每帶 ×1.12
 const ARMOR_T = {
   heavy: { noun: '板甲', def: 1, spd: -.06 },
@@ -69,7 +71,7 @@ function baseStats(slot, sub, b) {
 }
 function rawBase(slot, sub, b) {
   switch (slot) {
-    case 'weapon': { const t = WEAPON_T[sub]; return { atk: Math.round(W_ATK[b] * t.atk), ...(t.spd ? { speedPct: t.spd } : {}), ...(t.crit ? { crit: t.crit } : {}), ...(t.dex ? { dex: t.dex } : {}), ...(t.mag ? { magPct: Math.round((.04 + .012 * b) * 1000) / 1000, mpPct: Math.round((.04 + .008 * b) * 1000) / 1000 } : {}) }; }
+    case 'weapon': { const t = WEAPON_T[sub]; return { atk: Math.round(W_ATK[b] * t.atk), ...(t.spd ? { speedPct: t.spd } : {}), ...(t.crit ? { crit: t.crit } : {}), ...(t.dex ? { dex: t.dex } : {}), ...(t.mag ? { magPct: Math.round((.04 + .012 * b) * 1000) / 1000, mpPct: Math.round((.04 + .008 * b) * 1000) / 1000 } : {}) }; } // bow：crit／dex 已在 WEAPON_T
     case 'shield': return { def: Math.round(A_DEF[b] * .5 * 10) / 10, block: .04 + .01 * Math.min(b, 12), speedPct: -.06 };
     case 'armor': { const t = ARMOR_T[sub]; return { def: Math.round(A_DEF[b] * t.def * 10) / 10, ...(t.spd ? { speedPct: t.spd } : {}), ...(t.evade ? { evade: t.evade } : {}) }; }
     case 'head': return { def: Math.round(A_DEF[b] * .3 * 10) / 10, hp: 4 * b };

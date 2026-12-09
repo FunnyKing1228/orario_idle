@@ -7,7 +7,7 @@ const E = require(ROOT + '/src/engine'), D = require(ROOT + '/src/data'), MW = r
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 // 商品
 const sv = MW.shopView();
-t('五種武器、兩個等級、三種屬性', sv.subs.length === 5 && Object.keys(sv.g).length === 2 && Object.keys(sv.el).length === 3);
+t('六種武器、兩個等級、三種屬性', sv.subs.length === 6 && Object.keys(sv.g).length === 2 && Object.keys(sv.el).length === 3);
 t('價錢都有、上等比較貴', MW.SUBS.every((s) => sv.g.lo.cost[s] > 0 && sv.g.hi.cost[s] > sv.g.lo.cost[s]), JSON.stringify(sv.g));
 t('架子上每種都有基本屬性文字', MW.SUBS.every((s) => /攻擊/.test(sv.g.lo.st[s]) && /攻擊/.test(sv.g.hi.st[s])), JSON.stringify(sv.g.lo.st));
 for (const s of MW.SUBS) for (const g of ['lo', 'hi']) { const it = MW.make('ice', g, s); t(`${s}/${g} 沒有負屬性`, it && Object.values(it.fixed).every((v) => v > 0), it && it.fixed); }

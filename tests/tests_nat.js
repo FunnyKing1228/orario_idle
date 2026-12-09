@@ -28,7 +28,7 @@ const Y = WM._wh, F = require(ROOT + '/src/fun');
 c.wd.god = 'hestia';
 const P2 = E.newChar('nb', 'nb', 'sword'); P2.online = true; P2.log = []; P2.loc = { town: true }; world.chars.nb = P2; WM.ensure(); P2.wd = P2.wd || {}; require(ROOT + '/src/world')._pvp.lightView(P2); P2.wd.god = 'loki';
 const Ev = Y.whW(); Ev.at = W.sec - 1; Y.whHour(); t('先預告', Ev.st === 'ann');
-Ev.at = W.sec - 1; Y.whHour(); t('開始', Ev.st === 'on' && Ev.sc.orario === 0);
+Ev.at = W.sec - 1; Y.whHour(); t('開始（各國當下就有第一個小時的分數）', Ev.st === 'on' && Object.values(Ev.sc).every((v) => v > 0));
 c.loc = { f: 30, zone: 'x' }; for (let i = 0; i < 3000; i++) Y.whKill(c); // NPC 也有個人戰果（2026-12-07），玩家要打得夠多才穩拿第一
 P2.loc = { f: 5, zone: 'x' }; for (let i = 0; i < 50; i++) Y.whKill(P2);
 t('越深越算數', Math.round(Ev.me.na) === 12000 && Math.round(Ev.me.nb) === 75, JSON.stringify(Ev.me));
@@ -55,8 +55,8 @@ t('成長沒有加', !F.WB.growth);
 c.wbuff.until = Date.now() - 1; t('過期就沒了', !F.bonus(c, {}).dropK && F.wbExplore(c, 30) === 1);
 // 輸的時候：只有前三名
 const Ev2 = Y.whW(); Ev2.at = W.sec - 1; Y.whHour(); Ev2.at = W.sec - 1; Y.whHour(); P2.wbuff = null; c.wbuff = null;
-c.loc = { f: 10, zone: 'x' }; Y.whKill(c); P2.loc = { f: 3, zone: 'x' }; Y.whKill(P2); Ev2.sc.rakia = 1e9; Y.whEnd(Ev2);
-t('輸了：前三名還有祝福', c.wbuff && c.wbuff.m === 1 && P2.wbuff && Ev2.last.pos > 1);
+c.loc = { f: 10, zone: "x" }; for (let i = 0; i < 300; i++) Y.whKill(c); P2.loc = { f: 3, zone: "x" }; for (let i = 0; i < 300; i++) Y.whKill(P2); Ev2.sc.rakia = 1e9; Y.whEnd(Ev2);
+t("輸了：前三名還有祝福", c.wbuff && c.wbuff.m === 1 && P2.wbuff && Ev2.last.pos > 1, [c.wbuff, P2.wbuff, Ev2.last]);
 const Ev3 = Y.whW(); Ev3.at = W.sec - 1; Y.whHour(); Ev3.at = W.sec - 1; Y.whHour(); c.wbuff = null; Y.whKill(c); Ev3.sc.rakia = 1e9; Y.whEnd(Ev3); t('輸了又只有一個人：沒有', !c.wbuff);
 // ---- N3 外國的戰爭、切磋大會 ----
 const Z = WM._nw;
