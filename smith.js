@@ -135,7 +135,11 @@ function odBack(o, why) {
 }
 function odCancel(c, m) {
   const o = ods().find((x) => x.id === Number(m.id) && x.by === c.id); if (!o) return '找不到這張委託。';
-  MK().M.orders = ods().filter((x) => x !== o); odBack(o, '撤下了'); MK().bump(); MK().deliver(c);
+  MK().M.orders = ods().filter((x) => x !== o); MK().bump();
+  // 貼單有【委託】日誌；撤單不要繞寄賣所 note（會變成【寄賣所】），當場退回並寫一句
+  c.money += o.pay;
+  for (const [n, x] of Object.entries(o.mats)) { c.mats = c.mats || {}; c.mats[n] = (c.mats[n] || 0) + x; }
+  X.log(c, 'sys', `【委託】你把${odName(o)}的委託撤下了，素材和工錢已退回。`);
   return null;
 }
 const OD_TITLE = [[3, '接過委託的鍛冶'], [10, '公會指名的鍛冶']];
