@@ -171,4 +171,19 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   c.loc = { town: true }; H.run('town', c, false);
   t('回地面補唸', c.schFestYr === sc.yr && c.log.some((l) => /港邊|船舷/.test(l.s)));
 }
+// 開船餘韻：接待過／路過；一天內一次
+{ const sc = SC.S(); SC.dock(sc, A.clock().day); const yr = sc.yr;
+  c.wd.schYr = yr; c.wd.schHostN = 2; c.loc = { town: true }; c.schEchoYr = 0; c.log = [];
+  const c6 = E.newChar('sc6', 'sc6', 'bow'); c6.online = true; c6.loc = { f: 2, zone: 'main' }; world.chars.sc6 = c6; c6.wd = A.wdOf(c6); c6.wd.god = 'hestia'; c6.schEchoYr = 0; c6.log = [];
+  SC.leave(sc, A.clock().day);
+  t('開船設 echo', sc.echo === yr && sc.st === 'idle', [sc.echo, sc.st]);
+  t('在地面接待者當場唸', c.schEchoYr === yr && c.log.some((l) => /送行的紙屑|甲板上朝這邊揮手/.test(l.s)), c.log.map((l) => l.s).filter((s) => /學區/.test(s)).slice(-2));
+  t('地城的人不當場唸', !c6.schEchoYr && !c6.log.some((l) => /紙屑|纜繩|汽笛/.test(l.s)));
+  c6.loc = { town: true }; H.run('town', c6, false);
+  t('路過回地面補唸', c6.schEchoYr === yr && c6.log.some((l) => /纜繩|汽笛聲剛遠去/.test(l.s)), c6.log.map((l) => l.s));
+  const n = c.log.filter((l) => /紙屑|纜繩|汽笛/.test(l.s)).length; H.run('town', c, false);
+  t('開船餘韻不重複', c.log.filter((l) => /紙屑|纜繩|汽笛/.test(l.s)).length === n);
+  sc.echoDay = A.clock().day - 2; c6.schEchoYr = 0; c6.log = []; H.run('town', c6, false);
+  t('開船過期不唸', !c6.schEchoYr && !c6.log.some((l) => /紙屑|纜繩|汽笛/.test(l.s)));
+}
 console.log(`school: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
