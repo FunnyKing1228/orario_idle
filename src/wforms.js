@@ -6,7 +6,7 @@
 const D = require('./data');
 const I = require('./items');
 
-const STRIP = /(練習用|新手)?(短劍|大劍|短刀|長槍|短弓|長弓|戰斧|戰鎚|骨鎚|大刀|法杖|劍|槍|弓|杖|刀|鎚|斧|刃)$/;
+const STRIP = /(練習用|新手)?(短劍|大劍|短刀|長槍|短弓|長弓|拳套|指虎|爪刃|戰斧|戰鎚|骨鎚|大刀|法杖|纏手布|劍|槍|弓|杖|刀|鎚|斧|刃|拳)$/;
 const near = (L, b) => L.slice().sort((x, y) => Math.abs(x.b - b) - Math.abs(y.b - b) || x.b - y.b)[0];
 const ADDED = [];
 for (const [sub, forms] of Object.entries(I.WFORM)) {

@@ -25,7 +25,7 @@ t('深層基本型數值照舊', plain.every((it) => JSON.stringify(it.fixed) ==
 t('深層非基本型：攻擊打折、多一個特色', alt.every((it) => it.fixed.atk < base(it).atk && Object.keys(I.formOf(it).fx).every((k) => it.fixed[k] > (base(it)[k] || 0))), alt.find((it) => !(it.fixed.atk < base(it).atk)));
 const rap = deep.find((it) => it.form === 'rapier'); t('細劍：命中照階加', rap && rap.fixed.dex === 3 * rap.band && rap.n.endsWith('細劍'), rap);
 // 訂做款
-t('補了 24 把訂做（每種武器非基本型各 2）', WF.ADDED.length === 24, WF.ADDED.length);
+t('補了 28 把訂做（每種武器非基本型各 2）', WF.ADDED.length === 28, WF.ADDED.length);
 const G = WF.ADDED.map((k) => D.GEAR[k]);
 t('訂做款都有型、素材、沒有負屬性', G.every((g) => g.form && g.need && g.src === 'craft' && Object.values(g.fixed).every((v) => v > 0)));
 const mats = new Set(Object.values(D.DROPS).flat().map((x) => x[0]));

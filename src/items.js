@@ -36,6 +36,7 @@ const WEAPON_T = {
   heavy:  { noun: '大劍', atk: 1.6, spd: -.08, twoHand: true },
   spear:  { noun: '長槍', atk: 1.1, dex: 20 },
   bow:    { noun: '弓', atk: 1.0, crit: .04, dex: 15, twoHand: true }, // 2026-12-09：暴擊／命中偏高，雙手
+  fist:   { noun: '拳套', atk: .95, spd: .04, crit: .02, twoHand: true }, // 2026-12-09：出手偏快，雙手
   staff:  { noun: '法杖', atk: .6, mag: true, twoHand: true }, // 2026-12-08 R1：魔法威力、精神力上限照階長
 };
 // 武器的「型」（2026-12-08 R2）：同一種武器底下的不同樣式。第一個是基本型。
@@ -47,6 +48,7 @@ const WFORM = {
   heavy:  [{ k: 'gs', n: '大劍' }, { k: 'axe', n: '戰斧', atkK: .93, fx: { crit: .04 }, re: /斧/ }, { k: 'maul', n: '戰鎚', atkK: .92, fx: { armorPen: .08 }, re: /鎚|錘/ }],
   spear:  [{ k: 'lance', n: '長槍' }, { k: 'halb', n: '戟', atkK: .92, fx: { aoeDmg: .1 }, re: /戟/ }, { k: 'pike', n: '長矛', atkK: .94, fx: { dex: 4 }, re: /矛/ }],
   bow:    [{ k: 'bow', n: '弓' }, { k: 'short', n: '短弓', atkK: .9, fx: { speedPct: .05 }, re: /短弓/ }, { k: 'long', n: '長弓', atkK: .92, fx: { crit: .03 }, re: /長弓|翼弓/ }],
+  fist:   [{ k: 'glove', n: '拳套' }, { k: 'knuck', n: '指虎', atkK: .9, fx: { crit: .04 }, re: /指虎|纏手/ }, { k: 'claw', n: '爪刃', atkK: .92, fx: { armorPen: .08 }, re: /爪/ }],
   staff:  [{ k: 'rod', n: '法杖' }, { k: 'wand', n: '短杖', atkK: .9, fx: { speedPct: .05 }, re: /短杖/ }, { k: 'long', n: '長杖', atkK: .9, fx: { mpPct: .08 }, re: /長杖|骨杖/ }],
 };
 const formsOf = (sub) => WFORM[sub] || [];
@@ -55,8 +57,8 @@ const formOf = (it) => formsOf(it.sub).find((F) => F.k === it.form) || formsOf(i
 const formByName = (sub, n) => { const L = formsOf(sub); return (L.find((F) => F.re && F.re.test(n)) || L[0] || {}).k || ''; };
 // 不吃亂數的雜湊（B1–18 用：不能改變掉落的亂數順序）
 const hashS = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
-// 隨機掉落的武器種類：法杖／弓從 B19 起才混進來（B1–18 的掉落照舊，紅線）；前期靠商店和訂做
-const DROP_SUBS = (slot, f) => slot === 'weapon' && !(f >= 19) ? Object.keys(WEAPON_T).filter((k) => k !== 'staff' && k !== 'bow') : subsOf(slot);
+// 隨機掉落的武器種類：法杖／弓／拳從 B19 起才混進來（B1–18 的掉落照舊，紅線）；前期靠商店和訂做
+const DROP_SUBS = (slot, f) => slot === 'weapon' && !(f >= 19) ? Object.keys(WEAPON_T).filter((k) => k !== 'staff' && k !== 'bow' && k !== 'fist') : subsOf(slot);
 const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52]; for (let b = 9; b <= 25; b++) W_ATK[b] = Math.round(W_ATK[b - 1] * 1.12); // 帶 9 以後每帶 ×1.12
 const ARMOR_T = {
   heavy: { noun: '板甲', def: 1, spd: -.06 },

@@ -447,6 +447,8 @@ const WTYPE = {
   spear:  { n: '長槍',   dmg: 1.0,  gap: 1.08, gk: .8 },
   // 2026-12-09：弓。遠程連射、打得到飛行的怪、暴擊偏高；雙手不能拿盾。gk 經 sim 校準（.85→.63，8h Σ≈槍／劍）
   bow:    { n: '弓',     dmg: 1.0,  gap: .95, gk: .63, twoHand: true },
+  // 2026-12-09：拳套。近身連打、第三下重拳可暈；雙手不能拿盾。gk 經 sim 校準（.78→.76，8h Σ≈大劍／劍）
+  fist:   { n: '拳套',   dmg: 1.08, gap: .88, gk: .76, twoHand: true },
   // 2026-12-08 R1：法杖。普攻是魔力彈（用魔法攻擊力、不會被閃、成長給魔力）；魔法 ×1.25、精神力上限 ×1.3
   staff:  { n: '法杖',   dmg: .75,  gap: 1.1, gk: .52, magK: 1.25, mpK: 1.3, twoHand: true },
 };
@@ -457,6 +459,7 @@ const WEAP = {
   heavy:  { n: '練習用大劍', t: 'heavy',  atk: 8 },
   spear:  { n: '練習用長槍', t: 'spear',  atk: 5, dex: 25 },
   bow:    { n: '練習用弓',   t: 'bow',    atk: 4, crit: .04, dex: 20 },
+  fist:   { n: '練習用拳套', t: 'fist',   atk: 4, spd: .04 },
   staff:  { n: '見習法杖',   t: 'staff',  atk: 2, mag: .05 },
 };
 const WEAP_DESC = {
@@ -465,6 +468,7 @@ const WEAP_DESC = {
   heavy: '又慢又重，人也比較耐打（HP +15%）：每一下的餘勁波及所有怪，第三下橫掃全場並打亂牠們的節奏。',
   spear: '控場型：刺中就把怪往後推（牠的行動條倒退），新的怪一出現就先刺一下。單挑普通、沒有範圍。',
   bow: '遠程型：打得到飛行的怪、新怪一出現就先射一箭；每一下會連射旁邊一隻，第三下箭雨掃場。暴擊偏高，雙手拿弓不能拿盾。',
+  fist: '近身型：出手快，第三下是重拳（×1.35，一半機率暈 1 秒）。雙手空著不能拿盾；硬甲怪比較難受，要靠破甲招。',
   staff: '魔法型：普攻是魔力彈（看魔力、不會被閃、打得到飛行的怪），魔法威力 ×1.25、精神力上限 ×1.3。身子骨弱，要靠魔法和隊友。',
 };
 
@@ -478,6 +482,7 @@ const GEAR = {
   heavy:       { slot: 'w', n: '練習用大劍', t: 'heavy',  atk: 8, cost: 0, src: 'start' },
   spear:       { slot: 'w', n: '練習用長槍', t: 'spear',  atk: 5, dex: 25, cost: 0, src: 'start' },
   bow:         { slot: 'w', n: '練習用弓',   t: 'bow',    atk: 4, crit: .04, dex: 20, cost: 0, src: 'start' },
+  fist:        { slot: 'w', n: '練習用拳套', t: 'fist',   atk: 4, spd: .04, cost: 0, src: 'start' },
   staff:       { slot: 'w', n: '見習法杖',   t: 'staff',  atk: 2, mag: .05, cost: 0, src: 'start' },
   // 法杖（2026-12-08 R1）：mag 魔法威力、mp 精神力上限
   oakstaff:    { slot: 'w', n: '橡木法杖', t: 'staff', atk: 4, mag: .08, cost: 3500, src: 'shop' },
@@ -500,6 +505,17 @@ const GEAR = {
   amphibow:    { slot: 'w', n: '雙頭蛇鱗弓', t: 'bow', atk: 58, crit: .11, dex: 180, cost: 2000000, b: 13, src: 'craft', need: { '雙頭水蛇的毒牙': 2, '雙頭水蛇的鱗': 4 } },
   fwyrmbow:    { slot: 'w', n: '赤炎龍翼弓', t: 'bow', atk: 118, crit: .13, dex: 260, cost: 5000000, b: 19, src: 'craft', need: { '赤炎龍的逆鱗': 2, '地獄犬的牙': 3 } },
   wyvernbow:   { slot: 'w', n: '飛龍翼弓',   t: 'bow', atk: 210, crit: .15, dex: 340, cost: 12000000, b: 24, src: 'craft', need: { '荒野飛龍的翼膜': 4, '黑角獸的角': 2 } },
+  // 拳套（2026-12-09）：出手偏快，雙手；B1–18 掉落池不動
+  leatherfist: { slot: 'w', n: '皮拳套', t: 'fist', atk: 5, spd: .05, cost: 3200, src: 'shop' },
+  ironfist:    { slot: 'w', n: '鐵拳套', t: 'fist', atk: 9, spd: .04, crit: .03, cost: 13000, src: 'shop' },
+  clawfist:    { slot: 'w', n: '獸牙拳套',   t: 'fist', atk: 7, spd: .06, cost: 2200, src: 'craft', need: { '狗頭人的爪子': 6 } },
+  hornfist:    { slot: 'w', n: '針兔角拳套', t: 'fist', atk: 15, spd: .05, crit: .04, cost: 24000, src: 'craft', need: { '針兔的角': 8 } },
+  impfist:     { slot: 'w', n: '惡魔角拳套', t: 'fist', atk: 20, spd: .05, crit: .05, cost: 55000, src: 'craft', need: { '小惡魔的角': 8, '半獸人的牙': 2 } },
+  dragonfist:  { slot: 'w', n: '幼龍骨拳套', t: 'fist', atk: 24, spd: .06, crit: .06, cost: 120000, src: 'craft', need: { '幼龍的角': 1, '幼龍的鱗片': 2 } },
+  golfist:     { slot: 'w', n: '巨人骨拳套', t: 'fist', atk: 38, spd: .05, crit: .07, cost: 380000, src: 'craft', need: { '歌利亞的牙': 1, '熊獸的爪': 3 } },
+  amphifist:   { slot: 'w', n: '雙頭蛇鱗拳套', t: 'fist', atk: 62, spd: .06, crit: .08, cost: 2000000, b: 13, src: 'craft', need: { '雙頭水蛇的毒牙': 2, '雙頭水蛇的鱗': 4 } },
+  fwyrmfist:   { slot: 'w', n: '赤炎龍爪拳套', t: 'fist', atk: 125, spd: .06, crit: .1, cost: 5000000, b: 19, src: 'craft', need: { '赤炎龍的逆鱗': 2, '地獄犬的牙': 3 } },
+  wyvernfist:  { slot: 'w', n: '飛龍翼拳套', t: 'fist', atk: 220, spd: .07, crit: .12, cost: 12000000, b: 24, src: 'craft', need: { '荒野飛龍的翼膜': 4, '黑角獸的角': 2 } },
   // 商店武器
   steeldagger: { slot: 'w', n: '鋼製短刀', t: 'dagger', atk: 5, spd: .08, crit: .06, cost: 2300, src: 'shop' },
   shortsword:  { slot: 'w', n: '短劍',     t: 'sword',  atk: 6, cost: 3800, src: 'shop' },
