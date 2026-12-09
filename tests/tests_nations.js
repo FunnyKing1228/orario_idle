@@ -56,7 +56,12 @@ const V = WM._nat.natView ? WM._nat.natView() : null;
 { W.natRank = null; W.natRankDay = null; const n0 = W.news.length; N2.natRankNews();
   t('第一次：排名快報（歐拉麗第一，外國寫幾成）', W.news.slice(n0).some((x) => /【世界排名】1\. 歐拉麗/.test(x.s) && /%）/.test(x.s)), W.news.slice(n0).map((x) => x.s));
   const n1 = W.news.length; N2.natRankNews(); t('同一天不重複快報', W.news.length === n1);
-  const R = N2.natRanking(), last = R[R.length - 1].k, second = R[1].k; S[last].k *= (N2.natPower(second) / N2.natPower(last)) * 1.01;
+  const R = N2.natRanking(), last = R[R.length - 1].k, second = R[1].k; S[last].k *= (N2.natPower(second) / N2.natPower(last)) * 1.05;
   const n2 = W.news.length; N2.natRankNews();
   t('最後一名衝到第二：上新聞', W.news.slice(n2).some((x) => x.s.includes(WD.NATIONS[last].n) && /升上世界第 2/.test(x.s)), W.news.slice(n2).map((x) => x.s)); }
+// 9. 名次有黏性：只多 1% 不算超過；世界頁的順序跟新聞一致
+{ const R = N2.natRanking().filter((x) => x.k !== 'orario'), a = R[0].k, b = R[1].k; S[b].k *= (N2.natPower(a) / N2.natPower(b)) * 1.01;
+  const n0 = W.news.length; N2.natRankNews();
+  t('只多 1%：不換名次、不上新聞', !W.news.slice(n0).some((x) => /國力超過了/.test(x.s)) && W.natRank.indexOf(a) < W.natRank.indexOf(b));
+  const V = WM._nat.natView().list.map((x) => x.k); t('世界頁照新聞的名次排', V.indexOf(a) < V.indexOf(b), V); }
 console.log(`nations: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

@@ -4155,14 +4155,21 @@ function natRanking() {
   return L.sort((a, b) => b.p - a.p);
 }
 function natRankNews() {
-  const R = natRanking(), now = R.map((x) => x.k), old = W.natRank || now, day = clock().day;
-  for (const [i, x] of R.entries()) {
-    const j = old.indexOf(x.k);
-    if (j > i && x.k !== 'orario') {
-      const passed = R[i + 1];
-      addNews(`【世界】${x.n}的國力超過了${passed ? passed.n : '前一名'}，升上世界第 ${i + 1}。${i === 1 ? '酒館裡有人說：「再這樣下去，歐拉麗也不能高枕無憂了。」' : ''}`, 'nat', i <= 1);
+  // 名次有黏性：要比前一名多 2% 才算超過（國力差不多的兩國不會天天換來換去）
+  const P = {}; for (const x of natRanking()) P[x.k] = x;
+  const now = (W.natRank || natRanking().map((x) => x.k)).filter((k) => P[k]), day = clock().day;
+  for (const k of Object.keys(P)) if (!now.includes(k)) now.push(k);
+  for (let moved = true, guard = 0; moved && guard++ < 20;) {
+    moved = false;
+    for (let i = now.length - 1; i > 0; i--) {
+      const lo = P[now[i]], hi = P[now[i - 1]];
+      if (lo.p > hi.p * 1.02) {
+        [now[i - 1], now[i]] = [now[i], now[i - 1]]; moved = true;
+        if (lo.k !== 'orario') addNews(`【世界】${lo.n}的國力超過了${hi.n}，升上世界第 ${i}。${i === 2 ? '酒館裡有人說：「再這樣下去，歐拉麗也不能高枕無憂了。」' : ''}`, 'nat', i <= 2);
+      }
     }
   }
+  const R = now.map((k) => P[k]);
   W.natRank = now;
   if (!W.natRankDay || day - W.natRankDay >= 7) {
     W.natRankDay = day;
@@ -4741,7 +4748,8 @@ function natView() {
     L.push({ k, n: N.n, god: N.god, d: N.d, pop: s.pop, avg: s.avg, pow, rel: s.rel, relN: WD.NAT_REL(s.rel), trend: old ? Math.round((pow / old - 1) * 100) : 0,
       el: natElites(k).map((e) => ({ t: e.title, n: e.n, lv: e.lv })), abroad: W.npcs.filter((n) => n.st === 'abroad' && n.abroad && n.abroad.k === k).map((n) => n.n) });
   }
-  return { list: L.sort((x, y) => y.pow - x.pow), news: W.news.filter((n) => n.k === 'nat').slice(-8).reverse() };
+  const ord = W.natRank || [], at = (k) => (ord.indexOf(k) + 1) || 99; // 跟新聞的名次一致（有 2% 的黏性）
+  return { list: L.sort((x, y) => at(x.k) - at(y.k) || y.pow - x.pow), news: W.news.filter((n) => n.k === 'nat').slice(-8).reverse() };
 }
 // 歐拉麗冒險者排行：真人和 NPC 一起排（等級，同級看這一級絕對偉業——兩邊共用較大的 need 当分母，
 // 不能各用 LV_NEED／NPC_NEED，不然玩家條短、剛升沒多久就看起來壓過大半同級 NPC）
