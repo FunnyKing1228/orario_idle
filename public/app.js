@@ -340,7 +340,7 @@ function render(m) {
   // Y1：點側欄的恩惠，看最近刻下的偉業
   { const L = v.excLog || [], el = $('excLog'); $('excTxt').style.cursor = 'pointer';
     const rv = v.rival, lg = v.lvGate, key = JSON.stringify([L, rv && rv.n, rv && rv.grow, lg && lg.cleared, lg && lg.near, lg && lg.fight, lg && lg.cd]); if (el.dataset.k !== key) { el.dataset.k = key;
-      el.innerHTML = '<div class="dim">最近刻在恩惠上的事蹟</div>' + (L.length ? L.map((e) => `<div class="${e.weak ? 'dim' : ''}">${e.weak ? '☆' : '★'} ${esc(e.why)}${Number.isFinite(e.n) ? `（+${e.n}）` : ''}<span class="dim">${new Date(e.t).toTimeString().slice(0, 5)}</span></div>`).join('') : '<div class="dim">還沒有。</div>')
+      el.innerHTML = '<div class="dim">最近刻在恩惠上的事蹟</div>' + (L.length ? L.map((e) => `<div class="${e.weak ? 'dim' : ''}">${e.weak ? '☆' : '★'} ${esc(e.why)}${Number.isFinite(e.n) ? `（+${e.n}）` : ''}<span class="dim">${new Date(e.t).toTimeString().slice(0, 5)}</span></div>`).join('') : '<div class="dim small pempty">還沒有。打贏稀有怪、強化種、樓層主或參加戰爭遊戲等，會刻在這裡（手冊「偉業」有各種拿法）。</div>')
         + (lg && lg.need ? `<div class="dim mt">升級試煉：${esc(lg.title)}（B${lg.floor}）${lg.cleared ? '・已通過' : lg.fight ? '・交戰中' : lg.near ? '・對方在等你' : ''}${lg.cd ? `・冷卻 ${lg.cd}s` : ''}${lg.stripPas ? '・被動關閉中' : ''}</div>` : '')
         + (rv ? `<div class="dim mt">黑角：交手 ${rv.n} 次・贏 ${rv.w}・被放過 ${rv.l}${rv.grow > 0 ? `・比初次交手時強了 ${rv.grow}%` : ''}${rv.titles && rv.titles.length ? `・${rv.titles.map(esc).join('、')}` : ''}</div>` + rv.log.slice(0, 4).map((e) => `<div class="dim">${{ win: '★ 贏了', lose: '☆ 被放過', flee: '・退開' }[e.res] || e.res}（Lv${e.lv}・B${e.f}・${Math.round(e.dur / 60) || 1} 分鐘）</div>`).join('') : '') + '<div class="dim">（手冊「偉業」有各種拿法）</div>'; } }
   $('money').textContent = fmt(v.money); $('potions').textContent = v.potions; $('potions').title = v.potStash ? `家裡還有 ${v.potStash} 瓶` : '';
@@ -418,7 +418,7 @@ function render(m) {
   once('route', [v.loc, v.floors, v.stair && v.stair.pct, v.stair && v.stair.lord && v.stair.lord.alive, v.bx ? v.bx.alive : null], () => renderRoute(v));
   once('here', m.here, () => {
     $('hereN').textContent = m.here.length;
-    $('here').innerHTML = m.here.length ? m.here.map((p) => `<div class="person"${p.tip ? ` title="${esc(p.tip)}"` : ''}><span>${esc(p.n)}</span><span class="sp"></span><span class="dim">${esc(p.sub || STATE[p.st] || '')}</span></div>`).join('') : '<div class="dim small">沒有其他人。</div>';
+    $('here').innerHTML = m.here.length ? m.here.map((p) => `<div class="person"${p.tip ? ` title="${esc(p.tip)}"` : ''}><span>${esc(p.n)}</span><span class="sp"></span><span class="dim">${esc(p.sub || STATE[p.st] || '')}</span></div>`).join('') : '<div class="dim small pempty">這一層現在沒有其他人。邀請真人要同層（或都在地面）；家人可在「編組」帶下去。</div>';
   });
   try { renderTab(v); } catch (e) { uiErr('tab:' + tab, e); }
   for (const f of EXT.always) try { f(v, m); } catch (e) { uiErr('always', e); }

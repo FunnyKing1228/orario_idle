@@ -129,6 +129,10 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
   t('戰術空清單提示', arts.includes('清單是空的：只會普攻') && arts.includes('加一格') && arts.includes('pempty'));
   t('換裝空狀態提示', shop.includes('還沒有換裝方案') && shop.includes('記住這套') && shop.includes('pempty'));
   const wui = fs.readFileSync(ROOT + '/public/world_ui.js', 'utf8');
-  t('神意空狀態提示', wui.includes('本週神意還沒來') && wui.includes('pempty')); }
+  t('神意空狀態提示', wui.includes('本週神意還沒來') && wui.includes('pempty'));
+  t('家人空狀態提示', wui.includes('家裡還沒有其他人') && wui.includes('貼招募告示') && wui.includes('pempty'));
+  t('應徵空狀態提示', wui.includes('現在沒有人在應徵') && wui.includes('找人') && wui.includes('pempty'));
+  t('偉業空狀態提示', shop.includes('最近刻在恩惠上的事蹟') && shop.includes('手冊「偉業」') && shop.includes('pempty'));
+  t('同層無人提示', shop.includes('這一層現在沒有其他人') && shop.includes('編組') && shop.includes('pempty')); }
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
