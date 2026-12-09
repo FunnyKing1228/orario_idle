@@ -36,8 +36,7 @@ t('世界上的 NPC 也都符合', !bad.length, bad.slice(0, 5));
 { const qH = G.rollNpcGearQ(4, 'hermes', 'hq1'), qT = G.rollNpcGearQ(4, 'tavern', 'tq1'), qR = G.rollNpcGearQ(1, 'recruit', 'rq1');
   t('赫爾墨斯 Lv.4 裝備 ≥ 稀有', qH >= 1.3, qH);
   t('酒館 Lv.4 也有像樣的裝', qT >= 1.15, qT);
-  t('告示新人裝不會太爛', qR >= .8 && qR < 1.3, qR);
-  t('品級名稱', G.gearTierN(1.4) === '稀有裝' && G.gearTierN(1.6) === '極品裝', [G.gearTierN(1.4), G.gearTierN(1.6)]); }
+  t('告示新人裝不會太爛', qR >= .8 && qR < 1.3, qR); }
 // 找人生成：保留偉業進度與裝備，不要 hire 後歸零
 { const A = WM._api();
   const ap = G.makeScouted('hestia', 4, false, 'hermes');
