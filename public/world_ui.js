@@ -452,7 +452,7 @@
   }
   function cxBody(CX, town, ask) {
     if (CX.plan) { const J = CX.plan;
-      return `<div class="small">${esc(J.why)}</div><div class="small">目標 <b>B${J.to}</b>・後援 ${J.n} 人（治療 ${J.heal}）・補給 ${J.sup} 份${J.kit.length ? `・${J.kit.map(esc).join('、')}` : ''}・<b class="gold">₣${fmt(J.cost)}</b><span class="dim">（先從眷族資金付）</span></div>
+      return `<div class="small">${esc(J.why)}</div><div class="small">${J.start != null && J.start < J.to ? `從 <b>B${J.start}</b> 清到` : ''}目標 <b>B${J.to}</b>・後援 ${J.n} 人（治療 ${J.heal}）・補給 ${J.sup} 份${J.kit.length ? `・${J.kit.map(esc).join('、')}` : ''}・<b class="gold">₣${fmt(J.cost)}</b><span class="dim">（先從眷族資金付）</span></div>
         <div class="dim small">${deadline(OI.V?.world?.pexp, J.kit.includes('延長許可'))}</div><div class="row"><button class="btn small primary" data-wa="cx_go" ${dis(!town, '要在地面')}>照他的安排出發</button><button class="btn small" data-wa="cx_no">再想想</button></div>`; }
     const can = CX.call || (!CX.self && !CX.low);
     const rs = CX.reset ? `現實時間約 ${CX.reset >= 60 ? `${Math.round(CX.reset / 60)} 小時` : `${CX.reset} 分鐘`}後可再出發。` : '';

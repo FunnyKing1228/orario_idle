@@ -33,12 +33,17 @@ t('minPush 至少 3', CX.CX.minPush >= 3, CX.CX.minPush);
   t('只剩 1 層空間：可以只 +1', CX.targetOf(35, 40, 36, true) === 36);
   t('缺治療：至少 +2、比有治療保守', CX.targetOf(25, 26, hi(25), false) === 27 && CX.targetOf(25, 30, hi(25), false) <= CX.targetOf(25, 30, hi(25), true), [CX.targetOf(25, 26, hi(25), false), CX.targetOf(25, 30, hi(25), true)]);
 }
+// 1b. 起點回退、熟路加速（不要電梯直達最深）
+t('起點＝最深 − back', CX.startOf(20) === 15 && CX.startOf(3) === 1, [CX.startOf(20), CX.startOf(3)]);
+t('熟路磨練較少、新深度仍要完整', CX.trainNeed(18, 20) === CX.CX.trainKnown && CX.trainNeed(20, 20) === CX.CX.train && CX.trainNeed(21, 20) === CX.CX.train, [CX.trainNeed(18, 20), CX.trainNeed(20, 20)]);
+t('熟路下令間隔較短', CX.gapNeed(18, 20) === CX.CX.gapKnown && CX.gapNeed(20, 20) === CX.CX.gap);
 // 2. 判斷
 { const cm = CMD.commander(g); t('指揮官是 fam[0]', cm && cm.id === fam[0].id, cm && cm.n);
   const J = CX.judge(c);
   t('有計畫', !J.err, J.err);
   t('目標比你到過的深、不超過 +5、不超過門檻', J.to > 20 && J.to <= 25, J.to);
-  t('理由寫出這次目標', J.why.includes('走得到') && J.why.includes(`目標訂 B${J.to}`) && J.why.includes(fam[0].n), J.why);
+  t('計畫起點回退、不直達最深', J.start === CX.startOf(20) && J.start < J.mf && /不直達最深|起清熟路/.test(J.why), [J.start, J.mf, J.why]);
+  t('理由寫出路線與目標', J.why.includes('走得到') && J.why.includes(`推到 B${J.to}`) && J.why.includes(fam[0].n), J.why);
   t('大團隊：照眷族大小帶滿（4＋家人×0.5）', J.n === P.corpsCap(c) && J.n === 10, J.n);
   t('指揮官在名單裡', J.ids[0] === fam[0].id);
   t('有補給與費用', J.sup >= 10 && J.cost > 0);
@@ -83,32 +88,45 @@ let x = P.pexpOf(c);
 t('遠征成立、指揮官帶隊', x && x.cmd && x.cmd.id === fam[0].id && x.to === to);
 t('後援隊 10 人、指揮官在裡面、都在遠征', x.corps.length === 10 && x.corps.includes(fam[0].id) && x.corps.every((id) => P.npcById(id).st === 'exp'));
 t('付了錢', c.money + (A.famState(g).fund || 0) < m0);
-t('直接往最深的樓層走', c.trip && c.trip.to === 20, c.trip);
-// 5b. 歌利亞擋路：出發不要卡在地面，指揮官改帶去大廳
-{ c.trip = null; c.loc = { town: true }; c.wd.pexp = null; c.solo = null; c.maxFloor = 20; for (const n of fam) { n.st = 'town'; n.sub = 0; }
+t('出發先去回退起點、不是電梯直達最深', c.trip && c.trip.to === CX.startOf(20) && c.trip.to === 15, c.trip);
+t('遠征 from 記的是出發時最深', x.from === 20, x.from);
+// 5b. 歌利亞擋路：起點若在 B18 以下，出發改去大廳（mf=25 → start=20）
+{ c.trip = null; c.loc = { town: true }; c.wd.pexp = null; c.solo = null; c.maxFloor = 25; c.expMax = 25; for (const n of fam) { n.st = 'town'; n.sub = 0; }
   require(ROOT + '/src/boss')._state().alive = true;
   c.wd.xq = null; // 這段測歌利亞擋路，不是每日次數（次數在 tests_xcd）
-  t('商量（歌利亞擋路）', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan);
+  t('商量（歌利亞擋路）', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan && c.wd.cxPlan.start === 20, c.wd.cxPlan && c.wd.cxPlan.start);
   t('出發（歌利亞擋路）', cmd({ a: 'cx_go' }) === null && c.wd.pexp);
   const toHall = (c.trip && c.trip.to === 17 && c.trip.zone === 'hall') || (c.loc && c.loc.f === 17 && c.loc.zone === 'hall');
-  t('歌利亞擋路：出發改去大廳、人不停在地面', toHall && !c.loc.town, [c.trip, c.loc]);
+  t('起點在歌利亞之後：出發改去大廳、人不停在地面', toHall && !c.loc.town, [c.trip, c.loc, c.wd.pexp && c.wd.pexp.from]);
   t('有帶去大廳的命令', c.log.some((l) => /大廳/.test(l.s || '') && /歌利亞/.test(l.s || '')));
   require(ROOT + '/src/boss')._state().alive = false;
-  // 清掉這趟，後面測試重新出發一次
-  c.trip = null; c.loc = { town: true }; if (c.wd.pexp) { for (const id of c.wd.pexp.corps || []) { const n = P.npcById(id); if (n) { n.st = 'town'; n.sub = 0; } } c.wd.pexp = null; } c.solo = null; c.maxFloor = 20;
+  // 清掉這趟，後面測試重新出發一次（回到 mf=20）
+  c.trip = null; c.loc = { town: true }; if (c.wd.pexp) { for (const id of c.wd.pexp.corps || []) { const n = P.npcById(id); if (n) { n.st = 'town'; n.sub = 0; } } c.wd.pexp = null; } c.solo = null; c.maxFloor = 20; c.expMax = 0;
   c.wd.xq = null;
   t('商量（清完再出發）', cmd({ a: 'cx_ask' }) === null);
   to = c.wd.cxPlan.to;
-  t('再出發往最深', cmd({ a: 'cx_go' }) === null && c.trip && c.trip.to === 20, c.trip);
+  t('再出發仍從回退起點', cmd({ a: 'cx_go' }) === null && c.trip && c.trip.to === CX.startOf(20), c.trip);
   x = P.pexpOf(c);
 }
-// 6. 跟著走：抵達 B20，找到樓梯後磨練 6 隻就往下
-c.trip = null; c.loc = { f: 20, zone: D.FLOORS[20].areas[0].k }; c.mons = []; c.state = 'hunt';
+// 6. 跟著走：新深度（f ≥ from）要磨滿 train 才往下；熟路較少隻即可
+c.trip = null; c.loc = { f: 20, zone: CX.huntZone(20) }; c.mons = []; c.state = 'hunt';
+x.from = 20; x.cmd.fk = {}; x.cmd.t = 0;
 for (let i = 0; i < 10; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); }
 t('樓梯還沒找到：留在 B20', c.loc.f === 20 && !c.trip);
 c.maxFloor = 21; for (let i = 0; i < 3; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); }
-t('找到樓梯：指揮官下令往 B21', c.trip && c.trip.to === 21, c.trip);
+t('新深度磨滿後下令往 B21', c.trip && c.trip.to === 21, c.trip);
 t('紀錄有他的命令', c.log.some((l) => (l.s || '').includes(`【${fam[0].n}】`)));
+// 熟路：from 更深時，少磨幾隻就推進（且只 +1 層，不跳層）
+{ const mf0 = c.maxFloor; x.to = Math.max(x.to || 0, 22); x.from = 25; x.cmd.fk = {}; x.cmd.t = 0;
+  c.trip = null; c.mons = []; c.maxFloor = 19; c.loc = { f: 18, zone: CX.huntZone(18) }; c.state = 'hunt';
+  for (let i = 0; i < CX.CX.trainKnown; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); if (c.trip) break; }
+  t('熟路：較少磨練就往下一層', c.trip && c.trip.to === 19, [c.trip, x.cmd.fk]);
+  t('熟路命令有寫', c.log.some((l) => /熟路/.test(l.s || '')), c.log.slice(-5).map((l) => l.s));
+  // 不夠 trainKnown 時不推
+  c.trip = null; c.loc = { f: 18, zone: CX.huntZone(18) }; x.cmd.fk = {}; x.cmd.t = 0;
+  W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 });
+  t('熟路磨不夠還不下令', !c.trip && (x.cmd.fk[18] || 0) < CX.CX.trainKnown, x.cmd.fk);
+  c.maxFloor = mf0; c.trip = null; c.loc = { f: 21, zone: CX.huntZone(21) }; x.from = 20; x.cmd.fk = {}; }
 // 戰鬥中不動
 c.trip = null; c.loc = { f: 21, zone: D.FLOORS[21].areas[0].k }; c.maxFloor = 22; c.mons = [{ hp: 10 }];
 for (let i = 0; i < 10; i++) { W.sec += 30; H.run('kill', c, { k: 'goblin', lv: 1 }); }

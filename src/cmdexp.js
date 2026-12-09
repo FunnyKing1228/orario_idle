@@ -64,7 +64,9 @@ function useTurn(c, dry) {
 const CX = { noGap: 2, lvDepth: [[1, 8], [2, 16], [3, 26], [4, 38], [5, 47], [6, 52]], errMax: 5, train: 6, gap: 20, call: 12, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50, cdMs: CD_MS,
   // 12-10 澄清：玩家嫌每次遠征目標只比上次 +1 太龜——不是途中卡一層，是「邀請／出發」訂的 to 每次只深一層。
   // 有空間時至少再深 minPush 層（缺治療略保守用 2）；上限仍吃 PEXP.maxAhead／公會門檻，單次不會一路衝到底。
-  minPush: 3 };
+  minPush: 3,
+  // 12-10：不要電梯式直達最深——從上次最深回退 back 層起清；已知層磨練／下令較快，再一層層推到新 to。
+  back: 5, trainKnown: 2, gapKnown: 10 };
 // 公會的等級門檻（fun.js GATE）：B13 Lv2、B19 Lv3、B37 Lv4、B49 Lv5
 const GATE = [[49, 5], [37, 4], [19, 3], [13, 2]];
 const gateMax = (lv) => { let m = D.MAX_FLOOR; for (const [f, need] of GATE) if (lv < need) m = Math.min(m, f - 1); return m; };
@@ -83,6 +85,11 @@ function targetOf(mf, aim, hi, heal) {
   const want = Math.max(Math.round(aim), mf + minP);
   return Math.min(hi, Math.max(mf + 1, want));
 }
+// 出發樓層：上次最深回退 back 層（至少 B1），避免一開局站在最深／電梯直達。
+function startOf(mf) { return Math.max(1, (mf || 1) - CX.back); }
+// 已知層（f < 出發時最深 from）磨練較少；新深度仍要完整磨練。
+function trainNeed(f, from) { return f < (from || 0) ? CX.trainKnown : CX.train; }
+function gapNeed(f, from) { return f < (from || 0) ? CX.gapKnown : CX.gap; }
 
 // 指揮官的判斷：回 { err } 或計畫
 const called = (c) => { const d = X().wdOf(c); return !!(d.cxCall && d.cxCall >= X().clock().day); };
@@ -111,8 +118,9 @@ function judge(c) {
   let aim = est;
   if (heal === 0) aim = Math.min(aim, Math.max(mf + 1, Math.round(real - Math.max(1, err * .6))));
   const to = targetOf(mf, aim, hi, heal > 0);
+  const start = startOf(mf);
   // 補給：照要推進的層數和人數；指揮 50 以上會多帶信號彈（付得起的話）、人多帶乾糧
-  let sup = Math.min(P.PEXP.supMax + team.length * P.CORPS.sup, CX.supBase + CX.supPer * (to - mf + 1) + Math.ceil(team.length / 2));
+  let sup = Math.min(P.PEXP.supMax + team.length * P.CORPS.sup, CX.supBase + CX.supPer * (to - start + 1) + Math.ceil(team.length / 2));
   const KIT = require('./world')._kit;
   const kit = [];
   if (team.length >= 8) kit.push('ration');
@@ -127,8 +135,11 @@ function judge(c) {
   // 他說的話
   const lvTxt = lvs[0] === lvs[lvs.length - 1] ? `清一色 Lv.${lvs[0]}` : `主力 Lv.${Math.round(avg)}、最高 Lv.${lvs[0]}`;
   const read = to - Math.round(real), mood = heal === 0 ? '「名單上沒有治療。這次不能推太深，靠換班硬撐。」' : read >= 2 ? '「這次一次多推幾層。」' : read <= -2 ? '「保險起見，這次不要太深。」' : '「差不多就是這樣。」';
-  const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, Math.round(aim))}——這次目標訂 B${to}。」${aim > hi || to < Math.round(aim) ? `「不過公會／補給節奏只准我們到 B${hi}。」` : ''}${mood}`;
-  return { via: called(c) ? 'inv' : 'self', low: low(c) ? 1 : 0, cm: cm.id, cmN: cm.n, cmd, to, sup, kit, cost, ids: team.map((n) => n.id), n: team.length, heal, why, mf, day: A.clock().day };
+  const route = start < mf
+    ? `「不直達最深——從 B${start} 起清熟路（走快一點），再一層層推到 B${to}。」`
+    : `「從 B${start} 往下推，目標 B${to}。」`;
+  const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, Math.round(aim))}。」${route}${aim > hi || to < Math.round(aim) ? `「不過公會／補給節奏只准我們到 B${hi}。」` : ''}${mood}`;
+  return { via: called(c) ? 'inv' : 'self', low: low(c) ? 1 : 0, cm: cm.id, cmN: cm.n, cmd, to, start, sup, kit, cost, ids: team.map((n) => n.id), n: team.length, heal, why, mf, day: A.clock().day };
 }
 
 function ask(c) {
@@ -137,7 +148,7 @@ function ask(c) {
   if (d.pexp) return '已經有一支遠征了。';
   const J = judge(c); if (J.err) return J.err;
   d.cxPlan = J; d.ver++;
-  H.api.log(c, 'sys', `【遠征】${J.why}目標 B${J.to}，補給 ${J.sup} 份${J.kit.length ? `，帶${J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n).join('、')}` : ''}（₣${A.fmt(J.cost)}）。`);
+  H.api.log(c, 'sys', `【遠征】${J.why}從 B${J.start} 清到目標 B${J.to}，補給 ${J.sup} 份${J.kit.length ? `，帶${J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n).join('、')}` : ''}（₣${A.fmt(J.cost)}）。`);
   return null;
 }
 function go(c) {
@@ -150,9 +161,10 @@ function go(c) {
   useTurn(c);
   const x = PX().pexpOf(c); x.cmd = { id: J.cm, n: J.cmN, fk: {}, t: 0 };
   d.cxPlan = null;
-  H.api.log(c, 'feat', `【遠征】${J.cmN}：「出發。跟緊我。」——全隊直接往 B${J.mf} 下去。`);
-  // 出發要真的進地城：歌利亞擋路就先帶去大廳（跟遠征中 lead 一樣），不要人還站在地面、只留一句「先等等」
-  const E = require('./engine'), f = Math.min(c.maxFloor || 1, J.mf), z = huntZone(f);
+  // 不電梯直達最深：從上次最深回退後的 start 進場，再一層層清上去（x.from＝出發時最深，lead 用來分辨熟路）
+  const start = J.start != null ? J.start : startOf(J.mf);
+  H.api.log(c, 'feat', `【遠征】${J.cmN}：「出發。跟緊我。」——全隊先往 B${start}，熟路快走，再推到 B${J.to}。`);
+  const E = require('./engine'), f = Math.min(c.maxFloor || 1, start), z = huntZone(f);
   let er = E.goDungeon(c, f, z);
   if (er && f > D.BOSS_FLOOR && !require('./boss').passable()) {
     H.api.log(c, 'danger', `【遠征】${J.cmN}：「歌利亞還在嘆息大廳擋路——不打倒牠誰都過不去。全員，先去大廳！」`);
@@ -207,6 +219,7 @@ function lead(c) {
     : require('./boss').passable());
   const az = D.areaOf(f, c.loc.zone) || {};
   const canDown = f < c.maxFloor && f < x.to;
+  const known = f < (x.from || 0); // 出發時已到過的深度以下＝熟路，加速清圖
   // 不能磨練卻還能往下：樓層主巢打通、或里維拉／營地這種 noSpawn——立刻推進（不吃 gap；否則沒有 kill 永遠卡死）
   // 巢裡王還在：不能跳過，等討伐（defeat → bossDown 再進 lead）
   if (canDown && az.noSpawn && (!inBossNest || nestClear)) {
@@ -217,7 +230,7 @@ function lead(c) {
     pushDown(c, E, say, n, why);
     return;
   }
-  if (sec - (x.cmd.t || 0) < CX.gap) return;
+  if (sec - (x.cmd.t || 0) < gapNeed(f, x.from)) return;
   x.cmd.fk[f] = (x.cmd.fk[f] || 0) + 1;
   // 撤退：補給見底、你也撐不住
   if (x.sup < 1 && (c.potions || 0) <= 0 && c.hp < hp * .4) { say('「撤退！營地留著，下次再來。」'); E.toTown(c); return; }
@@ -227,10 +240,12 @@ function lead(c) {
   if (lordBlock) { say(`「${D.MON[LD.k].n}就在前面。前衛擋住牠，其他人跟我上！」`); E.goDungeon(c, f, LD.zone); return; }
   // B17 的歌利亞擋在嘆息大廳：全隊進大廳討伐（使用者 12-08：樓層主擋在路上，打完才能下去）
   if (f === D.BOSS_FLOOR && f === c.maxFloor && c.lordHint && c.lordHint[f] && !require('./boss').passable() && c.loc.zone !== 'hall') { say('「歌利亞擋在大廳裡。不打倒牠，誰都過不去——全員，進大廳！」'); E.goDungeon(c, f, 'hall'); return; }
-  // 往下：在這一層磨練夠了，而且樓梯已經找到
-  if (canDown && x.cmd.fk[f] >= CX.train) {
+  // 往下：磨練夠了（熟路較少隻）且樓梯已開 → 只推進一層，不跳層
+  if (canDown && x.cmd.fk[f] >= trainNeed(f, x.from)) {
     const n = f + 1;
-    pushDown(c, E, say, n, n >= (x.to || n) ? `「下一層就是 B${n}。最後一段了。」` : `「這一層夠了。往 B${n}。」`);
+    const why = n >= (x.to || n) ? `「下一層就是 B${n}。最後一段了。」`
+      : known ? `「熟路，往 B${n}。」` : `「這一層夠了。往 B${n}。」`;
+    pushDown(c, E, say, n, why);
   }
 }
 H.on('kill', (c) => { try { lead(c); } catch (e) { /* 遠征結束的瞬間 */ } });
@@ -284,10 +299,10 @@ function view(c) {
   const waitMs = Math.max(leftMs(q.invAt), leftMs(q.selfAt));
   const o = { cm: cm ? `${cm.n}（指揮 ${CMD().cmdOf(cm)}）` : null, call: !!(d.cxCall && d.cxCall >= day), low: low(c) ? 1 : 0, minLv: PX().PEXP.minLv,
     reset: waitMs > 0 ? Math.max(1, Math.round(waitMs / 60000)) : 0, inv, self, next: !inv && d.cxNext != null && d.cxNext > day ? d.cxNext - day : 0 };
-  const J = d.cxPlan; if (J && J.day === day) o.plan = { to: J.to, sup: J.sup, n: J.n, heal: J.heal, cost: J.cost, why: J.why, kit: J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n) };
+  const J = d.cxPlan; if (J && J.day === day) o.plan = { to: J.to, start: J.start, sup: J.sup, n: J.n, heal: J.heal, cost: J.cost, why: J.why, kit: J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n) };
   if (x && x.cmd) o.on = { n: x.cmd.n };
   return o;
 }
 H.on('command', (c, m) => (m.a === 'cx_ask' ? ask(c) : m.a === 'cx_go' ? go(c) : m.a === 'cx_no' ? cancel(c) : m.a === 'cx_decline' ? decline(c) : undefined));
 
-module.exports = { quota, useTurn, decline, setNow: (f) => { nowMs = f; }, CX, CD_MS, judge, ask, go, lead, huntZone, view, depthOf, gateMax, targetOf, onCd, migrateXq };
+module.exports = { quota, useTurn, decline, setNow: (f) => { nowMs = f; }, CX, CD_MS, judge, ask, go, lead, huntZone, view, depthOf, gateMax, targetOf, startOf, trainNeed, gapNeed, onCd, migrateXq };
