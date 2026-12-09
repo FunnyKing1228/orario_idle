@@ -284,7 +284,7 @@ OI.openPartyForm = () => openForm();
       if (co) h += ' <button class="btn small" data-co="c_leave">離開</button>';
       h += '</div>';
       for (const x of inv) h += `<div class="coinv"><span><b>${esc(x.from)}</b> 邀請你加入隊伍（${x.n} 人）</span><span class="sp"></span><button class="btn small gold" data-co="c_acc" data-g="${x.g}">接受</button><button class="btn small" data-co="c_dec" data-g="${x.g}">拒絕</button></div>`;
-      if (!co) h += `<div class="dim small pempty">${inv.length ? '' : '還沒有同行的冒險者。'}</div>`;
+      if (!co) h += `<div class="dim small pempty">${inv.length ? '上面有邀請等你回覆。點「邀請」也可再約別人。' : '還沒有同行的冒險者。點「邀請」約在線上的人。'}</div>`;
       else {
         for (const x of co.mem) {
           h += `<div class="member human${x.with ? '' : ' away'}" data-cid="${esc(x.id)}"><div class="line"><b>${x.lead ? '<span class="lead" title="隊長">★</span>' : ''}${esc(x.n)}${x.me ? ' <span class="dim small">（你）</span>' : ''}</b>

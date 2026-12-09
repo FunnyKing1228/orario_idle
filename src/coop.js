@@ -320,7 +320,7 @@ function command(c, m) {
   switch (m.a) {
     case 'c_inv': return invite(c, m.n);
     case 'c_acc': return accept(c, m.g);
-    case 'c_dec': { const g = G.get(Number(m.g)); if (g && g.inv[c.id]) { delete g.inv[c.id]; const L = lead(g); if (L) log(L, 'sys', `${c.name} 婉拒了邀請。`); } return null; }
+    case 'c_dec': { const g = G.get(Number(m.g)); if (g && g.inv[c.id]) { delete g.inv[c.id]; const L = lead(g); if (L) log(L, 'sys', `${c.name} 婉拒了邀請。`); log(c, 'sys', L ? `你婉拒了 ${L.name} 的邀請。` : '你婉拒了邀請。'); } return null; }
     case 'c_leave': return grp(c) ? (leave(c), null) : '你不在隊伍裡。';
     case 'c_kick': {
       const g = grp(c); if (!g || String(g.lead) !== String(c.id)) return '只有隊長能請人離開。';
