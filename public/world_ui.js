@@ -631,7 +631,9 @@
     if (my.comp) h += `<div class="small">組成：前衛 ${my.comp.front}・後排 ${my.comp.back}・治療 <b class="${my.comp.heal ? '' : 'red'}">${my.comp.heal}</b>${my.comp.tip ? ` <span class="gold">· ${esc(my.comp.tip)}</span>` : ''}</div>`;
     if (my.pcs.length > 1 || !my.npcs.length) h += `${my.npcs.length ? '<div class="dim small">冒險者</div>' : ''}<div class="wmem">${my.pcs.map((p) => `<div class="wnpc known"><b>${esc(p.n)}</b>${p.alias ? ` <span class="walias">『${esc(p.alias)}』</span>` : ''}<span class="dim small"> Lv.${p.lv}${p.me ? '（你）' : p.on ? '・在線' : ''}</span></div>`).join('')}</div>`;
     if (!my.npcs.length) {
-      h += my.big ? '<div class="dim small">現在沒有其他成員在本部。</div>' : `<div class="wempty small">家裡還沒有其他人。</div>`;
+      h += my.big
+        ? '<div class="dim small pempty">現在沒有其他成員在本部。大眷族的人多半在地城或遠征；傍晚回本部比較容易碰到。</div>'
+        : '<div class="dim small pempty">家裡還沒有其他人。到「總覽」貼招募告示，或花「找人」請人去打聽。</div>';
       return h;
     }
     if (my.mng) {
@@ -677,6 +679,8 @@
         <div class="dim small">${esc(a.wt)}・${esc(a.pers)}・能力 Σ${fmt(a.pw)}</div><div class="wq">「${esc(a.intro)}」</div><div class="dim small">${esc(a.style)}</div>
         <div class="row"><button class="btn small" data-wa="w_hire" data-wid="${a.id}" ${dis(full, '本部住不下了：擴建本部或客房')}>收下</button><button class="btn small" data-wa="w_reject" data-wid="${a.id}">婉拒</button><span class="dim small">剩 ${mins(a.left)}</span></div></div>`;
       h += '</div>';
+    } else if (!my.rec) {
+      h += '<div class="dim small pempty">現在沒有人在應徵。貼告示等半天，或用上面的「找人」當場請人來。</div>';
     }
     return h;
   }
