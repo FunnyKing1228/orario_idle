@@ -62,5 +62,7 @@ t('營地氣氛日誌', A.b50Mood === 1 && A.log.some((l) => /深層營地/.test
 const nMood = A.log.length; B50.b50CampMood(A);
 t('氣氛不重複', A.log.length === nMood);
 H.run('town', A, false); t('回地面清氣氛旗', A.b50Mood === 0);
+{ delete W.b50; const v0 = B50.b50View(A); t('未建設時 vibe 空', !v0.vibe, v0.vibe);
+  t('B50 空狀態文案', require('fs').readFileSync(ROOT + '/public/world_ui.js', 'utf8').includes('帳篷還是空的')); }
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
