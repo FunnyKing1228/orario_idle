@@ -20,7 +20,16 @@ function cloneChar() {
   c.online = true; c.log = []; c.mons = []; c.nextId = 1; c.atb = 0;
   c.loc = { f: 28, zone: 'main' }; c.state = 'hunt';
   c.lvGate = { cleared: {}, hinted: { 4: 1 }, loses: {}, cdUntil: 0 };
-  c.exc = Math.max(c.exc || 0, 1100); world.chars[c.id] = c; return c;
+  c.exc = Math.max(c.exc || 0, 1100);
+  // 量測世界可能沒有存檔眷族（例如 hecate）：沒有 home 時先拔掉主神，避免 perkStats 炸掉
+  const g = c.wd && c.wd.god;
+  if (g) {
+    try {
+      const s = WM._api().famState(g);
+      if (!s || !s.home) c.wd.god = null;
+    } catch (e) { c.wd.god = null; }
+  }
+  world.chars[c.id] = c; return c;
 }
 function fightOnce(seed) {
   let s = seed; const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
