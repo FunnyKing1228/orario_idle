@@ -33,7 +33,7 @@ const DOWN_SECS = 900;
 // mul 倍率、aoe 全體、int 打斷蓄力、st 狀態 {名稱: [機率, 秒]}、mag 魔法（無視大半防禦）、el 屬性、hits 連擊
 const ASK = {
   dagger: [
-    { k: 'twin', n: '連刺', cd: 9, mul: .5, hits: 3 },
+    { k: 'twin', n: '連刺', cd: 9, mul: .4, hits: 4 },
     { k: 'pin',  n: '影縫', cd: 14, mul: .6, int: 1, st: { stun: [1, 2] } },
   ],
   sword: [

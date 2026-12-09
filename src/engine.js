@@ -442,13 +442,27 @@ function basicAttack(c, p, tg, o = {}) {
     if (PAS(c, 'quake')) { const st = PASe(c, 'quake2') ? 2.5 : 1.5; for (const m of [...c.mons]) AR().applyM(c, p, m, 'stun', st, null, 1); if (c.mons.length) log(c, 'me hit', '地面被震裂了，怪物們站不穩（震地）！', 1); }
     return;
   }
-  // 短刀：只有一隻的時候專心刺（×1.25）
+  // 短刀：只有一隻的時候專心刺（×1.25）；普攻拆成多段（每段獨立結算，好磨硬殼「每一下」上限）
   const solo = t === 'dagger' && !others.length;
   const bowVerb = pick([`拉弓射向 ${tg.n}`, `一箭射向 ${tg.n}`, `瞄準 ${tg.n} 放箭`]);
   const fistVerb = pick([`一拳揍向 ${tg.n}`, `揮拳打向 ${tg.n}`, `朝 ${tg.n} 肘擊`]);
   const fistFin = third && t === 'fist';
   const verb = t === 'bow' ? bowVerb : t === 'fist' ? (fistFin ? `蓄力一記重拳砸向 ${tg.n}` : fistVerb) : pick([`揮出${w}`, `用${w}砍向 ${tg.n}`, `朝 ${tg.n} 出手`]);
-  strike(c, p, tg, solo ? 1.25 : fistFin ? 1.35 : 1, verb, false, fistFin ? { ...o, st: { stun: [.5, 1] } } : o);
+  const twinForm = t === 'dagger' && c.eq && c.eq.weapon && c.eq.weapon.form === 'twin';
+  const splitN = t === 'dagger' ? (twinForm ? 3 : 2) : ((t === 'fist' && !fistFin) || t === 'bow' ? 2 : 1);
+  if (splitN > 1) {
+    const total = solo ? 1.25 : 1;
+    const seg = total / splitN;
+    const follow = t === 'dagger'
+      ? (twinForm ? ['左刃補上一劃', '右刃再刺進去'] : ['手腕一轉再刺一下'])
+      : t === 'bow' ? ['連射出第二箭'] : ['再補一拳'];
+    for (let i = 0; i < splitN; i++) {
+      if (i && (tg.hp <= 0 || !c.mons.includes(tg))) break;
+      strike(c, p, tg, seg, i ? follow[i - 1] : verb, false, { ...o, gk: 1 / splitN, ...(i ? { noGain: 1 } : {}) });
+    }
+  } else {
+    strike(c, p, tg, fistFin ? 1.35 : 1, verb, false, fistFin ? { ...o, st: { stun: [.5, 1] } } : o);
+  }
   const ow = offWeapon(c);
   if (ow && tg.hp > 0 && c.mons.includes(tg) && rnd() < (OFF_HIT[ow.sub] || 0)) strike(c, p, tg, OFF_MUL, `反手用${ow.n}追擊`, false, { ...o, noGain: 1 });
   // 長槍：刺中就把怪往後推（行動條倒退；強敵減半）

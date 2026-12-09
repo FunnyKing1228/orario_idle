@@ -755,7 +755,7 @@ function genArt(c, p, tg, k) {
 }
 // 每招的效果
 const AFX = {
-  d_twin: (c, p, tg) => { for (let i = 0; i < 3; i++) { const t = c.mons.includes(tg) ? tg : defTarget(c); if (!t) break; strike(c, p, t, .5, '連刺', false, { art: 1, single: 1, gk: 1 / 3 }); } },
+  d_twin: (c, p, tg) => { for (let i = 0; i < 4; i++) { const t = c.mons.includes(tg) ? tg : defTarget(c); if (!t) break; strike(c, p, t, .4, '連刺', false, { art: 1, single: 1, gk: 1 / 4 }); } },
   d_pin: (c, p, tg) => {
     const pin = {}, before = tg?.st?.stun;
     const hit = strike(c, p, tg, .6, '刺進牠的影子', false, { art: 1, single: 1, int: 1, pin, st: { stun: [1, 2.5] } });

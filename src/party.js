@@ -304,6 +304,14 @@ function act(c, a, p) {
 function basic(c, a, m) {
   const mag = !!PD.WT[a.wt].magic;
   a.doing = `攻擊 ${m.n}`;
+  // 短刀／拳：普攻拆兩段（每段獨立結算，好磨硬殼）
+  if (!mag && (a.wt === 'dagger' || a.wt === 'fist')) {
+    for (let i = 0; i < 2; i++) {
+      if (!c.mons.includes(m) || m.hp <= 0) break;
+      strike(c, a, m, .5, i ? (a.wt === 'fist' ? '再補一拳' : '再補一刺') : '出手', { basic: 1 });
+    }
+    return;
+  }
   strike(c, a, m, 1, mag ? '放出魔力彈' : '出手', { basic: 1, mag });
 }
 function skill(c, a, p, S, tg) {
