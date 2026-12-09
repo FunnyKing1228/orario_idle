@@ -117,7 +117,7 @@ OI.openPartyForm = () => openForm();
     }).join('');
     modal.innerHTML = `<div class="mbox pform"><div class="ph1">編組隊伍</div>
       <div class="dim small">最多帶 ${max} 人。</div>
-      <div class="prows">${rows || '<div class="dim">現在沒有能一起下去的冒險者。<br>同眷族的家人（還有約好一起下地城的人）才會跟你組隊；遠征中、養傷中、等級比你高太多的人不會來。</div>'}</div>
+      <div class="prows">${rows || '<div class="dim">沒有人能跟你下去。</div>'}</div>
       <div class="pbtns"><button class="btn" data-pf2="cancel">取消</button><button class="btn" data-pf2="solo">單獨行動</button><button class="btn primary" data-pf2="ok">確定（${pick.length}/${max}）</button></div></div>`;
   }
   modal.addEventListener('click', (e) => {

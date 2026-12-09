@@ -118,7 +118,7 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
 }
 { delete W.rv; const v0 = RV.rvView(A); t('未建設時 vibe 空', !v0.vibe, v0.vibe);
   const ui = fs.readFileSync(ROOT + '/public/world_ui.js', 'utf8');
-  t('里維拉空狀態文案', ui.includes('還沒蓋起任何設施'));
+  t('里維拉空狀態文案', ui.includes('什麼都還沒蓋'));
   t('隊伍空狀態文案', fs.readFileSync(ROOT + '/public/party_ui.js', 'utf8').includes('點「編組」選家人一起下去')); }
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);

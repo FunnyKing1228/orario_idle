@@ -207,10 +207,10 @@
       <summary class="wsqsum"><b>遠征小隊</b><span class="small">${sum}</span><span class="sp"></span><span class="dim small chev"></span></summary>
       <div class="wsqbody">
       <div class="wsqh">${S.cmdr ? `<span class="dim small">指揮官 ${esc(S.cmdr.n)}（指揮 ${S.cmdr.r} ${S.cmdr.cmd}）</span>` : ''}<span class="sp"></span><span class="dim small">打倒 ${fmt(S.kills)}・換班 ${S.swaps}</span></div>
-      <div class="wsqme"><b class="gold">★你在前線</b><span class="dim small">${esc((S.me && S.me.tip) || '眼前的怪由你來打')}</span></div>
+      <div class="wsqme"><b class="gold">★你在前線</b><span class="dim small">${esc((S.me && S.me.tip) || '眼前的你打')}</span></div>
       ${S.how ? `<div class="small dim">${esc(S.how)}</div>` : ''}
       ${S.buff || S.fieldBuff ? `<div class="wsqbuffs small">${S.buff ? `<span class="bf sqbuff" title="${esc(S.buff.d)}">${esc(S.buff.n)} <small>${esc(S.buff.t)}</small></span>` : ''}${S.fieldBuff ? `<span class="bf sqfield" title="${esc(S.fieldBuff.d)}">${esc(S.fieldBuff.n)}</span>` : ''}</div>` : ''}
-      ${S.healN === 0 ? '<div class="small gold">隊裡沒有治療。受了傷，只能退到後面慢慢緩過來。</div>' : '<div class="small dim">治療跟在後面補血；哪一隊撐不住，就換後備上去。</div>'}
+      ${S.healN === 0 ? '<div class="small gold">沒有治療。受傷只能換班。</div>' : '<div class="small dim">治療在後面補血。撐不住就換後備。</div>'}
       ${S.scout ? `<div class="small">🧭 ${S.scout.n} 個小隊分頭找往 B${S.scout.to} 的樓梯・已摸清 ${S.scout.pct}%</div>` : ''}
       ${S.boss ? `<div class="small"><b class="red">${esc(S.boss.n)}</b> ${pbar(S.boss.hp, 'r')}</div>` : ''}
       <div class="wsqg">${S.squads.map((q) => `<div class="wsqc sq-${q.dk}${q.cover ? ' cover' : ''}${q.healFlash ? ' healflash' : ''}${q.healHold ? ' healhold' : ''}${q.mageBuff ? ' magebuff' : ''}"><div class="wch"><b>${esc(q.n)}</b>${marks(q)}<span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐著' : ''}</span></div>
@@ -456,7 +456,7 @@
     const can = CX.call || (!CX.self && !CX.low);
     const rs = CX.reset ? `每天現實 0 點重新算（還有約 ${CX.reset >= 60 ? `${Math.round(CX.reset / 60)} 小時` : `${CX.reset} 分鐘`}）。` : '';
     const st = CX.call ? '' : `<div class="dim small">${CX.inv ? '今天已經跟他去過了。' : CX.next ? `你上次說先不去，他大約 ${CX.next} 個世界日後再來問。` : '他今天還會來問一次。'}${CX.low ? '' : CX.self ? '今天自己請他安排的那一次也用掉了，明天再說。' : '也可以自己去請他安排一次。'}${CX.inv || CX.self ? rs : ''}</div>`;
-    return `<div class="dim small">他會看名單，判斷這個隊伍走得到哪、定目標和補給，帶全眷族能下去的人一起走。路上什麼時候往下、在哪裡磨練、什麼時候撤退，都由他決定。</div>${st}<div class="row">${can ? `<button class="btn small primary" data-wa="cx_ask" ${dis(!town, '要在地面')}>${ask}</button>` : ''}${CX.call ? '<button class="btn small" data-wa="cx_decline">這次不去</button>' : ''}</div>`;
+    return `<div class="dim small">去哪、帶多少補給、什麼時候撤，他說了算。</div>${st}<div class="row">${can ? `<button class="btn small primary" data-wa="cx_ask" ${dis(!town, '要在地面')}>${ask}</button>` : ''}${CX.call ? '<button class="btn small" data-wa="cx_decline">這次不去</button>' : ''}</div>`;
   }
   function pexpHtml(v, town) {
     const P = v.world && v.world.pexp; if (!P) return '';
@@ -473,7 +473,7 @@
         ${o.kit && o.kit.length ? `<div class="dim small">帶著：${o.kit.map(esc).join('、')}${o.flare ? `（信號彈${esc(o.flare)}）` : ''}</div>` : ''}
         ${o.mem && o.mem.length > 1 ? `<div class="dim small">隊伍：${o.mem.map(esc).join('、')}${o.lead ? '' : `（隊長 ${esc(o.leadN)}）`}</div>` : ''}</div>`;
     } else if (!P.can) {
-      if (CX && CX.cm) h += `<div class="wbnt wcx"><div class="wch"><b>跟著指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在問你要不要去</span>' : ''}</div>` + (CX.call ? cxBody(CX, town, '報名，跟他走') : `<div class="dim small">Lv.${CX.minLv} 以前不能自己帶隊。指揮官每天會來問一次要不要一起去遠征（會寄信來），兩天內回地面找他就能跟他走；說不去的話，他過兩個世界日再問。</div>`) + '</div>';
+      if (CX && CX.cm) h += `<div class="wbnt wcx"><div class="wch"><b>跟著指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在問你要不要去</span>' : ''}</div>` + (CX.call ? cxBody(CX, town, '報名，跟他走') : `<div class="dim small">Lv.${CX.minLv} 以前不能自己帶隊。他每天會來問一次。</div>`) + '</div>';
     } else if (P.can) {
       if (CX && CX.cm) {
         h += `<div class="wbnt wcx"><div class="wch"><b>交給指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在問你要不要去</span>' : ''}</div>` + cxBody(CX, town, CX.call ? '跟他商量' : '請他安排一次') + '</div>';
@@ -483,7 +483,7 @@
       const who = ids.map((id) => { const n = R.find((r) => r.id === id); return n ? `${n.n}（Lv.${n.lv}・${n.rn || ''}）` : ''; }).filter(Boolean);
       h += `<div class="row small"><span>隊員：${who.length ? `<b>${esc(who.join('、'))}</b>` : '<span class="warn-t">只有你一個人</span>'}</span><span class="sp"></span><button class="btn small" data-wa="w_party" ${dis(!town, '要在地面')}>前線隊員（${ids.length}/${px.max || 3}）</button></div>
         ${P.corpsCap ? `<div class="row small"><span>後援隊</span><input id="wPxCorps" type="number" min="0" max="${Math.min(P.corpsCap, P.corpsFree)}" value="${Math.min(P.corpsCap, P.corpsFree, 6)}" class="winp" style="width:4em"><span class="dim">人（最多 ${P.corpsCap}，現在能下去的家人 ${P.corpsFree} 位）</span></div>` : ''}
-        ${WH && WH.my && WH.my.comp && WH.my.comp.needHeal ? '<div class="small gold">眷族裡沒有治療。往深處走，傷會越積越多。</div>' : ''}
+        ${WH && WH.my && WH.my.comp && WH.my.comp.needHeal ? '<div class="small gold">眷族沒有治療。</div>' : ''}
         ${P.themePexp ? '<div class="dim small">遠征日：補給單價九折。</div>' : ''}
         <div class="dim small">前線 ${px.max || 3} 位跟你一起打；後援隊搬補給（每人補給上限 +${P.corpsSup || 10}）、${P.corpsCamp || 4} 人以上替你紮營，前線有人倒下就補上。有別的眷族在求救時，他們的人也願意跟你走。朋友（真人）的遠征在下面加入。</div>`;
       let opt = ''; for (let f = P.mf + 1; f <= P.maxTo; f++) opt += `<option value="${f}">B${f}</option>`;
@@ -630,7 +630,7 @@
     if (my.comp) h += `<div class="small">組成：前衛 ${my.comp.front}・後排 ${my.comp.back}・治療 <b class="${my.comp.heal ? '' : 'red'}">${my.comp.heal}</b>${my.comp.tip ? ` <span class="gold">· ${esc(my.comp.tip)}</span>` : ''}</div>`;
     if (my.pcs.length > 1 || !my.npcs.length) h += `${my.npcs.length ? '<div class="dim small">冒險者</div>' : ''}<div class="wmem">${my.pcs.map((p) => `<div class="wnpc known"><b>${esc(p.n)}</b>${p.alias ? ` <span class="walias">『${esc(p.alias)}』</span>` : ''}<span class="dim small"> Lv.${p.lv}${p.me ? '（你）' : p.on ? '・在線' : ''}</span></div>`).join('')}</div>`;
     if (!my.npcs.length) {
-      h += my.big ? '<div class="dim small">現在沒有其他成員在本部。</div>' : `<div class="wempty small">家裡還沒有其他人。<br>・在公會貼<b>招募告示</b>（下面），半天內會有人來應徵。<br>・或在酒館跟好感度 60 以上的冒險者喝一杯，然後邀請他。</div>`;
+      h += my.big ? '<div class="dim small">現在沒有其他成員在本部。</div>' : `<div class="wempty small">家裡還沒有其他人。</div>`;
       return h;
     }
     if (my.mng) {
@@ -662,7 +662,7 @@
       : `<button class="btn small" data-wa="w_recruit" data-wk="${my.recCost}" ${dis(full || my.fund + v.money < my.recCost, full ? '本部住不下了' : '眷族資金加你的錢都不夠')}>貼招募告示 ₣${fmt(my.recCost)}</button><span class="dim small">${full ? '本部住不下了：擴建本部或客房' : '先從眷族資金扣，不夠的自己出'}</span>`}</div>`;
     if (my.scout) {
       const full2 = my.npcs.length + my.apps.length >= my.cap;
-      h += `<div class="cardh">找人 <span class="dim small">花錢請人去打聽正在找眷族的冒險者，當場就知道找到誰。${my.comp && my.comp.needHeal ? '<span class="gold">眷族裡缺治療，打聽的人會先替你找會治療的。</span>' : ''}</span></div><div class="wscout">`;
+      h += `<div class="cardh">找人 <span class="dim small">花錢請人去打聽正在找眷族的冒險者，當場就知道找到誰。${my.comp && my.comp.needHeal ? '<span class="gold">缺治療——先找治療。</span>' : ''}</span></div><div class="wscout">`;
       for (const t of my.scout) {
         const odds = Object.entries(t.w).map(([l, w]) => `Lv.${l} ${w}%`).join('・');
         h += `<div class="grow"><div><b>${esc(t.n)}</b> <span class="small">₣${fmt(t.cost)}</span><div class="dim small">${esc(t.d)}</div><div class="dim small">${odds}${t.pity ? `・再 ${t.pity} 次內必有 Lv.4 以上` : ''}</div></div>
@@ -717,7 +717,7 @@
     const tot = my.store.reduce((a, x) => a + x.q, 0);
     h += `<div class="cardh">眷族倉庫 <span class="dim small">${tot}/${my.storeCap}・家人帶回來的素材</span>${tot ? `<span class="sp"></span><button class="btn small" data-wa="w_store" ${town ? '' : NT}>全部搬回去</button>` : ''}</div>`;
     h += tot ? `<div class="wstore small">${my.store.map((x) => `<span>${esc(x.m)} ×${x.q}</span>`).join('')}</div><div class="dim small">家人帶回來的東西堆在本部。${town ? '' : '（人在地下城，搬不了）'}</div>`
-      : '<div class="dim small pempty">倉庫是空的。家人從地下城回來後，素材會堆在這裡；人在地面就能搬回自己的背包。</div>';
+      : '<div class="dim small pempty">倉庫是空的。</div>';
     return h;
   }
 
@@ -802,7 +802,7 @@
         if (C.anom) h += `<span>地城現象</span><span class="${C.anom.st === 'on' ? 'gold' : 'dim'}">${esc(C.anom.n)}：${esc(C.anom.d)}${C.anom.st === 'on' ? '（進行中）' : '（赫爾墨斯的情報：快來了）'}</span>`;
         h += `</div>`;
         if (WH.tension.length) h += `<div class="cardh">眷族之間的緊張</div>` + WH.tension.map((t) => `<div class="wtens"><span>${esc(t.a)} × ${esc(t.b)}</span>${bar(Math.min(100, t.t), 0, 100)}<span class="dim small">${t.t >= 80 ? '一觸即發' : t.t >= 50 ? '火藥味很重' : '有摩擦'}</span></div>`).join('');
-        else h += '<div class="cardh">眷族之間的緊張</div><div class="dim small pempty">現在各眷族相安無事。摩擦拉高後會出現在這裡，再往上就是戰爭遊戲。</div>';
+        else h += '<div class="cardh">眷族之間的緊張</div><div class="dim small pempty">各眷族相安無事。</div>';
         if (C.pop) h += `<div class="small mt">歐拉麗的冒險者 ${C.pop.n} 人・平均 Lv.${C.pop.avg.toFixed(2)}・最高 Lv.${C.pop.top}${C.pop.hi ? `・第一級冒險者（Lv.5 以上）${C.pop.hi} 人` : ''}</div>`;
         h += `<div class="dim small mt">這個世界到現在：${C.stat.lvups} 次升級・${C.stat.deaths} 人殉職・公會登錄了 ${C.stat.rookies} 位新人。</div>`;
         return h;
@@ -812,7 +812,7 @@
         const can = town || v.loc.f === 18;
         let h = `<div class="dim small">安全樓層的冒險者城鎮。設施是大家一起捐錢、捐素材蓋起來的；被怪物踏平過 ${300 + R.n} 次，這幾次守住了 ${R.held} 次。${can ? '' : '<br>捐獻要在地面（公會代收）或里維拉。'}</div>`;
         if (R.vibe) h += `<div class="small">${esc(R.vibe)}</div>`;
-        else h += '<div class="dim small pempty">還沒蓋起任何設施。下面可以捐法利或素材；在地面（公會代收）或人在里維拉都行。</div>';
+        else h += '<div class="dim small pempty">什麼都還沒蓋。</div>';
         if (R.titles && R.titles.length) h += `<div class="dim small">你的稱號：${R.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}${R.holdN ? `・守過 ${R.holdN} 次` : ''}</div>`;
         if (R.raid) h += `<div class="wtile hot"><b class="red">${R.raid.st === 'on' ? `【遇襲中】擋下 ${R.raid.kills}/${R.raid.need} 隻・你 ${R.raid.me} 隻・剩約 ${mins(R.raid.left)}` : `【快來了】嘆息之壁那頭有地鳴（約 ${mins(R.raid.left)}後）`}</b><span class="dim small">在 B16–18 打倒的怪都算守城。沒守住的話，設施會被毀掉一部分。</span></div>`;
         for (const f of R.fac) {
@@ -832,7 +832,7 @@
         const can = town || v.loc.f === 50;
         let h = `<div class="dim small">B50 遠征隊留下來的帳篷。大家一起捐錢、捐深層素材蓋設施：藥商帳篷讓藥水變便宜，休息帳讓在營地回血更快。${can ? '' : '<br>捐獻要在地面（公會代收）或人在 B50 營地。'}</div>`;
         if (R.vibe) h += `<div class="small">${esc(R.vibe)}</div>`;
-        else h += '<div class="dim small pempty">帳篷還是空的。下面可以捐法利或深層素材；在地面（公會代收）或人在 B50 都行。</div>';
+        else h += '<div class="dim small pempty">帳篷還是空的。</div>';
         if (R.first) h += `<div class="small">第一個抵達的人：<b class="gold">${esc(R.first.n)}</b><span class="dim">（第 ${R.first.day} 天）</span></div>`;
         if (R.titles && R.titles.length) h += `<div class="dim small">你的稱號：${R.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
         for (const f of R.fac) {
@@ -889,7 +889,7 @@
         h += `<div class="wnats">${N.list.map((x, i) => `<div class="wnat ${x.me ? 'me' : ''}"><div class="wch"><span class="wrkp">${i + 1}</span><b>${esc(x.n)}</b><span class="dim small">${esc(x.god)}</span><span class="sp"></span>${x.me ? '<span class="gold small">我們的城市</span>' : `<span class="small ${x.rel >= 10 ? 'green' : x.rel <= -20 ? 'red' : ''}">${esc(x.relN)}</span>`}</div>
           <div class="small">有恩惠的人 ${fmt(x.pop)}・平均 Lv.${x.avg.toFixed(2)}・國力 ${fmt(x.pow)}${x.trend ? ` <span class="${x.trend > 0 ? 'red' : 'green'} small">${x.trend > 0 ? '▲' : '▼'}${Math.abs(x.trend)}%</span>` : ''}</div>${x.el && x.el.length ? `<div class="small">高手：${x.el.map((e) => `「${esc(e.t)}」${esc(e.n)} <b>Lv.${e.lv}</b>`).join('・')}</div>` : ''}${x.abroad && x.abroad.length ? `<div class="dim small">從歐拉麗請去的：${x.abroad.map(esc).join('、')}</div>` : ''}<div class="dim small">${esc(x.d)}</div></div>`).join('')}</div>`;
         if (N.news.length) h += '<div class="cardh">外面的消息</div>' + N.news.map((n) => `<div class="wnews k-nat"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
-        else h += '<div class="cardh">外面的消息</div><div class="dim small pempty">外面暫時沒有傳來新消息。國家之間的動向、切磋與進攻結束後會寫在這裡。</div>';
+        else h += '<div class="cardh">外面的消息</div><div class="dim small pempty">外面沒有新消息。</div>';
         return h;
       }
       case 'school': {
@@ -922,7 +922,7 @@
       case 'news': {
         let h = '';
         if (WH.inbox.length) h += `<div class="cardh">給你的消息 <button class="btn small" data-wa="w_seen" data-wk="inbox">清除</button></div>` + WH.inbox.map((n) => `<div class="wnews me"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
-        else h += '<div class="cardh">給你的消息</div><div class="dim small pempty">現在沒有專屬給你的信。眷族、遠征、戰爭的通知會出現在這裡。</div>';
+        else h += '<div class="cardh">給你的消息</div><div class="dim small pempty">沒有你的信。</div>';
         const NF = [['all', '全部'], ['big', '大事'], ['adv', '冒險者'], ['mkt', '市場・懸賞']], cnt = (g) => (g === 'all' ? WH.news.length : WH.news.filter((n) => newsG(n.k) === g).length);
         const L = newsF === 'all' ? WH.news : WH.news.filter((n) => newsG(n.k) === newsF);
         h += `<div class="cardh">歐拉麗新聞</div><div class="chips">${NF.map(([k, n]) => `<button class="chip ${newsF === k ? 'on' : ''}" data-nf="${k}">${n}<i>${cnt(k)}</i></button>`).join('')}</div>`
@@ -934,7 +934,7 @@
         { const Nm = WH.named; // Y3 傳聞中的特別個體
           if (Nm && Nm.list.length) h += `<div class="cardh">傳聞中的個體</div>` + Nm.list.map((N) => `<div class="wbnt"><div class="wch"><b class="${N.up >= 2 ? 'red' : 'gold'}">${esc(N.n)}</b><span class="dim small">B${N.f}「${esc(N.zn)}」${N.up >= 2 ? '・遠遠超出這一層' : '・比同類強上一截'}</span><span class="sp"></span><span class="dim small">剩約 ${mins(N.left)}</span></div>${N.rival ? `<div class="small red">${esc(N.rival)}</div>` : ''}
             <div class="row">${N.hunt ? '<span class="gold small">你正在找牠</span>' : ''}<button class="btn small ${N.hunt ? '' : 'primary'}" data-wa="nm_hunt" data-wid="${N.id}" ${dis(!N.can, `還沒到過 B${N.f}`)}>${N.hunt ? '回到那裡' : '去找牠'}</button></div></div>`).join('');
-          else if (Nm) h += '<div class="cardh">傳聞中的個體</div><div class="dim small pempty">現在沒有特別的傳聞。過一陣子，公會板會貼出比同類強一截的怪物。</div>';
+          else if (Nm) h += '<div class="cardh">傳聞中的個體</div><div class="dim small pempty">最近沒有傳聞。</div>';
           if (Nm && Nm.hist.length) h += `<div class="dim small">${Nm.hist.map((x) => {
             const mine = x.by && Nm.me && x.by === Nm.me;
             return `B${x.f} ${esc(x.n)}${mine ? '：<b class="gold">你結案了</b>' : x.by ? `：${esc(x.by)}打倒` : '：不見了'}`;
@@ -953,7 +953,7 @@
               <div class="row small">${b.done ? `<span class="dim">${esc(b.done)}</span>` : `<span>你的進度 <b>${b.have}/${b.n}</b></span><span class="dim">・剩約 ${mins(b.left)}</span>${b.rival ? `<span class="red">・${esc(b.rival.n)} 也在追（${b.rival.pct}%）</span>` : ''}
               ${b.kind === 'mat' ? `<span class="sp"></span><button class="btn small" data-wa="w_bclaim" data-wid="${b.id}" ${dis(!town || b.have < b.n, !town ? '要在地面才能交' : '素材還不夠')}>交出</button>` : ''}`}</div></div>`;
           }
-        } else h += '<div class="cardh">懸賞</div><div class="dim small pempty">今天的懸賞還沒貼出來，或你已經做完了。明天公會會再換一批。</div>';
+        } else h += '<div class="cardh">懸賞</div><div class="dim small pempty">板子上空了。明天再來。</div>';
         if (WH.passed.length) h += `<div class="cardh">可以檢舉的怪物轉嫁</div>` + WH.passed.map((p) => `<div class="row small"><span>${esc(p.n)} 在 B${p.f} 把怪物引到你身上</span><button class="btn small" data-wa="w_report" data-wid="${p.id}" ${town ? '' : NT}>向公會檢舉</button></div>`).join('');
         return h;
       }

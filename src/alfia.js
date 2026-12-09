@@ -27,7 +27,7 @@ function startFight() {
   const A = X(), s = S(); s.st = 'fight';
   const c = target(); const n = c ? c.name : TARGET;
   A.addNews(`【戰爭遊戲】${A.famN(AL.fam)}對${s.from ? A.famN(s.from) : n}——鬥技場的看台坐滿了人，大家都在等 ${n} 出場。`, 'war', true);
-  if (c) A.inbox(c, `【戰爭遊戲】開打了。神會的人在找你：一上線、一回到地面，就會被帶進鬥技場。`, 'danger ev');
+  if (c) A.inbox(c, `【戰爭遊戲】開打了。一回到地面，你就會被押進鬥技場。`, 'danger ev');
 }
 // 他上線了：在地下城就被帶回地面；在地面就開打
 function pull(c) {

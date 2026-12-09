@@ -57,10 +57,10 @@ function announce() {
   const E = { id: ++s.seq, fams, red, blue, st: 'ann', at: A.W.sec + A.DAY * ML.ann, sign: {}, pcs: {}, beat: [], wait: 0 };
   s.cur = E;
   const rn = red.map((k) => A.famN(k)).join('、'), bn = blue.map((k) => A.famN(k)).join('、');
-  A.addNews(`【大亂戰】神會決定：紅方（${rn}）對藍方（${bn}），半天後在城外古戰場開戰。陣營每次隨機重抽。贏方上場者各得祝福石 ${ML.blessWin} 顆。公會在巴別塔廣場貼出了報名告示（「世界」頁也看得到）。`, 'war', true);
+  A.addNews(`【大亂戰】紅方（${rn}）對藍方（${bn}）。半天後，城外古戰場。贏的一方每人祝福石 ${ML.blessWin} 顆。`, 'war', true);
   for (const c of A.chars()) if (fams.includes(A.wdOf(c).god)) {
     const t = teamOfFam(A.wdOf(c).god, E);
-    A.inbox(c, `【大亂戰】${A.famN(A.wdOf(c).god)}被編進${TEAM_N[t]}（對手：${t === 'red' ? bn : rn}）。半天後集合——要上的話，先在地面的公告（或世界頁的大亂戰）報名，集合時間內回到地面報到。贏了每人祝福石 ${ML.blessWin} 顆。`, 'danger ev');
+    A.inbox(c, `【大亂戰】${A.famN(A.wdOf(c).god)}編進${TEAM_N[t]}，對手${t === 'red' ? bn : rn}。半天後集合，報名告示貼在巴別塔廣場。贏了每人祝福石 ${ML.blessWin} 顆。`, 'danger ev');
   }
   return E;
 }

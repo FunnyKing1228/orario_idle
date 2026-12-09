@@ -256,11 +256,11 @@
             return `<button class="btn small" data-axbook="${ck}:${tk}" title="${esc(T.d)}" ${town && v.money >= cost ? '' : 'disabled'}>${esc(T.n)} ₣${fmt(cost)}</button>`; }).join('')}</div></div>`).join('')}</div>
           <div class="dim small">古代魔導書：${ax.pity || 0}/${B.tier.ancient.pity}</div>`;
       }
-      const staffTip = ax.wt === 'staff' ? `<div class="dim small">法杖咒文要點「詠唱者」才跟滿配短刀對等（超載、傾注、縮詠）；兩邊戰技都點滿時，持續輸出已對齊或更好。面板數字是單發基準，不含傾注／連鎖。</div>` : `<div class="dim small">你現在是${esc((CAT.wtype && CAT.wtype[ax.wt]) || '近戰')}：咒文吃「魔攻」（多半比攻擊低），戰歌／修羅道也不加成咒文。短刀技能打幾千上萬很正常；這邊的「約 N 點」是單發咒文基準。輔助（戰歌、疾風）才是你帶魔法的主菜。</div>`;
+      const staffTip = ax.wt === 'staff' ? `<div class="dim small">數字是單發，不含傾注、連鎖。</div>` : `<div class="dim small">咒文看魔攻，不吃戰歌、修羅道。數字是單發。</div>`;
       body.innerHTML = `<div class="cardh">魔法欄 <span class="dim small">${ax.spells.length}/${smax}${ax.matk != null ? `・魔攻 ${ax.matk}${ax.spb ? `＋白值 ${ax.spb}` : ''}` : ''}</span></div>
         <div class="dim small">咒文傷害＝（白值＋魔攻）×倍率×熟練×詠唱補償（詠唱越長單發越痛，瞬發不變）。場上有怪時另標弱點／抗性。要不要自動施放，到「出招」頁設定。</div>
         ${staffTip}
-        <div class="dim small">${town ? '點「收回書架」可拿掉不要的咒文，再從下面書架帶上。' : '現在在地下城：可以手動施放，但要換帶哪些魔法請先回地面——每張卡上的「收回書架」會提示。'}</div>
+        <div class="dim small">${town ? '' : '換帶的魔法要回地面。'}</div>
         <div class="spells">${slots.join('')}</div>
         <div class="cardh mt">書架 <span class="dim small">會的魔法 ${book.length}</span></div>
         ${shelf.map((k) => { const S = CAT.spells[k];

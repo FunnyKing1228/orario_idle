@@ -767,7 +767,7 @@ function harassDaily(k, s, ms) {
   else if (tg.length && r >= .7) { const n = pick(tg); n.st = 'hurt'; n.rest = 6 + Math.floor(rnd() * 8); n.job = n.job || 'dun'; txt = fill(pick(WD.HARASS.ambush), { who: whoN, n: n.n }); }
   else { txt = fill(pick(WD.HARASS.graffiti), { who: whoN, home }); famPts(k, -10); }
   addNews(txt, 'fam'); s.today.harass = { ok: false, s: txt };
-  for (const c of pcs) inbox(c, `【本部】${txt}${guards.length ? '（駐守的家人沒擋下來）' : '（指派家人「駐守」可以擋下這種事）'}`, 'danger ev');
+  for (const c of pcs) inbox(c, `【本部】${txt}${guards.length ? '（駐守的家人沒擋下來）' : ''}`, 'danger ev');
 }
 // 招募告示：花錢在公會貼告示，半天內會有人來應徵
 const recruitCost = (k) => 1000 + 300 * npcMembers(k).length;
@@ -797,7 +797,7 @@ function recruitHour() {
 const SCOUT = {
   tavern: { n: '酒館打聽', d: '請酒館老闆幫忙留意，有沒有人在找新的眷族。', cost: 5000, w: { 1: 85, 2: 15 } },
   broker: { n: '情報屋', d: '付錢給巷子裡的情報屋，打聽身手不錯、正在找家的人。', cost: 50000, w: { 1: 30, 2: 52, 3: 15, 4: 3 } },
-  hermes: { n: '赫爾墨斯的門路', d: '透過赫爾墨斯眷族的人脈，找離開原本眷族、正在尋覓新家的高手。十次之內必定遇到 Lv.4 以上。', cost: 500000, w: { 2: 35, 3: 45, 4: 17, 5: 3 }, pity: 10 },
+  hermes: { n: '赫爾墨斯的門路', d: '透過赫爾墨斯眷族的人脈，找離開原本眷族、正在尋覓新家的高手。人脈廣，多找幾次總會撞上 Lv.4 以上的。', cost: 500000, w: { 2: 35, 3: 45, 4: 17, 5: 3 }, pity: 10 },
 };
 const SCOUT_LINE = {
   1: ['聽說你們在找人？我什麼都願意學。', '酒館老闆叫我來的。我……還很弱，但不會偷懶。'],
@@ -989,10 +989,10 @@ function warHour() {
   for (const w of W.wars) {
     if (w.phase === 'done' || W.sec < w.until) continue;
     if (!w.pc) { resolveNpcWar(w); continue; }
-    if (w.phase === 'ask') { w.phase = 'prep'; w.until = W.sec + DAY / 2; addNews(`${famN(w.b)}沒有回應，神會強行通過了宣戰。戰爭遊戲將在半天後開始。`, 'war', true); notifyFam(w.b, `【戰爭遊戲】神會強行通過了${godN(w.a)}的宣戰。半天後開戰——到時候在地面點「出陣」。`); }
-    else if (w.phase === 'prep' && w.pvp) { w.phase = 'fight'; w.until = W.sec + DAY; w.snap = { a: pvpSnap(w.a), b: pvpSnap(w.b) }; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！雙方的冒險者輪流走進鬥技場。`, 'war', true); for (const k of [w.a, w.b]) notifyFam(k, '【戰爭遊戲】開戰了！一個世界日內，每個人可以在地面點「出陣」一次，去鬥技場打對方的人。打倒越多越好。'); warAutoAll(); }
+    if (w.phase === 'ask') { w.phase = 'prep'; w.until = W.sec + DAY / 2; addNews(`${famN(w.b)}沒有回應，神會強行通過了宣戰。戰爭遊戲將在半天後開始。`, 'war', true); notifyFam(w.b, `【戰爭遊戲】神會強行通過了${godN(w.a)}的宣戰。半天後開戰。`); }
+    else if (w.phase === 'prep' && w.pvp) { w.phase = 'fight'; w.until = W.sec + DAY; w.snap = { a: pvpSnap(w.a), b: pvpSnap(w.b) }; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！雙方的冒險者輪流走進鬥技場。`, 'war', true); for (const k of [w.a, w.b]) notifyFam(k, '【戰爭遊戲】開戰了！一天之內，每人出陣一次。打倒越多越好。'); warAutoAll(); }
     else if (w.phase === 'fight' && w.pvp) pvpEnd(w);
-    else if (w.phase === 'prep') { w.phase = 'fight'; w.until = W.sec + DAY; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！城外的鬥技場擠滿了人。`, 'war', true); notifyFam(w.b, `【戰爭遊戲】開戰了！一個世界日內，在地面點「出陣」去鬥技場。沒有人出戰就算棄權。`); warAutoAll(); }
+    else if (w.phase === 'prep') { w.phase = 'fight'; w.until = W.sec + DAY; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！城外的鬥技場擠滿了人。`, 'war', true); notifyFam(w.b, `【戰爭遊戲】開戰了！一天之內上鬥技場。沒人上場就是棄權。`); warAutoAll(); }
     else if (w.phase === 'fight') famWar(w);
   }
   W.wars = W.wars.filter((w) => w.phase !== 'done' || w.doneAt > W.sec - DAY * 2);
@@ -2923,7 +2923,7 @@ function pexpStart(c, to, sup, corpsN, kit, ids, cx) { // ids：指定後援隊�
   soloSave(c); d.ver++; W.ver++;
   addNews(`${c.name}${d.god ? `（${famN(d.god)}）` : ''}組了一支${corps.length ? ` ${corps.length + 1 + ((c.party && c.party.ids) || []).length} 人的` : ''}遠征，目標 B${to}。`, 'exp', corps.length >= 8);
   A.log(c, 'feat', `【遠征】目標 B${to}。補給 ${sup} 份裝上了推車${K.length ? `，還帶了${K.map((k) => PEXP_KIT[k].n).join('、')}` : ''}（₣${fmt(cost)}${sc < PEXP.supCost ? '・遠征日九折' : ''}${paid[0] ? `，眷族資金出了 ₣${fmt(paid[0])}` : ''}）。${corps.length ? `後援隊 ${corps.length} 人（${corps.slice(0, 4).map((n) => n.n).join('、')}${corps.length > 4 ? '……' : ''}）跟在後面。` : ''}期限 ${days} 個世界日（約現實 ${days * DAY / 60} 分鐘）。離線退到安全處後不耗補給，期限照走。`);
-  if (corps.length >= 2 && healN === 0) A.log(c, 'sys', '【遠征】後援裡沒有治療——到了深處，傷只能靠換班慢慢養。');
+  if (corps.length >= 2 && healN === 0) A.log(c, 'sys', '【遠征】後援沒有治療。深處的傷只能靠換班撐。');
   return null;
 }
 // 加入朋友的遠征（可以順便捐補給）
@@ -4305,7 +4305,7 @@ function whHour() {
   if (E_.st === 'idle' && W.sec >= E_.at) {
     E_.st = 'ann'; E_.at = W.sec + HOUR * WHT.ann;
     addNews('【世界】各國的神明聯名發出通告：地上的怪物又多起來了。六個小時後，「野外大討伐」開始——看哪個國家清得最多。', 'nat', true);
-    for (const c of chars()) if (wdOf(c).god) inbox(c, '【野外大討伐】六個小時後開始。這段時間在地下城打倒的怪物，公會都會算成歐拉麗的戰果（越深的怪越算數）。', 'sys ev');
+    for (const c of chars()) if (wdOf(c).god) inbox(c, '【野外大討伐】六小時後開始。地下城裡打倒的怪，都算歐拉麗的戰果。', 'sys ev');
   } else if (E_.st === 'ann' && W.sec >= E_.at) {
     E_.st = 'on'; E_.at = W.sec + DAY * WHT.len; E_.id = (E_.id || 0) + 1; E_.fm = {}; E_.me = {}; E_.nm = {}; E_.pc = 0;
     E_.sc = { orario: 0 }; E_.focus = {}; E_.pp = 0;
@@ -4370,7 +4370,7 @@ function whEnd(E_) {
     else if ((E_.me || {})[c.id]) inbox(c, `【野外大討伐】${famN(g)}在全城的眷族裡排第 ${i + 1} 名。`, 'sys ev');
   }
   const now = Date.now(), give = (c, m, h) => { const u = now + h * 3600e3; if (!c.wbuff || c.wbuff.until < u || c.wbuff.m < m) c.wbuff = { until: Math.max(u, (c.wbuff && c.wbuff.until) || 0), m: Math.max(m, (c.wbuff && c.wbuff.until > now && c.wbuff.m) || 0) }; };
-  if (win) for (const c of chars()) if (wdOf(c).god) { give(c, 1, WHT.buffH); inbox(c, '【世界的祝福】歐拉麗在野外大討伐拿下第一！眾神的祝福降在全城的冒險者身上（現實 2 小時：裝備掉落、收入、探索、移動、藥水都變好）。', 'loot ev'); }
+  if (win) for (const c of chars()) if (wdOf(c).god) { give(c, 1, WHT.buffH); inbox(c, '【世界的祝福】歐拉麗在野外大討伐拿下第一！眾神的祝福降在全城冒險者身上。', 'loot ev'); }
   for (const [i, x] of top.entries()) {
     if (!win && top.length < 2) break; // 輸了的時候，只有一個人參加就不算「前幾名」
     const c = chars().find((o) => o.id === x.id); if (!c) continue;
@@ -4406,10 +4406,10 @@ function nwStart(k, kind) {
   W.nwLast = clock().day;
   if (kind === 'war') {
     addNews(`【世界】${N.n}向歐拉麗宣戰了！${N.god}的軍隊半天後會兵臨城下。公會呼籲冒險者參戰——在城外的戰場上打倒越多敵人，報酬越多。`, 'nat', true);
-    for (const c of chars()) if (wdOf(c).god) inbox(c, `【開戰】${N.n}的軍隊正往歐拉麗來。半天後開戰，想參戰的人到時候在地面點「出陣」。`, 'danger ev');
+    for (const c of chars()) if (wdOf(c).god) inbox(c, `【開戰】${N.n}的軍隊正往歐拉麗來。半天後開戰。`, 'danger ev');
   } else {
     addNews(`【世界】${N.n}邀請歐拉麗的冒險者參加切磋大會！半天後在城外搭起比武場，打得最好的人有獎。`, 'nat', true);
-    for (const c of chars()) if (wdOf(c).god) inbox(c, `【切磋大會】${N.n}的戰士們想跟歐拉麗的冒險者交手。半天後開始，在地面點「出陣」參加。`, 'sys ev');
+    for (const c of chars()) if (wdOf(c).god) inbox(c, `【切磋大會】${N.n}的戰士們想跟歐拉麗的冒險者交手。半天後開始。`, 'sys ev');
   }
 }
 function nwCheck() { // 每天
@@ -4537,7 +4537,7 @@ function applyMassResult(w, r, o2) {
     const un = (id) => r.units.find((u) => u.id === id) || {};
     if (H1) addNews(H1.k === '1vN' ? `【戰爭遊戲】${un(H1.u).n}（${H1.side === 'a' ? famN(w.a) : famN(w.b)}）一個人擋住了 ${H1.n} 個人。` : H1.k === 'up' ? `【戰爭遊戲】Lv.${un(H1.u).lv} 的${un(H1.u).n}打倒了 Lv.${un(H1.t).lv} 的${un(H1.t).n}！` : `【戰爭遊戲】${un(H1.u).n}突破陣線，打倒了對方的指揮官${un(H1.t).n}。`, 'war');
     if (o2.c) { const n = r.hl.filter((h) => h.k === 'up' && h.u === 'pc:' + o2.c.id).length; if (n) A.addExc(o2.c, Math.min(3, n), '在戰爭遊戲的亂戰中打倒了高等級的對手'); } }
-  for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲・${w.ruleN}】雙方全員上場。\n── 指揮與高光 ──\n${hot.join('\n')}\n── 交手片段 ──\n${scenes.length ? scenes.join('\n') : '（這一場幾乎沒留下單人交手紀錄。）'}\n出陣時畫面上會有現場戰場；結束後也可在眷族總覽重播。`, 'ev');
+  for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲・${w.ruleN}】雙方全員上場。\n── 指揮與高光 ──\n${hot.join('\n')}\n── 交手片段 ──\n${scenes.length ? scenes.join('\n') : '（這一場幾乎沒留下單人交手紀錄。）'}`, 'ev');
   pcWarEnd(w, r.win === 'b', o2.c || null, r.win === 'b' ? null : w.rule === 'siege' ? `${famN(w.a)}拔下了城上的旗子` : `家人一個接一個倒下了`);
   return r;
 }
@@ -4607,7 +4607,7 @@ function massFinish(w, c, won, beaten) {
   for (const id of ids) SQ().dropUnit(B, id, c.name);
   const left = (pre.ids || []).filter((id) => !ids.includes(id));
   SQ().setHold(B, left, false);
-  if (won) { const me = SQ().findUnit(B, L.meId); if (me) me.hold = false; A.log(c, 'ev', '你守住了這一截陣線。戰場上的廝殺還在繼續——看著各路的血條，你還站在陣裡。'); }
+  if (won) { const me = SQ().findUnit(B, L.meId); if (me) me.hold = false; A.log(c, 'ev', '你守住了這一截陣線。'); }
   else { SQ().dropUnit(B, L.meId, null); A.log(c, 'danger ev', '你倒下了。意識模糊前，還看得到左右兩翼的血條在跳。'); }
   L.phase = 'field'; L.nextAt = Date.now() + 400;
   const x = wx(c); x.arena = null; x.warWatch = w.id;

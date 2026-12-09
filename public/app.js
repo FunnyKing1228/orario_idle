@@ -1218,7 +1218,7 @@ function renderTab0(v) {
   });
   else if (tab === 'sess') once('sess', [Math.floor(Date.now() / 2000), !!v.sess, v.sess?.artsMoment, v.sess?.artUses], () => {
     const s = v.sess;
-    if (!s) { $('tab-sess').innerHTML = '<div class="empty-s">還沒下過地下城。下去一趟之後，這裡會統計這趟的戰鬥時間、擊倒數和收入。</div>'; return; }
+    if (!s) { $('tab-sess').innerHTML = '<div class="empty-s">還沒下過地下城。</div>'; return; }
     const h = Math.max(1 / 60, s.secs / 3600);
     $('tab-sess').innerHTML = `<section class="gsec"><div class="sech"><b>這趟下潛</b><span class="dim small">每小時是用這趟的速度估的</span></div><div class="kv num">
       <span>戰鬥時間</span><span>${Math.floor(s.secs / 60)} 分 ${Math.floor(s.secs % 60)} 秒</span>

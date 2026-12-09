@@ -100,13 +100,13 @@ function openStory(c) {
   if (!c || (c.maxFloor || 1) < UNLOCK_F || c.mythevoOpen) return false;
   c.mythevoOpen = 1;
   X.log(c, 'sys feat', '工房爐火旁，滿手灼傷的匠人抬起頭：「……你到過 B40 了？那下面的神匠，跟上面不是同一回事。」');
-  X.log(c, 'sys', '「拿金核、蒼晶，再加一點深層的材——我可以幫你『再鍛』一回。價錢不便宜：一開始就是千萬。」');
-  X.log(c, 'loot q-myth', '✦ 工房的匠人捎話來：你的紅裝可以重鍛了。回地面去工坊看看。');
+  X.log(c, 'sys', '「拿金核、蒼晶，再加一點深層的材——我可以幫你『再鍛』一回。先備好一千萬。」');
+  X.log(c, 'loot q-myth', '✦ 工房捎話：紅裝可以重鍛了。');
   try {
     const W = require('./world');
     if (W && typeof W._api === 'function') {
       const api = W._api();
-      if (api && api.inbox) api.inbox(c, '【工房】匠人捎來口信：「聽說你下到 B40 了。帶深層的素材來，你那些紅色的傢伙，我可以替你重鍛一次——不過工錢，少說也要一千萬。」', 'loot ev');
+      if (api && api.inbox) api.inbox(c, '【工房】匠人捎來口信：「到 B40 了？帶深層素材來，紅裝我能重鍛。先備好一千萬。」', 'loot ev');
     }
   } catch (_) { /* */ }
   try { require('./hooks').run('charDirty', c); } catch (_) { /* */ }

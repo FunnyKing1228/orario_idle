@@ -337,7 +337,7 @@ function explore(c, f, pts) {
   // B17 的歌利亞：找到的是嘆息大廳；牠還在，就過不去（被誰打倒都行，重生前都過得去）
   if (f === D.BOSS_FLOOR && !PY().passable() && c.explore[f] >= D.exploreNeed(f)) {
     c.explore[f] = D.exploreNeed(f) - 1;
-    if (!(c.lordHint && c.lordHint[f])) { (c.lordHint = c.lordHint || {})[f] = 1; log(c, 'danger', '你找到了嘆息大廳。往下的路就在大廳的另一頭——樓層主「歌利亞」守在那裡：打倒牠（或等別人打倒牠），才過得去。'); }
+    if (!(c.lordHint && c.lordHint[f])) { (c.lordHint = c.lordHint || {})[f] = 1; log(c, 'danger', '你找到了嘆息大廳。往下的路就在大廳的另一頭——樓層主「歌利亞」守在那裡。不打倒牠，過不去。'); }
     return;
   }
   if (c.explore[f] >= D.exploreNeed(f)) {
@@ -672,7 +672,7 @@ function goDungeon(c, f, zone) {
   if (!(f >= 1 && f <= c.maxFloor)) return '還不能去那一層。';
   if (!D.FLOORS[f].areas.some((a) => a.k === zone)) return '沒有這個區域。';
   // 歌利亞活著：往 B18 以下的路被嘆息大廳擋住（已經在 B18 的人在樓層裡走動不受影響）
-  if (f > D.BOSS_FLOOR && !(c.loc.f > D.BOSS_FLOOR) && !PY().passable()) return '樓層主「歌利亞」擋在嘆息大廳裡，過不去。先討伐牠（B17・嘆息大廳），或等牠被打倒。';
+  if (f > D.BOSS_FLOOR && !(c.loc.f > D.BOSS_FLOOR) && !PY().passable()) return '樓層主「歌利亞」擋在嘆息大廳裡，過不去。';
   // 深層全城王活著：從牠那層（含）以上要往更深走，被擋在巢裡
   for (const [lf, LD] of Object.entries(D.LORDS)) {
     if (!LD.shared) continue;
