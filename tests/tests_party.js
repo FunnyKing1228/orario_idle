@@ -46,6 +46,10 @@ const tickAll = (n = 1) => { for (let i = 0; i < n; i++) { T += .5; E.tick(world
   t('不在名單上的不能編', E.command(c, { a: 'p_set', ids: ['zzz'] }) !== null);
   t('最多 3 位', E.command(c, { a: 'p_set', ids: ['n1', 'n2', 'n3', 'n4'] }) !== null);
   t('編隊 OK', E.command(c, { a: 'p_set', ids: ['n1', 'n2', 'n3'] }) === null && c.party.ids.length === 3, last(c, 1));
+  { const n0 = c.log.length, n3n = P.roster(c).find((n) => n.id === 'n3').n;
+    t('移出一人', E.command(c, { a: 'p_set', ids: ['n1', 'n2'] }) === null && c.party.ids.length === 2 && !c.party.ids.includes('n3'));
+    t('移出有日誌', c.log.slice(n0).some((l) => /移除/.test(l.s || '') && (l.s || '').includes(n3n)), last(c, 2));
+    t('再編回三人', E.command(c, { a: 'p_set', ids: ['n1', 'n2', 'n3'] }) === null && c.party.ids.length === 3); }
   EV.length = 0; E.goDungeon(c, 2, 'main');
   t('出發：隊友編進來（join 事件）', c.party.mem.length === 3 && EV.filter((e) => e.type === 'join').length === 3, last(c, 2));
   t('inParty（給 W 用）', H.api.inParty('n1') === true && H.api.inParty('n4') === false);

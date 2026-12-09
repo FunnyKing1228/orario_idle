@@ -438,9 +438,10 @@ function setParty(c, ids) {
   const before = c.party.ids;
   c.party.ids = ids;
   const add = ids.filter((id) => !before.includes(id)).map((id) => R.find((n) => n.id === id).n);
-  const rem = before.filter((id) => !ids.includes(id)).length;
+  const rem = before.filter((id) => !ids.includes(id)).map((id) => (R.find((n) => n.id === id) || { n: '隊友' }).n);
   if (add.length) log(c, 'sys', `${add.join('、')} 加入了隊伍。下次出發時一起下地城。`);
-  else if (rem && !ids.length) log(c, 'sys', '隊伍解散了，下次一個人出發。');
+  if (rem.length && !ids.length) log(c, 'sys', '隊伍解散了，下次一個人出發。');
+  else if (rem.length) log(c, 'sys', `${rem.join('、')} 從隊伍名單移除了。下次出發時不會一起下去。`);
   return null;
 }
 // 出發（從地面往下走的瞬間，engine.goDungeon 呼叫）：照名單把隊友編進來
