@@ -160,7 +160,7 @@ function open(sc, day) {
   const A = X();
   sc.st = 'on'; sc.yr++; sc.end = day + AC.len; sc.pc = {};
   // 阿爾提納的學者＋歐拉麗的魔導士（等級高的家人）也來參加
-  const mages = A.W.npcs.filter((n) => n.st !== 'dead' && n.st !== 'exp' && (n.wt === 'staff' || n.role === 'heal') && WD.FAMS[n.fam]).sort((a, b) => (b.lv || 1) - (a.lv || 1)).slice(0, 3);
+  const mages = A.W.npcs.filter((n) => n.st !== 'dead' && n.st !== 'exp' && n.st !== 'abroad' && (n.wt === 'staff' || n.role === 'heal') && WD.FAMS[n.fam]).sort((a, b) => (b.lv || 1) - (a.lv || 1)).slice(0, 3);
   sc.npc = [...A.pick([SCHOLARS.slice(0, 3), SCHOLARS.slice(3)]).map((n, i) => ({ n, v: Math.round(120 + 40 * i + A.rnd() * 70) })),
     ...mages.map((n) => ({ n: `${n.n}（${A.famN(n.fam)}）`, v: Math.round(Math.min(280, 70 + 28 * (n.lv || 1) + A.rnd() * 60)) }))];
   A.addNews(`【世界】${A.pick(LINES.open)}`, 'nat', true);

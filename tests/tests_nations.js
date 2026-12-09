@@ -64,4 +64,11 @@ const V = WM._nat.natView ? WM._nat.natView() : null;
   const n0 = W.news.length; N2.natRankNews();
   t('只多 1%：不換名次、不上新聞', !W.news.slice(n0).some((x) => /國力超過了/.test(x.s)) && W.natRank.indexOf(a) < W.natRank.indexOf(b));
   const V = WM._nat.natView().list.map((x) => x.k); t('世界頁照新聞的名次排', V.indexOf(a) < V.indexOf(b), V); }
+// 10. 人在國外：不會出現在城外的戰況（替歐拉麗出戰）
+{ const top = W.npcs.filter((n) => WM._inCity(n) && n.st !== 'exp' && n.st !== 'hurt' && !n.trap && n.fam && n.fam !== 'thanatos').sort((x, y) => (y.lv || 1) - (x.lv || 1))[0];
+  const st0 = top.st; top.st = 'abroad'; top.abroad = { k: 'rakia', back: 1e9, from: 0 };
+  t('人在國外不算在城裡', !WM._inCity(top));
+  const sc = WM._nwScene({ k: 'rakia' }, [], true);
+  t('外國戰爭的戰況裡沒有人在國外的人', sc && !JSON.stringify(sc).includes(top.n), top.n);
+  top.st = st0; top.abroad = null; t('回來了又算', WM._inCity(top)); }
 console.log(`nations: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
