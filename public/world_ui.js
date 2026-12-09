@@ -224,6 +224,27 @@
     try { localStorage.setItem('oi_wsq', d.open ? '1' : '0'); } catch (_) { /* */ }
   });
 
+  // ---------------- 阿爾霏亞的戰爭遊戲（一次性事件）：一行一行播，播完才能關 ----------------
+  const alm = document.createElement('div'); alm.className = 'modal pmodal almodal'; alm.hidden = true; document.body.appendChild(alm);
+  let alShown = null;
+  function renderAlfia(w) {
+    const A = w.alfia; if (!A) { if (alShown !== 'closing') alm.hidden = true; return; }
+    if (A.t === alShown) return; alShown = A.t;
+    alm.innerHTML = '<div class="modal-card al-card"><div class="al-lines"></div><button class="btn primary al-ok" hidden>……</button></div>';
+    alm.hidden = false;
+    const box = alm.querySelector('.al-lines'), ok = alm.querySelector('.al-ok'), card = alm.querySelector('.al-card');
+    let i = 0;
+    const next = () => {
+      if (i >= A.lines.length) { ok.hidden = false; return; }
+      const L = A.lines[i++], p = document.createElement('div'); p.className = 'al-l ' + (L.c || ''); p.textContent = L.s; box.appendChild(p);
+      if (L.c === 'al-cast') card.classList.add('al-dark');
+      if (L.c === 'al-boom') { card.classList.remove('al-dark'); card.classList.add('al-shake'); alm.classList.add('al-flash'); setTimeout(() => { card.classList.remove('al-shake'); alm.classList.remove('al-flash'); }, 1600); }
+      box.scrollTop = box.scrollHeight; setTimeout(next, L.w || 2400);
+    };
+    setTimeout(next, 600);
+  }
+  alm.addEventListener('click', (e) => { if (!e.target.closest('.al-ok')) return; alShown = 'closing'; alm.hidden = true; cmd('w_alfiaok'); setTimeout(() => { alShown = null; }, 3000); });
+
   // ---------------- 遠征結算（12-08）----------------
   const pxm = document.createElement('div'); pxm.className = 'modal pmodal pres'; pxm.hidden = true; document.body.appendChild(pxm);
   let pxShown = null;
@@ -264,6 +285,7 @@
       if (Wr && !Wr.went && !Wr.signed && (Wr.phase === 'fight' || Wr.phase === 'prep')) al.city.push(`戰爭遊戲：對 ${Wr.aN}，還沒報名`);
       for (const [k, L] of Object.entries(al)) for (const b of document.querySelectorAll(`#tabs [data-tab=${k}], [data-subtab=${k}]`)) { b.classList.toggle('tab-alert', L.length > 0); b.title = L.join('\n'); } }
     renderPexpRes(w);
+    renderAlfia(w);
     renderSq(v, w);
     renderWarLive(v, w);
     renderIntern(v, w);

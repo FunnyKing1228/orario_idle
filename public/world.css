@@ -336,3 +336,22 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .tab-alert { position: relative; color: var(--red, #e55) !important; font-weight: bold; }
 .tab-alert::after { content: ''; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--red, #e55); box-shadow: 0 0 6px var(--red, #e55); animation: tabpulse 1.4s ease-in-out infinite; }
 @keyframes tabpulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* 阿爾霏亞的戰爭遊戲（一次性事件） */
+.almodal { background: rgba(0,0,0,.92); z-index: 9000; }
+.almodal.al-flash { animation: alFlash 1.6s ease-out; }
+@keyframes alFlash { 0% { background: rgba(255,255,255,.95); } 30% { background: rgba(220,220,235,.6); } 100% { background: rgba(0,0,0,.92); } }
+.al-card { max-width: 560px; width: 92vw; background: #0d0d12; border: 1px solid #555; color: #ddd; transition: background 1.2s, box-shadow 1.2s; }
+.al-card.al-dark { background: #050507; box-shadow: 0 0 60px rgba(180,180,200,.25) inset; }
+.al-card.al-shake { animation: alShake .6s linear 2; }
+@keyframes alShake { 0%,100% { transform: translate(0,0); } 20% { transform: translate(-8px,3px); } 40% { transform: translate(7px,-4px); } 60% { transform: translate(-5px,-3px); } 80% { transform: translate(6px,4px); } }
+.al-lines { max-height: 66vh; overflow-y: auto; padding: 6px 2px; }
+.al-l { margin: 10px 0; line-height: 1.7; animation: alIn .9s ease-out; }
+@keyframes alIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.al-l.al-say { color: #c9c9d6; font-style: italic; }
+.al-l.al-chant { color: #d8d8f0; letter-spacing: .15em; text-align: center; text-shadow: 0 0 8px rgba(200,200,255,.5); }
+.al-l.al-cast { font-size: 1.7em; font-weight: bold; text-align: center; letter-spacing: .3em; color: #fff; text-shadow: 0 0 12px #fff, 0 0 30px #99a, 0 0 60px #667; animation: alCast 2.2s ease-out; }
+@keyframes alCast { 0% { opacity: 0; transform: scale(.6); letter-spacing: 1em; } 60% { opacity: 1; transform: scale(1.08); } 100% { transform: scale(1); } }
+.al-l.al-boom { font-size: 1.15em; text-align: center; color: #fff; }
+.al-l.al-res { color: #e7c66b; font-weight: bold; border-top: 1px solid #444; padding-top: 10px; }
+.al-ok { display: block; margin: 12px auto 0; }

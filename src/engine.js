@@ -668,6 +668,7 @@ function arriveTown(c, fainted) {
 function goDungeon(c, f, zone) {
   f = Math.floor(Number(f));
   if (c.trip) return '正在移動中。';
+  { const blk = H.first('dunBlock', c); if (blk) return blk; }
   if (!(f >= 1 && f <= c.maxFloor)) return '還不能去那一層。';
   if (!D.FLOORS[f].areas.some((a) => a.k === zone)) return '沒有這個區域。';
   // 歌利亞活著：往 B18 以下的路被嘆息大廳擋住（已經在 B18 的人在樓層裡走動不受影響）
@@ -1263,4 +1264,4 @@ Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）
-for (const m of ['./race', './expsquad', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './mythevo', './loadouts', './vsets', './msword', './mwep', './accfx', './school', './academy', './cmdexp', './melee', './named', './rival', './priest', './branches']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
+for (const m of ['./race', './expsquad', './wforms', './world', './arts', './party', './market', './travel', './boutique', './smith', './mythevo', './loadouts', './vsets', './msword', './mwep', './accfx', './school', './academy', './cmdexp', './melee', './named', './rival', './priest', './branches', './alfia']) { try { require(m); } catch (e) { if (e.code !== 'MODULE_NOT_FOUND' || !String(e.message).includes(m.slice(2))) throw e; } }
