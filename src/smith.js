@@ -123,7 +123,7 @@ function odPost(c, m) {
   const M = MK().M; M.oseq = (M.oseq || 0) + 1;
   ods().push({ id: M.oseq, by: c.id, bn: c.name, k, q, picks, pay, mats: need, f: c.maxFloor || 1, at: Date.now() });
   MK().bump();
-  X.log(c, 'sys', `你在公會的布告欄貼了一張委託：${odName({ k, q })}${picks.length ? `（指定${picks.map((s) => I.AFFIX[s].n).join('、')}）` : ''}，工錢 ₣${X.fmt(pay)}。素材交給櫃檯保管了。`);
+  X.log(c, 'sys', `【委託】你在公會的布告欄貼了一張委託：${odName({ k, q })}${picks.length ? `（指定${picks.map((s) => I.AFFIX[s].n).join('、')}）` : ''}，工錢 ₣${X.fmt(pay)}。素材交給櫃檯保管了。`);
   for (const s of smiths()) if (s.id !== c.id && s.online) X.log(s, 'ev', `【委託】${c.name}在公會貼了一張打造委託：${odName({ k, q })}，工錢 ₣${X.fmt(pay)}。`);
   return null;
 }
@@ -151,10 +151,10 @@ function odTake(c, m) {
   const it = E().buildCraft(c, o.k, o.q, o.picks, o.f);
   c.money += o.pay;
   const pk = o.picks.length ? `（指定的${o.picks.slice(0, smithPicks(c)).map((s) => I.AFFIX[s].n).join('、') || '屬性你還做不到'}）` : '';
-  if (o.npc) X.log(c, 'loot', `你替${o.bn}打好了${odName(o)}${pk}，對方很滿意。工錢 ₣${X.fmt(o.pay)}。`);
+  if (o.npc) X.log(c, 'loot', `【委託】你替${o.bn}打好了${odName(o)}${pk}，對方很滿意。工錢 ₣${X.fmt(o.pay)}。`);
   else {
     const p = MK().payOf(o.by); p.items.push(it); p.note.push(`${c.name}接了你的委託，打好了${odName(o)}，刻著「${c.name} 作」。`);
-    X.log(c, 'loot', `你接下${o.bn}的委託，打好了${odName(o)}${pk}。工錢 ₣${X.fmt(o.pay)} 入帳，東西交給公會轉交。`);
+    X.log(c, 'loot', `【委託】你接下${o.bn}的委託，打好了${odName(o)}${pk}。工錢 ₣${X.fmt(o.pay)} 入帳，東西交給公會轉交。`);
     const b = require('./party').chars().find((x) => x.id === o.by); if (b && b.online) MK().deliver(b);
   }
   // 接單打完累積稱號（不加成長）

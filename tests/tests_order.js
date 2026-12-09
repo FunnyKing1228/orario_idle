@@ -16,6 +16,7 @@ const need = E.craftNeed(D.GEAR[gk], 'fine'), min = Math.round(need.cost * .5);
 B.mats = {}; for (const [n, q] of Object.entries(need.need)) B.mats[n] = q; B.money = 1e6;
 const cmd = (c, m) => H.first('command', c, m);
 t('工錢太少會補到最低', cmd(B, { a: 'od_post', k: gk, q: 'fine', pay: 1, p: ['crit'] }) === null && MK.M.orders[0].pay === min);
+t('貼單有【委託】日誌', B.log.some((l) => /【委託】/.test(l.s || '') && /貼了一張委託/.test(l.s || '')), B.log.map((l) => l.s));
 t('素材和工錢押著', Object.keys(B.mats).length === 0 && B.money === 1e6 - min);
 t('不能貼正品', typeof cmd(B, { a: 'od_post', k: gk, q: 'plain' }) === 'string');
 t('素材不夠不能貼', typeof cmd(B, { a: 'od_post', k: gk, q: 'fine' }) === 'string');
@@ -24,6 +25,7 @@ const N = mk('nosmith'); t('沒鍛冶不能接', typeof cmd(N, { a: 'od_take', i
 S.loc = { f: 3, zone: 'main' }; t('地城裡不能接', typeof cmd(S, { a: 'od_take', id: o.id }) === 'string'); S.loc = { town: true };
 const sm0 = S.money, sn0 = S.smithN || 0;
 t('接單', cmd(S, { a: 'od_take', id: o.id }) === null && S.money - sm0 === min && S.smithN === sn0 + 1);
+t('接單有【委託】日誌', S.log.some((l) => /【委託】/.test(l.s || '') && /接下|打好了/.test(l.s || '')), S.log.map((l) => l.s));
 t('交單餘韻', S.log.some((l) => /委託/.test(l.s) && /轉交|轉給委託人|下回也貼|學徒|工錢袋/.test(l.s)), S.log.map((l) => l.s));
 t('委託消失', MK.M.orders.length === 0);
 t('買家拿到（在線、在地面）', B.inv.some((it) => it.maker === S.name && it.lines[0].s === 'crit'), JSON.stringify(B.inv.map((i) => [i.maker, i.lines && i.lines.map((l) => l.s)])));
