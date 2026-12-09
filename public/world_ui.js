@@ -431,7 +431,9 @@
     if (CX.plan) { const J = CX.plan;
       return `<div class="small">${esc(J.why)}</div><div class="small">目標 <b>B${J.to}</b>・後援 ${J.n} 人（治療 ${J.heal}）・補給 ${J.sup} 份${J.kit.length ? `・${J.kit.map(esc).join('、')}` : ''}・<b class="gold">₣${fmt(J.cost)}</b><span class="dim">（先從眷族資金付）</span></div>
         <div class="dim small">${deadline(OI.V?.world?.pexp, J.kit.includes('延長許可'))}</div><div class="row"><button class="btn small primary" data-wa="cx_go" ${dis(!town, '要在地面')}>照他的安排出發</button><button class="btn small" data-wa="cx_no">再想想</button></div>`; }
-    return `<div class="dim small">他會看名單，判斷這個隊伍走得到哪、定目標和補給，帶全眷族能下去的人一起走。路上什麼時候往下、在哪裡磨練、什麼時候撤退，都由他決定。</div><div class="row"><button class="btn small primary" data-wa="cx_ask" ${dis(!town, '要在地面')}>${ask}</button></div>`;
+    const can = CX.call || (!CX.self && !CX.low);
+    const st = CX.call ? '' : `<div class="dim small">${CX.inv ? '今天已經跟他去過了。' : CX.next ? `你上次說先不去，他大約 ${CX.next} 個世界日後再來問。` : '他今天還會來問一次。'}${CX.low ? '' : CX.self ? '今天自己請他安排的那一次也用掉了，明天再說。' : '也可以自己去請他安排一次。'}</div>`;
+    return `<div class="dim small">他會看名單，判斷這個隊伍走得到哪、定目標和補給，帶全眷族能下去的人一起走。路上什麼時候往下、在哪裡磨練、什麼時候撤退，都由他決定。</div>${st}<div class="row">${can ? `<button class="btn small primary" data-wa="cx_ask" ${dis(!town, '要在地面')}>${ask}</button>` : ''}${CX.call ? '<button class="btn small" data-wa="cx_decline">這次不去</button>' : ''}</div>`;
   }
   function pexpHtml(v, town) {
     const P = v.world && v.world.pexp; if (!P) return '';
@@ -448,12 +450,12 @@
         ${o.kit && o.kit.length ? `<div class="dim small">帶著：${o.kit.map(esc).join('、')}${o.flare ? `（信號彈${esc(o.flare)}）` : ''}</div>` : ''}
         ${o.mem && o.mem.length > 1 ? `<div class="dim small">隊伍：${o.mem.map(esc).join('、')}${o.lead ? '' : `（隊長 ${esc(o.leadN)}）`}</div>` : ''}</div>`;
     } else if (!P.can) {
-      if (CX && CX.cm) h += `<div class="wbnt wcx"><div class="wch"><b>跟著指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在召集遠征</span>' : ''}</div>` + (CX.call ? cxBody(CX, town, '報名，跟他走') : `<div class="dim small">Lv.${CX.minLv} 以前不能自己帶隊。指揮官大約每現實 6 小時會召集一次遠征，到時候會寄信來，兩天內回地面找他就能一起去。</div>`) + '</div>';
+      if (CX && CX.cm) h += `<div class="wbnt wcx"><div class="wch"><b>跟著指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在召集遠征</span>' : ''}</div>` + (CX.call ? cxBody(CX, town, '報名，跟他走') : `<div class="dim small">Lv.${CX.minLv} 以前不能自己帶隊。指揮官每天會來問一次要不要一起去遠征（會寄信來），兩天內回地面找他就能跟他走；說不去的話，他過兩個世界日再問。</div>`) + '</div>';
     } else if (P.can) {
       if (CX && CX.cm) {
-        h += `<div class="wbnt wcx"><div class="wch"><b>交給指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在召集遠征</span>' : ''}</div>` + cxBody(CX, town, '交給指揮官');
-        h += '</div><div class="dim small mt">或者自己組：</div>';
+        h += `<div class="wbnt wcx"><div class="wch"><b>交給指揮官</b><span class="dim small">${esc(CX.cm)}</span>${CX.call ? '<span class="gold small">在問你要不要去</span>' : ''}</div>` + cxBody(CX, town, CX.call ? '跟他商量' : '請他安排一次') + '</div>';
       }
+      if (!(CX && CX.cm)) {
       const px = v.px || {}, R = px.roster || [], ids = px.ids || [];
       const who = ids.map((id) => { const n = R.find((r) => r.id === id); return n ? `${n.n}（Lv.${n.lv}・${n.rn || ''}）` : ''; }).filter(Boolean);
       h += `<div class="row small"><span>隊員：${who.length ? `<b>${esc(who.join('、'))}</b>` : '<span class="warn-t">只有你一個人</span>'}</span><span class="sp"></span><button class="btn small" data-wa="w_party" ${dis(!town, '要在地面')}>前線隊員（${ids.length}/${px.max || 3}）</button></div>
@@ -470,6 +472,7 @@
         <div id="wPxDeadline" class="dim small">${deadline(P, false)}</div>
         <div class="row small"><span>合計 <b class="gold" id="wPxTot"></b></span><span class="dim" id="wPxPay"></span><span class="sp"></span><button class="btn small primary" data-wa="w_pexp" ${dis(!town, '要在地面')}>出發</button></div>`;
       setTimeout(pxCalc, 0);
+      }
       if (P.open && P.open.length) h += `<div class="dim small">朋友的遠征（共用補給和期限，離線也照走）：</div>` + P.open.map((e) => `<div class="row small"><span><b>${esc(e.n)}</b>・目標 B${e.to}・${e.n2} 人・補給 ${e.sup}${e.left != null ? `・剩約現實 ${e.left} 分鐘` : ''}</span><span class="sp"></span>
         <input id="wPxJ${esc(e.id)}" type="number" min="0" max="${P.supMax}" value="0" class="winp" style="width:4em" title="多帶幾份補給"><button class="btn small" data-wa="w_pexpj" data-wid="${esc(e.id)}" ${dis(!town || !e.ok, !town ? '要在地面' : '跟不上這支遠征，或人滿了')}>加入</button></div>`).join('');
     }

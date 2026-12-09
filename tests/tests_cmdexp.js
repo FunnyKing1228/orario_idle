@@ -61,6 +61,7 @@ t('直接往最深的樓層走', c.trip && c.trip.to === 20, c.trip);
 // 5b. 歌利亞擋路：出發不要卡在地面，指揮官改帶去大廳
 { c.trip = null; c.loc = { town: true }; c.wd.pexp = null; c.solo = null; c.maxFloor = 20; for (const n of fam) { n.st = 'town'; n.sub = 0; }
   require(ROOT + '/src/boss')._state().alive = true;
+  c.wd.xq = null; // 這段測歌利亞擋路，不是每日次數（次數在 tests_xcd）
   t('商量（歌利亞擋路）', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan);
   t('出發（歌利亞擋路）', cmd({ a: 'cx_go' }) === null && c.wd.pexp);
   const toHall = (c.trip && c.trip.to === 17 && c.trip.zone === 'hall') || (c.loc && c.loc.f === 17 && c.loc.zone === 'hall');
@@ -69,6 +70,7 @@ t('直接往最深的樓層走', c.trip && c.trip.to === 20, c.trip);
   require(ROOT + '/src/boss')._state().alive = false;
   // 清掉這趟，後面測試重新出發一次
   c.trip = null; c.loc = { town: true }; if (c.wd.pexp) { for (const id of c.wd.pexp.corps || []) { const n = P.npcById(id); if (n) { n.st = 'town'; n.sub = 0; } } c.wd.pexp = null; } c.solo = null; c.maxFloor = 20;
+  c.wd.xq = null;
   t('商量（清完再出發）', cmd({ a: 'cx_ask' }) === null);
   to = c.wd.cxPlan.to;
   t('再出發往最深', cmd({ a: 'cx_go' }) === null && c.trip && c.trip.to === 20, c.trip);
@@ -100,20 +102,16 @@ c.maxFloor = to; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
 t('抵達：遠征成功', !c.wd.pexp && c.wd.pexpRes && c.wd.pexpRes.ok, c.wd.pexpRes);
 t('指揮官帶大家回地面', c.trip && c.trip.to === 0, c.trip);
 t('指揮官長了經驗', (fam[0].cmdN || 0) >= 1);
-// 9. 召集
-c.trip = null; c.loc = { town: true }; c.wd.inbox = [];
-let called = false; for (let d = 100; d < 113; d++) { H.run('worldDay', d); if (c.wd.cxCall) { called = true; break; } }
-t('12 天內會召集', called && c.wd.inbox.some((i) => i.s.includes('名單')), c.wd.inbox);
-{ c.wd.cxCall = null; c.wd.pexpDay = 300; let early = false; for (let d = 300; d < 312; d++) { H.run('worldDay', d); if (c.wd.cxCall) early = true; }
-  t('剛遠征回來 12 天內不召集', !early, c.wd.cxCall);
-  let later = false; for (let d = 312; d < 325; d++) { H.run('worldDay', d); if (c.wd.cxCall) { later = true; break; } }
-  t('12 天後照常召集', later); c.wd.pexpDay = null; }
+// 9. 召集（12-09：每個現實日來問一次；細節在 tests_xcd）
+c.trip = null; c.loc = { town: true }; c.wd.inbox = []; c.wd.xq = null; c.wd.cxNext = null; c.wd.cxCall = null;
+H.run('worldDay', 100);
+t('今天還沒去：指揮官來問', !!c.wd.cxCall && c.wd.inbox.some((i) => i.s.includes('名單')), c.wd.inbox);
 // 10. Lv.3 以下：不能自己找他帶頭；召集時可以報名跟著走（12-08 使用者）
-{ c.lv = 2; c.maxFloor = 10; c.expMax = 0; c.wd.cxCall = null; c.wd.cxPlan = null; c.wd.pexp = null; c.trip = null; c.loc = { town: true };
+{ c.lv = 2; c.maxFloor = 10; c.expMax = 0; c.wd.cxCall = null; c.wd.xq = null; c.wd.cxNext = null; c.wd.cxPlan = null; c.wd.pexp = null; c.trip = null; c.loc = { town: true };
   for (const n of fam) { n.st = 'town'; n.sub = 0; }
   t('Lv2 沒召集：不能請他帶頭', /召集/.test(cmd({ a: 'cx_ask' }) || ''), cmd({ a: 'cx_ask' }));
   t('畫面：標出 Lv2、沒在召集', (() => { const v = CX.view(c); return v.low === 1 && !v.call; })());
-  c.wd.inbox = []; let got = false; for (let d = 200; d < 213; d++) { H.run('worldDay', d); if (c.wd.cxCall) { got = true; break; } }
+  c.wd.cxCall = null; c.wd.inbox = []; let got = false; for (let d = 200; d < 213; d++) { H.run('worldDay', d); if (c.wd.cxCall) { got = true; break; } }
   t('召集也會寄給 Lv2', got && c.wd.inbox.some((i) => i.s.includes('你也來')), c.wd.inbox.map((i) => i.s));
   c.wd.cxCall = A.clock().day + 1;
   t('召集時可以報名', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan && c.wd.cxPlan.low === 1, c.wd.cxPlan);

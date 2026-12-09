@@ -11,7 +11,7 @@ const A = mk('ka'), B = mk('kb'), C = mk('kc');
 H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
 for (const c of [A, B, C]) { c.wd = c.wd || {}; WM._pvp.lightView(c); }
 A.wd.god = 'hestia'; const api = WM._api(), S = api.famState('hestia');
-const K = WM._kit, X = WM._pexp, cmd = (c, m) => H.first('command', c, m);
+const K = WM._kit, X = WM._pexp, cmd = (c, m) => (m.a === 'w_pexp' ? X.pexpStart(c, m.to, m.sup, m.corps, m.kit) : (m.a === 'w_pexpj' && c.wd && (c.wd.xq = null), H.first('command', c, m))); // 遠征的機制測試：誰能發起（每日次數）另外在 tests_xcd
 t('越深越貴', K.kitCost('flare', 30) > K.kitCost('flare', 15) && K.kitCost('ration', 15) === 8000, [K.kitCost('flare', 30), K.kitCost('ration', 15)]);
 t('六樣都有說明', Object.values(K.PEXP_KIT).length === 6 && Object.values(K.PEXP_KIT).every((x) => x.n && x.d && x.base > 0));
 // 先從眷族資金付

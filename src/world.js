@@ -3711,7 +3711,10 @@ function cmd(c, m) {
       return null;
     }
     case 'w_whim': return whimBuy(c, String(m.k));
-    case 'w_pexp': return pexpStart(c, m.to, m.sup, m.corps, m.kit);
+    case 'w_pexp': { // 12-09：不能自己組團——交給指揮官；眷族裡沒有能帶隊的人時，才自己組（也算今天自己請的那一次）
+      const g_ = wdOf(c).god; if (g_ && CMD().commander(g_)) return '遠征交給指揮官安排：在遠征頁找他商量。';
+      const CXm = require('./cmdexp'), e0 = CXm.useTurn(c, true); if (e0) return e0;
+      const e = pexpStart(c, m.to, m.sup, m.corps, m.kit); if (!e) CXm.useTurn(c); return e; }
     case 'w_pexpok': {
       const d = wdOf(c), R = d.pexpRes;
       if (R && R.ok) A.log(c, 'sys', R.to >= 37
@@ -3721,7 +3724,7 @@ function cmd(c, m) {
       d.pexpRes = null; d.ver++; return null;
     }
     case 'w_pexpgo': return pexpGo(c);
-    case 'w_pexpj': return pexpJoin(c, m.id, m.sup);
+    case 'w_pexpj': { const CXm = require('./cmdexp'), e0 = CXm.useTurn(c, true); if (e0) return e0; const e = pexpJoin(c, m.id, m.sup); if (!e) CXm.useTurn(c); return e; } // 加入朋友的遠征也算今天的一次
     case 'w_pexpq': { const r = pexpRoot(c); if (!r) return '沒有遠征。'; if (!c.loc.town) return '要在地面才能離開遠征。'; if (r.L === c) pexpEnd(c, false, `${c.name} 解散了隊伍。`, null, true); else pexpLeave(c, '你自己決定退出。'); return null; }
     case 'w_rumor': {
       const e = inTownOnly(c); if (e) return e;

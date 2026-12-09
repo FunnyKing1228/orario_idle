@@ -9,7 +9,7 @@ const world = { chars: {} };
 const mk = (id, lv = 3, mf = 20) => { const c = E.newChar(id, id, 'sword'); c.online = true; c.lastSeen = Date.now(); c.log = []; c.loc = { town: true }; c.lv = lv; c.maxFloor = mf; c.money = 1e6; world.chars[id] = c; return c; };
 const A = mk('ca', 3);
 H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
-const X = WM._pexp, W = WM.W, cmd = (c, m) => H.first('command', c, m);
+const X = WM._pexp, W = WM.W, cmd = (c, m) => (m.a === 'w_pexp' ? X.pexpStart(c, m.to, m.sup, m.corps, m.kit) : (m.a === 'w_pexpj' && c.wd && (c.wd.xq = null), H.first('command', c, m))); // 遠征的機制測試：誰能發起（每日次數）另外在 tests_xcd
 // 眷族：50 位家人
 const big = 'loki'; for (const n of W.npcs) if (n.fam === big) n.fam = 'ganesha';
 const fifty = W.npcs.filter((n) => n.st !== 'dead' && n.fam !== 'thanatos').slice(0, 50); fifty.forEach((n, i) => { n.fam = big; n.st = 'town'; n.trap = false; n.lv = i < 10 ? 2 : 3 + (i % 3); });

@@ -10,7 +10,7 @@ const mk = (id, lv = 3, mf = 20) => { const c = E.newChar(id, id, 'sword'); c.on
 const A = mk('pa'), L = mk('pl', 2);
 H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
 const X = WM._pexp, W = WM.W;
-const cmd = (c, m) => H.first('command', c, m);
+const cmd = (c, m) => (m.a === 'w_pexp' ? X.pexpStart(c, m.to, m.sup, m.corps, m.kit) : (m.a === 'w_pexpj' && c.wd && (c.wd.xq = null), H.first('command', c, m))); // 遠征的機制測試：誰能發起（每日次數）另外在 tests_xcd
 t('Lv2 不行', typeof cmd(L, { a: 'w_pexp', to: 21, sup: 20 }) === 'string');
 t('目標太淺', typeof cmd(A, { a: 'w_pexp', to: 20, sup: 20 }) === 'string');
 t('目標太深', typeof cmd(A, { a: 'w_pexp', to: 26, sup: 20 }) === 'string');
