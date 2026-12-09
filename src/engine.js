@@ -199,10 +199,14 @@ function spawn(c, forceK, opt) {
   const hp = Math.round(b.hp * mk.hp * hk * pk);
   const m = {
     id: c.nextId++, k, n: b.n, hp, maxhp: hp, pk, lv: b.lv + (b.rare ? 0 : z.lv), rare: !!b.rare,
-    atk: b.atk * mk.atk * ak, def: b.def * fk, spd: b.spd * D.MON_SPD_K(f), dex: b.dex * fk,
+    atk: b.atk * mk.atk * ak, def: b.def * fk * (b.fixed || b.rare ? 1 : D.deepDefK(f)), spd: b.spd * D.MON_SPD_K(f), dex: b.dex * fk,
     val: Math.max(1, Math.round(b.val * fk * z.valK * D.VAL_K * D.earlyK(f) * D.deepK(f))),
     atb: z.firstK ? .55 + rnd() * .4 : z.frenzy ? rnd() * .1 : rnd() * .4, age: 0, // 食料庫：還在吃，慢半拍
   };
+  // 深層：蓄力／特殊技較勤（智商更高的感覺）；B1–29 不變
+  if (!b.fixed && !b.rare && b.tele && D.deepTeleK(f) < 1) {
+    m.tele = { ...b.tele, every: Math.max(1.5, b.tele.every * D.deepTeleK(f)) };
+  }
   // 同名的怪加上編號，紀錄比較好認：用第一個沒人用的
   const used = new Set(c.mons.filter((x) => x.k === k).map((x) => x.n));
   m.n = ['', 'Ｂ', 'Ｃ', 'Ｄ', 'Ｅ'].map((s) => b.n + s).find((n) => !used.has(n)) || b.n;
@@ -611,7 +615,7 @@ function tickChar(c, now) {
     if (!c.mons.includes(m) || m.ext) continue; // 樓層主由 boss.js 統一行動
     if (m.co) { if (m.tk === PY().CO().tk()) continue; m.tk = PY().CO().tk(); } // 真人組隊：共用的怪一個 tick 只動一次
     const k = AR().monSpeedK(c, m); if (!k) continue; // 暈眩
-    m.atb += m.spd / 100 * TICK / MON_GAP * k;
+    m.atb += m.spd / 100 * TICK / (MON_GAP * D.deepGapK(c.loc.f || 1)) * k;
     if (m.atb >= 1) { m.atb -= 1; monAct(c, m); }
   }
 }

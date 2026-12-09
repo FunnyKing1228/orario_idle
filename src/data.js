@@ -505,13 +505,25 @@ for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12,
   F.areas.push({ k: 'den', n, t: 'den', mons: [...new Set(F.areas.flatMap((a) => a.mons || []))] });
 }
 const BASE_AREA = { cap: 3, every: 4.5, hpK: 1, atkK: 1, valK: 1, lv: 0, regen: 1, mist: 0 };
+// 深層出怪壓迫（2026-03-10）：B1–15 不變；B30+ 多一隻、出得較勤；B40+ 再加一隻／更快。窄道／泉水等 cap≤1 不加隻數。
+function deepPack(f) {
+  let cap = 0, every = 1;
+  if (f >= 30) { cap += 1; every *= .82; }
+  if (f >= 40) { cap += 1; every *= .78; }
+  if (f >= 50) { cap += 1; every *= .9; }
+  return { cap, every };
+}
 // 區域的實際數值：一般值蓋上特性
 function areaOf(f, k) {
   const F = FLOORS[f]; if (!F) return null;
   const a = F.areas.find((x) => x.k === k) || F.areas[0];
   const t = TRAITS[a.t || ''];
-  // every 在特性裡是倍率
-  return { ...BASE_AREA, ...t, ...a, every: BASE_AREA.every * (t.every || 1), f, floorN: F.n };
+  const dp = deepPack(f);
+  // every 在特性裡是倍率；深層再乘 every 壓迫
+  const out = { ...BASE_AREA, ...t, ...a, every: BASE_AREA.every * (t.every || 1) * dp.every, f, floorN: F.n };
+  const rawCap = a.cap != null ? a.cap : (t.cap != null ? t.cap : BASE_AREA.cap);
+  if (!t.noSpawn && dp.cap && rawCap >= 2) out.cap = rawCap + (rawCap <= 2 ? Math.ceil(dp.cap / 2) : dp.cap);
+  return out;
 }
 // 樓層倍率：B1–4 跟動作版一樣每層 +15%；B5 以下怪物本身就比較強，倍率長得慢一點
 const floorK = (f) => f <= 4 ? 1 + .15 * (f - 1) : 1.45 + .05 * (f - 4);
@@ -733,11 +745,35 @@ const STATN = { str: '力量', end: '耐久', dex: '靈巧', agi: '敏捷', mag:
 // 目標：剛到新樓層時，一隻普通怪要打 5 秒多，每下打掉你大約 9% HP（要喝藥、要調戰術）；在這層練一陣子就會變輕鬆。
 // 每層的倍率 = 目標 ÷ 這層普通怪的平均基礎值（不同怪之間的強弱照舊）。魔石價值還是照 floorK。
 // B19 以後（DEEP_PLAN.md）：接在 B18 後面，每層 HP ×1.08、攻擊 ×1.06（初值，各段再用 scratchpad/deep 校準），進入新的一段（B25、B37、B49、B51）再跳一階
-// 深層的怪出手比較快（2026-12-07 使用者：怪物出手超慢、打不到人）：B19 起每層 +3%，B1–18 不變
-const MON_SPD_K = (f) => (f <= 18 ? 1 : 1 + .03 * (f - 18));
+// 深層的怪出手比較快（2026-12-07）：B19 起每層 +3%，B1–18 不變。
+// 2026-03-10：B31 起再疊一層加速度（速度封頂角色仍會被群攻追到手）——B1–30 的 SPD 倍率與舊版相同。
+const MON_SPD_K = (f) => {
+  if (f <= 18) return 1;
+  let k = 1 + .03 * (f - 18);
+  if (f > 30) k *= 1 + .025 * (f - 30);
+  return k;
+};
 const STRATA_JUMP = (f) => (f >= 25 ? 1.15 : 1) * (f >= 37 ? 1.2 : 1) * (f >= 49 ? 1.2 : 1) * (f >= 51 ? 1.18 : 1);
-const MON_HP = (f) => f <= 18 ? 34 * Math.pow(1.3, f - 1) : 34 * Math.pow(1.3, 17) * Math.pow(1.08, f - 18) * STRATA_JUMP(f); // 實際輸出（暴擊、武技、流派、副手）大約是公式估的 2 倍
-const MON_ATK = (f) => f <= 18 ? .075 * 48 * Math.pow(1.22, f - 1) + (3 + 2.6 * (f - 1)) / 2 : MON_ATK(18) * Math.pow(1.06, f - 18) * STRATA_JUMP(f);
+// 目標 HP：B1–18 照舊；B19–30 仍 ×1.08／層；B31 起改 ×1.125／層；B41 起再 ×1.05／層（抗秒怪，仍要喝藥而非軟鎖）
+const MON_HP = (f) => {
+  if (f <= 18) return 34 * Math.pow(1.3, f - 1);
+  let hp = 34 * Math.pow(1.3, 17) * Math.pow(1.08, Math.min(f, 30) - 18);
+  if (f > 30) hp *= Math.pow(1.125, f - 30);
+  if (f > 40) hp *= Math.pow(1.05, f - 40);
+  return hp * STRATA_JUMP(f); // 實際輸出（暴擊、武技、流派、副手）大約是公式估的 2 倍
+};
+// 攻擊：B19–30 仍 ×1.06；B31 起 ×1.075（出手變勤時單下也不要太廢）
+const MON_ATK = (f) => {
+  if (f <= 18) return .075 * 48 * Math.pow(1.22, f - 1) + (3 + 2.6 * (f - 1)) / 2;
+  let atk = MON_ATK(18) * Math.pow(1.06, Math.min(f, 30) - 18);
+  if (f > 30) atk *= Math.pow(1.075, f - 30);
+  return atk * STRATA_JUMP(f);
+};
+// 深層防禦／蓄力節奏：輕抗爆發、技能較勤（B1–29 為 1）
+const deepDefK = (f) => (f >= 40 ? 1.35 : f >= 30 ? 1.18 : 1);
+const deepTeleK = (f) => (f >= 40 ? .68 : f >= 30 ? .85 : 1);
+// 深層怪物 ATB 間隔倍率（疊在 engine MON_GAP 上；越小出手越勤）
+const deepGapK = (f) => (f <= 30 ? 1 : Math.max(.72, 1 - .012 * (f - 30)));
 const MONK = {};
 // 老面孔往深處走會變強：每比牠第一次出現的樓層深一層 ×1.12（樓層平均照舊對到目標；專家評測二 D4）
 const NATIVE = {};
@@ -793,4 +829,4 @@ const CRAFT_Q = {
   named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
 };
 
-module.exports = { MON_SPD_K, deepK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { MON_SPD_K, deepK, deepPack, deepDefK, deepTeleK, deepGapK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
