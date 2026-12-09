@@ -942,7 +942,7 @@
         h += `<div class="wroster">${L.map((n) => n.pc
           ? `<div class="wnpc known wpc ${n.me ? 'me' : ''}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, 0)} <span class="green small">${n.me ? '你' : '冒險者'}</span></div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="dim small">最深 B${n.best}</div></div>`
           : n.known
-          ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
+          ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}${n.upNew != null && !n.dead ? ` <span class="gold small" title="${n.upNew ? `${n.upNew} 天前` : '今天'}升上 Lv.${n.lv}">↑升級</span>` : ''}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
           : `<div class="wnpc ${n.dead ? 'dead' : ''}"><div><b class="dim">？？？</b></div><div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.dead ? '・' + esc(n.st) : ''}</div></div>`).join('')}</div>`;
         return h + '<div class="dim small">在地下城碰面、在酒館聊上幾句，認識的人就多了。</div>';
       }
@@ -1172,6 +1172,8 @@
     return `<div class="wncard ${n.dead ? 'dead' : ''}"><div class="wch"><b>${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}</div>
       <div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}${n.cmd != null ? `・指揮 ${n.cmdR}` : ''}</div>
       <div class="small">${esc(n.style)}</div><div class="wq">「${esc(n.intro)}」</div>
+      ${n.dead ? '' : `<div class="small">偉業 ${n.prog == null ? '<span class="dim">已到頂</span>' : `${pbar(n.prog, 'o')} <span class="dim">${n.prog}%（到 Lv.${n.lv + 1}）</span>`}${n.upNew != null ? ` <span class="gold">${n.upNew ? `${n.upNew} 天前` : '今天'}剛升上 Lv.${n.lv}</span>` : ''}</div>`}
+      ${n.lvHist && n.lvHist.length ? `<div class="dim small">升級紀錄：${n.lvHist.map(([lv, d]) => `第 ${d} 天 Lv.${lv}`).join('・')}</div>` : ''}
       <div class="small">好感度 ${bar(n.aff)} <b class="${n.aff < 0 ? 'red' : n.aff >= 60 ? 'green' : ''}">${n.aff}</b> ${affTxt(n.aff)}${n.mine ? ' <span class="green">家人</span>' : ''}</div>
       ${n.dead ? '' : `<div class="row">${tav ? `<button class="btn small" data-wa="w_treat" data-wid="${n.id}">請喝一杯（₣80）</button><button class="btn small" data-wa="w_treat" data-wid="${n.id}" data-wk="gift">送禮（₣600）</button><button class="btn small" data-wa="w_invite" data-wid="${n.id}" ${dis(n.aff < 60 || n.mine, n.mine ? '已經是家人了' : '好感度 60 以上才能邀請')}>邀請入團</button>` : ''}
         <button class="btn small" data-wa="w_date" data-wid="${n.id}" ${dis(n.aff < 30 || n.stK === 'hurt' || n.stK === 'exp', n.aff < 30 ? '好感度 30 以上才約得到' : n.stK === 'hurt' ? '他在養傷' : '他在遠征')}>約一起下地城</button></div>`}</div>`;

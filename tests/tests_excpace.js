@@ -24,10 +24,10 @@ c.log = []; c.loc = { f: 25, zone: 'main' }; F.addExc(c, 1, '打倒強化種');
 t('夠深就是★偉業', c.log.some((l) => /★ 偉業/.test(JSON.stringify(l))), JSON.stringify(c.log.slice(-1)));
 const src = fs.readFileSync(ROOT + '/world.js', 'utf8');
 const m = src.match(/const NPC_NEED0 = (\{[^}]*\})/); const N = Function('return ' + m[1].replace('Infinity', '1/0'))();
-t('NPC 門檻加倍以上', N[1] >= 400 && N[2] >= 840 && N[3] >= 3000 && N[4] >= 9000 && N[5] >= 18000, m[1]);
+t('NPC 門檻：Lv1、Lv2 照舊；Lv3 以上 12-09 使用者要中高級長得快一點', N[1] >= 400 && N[2] >= 840 && N[3] >= 1200 && N[4] >= 2600 && N[5] >= 4300, m[1]);
 // W1：Lv2 起門檻再除以成長倍率
 const NN = require(ROOT + '/world.js')._need;
-t('W1 NPC 門檻：Lv1 不變、Lv2 ÷0.8、Lv3 ÷0.7', NN[1] === 400 && NN[2] === 1050 && NN[3] === 4571, JSON.stringify(NN));
+t('W1 NPC 門檻：Lv1 不變、Lv2 ÷0.8、Lv3 ÷0.7', NN[1] === 400 && NN[2] === 1050 && NN[3] === 1714, JSON.stringify(NN));
 
 { const g = require(ROOT + '/engine.js').lvGK; t('W1 成長倍率 1/.8/.7/.6…/.1', g(1) === 1 && g(2) === .8 && g(3) === .7 && g(4) === .6 && g(9) === .1 && g(12) === .1); }
 console.log(`excpace: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
