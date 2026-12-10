@@ -23,11 +23,12 @@ const CASTER = arg('caster', '0') === '1';
 if (arg('nolv', '0') === '1') for (const N of Object.values(AD.NODE)) N.lv = 1;
 const PARTY = Math.max(0, Math.min(3, Number(arg('party', 0)))); // 組隊：給機器人 N 位假隊友（sim 沒有 W 的名單）
 const PY = require('./src/party'), PD = require('./src/partydata'), FN = require('./src/fun');
-// 假隊友：等級跟機器人一樣，能力值總和是機器人的 85%，照 W 的比例分配（前衛劍、後衛槍、治療杖）
+// 假隊友：等級／能力總和跟機器人同一套（無 85% 減額）；戰鬥再走 engine.stats，與真人同規
 const ST_W = { sword: { str: .46, end: .24, dex: .22, agi: .06, mag: .02 }, spear: { str: .36, end: .16, dex: .34, agi: .12, mag: .02 }, mage: { str: .06, end: .2, dex: .22, agi: .08, mag: .44 } };
 function fakeRoster(c) {
-  const tot = E.STAT_KEYS.reduce((a, k) => a + FN.stOf(c, k), 0) * .85;
-  return PD.SIM_ALLIES.slice(0, PARTY).map((x) => ({ ...x, lv: c.lv, fam: '模擬眷族', st: Object.fromEntries(Object.entries(ST_W[x.wt]).map(([k, w]) => [k, Math.round(tot * w)])) }));
+  const tot = E.STAT_KEYS.reduce((a, k) => a + FN.stOf(c, k), 0);
+  const q = 1 + .12 * Math.max(0, (c.lv || 1) - 1);
+  return PD.SIM_ALLIES.slice(0, PARTY).map((x) => ({ ...x, lv: c.lv, fam: '模擬眷族', gq: q, st: Object.fromEntries(Object.entries(ST_W[x.wt]).map(([k, w]) => [k, Math.round(tot * w)])) }));
 } // 法師機器人：買魔導書、點詠唱者、魔法優先 // 倒下時印最後幾行紀錄 // 錢夠就買便宜的魔導書（火花）
 // 系統 B：每種武器挑一個流派，照順序點
 const STYLE_PLAN = {

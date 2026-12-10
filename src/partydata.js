@@ -20,16 +20,30 @@ const WT = {
   mage:   { n: '法杖', dmg: .7,  gap: 1.15, magic: 1 },
 };
 const WT_ALIAS = { staff: 'mage', wand: 'mage', bow: 'spear', fist: 'dagger', axe: 'heavy' };
-// 隊友沒有實體裝備格：用等級×品級換算「身上的裝」
-// q=1 ≈ 同級良品；以前是「剛升等灰裝」偏弱。q 由 world.npcGearQ／找人門路決定
-// 2026-12-10：深層怪蓄力（裂鏡人等）單下破萬，舊 GEAR_HP＝90×lv 讓 Lv.6 只有兩千血→秒退。血防改二次曲線，對齊深層能站得住。
-const GEAR_ATK = (lv, q = 1) => Math.round((14 + 26 * (lv - 1) + 4 * (lv - 1) * (lv - 1)) * q);
-const GEAR_DEF = (lv, q = 1) => Math.round((8 + 22 * (lv - 1) + 8 * (lv - 1) * (lv - 1)) * q);
-const GEAR_HP = (lv, q = 1) => Math.round((100 + 180 * (lv - 1) + 55 * (lv - 1) * (lv - 1)) * q);
-const ALLY_K = Number(process.env.ALLY_K || .65); // 隊友的整體傷害（略抬；仍低於玩家，避免怪還沒碰到人就死光）
-// 單下最多扣最大 HP 的比例（物理；魔法另有 Instant 上限）。深層 AoE 不會再一刀全隊蒸發。
-const ALLY_HIT_CAP = { front: .4, back: .32, heal: .28 };
-const ALLY_AOE_K = .7; // 全隊攻擊對 NPC 隊友再打折（玩家有裝／姿態／硬殼可擋）
+// 隊友沒有實體裝備格：用等級×品級換算「身上的裝」，再丟進跟玩家同一套 engine.stats
+// q=1 ≈ 同級良品；q 由 world.npcGearQ／找人門路決定。曲線對齊「該級中段冒險者會穿的量」，無 NPC 專用暗修。
+const GEAR_ATK = (lv, q = 1) => Math.round((14 + 22 * (lv - 1) + 3 * (lv - 1) * (lv - 1)) * q);
+const GEAR_DEF = (lv, q = 1) => Math.round((6 + 18 * (lv - 1) + 5 * (lv - 1) * (lv - 1)) * q);
+const GEAR_HP = (lv, q = 1) => Math.round((70 + 120 * (lv - 1) + 35 * (lv - 1) * (lv - 1)) * q);
+// 歷史欄位：戰鬥已改走 engine.stats，不再乘 ALLY_K（避免「隊友光環／減傷特權」）
+const ALLY_K = 1;
+// 單下最多扣最大 HP 的比例（物理）。隊友沒有玩家的格擋／姿態／硬殼操作，保留薄薄一層防秒退。
+const ALLY_HIT_CAP = { front: .45, back: .4, heal: .35 };
+const ALLY_AOE_K = .85; // 全體攻擊略散（玩家可姿態／硬殼，隊友不能）
+/** 合成該級中段裝（plain、無神匠被動）——給 allyStats／對照模擬共用 */
+function synthGear(lv, q, wt) {
+  lv = Math.max(1, lv | 0); q = q > 0 ? q : 1;
+  const atk = GEAR_ATK(lv, q), def = GEAR_DEF(lv, q), hp = GEAR_HP(lv, q);
+  const sub = wt === 'mage' || wt === 'staff' ? 'staff' : (wt || 'sword');
+  const blank = () => ({ lines: [], enh: {}, plus: 0, q: 'plain' });
+  return {
+    weapon: { id: '_aw', slot: 'weapon', sub, n: '旅裝武器', ...blank(), fixed: { atk } },
+    armor: { id: '_aa', slot: 'armor', n: '旅裝鎧', ...blank(), fixed: { def: Math.round(def * .7), hp: Math.round(hp * .55) } },
+    shield: { id: '_as', slot: 'shield', n: '旅裝盾', ...blank(), fixed: { def: Math.round(def * .3), block: .08 } },
+    head: { id: '_ah', slot: 'head', n: '旅裝盔', ...blank(), fixed: { hp: Math.round(hp * .25), hpPct: .06 } },
+    neck: { id: '_an', slot: 'neck', n: '旅裝墜', ...blank(), fixed: { hp: Math.round(hp * .2) } },
+  };
+}
 // 隊友倒下後回地面休養幾秒（世界時間；1 世界日 = 1800 秒）
 const DOWN_SECS = 900;
 
@@ -338,4 +352,4 @@ const SIM_ALLIES = [
   for (const G of Object.values(SHARED_LORDS)) patch(G, G.f);
 })();
 
-module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, ALLY_HIT_CAP, ALLY_AOE_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, FALLSTAR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };
+module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, synthGear, ALLY_K, ALLY_HIT_CAP, ALLY_AOE_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, FALLSTAR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };

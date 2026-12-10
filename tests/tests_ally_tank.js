@@ -1,17 +1,19 @@
 'use strict';
-// Lv.6 隊友不能被深層 AoE 蓄力一刀秒退
+// Lv.6 隊友（玩家同規面板）＋ hitCap：深層 AoE 不能一刀秒退
 const path = require('path').join(__dirname, '..', 'src') + '/';
 const E = require(path + 'engine'), D = require(path + 'data');
 const P = require(path + 'party'), PD = require(path + 'partydata');
-let R = 0.99; E.setRandom(() => R); // 幾乎不閃
+let R = 0.99; E.setRandom(() => R);
 let ok = 0, bad = 0;
 const t = (n, c, info) => { if (c) ok++; else { bad++; console.error('FAIL', n, info === undefined ? '' : info); } };
 
-const st = { str: 2800, end: 2400, dex: 1800, agi: 900, mag: 400 };
-const n = { id: 'lv6f', n: '六星盾', lv: 6, fam: '測', wt: 'sword', role: 'front', st, gq: 1 };
+// 對齊中段 Lv.6 劍士量級（與 npc_parity_sim 同檔）
+const st = { str: 6200, end: 3200, dex: 2800, agi: 800, mag: 280 };
+const n = { id: 'lv6f', n: '六星盾', lv: 6, fam: '測', wt: 'sword', role: 'front', st, gq: 1.6 };
 const a = P.mkAlly(n);
-t('Lv.6 前衛血量夠深層用', a.s.maxhp >= 7000, a.s.maxhp);
+t('Lv.6 前衛血量對齊玩家中段', a.s.maxhp >= 5000 && a.s.maxhp <= 9000, a.s.maxhp);
 t('Lv.6 前衛有防', a.s.def >= 400, a.s.def);
+t('攻擊無 ALLY_K 暗削', a.s.atk >= 2500, a.s.atk);
 
 const c = E.newChar('atk', '測', 'sword'); c.log = []; c.online = true; c.loc = { f: 52, zone: 'main' }; c.state = 'hunt';
 c.party.mem = [a]; a.hp = a.s.maxhp;
@@ -28,7 +30,6 @@ t('裂鏡人碎鏡：沒被秒退', a.hp > 0 && !a.ko, { hp: a.hp, lost, max: a.
 t('單下不超過 hitCap', lost <= Math.round(a.s.maxhp * PD.ALLY_HIT_CAP.front) + 1, { lost, cap: a.s.maxhp * PD.ALLY_HIT_CAP.front });
 t('有受傷但還站著', lost > 100 && a.hp > a.s.maxhp * .5, { lost, hp: a.hp });
 
-// 連吃三下仍可能活（有奶可救）
 a.hp = a.s.maxhp;
 for (let i = 0; i < 2; i++) P.hitAlly(c, m, a, rel);
 t('連兩下碎鏡還活著', a.hp > 0 && !a.ko, a.hp);

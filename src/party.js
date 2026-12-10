@@ -73,18 +73,27 @@ function roster(c) {
   return out;
 }
 
-// ---------------- 隊友的戰鬥數值：跟玩家同一套公式（engine.stats），裝備用等級×品級換算 ----------------
+// ---------------- 隊友的戰鬥數值：跟真實玩家同一套 engine.stats（無 ALLY_K／職責暗修）----------------
+// 能力用 n.st；裝用 synthGear（該級中段旅裝，無神匠被動）。職責只影響 AI（挑釁／奶），不改面板。
 function allyStats(n) {
-  const s = n.st, R = PD.ROLE[n.role], t = PD.WT[n.wt], L = 1 + .2 * (n.lv - 1), K = PD.ALLY_K;
-  const q = n.gq > 0 ? n.gq : 1;
-  const g = PD.GEAR_ATK(n.lv, q), gk = 1 + Math.pow(g, .8) * .045;
-  // 耐久吃 end／裝比較重：Lv.6 前衛要扛得住深層蓄力（以前 end×0.12＋90×lv → B50 一記 AoE 全隊秒退）
+  const lv = Math.max(1, n.lv | 0), q = n.gq > 0 ? n.gq : 1;
+  const wt = n.wt === 'mage' ? 'staff' : (n.wt || 'sword');
+  const st = n.st || {};
+  const ghost = {
+    id: '_ally', lv, wt, st: {
+      str: Math.max(0, Number(st.str) || 0), end: Math.max(0, Number(st.end) || 0),
+      dex: Math.max(0, Number(st.dex) || 0), agi: Math.max(0, Number(st.agi) || 0),
+      mag: Math.max(0, Number(st.mag) || 0),
+    },
+    base: { str: 0, end: 0, dex: 0, agi: 0, mag: 0 },
+    eq: PD.synthGear(lv, q, wt),
+    arts: { nm: {}, st: {}, cd: {}, king: 0 },
+    hp: 1e9, // 避免低血被動干擾面板
+  };
+  const p = E.stats(ghost);
+  const t = PD.WT[normWt(n.wt)] || PD.WT.sword;
   return {
-    maxhp: Math.round((80 + s.end * .22 + s.str * .05 + PD.GEAR_HP(n.lv, q)) * L * R.hpK),
-    atk: (6 + s.str * .05) * gk * t.dmg * t.gap * L * R.atkK * K,
-    matk: (5 + s.mag * .06) * gk * L * (n.role === 'heal' ? 1 : R.atkK) * K * (t.magic ? 1.6 : 1),
-    def: (2 + s.end * .05 + PD.GEAR_DEF(n.lv, q) * .75) * L * R.defK,
-    spd: 40 + s.agi * .12, dex: 45 + s.dex, crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)), gap: t.gap,
+    maxhp: p.maxhp, atk: p.atk, matk: p.matk, def: p.def, spd: p.spd, dex: p.dex, crit: p.crit, gap: t.gap,
   };
 }
 function mkAlly(n) {
