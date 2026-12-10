@@ -16,6 +16,12 @@ t('每件有來源名與進化被動', ME.EVO.every((e) => e.from && e.pas && e.
 t('早期六件仍在', ['暗道獵手', '苔光步靴', '藍蝶的耳墜', '硬甲獸的背殼', '大廳之王的戒指', '蜥蜴之心'].every((n) => ME.byFrom[n]));
 t('工錢皆 ≥1000 萬', ME.EVO.every((e) => e.cost >= 1e7), ME.EVO.map((e) => e.cost).slice(0, 3));
 t('門檻皆 ≥B40', ME.EVO.every((e) => e.minF >= ME.UNLOCK_F), ME.UNLOCK_F);
+// 藍蝶是 B6–7 稀有：深層重鍛不該普抓；只留「藍蝶的耳墜」主題件
+{
+  const withPap = ME.EVO.filter((e) => e.need && e.need['藍蝶的翅膀']);
+  t('只有藍蝶耳墜要藍蝶翅膀', withPap.length === 1 && withPap[0].from === '藍蝶的耳墜', withPap.map((e) => e.from));
+  t('苔光／蜥蜴心不再要藍蝶', !ME.byFrom['苔光步靴'].need['藍蝶的翅膀'] && !ME.byFrom['蜥蜴之心'].need['藍蝶的翅膀']);
+}
 
 const mk = (name) => {
   const c = E.newChar(name, name, 'dagger');
