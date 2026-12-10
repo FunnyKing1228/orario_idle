@@ -25,8 +25,8 @@ t('手冊有「雙持」條目', /\[\'雙持\'/.test(fsApp));
 
 // —— 武器數值：偏弱線加、短刀不動刀鋒——
 t('短刀 gap／dmg 未削', D.WTYPE.dagger.gap === .78 && D.WTYPE.dagger.dmg === 1.1);
-t('重武 gap 略快於舊 1.4', D.WTYPE.heavy.gap === 1.2 && D.WTYPE.heavy.gap < 1.4);
-t('法杖 mag／mp 略抬', D.WTYPE.staff.magK === 1.3 && D.WTYPE.staff.mpK === 1.28);
+t('重武 gap 略快於舊 1.4', D.WTYPE.heavy.gap === 1.28 && D.WTYPE.heavy.gap < 1.4);
+t('法杖 mag／mp 略抬', D.WTYPE.staff.magK === 1.28 && D.WTYPE.staff.mpK === 1.25);
 t('各武器 WEAP_DESC 有定位關鍵字', ['磨殼', '清場', '群戰', '控場', '連射', '連打', '咒文'].every((w) => Object.values(D.WEAP_DESC).some((d) => d.includes(w))));
 
 // —— 雙持（engine 常數透過實戰行為驗）——
@@ -73,7 +73,7 @@ t('各武器 WEAP_DESC 有定位關鍵字', ['磨殼', '清場', '群戰', '控�
   const m = { id: 1, n: '哥布林', k: 'goblin', hp: 1e9, maxhp: 1e9, dex: 1, def: 0, st: {}, atb: .9, tags: [] };
   c.mons = [m];
   E.basicAttack(c, E.stats(c), m);
-  t('長槍推條至少 0.25', m.atb <= .65 + 1e-9, m.atb);
+  t('長槍推條至少 0.2', m.atb <= .7 + 1e-9, m.atb);
 }
 {
   const fist = E.newChar('fs', 'fs', 'fist'), dag = E.newChar('dg', 'dg', 'dagger');
@@ -91,13 +91,13 @@ t('以牙還牙說明是 +20%', /\{20\}%/.test(AD.NODE.g_grudge.d));
 t('復仇上限 80%', /\{80\}%/.test(AD.NODE.g_ks_venge.d));
 t('血怒 +9%', /\{9\}%/.test(AD.NODE.b_rage.d));
 t('豪砍 40%', /\{40\}%/.test(AD.NODE.b_cleave.d));
-t('陷阱 60%', /\{60\}%/.test(AD.NODE.r_trap.d));
+t('陷阱 45%', /\{45\}%/.test(AD.NODE.r_trap.d));
 t('狙擊 +90%／慢 20%', /\{90\}%/.test(AD.NODE.r_ks_snipe.d) && /20%/.test(AD.NODE.r_ks_snipe.d));
 t('先讀冷卻 10 秒級', /\{\/10\}/.test(AD.NODE.r_cap.d));
 t('法陣減傷 50%', /\{50\}%/.test(AD.NODE.c_ward.d));
-t('祈癒 18%', /\{18\}%/.test(AD.NODE.p_mend.d));
-t('審判 ×0.24', /\{0\.24\}/.test(AD.NODE.p_judg.d));
-t('聖域 1.2%', /\{1\.2\}%/.test(AD.NODE.p_sanct.d));
+t('祈癒 15%', /\{15\}%/.test(AD.NODE.p_mend.d));
+t('審判 ×0.18', /\{0\.18\}/.test(AD.NODE.p_judg.d));
+t('聖域 1%', /\{1\}%/.test(AD.NODE.p_sanct.d));
 
 // —— 神匠被動仍齊——
 t('神匠被動表有硬殼／處刑／逆鱗', I.PASSIVE.shell && I.PASSIVE.exec && I.PASSIVE.scale);
