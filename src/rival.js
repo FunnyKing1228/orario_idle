@@ -111,6 +111,7 @@ function end(c, how, m) {
       d.rivalT.push(title); d.ver = (d.ver || 0) + 1;
       H.api.log(c, 'feat', `黑角臨走前回頭：「……我會記住你這個名字。」——你得到稱號「${title}」。`);
     }
+    if (r.w >= 5) try { require('./feattp').onRival5(c); } catch (e) { /* */ }
   } else if (how === 'lose') {
     r.l++; r.k *= 1 + RV.growWin;
     H.api.log(c, 'danger', pick(LINES.spare));
