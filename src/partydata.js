@@ -22,10 +22,14 @@ const WT = {
 const WT_ALIAS = { staff: 'mage', wand: 'mage', bow: 'spear', fist: 'dagger', axe: 'heavy' };
 // 隊友沒有實體裝備格：用等級×品級換算「身上的裝」
 // q=1 ≈ 同級良品；以前是「剛升等灰裝」偏弱。q 由 world.npcGearQ／找人門路決定
-const GEAR_ATK = (lv, q = 1) => Math.round((14 + 26 * (lv - 1)) * q);
-const GEAR_DEF = (lv, q = 1) => Math.round((6 + 16 * (lv - 1)) * q);
-const GEAR_HP = (lv, q = 1) => Math.round(90 * lv * q);
-const ALLY_K = Number(process.env.ALLY_K || .5); // 隊友的整體傷害（sim 校準：太強會讓怪在碰到玩家之前就死光，玩家的耐久、敏捷長不起來）
+// 2026-12-10：深層怪蓄力（裂鏡人等）單下破萬，舊 GEAR_HP＝90×lv 讓 Lv.6 只有兩千血→秒退。血防改二次曲線，對齊深層能站得住。
+const GEAR_ATK = (lv, q = 1) => Math.round((14 + 26 * (lv - 1) + 4 * (lv - 1) * (lv - 1)) * q);
+const GEAR_DEF = (lv, q = 1) => Math.round((8 + 22 * (lv - 1) + 8 * (lv - 1) * (lv - 1)) * q);
+const GEAR_HP = (lv, q = 1) => Math.round((100 + 180 * (lv - 1) + 55 * (lv - 1) * (lv - 1)) * q);
+const ALLY_K = Number(process.env.ALLY_K || .65); // 隊友的整體傷害（略抬；仍低於玩家，避免怪還沒碰到人就死光）
+// 單下最多扣最大 HP 的比例（物理；魔法另有 Instant 上限）。深層 AoE 不會再一刀全隊蒸發。
+const ALLY_HIT_CAP = { front: .4, back: .32, heal: .28 };
+const ALLY_AOE_K = .7; // 全隊攻擊對 NPC 隊友再打折（玩家有裝／姿態／硬殼可擋）
 // 隊友倒下後回地面休養幾秒（世界時間；1 世界日 = 1800 秒）
 const DOWN_SECS = 900;
 
@@ -334,4 +338,4 @@ const SIM_ALLIES = [
   for (const G of Object.values(SHARED_LORDS)) patch(G, G.f);
 })();
 
-module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, FALLSTAR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };
+module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, ALLY_HIT_CAP, ALLY_AOE_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, FALLSTAR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };

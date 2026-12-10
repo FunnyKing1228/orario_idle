@@ -78,11 +78,12 @@ function allyStats(n) {
   const s = n.st, R = PD.ROLE[n.role], t = PD.WT[n.wt], L = 1 + .2 * (n.lv - 1), K = PD.ALLY_K;
   const q = n.gq > 0 ? n.gq : 1;
   const g = PD.GEAR_ATK(n.lv, q), gk = 1 + Math.pow(g, .8) * .045;
+  // 耐久吃 end／裝比較重：Lv.6 前衛要扛得住深層蓄力（以前 end×0.12＋90×lv → B50 一記 AoE 全隊秒退）
   return {
-    maxhp: Math.round((40 + s.end * .12 + s.str * .03 + PD.GEAR_HP(n.lv, q)) * L * R.hpK),
+    maxhp: Math.round((80 + s.end * .22 + s.str * .05 + PD.GEAR_HP(n.lv, q)) * L * R.hpK),
     atk: (6 + s.str * .05) * gk * t.dmg * t.gap * L * R.atkK * K,
     matk: (5 + s.mag * .06) * gk * L * (n.role === 'heal' ? 1 : R.atkK) * K * (t.magic ? 1.6 : 1),
-    def: (1 + s.end * .03 + PD.GEAR_DEF(n.lv, q) * .6) * L * R.defK,
+    def: (2 + s.end * .05 + PD.GEAR_DEF(n.lv, q) * .75) * L * R.defK,
     spd: 40 + s.agi * .12, dex: 45 + s.dex, crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)), gap: t.gap,
   };
 }
@@ -440,9 +441,15 @@ function hitAlly(c, m, a, rel) {
   if (rnd() < ev) { log(c, 'ally ah', `${a.n} 閃開了 ${m.n} 的${what}。`); return; }
   let d = Math.max(1, (m.atk * (rel ? rel.k : 1) * AR().monAtkK(m)) * (.85 + rnd() * .3) - (mag ? 0 : s.def * .5));
   if (a.role === 'front' && !mag) d *= .85; // 前衛會用武器和身體擋
+  if (rel && rel.aoe) d *= PD.ALLY_AOE_K; // 全隊攻擊：隊友沒玩家那套裝／硬殼，先打折
   if (on(a.fx, 'ward')) d *= 1 - .4; else if (on(a.fx, 'guard')) d *= PD.GUARD.k; // 法師的結界／援護
   d = Math.round(d);
   if (mag && !rel.warned) d = Instant.single(s.maxhp, d);
+  else {
+    // 物理單下封頂：裂鏡人「碎鏡四散」這種破萬蓄力不會一刀撤光 Lv.6
+    const cap = (PD.ALLY_HIT_CAP && PD.ALLY_HIT_CAP[a.role]) || .32;
+    d = Math.min(d, Math.max(1, Math.round(s.maxhp * cap)));
+  }
   a.hp -= d;
   if (rel) log(c, 'ally hurt', `${m.n} ${rel.verb}——${a.n} 受到 ${fmt(d)} 點傷害。`);
   else log(c, 'ally ah', `${m.n} 攻擊 ${a.n}，${a.n} 受到 ${fmt(d)} 點傷害。`);
