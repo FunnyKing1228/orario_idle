@@ -274,6 +274,36 @@ function buffShow(k) {
 document.addEventListener('mouseover', (e) => { const b = e.target.closest && e.target.closest('[data-bf]'); if (b) buffShow(b.dataset.bf); });
 document.addEventListener('mouseout', (e) => { const b = e.target.closest && e.target.closest('[data-bf]'); if (b && !b.contains(e.relatedTarget)) buffShow(buffPin); });
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-bf]'); if (!b) return; buffPin = buffPin === b.dataset.bf ? null : b.dataset.bf; buffShow(buffPin || b.dataset.bf); });
+// 高 SPD：引擎每 0.5s 最多出手一次，atb 扣完仍常 ≥1 → 畫面永遠 100%。戰鬥中改為每次更新從 0 脈衝到滿，讓節奏看得見。
+const ATB_TICK = 0.5;
+function atbItv(v) { return (v.gap || 1) * 100 / Math.max(1, v.spd || 1); }
+function atbNeedsPulse(v) {
+  return !v.atbLock && v.state === 'hunt' && (v.mons || []).length > 0 && v.atb >= 0.95 && atbItv(v) <= ATB_TICK + 0.05;
+}
+function paintAtb(v, town, trip, safe) {
+  const bar = $('atbBar'), lab = $('atbLab');
+  if (!bar) return;
+  if (town || trip || safe) {
+    bar.style.transition = ''; bar.style.width = (v.atb * 100) + '%';
+    if (lab) lab.textContent = '普攻';
+    return;
+  }
+  const itv = atbItv(v);
+  if (!atbNeedsPulse(v)) {
+    bar.style.transition = ''; bar.style.width = (v.atb * 100) + '%';
+    if (lab) lab.textContent = '普攻';
+    return;
+  }
+  // 實際出手節奏被 tick 卡住：標有效間隔，條從空拉到滿
+  const ms = Math.round(Math.max(itv, ATB_TICK) * 1000);
+  if (lab) lab.textContent = `普攻 ${ms}ms`;
+  const dur = Math.min(0.42, Math.max(0.28, Math.max(itv, ATB_TICK) * 0.84));
+  bar.style.transition = 'none';
+  bar.style.width = '0%';
+  void bar.offsetWidth;
+  bar.style.transition = `width ${dur}s linear`;
+  bar.style.width = '100%';
+}
 function render(m) {
   const v = V, town = !!v.loc.town, trip = v.trip;
   // 頂端
@@ -415,7 +445,7 @@ function render(m) {
   // 樓層主戰只有牠一隻時：大血條（party_ui.js）就夠了，怪物區不要留一塊空白
   $('mons').hidden = town || !!trip || safe || !!(v.bf && !v.mons.some((m) => !m.ext) && !monEls.size); $('town').hidden = !town;
   if (town) renderTown(v); else if (!trip && !safe) renderMons(v);
-  $('atbBar').style.width = (v.atb * 100) + '%';
+  paintAtb(v, town, trip, safe);
   $('drinkN').textContent = v.potions;
   $('actBar').hidden = town || !!trip; // 地面、移動中沒有戰鬥：普攻條和戰鬥按鈕整列藏起來
   // 安全樓層（里維拉）沒有怪：只留「回地面」

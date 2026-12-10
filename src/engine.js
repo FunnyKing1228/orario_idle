@@ -1264,6 +1264,8 @@ function view(c) {
     quest: (() => { const q = Q.cur(c); if (!q) return null; const p = Q.progress(c);
       return { i: c.q.i + 1, total: Q.QUESTS.length, n: q.n, d: q.d, goal: Q.goalText(q.g, D.MON), have: p.have, need: p.need, done: p.have >= p.need, reward: Q.rewardText(q.r, I.STONES) }; })(),
     tal: c.tal || {}, tp: Q.tpAll(c) - Q.tpUsed(c), tpUsed: Q.tpUsed(c),
+    // gap：給前端估出手間隔；高 SPD 時伺服器 atb 常卡在 1（每 tick 最多出手一次），畫面要自己脈衝
+    gap: p.gap, atbLock: !AR().canAct(c),
     atb: Math.min(1, c.atb), sess: c.sess,
     ...F.view(c),
     ...H.merge('view', c),
