@@ -1713,7 +1713,7 @@ H.api.b50CampRegen = () => (W && b50Built('rest') ? 2 : 1);
 // 第一次抵達 B50：故事閉環（稱號＋日誌＋全服第一人新聞）；不加偉業／能力
 const B50_TITLE = '深層營地的旅人';
 // 稱號存在 c.wd 的各個欄位裡；眷族頁一次列出來（新系統加稱號時，把欄位補進來）
-const ALL_T = [['b50T', '深層營地'], ['escT', '護衛'], ['xenT', '異端兒'], ['rivalT', '黑角'], ['whimDT', '神意'], ['whimT', '神意'], ['acT', '學術交流祭'], ['schT', '學區'], ['rvT', '里維拉'], ['pexpT', '遠征'], ['nmT', '特別種'], ['packT', '遺落背包'], ['odT', '鍛冶委託'], ['ecoT', '生態'], ['mixT', '調合'], ['warT', '戰爭']];
+const ALL_T = [['featT', '殊勳'], ['b50T', '深層營地'], ['escT', '護衛'], ['xenT', '異端兒'], ['rivalT', '黑角'], ['whimDT', '神意'], ['whimT', '神意'], ['acT', '學術交流祭'], ['schT', '學區'], ['rvT', '里維拉'], ['pexpT', '遠征'], ['nmT', '特別種'], ['packT', '遺落背包'], ['odT', '鍛冶委託'], ['ecoT', '生態'], ['mixT', '調合'], ['warT', '戰爭']];
 // 名牌（「這裡的人」滑過去的提示）：Lv、二つ名、稱號——別人看得到你拿過什麼名字
 function plateOf(c) { const d = c.wd || {}; const T = ALL_T.flatMap(([k]) => d[k] || []); return [`Lv.${c.lv || 1}`, d.alias ? `『${d.alias}』` : '', T.length ? `稱號：${T.join('、')}` : ''].filter(Boolean).join('・'); }
 H.api.plate = (c) => plateOf(c);
@@ -1724,6 +1724,7 @@ function b50Title(c) {
 function b50Arrive(c) {
   if (!c || c.b50Arr || !c.loc || c.loc.town || c.loc.f !== 50) return;
   c.b50Arr = 1;
+  try { require('./feattp').onB50(c); } catch (e) { /* */ }
   const w = b50W(), first = !w.first;
   if (first) { w.first = { id: c.id, n: c.name, day: clock().day }; W.ver++; }
   A.log(c, 'sys feat', first

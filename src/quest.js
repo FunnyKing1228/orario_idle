@@ -82,7 +82,7 @@ function goalText(g, MON) {
 function talentStats(c, o) { return o; }
 // 已經用掉的點數：流派樹的節點數
 const tpUsed = (c) => Object.keys((c.arts && c.arts.sn) || {}).length;
-// 全部的點數：任務給的＋每升一級 2 點
-const tpAll = (c) => (c.tp || 0) + 2 * ((c.lv || 1) - 1);
+// 全部的點數：任務給的＋每升一級 2 點＋殊勳銘刻（最多 +5，見 feattp.js）
+const tpAll = (c) => (c.tp || 0) + 2 * ((c.lv || 1) - 1) + Math.max(0, Math.min(5, Number(c.tpFeat) || 0));
 
 module.exports = { TALENT, TALENT_RESET, QUESTS, cur, progress, done, onKill, onAct, rewardText, goalText, talentStats, tpUsed, tpAll };

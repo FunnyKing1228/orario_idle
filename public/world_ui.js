@@ -576,6 +576,11 @@
       if (my.lastDuel && my.lastDuel.scene) { const Dl = my.lastDuel; h += `<div class="cardh">上一場代表戰 <span class="dim small">第 ${Dl.day} 天・對 ${esc(Dl.aN)}</span></div>` + sceneHtml('dl' + Dl.id.replace(/\W/g, '_'), Dl.scene, { a: Dl.aN, b: Dl.bN }, 'b', '家人一個接一個上場：誰對上誰、誰打中了誰'); }
       if (v.world && v.world.xenos) h += `<div class="dim small">異端兒：${esc(v.world.xenos.tip)}${v.world.xenos.room ? `・${esc(v.world.xenos.room.who)}提過 B${v.world.xenos.room.f}「${esc(v.world.xenos.room.zn)}」` : ''}${v.world.xenos.quiet && v.world.xenos.quiet.length ? `・${v.world.xenos.quiet.map((f) => `B${f}`).join('、')}近來很安靜` : ''}${v.world.xenos.pend ? '・有人在地面找你' : ''}</div>`;
       h += whimHtml(v, town);
+      { const Ft = v.featTp || (OI.V && OI.V.featTp); if (Ft) {
+        h += `<div class="cardh">殊勳銘刻 <span class="dim small">額外流派點 ${Ft.n}/${Ft.max}</span></div>`;
+        h += `<div class="small">${(Ft.list || []).map((x) => x.got ? `<b class="gold">「${esc(x.title || x.n)}」</b>` : `<span class="dim">？ ${esc(x.tip)}</span>`).join('・')}</div>`;
+        if (!Ft.n) h += '<div class="dim small pempty">偏後期的故事成就；拿齊最多 +5 流派點。手冊「殊勳銘刻」。</div>';
+      } }
       if (WH.allT) h += `<div class="cardh">稱號 <span class="dim small">${WH.allT.length}</span></div>` + (WH.allT.length ? `<div class="small">${WH.allT.map((x) => `<b class="gold">「${esc(x.t)}」</b><span class="dim">${esc(x.n)}</span>`).join('・')}</div>` : '<div class="dim small pempty">還沒有稱號。手冊「稱號」寫了各種拿法（遠征、護衛、黑角、失物招領等）。</div>');
       if (WH.titles && WH.titles.length) h += `<div class="cardh">你的二つ名</div>` + WH.titles.map((t) => `<div class="small">Lv.${t.lv}：<b class="gold">『${esc(t.t)}』</b><span class="dim">（${esc(t.r)}）第 ${t.day} 天的神會</span></div>`).join('');
       else h += '<div class="cardh">你的二つ名</div><div class="dim small pempty">還沒有。神會時升級的冒險者會拿到二つ名。</div>';

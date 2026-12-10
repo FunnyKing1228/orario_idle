@@ -1463,7 +1463,7 @@ function learnNode(c, k) {
   const N = NODE[k]; if (!N) return '沒有這個節點。';
   const a = c.arts;
   if (a.sn[k]) return '已經學會了。';
-  if (ptsAll(c) - ptsUsed(c) <= 0) return '沒有流派點數了（公會任務給，升級也會給 2 點）。';
+  if (ptsAll(c) - ptsUsed(c) <= 0) return '沒有流派點數了（公會任務給，升級也會給 2 點；殊勳銘刻最多再 +5）。';
   const why = nodeWhy(c, a.sn, k); if (why) return why;
   a.sn[k] = 1;
   log(c, 'sys', `${N.s === 'combo' ? '組合' : '流派「' + STYLES[N.s].n + '」'}：學會了【${N.n}】（熟練度 ${AD.RANK_N[rankOf(c, k)]}）——${AD.fmtD(N.d, M(c, k))}`);
