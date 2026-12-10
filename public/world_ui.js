@@ -752,8 +752,12 @@
   const BSOPEN = new Set();
   document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.bsopen; if (!k) return; if (e.target.open) { BSOPEN.add(k); requestAnimationFrame(() => { for (const id of Object.keys(SCN)) sceneArrows(id); }); } else BSOPEN.delete(k); }, true);
   function meleeHtml(Ml, town) {
-    if (!Ml || (!Ml.cur && !Ml.last && Ml.next == null)) return '';
+    if (!Ml) return '';
     let h = '<div class="cardh">大亂戰 <span class="dim small">全城眷族・報名制・紅藍陣營・贏方祝福石 ×5</span></div>';
+    if (!Ml.cur && !Ml.last && Ml.next == null) {
+      h += '<div class="dim small pempty">還沒辦過大亂戰。神會隔一陣子會點名眷族上場；預告出現後，到「世界」頁報名。</div>';
+      return h;
+    }
     const C = Ml.cur;
     if (C) {
       h += `<div class="small">${C.st === 'ann' ? `<b>預告中</b>・約 ${mins(C.left)} 後開始集合` : C.st === 'gather' ? `<b class="warn-t">集合中</b>・約 ${mins(C.left)} 內要回到地面報到・到了 ${C.readyN}/${C.signN} 人（人到齊就出發）` : `<b class="warn-t">開打中</b>・約 ${mins(C.left)} 後整場打完`}${C.team ? `・你在 <b>${esc(C.team)}</b>` : ''}</div>`;
