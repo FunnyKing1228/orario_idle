@@ -309,7 +309,7 @@ function view(c) {
     fieldBuff: field ? { n: '領域回復', d: '治療的領域。你和隊友一直在回血。' } : null,
     me: { front: true, cover: van ? van.n : null, tip: '眼前的你打。先鋒護著你，主攻清周圍，治療在後，後備待命。' },
     how: van || atks.length || jrs.length
-      ? `眼前的你打${van ? `・${van.n}護著你` : ''}${atks.length ? `・主攻 ${atks.length} 隊清周圍` : ''}${jrs.length ? `・後輩 ${jrs.length} 隊幫手` : ''}`
+      ? `眼前的你打${van ? `・${van.n}護著你` : ''}${atks.length ? `・主攻 ${atks.length} 隊清周圍` : ''}${jrs.length ? `・後備 ${jrs.length} 隊幫手` : ''}`
       : '先鋒、主攻都退了。只剩你。',
     scout: (() => { // 分頭找路：只在最深、還沒找到往下的路的那一層
       const f = c.loc && c.loc.f, n = scoutN(c), D = require('./data');
