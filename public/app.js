@@ -763,6 +763,7 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['外國的戰爭、切磋大會', '跟歐拉麗不對盤的國家（拉基亞最常）會宣戰，交情好的國家會辦切磋大會；在野外大討伐被歐拉麗搶走第一、或是贏了歐拉麗的國家，都會更不對盤。預告半天、打一天；每個人可以在地面「出陣」一次，連打 5 場：戰爭時前面是那一國的兵（等級照他們訓練過的水準），最後是那一國叫得出名字的高手；切磋大會則會照你到過的最深層加厚、一場比一場兇，最後還是那國的高手。沒有人出陣的話，歐拉麗大約四成會輸；每打倒一個敵人，城外的士氣就高一點。人在地下城的話，可以先在「世界」分頁報名：開打後一回到地面就會出陣。打倒越多，公會發的報酬越多；戰爭時冒險者打得越好，歐拉麗越容易守住，輸了魔石會被搶、收購價低迷一陣子。城裡其他眷族的冒險者也會陸續出陣；每個眷族打倒的人數加起來比出力，前三名的眷族公會送謝禮給每個成員、眷族點數也會漲。還沒出陣也沒報名的時候，上方的「世界」分頁會亮紅點（戰爭遊戲還沒報名時則是「城市」分頁）。外國軍隊打完以後，世界頁可以觀看城外的戰況：各眷族最強的家人和出陣的冒險者，對上那個國家的軍隊。'],
   ['人口', '外國的冒險者會陸續搬來歐拉麗，國力和野外大討伐的名次越前面，來的人越多。人口每多一截，城裡會冒出新的小眷族；偶爾整個眷族會從外國搬過來。'],
   ['喝藥', 'HP 低於生存設定的門檻就會在出手時喝藥，不佔戰術清單的格子。'],
+  ['同時最多幾隻', '生存設定可以限定場上同時有幾隻怪（含會叫同伴的）。設 1 就是單挑；0＝照樓層／遠征／誘蝶的上限。不用再開一下自動狩獵再關掉來變相卡隻數。'],
   ['法杖', '法杖的普攻是魔力彈：看「魔力」、不會被閃開、打得到飛行的怪，成長也長在魔力上。魔法威力 ×1.25、精神力上限 ×1.2，但身子骨弱。商店和訂做都有法杖；地城裡要到 B19 以後才撿得到。武技有魔力箭、魔力爆發、冥想、魔力護壁、星屑。'],
   ['武器的型', '每種武器底下有幾種型：短刀（雙刀、刺刀）、劍（細劍、彎刀）、重武器（戰斧、戰鎚）、長槍（戟、長矛）、法杖（短杖、長杖）。武技和熟練度照武器種類算，換型不用重練。雙刀普攻拆成三段刺（一般短刀兩段），更擅長磨硬殼。B19 以後撿到的型各有一點特色（攻擊少一點，換成攻速、暴擊、破甲、範圍、命中或精神力），訂做也有各型的款式。'],
   ['學區', '公會出資的海上學園，每 30 個世界日（現實約 15 小時）停靠歐拉麗一次，停 7 天（現實約 3.5 小時），靠岸前兩天會有消息。船上下來 12 個 Lv.1–2 的學生，各有潛力（早熟、大器晚成、天才……），每天挑一個眷族去參訪。在城市「學區」頁可以接待：帶看本部（只有那天來你們家的學生）、示範戰鬥（等級要比學生高，用同一種武器更有好感）、請吃飯送小東西（₣3,000×Lv）；每個學生一天一次。開船時，對你好感 40 以上的學生會來你的眷族應徵；學區出身的家人練得比一般新人快。其他學生有的會留下來加入別的眷族。停靠期間也可以帶學生去實習（只能帶當天來你家參訪的學生；Lv.1 的到 B5、Lv.2 的到 B7，每個學生一天一次；出發前可以一個一個加，也可以一次全帶）：回到地面時照打倒的數量評分（S 150 隻、A 80、B 30），加好感和學區點數，學生也會學你的武器；走得比學生能去的更深，學生會自己折返（好感 −10），你倒下的話學生也受傷（好感 −15、公會評價 −3）。平安結算 3／10 趟分別拿到稱號「帶過實習生的人」「學區的實習老師」。模擬戰：三個學生組隊挑戰你，一天一次，練習用、不影響成長，贏輸都有好感和學區點數。老師的課（付學區點數或法利）：迷宮學（移動 +20%、藥水 +15%）、商學（賣價 +8%），效果現實 1 小時；流派理論讓下一次流派重置或退一點半價。退役老兵「鐵壁」葛倫的實戰指導（5 點、一天一次）：打得過他就拿到稱號「學區教官認可」，等級越高越有機會。停靠的最後一天是學區祭：可以去聽學生的成果發表（每屆一次，學區點與好感；第一次有稱號「聽過發表的人」），也可以用 6 點換紀念胸針（每次學區祭一個）；那次停靠接待過 3 次以上的人，開船時拿到稱號「學區祭的常客」。沒有去處的學生，下一次會長大一級回來（最多 6 個），之前的好感都還在。實習的學生會編進你的隊伍，照自己的職責出手、也會挨打（被打倒就退到牆邊、好感 −5）。打倒的數量算整隊的。今天來你家參訪的學生，可以一次全部帶下去實習，不限人數：樓層照隊裡最低的上限，結算時每個人都加好感，學區點數照人數多給。實習中，行動頁會顯示現在的評分、離下一個評分還差幾隻。'],
@@ -1238,11 +1239,14 @@ function renderTab0(v) {
   else if (tab === 'shop') { renderShop(v); pvSync(v); }
   if (tab === 'tactic') once('tactic', [v.tactic, v.potCost, G && G.filter, v.race], () => {
     const t = v.tactic, page = $('tab-tactic'), top = page.scrollTop;
+    const mc = t.monCap | 0;
     page.innerHTML = `<section class="gsec"><div class="sech"><b>生存設定</b></div>
       <div class="slider"><label for="tPot">HP 低於 <b id="tPotV">${t.potAt ?? 45}%</b> 就喝藥</label><input type="range" min="0" max="90" step="5" id="tPot" value="${t.potAt ?? 45}"></div>
       <label class="check"><input type="checkbox" id="tStop" ${t.stopNoPot ? 'checked' : ''}><span></span>藥水用光時停止自動狩獵</label>
       <div class="slider"><label for="tEng">自動挑戰：HP <b id="tEngV">${t.engageAt || 0}%</b> 以上才引新的怪</label><input type="range" min="0" max="100" step="5" id="tEng" value="${t.engageAt || 0}"></div>
       <div class="dim small">血不夠就先喘口氣，不急著引下一波。</div>
+      <div class="slider"><label for="tMon">同時最多 <b id="tMonV">${mc ? mc + ' 隻' : '不限'}</b></label><input type="range" min="0" max="6" step="1" id="tMon" value="${mc}"></div>
+      <div class="dim small">限制場上怪的數量（含叫同伴）。0＝照樓層／遠征；開著自動狩獵也能單挑或少隻打。</div>
       <div class="slider"><label for="tMino">遇到牛頭人（異常事態）來不及決定時</label><select id="tMino"><option value="flee" ${t.mino !== 'fight' ? 'selected' : ''}>逃跑</option><option value="fight" ${t.mino === 'fight' ? 'selected' : ''}>迎戰</option></select></div></section>
       <section class="gsec"><div class="sech"><b>恩惠</b></div>
       <label class="check"><input type="checkbox" id="tHold" ${t.lvHold ? 'checked' : ''}><span></span>暫緩升級</label>
@@ -1255,12 +1259,13 @@ function renderTab0(v) {
     page.scrollTop = top;
     for (const x of page.querySelectorAll('[data-fs]')) x.onchange = () => cmd('filter', { grid: { [x.dataset.fs]: { [x.dataset.fq]: x.checked } } });
     if ($('fMin')) $('fMin').onchange = () => cmd('filter', { minF: Math.max(0, Math.min(CAT.maxFloor, Math.floor(+$('fMin').value || 0))) });
-    const upd = () => { $('tEngV').textContent = $('tEng').value + '%'; };
-    const commit = () => cmd('tactic', { potAt: +$('tPot').value, engageAt: +$('tEng').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
+    const upd = () => { $('tEngV').textContent = $('tEng').value + '%'; const n = +$('tMon').value; $('tMonV').textContent = n ? n + ' 隻' : '不限'; };
+    const commit = () => cmd('tactic', { potAt: +$('tPot').value, engageAt: +$('tEng').value, monCap: +$('tMon').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
     $('tMino').onchange = commit;
     $('tHold').onchange = () => cmd('tactic', { lvHold: $('tHold').checked });
     if ($('tRace')) { $('tRace').onchange = () => { const r = v.races.find((x) => x.k === $('tRace').value); $('tRaceD').textContent = r ? r.d : ''; }; $('tRaceGo').onclick = () => { const r = v.races.find((x) => x.k === $('tRace').value); if (r && confirm(`${r.n}：${r.d}\n種族選了就不能換。確定？`)) cmd('race', { k: r.k }); }; }
     $('tEng').oninput = upd; $('tEng').onchange = commit;
+    $('tMon').oninput = upd; $('tMon').onchange = commit;
     $('tPot').oninput = () => { $('tPotV').textContent = $('tPot').value + '%'; }; $('tPot').onchange = commit;
     $('tStop').onchange = commit;
   });

@@ -77,6 +77,7 @@ function init(c) {
   c.ev = c.ev || { cd: 120, cur: null, ask: null, near: 0 };
   c.favor = c.favor || [];
   if (c.tactic && !c.tactic.mino) c.tactic.mino = 'flee';
+  if (c.tactic && c.tactic.monCap == null) c.tactic.monCap = 0; // 同時最多幾隻（0＝照樓層）
   clampExc(c);
   return c;
 }

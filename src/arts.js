@@ -1326,7 +1326,7 @@ function onSpawn(c, m) {
   }
   if (m.elite && !teleOf(m) && c.loc.f >= 3) m.tele = { every: 4, k: 2.2, n: '低吼蓄力', verb: '全力撲了上來', st: { stun: [.4, 1.5] } };
   const z = E.areaHere(c);
-  if (!spawning && tagsOf(m).includes('swarm') && c.mons.length < z.cap + F.capAdd(c) && rnd() < .35) {
+  if (!spawning && tagsOf(m).includes('swarm') && z && c.mons.length < E.monCapOf(c, z) && rnd() < .35) {
     spawning = true;
     try { E.spawn(c, m.k); const b = c.mons[c.mons.length - 1]; if (b && b !== m) { b.buddy = true; log(c, 'enemy', `${m.n} 叫來了同伴！`, 1); } }
     finally { spawning = false; }

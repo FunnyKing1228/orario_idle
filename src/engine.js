@@ -44,7 +44,7 @@ function mkChar(id, name, weapon) {
     pend: { str: 0, end: 0, dex: 0, agi: 0, mag: 0 },
     hp: 0, money: 500, potions: 5, bag: {}, stones: 0, stoneN: 0,
     loc: { town: true }, maxFloor: 1, floorKills: {}, explore: {},
-    hunt: true, tactic: { potAt: 45, fleeAt: 30, engageAt: 30, stopNoPot: false, mino: 'flee' },
+    hunt: true, tactic: { potAt: 45, fleeAt: 30, engageAt: 30, monCap: 0, stopNoPot: false, mino: 'flee' },
     state: 'town',            // town / hunt / rest / away
     mons: [], spawnIn: 2, atb: 0, combo: 0, riposte: false, nextId: 1,
     online: false, lastSeen: 0,
@@ -584,7 +584,7 @@ function tickChar(c, now) {
   // 激流（瀑布邊）：每分鐘有機會被沖到下一層
   if (z0.falls && c.state === 'hunt' && rnd() < z0.falls * TICK / 60) { const e = swept(c); if (e) return; }
   if (c.hunt && !duel && !F.paused(c) && !z0.noSpawn && PY().CO().canSpawn(c)) { // 真人組隊：只有隊長叫怪
-    const z = z0, cap = z.cap + F.capAdd(c) + PY().capAdd(c, z) + (PAS(c, 'lure') && !PASe(c, 'lure2') ? 1 : 0); // 誘蝶 +1；選蝶不再塞普通怪
+    const z = z0, cap = monCapOf(c, z); // 樓層／遠征／誘蝶；tactic.monCap>0 時再卡同時隻數
     // 身邊沒怪：很快就找到下一隻（SEARCH 秒內）
     if (!c.mons.length) c.spawnIn = Math.min(c.spawnIn, SEARCH);
     c.spawnIn -= TICK;
@@ -1231,6 +1231,14 @@ function levelNow(c) {
   if (!F.canLevel(c)) return '恩惠還沒到能升級的時候。';
   F.levelUp(c); c.hp = stats(c).maxhp; return null;
 }
+// 場上同時能有幾隻：樓層 cap＋遠征／組隊加碼；戰術 monCap>0 再卡上限（0＝不限，照樓層）
+function monCapOf(c, z) {
+  z = z || areaHere(c); if (!z) return 1;
+  let cap = (z.cap || 0) + F.capAdd(c) + PY().capAdd(c, z) + (PAS(c, 'lure') && !PASe(c, 'lure2') ? 1 : 0);
+  const lim = Math.max(0, (c.tactic && c.tactic.monCap) | 0);
+  if (lim > 0) cap = Math.min(cap, lim);
+  return Math.max(1, cap);
+}
 function setTactic(c, o) {
   const n = (x, d, hi) => x === undefined ? d : clamp(Math.round(Number(x) || 0), 0, hi);
   const t = c.tactic;
@@ -1238,6 +1246,7 @@ function setTactic(c, o) {
   t.fleeAt = n(o.fleeAt, t.fleeAt, 90);
   if (o.fleeAt !== undefined) AR().refreshPreset(c);
   t.engageAt = n(o.engageAt, t.engageAt || 0, 100);
+  if (o.monCap !== undefined) t.monCap = n(o.monCap, t.monCap || 0, 8);
   if (o.stopNoPot !== undefined) t.stopNoPot = !!o.stopNoPot;
   if (o.mino === 'fight' || o.mino === 'flee') t.mino = o.mino;
   if (o.lvHold !== undefined) t.lvHold = !!o.lvHold;
@@ -1315,7 +1324,7 @@ function view(c) {
 function topUp(c) { const p = stats(c); c.hp = p.maxhp; if (c.arts) c.arts.mp = p.maxmp; }
 module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
   TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, crossingLord, sellAll, updateFalna,
-  buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
+  buyPotions, setTactic, setHunt, monCapOf, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   levelNow,
