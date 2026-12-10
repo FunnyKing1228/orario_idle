@@ -22,6 +22,12 @@ const LINES = {
     '【懸賞】酒館裡有人拿著舊告示的邊角：「聽說是你把 B{f} 的{n}畫掉的？」',
     '【懸賞】告示欄上原本貼著{n}的那塊地方，只剩一角膠水印。案子結了。',
   ],
+  // 回地面再結一句（當場 settle 已唸過；只敘事）
+  echo: [
+    '【傳聞】懸賞板上「{n}」那一格還空著。路過的人還在比划 B{f} 那一仗。',
+    '【傳聞】公會門口有人盯著空掉的那一格：「B{f} 的{n}……聽說有人畫掉了。」',
+    '【傳聞】醉鹿亭裡還有人壓低聲音：「板上那隻{n}，真的倒了。」',
+  ],
 };
 const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => (o[k] != null ? o[k] : ''));
 const bandOf = (f) => Math.floor((f - 1) / NM.band);
@@ -100,6 +106,7 @@ H.on('kill', (c, m) => {
   gone(N, c);
   // 懸賞板結算餘韻（不動成長）
   H.api.log(c, 'sys', fill(A.pick(LINES.settle), { n: N.n, f: N.f }));
+  c.nmEcho = { day: A.clock().day, n: N.n, f: N.f }; // 回地面再結一句（只敘事）
   // 打倒特別種累積稱號（同一隻不會再進這裡；不加成長）
   const d = A.wdOf(c); d.nmN = (d.nmN || 0) + 1;
   for (const [n, tn] of NM_TITLE) if (d.nmN === n && nmTitle(c, tn)) {
@@ -107,6 +114,15 @@ H.on('kill', (c, m) => {
     A.inbox(c, `【傳聞】你得到稱號「${tn}」。`, 'loot ev');
   }
 });
+// 打倒後第一次回地面：懸賞板／酒館一句（只敘事；偉業／掉落已當場結）
+function nmEcho(c) {
+  const e = c.nmEcho; if (!e || !c.loc || !c.loc.town) return;
+  const A = X();
+  if (A.clock().day > (e.day || 0) + 1) { c.nmEcho = null; return; }
+  c.nmEcho = null;
+  H.api.log(c, 'sys', fill(A.pick(LINES.echo), { n: e.n, f: e.f }));
+}
+H.on('town', (c) => nmEcho(c));
 
 // 去找牠：往那一層那一區走（要到過那一層）
 function hunt(c, id) {
@@ -125,4 +141,4 @@ H.on('worldView', (c) => {
   return { named: { list: sc.list.map((N) => ({ id: N.id, n: N.n, f: N.f, zn: zoneN(N.f, N.z), up: N.up, rival: N.rival ? `${N.rival.nat}的${N.rival.n}（Lv.${N.rival.lv}）也在找牠` : null, left: Math.max(0, Math.round((N.until - A.W.sec) / 60)), can: (c.maxFloor || 1) >= N.f, hunt: c.nmHunt === N.id })), hist: sc.hist.slice(-3).reverse(), titles: (d.nmT || []).slice(), nmN: d.nmN || 0, me: c.name } };
 });
 
-module.exports = { NM, NM_TITLE, LINES, S, birth, hour, gone, spawned, hunt, bandOf };
+module.exports = { NM, NM_TITLE, LINES, S, birth, hour, gone, spawned, hunt, bandOf, nmEcho };
