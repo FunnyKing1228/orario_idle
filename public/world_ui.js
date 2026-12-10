@@ -975,7 +975,7 @@
               <div class="row small">${b.done ? `<span class="dim">${esc(b.done)}</span>` : `<span>你的進度 <b>${b.have}/${b.n}</b></span><span class="dim">・剩約 ${mins(b.left)}</span>${b.rival ? `<span class="red">・${esc(b.rival.n)} 也在追（${b.rival.pct}%）</span>` : ''}
               ${b.kind === 'mat' ? `<span class="sp"></span><button class="btn small" data-wa="w_bclaim" data-wid="${b.id}" ${dis(!town || b.have < b.n, !town ? '要在地面才能交' : '素材還不夠')}>交出</button>` : ''}`}</div></div>`;
           }
-        } else h += '<div class="cardh">懸賞</div><div class="dim small pempty">板子上空了。明天再來。</div>';
+        } else h += '<div class="cardh">懸賞</div><div class="dim small pempty">板子上空了。公會每天換一批；護衛委託和傳聞特別種也貼在這一頁，明天再來。</div>';
         if (WH.passed.length) h += `<div class="cardh">可以檢舉的怪物轉嫁</div>` + WH.passed.map((p) => `<div class="row small"><span>${esc(p.n)} 在 B${p.f} 把怪物引到你身上</span><button class="btn small" data-wa="w_report" data-wid="${p.id}" ${town ? '' : NT}>向公會檢舉</button></div>`).join('');
         return h;
       }

@@ -138,6 +138,7 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
   t('外面消息空提示', ui.includes('外面沒有新消息') && ui.includes('切磋或進攻') && ui.includes('pempty'));
   t('信箱空提示', ui.includes('沒有你的信') && ui.includes('活動結算') && ui.includes('pempty'));
   t('傳聞空提示', ui.includes('最近沒有傳聞') && ui.includes('特別強的個體') && ui.includes('pempty'));
+  t('懸賞空提示', ui.includes('板子上空了') && ui.includes('護衛委託') && ui.includes('傳聞特別種') && ui.includes('pempty'));
   t('隊伍空狀態文案', fs.readFileSync(ROOT + '/public/party_ui.js', 'utf8').includes('點「編組」選家人一起下去'));
   const pui = fs.readFileSync(ROOT + '/public/party_ui.js', 'utf8');
   t('編組無人提示', pui.includes('先在眷族頁招募家人') && pui.includes('pempty'));
