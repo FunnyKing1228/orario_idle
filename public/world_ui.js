@@ -804,7 +804,14 @@
         for (const e of C.exps) h += `<span>${esc(e.n)}</span><span>${e.st === 'idle' ? `下次遠征：第 ${e.at} 天左右${e.last ? `（上次抵達第 ${e.last.reached} 層）` : ''}` : e.st === 'gather' ? `募集後援中・明天出發（目標第 ${e.target} 層）` : `遠征中（${e.n2} 人，目標第 ${e.target} 層，第 ${e.at} 天左右回來）`}${e.sup ? ' <span class="green">你有出補給</span>' : ''}</span>`;
         { const Sc = WH.sch; if (Sc) h += `<span>學區</span><span>${Sc.st === 'dock' ? `<span class="gold">停靠中</span>・還有 ${Sc.left} 天開船${Sc.fest ? '・今天是學區祭' : ''}` : `第 ${C.day + Sc.in} 天靠岸（約 ${mins(Sc.in * C.dayMin)}後）・停 ${Sc.stay} 天，最後一天辦學區祭`}</span>`; }
         { const Ac = WH.acad; if (Ac) h += `<span>學術交流祭</span><span>${Ac.st === 'on' ? `<span class="gold">進行中</span>・公會前的廣場` : Ac.st === 'ann' ? '明天開始' : `第 ${C.day + Ac.in} 天左右（約 ${mins(Ac.in * C.dayMin)}後）`}・${esc(Ac.n)}的學者團</span>`; }
-        if (C.gol) h += `<span>樓層主</span><span>${esc(C.gol.n || '歌利亞')}（B17）：${C.gol.alive ? '<span class="red">活著，B18 以下過不去</span>' : `已被${C.gol.by ? esc(C.gol.by) : '某人'}打倒${C.gol.day ? `，第 ${C.gol.day} 天左右重生` : ''}`}${C.gol.trap ? `・<span class="orange">${C.gol.trap} 人被困在 B18 以下</span>` : ''}</span>`;
+        { const L = (C.lords && C.lords.length) ? C.lords : (C.gol ? [Object.assign({ f: 17 }, C.gol)] : []);
+          if (L.length) h += `<span>樓層主</span><span>${L.map((x) => {
+            const st = x.alive
+              ? (x.f === 17 ? '<span class="red">活著，B18 以下過不去</span>' : '<span class="red">活著，往下過不去</span>')
+              : `已被${x.by ? esc(x.by) : '某人'}打倒${x.day ? `，第 ${x.day} 天左右重生` : ''}`;
+            const trap = x.trap ? `・<span class="orange">${x.trap} 人被困在 B18 以下</span>` : '';
+            return `${esc(x.n || '樓層主')}（B${x.f}）：${st}${trap}`;
+          }).join('<br>')}</span>`; }
         if (C.anom) h += `<span>地城現象</span><span class="${C.anom.st === 'on' ? 'gold' : 'dim'}">${esc(C.anom.n)}：${esc(C.anom.d)}${C.anom.st === 'on' ? '（進行中）' : '（赫爾墨斯的情報：快來了）'}</span>`;
         h += `</div>`;
         if (WH.tension.length) h += `<div class="cardh">眷族之間的緊張</div>` + WH.tension.map((t) => `<div class="wtens"><span>${esc(t.a)} × ${esc(t.b)}</span>${bar(Math.min(100, t.t), 0, 100)}<span class="dim small">${t.t >= 80 ? '一觸即發' : t.t >= 50 ? '火藥味很重' : '有摩擦'}</span></div>`).join('');
