@@ -760,9 +760,11 @@ const MON_SPD_K = (f) => {
 };
 // 怪物普攻／蓄力拆成幾段（硬殼每下封頂；多段各自結算才能磨穿）
 // 淺層幾乎不拆；B30+／高敏／swarm／精英較容易連擊；樓層主跟同層精英一樣拆（連擊磨硬殼）。
-function monHitSegs(m, f) {
+function monHitSegs(m, f, rel) {
   f = Math.max(1, f | 0);
   if (!m) return 1;
+  // 黑角：大刀連斬（12-10 使用者：加強連擊）。普攻 2 段（B20+ 3 段），蓄力劈 3 段（B30+ 4 段）
+  if (m.rival) return rel ? (f >= 30 ? 4 : 3) : (f >= 20 ? 3 : 2);
   if (m.ext || m.boss) {
     // 樓層主：至少不輸同層精英；深層四連，讓硬殼／hitCap 真的要靠連擊磨
     if (f >= 40) return 4;

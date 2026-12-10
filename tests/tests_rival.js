@@ -3,7 +3,7 @@
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_rival_tmp';
 const fs = require('fs'); fs.mkdirSync(process.env.DATA_DIR, { recursive: true }); for (const f of fs.readdirSync(process.env.DATA_DIR)) fs.unlinkSync(process.env.DATA_DIR + '/' + f);
-const E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), RV = require(ROOT + '/src/rival'), AR = require(ROOT + '/src/arts');
+const D = require(ROOT + '/src/data'), E = require(ROOT + '/src/engine'), H = require(ROOT + '/src/hooks'), RV = require(ROOT + '/src/rival'), AR = require(ROOT + '/src/arts');
 let pass = 0, fail = 0; const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 const c = E.newChar('rv', 'rv', 'spear'); c.online = true; c.lastSeen = Date.now(); c.lv = 2; c.maxFloor = 8; c.sess = { start: Date.now(), secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 };
 const P = RV.RV, p0 = P.p; P.p = 1;
@@ -33,7 +33,15 @@ kill(); t('不會疊第二隻', c.mons.filter((x) => x.rival).length === 1);
 // 4. 一擊上限
 { const a0 = m.atk; m.atk = 1e7; let worst = 0;
   for (let i = 0; i < 30; i++) { c.hp = st.maxhp; c.arts.st = {}; c.arts.md = 0; AR.hitPlayer(c, m, st); worst = Math.max(worst, st.maxhp - c.hp); }
-  m.atk = a0; t('一擊最多一成五', worst > 0 && worst <= st.maxhp * P.cap + 1, [worst, st.maxhp]); c.hp = st.maxhp; }
+  const n = D.monHitSegs(m, c.loc.f);
+  m.atk = a0; t('連斬每一段最多一成五', worst > 0 && worst <= (st.maxhp * P.cap + 1) * n, [worst, st.maxhp, n]); c.hp = st.maxhp; }
+// 4b. 連斬（12-10）：普攻 2 段（B20+ 3）、蓄力 3 段（B30+ 4）；段數多總傷更高
+{ const rel = { k: 1.6, n: '大刀' };
+  t('連斬段數', D.monHitSegs(m, 8) === 2 && D.monHitSegs(m, 8, rel) === 3 && D.monHitSegs(m, 25) === 3 && D.monHitSegs(m, 35, rel) === 4,
+    [D.monHitSegs(m, 8), D.monHitSegs(m, 8, rel), D.monHitSegs(m, 25), D.monHitSegs(m, 35, rel)]);
+  const dmg = (rv) => { let s = 0; E.setRandom(() => .5); for (let i = 0; i < 20; i++) { c.hp = st.maxhp * 10; c.arts.st = {}; c.arts.md = 0; const h0 = c.hp; const mm = Object.assign({}, m, { rival: rv, hitCap: 9 }); AR.hitPlayer(c, mm, st); s += h0 - c.hp; } E.setRandom(Math.random); return s; };
+  const a = dmg(1), b = dmg(0);
+  t('連斬總傷比一般怪的同一下重', a > b * 1.15, [a, b]); c.hp = st.maxhp; }
 // 5. 血到三成：被放過，不會倒
 { const k0 = c.rival.k; c.hp = st.maxhp * .25; H.run('combatTick', c, st);
   t('三成以下：牠收刀', !has() && c.rival.on === 0 && c.rival.l === 1);

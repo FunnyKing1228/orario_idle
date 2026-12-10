@@ -53,6 +53,7 @@ function CB(c, k, s) {
 const on = (o, k) => !!(o && o[k] && o[k].t > 0);
 const MONB = (m) => D.MON[m.k] || {};
 const tagsOf = (m) => m.tags || MONB(m).tags || [];
+const RIVAL_COMBO = .25; // 黑角連斬：每多一段，整套的總傷 +25%
 const teleOf = (m) => m.tele || MONB(m).tele || null;
 const weakOf = (m) => MONB(m).weak || [];
 const resOf = (m) => MONB(m).resist || [];
@@ -972,7 +973,7 @@ function monAct(c, m, p) {
 function hitPlayer(c, m, p, rel, o) {
   o = o || {};
   if (!o.segs) {
-    const n = D.monHitSegs(m, (c.loc && c.loc.f) || 1);
+    const n = D.monHitSegs(m, (c.loc && c.loc.f) || 1, rel);
     if (n > 1) {
       // 同一下的亂數／暴擊／瞬發額度只 roll 一次，再均分到各段（避免每段滿傷 ×N）
       const swing = {
@@ -1035,7 +1036,7 @@ function hitPlayer(c, m, p, rel, o) {
   const roll = swing ? swing.roll : (.85 + rnd() * .3);
   let d = Math.max(1, m.atk * (rel ? rel.k : 1) * monAtkK(m) * roll - (mag ? 0 : p.def * .5));
   if (segs > 1) { // 總傷均分：各段之和 ≈ 單下；硬殼仍各段獨立封頂
-    const total = Math.max(1, Math.round(d));
+    const total = Math.max(1, Math.round(d * (m.rival ? 1 + RIVAL_COMBO * (segs - 1) : 1))); // 黑角：每多一段總傷再 +25%
     const base = Math.floor(total / segs), rem = total - base * segs;
     d = Math.max(1, base + (si < rem ? 1 : 0));
   }
