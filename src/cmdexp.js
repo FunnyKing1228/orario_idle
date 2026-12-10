@@ -107,14 +107,16 @@ function judge(c) {
   const cm = CMD().commander(g); if (!cm) return { err: '眷族裡沒有能帶隊的人。' };
   const pool = P.corpsPool(c);
   if (!pool.some((n) => n.id === cm.id)) return { err: `指揮官${cm.n}現在沒辦法帶隊（${cm.st === 'hurt' ? '在養傷' : cm.st === 'exp' ? '在遠征' : '不在城裡'}）。` };
-  const cap = P.corpsCap(c), team = [cm, ...pool.filter((n) => n.id !== cm.id)].slice(0, cap);
+  // 指揮越高能帶越多；仍受眷族後援上限卡住。池已按等級排序＝先帶高手。
+  const famCap = P.corpsCap(c), cmd = CMD().cmdOf(cm), cap = CMD().leadCap(cmd, famCap);
+  const team = [cm, ...pool.filter((n) => n.id !== cm.id)].slice(0, cap);
   if (team.length < 2) return { err: `${cm.n}看了看名單，搖頭：「人太少了。」` };
   const lvs = team.map((n) => n.lv || 1).sort((a, b) => b - a), top = lvs.slice(0, 6), avg = top.reduce((a, b) => a + b, 0) / top.length;
   const heal = team.filter((n) => n.role === 'heal').length;
   const teamLv = .5 * lvs[0] + .5 * avg + .15 * Math.log2(team.length + 1) + .1 * Math.min(3, heal);
   const realLv = .6 * (c.lv || 1) + .4 * teamLv, real = depthOf(realLv);
   // 指揮越高，誤差越小；偏哪邊看性格（每個人固定）
-  const cmd = CMD().cmdOf(cm), err = CX.errMax * (1 - Math.min(90, cmd) / 90);
+  const err = CX.errMax * (1 - Math.min(90, cmd) / 90);
   const bold = (BOLD[cm.pers] || 0) * .6 + (hash(cm.id + 'bold') - .5) * .8;
   const est = Math.round(real + bold * err + (A.rnd() - .5) * err);
   const mf = P.expDepth(c), hi = Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead);
@@ -146,8 +148,11 @@ function judge(c) {
   const guildCap = gateMax(c.lv || 1);
   const pace = aim > hi || to < Math.round(aim) ? `「不過補給節奏這次只訂到 B${hi}。」` : '';
   const risk = to > guildCap ? `「一個人的話公會卡在 B${guildCap}，遠征練手我還是帶過——危險自己掂量。」` : '';
-  const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, Math.round(aim))}。」${route}${pace}${risk}${mood}`;
-  return { via: called(c) ? 'inv' : 'self', low: low(c) ? 1 : 0, cm: cm.id, cmN: cm.n, cmd, to, start, sup, kit, cost, ids: team.map((n) => n.id), n: team.length, heal, why, mf, day: A.clock().day };
+  const lim = cap < famCap
+    ? `「以我現在的指揮，穩妥能帶 ${cap} 人——眷族還能再塞，但我顧不過來。」`
+    : `「這次帶 ${cap} 人（指揮夠，照眷族上限裝滿）。」`;
+  const why = `${cm.n}（指揮 ${cmd}・能帶 ${cap}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。${lim}「這個隊伍，大概走得到 B${Math.max(mf + 1, Math.round(aim))}。」${route}${pace}${risk}${mood}`;
+  return { via: called(c) ? 'inv' : 'self', low: low(c) ? 1 : 0, cm: cm.id, cmN: cm.n, cmd, cap, famCap, to, start, sup, kit, cost, ids: team.map((n) => n.id), n: team.length, heal, why, mf, day: A.clock().day };
 }
 
 function ask(c) {
@@ -305,9 +310,10 @@ function view(c) {
   const cm = CMD().commander(g), x = PX().pexpOf(c), day = A.clock().day;
   const q = quota(c), inv = invBusy(q) ? 1 : 0, self = selfBusy(q) ? 1 : 0;
   const waitMs = Math.max(leftMs(q.invAt), leftMs(q.selfAt));
-  const o = { cm: cm ? `${cm.n}（指揮 ${CMD().cmdOf(cm)}）` : null, call: !!(d.cxCall && d.cxCall >= day), low: low(c) ? 1 : 0, minLv: PX().PEXP.minLv,
-    reset: waitMs > 0 ? Math.max(1, Math.round(waitMs / 60000)) : 0, inv, self, next: !inv && d.cxNext != null && d.cxNext > day ? d.cxNext - day : 0 };
-  const J = d.cxPlan; if (J && J.day === day) o.plan = { to: J.to, start: J.start, sup: J.sup, n: J.n, heal: J.heal, cost: J.cost, why: J.why, kit: J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n) };
+  const cmdV = cm ? CMD().cmdOf(cm) : 0, famCap = PX().corpsCap(c), leadN = cm ? CMD().leadCap(cmdV, famCap) : 0;
+  const o = { cm: cm ? `${cm.n}（指揮 ${cmdV}・能帶 ${leadN}）` : null, call: !!(d.cxCall && d.cxCall >= day), low: low(c) ? 1 : 0, minLv: PX().PEXP.minLv,
+    leadN, famCap, reset: waitMs > 0 ? Math.max(1, Math.round(waitMs / 60000)) : 0, inv, self, next: !inv && d.cxNext != null && d.cxNext > day ? d.cxNext - day : 0 };
+  const J = d.cxPlan; if (J && J.day === day) o.plan = { to: J.to, start: J.start, sup: J.sup, n: J.n, heal: J.heal, cost: J.cost, why: J.why, kit: J.kit.map((k) => require('./world')._kit.PEXP_KIT[k].n), cap: J.cap, famCap: J.famCap };
   if (x && x.cmd) o.on = { n: x.cmd.n };
   return o;
 }
