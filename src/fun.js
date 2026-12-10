@@ -457,11 +457,12 @@ function pickDev(c, k) {
   return null;
 }
 
-// 中層的關口：Lv 不夠找不到往 B13 的樓梯
+// 中層的關口：Lv 不夠找不到往 B13 的樓梯（自己一個人走）
 // 公會的等級門檻（DEEP_PLAN.md）：B13 要 Lv2、B19 要 Lv3、B37 要 Lv4、B49 要 Lv5
+// 遠征中（c.solo）：不硬擋——給低等新人練手機會；結束後 soloBack 還原個人進度
 const GATE = [[49, 5], [37, 4], [19, 3], [13, MID_LV]];
 const needLv = (f) => (GATE.find(([g]) => f >= g) || [0, 1])[1];
-const stairLocked = (c, f) => (c.lv || 1) < needLv(f + 1);
+const stairLocked = (c, f) => !c.solo && (c.lv || 1) < needLv(f + 1);
 
 function view(c) {
   const e = c.ev;

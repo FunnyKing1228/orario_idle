@@ -63,11 +63,12 @@ function useTurn(c, dry) {
 }
 const CX = { noGap: 2, lvDepth: [[1, 8], [2, 16], [3, 26], [4, 38], [5, 47], [6, 52]], errMax: 5, train: 6, gap: 20, call: 12, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50, cdMs: CD_MS,
   // 12-10 澄清：玩家嫌每次遠征目標只比上次 +1 太龜——不是途中卡一層，是「邀請／出發」訂的 to 每次只深一層。
-  // 有空間時至少再深 minPush 層（缺治療略保守用 2）；上限仍吃 PEXP.maxAhead／公會門檻，單次不會一路衝到底。
+  // 有空間時至少再深 minPush 層（缺治療略保守用 2）；上限只吃 PEXP.maxAhead，單次不會一路衝到底。
+  // 12-10：遠征是練手機會——不再用公會個人等級門檻硬擋目標深度（風險可接受；指揮官仍可口頭提醒）。
   minPush: 3,
   // 12-10：不要電梯式直達最深——從上次最深回退 back 層起清；已知層磨練／下令較快，再一層層推到新 to。
   back: 5, trainKnown: 2, gapKnown: 10 };
-// 公會的等級門檻（fun.js GATE）：B13 Lv2、B19 Lv3、B37 Lv4、B49 Lv5
+// 個人走樓梯的公會門檻（fun.js GATE；遠征訂目標／途中不硬擋，只當指揮官勸告用）
 const GATE = [[49, 5], [37, 4], [19, 3], [13, 2]];
 const gateMax = (lv) => { let m = D.MAX_FLOOR; for (const [f, need] of GATE) if (lv < need) m = Math.min(m, f - 1); return m; };
 const BOLD = { proud: 1, hot: 1, greedy: .6, cunning: .3, friendly: 0, gentle: -.3, serious: -.2, cold: 0, lazy: -.6, timid: -1 };
@@ -112,8 +113,8 @@ function judge(c) {
   const cmd = CMD().cmdOf(cm), err = CX.errMax * (1 - Math.min(90, cmd) / 90);
   const bold = (BOLD[cm.pers] || 0) * .6 + (hash(cm.id + 'bold') - .5) * .8;
   const est = Math.round(real + bold * err + (A.rnd() - .5) * err);
-  const mf = P.expDepth(c), hi = Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead, gateMax(c.lv || 1));
-  if (hi <= mf) return { err: `${cm.n}：「公會不會讓你再往下了。先把等級提上來。」` };
+  const mf = P.expDepth(c), hi = Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead);
+  if (hi <= mf) return { err: `${cm.n}：「再往下已經是地圖盡頭了。」` };
   // 沒有治療：指揮官會明顯保守，並說出來（仍走 targetOf，不會退化成只 +1）
   let aim = est;
   if (heal === 0) aim = Math.min(aim, Math.max(mf + 1, Math.round(real - Math.max(1, err * .6))));
@@ -132,13 +133,16 @@ function judge(c) {
   sup = Math.max(10, sup);
   const cost = costOf(sup, kit);
   if (cost > can) return { err: `${cm.n}算了算帳：「這次的補給要 ₣${A.fmt(cost)}，眷族現在付不出來。」` };
-  // 他說的話
+  // 他說的話（個人公會門檻只勸告，不擋遠征練手）
   const lvTxt = lvs[0] === lvs[lvs.length - 1] ? `清一色 Lv.${lvs[0]}` : `主力 Lv.${Math.round(avg)}、最高 Lv.${lvs[0]}`;
   const read = to - Math.round(real), mood = heal === 0 ? '「名單上沒有治療。這次不能推太深，靠換班硬撐。」' : read >= 2 ? '「這次一次多推幾層。」' : read <= -2 ? '「保險起見，這次不要太深。」' : '「差不多就是這樣。」';
   const route = start < mf
     ? `「不直達最深——從 B${start} 起清熟路（走快一點），再一層層推到 B${to}。」`
     : `「從 B${start} 往下推，目標 B${to}。」`;
-  const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, Math.round(aim))}。」${route}${aim > hi || to < Math.round(aim) ? `「不過公會／補給節奏只准我們到 B${hi}。」` : ''}${mood}`;
+  const guildCap = gateMax(c.lv || 1);
+  const pace = aim > hi || to < Math.round(aim) ? `「不過補給節奏這次只訂到 B${hi}。」` : '';
+  const risk = to > guildCap ? `「一個人的話公會卡在 B${guildCap}，遠征練手我還是帶過——危險自己掂量。」` : '';
+  const why = `${cm.n}（指揮 ${cmd}）攤開名單：後援 ${team.length} 人，${lvTxt}，治療 ${heal} 人，加上 Lv.${c.lv || 1} 的你。「這個隊伍，大概走得到 B${Math.max(mf + 1, Math.round(aim))}。」${route}${pace}${risk}${mood}`;
   return { via: called(c) ? 'inv' : 'self', low: low(c) ? 1 : 0, cm: cm.id, cmN: cm.n, cmd, to, start, sup, kit, cost, ids: team.map((n) => n.id), n: team.length, heal, why, mf, day: A.clock().day };
 }
 

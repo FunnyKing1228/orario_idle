@@ -18,9 +18,9 @@ const cmd = (m) => H.first('command', c, m);
 
 // 1. 深度表、門檻、目標選層（連續遠征不能每次只 +1）
 t('Lv3 走得到 B26 左右', Math.round(CX.depthOf(3)) === 26);
-t('門檻：Lv3 最深 B36、Lv2 最深 B18', CX.gateMax(3) === 36 && CX.gateMax(2) === 18);
+t('個人門檻表：Lv3 卡 B36、Lv2 卡 B18（遠征不硬擋，只勸告）', CX.gateMax(3) === 36 && CX.gateMax(2) === 18);
 t('minPush 至少 3', CX.CX.minPush >= 3, CX.CX.minPush);
-{ const hi = (mf) => Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead, CX.gateMax(3));
+{ const hi = (mf) => Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead);
   t('戰力遠高於最深：一次推到 aim（受 maxAhead）', CX.targetOf(20, 30, hi(20), true) === 25, CX.targetOf(20, 30, hi(20), true));
   t('戰力貼近最深：仍至少 +minPush，不是 +1', CX.targetOf(25, 26, hi(25), true) === 25 + CX.CX.minPush, CX.targetOf(25, 26, hi(25), true));
   t('戰力落後最深：仍至少 +minPush', CX.targetOf(28, 26, hi(28), true) === 28 + CX.CX.minPush, CX.targetOf(28, 26, hi(28), true));
@@ -29,7 +29,7 @@ t('minPush 至少 3', CX.CX.minPush >= 3, CX.CX.minPush);
   for (let i = 0; i < 3; i++) { const to = CX.targetOf(mf, 26, hi(mf), true); got.push(to); mf = to; }
   t('連續三次目標每次至少 +minPush', got.every((to, i) => to - (i ? got[i - 1] : 20) >= CX.CX.minPush), got);
   t('連續三次不是 +1 爬行', got[0] >= 23 && got[1] - got[0] >= 3 && got[2] - got[1] >= 3, got);
-  t('靠近門檻：不會超過 hi', CX.targetOf(34, 40, Math.min(hi(34), 36), true) === 36, CX.targetOf(34, 40, 36, true));
+  t('靠近 maxAhead：不會超過 hi', CX.targetOf(34, 40, Math.min(hi(34), 36), true) === 36, CX.targetOf(34, 40, 36, true));
   t('只剩 1 層空間：可以只 +1', CX.targetOf(35, 40, 36, true) === 36);
   t('缺治療：至少 +2、比有治療保守', CX.targetOf(25, 26, hi(25), false) === 27 && CX.targetOf(25, 30, hi(25), false) <= CX.targetOf(25, 30, hi(25), true), [CX.targetOf(25, 26, hi(25), false), CX.targetOf(25, 30, hi(25), true)]);
 }
@@ -41,7 +41,7 @@ t('熟路下令間隔較短', CX.gapNeed(18, 20) === CX.CX.gapKnown && CX.gapNee
 { const cm = CMD.commander(g); t('指揮官是 fam[0]', cm && cm.id === fam[0].id, cm && cm.n);
   const J = CX.judge(c);
   t('有計畫', !J.err, J.err);
-  t('目標比你到過的深、不超過 +5、不超過門檻', J.to > 20 && J.to <= 25, J.to);
+  t('目標比你到過的深、不超過 +5', J.to > 20 && J.to <= 25, J.to);
   t('計畫起點回退、不直達最深', J.start === CX.startOf(20) && J.start < J.mf && /不直達最深|起清熟路/.test(J.why), [J.start, J.mf, J.why]);
   t('理由寫出路線與目標', J.why.includes('走得到') && J.why.includes(`推到 B${J.to}`) && J.why.includes(fam[0].n), J.why);
   t('大團隊：照眷族大小帶滿（4＋家人×0.5）', J.n === P.corpsCap(c) && J.n === 10, J.n);
@@ -69,9 +69,13 @@ t('熟路下令間隔較短', CX.gapNeed(18, 20) === CX.CX.gapKnown && CX.gapNee
 { const spread = (xp) => { fam[0].cmdXp = xp; const L = []; for (let i = 0; i < 200; i++) { c.maxFloor = 1; c.lv = 6; const J = CX.judge(c); L.push(J.why.match(/走得到 B(\d+)/)[1] * 1); } c.lv = 3; c.maxFloor = 20; const m = L.reduce((a, b) => a + b, 0) / L.length; return Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length); };
   const lo = spread(0), hi = spread(5000); fam[0].cmdXp = 2000;
   t('指揮高的判斷比較穩', hi < lo, [hi, lo]); }
-// 4. 擋下來的情況
+// 4. 擋下來的情況（公會個人門檻不再硬擋遠征目標）
 { c.lv = 2; t('Lv2 不能遠征', typeof CX.judge(c).err === 'string'); c.lv = 3;
-  c.maxFloor = 36; t('到了門檻：公會不准', /公會/.test(CX.judge(c).err || ''), CX.judge(c).err); c.maxFloor = 20;
+  c.maxFloor = 36; c.expMax = 36;
+  const Jg = CX.judge(c);
+  t('過個人門檻仍可訂遠征目標', !Jg.err && Jg.to > 36 && Jg.to <= 41, Jg);
+  t('過門檻只勸告、不硬擋', /遠征練手|危險自己掂量/.test(Jg.why || '') && !/公會不會讓你再往下/.test(Jg.err || ''), Jg.why);
+  c.maxFloor = 20; c.expMax = 0;
   fam[0].st = 'hurt'; t('指揮官在養傷', /養傷/.test(CX.judge(c).err || '')); fam[0].st = 'town'; }
 // 5. 商量 → 出發
 t('在地城不能商量', (() => { c.loc = { f: 3, zone: 'main' }; const r = cmd({ a: 'cx_ask' }); c.loc = { town: true }; return typeof r === 'string'; })());
@@ -198,8 +202,15 @@ t('今天還沒去：指揮官來問', !!c.wd.cxCall && c.wd.inbox.some((i) => i
   t('召集也會寄給 Lv2', got && c.wd.inbox.some((i) => i.s.includes('你也來')), c.wd.inbox.map((i) => i.s));
   c.wd.cxCall = A.clock().day + 1;
   t('召集時可以報名', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan && c.wd.cxPlan.low === 1, c.wd.cxPlan);
-  t('目標不超過公會門檻（Lv2 最深 B18）', c.wd.cxPlan.to > 10 && c.wd.cxPlan.to <= 15, c.wd.cxPlan.to);
+  t('Lv2 召集目標仍受 maxAhead（+1～5）', c.wd.cxPlan.to > 10 && c.wd.cxPlan.to <= 15, c.wd.cxPlan.to);
   t('出發', cmd({ a: 'cx_go' }) === null, c.wd.pexp);
   const y = P.pexpOf(c); t('Lv2 跟著指揮官出發了', y && y.cmd && y.cmd.id === fam[0].id && y.corps.length >= 2);
+  t('遠征中不吃個人樓梯門檻', !!c.solo && !require(ROOT + '/src/fun').stairLocked(c, 18), [!!c.solo, require(ROOT + '/src/fun').stairLocked(c, 18)]);
   t('自己組還是不行（Lv2）', typeof P.pexpStart({ ...c, wd: { ver: 0 }, loc: { town: true } }, 12, 20, 0, [], null) === 'string'); }
+// 11. Lv2 已到 B16：遠征可訂過 B18 門檻，並口頭提醒
+{ c.lv = 2; c.maxFloor = 16; c.expMax = 16; c.wd.cxCall = A.clock().day + 1; c.wd.xq = null; c.wd.cxPlan = null; c.wd.pexp = null; c.solo = null; c.trip = null; c.loc = { town: true }; c.money = 5e6;
+  for (const n of fam) { n.st = 'town'; n.sub = 0; }
+  t('Lv2 過 B18 門檻仍可商量', cmd({ a: 'cx_ask' }) === null && c.wd.cxPlan && c.wd.cxPlan.to > 18, c.wd.cxPlan);
+  t('理由有練手勸告', /遠征練手|危險自己掂量/.test((c.wd.cxPlan && c.wd.cxPlan.why) || ''), c.wd.cxPlan && c.wd.cxPlan.why);
+  t('自己一個人仍被門檻卡住', require(ROOT + '/src/fun').stairLocked({ lv: 2 }, 18)); }
 console.log(`cmdexp: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
