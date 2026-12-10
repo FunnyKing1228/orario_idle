@@ -21,7 +21,7 @@ function mend(c, p) {
   const L = [{ me: 1, r: c.hp / p.maxhp }, ...allies(c).map((x) => ({ x, r: x.hp / x.s.maxhp }))].filter((u) => u.r < th).sort((u, v) => u.r - v.r);
   if (!L.length) return;
   const u = L[0], m = M(c, 'p_mend');
-  let k = .15 * m * (saint ? 1 + .5 * M(c, 'p_ks_saint') : 1) * (has(c, 'p_ks_crus') ? .7 : 1);
+  let k = .12 * m * (saint ? 1 + .5 * M(c, 'p_ks_saint') : 1) * (has(c, 'p_ks_crus') ? .7 : 1);
   a.cd._pmend = 8 / m * (saint ? .5 : 1);
   let who;
   if (u.me) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * k); who = '你'; if (has(c, 'p_purge')) purge(c, a.st); }
@@ -67,10 +67,10 @@ H.on('combatTick', (c, p) => {
     H.api.log(c, 'me', has(c, 'p_choir') ? '你唱起聖歌，身體一下子輕了起來，傷口也不那麼痛了。' : '你短短地祈禱了一句，身體一下子輕了起來。', 'p_haste');
   }
   if (has(c, 'p_sanct')) {
-    const r = .01 * M(c, 'p_sanct') * TICK;
+    const r = .008 * M(c, 'p_sanct') * TICK;
     c.hp = Math.min(p.maxhp, c.hp + p.maxhp * r); for (const x of allies(c)) x.hp = Math.min(x.s.maxhp, x.hp + x.s.maxhp * r);
     use(c, 'p_sanct', TICK);
-    if (has(c, 'p_judg')) smite(c, p, p.matk * .18 * M(c, 'p_judg') * TICK, 'p_judg');
+    if (has(c, 'p_judg')) smite(c, p, p.matk * .12 * M(c, 'p_judg') * TICK, 'p_judg');
   }
   if (has(c, 'p_bless')) { for (const x of allies(c)) x.atb = Math.min(1, (x.atb || 0) + .04 * M(c, 'p_bless') * TICK); use(c, 'p_bless', TICK); }
   // 光之帳：新的一波（上一個 tick 沒有怪）
@@ -109,7 +109,7 @@ function saveFromDeath(c, p) {
     return true;
   }
   if (has(c, 'p_revive') && !allies(c).length && !(a.cd._prevs > 0)) {
-    const m = M(c, 'p_revive'); a.cd._prevs = 400 / m;
+    const m = M(c, 'p_revive'); a.cd._prevs = 600 / m;
     c.hp = Math.max(1, Math.round(p.maxhp * .15 * m)); use(c, 'p_revive');
     H.api.log(c, 'feat', '眼前一黑的瞬間，你聽見了自己的祈禱聲。你撐住了。');
     return true;

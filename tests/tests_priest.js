@@ -28,7 +28,7 @@ const tick = (c, n = 1) => { for (let i = 0; i < n; i++) { const p = E.stats(c);
   t('迅捷祈禱：行動條 +25%', c.atb >= .25, c.atb); t('聖歌：回血', c.hp > mx * .5); }
 // 聖域＋審判
 { const c = mk(); SN(c, 'p_sanct', 'p_ward', 'p_judg'); const m = E.spawn(c, Object.keys(require(ROOT + '/src/data').MON)[0]); m.hp = m.maxhp = 1e6; const mx = E.stats(c).maxhp; c.hp = mx * .5;
-  tick(c, 4); t('聖域：每秒回血', c.hp > mx * .5 && c.hp < mx * .53, c.hp / mx); t('光之帳：開戰護盾', c.arts.st.shield && c.arts.st.shield.v > 0); t('審判：怪物被灼燒', m.hp < 1e6); }
+  tick(c, 4); t('聖域：每秒回血', c.hp > mx * .5 && c.hp < mx * .52, c.hp / mx); t('光之帳：開戰護盾', c.arts.st.shield && c.arts.st.shield.v > 0); t('審判：怪物被灼燒', m.hp < 1e6); }
 // 祝福加攻擊、聖者扣攻擊
 { const c = mk(); const p0 = E.stats(c).atk; SN(c, 'p_bless'); E.spawn(c, Object.keys(require(ROOT + '/src/data').MON)[0]); t('祝福：戰鬥中攻擊 +10%', E.stats(c).atk / p0 > 1.07, E.stats(c).atk / p0);
   c.mons = []; t('祝福：沒在打不加', Math.abs(E.stats(c).atk / p0 - 1) < .01);
