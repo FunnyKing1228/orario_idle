@@ -137,6 +137,21 @@ function penalize(c, fromLv) {
   if (lost > 0) H.api.log(c, 'sys', `這場交手沒留下該有的刻痕。（偉業 −${lost}）`);
   H.api.log(c, 'sys', `對方短期內不會再出現。（約 ${CD_DAYS} 個世界日）`);
 }
+// 已過關卻卡 soft-cap：把偉業補到該級 LV_NEED（舊存檔／勝利當下共用）
+function topUpClearedExc(c, fromLv, { silent } = {}) {
+  const lv = fromLv != null ? fromLv : c.lv;
+  if (!cleared(c, lv)) return false;
+  const need = F.LV_NEED[lv];
+  if (!need || (c.exc || 0) >= need) return false;
+  c.exc = need;
+  if (!silent) H.api.log(c, 'feat', '偉業補滿。');
+  if (F.canLevel(c) && !c.lvHinted) {
+    c.lvHinted = true;
+    H.api.log(c, 'feat', '背上的恩惠在發燙。');
+  }
+  try { H.run('charDirty', c); } catch (e) { /* */ }
+  return true;
+}
 function end(c, how) {
   const g = G(c); if (!g.fight && how !== 'flee') return;
   const fromLv = g.fromLv, gate = gateOf(fromLv);
@@ -144,6 +159,7 @@ function end(c, how) {
   if (how === 'win' && gate) {
     g.cleared[fromLv] = 1; g.cdDay = 0;
     H.api.log(c, 'feat', gate.win);
+    topUpClearedExc(c, fromLv); // 清 soft-cap：exc → LV_NEED（四兄弟／琉／奧塔爾共用）
     H.api.log(c, 'feat', '可以回主神那裡看看恩惠了。');
     if (H.api.emit) H.api.emit(`${c.name} 在 B${gate.floor} 打贏了${gate.title}。`);
   } else if (how === 'lose' && gate) {
@@ -166,6 +182,7 @@ function tryAuto(c) {
   begin(c, c.lv);
 }
 function view(c) {
+  topUpClearedExc(c); // 舊存檔：已 cleared 但偉業仍卡 soft-cap → 補滿
   maybeHint(c);
   const g = G(c), gate = gateOf(c.lv);
   if (!gate && !Object.keys(g.cleared || {}).length) return undefined;
@@ -198,4 +215,4 @@ H.on('town', (c) => { if (c.lvGate && c.lvGate.fight) end(c, 'flee'); maybeHint(
 H.on('enterFloor', (c) => { tryAuto(c); });
 H.on('view', (c) => view(c));
 H.on('command', (c, m) => (m.a === 'lvgate' ? (begin(c, c.lv) || null) : undefined));
-module.exports = { GATES, BROS, FIXED, G, CD_DAYS, LOSE_EXC, GRIND_MSG, cleared, gateOf, nearHint: readyHint, readyHint, gateReady, onExc, maybeHint, stripPas, begin, end, checkWin, view, live, spawnOne, startBros, startRyu, startOttar, tickBros, tickRyu, tickOttar, living, tryAuto, onCd, cdLeft, excFull, statsOk };
+module.exports = { GATES, BROS, FIXED, G, CD_DAYS, LOSE_EXC, GRIND_MSG, cleared, gateOf, nearHint: readyHint, readyHint, gateReady, onExc, maybeHint, stripPas, begin, end, checkWin, topUpClearedExc, view, live, spawnOne, startBros, startRyu, startOttar, tickBros, tickRyu, tickOttar, living, tryAuto, onCd, cdLeft, excFull, statsOk };

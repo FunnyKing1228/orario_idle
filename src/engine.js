@@ -1083,6 +1083,7 @@ function migrate(c) {
   D.rmatFix(c.mats); D.rmatFix(c.bag); // 蒼晶、金核不再分級
   H.run('init', c);
   F.migrateVictory(c);
+  try { require('./lvgate').topUpClearedExc(c); } catch (e) { /* */ } // 已過隱藏關卻卡 soft-cap 的舊存檔
   // 2026-12-05：裝備不要負面詞條，舊的一律拿掉
   const clean = (it) => { if (it) for (const k of Object.keys(it.fixed)) if (it.fixed[k] < 0) delete it.fixed[k]; };
   for (const it of [...Object.values(c.eq || {}), ...(c.inv || [])]) clean(it);

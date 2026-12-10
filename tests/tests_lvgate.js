@@ -68,7 +68,17 @@ t('清關後可堆到 need', (() => {
   F.addExc(c, 500, '補');
   return c.exc === 1200 && F.view(c).exc === 1200;
 })());
-t('打贏解鎖不清等', (() => { const c = mk('g'); c.exc = SOFT; c.loc = { f: 28, zone: 'main' }; c.hp = E.stats(c).maxhp; LG.begin(c, 4); c.mons = []; LG.checkWin(c); return c.lvGate.cleared[4] === 1 && c.lv === 4 && c.exc === SOFT && !F.canLevel(c); })());
+t('打贏補滿偉業可升', (() => {
+  const c = mk('g'); c.exc = SOFT; c.loc = { f: 28, zone: 'main' }; c.hp = E.stats(c).maxhp;
+  LG.begin(c, 4); c.mons = []; LG.checkWin(c);
+  return c.lvGate.cleared[4] === 1 && c.lv === 4 && c.exc === 1200 && F.canLevel(c)
+    && (c.log || []).some((l) => /偉業補滿/.test(l.s));
+})());
+t('舊存檔 cleared 補滿', (() => {
+  const c = mk('mig'); c.exc = SOFT; c.lvGate = { cleared: { 4: 1 }, hinted: {}, loses: {} };
+  LG.topUpClearedExc(c);
+  return c.exc === 1200 && F.canLevel(c);
+})());
 t('失敗扣偉業與冷卻', (() => {
   day.n = 10;
   const c = mk('lose'); c.exc = SOFT; c.loc = { f: 28, zone: 'main' }; c.hp = 99999;
