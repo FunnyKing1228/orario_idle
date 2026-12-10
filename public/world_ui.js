@@ -474,6 +474,7 @@
       h += `<div class="wbnt"><div class="wch"><b>目標 B${o.to}</b><span class="sp"></span><span class="dim small">期限剩約現實 ${o.left} 分鐘（離線照走）</span></div>
         <div class="row small"><span>補給 <b>${o.sup}</b>/${o.sup0}</span>${pbar(o.sup / o.sup0 * 100, 'o')}<span class="dim">${o.camp ? `・營地 B${o.camp}` : o.at ? `・最遠到 B${o.at}` : ''}</span></div>
         <div class="row">${o.camp ? `<button class="btn small primary" data-wa="w_pexpgo" ${dis(!town || o.sup < o.go, !town ? '要在地面' : '補給不夠')}>回營地（補給 −${o.go}）</button>` : ''}<button class="btn small" data-wa="w_pexpq" data-wk="${o.lead ? 1 : 0}" ${dis(!town, '要在地面')}>${o.lead ? '解散' : '退出'}</button></div>
+        ${o.power ? `<div class="small gold">這支後援戰力：${o.power.n} 人・最高 Lv.${o.power.top}・精銳均 Lv.${o.power.avg}・治療 ${o.power.heal}・約 ${o.power.sq} 小隊</div>` : ''}
         ${o.corps && o.corps.length ? `<div class="small">後援隊 <b>${o.corps.filter((n) => n.st === '後援' || n.st === '前線').length}</b>/${o.corps.length} 人：<span class="dim">${o.corps.map((n) => `${esc(n.n)}（Lv.${n.lv}${n.st ? '・' + esc(n.st) : ''}）`).join('、')}</span></div>` : ''}
         ${o.kit && o.kit.length ? `<div class="dim small">帶著：${o.kit.map(esc).join('、')}${o.flare ? `（信號彈${esc(o.flare)}）` : ''}</div>` : ''}
         ${o.mem && o.mem.length > 1 ? `<div class="dim small">隊伍：${o.mem.map(esc).join('、')}${o.lead ? '' : `（隊長 ${esc(o.leadN)}）`}</div>` : ''}</div>`;
@@ -486,12 +487,14 @@
       if (!(CX && CX.cm)) {
       const px = v.px || {}, R = px.roster || [], ids = px.ids || [];
       const who = ids.map((id) => { const n = R.find((r) => r.id === id); return n ? `${n.n}（Lv.${n.lv}・${n.rn || ''}）` : ''; }).filter(Boolean);
-      h += `<div class="row small"><span>隊員：${who.length ? `<b>${esc(who.join('、'))}</b>` : '<span class="warn-t">只有你一個人</span>'}</span><span class="sp"></span><button class="btn small" data-wa="w_party" ${dis(!town, '要在地面')}>前線隊員（${ids.length}/${px.max || 3}）</button></div>
-        ${P.corpsCap ? `<div class="row small"><span>後援隊</span><input id="wPxCorps" type="number" min="0" max="${Math.min(P.corpsCap, P.corpsFree)}" value="${Math.min(P.corpsCap, P.corpsFree, 6)}" class="winp" style="width:4em"><span class="dim">人（最多 ${P.corpsCap}，現在能下去的家人 ${P.corpsFree} 位）</span></div>` : ''}
+      h += `<div class="row small"><span>隊員：${who.length ? `<b>${esc(who.join('、'))}</b>` : '<span class="warn-t">只有你一個人</span>'}</span><span class="sp"></span><button class="btn small" data-wa="w_party" ${dis(!town, '要在地面')}>身邊隊員（${ids.length}/${px.max || 3}）</button></div>
+        ${P.corpsCap ? `<div class="row small"><span>後援隊</span><input id="wPxCorps" type="number" min="0" max="${Math.min(P.corpsCap, P.corpsFree)}" value="${P.corpsDef != null ? P.corpsDef : Math.min(P.corpsCap, P.corpsFree)}" class="winp" style="width:4em"><span class="dim">人（最多 ${P.corpsCap}，能下去 ${P.corpsFree}；預設帶滿，高手先排）</span></div>
+        <div class="small gold" id="wPxCorpsTip">${esc((P.corpsPrev && P.corpsPrev.tip) || '')}</div>` : ''}
         ${WH && WH.my && WH.my.comp && WH.my.comp.needHeal ? '<div class="small gold">眷族沒有治療。</div>' : ''}
         ${P.themePexp ? '<div class="dim small">遠征日：補給單價九折。</div>' : ''}
-        <div class="dim small">前線 ${px.max || 3} 位跟你一起打；後援隊搬補給（每人補給上限 +${P.corpsSup || 10}）、${P.corpsCamp || 4} 人以上替你紮營，前線有人倒下就補上。有別的眷族在求救時，他們的人也願意跟你走。朋友（真人）的遠征在下面加入。</div>`;
-      let opt = ''; for (let f = P.mf + 1; f <= P.maxTo; f++) opt += `<option value="${f}">B${f}</option>`;
+        <div class="dim small">身邊隊員 ${px.max || 3} 位跟你一起打；後援隊搬補給（每人 +${P.corpsSup || 10} 補給上限）、${P.corpsCamp || 4} 人以上紮營，有人倒下就補上。人數／等級／治療越多，小隊越強（擋傷、補血、B19+ 分頭找路）。求救中的外族人也能跟。朋友遠征在下面加入。</div>`;
+      const sug = P.corpsPrev && P.corpsPrev.depth ? Math.min(P.maxTo, Math.max(P.mf + 1, P.corpsPrev.depth)) : P.mf + 1;
+      let opt = ''; for (let f = P.mf + 1; f <= P.maxTo; f++) opt += `<option value="${f}"${f === sug ? ' selected' : ''}>B${f}${f === sug ? '（依後援戰力）' : ''}</option>`;
       h += `<div class="dim small">帶著補給往下推。補給吃完就只能靠自己；回到地面會在最後到的樓層留營地，下次直接從那裡出發。</div>
         <div class="row"><span class="small">目標</span><select id="wPxTo">${opt}</select><span class="small">補給</span><input id="wPxSup" type="number" min="10" max="${P.supMax + (P.corpsCap || 0) * (P.corpsSup || 10)}" value="40" class="winp" style="width:5em"><span class="dim small">每份 ₣${fmt(P.supCost)}</span>
         </div>
@@ -518,10 +521,15 @@
     $('wPxDeadline').textContent = deadline(P, $('wPxK_permit')?.checked);
     const f = Math.min(P.fund || 0, v), me = v - f, money = (OI.V && OI.V.money) || 0;
     $('wPxPay').innerHTML = `（眷族資金 ₣${fmt(f)}${me ? ` ＋ 你 ₣${fmt(me)}` : ''}${me > money ? ' <span class="red">不夠</span>' : ''}）`;
+    const tip = $('wPxCorpsTip'), cn = +($('wPxCorps') || {}).value;
+    if (tip && P.corpsTips) {
+      const t = P.corpsTips[cn] || P.corpsTips[String(cn)];
+      tip.textContent = (t && t.tip) || '';
+    }
     return v;
   }
-  document.addEventListener('input', (e) => { if (e.target.id === 'wPxSup' || e.target.id === 'wPxTo' || (e.target.dataset && e.target.dataset.kit)) pxCalc(); });
-  document.addEventListener('change', (e) => { if (e.target.id === 'wPxTo' || (e.target.dataset && e.target.dataset.kit)) pxCalc(); });
+  document.addEventListener('input', (e) => { if (e.target.id === 'wPxSup' || e.target.id === 'wPxTo' || e.target.id === 'wPxCorps' || (e.target.dataset && e.target.dataset.kit)) pxCalc(); });
+  document.addEventListener('change', (e) => { if (e.target.id === 'wPxTo' || e.target.id === 'wPxCorps' || (e.target.dataset && e.target.dataset.kit)) pxCalc(); });
   // 受困求救（12-08）
   function sosHtml(v) {
     const L = (v.world && v.world.sos) || [];

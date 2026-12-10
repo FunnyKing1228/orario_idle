@@ -15,6 +15,14 @@ const big = 'loki'; for (const n of W.npcs) if (n.fam === big) n.fam = 'ganesha'
 const fifty = W.npcs.filter((n) => n.st !== 'dead' && n.fam !== 'thanatos').slice(0, 50); fifty.forEach((n, i) => { n.fam = big; n.st = 'town'; n.trap = false; n.lv = i < 10 ? 2 : 3 + (i % 3); });
 A.wd.god = big;
 t('大眷族後援隊上限照人數（50 人 → 29）', X.corpsCap(A) === 29, X.corpsCap(A));
+{ const p0 = X.corpsPreview(A, 0), p6 = X.corpsPreview(A, 6), pFull = X.corpsPreview(A, X.corpsCap(A));
+  t('不帶後援有說明', p0 && /不帶後援/.test(p0.tip));
+  t('帶越多戰力越深', pFull.depth >= p6.depth && p6.n === 6 && pFull.n > 6, [p6, pFull]);
+  t('預覽寫最高等級', pFull.top >= p6.top && /最高 Lv/.test(pFull.tip), pFull);
+  const V = X.pexpView(A);
+  t('畫面預設帶滿', V.corpsDef === Math.min(V.corpsCap, V.corpsFree) && V.corpsDef > 6, V.corpsDef);
+  t('有 corpsTips', V.corpsTips && V.corpsTips[V.corpsDef] && V.corpsTips[V.corpsDef].tip);
+}
 const small = 'hestia'; t('沒有家人：上限 4', (() => { const B = mk('cb'); B.wd.god = small; for (const n of W.npcs) if (n.fam === small) n.fam = 'ganesha'; return X.corpsCap(B) === 4; })());
 t('上限 40', (() => { const many = W.npcs.filter((n) => n.st !== 'dead').slice(0, 120); const C = mk('cc'); C.wd.god = 'freya'; const keep = many.filter((n) => n.fam !== big).slice(0, 100); keep.forEach((n) => { n.fam = 'freya'; }); return X.corpsCap(C) <= 40; })());
 t('超過上限不行', typeof cmd(A, { a: 'w_pexp', to: 21, sup: 20, corps: 30 }) === 'string');
