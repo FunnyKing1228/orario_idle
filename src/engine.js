@@ -1232,11 +1232,13 @@ function levelNow(c) {
   F.levelUp(c); c.hp = stats(c).maxhp; return null;
 }
 // 場上同時能有幾隻：樓層 cap＋遠征／組隊加碼；戰術 monCap>0 再卡上限（0＝不限，照樓層）
+// 怪物宴會是異常事態「湧出來」：不受戰術限隻（不然設 1～2 隻就把宴會卡死）
 function monCapOf(c, z) {
   z = z || areaHere(c); if (!z) return 1;
   let cap = (z.cap || 0) + F.capAdd(c) + PY().capAdd(c, z) + (PAS(c, 'lure') && !PASe(c, 'lure2') ? 1 : 0);
   const lim = Math.max(0, (c.tactic && c.tactic.monCap) | 0);
-  if (lim > 0) cap = Math.min(cap, lim);
+  const feast = !!(c.ev && c.ev.cur && c.ev.cur.k === 'party' && c.ev.cur.t > 0);
+  if (lim > 0 && !feast) cap = Math.min(cap, lim);
   return Math.max(1, cap);
 }
 function setTactic(c, o) {

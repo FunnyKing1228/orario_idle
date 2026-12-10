@@ -50,6 +50,15 @@ for (let i = 0; i < 40; i++) {
 }
 t('monCap 2 不超過 2', !over2 && c.mons.length <= 2, c.mons.length);
 
+E.setTactic(c, { monCap: 1 });
+const lim1 = E.monCapOf(c);
+c.ev = c.ev || {}; c.ev.cur = { k: 'party', t: 30, kills: 0 };
+const feast = E.monCapOf(c);
+t('宴會中不理 monCap', feast > lim1, [lim1, feast]);
+t('宴會 cap 含 +3', feast >= lim1 + 3, feast);
+c.ev.cur = null;
+t('宴會結束又卡回 1', E.monCapOf(c) === 1, E.monCapOf(c));
+
 E.setTactic(c, { monCap: 0 });
 t('改回不限', E.monCapOf(c) >= 3, E.monCapOf(c));
 
