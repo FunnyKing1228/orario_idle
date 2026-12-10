@@ -978,10 +978,14 @@ function hitPlayer(c, m, p, rel, o) {
     const n = D.monHitSegs(m, (c.loc && c.loc.f) || 1, rel);
     if (n > 1) {
       // 同一下的亂數／暴擊／瞬發額度只 roll 一次，再均分到各段（避免每段滿傷 ×N）
+      // 無硬殼：整段連擊共用「軟上限」血量額度（一次動作打不穿撐防禦的機體）；硬殼改每段獨立 12%，才要用連擊磨
+      const az0 = E.areaHere(c) || {};
+      const softPct = az0.arena ? .55 : .5;
       const swing = {
         roll: .85 + rnd() * .3,
         crit: !rel && rnd() < .05,
         magBudget: (rel && rel.mag && !m.ext && !rel.warned) ? { left: Math.floor(p.maxhp * .9) } : null,
+        softLeft: E.PAS(c, 'shell') ? null : Math.round(p.maxhp * softPct),
       };
       for (let i = 0; i < n; i++) {
         if (c.hp <= 0 || c.state !== 'hunt') break;
@@ -1093,11 +1097,25 @@ function hitPlayer(c, m, p, rel, o) {
       d = take;
     } else d = Instant.single(p.maxhp, d);
   }
-  // 神匠硬殼：最後封頂（競技場未進化 18%、進化 12%；一般 12%/10%）；樓層主也吃硬殼，靠連擊／hitCap 磨穿
+  // 神匠硬殼：每段封頂（競技場未進化 18%、進化 12%；一般 12%/10%），連擊各算才能磨穿
+  // 沒硬殼・物理：軟上限（單下／整段連擊合計約半管）——撐防禦不必綁死硬殼；硬殼更緊，靠連擊磨
+  // 魔法仍走上面 Instant 九成，不叠軟上限（避免跟瞬發規則打架）
   if (E.PAS(c, 'shell')) {
     const evo = E.PASe(c, 'shell2'), az = E.areaHere(c) || {};
     const cap = evo ? (az.arena ? .12 : .10) : (az.arena ? .18 : .12);
     d = Math.min(d, Math.round(p.maxhp * cap));
+  } else if (!mag) {
+    const az = E.areaHere(c) || {};
+    const softPct = az.arena ? .55 : .5;
+    if (swing) {
+      // 每一「下」動作（si===0）重設整段軟額度；同一 swing 物件被測資重用也不會沿用已扣光的額度
+      if (si === 0 || swing.softLeft == null) swing.softLeft = Math.round(p.maxhp * softPct);
+      const take = Math.min(d, Math.max(0, swing.softLeft));
+      swing.softLeft -= take;
+      d = take;
+    } else {
+      d = Math.min(d, Math.round(p.maxhp * softPct));
+    }
   }
   if (E.PAS(c, 'tide') && d > 0) a.tide = Math.min(E.PASe(c, 'tide2') ? 4 : 3, (a.tide || 0) + 1); // 神匠：潮汐／深層（存起來）
   if (E.PAS(c, 'mirror') && d > 0 && !m.ext && c.mons.includes(m) && m.hp > 0) { const rf = Math.min(m.hp, Math.round(d * (E.PASe(c, 'mirror2') ? .22 : .15))); m.hp -= rf; note += `（鏡晶彈回 ${fmt(rf)}）`; if (m.hp <= 0) E.kill(c, m); } // 神匠：鏡晶／深層

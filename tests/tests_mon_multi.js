@@ -119,13 +119,8 @@ const equipShell = (c) => {
   c.arts.md = 1;
   const swing = { roll: 1, crit: false, magBudget: null };
   E.setRandom(() => .99);
-  // 無硬殼 raw（卸掉 shell 量測）
-  const rawC = mk(45); E.spawn(rawC, 'goblin');
-  const rm = rawC.mons[0]; rm.atk = 50000; rm.dex = 0;
-  const rp = Object.assign(E.stats(rawC), { def: 0, block: 0, dr: 0, ev: 0 });
-  rawC.arts.md = 1; rawC.hp = 1e9;
-  A.hitPlayer(rawC, rm, rp, null, { segs: 1, si: 0, swing });
-  const rawOne = 1e9 - rawC.hp;
+  // 帳面 raw（無軟上限／硬殼）；hitPlayer 現在沒硬殼也有半管軟上限，不能再用它量 raw
+  const rawOne = Math.round(m.atk * 1);
 
   c.hp = p.maxhp; c.sess.taken = 0;
   A.hitPlayer(c, m, p, null, { segs: 1, si: 0, swing });
