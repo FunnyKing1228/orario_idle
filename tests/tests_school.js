@@ -56,8 +56,9 @@ t('錄取後是家人、帶潛力', r == null && n && n.fam === 'hestia' && n.po
   c.loc = { f: 3, zone: 'main' }; for (let i = 0; i < 90; i++) H.run('kill', c, {});
   t('記打倒數', c.intern.kills === 90);
   t('實習途中學生有反應（不洗版）', ((n) => n === 5)(c.log.filter((l) => Object.values(INT_LINES()).some((x) => (l.s || '').endsWith(x))).length), c.log.map((l) => l.s));
-  const p0 = c.wd.schP || 0; c.loc = { town: true }; H.run('town', c, false);
+  const p0 = c.wd.schP || 0; c.loc = { town: true }; c.log = []; H.run('town', c, false);
   t('回地面結算：A、好感 +15、點數 +3', !c.intern && st.aff.sc === 15 && c.wd.schP === p0 + 3 && st.learn === 'sword', [st.aff, c.wd.schP]);
+  t('平安結算有主日誌', c.log.some((l) => /【學區】實習結束/.test(l.s) && /評分 A|謝謝前輩/.test(l.s)), c.log.map((l) => l.s).filter((s) => /學區/.test(s)));
   t('同一天不能再帶同一個', E.command(c, { a: 'sch_intern', id: st.id }).includes('今天'));
   // 走太深：學生折返
   const s2 = sc.stu[4]; s2.lv = 2; s2.aff = { sc: 30 }; s2.vis = 'hestia';
