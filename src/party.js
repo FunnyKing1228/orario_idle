@@ -98,6 +98,7 @@ function allyStats(n) {
 }
 function mkAlly(n) {
   const a = { ...n, cd: {}, fx: {}, atb: rnd() * .5, ko: false, dmg: 0, heal: 0, kills: 0, doing: '待命', saveCd: 0 };
+  a.kit = PD.kitOf(a);
   a.s = allyStats(a); a.hp = a.s.maxhp;
   return a;
 }
@@ -108,7 +109,11 @@ function init(c) {
   const p = c.party && typeof c.party === 'object' && !Array.isArray(c.party) ? c.party : {};
   p.ids = Array.isArray(p.ids) ? p.ids.map(String).slice(0, PD.PARTY_MAX) : [];
   p.mem = Array.isArray(p.mem) ? p.mem.filter((a) => a && a.id && a.st && PD.ROLE[a.role]) : [];
-  for (const a of p.mem) { a.wt = normWt(a.wt); a.cd = a.cd || {}; a.fx = a.fx || {}; a.s = allyStats(a); if (!(a.hp >= 0)) a.hp = a.s.maxhp; a.hp = Math.min(a.hp, a.s.maxhp); }
+  for (const a of p.mem) {
+    a.wt = normWt(a.wt); a.cd = a.cd || {}; a.fx = a.fx || {};
+    if (!a.kit || !a.kit.k) a.kit = PD.kitOf(a);
+    a.s = allyStats(a); if (!(a.hp >= 0)) a.hp = a.s.maxhp; a.hp = Math.min(a.hp, a.s.maxhp);
+  }
   // 遠征補位舊 bug：倒下的後援堆在 mem 裡（曾出現 29/4）。前線只留還站著的，最多 PARTY_MAX
   if (p.mem.length > PD.PARTY_MAX) p.mem = p.mem.filter((a) => !a.ko).slice(0, PD.PARTY_MAX);
   p.down = p.down && typeof p.down === 'object' ? p.down : {};
@@ -271,21 +276,40 @@ function tick(c, p) {
 }
 // 單位（玩家或隊友）的 HP 比例
 function units(c, p) { return [{ me: 1, n: '你', hp: c.hp, max: p.maxhp }, ...alive(c).map((a) => ({ a, n: a.n, hp: a.hp, max: a.s.maxhp }))]; }
+const hasDot = (fx) => !!(fx && ['poison', 'bleed', 'burn'].some((k) => on(fx, k)));
+function tryBandage(c, a) {
+  const B = PD.ALLY_BANDAGE; if (!B || a.role === 'heal' || (a.lv || 1) < B.lv) return false;
+  if (a.cd.bandage > 0 || !hasDot(a.fx) || rnd() >= B.p) return false;
+  a.cd.bandage = B.cd;
+  for (const k of ['poison', 'bleed', 'burn']) delete a.fx[k];
+  a.doing = '包紮';
+  log(c, 'ally heal', `${a.n} 撕開繃帶裹住傷口（清掉異常）。`);
+  return true;
+}
 function act(c, a, p) {
   const mons = c.mons.filter((m) => m.hp > 0); if (!mons.length) return;
-  const sk = PD.ASK[a.wt] || PD.ASK.sword, intS = sk.find((s) => s.int && !(a.cd[s.k] > 0)), dmgS = sk.find((s) => !s.int && !(a.cd[s.k] > 0));
+  if (tryBandage(c, a)) return;
+  const sk = PD.skillsOf(a);
+  const ready = (s) => s && !(a.cd[s.k] > 0);
+  const intS = sk.filter((s) => s.int && ready(s)).sort((x, y) => x.cd - y.cd)[0];
+  const brace = sk.find((s) => s.selfGuard && ready(s));
+  const dmgS = sk.find((s) => !s.int && !s.selfGuard && ready(s));
   const charging = mons.find((m) => m.ch && !m.ch.noInt);
-  // 治療：補 HP 最低的人、解毒；沒事才攻擊
+  // 治療：危急先奶；否則有異常先解毒，再補最低的人
   if (a.role === 'heal') {
     const hurt = units(c, p).filter((u) => u.hp > 0 && u.hp / u.max < PD.MASS.at);
     if ((a.lv || 1) >= PD.MASS.lv && hurt.length >= 2 && !(a.cd.mass > 0)) return massHeal(c, a, p);
     const U = units(c, p).filter((u) => u.hp > 0).sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
+    const critLow = U && U.hp / U.max < .25;
+    const doCure = () => {
+      if (a.cd.cure > 0) return false;
+      if (hasDot(c.arts && c.arts.st)) { cure(c, a, null); return true; }
+      const t = alive(c).find((x) => hasDot(x.fx)); if (t) { cure(c, a, t); return true; }
+      return false;
+    };
+    if (!critLow && doCure()) return;
     if (U && U.hp / U.max < PD.HEAL.at && !(a.cd.heal > 0)) return heal(c, a, p, U);
-    const bad = (fx) => fx && ['poison', 'bleed', 'burn'].some((k) => on(fx, k));
-    if (!(a.cd.cure > 0)) {
-      if (bad(c.arts && c.arts.st)) return cure(c, a, null);
-      const t = alive(c).find((x) => bad(x.fx)); if (t) return cure(c, a, t);
-    }
+    if (doCure()) return;
   }
   // 法師：結界（Lv.3，最危險的人）、援護（Lv.2，隊友）
   if (isMage(a)) {
@@ -300,6 +324,8 @@ function act(c, a, p) {
     const hurt = mons.find((m) => { const t = m.ext ? null : topOf(c, m); return t ? t.role !== 'front' : (!m.ext && c.hp < p.maxhp * .5); });
     if (hurt && mons.length) { if (c.hp < p.maxhp * .3 && !(a.saveCd > 0)) saved(c, a); return taunt(c, a); }
   }
+  // 半血以下先開自保架勢（套裝）
+  if (brace && a.hp < a.s.maxhp * .55 && !on(a.fx, 'guard')) return skill(c, a, p, brace, a);
   // 打斷：前衛和後衛看到蓄力就用打斷的招（治療不會）
   if (charging && intS && a.role !== 'heal') return skill(c, a, p, intS, charging);
   // 目標：後衛打最殘的，前衛打在打隊友的，治療打最近的
@@ -328,6 +354,11 @@ function skill(c, a, p, S, tg) {
   a.cd[S.k] = S.cd;
   a.doing = `【${S.n}】`;
   log(c, 'ally art', `${a.n}：【${S.n}】！`);
+  if (S.selfGuard) {
+    a.fx.guard = { t: PD.GUARD.t };
+    log(c, 'ally heal', `${a.n} 擺出「${S.n}」（受傷減輕）。`);
+    return;
+  }
   const list = S.aoe ? [...c.mons] : [tg];
   if (S.mag) return Instant.run(a, () => skillHits(c, a, S, list));
   skillHits(c, a, S, list);
@@ -336,7 +367,7 @@ function skillHits(c, a, S, list) {
   for (const m of list) for (let i = 0; i < (S.hits || 1); i++) {
     const t = c.mons.includes(m) && m.hp > 0 ? m : (S.aoe ? null : c.mons.find((x) => x.hp > 0));
     if (!t) break;
-    strike(c, a, t, S.mul, S.n, { mag: !!S.mag, el: S.el, int: S.int, st: S.st, pen: S.pen });
+    strike(c, a, t, S.mul, S.n, { mag: !!S.mag, el: S.el, int: S.int, st: S.st, pen: S.pen, exec: S.exec });
   }
 }
 // 隊友打一下（跟 arts.strike 同一套傷害公式，但不會讓玩家成長）
@@ -357,6 +388,7 @@ function strike(c, a, m, mul, verb, o = {}) {
   mult *= Ar.guardK(c, m);
   const crit = !o.mag && rnd() < s.crit;
   const def = m.def * (on(m.st, 'sunder') ? .3 : 1), pen = o.mag ? .75 : (o.pen || 0);
+  if (o.exec && m.maxhp > 0 && m.hp / m.maxhp <= o.exec) { mult *= 1.35; tag = tag || '（追擊）'; }
   let d = Math.max(1, (o.mag ? s.matk : s.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen));
   if (crit) d *= 1.5;
   if (o.mag && E.areaHere(c).crystal) d *= .7; // 晶石區
@@ -455,8 +487,10 @@ function hitAlly(c, m, a, rel) {
   d = Math.round(d);
   if (mag && !rel.warned) d = Instant.single(s.maxhp, d);
   else {
-    // 物理單下封頂：裂鏡人「碎鏡四散」這種破萬蓄力不會一刀撤光 Lv.6
-    const cap = (PD.ALLY_HIT_CAP && PD.ALLY_HIT_CAP[a.role]) || .32;
+    // 物理單下封頂；Lv≥4 前衛／後衛再用薄硬殼收緊（比 HIT_CAP 更緊）
+    let cap = (PD.ALLY_HIT_CAP && PD.ALLY_HIT_CAP[a.role]) || .32;
+    const shell = PD.allyShellPct(a);
+    if (shell > 0) cap = Math.min(cap, shell);
     d = Math.min(d, Math.max(1, Math.round(s.maxhp * cap)));
   }
   a.hp -= d;
@@ -684,8 +718,12 @@ function rosterView(c) {
   const x = RV_CACHE.get(c.id), t = Date.now();
   if (x && t - x.t < 3000) return x.v;
   const t2 = now();
-  const v = roster(c).map((n) => { const s = allyStats(n); return { id: n.id, n: n.n, lv: n.lv, fam: n.fam, wt: n.wt, wtN: PD.WT[n.wt].n, role: n.role, rn: PD.ROLE[n.role].n, pers: n.pers, line: n.line, alias: n.alias, src: n.src,
-    st: n.st, hp: s.maxhp, atk: Math.round(n.wt === 'mage' || n.role === 'heal' ? s.matk : s.atk), def: Math.round(s.def), spd: Math.round(s.spd), down: c.party.down[n.id] > t2 ? Math.ceil(c.party.down[n.id] - t2) : 0 }; });
+  const v = roster(c).map((n) => {
+    const s = allyStats(n), kit = PD.kitOf(n);
+    return { id: n.id, n: n.n, lv: n.lv, fam: n.fam, wt: n.wt, wtN: PD.WT[n.wt].n, role: n.role, rn: PD.ROLE[n.role].n, pers: n.pers, line: n.line, alias: n.alias, src: n.src,
+      kit: kit.n, kitK: kit.k,
+      st: n.st, hp: s.maxhp, atk: Math.round(n.wt === 'mage' || n.role === 'heal' ? s.matk : s.atk), def: Math.round(s.def), spd: Math.round(s.spd), down: c.party.down[n.id] > t2 ? Math.ceil(c.party.down[n.id] - t2) : 0 };
+  });
   RV_CACHE.set(c.id, { t, v });
   return v;
 }
@@ -695,7 +733,7 @@ function view(c) {
   const out = {
     px: {
       ids: P.ids, max: PD.PARTY_MAX,
-      mem: P.mem.map((a) => ({ id: a.id, stu: !!a.stu, n: a.n, lv: a.lv, role: a.role, rn: PD.ROLE[a.role].n, wt: PD.WT[a.wt].n, hp: Math.max(0, Math.round(a.hp)), maxhp: a.s.maxhp, atb: Math.min(1, a.atb),
+      mem: P.mem.map((a) => ({ id: a.id, stu: !!a.stu, n: a.n, lv: a.lv, role: a.role, rn: PD.ROLE[a.role].n, wt: PD.WT[a.wt].n, kit: (a.kit && a.kit.n) || PD.kitOf(a).n, hp: Math.max(0, Math.round(a.hp)), maxhp: a.s.maxhp, atb: Math.min(1, a.atb),
         ko: !!a.ko, doing: a.doing, fx: Object.entries(a.fx).filter(([, s]) => s.t > 0).map(([k, s]) => ({ k, n: (AR().STATUS[k] || { n: k }).n, t: Math.ceil(s.t) })), dmg: Math.round(a.dmg), heal: Math.round(a.heal), kills: a.kills })),
       down: Object.entries(P.down).filter(([, v]) => v > t).map(([id, v]) => ({ id, left: Math.ceil(v - t) })),
       res: P.res || null,
@@ -737,7 +775,7 @@ const setClock = (f) => { clockOver = f; };
 module.exports = {
   init, roster, allyStats, mkAlly, alive, inParty, target, tgName, taunt, onPlayerHit, addThreat, topOf, capAdd, rateK, ready, restDone, regen, restTick,
   tick, hitAlly, hitAllies, down, setParty, depart, dismiss, onTown, shipEcho, inRivira, rivira, view, command, now, today, news, event, chars, clockKind,
-  setRoster, setClock, strike, meK, tkey, agOf, CH,
+  setRoster, setClock, strike, meK, tkey, agOf, CH, tryBandage,
   gainK, hpK, passable: (f) => BO().passable(f), worldTick: () => { CO().endTick(); BO().tick(); CO().endTick(); },
   CO: () => CO(), aoeOf: (c, m) => CO().aoeOf(c, m),
 };

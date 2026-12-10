@@ -27,12 +27,18 @@ const h0 = a.hp;
 P.hitAlly(c, m, a, rel);
 const lost = h0 - a.hp;
 t('裂鏡人碎鏡：沒被秒退', a.hp > 0 && !a.ko, { hp: a.hp, lost, max: a.s.maxhp });
-t('單下不超過 hitCap', lost <= Math.round(a.s.maxhp * PD.ALLY_HIT_CAP.front) + 1, { lost, cap: a.s.maxhp * PD.ALLY_HIT_CAP.front });
+const shell = PD.allyShellPct(a) || PD.ALLY_HIT_CAP.front;
+t('單下不超過薄硬殼／hitCap', lost <= Math.round(a.s.maxhp * shell) + 1, { lost, shell: a.s.maxhp * shell });
 t('有受傷但還站著', lost > 100 && a.hp > a.s.maxhp * .5, { lost, hp: a.hp });
+t('Lv6 有套裝標籤', a.kit && a.kit.n, a.kit);
 
 a.hp = a.s.maxhp;
 for (let i = 0; i < 2; i++) P.hitAlly(c, m, a, rel);
 t('連兩下碎鏡還活著', a.hp > 0 && !a.ko, a.hp);
+// 薄硬殼下三下仍應明顯活著（舊 hitCap 半管×3 會倒）
+a.hp = a.s.maxhp; a.ko = false;
+for (let i = 0; i < 3; i++) P.hitAlly(c, m, a, rel);
+t('連三下碎鏡還活著（薄硬殼）', a.hp > 0 && !a.ko, a.hp);
 
 console.log(`${ok} 通過，${bad} 失敗`);
 if (bad) process.exit(1);

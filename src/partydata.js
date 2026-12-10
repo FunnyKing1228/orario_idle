@@ -30,6 +30,11 @@ const ALLY_K = 1;
 // 單下最多扣最大 HP 的比例（物理）。隊友沒有玩家的格擋／姿態／硬殼操作，保留薄薄一層防秒退。
 const ALLY_HIT_CAP = { front: .45, back: .4, heal: .35 };
 const ALLY_AOE_K = .85; // 全體攻擊略散（玩家可姿態／硬殼，隊友不能）
+// Lv≥4 前衛／後衛薄硬殼（比 HIT_CAP 緊）：避免「半管 cap＋流血＝延遲秒殺」。比玩家神匠硬殼（12%）寬一截。
+const ALLY_SHELL_LV = 4;
+const ALLY_SHELL = { front: .2, back: .22 };
+// 無治療時，前衛／後衛自己清 DoT（不當主回復）
+const ALLY_BANDAGE = { cd: 18, p: .4, lv: 4 };
 /** 合成該級中段裝（plain、無神匠被動）——給 allyStats／對照模擬共用 */
 function synthGear(lv, q, wt) {
   lv = Math.max(1, lv | 0); q = q > 0 ? q : 1;
@@ -78,6 +83,81 @@ const CURE = { n: '解毒', cd: 12 };               // 治療：清掉中毒、�
 const MASS = { n: '群體治癒', cd: 14, k: .15, magK: .8, at: .7, lv: 2 };   // 治療 Lv.2：兩人以上低於 70% 時，全隊各回 15%＋魔攻 ×0.8
 const WARD = { n: '結界', cd: 20, k: .2, at: .45, lv: 3, t: 10 };         // 法師 Lv.3：最危險的人低於 45% 時張一層護盾（最大 HP 的 20%），隊友則是 10 秒內受傷 −40%
 const GUARD = { n: '援護', cd: 30, k: .8, lv: 2, t: 15 };                 // 法師 Lv.2：開戰時替隊友（不含你）加護，15 秒內受傷 −20%
+
+// ---------------- 精簡套裝（不掛玩家流派樹）----------------
+// tier：1＝底招（ASK）、2＝Lv≥3、3＝Lv≥5。hash(id) 在同職責主題裡固定選一個。
+const ALLY_KITS = {
+  front: [
+    {
+      k: 'ironwall', n: '鐵壁',
+      extras: [
+        { k: 'brace', n: '鐵壁架勢', cd: 18, selfGuard: 1, tier: 2 },
+        { k: 'bash', n: '盾擊', cd: 8, mul: .45, int: 1, st: { stun: [1, 1] }, tier: 3 },
+      ],
+    },
+    {
+      k: 'breaker', n: '柄擊流',
+      extras: [
+        { k: 'bash', n: '急柄擊', cd: 7, mul: .4, int: 1, st: { stun: [1, 1.2] }, tier: 2 },
+        { k: 'brace', n: '硬擋', cd: 20, selfGuard: 1, tier: 3 },
+      ],
+    },
+  ],
+  back: [
+    {
+      k: 'shadow', n: '影縫',
+      extras: [
+        { k: 'pin2', n: '封喉', cd: 10, mul: .55, int: 1, st: { stun: [1, 1.5] }, tier: 2 },
+        { k: 'finish', n: '追擊', cd: 11, mul: 2.0, exec: .4, tier: 3 },
+      ],
+    },
+    {
+      k: 'reaper', n: '收割',
+      extras: [
+        { k: 'finish', n: '收割', cd: 10, mul: 2.2, exec: .35, tier: 2 },
+        { k: 'pin2', n: '斷招', cd: 9, mul: .5, int: 1, tier: 3 },
+      ],
+    },
+  ],
+  heal: [
+    { k: 'light', n: '光癒', extras: [] },
+    {
+      k: 'serene', n: '慈光',
+      extras: [
+        // Lv≥5：較短 CD 的小範圍光彈（仍走魔法，不當主輸出）
+        { k: 'gleam', n: '慈光彈', cd: 11, mul: 1.1, mag: 1, el: 'light', tier: 3 },
+      ],
+    },
+  ],
+};
+function kitHash(id) {
+  let h = 7;
+  for (const ch of String(id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+function kitTier(lv) {
+  lv = Math.max(1, lv | 0);
+  return lv >= 5 ? 3 : lv >= 3 ? 2 : 1;
+}
+function kitOf(n) {
+  const role = (n && ROLE[n.role]) ? n.role : 'back';
+  const L = ALLY_KITS[role] || ALLY_KITS.back;
+  const pick = L[kitHash(n && n.id) % L.length];
+  return { k: pick.k, n: pick.n, role, extras: pick.extras || [] };
+}
+function skillsOf(a) {
+  const wt = (a && WT[a.wt]) ? a.wt : (WT_ALIAS[a && a.wt] || 'sword');
+  const base = [...(ASK[wt] || ASK.sword)];
+  const kit = (a && a.kit) || kitOf(a || {});
+  const tier = kitTier(a && a.lv);
+  for (const s of kit.extras || []) if ((s.tier || 2) <= tier) base.push(s);
+  return base;
+}
+function allyShellPct(a) {
+  if (!a || (a.lv | 0) < ALLY_SHELL_LV) return 0;
+  if (a.role === 'heal') return 0;
+  return ALLY_SHELL[a.role] || 0;
+}
 
 // 隊友的台詞（W 沒給 line 時的備用）；{n} 是名字
 const LINES = {
@@ -352,4 +432,10 @@ const SIM_ALLIES = [
   for (const G of Object.values(SHARED_LORDS)) patch(G, G.f);
 })();
 
-module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, synthGear, ALLY_K, ALLY_HIT_CAP, ALLY_AOE_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, FALLSTAR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };
+module.exports = {
+  PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, synthGear,
+  ALLY_K, ALLY_HIT_CAP, ALLY_AOE_K, ALLY_SHELL_LV, ALLY_SHELL, ALLY_BANDAGE, ALLY_KITS,
+  kitOf, kitTier, kitHash, skillsOf, allyShellPct,
+  DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES,
+  GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, FALLSTAR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES,
+};

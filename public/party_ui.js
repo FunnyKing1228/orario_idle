@@ -45,13 +45,13 @@
           const n = R.find((r) => String(r.id) === String(id));
           const label = n ? n.n : (NAMES[id] || '隊友');
           h += `<div class="member ally wait"><div class="line"><b>${esc(label)}</b><span class="sp"></span><span class="role r-${n ? n.role : ''}">${n ? esc(n.rn) : ''}</span></div>
-            <div class="line small dim"><span>${n ? `${OI.lvb(n.lv, n.tier || 0)} ・ ${esc(n.wtN)}` : '待命'}</span><span class="sp"></span><span title="下地下城時會一起出發">待命中</span></div></div>`;
+            <div class="line small dim"><span>${n ? `${OI.lvb(n.lv, n.tier || 0)} ・ ${esc(n.wtN)}${n.kit ? ` ・ ${esc(n.kit)}` : ''}` : '待命'}</span><span class="sp"></span><span title="下地下城時會一起出發">待命中</span></div></div>`;
         }
         if (!ids.length) h += '<div class="dim small pempty">現在一個人。點「編組」選家人一起下去；地面編好，出發才會跟上。</div>';
       } else {
         for (const a of mem) {
           h += `<div class="member ally${a.ko ? ' ko' : ''}" data-mid="${esc(a.id)}"><div class="line"><b>${esc(a.n)}</b>${a.stu ? '<span class="gold small">實習生</span>' : ''}<span class="sp"></span><span class="role r-${a.role}">${esc(a.rn)}</span></div>
-            <div class="line small dim"><span>Lv${a.lv} ・ ${esc(a.wt)}</span><span class="sp"></span><span class="doing"></span></div>
+            <div class="line small dim"><span>Lv${a.lv} ・ ${esc(a.wt)}${a.kit ? ` ・ ${esc(a.kit)}` : ''}</span><span class="sp"></span><span class="doing"></span></div>
             <div class="hpbar thin"><i class="ahp"></i></div><div class="atbbar thin"><i class="aatb"></i></div><div class="line small"><span class="afx"></span><span class="sp"></span><span class="ahpt"></span></div></div>`;
         }
       }
@@ -111,7 +111,7 @@ OI.openPartyForm = () => openForm();
       const on = pick.includes(n.id), full = !on && pick.length >= max, dis = n.down > 0;
       return `<button class="prow${on ? ' on' : ''}" data-pk="${esc(n.id)}" ${dis || full ? `disabled title="${dis ? '養傷中' : `最多 ${max} 人`}"` : ''}>
         <span class="pck">${on ? '✓' : ''}</span>
-        <span class="pn"><b>${esc(n.n)}</b>${n.alias ? `<small>「${esc(n.alias)}」</small>` : ''}<small class="dim">${OI.lvb(n.lv, n.tier || 0)} ・ ${esc(n.fam || '無所屬')} ・ ${esc(n.wtN)}</small></span>
+        <span class="pn"><b>${esc(n.n)}</b>${n.alias ? `<small>「${esc(n.alias)}」</small>` : ''}<small class="dim">${OI.lvb(n.lv, n.tier || 0)} ・ ${esc(n.fam || '無所屬')} ・ ${esc(n.wtN)}${n.kit ? ` ・ ${esc(n.kit)}` : ''}</small></span>
         <span class="role r-${n.role}">${esc(n.rn)}</span>
         <span class="pst small">HP ${fmt(n.hp)}　攻 ${n.atk}　防 ${n.def}　速 ${n.spd}</span>
         <span class="pq small dim">${dis ? `養傷中（還要 ${dur(n.down)}）` : esc(n.line || n.pers || '')}</span></button>`;
