@@ -32,8 +32,11 @@ t('歌利亞擋路', typeof X.pexpGo(A) === 'string' || require(ROOT + '/src/bos
 require(ROOT + '/src/boss')._state().alive = false;
 const s3 = A.wd.pexp.sup; const gr = X.pexpGo(A); t('回營地', gr === null && A.trip && A.trip.to === 21 && A.trip.left <= 10 && A.wd.pexp.sup === s3 - Math.ceil(21 / 5), JSON.stringify(A.trip));
 // 抵達
-A.trip = null; A.loc = { f: 21, zone: 'x' }; A.maxFloor = 22; const mm = A.money; X.pexpKill(A);
+A.trip = null; A.loc = { f: 22, zone: 'x' }; A.maxFloor = 22; const mm = A.money; X.pexpKill(A);
 t('抵達成功', !A.wd.pexp && A.money > mm && W.deepRec[22] && W.deepRec[22].n === 'pa');
+// 找樓梯會讓 maxFloor 先變成下一層——人還在上一層不可算成功
+{ const Z = mk('pz', 3, 20); cmd(Z, { a: 'w_pexp', to: 22, sup: 20 }); Z.loc = { f: 21, zone: 'x' }; Z.maxFloor = 22; X.pexpKill(Z);
+  t('僅 maxFloor 達標、人未到目標層 → 不算成功', !!Z.wd.pexp && Z.wd.pexp.at === 21, Z.wd.pexp); }
 t('上新聞', JSON.stringify(W.news || []).includes('抵達了 B22'));
 t('第 1 次遠征稱號', A.wd.pexpN === 1 && (A.wd.pexpT || []).includes('遠征的腳印') && A.log.some((l) => /遠征的腳印/.test(l.s)));
 // 倒下失敗
@@ -72,13 +75,13 @@ const C = mk('pc'); cmd(C, { a: 'w_pexp', to: 21, sup: 20 }); W.sec += 1800 * 3 
   // 朋友加入：也分開
   const S2 = mk('ps2', 3, 20), S3 = mk('ps3', 3, 19); cmd(S2, { a: 'w_pexp', to: 21, sup: 20 }); cmd(S3, { a: 'w_pexpj', id: 'ps2' });
   t('朋友：加入也記下單人進度', S3.solo && S3.solo.mf === 19);
-  S3.maxFloor = 21; S3.loc = { f: 20, zone: 'x' }; X.pexpKill(S3);
+  S3.maxFloor = 21; S3.loc = { f: 21, zone: 'x' }; X.pexpKill(S3);
   t('朋友：成功後兩人都還原', !S2.wd.pexp && S3.maxFloor === 19 && S2.maxFloor === 20 && S3.expMax === 21, [S2.maxFloor, S3.maxFloor, S3.expMax]);
   // 舊存檔：出發前就在遠征的（沒有 solo）照舊
   const S4 = mk('ps4', 3, 20); cmd(S4, { a: 'w_pexp', to: 21, sup: 20 }); S4.solo = null; S4.maxFloor = 21; S4.loc = { town: true }; cmd(S4, { a: 'w_pexpq' });
   t('舊遠征：不還原', S4.maxFloor === 21); }
 // 第二個抵達不覆蓋紀錄
-const G = mk('pg', 3, 21); cmd(G, { a: 'w_pexp', to: 22, sup: 20 }); G.loc = { f: 21, zone: 'x' }; G.maxFloor = 22; X.pexpKill(G); t('紀錄留給第一個', W.deepRec[22].n === 'pa');
+const G = mk('pg', 3, 21); cmd(G, { a: 'w_pexp', to: 22, sup: 20 }); G.loc = { f: 22, zone: 'x' }; G.maxFloor = 22; X.pexpKill(G); t('紀錄留給第一個', W.deepRec[22].n === 'pa');
 // 解散
 const Q = mk('pq'); cmd(Q, { a: 'w_pexp', to: 21, sup: 20 }); t('解散', cmd(Q, { a: 'w_pexpq' }) === null && !Q.wd.pexp);
 t('畫面資料', X.pexpView(A).rec.length >= 1 && X.pexpView(A).can);
@@ -98,7 +101,7 @@ t('隊員倒下只離隊', !F4.wd.pexp && Ld.wd.pexp && !Ld.wd.pexp.mem.includes
 // 隊員回地面紮營，隊長也看得到營地
 F1.maxFloor = 21; F1.loc = { town: true }; X.pexpTown(F1, false); t('共用營地', Ld.wd.pexp.camp === 21);
 // 隊員找到樓梯：全隊成功
-F1.loc = { f: 22, zone: 'x' }; F1.maxFloor = 23; const lm = Ld.money, f1m = F1.money; X.pexpKill(F1);
+F1.loc = { f: 23, zone: 'x' }; F1.maxFloor = 23; const lm = Ld.money, f1m = F1.money; X.pexpKill(F1);
 t('全隊成功', !Ld.wd.pexp && !F1.wd.pexp && Ld.money > lm && F1.money > f1m);
 t('紀錄寫全隊', W.deepRec[23] && /gl/.test(W.deepRec[23].n) && /gf1/.test(W.deepRec[23].n), JSON.stringify(W.deepRec[23]));
 // 隊長倒下：全隊結束
@@ -114,25 +117,25 @@ t('最多 4 人', typeof cmd(mk('m4'), { a: 'w_pexpj', id: 'gl3' }) === 'string'
 { require(ROOT + '/src/boss')._state().alive = false;
   const D50 = mk('pd50', 5, 49); D50.money = 1e7;
   t('B50 遠征成立', cmd(D50, { a: 'w_pexp', to: 50, sup: 40 }) === null);
-  D50.loc = { f: 49, zone: 'main' }; D50.maxFloor = 50; X.pexpKill(D50);
+  D50.loc = { f: 50, zone: 'main' }; D50.maxFloor = 50; X.pexpKill(D50);
   t('B50 遠征成功銜接首達', !D50.wd.pexp && D50.b50Arr && (D50.wd.b50T || []).includes('深層營地的旅人') && D50.log.some((l) => /遠征走到了盡頭/.test(l.s)), JSON.stringify({ arr: D50.b50Arr, t: D50.wd && D50.wd.b50T }));
 }
 // 第 5 次遠征稱號
 { require(ROOT + '/src/boss')._state().alive = false;
   const T5 = mk('pt5', 3, 20); T5.wd.pexpN = 4; T5.wd.pexpT = ['遠征的腳印']; T5.log = [];
-  cmd(T5, { a: 'w_pexp', to: 21, sup: 20 }); T5.loc = { f: 20, zone: 'x' }; T5.maxFloor = 21; X.pexpKill(T5);
+  cmd(T5, { a: 'w_pexp', to: 21, sup: 20 }); T5.loc = { f: 21, zone: 'x' }; T5.maxFloor = 21; X.pexpKill(T5);
   t('第 5 次遠征稱號', T5.wd.pexpN === 5 && (T5.wd.pexpT || []).includes('遠征課認得的人') && T5.log.some((l) => /遠征課認得的人/.test(l.s)));
   const nTitle = T5.log.filter((l) => /遠征課認得的人/.test(l.s)).length;
-  T5.wd.pexpN = 4; T5.loc = { town: true }; cmd(T5, { a: 'w_pexp', to: 22, sup: 20 }); T5.loc = { f: 21, zone: 'x' }; T5.maxFloor = 22; X.pexpKill(T5);
+  T5.wd.pexpN = 4; T5.loc = { town: true }; cmd(T5, { a: 'w_pexp', to: 22, sup: 20 }); T5.loc = { f: 22, zone: 'x' }; T5.maxFloor = 22; X.pexpKill(T5);
   t('遠征稱號不重複', T5.wd.pexpT.filter((x) => x === '遠征課認得的人').length === 1 && T5.log.filter((l) => /遠征課認得的人/.test(l.s)).length === nTitle);
   const hv = X.pexpView(T5); t('pexpView 稱號', (hv.titles || []).includes('遠征課認得的人') && hv.pexpN >= 5, hv);
 }
 // 關結算畫面：成功／失敗各一句餘韻
 { require(ROOT + '/src/boss')._state().alive = false;
-  const E1 = mk('pe1', 3, 20); cmd(E1, { a: 'w_pexp', to: 21, sup: 20 }); E1.loc = { f: 20, zone: 'x' }; E1.maxFloor = 21; X.pexpKill(E1);
+  const E1 = mk('pe1', 3, 20); cmd(E1, { a: 'w_pexp', to: 21, sup: 20 }); E1.loc = { f: 21, zone: 'x' }; E1.maxFloor = 21; X.pexpKill(E1);
   t('成功有結算', E1.wd.pexpRes && E1.wd.pexpRes.ok); E1.log = [];
   t('關結算成功餘韻', cmd(E1, { a: 'w_pexpok' }) === null && !E1.wd.pexpRes && E1.log.some((l) => /遠征回來|先去休息|回來了/.test(l.s)), E1.log.map((l) => l.s));
-  const E2 = mk('pe2', 5, 40); cmd(E2, { a: 'w_pexp', to: 42, sup: 30 }); E2.loc = { f: 41, zone: 'x' }; E2.maxFloor = 42; X.pexpKill(E2);
+  const E2 = mk('pe2', 5, 40); cmd(E2, { a: 'w_pexp', to: 42, sup: 30 }); E2.loc = { f: 42, zone: 'x' }; E2.maxFloor = 42; X.pexpKill(E2);
   E2.log = []; cmd(E2, { a: 'w_pexpok' });
   t('深層成功餘韻', E2.log.some((l) => /B42|潮氣/.test(l.s)), E2.log.map((l) => l.s));
   const E3 = mk('pe3', 3, 20); cmd(E3, { a: 'w_pexp', to: 21, sup: 20 }); E3.loc = { f: 20, zone: 'x' }; X.pexpKill(E3); E3.loc = { town: true };

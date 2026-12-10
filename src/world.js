@@ -3216,7 +3216,8 @@ function pexpKill(c) {
   const x = pexpOf(c); if (!x || c.loc.town || !c.loc.f) return;
   x.at = Math.max(x.at || 0, c.loc.f); x.kills = (x.kills || 0) + 1;
   if (c.potions <= 1 && x.sup >= 1) { const n = Math.min(Math.floor(x.sup), require('./engine').potCap(c) - c.potions); if (n > 0) { x.sup -= n; c.potions += n; x.pot = (x.pot || 0) + n; A.log(c, 'loot', `從遠征的補給裡拿了 ${n} 瓶藥水（剩 ${Math.floor(x.sup)} 份）。`); } }
-  if ((c.maxFloor || 1) >= x.to) pexpEnd(c, true, '', c);
+  // 必須人到目標層才算成功。不可用 maxFloor：找樓梯時 maxFloor 會先變成「下一層」，人還在上一層就會誤判成功並折返。
+  if (x.at >= x.to) pexpEnd(c, true, '', c);
 }
 function pexpHour() {
   for (const c of chars()) {
