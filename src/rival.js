@@ -116,9 +116,21 @@ function end(c, how, m) {
   } else H.api.log(c, 'sys', LINES.flee);
   const dur = Math.round(now() - (r.t0 || now())); r.st = r.st || []; r.st.push({ how, dur, min: r.min == null ? 1 : r.min, lv: c.lv || 1, f: c.loc && c.loc.f }); if (r.st.length > 200) r.st.shift();
   r.log = [...(r.log || []), { t: Date.now(), lv: c.lv || 1, f: c.loc && c.loc.f, res: how, dur }].slice(-8);
+  r.echo = how; // 回地面再結一句（只敘事；偉業／成長已在上面算完）
   if (c.wd) c.wd.ver = (c.wd.ver || 0) + 1;
 }
-H.on('town', (c) => { if (c.rival && c.rival.on) end(c, 'flee'); });
+// 交手結束後第一次回地面：酒館／公會門口一句（贏／被放過／退開不同）
+function rivalEcho(c) {
+  const r = c.rival; if (!r || !r.echo) return;
+  if (!c.loc || !c.loc.town) return;
+  const how = r.echo; r.echo = null;
+  H.api.log(c, 'sys', how === 'win'
+    ? '【黑角】回到地面，肩還酸著。酒館裡有人小聲說：「聽說地下城裡又有人跟那個拿大刀的打了。」'
+    : how === 'lose'
+      ? '【黑角】公會門口的風很涼。你摸了摸脖子——刀沒落下來，可是那股壓力還在。'
+      : '【黑角】你提早回來了。通道裡那道黑影大概還在某處等下一次。');
+}
+H.on('town', (c) => { if (c.rival && c.rival.on) end(c, 'flee'); rivalEcho(c); });
 H.on('view', (c) => { const r = c.rival; return r && r.n ? { rival: { n: r.n, w: r.w, l: r.l, grow: Math.round(((r.k || 1) - 1) * 100), titles: (c.wd && c.wd.rivalT) || [], log: (r.log || []).slice().reverse() } } : undefined; });
 
-module.exports = { RV, make, meet, end, R, winExc, meetLine, LINES, now, dangerLv };
+module.exports = { RV, make, meet, end, R, winExc, meetLine, LINES, now, dangerLv, rivalEcho };

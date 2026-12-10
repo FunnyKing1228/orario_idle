@@ -113,4 +113,18 @@ t('血量係數加厚', P.hp >= 200);
   const md = RV.make(deep), band = RV.dangerLv(deep);
   t('B47 危險度遠高於冒險者 Lv+1', md.lv >= 40 && md.lv === band && md.lv > deep.lv + 1, [md.lv, band, deep.lv + 1]);
   t('B47 危險度 ≥ 樹海普通怪上限 +2', md.lv >= 40, md.lv); }
+// 交手後回地面餘韻（只敘事）
+{ const p1 = P.p; P.p = 1;
+  c.rival.on = 1; c.rival.echo = null; c.log = []; RV.end(c, 'win', null);
+  t('贏了先記 echo', c.rival.echo === 'win' && c.rival.on === 0, c.rival.echo);
+  c.loc = { town: true }; H.run('town', c);
+  t('贏了回地面餘韻', !c.rival.echo && c.log.some((l) => /【黑角】/.test(l.s) && /酒館|肩還酸/.test(l.s)), c.log.map((l) => l.s).filter((s) => /黑角/.test(s)).slice(-2));
+  const n0 = c.log.filter((l) => /【黑角】/.test(l.s) && /酒館|肩還酸/.test(l.s)).length;
+  H.run('town', c); t('餘韻不重複', c.log.filter((l) => /【黑角】/.test(l.s) && /酒館|肩還酸/.test(l.s)).length === n0);
+  c.rival.on = 1; c.log = []; RV.end(c, 'lose', null); c.loc = { town: true }; H.run('town', c);
+  t('被放過回地面餘韻', !c.rival.echo && c.log.some((l) => /【黑角】/.test(l.s) && /脖子|壓力/.test(l.s)), c.log.map((l) => l.s).slice(-2));
+  c.rival.last -= P.cd + 1; hunt(5); kill(); t('又來了（測退開餘韻）', !!has());
+  c.log = []; c.loc = { town: true }; H.run('town', c);
+  t('退開回地面餘韻', !c.rival.echo && c.log.some((l) => /【黑角】/.test(l.s) && /提早回來|黑影/.test(l.s)), c.log.map((l) => l.s).filter((s) => /黑角/.test(s)).slice(-2));
+  P.p = p1; }
 console.log(`rival: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
