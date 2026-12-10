@@ -28,5 +28,16 @@ t('全家好感 +6', mem.every((n, i) => (c.wd.aff[n.id] || 0) >= aff0[i] + 6), 
 t('7 天一次', /再等/.test(cmd({ a: 'w_feast' })));
 const v2 = WM._pvp.heavyView(c).my.expn; t('畫面資料', v2 && v2.feastIn === 7 && v2.spent.length === 3 && v2.spent[0].k === '宴會', v2);
 c.loc = { f: 3 }; t('要在地面', /地面/.test(cmd({ a: 'w_feast' }))); c.loc = { town: true };
+// 隔天宿醉餘韻：只敘事、不再加好感
+{ c.wd.god = 'hestia'; S.feastD = WM.clock().day - 1; delete c.feastEchoSaw; c.log = [];
+  const aff1 = mem.map((n) => (c.wd.aff || {})[n.id] || 0);
+  H.run('town', c, false);
+  t('宴會隔日餘韻', c.feastEchoSaw === S.feastD && c.log.some((l) => /宴會/.test(l.s) && /酒氣|夠吵/.test(l.s)), c.log.map((l) => l.s).slice(-3));
+  t('餘韻不加好感', mem.every((n, i) => (c.wd.aff[n.id] || 0) === aff1[i]), mem.map((n) => c.wd.aff[n.id]));
+  const n0 = c.log.length; H.run('town', c, false);
+  t('餘韻不重複', c.log.length === n0);
+  S.feastD = WM.clock().day; delete c.feastEchoSaw; c.log = [];
+  WM._expn.feastEcho(c);
+  t('當天不唸宿醉', !c.feastEchoSaw && !c.log.some((l) => /酒氣|夠吵/.test(l.s))); }
 c.wd.god = 'loki'; t('大眷族不能', /團長/.test(cmd({ a: 'w_feast' })));
 console.log(`expn: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
