@@ -824,7 +824,7 @@
         if (C.anom) h += `<span>地城現象</span><span class="${C.anom.st === 'on' ? 'gold' : 'dim'}">${esc(C.anom.n)}：${esc(C.anom.d)}${C.anom.st === 'on' ? '（進行中）' : '（赫爾墨斯的情報：快來了）'}</span>`;
         h += `</div>`;
         if (WH.tension.length) h += `<div class="cardh">眷族之間的緊張</div>` + WH.tension.map((t) => `<div class="wtens"><span>${esc(t.a)} × ${esc(t.b)}</span>${bar(Math.min(100, t.t), 0, 100)}<span class="dim small">${t.t >= 80 ? '一觸即發' : t.t >= 50 ? '火藥味很重' : '有摩擦'}</span></div>`).join('');
-        else h += '<div class="cardh">眷族之間的緊張</div><div class="dim small pempty">各眷族相安無事。</div>';
+        else h += '<div class="cardh">眷族之間的緊張</div><div class="dim small pempty">各眷族相安無事。摩擦拉高後，全城會吵著開戰爭遊戲。</div>';
         if (C.pop) h += `<div class="small mt">歐拉麗的冒險者 ${C.pop.n} 人・平均 Lv.${C.pop.avg.toFixed(2)}・最高 Lv.${C.pop.top}${C.pop.hi ? `・第一級冒險者（Lv.5 以上）${C.pop.hi} 人` : ''}</div>`;
         if (C.stat) h += `<div class="dim small mt">這個世界到現在：${C.stat.lvups} 次升級・${C.stat.deaths} 人殉職・公會登錄了 ${C.stat.rookies} 位新人。</div>`;
         return h;
@@ -834,7 +834,7 @@
         const can = town || v.loc.f === 18;
         let h = `<div class="dim small">安全樓層的冒險者城鎮。設施是大家一起捐錢、捐素材蓋起來的；被怪物踏平過 ${300 + R.n} 次，這幾次守住了 ${R.held} 次。${can ? '' : '<br>捐獻要在地面（公會代收）或里維拉。'}</div>`;
         if (R.vibe) h += `<div class="small">${esc(R.vibe)}</div>`;
-        else h += '<div class="dim small pempty">什麼都還沒蓋。</div>';
+        else h += '<div class="dim small pempty">什麼都還沒蓋。下面可捐錢或素材蓋第一間；蓋好會有氣氛文字。</div>';
         if (R.titles && R.titles.length) h += `<div class="dim small">你的稱號：${R.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}${R.holdN ? `・守過 ${R.holdN} 次` : ''}</div>`;
         if (R.raid) h += `<div class="wtile hot"><b class="red">${R.raid.st === 'on' ? `【遇襲中】擋下 ${R.raid.kills}/${R.raid.need} 隻・你 ${R.raid.me} 隻・剩約 ${mins(R.raid.left)}` : `【快來了】嘆息之壁那頭有地鳴（約 ${mins(R.raid.left)}後）`}</b><span class="dim small">在 B16–18 打倒的怪都算守城。沒守住的話，設施會被毀掉一部分。</span></div>`;
         for (const f of R.fac) {
@@ -854,7 +854,7 @@
         const can = town || v.loc.f === 50;
         let h = `<div class="dim small">B50 遠征隊留下來的帳篷。大家一起捐錢、捐深層素材蓋設施：藥商帳篷讓藥水變便宜，休息帳讓在營地回血更快。${can ? '' : '<br>捐獻要在地面（公會代收）或人在 B50 營地。'}</div>`;
         if (R.vibe) h += `<div class="small">${esc(R.vibe)}</div>`;
-        else h += '<div class="dim small pempty">帳篷還是空的。</div>';
+        else h += '<div class="dim small pempty">帳篷還是空的。下面可捐錢或深層素材蓋藥商／休息帳；蓋好會有氣氛。</div>';
         if (R.first) h += `<div class="small">第一個抵達的人：<b class="gold">${esc(R.first.n)}</b><span class="dim">（第 ${R.first.day} 天）</span></div>`;
         if (R.titles && R.titles.length) h += `<div class="dim small">你的稱號：${R.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
         for (const f of R.fac) {
@@ -911,7 +911,7 @@
         h += `<div class="wnats">${N.list.map((x, i) => `<div class="wnat ${x.me ? 'me' : ''}"><div class="wch"><span class="wrkp">${i + 1}</span><b>${esc(x.n)}</b><span class="dim small">${esc(x.god)}</span><span class="sp"></span>${x.me ? '<span class="gold small">我們的城市</span>' : `<span class="small ${x.rel >= 10 ? 'green' : x.rel <= -20 ? 'red' : ''}">${esc(x.relN)}</span>`}</div>
           <div class="small">有恩惠的人 ${fmt(x.pop)}・平均 Lv.${x.avg.toFixed(2)}・國力 ${fmt(x.pow)}${x.trend ? ` <span class="${x.trend > 0 ? 'red' : 'green'} small">${x.trend > 0 ? '▲' : '▼'}${Math.abs(x.trend)}%</span>` : ''}</div>${x.el && x.el.length ? `<div class="small">高手：${x.el.map((e) => `「${esc(e.t)}」${esc(e.n)} <b>Lv.${e.lv}</b>`).join('・')}</div>` : ''}${x.abroad && x.abroad.length ? `<div class="dim small">從歐拉麗請去的：${x.abroad.map(esc).join('、')}</div>` : ''}<div class="dim small">${esc(x.d)}</div></div>`).join('')}</div>`;
         if (N.news.length) h += '<div class="cardh">外面的消息</div>' + N.news.map((n) => `<div class="wnews k-nat"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
-        else h += '<div class="cardh">外面的消息</div><div class="dim small pempty">外面沒有新消息。</div>';
+        else h += '<div class="cardh">外面的消息</div><div class="dim small pempty">外面沒有新消息。外國的動靜、切磋或進攻預告會出現在這裡。</div>';
         return h;
       }
       case 'school': {
@@ -944,7 +944,7 @@
       case 'news': {
         let h = '';
         if (WH.inbox.length) h += `<div class="cardh">給你的消息 <button class="btn small" data-wa="w_seen" data-wk="inbox">清除</button></div>` + WH.inbox.map((n) => `<div class="wnews me"><span class="dim small">第 ${n.d} 天</span> ${esc(n.s)}</div>`).join('');
-        else h += '<div class="cardh">給你的消息</div><div class="dim small pempty">沒有你的信。</div>';
+        else h += '<div class="cardh">給你的消息</div><div class="dim small pempty">沒有你的信。大事、救援、活動結算會送到這裡。</div>';
         const NF = [['all', '全部'], ['big', '大事'], ['adv', '冒險者'], ['mkt', '市場・懸賞']], cnt = (g) => (g === 'all' ? WH.news.length : WH.news.filter((n) => newsG(n.k) === g).length);
         const L = newsF === 'all' ? WH.news : WH.news.filter((n) => newsG(n.k) === newsF);
         h += `<div class="cardh">歐拉麗新聞</div><div class="chips">${NF.map(([k, n]) => `<button class="chip ${newsF === k ? 'on' : ''}" data-nf="${k}">${n}<i>${cnt(k)}</i></button>`).join('')}</div>`
@@ -956,7 +956,7 @@
         { const Nm = WH.named; // Y3 傳聞中的特別個體
           if (Nm && Nm.list.length) h += `<div class="cardh">傳聞中的個體</div>` + Nm.list.map((N) => `<div class="wbnt"><div class="wch"><b class="${N.up >= 2 ? 'red' : 'gold'}">${esc(N.n)}</b><span class="dim small">B${N.f}「${esc(N.zn)}」${N.up >= 2 ? '・遠遠超出這一層' : '・比同類強上一截'}</span><span class="sp"></span><span class="dim small">剩約 ${mins(N.left)}</span></div>${N.rival ? `<div class="small red">${esc(N.rival)}</div>` : ''}
             <div class="row">${N.hunt ? '<span class="gold small">你正在找牠</span>' : ''}<button class="btn small ${N.hunt ? '' : 'primary'}" data-wa="nm_hunt" data-wid="${N.id}" ${dis(!N.can, `還沒到過 B${N.f}`)}>${N.hunt ? '回到那裡' : '去找牠'}</button></div></div>`).join('');
-          else if (Nm) h += '<div class="cardh">傳聞中的個體</div><div class="dim small pempty">最近沒有傳聞。</div>';
+          else if (Nm) h += '<div class="cardh">傳聞中的個體</div><div class="dim small pempty">最近沒有傳聞。公會偶爾會貼特別強的個體；有名字時可去找牠。</div>';
           if (Nm && Nm.hist.length) h += `<div class="dim small">${Nm.hist.map((x) => {
             const mine = x.by && Nm.me && x.by === Nm.me;
             return `B${x.f} ${esc(x.n)}${mine ? '：<b class="gold">你結案了</b>' : x.by ? `：${esc(x.by)}打倒` : '：不見了'}`;

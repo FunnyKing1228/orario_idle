@@ -133,7 +133,11 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
 }
 { delete W.rv; const v0 = RV.rvView(A); t('未建設時 vibe 空', !v0.vibe, v0.vibe);
   const ui = fs.readFileSync(ROOT + '/public/world_ui.js', 'utf8');
-  t('里維拉空狀態文案', ui.includes('什麼都還沒蓋'));
+  t('里維拉空狀態文案', ui.includes('什麼都還沒蓋') && ui.includes('捐錢或素材') && ui.includes('pempty'));
+  t('日曆緊張空提示', ui.includes('各眷族相安無事') && ui.includes('戰爭遊戲') && ui.includes('pempty'));
+  t('外面消息空提示', ui.includes('外面沒有新消息') && ui.includes('切磋或進攻') && ui.includes('pempty'));
+  t('信箱空提示', ui.includes('沒有你的信') && ui.includes('活動結算') && ui.includes('pempty'));
+  t('傳聞空提示', ui.includes('最近沒有傳聞') && ui.includes('特別強的個體') && ui.includes('pempty'));
   t('隊伍空狀態文案', fs.readFileSync(ROOT + '/public/party_ui.js', 'utf8').includes('點「編組」選家人一起下去'));
   const pui = fs.readFileSync(ROOT + '/public/party_ui.js', 'utf8');
   t('編組無人提示', pui.includes('先在眷族頁招募家人') && pui.includes('pempty'));
