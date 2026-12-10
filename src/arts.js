@@ -279,7 +279,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (sword && !o.noGain) X(c, 's_ks_magic');
   // 狙擊：主要那一下的普攻 ×1.7、必中、可以打斷
   const snipe = !!(o.basic && !aoe && !o.noGain && has(c, 'r_ks_snipe'));
-  if (snipe) { mul *= 1 + .7 * M(c, 'r_ks_snipe'); o = { ...o, int: 1 }; X(c, 'r_ks_snipe'); }
+  if (snipe) { mul *= 1 + .9 * M(c, 'r_ks_snipe'); o = { ...o, int: 1 }; X(c, 'r_ks_snipe'); }
   if (aoe) mul *= 1 + p.aoe;
   const r = powOf(m) / E.pow(p), gk = o.gk == null ? 1 : o.gk;
   if (!mag && !snipe) {
@@ -306,7 +306,8 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   }
   const reso = !!(inf && weakHit && has(c, 's_cap')); // 元素共鳴：打中弱點不扣附魔次數，追加魔法追擊
   if (inf && !reso && --inf.n <= 0) delete a.st.infuse;
-  if (tags.includes('armored') && !on(S, 'sunder') && !mag) { mult *= .65; if (!tag) tag = '（硬甲）'; }
+  // 拳套天生略吃得下硬甲（×0.8）；其他物理 ×0.65。破甲後照常全傷。
+  if (tags.includes('armored') && !on(S, 'sunder') && !mag) { mult *= E.gw(c).t === 'fist' ? .8 : .65; if (!tag) tag = '（硬甲）'; }
   { const g = guardK(c, m); if (g < 1) { mult *= g; if (!tag) tag = '（被守護）'; } }
   mult *= styleK(c, p, m, o);
   if (E.PAS(c, 'swarm')) { const n = (c.mons || []).filter((x) => x.hp > 0).length; if (n > 1) mult *= 1 + (E.PASe(c, 'swarm2') ? .1 : .08) * Math.min(5, n - 1); } // 神匠：蟲群／深層
@@ -402,7 +403,7 @@ function styleK(c, p, m, o) {
   const a = c.arts;
   let k = 1;
   const act = !o.noAct && !o.noGain; // 自己出手的那一下才算熟練度
-  if (has(c, 'b_rage')) { const n = Math.floor(clamp(1 - c.hp / p.maxhp, 0, 1) * 10); if (n) { k *= 1 + .07 * n * M(c, 'b_rage'); if (act) X(c, 'b_rage'); } }
+  if (has(c, 'b_rage')) { const n = Math.floor(clamp(1 - c.hp / p.maxhp, 0, 1) * 10); if (n) { k *= 1 + .09 * n * M(c, 'b_rage'); if (act) X(c, 'b_rage'); } }
   if (has(c, 'a_exec') && m.hp / m.maxhp < .25) { k *= 1 + .5 * M(c, 'a_exec'); if (act) X(c, 'a_exec'); }
   if (o.art && has(c, 's_edge')) { k *= 1 + F.stOf(c, 'mag') / 100 * .12 * M(c, 's_edge'); X(c, 's_edge'); }
   if (o.mag && has(c, 'c_over') && a.mp >= p.maxmp * .7) { k *= 1 + .4 * M(c, 'c_over'); if (o.spell) X(c, 'c_over'); }
@@ -519,7 +520,7 @@ function playerAct(c, p) {
   const a = c.arts;
   const pin = takePin(c); // 就算本回合喝藥、手動插招或撤退，也不把機會延到再下一回合
   a.actK = 1;
-  if (a.gr) { a.actK *= 1 + .15 * a.gr * M(c, 'g_grudge'); X(c, 'g_grudge'); a.gr = 0; }
+  if (a.gr) { a.actK *= 1 + .2 * a.gr * M(c, 'g_grudge'); X(c, 'g_grudge'); a.gr = 0; }
   if (on(a.st, 'roar')) { a.actK *= a.st.roar.k || 1.4; if (--a.st.roar.n <= 0) delete a.st.roar; }
   if (a.feast) { a.actK *= 1.3; a.feast = 0; }
   try {
@@ -621,7 +622,7 @@ function attack(c, p, tg) {
     X(c, 'r_ks_volley');
     for (const m of L) strike(c, p, m, .5 * M(c, 'r_ks_volley'), '的連擊掃過', true, { basic: 1, gk: 1 / L.length });
   } else E.basicAttack(c, p, tg);
-  if (has(c, 'b_cleave') && rnd() < .3 * M(c, 'b_cleave')) {
+  if (has(c, 'b_cleave') && rnd() < .4 * M(c, 'b_cleave')) {
     const s = c.mons.find((m) => m !== tg);
     if (s) { X(c, 'b_cleave'); strike(c, p, s, .5, '的豪砍波及到', true, { basic: 1, gk: .5 }); }
   }
@@ -1051,7 +1052,7 @@ function hitPlayer(c, m, p, rel, o) {
   if (dance) k *= 1.3;
   if (has(c, 'a_ks_toxin')) k *= 1.15;
   if (first && rel && has(c, 'g_brace')) { k *= 1 - .35 * M(c, 'g_brace'); X(c, 'g_brace'); }
-  if (first && a.chant && has(c, 'c_ward')) { k *= 1 - .4 * M(c, 'c_ward'); X(c, 'c_ward'); }
+  if (first && a.chant && has(c, 'c_ward')) { k *= 1 - .5 * M(c, 'c_ward'); X(c, 'c_ward'); }
   d = Math.max(1, d * k);
   if (m.hitCap) d = Math.min(d, p.maxhp * m.hitCap); // Y3 特別種：一擊最多打掉這麼多（不會被秒掉）
   const raw = d;
@@ -1072,7 +1073,7 @@ function hitPlayer(c, m, p, rel, o) {
     const s = Math.min(d * .5 * wm, a.mp * eff); a.mp -= s / eff; d -= s; note += `（魔力盾擋下 ${Math.round(s)}）`;
   }
   if (a.chant && has(c, 'x_bc') && a.mp >= 1 && d > 0) { const s = Math.min(d * .25 * M(c, 'x_bc'), a.mp * 2); a.mp -= s / 2; d -= s; }
-  if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .6 * M(c, 'g_ks_venge'), (a.venge || 0) + d * (guard ? 2 : 1));
+  if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .8 * M(c, 'g_ks_venge'), (a.venge || 0) + d * (guard ? 2 : 1));
   if (has(c, 'g_stagger') && d > 0) { X(c, 'g_stagger'); const s = d * .3 * M(c, 'g_stagger'); d -= s; const st = a.st.stagger || (a.st.stagger = { t: 4, v: 0 }); st.v += s; st.t = 4; }
   if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) d *= E.PASe(c, 'giant2') ? .7 : .8; // 神匠：巨眼／深層
   d *= H.mul('takenK', c, m, { blk, guard, crit, mag, rel: !!rel, p });
@@ -1223,7 +1224,7 @@ function fightTick(c, p) {
     if (!m.ch || m.ch._rd) continue;
     m.ch._rd = 1;
     if (m.ch.noInt || a.cd._read > 0) continue;
-    a.cd._read = 15 / M(c, 'r_cap'); X(c, 'r_cap'); log(c, 'me', `你早就看穿了 ${m.n} 的動作——`); interrupt(c, m);
+    a.cd._read = 10 / M(c, 'r_cap'); X(c, 'r_cap'); log(c, 'me', `你早就看穿了 ${m.n} 的動作——`); interrupt(c, m);
   }
   // 殘響法陣：每秒對全部的怪 魔法攻擊 ×0.3（吃弱點、抗性；樓層主也算）
   if (on(a.st, 'circle')) {
@@ -1231,7 +1232,7 @@ function fightTick(c, p) {
     for (const m of [...c.mons]) {
       if (!c.mons.includes(m) || m.hp <= 0) continue;
       const ek = el && weakOf(m).includes(el) ? (1.5 + .5 * M(c, 'c_amp')) : el && resOf(m).includes(el) ? .5 : 1;
-      const d = Math.min(m.hp, p.matk * .3 * ek * TICK);
+      const d = Math.min(m.hp, p.matk * .4 * ek * TICK);
       m.hp -= d; c.sess.dealt += d; PA().onPlayerHit(c, m, d);
       if (m.hp <= 0) { log(c, 'me hit', `${m.n} 倒在法陣裡。`); if (m.ext) BO().defeat(c, null); else E.kill(c, m); if (c.state !== 'hunt') return; }
     }
@@ -1279,7 +1280,7 @@ function restTick(c, p) {
   if (c.hp > 0) tryAutoPot(c, p);
 }
 const canAct = (c) => (!c.arts.chant || has(c, 's_ks_chant') || has(c, 'c_parallel')) && !(c.arts.md > 0) && !on(c.arts.st, 'stun');
-const speedK = (c) => (on(c.arts.st, 'haste') ? 1.35 : 1) * (on(c.arts.st, 'slow') ? .7 : 1) * (madOn(c) ? 1 + .3 * M(c, 'b_ks_mad') : 1) * (has(c, 'r_ks_snipe') ? .7 : 1) * (on(c.arts.st, 'shura') ? 1 + .03 * c.arts.st.shura.n : 1);
+const speedK = (c) => (on(c.arts.st, 'haste') ? 1.35 : 1) * (on(c.arts.st, 'slow') ? .7 : 1) * (madOn(c) ? 1 + .3 * M(c, 'b_ks_mad') : 1) * (has(c, 'r_ks_snipe') ? .8 : 1) * (on(c.arts.st, 'shura') ? 1 + .03 * c.arts.st.shura.n : 1);
 const monSpeedK = (c, m) => on(m.st, 'stun') ? 0 : (on(m.st, 'slow') ? .6 : 1) * (zerk(m) ? 1.3 : 1) * (c.loc && c.loc.f >= 25 && !m.pvp ? 1.15 : 1); // W5：25 層以後怪物出手更快
 
 // ---------------- 新的怪出現 ----------------
@@ -1306,7 +1307,7 @@ function onSpawn(c, m) {
   if (m.ext || !c.mons.includes(m)) return;
   // 陷阱（連環陷阱：每隻都踩到，只緩速）
   const snare = has(c, 'r_snare');
-  if (snare || (has(c, 'r_trap') && rnd() < .3 * M(c, 'r_trap'))) {
+  if (snare || (has(c, 'r_trap') && rnd() < .45 * M(c, 'r_trap'))) {
     const p = E.stats(c);
     m.trapped = 1;
     let ok;

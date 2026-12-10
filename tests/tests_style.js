@@ -123,7 +123,7 @@ const p0 = (c) => E.stats(c);
 // 狙擊：普攻打斷蓄力、行動條慢
 { const c = mk('spear'); SN(c, 'r_ks_snipe'); R = 0.95; const m = spawn(c, 'lizard'); m.hp = m.maxhp = 9999; m.dex = 9999; m.ch = { ...D.MON.lizard.tele };
   E.command(c, { a: 'gam', list: [{ c: 'always', a: 'attack' }] }); E.playerAct(c);
-  t('狙擊：必中、普攻打斷蓄力', !m.ch && m.hp < 9999, last(c, 3)); t('狙擊：行動條 ×0.7', Math.abs(A.speedK(c) - .7) < 1e-9); }
+  t('狙擊：必中、普攻打斷蓄力', !m.ch && m.hp < 9999, last(c, 3)); t('狙擊：行動條 ×0.8', Math.abs(A.speedK(c) - .8) < 1e-9); }
 // 魔劍：普攻變魔法，無視硬甲，照樣長力量
 { const c = mk('sword'); R = 0.5; const m = spawn(c, 'armored'); m.hp = m.maxhp = 99999; m.def = 0;
   c.st.mag = 300; const d0 = E.strike(c, p0(c), m, 1, '測試', false, { basic: 1 });
