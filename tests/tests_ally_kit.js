@@ -43,6 +43,7 @@ const st5h = { str: 800, end: 2000, dex: 1800, agi: 700, mag: 4500 };
   t('Lv5 薄硬殼單下', lost <= shell + 1 && lost > 0, { lost, shell, max: a.s.maxhp });
   t('allyShellPct', PD.allyShellPct(a) === PD.ALLY_SHELL.front, PD.allyShellPct(a));
   t('Lv3 無薄硬殼', PD.allyShellPct({ ...a, lv: 3 }) === 0);
+  t('Lv6 戰鬥倍率', PD.allyPowerK({ lv: 6 }) >= 1.4, PD.allyPowerK({ lv: 6 }));
 }
 
 // 碎鏡＋流血：薄硬殼後剩血夠高；包紮可清 DoT（無奶）

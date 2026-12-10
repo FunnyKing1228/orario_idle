@@ -232,8 +232,9 @@ function roleOf(n) {
 // 能力總和預算：對齊「真實玩家中段」恩惠總量（scripts/npc_parity_sim.js）。
 // 隊友戰鬥走 engine.stats，與玩家同規、無 ALLY_K／職責暗修；這裡只決定面板能力預算。
 // NPC_SUM＝該級實戰基線（prog≈0）；NPC_SPAN＝本級偉業進度再加的量（prog 0→1）。
-const NPC_SUM = { 1: 1050, 2: 2620, 3: 3950, 4: 5600, 5: 9000, 6: 13300, 7: 17500 };
-const NPC_SPAN = { 1: 320, 2: 480, 3: 680, 4: 950, 5: 1400, 6: 1750, 7: 2200 };
+// Lv5＋對齊「有裝有練的實戰者」而非白板中段——深層怪血／攻曲線要吃得動
+const NPC_SUM = { 1: 1050, 2: 2620, 3: 4100, 4: 6800, 5: 11200, 6: 16800, 7: 22000 };
+const NPC_SPAN = { 1: 320, 2: 480, 3: 750, 4: 1100, 5: 1900, 6: 2800, 7: 3500 };
 // 各武器的能力分配（參考 sim.js 機器人升級時的樣子）
 const ST_W = {
   dagger: { str: .26, end: .12, dex: .3, agi: .3, mag: .02 }, sword: { str: .48, end: .22, dex: .22, agi: .06, mag: .02 },
@@ -246,7 +247,7 @@ const ST_P = { hot: { str: 1.15 }, proud: { str: 1.1, dex: 1.05 }, timid: { agi:
   cunning: { agi: 1.15, dex: 1.05 }, gentle: { mag: 1.4, end: 1.1 }, friendly: { end: 1.08 }, greedy: { dex: 1.05 }, lazy: {} };
 const WT_PARTY = { dagger: 'dagger', sword: 'sword', heavy: 'heavy', spear: 'spear', staff: 'mage', bow: 'spear', fist: 'dagger' };
 // 裝備品級倍率：1.0≈同級良品；≥1.25 稀有；≥1.5 極品。找人門路越高、等級越高 → 越好裝
-const GEAR_LVQ = { 1: 1.0, 2: 1.1, 3: 1.25, 4: 1.4, 5: 1.55, 6: 1.7, 7: 1.85 };
+const GEAR_LVQ = { 1: 1.0, 2: 1.1, 3: 1.25, 4: 1.4, 5: 1.65, 6: 1.9, 7: 2.1 };
 const GEAR_CHQ = { recruit: .92, tavern: 1.0, broker: 1.12, hermes: 1.28, world: 1.15 };
 function rollNpcGearQ(lv, ch, id) {
   const L = clamp(lv || 1, 1, 7), base = (GEAR_LVQ[L] || 1) * (GEAR_CHQ[ch] || 1);
@@ -280,9 +281,9 @@ function npcStats(n) {
   // 以前 serious 的 end×1.2 會讓地板灌進耐久 → 劍士攻擊莫名偏低
   const primary = (n.wt === 'staff' || n.role === 'heal') ? 'mag' : (n.wt === 'bow' ? 'dex' : 'str');
   // 對齊玩家「本級中段主能力」：Lv 門檻 + 本級進度地板，避免 serious／種族偏重把攻擊吃掉
-  const trainTop = 1.22 + .045 * (lv - 1);
-  const progFloor = lv < 7 ? Math.max(prog, .42) : 0;
-  const floor = Math.round((LV_D * (lv - 1) + LV_D * .9 * progFloor) * trainTop * (1.0 + hashK(n.id + 'pri') * .12) * (n.scout ? 1.04 : 1));
+  const trainTop = 1.22 + .05 * (lv - 1) + (lv >= 5 ? .08 : 0) + (lv >= 6 ? .1 : 0);
+  const progFloor = lv < 7 ? Math.max(prog, lv >= 5 ? .5 : .42) : 0;
+  const floor = Math.round((LV_D * (lv - 1) + LV_D * .95 * progFloor) * trainTop * (1.0 + hashK(n.id + 'pri') * .12) * (n.scout ? 1.04 : 1));
   if ((st[primary] || 0) < floor) st[primary] = floor;
   return st;
 }

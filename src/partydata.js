@@ -22,32 +22,44 @@ const WT = {
 const WT_ALIAS = { staff: 'mage', wand: 'mage', bow: 'spear', fist: 'dagger', axe: 'heavy' };
 // 隊友沒有實體裝備格：用等級×品級換算「身上的裝」，再丟進跟玩家同一套 engine.stats
 // q=1 ≈ 同級良品；q 由 world.npcGearQ／找人門路決定。曲線對齊「該級中段冒險者會穿的量」，無 NPC 專用暗修。
-const GEAR_ATK = (lv, q = 1) => Math.round((14 + 22 * (lv - 1) + 3 * (lv - 1) * (lv - 1)) * q);
-const GEAR_DEF = (lv, q = 1) => Math.round((6 + 18 * (lv - 1) + 5 * (lv - 1) * (lv - 1)) * q);
-const GEAR_HP = (lv, q = 1) => Math.round((70 + 120 * (lv - 1) + 35 * (lv - 1) * (lv - 1)) * q);
+// 高等級旅裝要像「打過深層的人」：曲率加陡、件數補齊（仍 plain、無神匠被動）
+const GEAR_LVK = (lv) => (lv >= 6 ? 1.22 : lv >= 5 ? 1.14 : lv >= 4 ? 1.08 : 1);
+const GEAR_ATK = (lv, q = 1) => Math.round((16 + 26 * (lv - 1) + 5 * (lv - 1) * (lv - 1)) * q * GEAR_LVK(lv));
+const GEAR_DEF = (lv, q = 1) => Math.round((8 + 22 * (lv - 1) + 7 * (lv - 1) * (lv - 1)) * q * GEAR_LVK(lv));
+const GEAR_HP = (lv, q = 1) => Math.round((80 + 140 * (lv - 1) + 48 * (lv - 1) * (lv - 1)) * q * GEAR_LVK(lv));
 // 歷史欄位：戰鬥已改走 engine.stats，不再乘 ALLY_K（避免「隊友光環／減傷特權」）
 const ALLY_K = 1;
 // 單下最多扣最大 HP 的比例（物理）。隊友沒有玩家的格擋／姿態／硬殼操作，保留薄薄一層防秒退。
 const ALLY_HIT_CAP = { front: .45, back: .4, heal: .35 };
 const ALLY_AOE_K = .85; // 全體攻擊略散（玩家可姿態／硬殼，隊友不能）
-// Lv≥4 前衛／後衛薄硬殼（比 HIT_CAP 緊）：避免「半管 cap＋流血＝延遲秒殺」。比玩家神匠硬殼（12%）寬一截。
+// Lv≥4 前衛／後衛薄硬殼（比 HIT_CAP 緊）。Lv6 再收一點，比較像有防的人。
 const ALLY_SHELL_LV = 4;
-const ALLY_SHELL = { front: .2, back: .22 };
+const ALLY_SHELL = { front: .16, back: .18 };
 // 無治療時，前衛／後衛自己清 DoT（不當主回復）
-const ALLY_BANDAGE = { cd: 18, p: .4, lv: 4 };
-/** 合成該級中段裝（plain、無神匠被動）——給 allyStats／對照模擬共用 */
+const ALLY_BANDAGE = { cd: 14, p: .55, lv: 4 };
+// 戰鬥輸出／治療倍率：簡化「有流派／被動」的實戰手感（不掛完整樹）
+const ALLY_POWER = { 1: 1, 2: 1.05, 3: 1.12, 4: 1.22, 5: 1.35, 6: 1.48, 7: 1.6 };
+const allyPowerK = (a) => ALLY_POWER[Math.min(7, Math.max(1, (a && a.lv) | 0))] || 1;
+/** 合成該級實戰旅裝（plain、無神匠被動）——給 allyStats／對照模擬共用 */
 function synthGear(lv, q, wt) {
   lv = Math.max(1, lv | 0); q = q > 0 ? q : 1;
   const atk = GEAR_ATK(lv, q), def = GEAR_DEF(lv, q), hp = GEAR_HP(lv, q);
   const sub = wt === 'mage' || wt === 'staff' ? 'staff' : (wt || 'sword');
   const blank = () => ({ lines: [], enh: {}, plus: 0, q: 'plain' });
-  return {
+  const g = {
     weapon: { id: '_aw', slot: 'weapon', sub, n: '旅裝武器', ...blank(), fixed: { atk } },
-    armor: { id: '_aa', slot: 'armor', n: '旅裝鎧', ...blank(), fixed: { def: Math.round(def * .7), hp: Math.round(hp * .55) } },
-    shield: { id: '_as', slot: 'shield', n: '旅裝盾', ...blank(), fixed: { def: Math.round(def * .3), block: .08 } },
-    head: { id: '_ah', slot: 'head', n: '旅裝盔', ...blank(), fixed: { hp: Math.round(hp * .25), hpPct: .06 } },
-    neck: { id: '_an', slot: 'neck', n: '旅裝墜', ...blank(), fixed: { hp: Math.round(hp * .2) } },
+    armor: { id: '_aa', slot: 'armor', n: '旅裝鎧', ...blank(), fixed: { def: Math.round(def * .55), hp: Math.round(hp * .4) } },
+    shield: { id: '_as', slot: 'shield', n: '旅裝盾', ...blank(), fixed: { def: Math.round(def * .22), block: .1 } },
+    head: { id: '_ah', slot: 'head', n: '旅裝盔', ...blank(), fixed: { hp: Math.round(hp * .18), def: Math.round(def * .08), hpPct: .05 } },
+    hands: { id: '_agd', slot: 'hands', n: '旅裝手套', ...blank(), fixed: { atk: Math.round(atk * .12), def: Math.round(def * .06) } },
+    feet: { id: '_aft', slot: 'feet', n: '旅裝靴', ...blank(), fixed: { hp: Math.round(hp * .12), speedPct: .04 } },
+    neck: { id: '_an', slot: 'neck', n: '旅裝墜', ...blank(), fixed: { hp: Math.round(hp * .14), atk: Math.round(atk * .06) } },
   };
+  if (lv >= 4) {
+    g.ear = { id: '_ae', slot: 'ear', n: '旅裝耳飾', ...blank(), fixed: { crit: .03, atk: Math.round(atk * .05) } };
+    g.ring = { id: '_ar', slot: 'ring', n: '旅裝戒指', ...blank(), fixed: { atkPct: .04, defPct: .03 } };
+  }
+  return g;
 }
 // 隊友倒下後回地面休養幾秒（世界時間；1 世界日 = 1800 秒）
 const DOWN_SECS = 900;
@@ -56,24 +68,24 @@ const DOWN_SECS = 900;
 // mul 倍率、aoe 全體、int 打斷蓄力、st 狀態 {名稱: [機率, 秒]}、mag 魔法（無視大半防禦）、el 屬性、hits 連擊
 const ASK = {
   dagger: [
-    { k: 'twin', n: '連刺', cd: 9, mul: .4, hits: 4 },
-    { k: 'pin',  n: '影縫', cd: 14, mul: .6, int: 1, st: { stun: [1, 2] } },
+    { k: 'twin', n: '連刺', cd: 8, mul: .45, hits: 4 },
+    { k: 'pin',  n: '影縫', cd: 12, mul: .75, int: 1, st: { stun: [1, 2] } },
   ],
   sword: [
-    { k: 'iron',   n: '斬鐵', cd: 10, mul: 1.8, pen: .5 },
-    { k: 'pommel', n: '柄擊', cd: 13, mul: .5, int: 1, st: { stun: [1, 1.5] } },
+    { k: 'iron',   n: '斬鐵', cd: 9, mul: 2.15, pen: .5 },
+    { k: 'pommel', n: '柄擊', cd: 11, mul: .65, int: 1, st: { stun: [1, 1.5] } },
   ],
   heavy: [
-    { k: 'quake',  n: '震地',   cd: 18, mul: .6, aoe: 1, int: 1, st: { stun: [1, 1.5] } },
-    { k: 'charge', n: '蓄力斬', cd: 12, mul: 2.6 },
+    { k: 'quake',  n: '震地',   cd: 15, mul: .75, aoe: 1, int: 1, st: { stun: [1, 1.5] } },
+    { k: 'charge', n: '蓄力斬', cd: 11, mul: 3.0 },
   ],
   spear: [
-    { k: 'lunge', n: '突進', cd: 10, mul: 1.6, int: 1 },
-    { k: 'sweep', n: '橫掃', cd: 13, mul: .7, aoe: 1, st: { slow: [1, 5] } },
+    { k: 'lunge', n: '突進', cd: 9, mul: 1.9, int: 1 },
+    { k: 'sweep', n: '橫掃', cd: 12, mul: .85, aoe: 1, st: { slow: [1, 5] } },
   ],
   mage: [
-    { k: 'bolt',  n: '雷矢', cd: 9,  mul: .9, mag: 1, el: 'thunder', int: 1, st: { stun: [1, 1] } },
-    { k: 'lance', n: '焰槍', cd: 12, mul: 2.4, mag: 1, el: 'fire', st: { burn: [1, 6] } },
+    { k: 'bolt',  n: '雷矢', cd: 8,  mul: 1.1, mag: 1, el: 'thunder', int: 1, st: { stun: [1, 1] } },
+    { k: 'lance', n: '焰槍', cd: 11, mul: 2.8, mag: 1, el: 'fire', st: { burn: [1, 6] } },
   ],
 };
 const TAUNT = { n: '挑釁', cd: 14 };            // 前衛（和玩家）用：把怪物的注意力全部拉過來
@@ -91,15 +103,15 @@ const ALLY_KITS = {
     {
       k: 'ironwall', n: '鐵壁',
       extras: [
-        { k: 'brace', n: '鐵壁架勢', cd: 18, selfGuard: 1, tier: 2 },
-        { k: 'bash', n: '盾擊', cd: 8, mul: .45, int: 1, st: { stun: [1, 1] }, tier: 3 },
+        { k: 'brace', n: '鐵壁架勢', cd: 16, selfGuard: 1, tier: 2 },
+        { k: 'bash', n: '盾擊', cd: 7, mul: .7, int: 1, st: { stun: [1, 1.2] }, tier: 3 },
       ],
     },
     {
       k: 'breaker', n: '柄擊流',
       extras: [
-        { k: 'bash', n: '急柄擊', cd: 7, mul: .4, int: 1, st: { stun: [1, 1.2] }, tier: 2 },
-        { k: 'brace', n: '硬擋', cd: 20, selfGuard: 1, tier: 3 },
+        { k: 'bash', n: '急柄擊', cd: 6, mul: .65, int: 1, st: { stun: [1, 1.4] }, tier: 2 },
+        { k: 'brace', n: '硬擋', cd: 16, selfGuard: 1, tier: 3 },
       ],
     },
   ],
@@ -107,15 +119,15 @@ const ALLY_KITS = {
     {
       k: 'shadow', n: '影縫',
       extras: [
-        { k: 'pin2', n: '封喉', cd: 10, mul: .55, int: 1, st: { stun: [1, 1.5] }, tier: 2 },
-        { k: 'finish', n: '追擊', cd: 11, mul: 2.0, exec: .4, tier: 3 },
+        { k: 'pin2', n: '封喉', cd: 9, mul: .8, int: 1, st: { stun: [1, 1.5] }, tier: 2 },
+        { k: 'finish', n: '追擊', cd: 9, mul: 2.6, exec: .4, tier: 3 },
       ],
     },
     {
       k: 'reaper', n: '收割',
       extras: [
-        { k: 'finish', n: '收割', cd: 10, mul: 2.2, exec: .35, tier: 2 },
-        { k: 'pin2', n: '斷招', cd: 9, mul: .5, int: 1, tier: 3 },
+        { k: 'finish', n: '收割', cd: 9, mul: 2.8, exec: .35, tier: 2 },
+        { k: 'pin2', n: '斷招', cd: 8, mul: .7, int: 1, tier: 3 },
       ],
     },
   ],
@@ -124,8 +136,7 @@ const ALLY_KITS = {
     {
       k: 'serene', n: '慈光',
       extras: [
-        // Lv≥5：較短 CD 的小範圍光彈（仍走魔法，不當主輸出）
-        { k: 'gleam', n: '慈光彈', cd: 11, mul: 1.1, mag: 1, el: 'light', tier: 3 },
+        { k: 'gleam', n: '慈光彈', cd: 9, mul: 1.4, mag: 1, el: 'thunder', tier: 3 },
       ],
     },
   ],
@@ -433,9 +444,9 @@ const SIM_ALLIES = [
 })();
 
 module.exports = {
-  PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, synthGear,
-  ALLY_K, ALLY_HIT_CAP, ALLY_AOE_K, ALLY_SHELL_LV, ALLY_SHELL, ALLY_BANDAGE, ALLY_KITS,
-  kitOf, kitTier, kitHash, skillsOf, allyShellPct,
+  PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, GEAR_LVK, synthGear,
+  ALLY_K, ALLY_HIT_CAP, ALLY_AOE_K, ALLY_SHELL_LV, ALLY_SHELL, ALLY_BANDAGE, ALLY_POWER, ALLY_KITS,
+  kitOf, kitTier, kitHash, skillsOf, allyShellPct, allyPowerK,
   DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES,
   GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, FALLSTAR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES,
 };

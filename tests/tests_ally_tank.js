@@ -11,9 +11,9 @@ const t = (n, c, info) => { if (c) ok++; else { bad++; console.error('FAIL', n, 
 const st = { str: 6200, end: 3200, dex: 2800, agi: 800, mag: 280 };
 const n = { id: 'lv6f', n: '六星盾', lv: 6, fam: '測', wt: 'sword', role: 'front', st, gq: 1.6 };
 const a = P.mkAlly(n);
-t('Lv.6 前衛血量對齊玩家中段', a.s.maxhp >= 5000 && a.s.maxhp <= 9000, a.s.maxhp);
-t('Lv.6 前衛有防', a.s.def >= 400, a.s.def);
-t('攻擊無 ALLY_K 暗削', a.s.atk >= 2500, a.s.atk);
+t('Lv.6 前衛血量對齊實戰中上', a.s.maxhp >= 5500 && a.s.maxhp <= 14000, a.s.maxhp);
+t('Lv.6 前衛有防', a.s.def >= 500, a.s.def);
+t('攻擊無 ALLY_K 暗削且夠打深層', a.s.atk >= 3500, a.s.atk);
 
 const c = E.newChar('atk', '測', 'sword'); c.log = []; c.online = true; c.loc = { f: 52, zone: 'main' }; c.state = 'hunt';
 c.party.mem = [a]; a.hp = a.s.maxhp;

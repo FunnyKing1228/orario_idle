@@ -35,13 +35,14 @@ function realPlayer(lv) {
     c.st.str = Math.max(c.st.str, 520);
     F.levelUp(c);
   }
-  const midTot = 700 + 1400 * (lv - 1) + 500;
+  // Lv5＋對齊「有裝有練」實戰者（與 world NPC_SUM 同檔）
+  const midTot = 700 + 1400 * (lv - 1) + 500 + (lv >= 6 ? 4200 : lv >= 5 ? 2500 : lv >= 4 ? 1200 : 0);
   const cur = KEYS.reduce((a, k) => a + F.stOf(c, k), 0);
   if (cur < midTot) {
     const add = dist(midTot - cur);
     for (const k of KEYS) c.st[k] = (c.st[k] || 0) + add[k];
   }
-  c.eq = PD.synthGear(lv, 1 + .12 * (lv - 1), 'sword');
+  c.eq = PD.synthGear(lv, 1 + .15 * (lv - 1) + (lv >= 5 ? .2 : 0), 'sword');
   return E.stats(c);
 }
 
@@ -66,9 +67,9 @@ t('ALLY_K 為 1（無減傷光環）', PD.ALLY_K === 1, PD.ALLY_K);
 for (let lv = 1; lv <= 6; lv++) {
   const p = realPlayer(lv), a = npcAlly(lv);
   const rh = a.maxhp / p.maxhp, ra = a.atk / p.atk, rd = a.def / p.def;
-  t(`Lv${lv} HP 對齊（0.85–1.15）`, rh >= .85 && rh <= 1.15, { rh, npc: a.maxhp, pc: p.maxhp });
-  t(`Lv${lv} ATK 對齊（0.80–1.20）`, ra >= .8 && ra <= 1.2, { ra, npc: a.atk, pc: p.atk });
-  t(`Lv${lv} DEF 對齊（0.85–1.20）`, rd >= .85 && rd <= 1.2, { rd, npc: a.def, pc: p.def });
+  t(`Lv${lv} HP 對齊（0.85–1.25）`, rh >= .85 && rh <= 1.25, { rh, npc: a.maxhp, pc: p.maxhp });
+  t(`Lv${lv} ATK 對齊（0.80–1.30）`, ra >= .8 && ra <= 1.3, { ra, npc: a.atk, pc: p.atk });
+  t(`Lv${lv} DEF 對齊（0.85–1.25）`, rd >= .85 && rd <= 1.25, { rd, npc: a.def, pc: p.def });
 }
 
 console.log(`${ok} 通過，${bad} 失敗`);

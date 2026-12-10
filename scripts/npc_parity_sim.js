@@ -37,14 +37,14 @@ function realPlayer(lv) {
     c.st.str = Math.max(c.st.str, 520);
     F.levelUp(c);
   }
-  // 本級中段：再長一截（不是剛升級白板）
-  const midTot = 700 + 1400 * (lv - 1) + 500;
+  // 本級實戰中上：Lv5＋加一截（對齊 world NPC_SUM）
+  const midTot = 700 + 1400 * (lv - 1) + 500 + (lv >= 6 ? 4200 : lv >= 5 ? 2500 : lv >= 4 ? 1200 : 0);
   const cur = KEYS.reduce((a, k) => a + F.stOf(c, k), 0);
   if (cur < midTot) {
     const add = dist(midTot - cur);
     for (const k of KEYS) c.st[k] = (c.st[k] || 0) + add[k];
   }
-  const q = 1 + .12 * (lv - 1);
+  const q = 1 + .15 * (lv - 1) + (lv >= 5 ? .2 : 0);
   c.eq = synthGear(lv, q, 'sword');
   const tot = KEYS.reduce((a, k) => a + F.stOf(c, k), 0);
   const p = E.stats(c);

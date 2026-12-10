@@ -389,7 +389,8 @@ function strike(c, a, m, mul, verb, o = {}) {
   const crit = !o.mag && rnd() < s.crit;
   const def = m.def * (on(m.st, 'sunder') ? .3 : 1), pen = o.mag ? .75 : (o.pen || 0);
   if (o.exec && m.maxhp > 0 && m.hp / m.maxhp <= o.exec) { mult *= 1.35; tag = tag || '（追擊）'; }
-  let d = Math.max(1, (o.mag ? s.matk : s.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen));
+  const pk = PD.allyPowerK(a);
+  let d = Math.max(1, (o.mag ? s.matk : s.atk) * mult * pk * (.85 + rnd() * .3) - def * .5 * (1 - pen));
   if (crit) d *= 1.5;
   if (o.mag && E.areaHere(c).crystal) d *= .7; // 晶石區
   d = Math.round(Math.min(d, m.hp));
@@ -420,7 +421,7 @@ function strike(c, a, m, mul, verb, o = {}) {
 }
 function heal(c, a, p, U) {
   a.cd.heal = PD.HEAL.cd;
-  const v = Math.round(U.max * PD.HEAL.k + a.s.matk * PD.HEAL.magK);
+  const v = Math.round((U.max * PD.HEAL.k + a.s.matk * PD.HEAL.magK) * PD.allyPowerK(a));
   a.doing = `治療 ${U.n}`;
   if (U.me) {
     const before = c.hp, low = c.hp < p.maxhp * .25;
@@ -440,7 +441,7 @@ function massHeal(c, a, p) {
   a.doing = PD.MASS.n; let tot = 0;
   for (const U of units(c, p)) {
     if (!(U.hp > 0)) continue;
-    const v = U.max * PD.MASS.k + a.s.matk * PD.MASS.magK;
+    const v = (U.max * PD.MASS.k + a.s.matk * PD.MASS.magK) * PD.allyPowerK(a);
     if (U.me) { const b = c.hp; c.hp = Math.min(p.maxhp, c.hp + v); tot += c.hp - b; }
     else { const b = U.a.hp; U.a.hp = Math.min(U.a.s.maxhp, U.a.hp + v); tot += U.a.hp - b; }
   }
