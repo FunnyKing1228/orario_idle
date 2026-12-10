@@ -12,20 +12,24 @@
 //   後備：在後面待命；前面的小隊血掉到撤退線，就上去換人
 //   遊擊（jr）：支援有餘韻、指揮夠時，指揮官讓後輩也上去清怪（血壓一上來就收回後備）
 // 指揮越高：撤退線抓得越準、支援越好、越敢讓後輩上場。整個遠征結束時指揮官會成長（command.js）。
-// 小隊只在你戰鬥的時候行動（每 3 秒一步）。你本人在「前線」，不佔編號小隊——眼前的怪由你（和前線隊員）打；
-// 先鋒替你擋傷害、主攻清周圍（戰果加總）、支援補血、後備換班／餘韻時遊擊。出怪上限／速度會跟著前線抬高。
+// 小隊只在你戰鬥的時候行動（每 3 秒一步）。你本人編進其中一隊（優先主攻，不另開「前線」位）：
+// 先鋒小隊擋傷、主攻清周圍（戰果加總）、支援補血、後備換班／餘韻時遊擊。出怪上限／速度會跟著抬高。
+// 受傷也照你所在小隊的職責分攤；身邊沒有前衛隊員時，先鋒會再多擋一截（不然招全砸在你身上）。
 'use strict';
 const H = require('./hooks');
 const WM = () => require('./world');
 const CM = () => require('./command');
 const SQ = () => require('./squad');
+const PY = () => { try { return require('./party'); } catch (_) { return null; } };
 
 const STEP = 3;            // 秒
 const DUTY = { van: '先鋒', atk: '主攻', sup: '支援', res: '後備', jr: '遊擊' };
 const DUTY_HIT = { van: 1, atk: .55, jr: .4, sup: .2, res: 0 };
 const DEEP = 25;           // 這一層以後怪物更兇
 const DEEP_K = { dmg: 1.2, spd: 1.15, aggro: .3 };
-const VAN_K = .55;         // 先鋒擋在前面：你受到的傷害（深層 DEEP_K.dmg×VAN_K≈0.66，真的比較不痛）
+const VAN_K = .55;         // 先鋒擋在前面：基礎減傷
+const PC_DUTY_K = .5;      // 你編在小隊裡：職責越後面傷越少（0.5＋0.5×DUTY_HIT）
+const VAN_SOLO_K = .62;    // 身邊沒前衛、只靠抽象先鋒時再乘（否則 100% 招打你）
 const SQ_CAP = 2;          // 遠征時額外出怪上限（先鋒／主攻在場再加；B50+ 收斂）
 const SQ_RATE = .55;       // 遠征時出怪間隔倍率（越小越密；B50+ 放寬）
 const SQ_DEEP = 50;        // 這一層起遠征少塞一點（深層 deepPack 已經很兇）
@@ -76,7 +80,27 @@ function form(x) {
   }
   const NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   const squads = order.map((o, j) => { const mx = Math.round(o.g.reduce((s, n) => s + 100 * P(n.lv), 0)); return { id: j, n: `第${NUM[j] || j + 1}小隊`, ids: o.g.map((n) => n.id), duty: duty[o.k], hp: mx, mx, st: 'ok', kills: 0, tank: 0, heal: 0 }; });
-  return { cmdr: cm ? cm.id : null, squads, kills: 0, log: [], t: 0, swaps: 0, downs: 0 };
+  return { cmdr: cm ? cm.id : null, squads, kills: 0, log: [], t: 0, swaps: 0, downs: 0, pcQ: null };
+}
+// 把你編進其中一隊：優先主攻（跟大家一起打），沒主攻才進先鋒／遊擊／支援
+function seatPc(S) {
+  if (!S || !(S.squads || []).length) return;
+  const ok = (d) => S.squads.find((q) => q.duty === d && q.st !== 'down');
+  const q = ok('atk') || ok('van') || ok('jr') || ok('sup') || S.squads.find((q) => q.st !== 'down') || S.squads[0];
+  S.pcQ = q ? q.id : null;
+}
+function pcSquad(S) {
+  if (!S || S.pcQ == null) return null;
+  return S.squads.find((q) => q.id === S.pcQ) || null;
+}
+function pcDutyHit(c) {
+  const S = activeSq(c); if (!S) return null;
+  const q = pcSquad(S); if (!q) return null;
+  if (q.st === 'back' || q.st === 'down') return vanOk(c) ? .25 : 1;
+  return DUTY_HIT[q.duty] == null ? .55 : DUTY_HIT[q.duty];
+}
+function hasPartyFront(c) {
+  try { const P = PY(); return !!(P && P.alive && P.alive(c).some((a) => a.role === 'front')); } catch (_) { return false; }
 }
 const sqLog = (S, s) => { S.log.push(s); if (S.log.length > 30) S.log.shift(); };
 const memHeal = (q) => { const A = px(); return q.ids.map(A.npcById).filter((n) => n && n.role === 'heal'); };
@@ -241,20 +265,23 @@ H.on('combatTick', (c) => {
   const x = r.x; if (!x || !(x.corps || []).length || c.loc.town || !c.loc.f) return;
   if (!x.sq) {
     x.sq = form(x); if (!x.sq) return;
+    seatPc(x.sq);
     const cm = x.sq.cmdr && A.npcById(x.sq.cmdr);
+    const mine = pcSquad(x.sq);
     sqLog(x.sq, `${cm ? cm.n : '後援隊'}把後援隊分成 ${x.sq.squads.length} 個小隊：${x.sq.squads.map((q) => `${q.n}（${DUTY[q.duty]}）`).join('、')}。`);
     const healN0 = x.sq.squads.flatMap((q) => q.ids.map(A.npcById).filter((n) => n && n.role === 'heal')).length;
     if (!healN0) sqLog(x.sq, '沒有治療。受傷只能換班。');
     else sqLog(x.sq, '治療在後面補血。撐不住就換後備。');
     if ((c.loc.f || 0) >= SCOUT_MIN_F) sqLog(x.sq, '閒著的小隊分頭找樓梯。');
     const atkN = x.sq.squads.filter((q) => q.duty === 'atk').length;
-    sqLog(x.sq, `你在最前面。${DUTY.van}替你擋傷，主攻 ${atkN} 隊清周圍，治療在後，後備待命。`);
-  }
+    const seat = mine ? `${mine.n}（${DUTY[mine.duty] || mine.duty}）` : '其中一隊';
+    sqLog(x.sq, `你編進${seat}。${DUTY.van}擋在前面，主攻 ${atkN} 隊清周圍，治療在後，後備待命。`);
+  } else if (x.sq.pcQ == null) seatPc(x.sq);
   x.sq.t = (x.sq.t || 0) + .5;
   if (x.sq.t >= STEP) { x.sq.t -= STEP; step(c, x); }
 });
 
-// 先鋒擋在前面；25 層以後怪物更兇（打玩家更痛）——有先鋒時用 VAN_K 壓回去
+// 先鋒擋在前面；你編在小隊裡則再依職責分攤；身邊沒前衛時抽象先鋒多擋一截
 function activeSq(c) {
   const A = px(); if (!A || !A.pexpOf) return null;
   const x = A.pexpOf(c); return x && x.sq && !c.loc.town && c.loc.f ? x.sq : null;
@@ -267,6 +294,9 @@ H.on('takenK', (c, m) => {
   if (!c || !c.loc || c.loc.town || !m || m.pvp) return undefined;
   let k = c.loc.f >= DEEP ? DEEP_K.dmg : 1;
   if (vanOk(c)) k *= VAN_K;
+  const dh = pcDutyHit(c);
+  if (dh != null) k *= PC_DUTY_K + (1 - PC_DUTY_K) * dh;
+  if (vanOk(c) && !hasPartyFront(c)) k *= VAN_SOLO_K;
   return k === 1 ? undefined : k;
 });
 // 分頭找路（使用者 12-08：「大隊伍一起找路才合理」）：還站得住的小隊各自去探，每一隊算一個你。
@@ -293,15 +323,17 @@ function rateK(c) {
   return (c.loc && c.loc.f || 0) >= SQ_DEEP ? .75 : SQ_RATE;
 }
 
-// 畫面：所有小隊一次看到；標出「你在前線」、哪隊在守你
+// 畫面：所有小隊一次看到；標出你編在哪一隊
 function view(c) {
   const S = activeSq(c) || (() => { const A = px(); const x = A && A.pexpOf && A.pexpOf(c); return x && x.sq; })();
   if (!S) return null;
+  if (S.pcQ == null) seatPc(S);
   const A = px(), cm = S.cmdr && A.npcById(S.cmdr);
   const van = S.squads.find((q) => q.duty === 'van' && q.st === 'ok');
   const atks = S.squads.filter((q) => q.duty === 'atk' && q.st === 'ok');
   const jrs = S.squads.filter((q) => q.duty === 'jr' && q.st === 'ok');
   const sup = S.squads.find((q) => q.duty === 'sup' && q.st === 'ok');
+  const mine = pcSquad(S);
   const all = S.squads.flatMap((q) => q.ids.map(A.npcById).filter(Boolean));
   const healN = S.squads.filter((q) => q.st !== 'down').flatMap((q) => q.ids.map(A.npcById).filter(Boolean)).filter((n) => n.role === 'heal').length;
   const mageN = all.filter((n) => n.role === 'back' || n.wt === 'staff').length;
@@ -309,16 +341,28 @@ function view(c) {
   const field = !!(sup && memHeal(sup).some((n) => n.lv >= 3));
   const buff = mageBuffOf(S);
   const hold = S.squads.some((q) => q.healHold);
+  const dutyN = mine ? (mine.st === 'back' ? '在後面喘口氣' : mine.st === 'down' ? '倒下' : DUTY[mine.duty]) : null;
+  const tip = mine
+    ? `你在${mine.n}（${dutyN}）。先鋒擋傷；身邊有前衛時怪也比較少點你。`
+    : '你跟小隊一起推進。';
   return {
     cmdr: cm ? { n: cm.n, cmd: CM().cmdOf(cm), r: CM().rankOf(CM().cmdOf(cm)) } : null,
     kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, log: S.log.slice(-6),
     healN, mageN, field, hard, hold, jr: jrs.length,
     buff: buff ? { n: '法師援護', t: `攻擊、防禦 +${buff.pct}%`, pct: buff.pct, d: buff.d } : null,
     fieldBuff: field ? { n: '領域回復', d: '治療的領域。你和隊友一直在回血。' } : null,
-    me: { front: true, cover: van ? van.n : null, tip: '眼前的你打。先鋒替你擋傷；前線有前衛時怪也比較少點你。主攻清周圍，治療在後。' },
-    how: van || atks.length || jrs.length
-      ? `眼前的你打${van ? `・${van.n}替你擋傷` : ''}${atks.length ? `・主攻 ${atks.length} 隊清周圍` : ''}${jrs.length ? `・後備 ${jrs.length} 隊幫手` : ''}`
-      : '先鋒、主攻都退了。只剩你。',
+    me: {
+      front: false,
+      q: mine ? mine.n : null,
+      duty: dutyN,
+      cover: van ? van.n : null,
+      tip,
+    },
+    how: mine
+      ? `你在${mine.n}${van && mine !== van ? `・${van.n}擋在前面` : ''}${atks.length ? `・主攻 ${atks.length} 隊` : ''}${jrs.length ? `・遊擊 ${jrs.length} 隊` : ''}`
+      : (van || atks.length || jrs.length
+        ? `${van ? `${van.n}擋在前面` : ''}${atks.length ? `${van ? '・' : ''}主攻 ${atks.length} 隊` : ''}${jrs.length ? `・遊擊 ${jrs.length} 隊` : ''}`
+        : '先鋒、主攻都退了。'),
     scout: (() => { // 分頭找路：只在最深、還沒找到往下的路的那一層
       const f = c.loc && c.loc.f, n = scoutN(c), D = require('./data');
       if (!f || f < SCOUT_MIN_F || f !== c.maxFloor || f >= D.MAX_FLOOR || !n) return null;
@@ -326,19 +370,25 @@ function view(c) {
       return { n, to: f + 1, pct: Math.min(99, Math.floor(cur / need * 100)) };
     })(),
     boss: (() => { const b = (c.mons || []).find((m) => m.ext && m.hp > 0); return b ? { n: b.n, hp: Math.round(b.hp / b.maxhp * 100) } : null; })(),
-    squads: S.squads.map((q) => ({
-      n: q.n, bd: Math.round(q.boss || 0),
-      duty: q.st === 'back' ? '在後面喘口氣' : q.st === 'down' ? '倒下' : DUTY[q.duty],
-      dk: q.st === 'ok' ? q.duty : q.st, hp: Math.round(q.hp / q.mx * 100), hard: !!q.hard,
-      cover: !!(q.duty === 'van' && q.st === 'ok'),
-      healFlash: (q.hf || 0) > 0,
-      healHold: !!q.healHold,
-      mageBuff: !!(buff && q.st !== 'down' && q.ids.some((id) => (A.npcById(id) || {}).n === buff.n)),
-      cast: q.cast ? `${q.cast.n}・${q.cast.k}` : null,
-      fieldOn: !!(q.duty === 'sup' && q.st === 'ok' && field),
-      mem: q.ids.map(A.npcById).filter(Boolean).map((n) => ({ n: n.n, lv: n.lv, r: n.role })),
-      kills: Math.floor(q.kills),
-    })),
+    squads: S.squads.map((q) => {
+      const you = !!(mine && q.id === mine.id);
+      const mem = q.ids.map(A.npcById).filter(Boolean).map((n) => ({ n: n.n, lv: n.lv, r: n.role }));
+      if (you) mem.unshift({ n: c.name || '你', lv: c.lv || 1, r: 'you', you: true });
+      return {
+        n: q.n, bd: Math.round(q.boss || 0),
+        duty: q.st === 'back' ? '在後面喘口氣' : q.st === 'down' ? '倒下' : DUTY[q.duty],
+        dk: q.st === 'ok' ? q.duty : q.st, hp: Math.round(q.hp / q.mx * 100), hard: !!q.hard,
+        cover: !!(q.duty === 'van' && q.st === 'ok'),
+        you,
+        healFlash: (q.hf || 0) > 0,
+        healHold: !!q.healHold,
+        mageBuff: !!(buff && q.st !== 'down' && q.ids.some((id) => (A.npcById(id) || {}).n === buff.n)),
+        cast: q.cast ? `${q.cast.n}・${q.cast.k}` : null,
+        fieldOn: !!(q.duty === 'sup' && q.st === 'ok' && field),
+        mem,
+        kills: Math.floor(q.kills),
+      };
+    }),
   };
 }
 
@@ -351,4 +401,4 @@ function settle(x) {
   return { kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, best: best ? best.n : null };
 }
 
-module.exports = { scoutN, SCOUT_MIN_F, form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, DUTY, SQ_CAP, SQ_RATE, mageBuffOf, jrSlots, activeSq, vanOk };
+module.exports = { scoutN, SCOUT_MIN_F, form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, PC_DUTY_K, VAN_SOLO_K, DUTY, DUTY_HIT, SQ_CAP, SQ_RATE, mageBuffOf, jrSlots, activeSq, vanOk, seatPc, pcSquad, pcDutyHit };
