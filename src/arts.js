@@ -998,7 +998,7 @@ function hitPlayer(c, m, p, rel, o) {
   const mag = !!(rel && rel.mag), r = gRatio(m, p);
   const dance = has(c, 'a_ks_dance'), fort = has(c, 'g_ks_fort');
   if (on(a.st, 'holy')) { if (first) log(c, 'me hit', `聖光擋下了 ${m.n} 的${rel ? `「${rel.n}」` : '攻擊'}。`); return false; } // 聖戰：無敵
-  let ev = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + E.areaHere(c).mist * .8 + p.ev, .02, dance ? .5 + .25 * M(c, 'a_ks_dance') : .5);
+  let ev = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + ((E.areaHere(c) || {}).mist || 0) * .8 + p.ev, .02, dance ? .5 + .25 * M(c, 'a_ks_dance') : .5);
   if (E.gw(c).t === 'dagger' && c.mons.length >= 3) ev *= .5; // 短刀被圍住就閃不開
   if (on(a.st, 'blur')) ev += .35;
   if (a.chant) ev *= .5 + .5 * M(c, 'c_parallel');
@@ -1060,6 +1060,7 @@ function hitPlayer(c, m, p, rel, o) {
   if (blk) { d *= fort ? .15 : .3; if (fort) X(c, 'g_ks_fort'); if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; }
   let k = 1 - p.dr;
   if (guard) { k *= has(c, 'g_wall') ? .4 - .2 * M(c, 'g_wall') : .4; X(c, 'g_wall'); }
+  if (on(a.st, 'cover')) k *= .8; // 法師援護：罩住你（對齊 partydata.GUARD.k）
   if (parry) k *= .2;
   if (on(a.st, 'wall')) k *= .5;
   if (on(mst(m), 'weak')) k *= .7;                 // 虛弱詛咒

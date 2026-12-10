@@ -60,6 +60,10 @@ t('B60 防禦壓迫 > B47 > B30', D.deepDefK(60) > D.deepDefK(47) && D.deepDefK(
 t('B60 蓄力較 B47 更勤', D.deepTeleK(60) < D.deepTeleK(47));
 t('B60 pack cap > B47 > B30', D.deepPack(60).cap > D.deepPack(47).cap && D.deepPack(47).cap > D.deepPack(30).cap);
 t('B60 pack every < B47', D.deepPack(60).every < D.deepPack(47).every);
+t('B53 不加 cap（與 B47 同階）', D.deepPack(53).cap === D.deepPack(47).cap, [D.deepPack(53), D.deepPack(47)]);
+t('B55 才再 +cap', D.deepPack(55).cap > D.deepPack(53).cap, [D.deepPack(55), D.deepPack(53)]);
+{ const a53 = areaMain(53), a47 = areaMain(47);
+  t('B53 場上 cap 不大於 B47+1', a53.cap <= a47.cap + 1, [a47.cap, a53.cap]); }
 
 const m10 = spawnAt(10), m47 = spawnAt(47);
 t('實刷：B47 單隻 HP 遠高於 B10', m47.maxhp > m10.maxhp * 40, [m10.n, m10.maxhp, m47.n, m47.maxhp]);

@@ -564,13 +564,14 @@ for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12,
 }
 const BASE_AREA = { cap: 3, every: 4.5, hpK: 1, atkK: 1, valK: 1, lv: 0, regen: 1, mist: 0 };
 // 深層出怪壓迫（2026-03-10）：B1–15 不變；B30+ 多一隻、出得較勤；B40+ 再加一隻／更快。
-// 2026-03-10 再校：B50 仍加一隻；B55 再縮間隔；B60 再加一隻——避免 B50–60 出怪節奏貼平。窄道／泉水等 cap≤1 不加隻數。
+// 2026-12-11：B50–54 不再 +cap（遠征已多塞，鏡廊／低語井會堆到七八隻）；B50 只加速，+cap 改到 B55／B60。
+// 窄道／泉水等 cap≤1 不加隻數。
 function deepPack(f) {
   let cap = 0, every = 1;
   if (f >= 30) { cap += 1; every *= .82; }
   if (f >= 40) { cap += 1; every *= .78; }
-  if (f >= 50) { cap += 1; every *= .9; }
-  if (f >= 55) every *= .88;
+  if (f >= 50) every *= .9;
+  if (f >= 55) { cap += 1; every *= .88; }
   if (f >= 60) { cap += 1; every *= .92; }
   return { cap, every };
 }

@@ -26,8 +26,9 @@ const DUTY_HIT = { van: 1, atk: .55, jr: .4, sup: .2, res: 0 };
 const DEEP = 25;           // 這一層以後怪物更兇
 const DEEP_K = { dmg: 1.2, spd: 1.15, aggro: .3 };
 const VAN_K = .55;         // 先鋒擋在前面：你受到的傷害（深層 DEEP_K.dmg×VAN_K≈0.66，真的比較不痛）
-const SQ_CAP = 2;          // 遠征時額外出怪上限（先鋒／主攻在場再加）
-const SQ_RATE = .55;       // 遠征時出怪間隔倍率（越小越密）
+const SQ_CAP = 2;          // 遠征時額外出怪上限（先鋒／主攻在場再加；B50+ 收斂）
+const SQ_RATE = .55;       // 遠征時出怪間隔倍率（越小越密；B50+ 放寬）
+const SQ_DEEP = 50;        // 這一層起遠征少塞一點（深層 deepPack 已經很兇）
 const floorLv = (f) => 1 + Math.max(0, (f || 1) - 1) / 12;   // B13≈Lv2、B25≈Lv3、B37≈Lv4、B49≈Lv5
 const P = (lv) => SQ().pw(lv, 0);
 
@@ -177,10 +178,11 @@ function step(c, x) {
     }
     if (want === 0) S.jrPullSaid = 0;
   }
-  // 領域回復：支援隊有 Lv.3 以上的治療，你（和隊友）一直回血
+  // 領域回復：支援隊有 Lv.3 以上的治療，你（和隊友）一直回血（深層略加強，讓人感覺得到在補）
   const field = healers.filter((n) => n.lv >= 3);
   if (field.length) {
-    for (const o of A.pexpMembers(A.pexpRoot(c).L, x)) if (o.loc && !o.loc.town && !o.trip && o.hp > 0) { const mx = require('./engine').stats(o).maxhp; o.hp = Math.min(mx, o.hp + mx * Math.min(.06, .012 * field.length * ck * (f >= DEEP ? 1.5 : 1)) ); }
+    const rate = Math.min(.08, .02 * field.length * ck * (f >= DEEP ? 1.8 : 1));
+    for (const o of A.pexpMembers(A.pexpRoot(c).L, x)) if (o.loc && !o.loc.town && !o.trip && o.hp > 0) { const mx = require('./engine').stats(o).maxhp; o.hp = Math.min(mx, o.hp + mx * rate); }
     if (!S.fieldSaid) { S.fieldSaid = 1; sqLog(S, `${field[0].n}展開了領域——光一直落在你身上。`); }
   }
   // 法師援護開場說一次
@@ -278,15 +280,17 @@ H.on('stats', (c, o) => {
   o.atkPct = (o.atkPct || 0) + mb.v; o.defPct = (o.defPct || 0) + mb.v;
 });
 
-// 遠征出怪：場上要看得出「大家一起在打」，先鋒／主攻在場就多塞怪、出得密一點
+// 遠征出怪：場上要看得出「大家一起在打」；B50+ 深層本身已很滿，少塞一點
 function capAdd(c) {
   const S = activeSq(c); if (!S) return 0;
   const front = S.squads.filter((q) => q.st === 'ok' && (q.duty === 'van' || q.duty === 'atk' || q.duty === 'jr')).length;
-  return Math.min(3, SQ_CAP + (front ? 1 : 0));
+  const deep = (c.loc && c.loc.f || 0) >= SQ_DEEP;
+  const base = deep ? 1 : SQ_CAP;
+  return Math.min(deep ? 2 : 3, base + (front ? 1 : 0));
 }
 function rateK(c) {
   const S = activeSq(c); if (!S) return 1;
-  return SQ_RATE;
+  return (c.loc && c.loc.f || 0) >= SQ_DEEP ? .75 : SQ_RATE;
 }
 
 // 畫面：所有小隊一次看到；標出「你在前線」、哪隊在守你

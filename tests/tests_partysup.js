@@ -52,13 +52,23 @@ const who = (c, id) => c.party.mem.find((a) => a.id === id);
   R = .99; f.hp = f.s.maxhp; const h0 = f.hp; P.hitAlly(c, mon, f); const dW = h0 - f.hp;
   delete f.fx.ward; delete f.fx.guard; f.hp = h0; P.hitAlly(c, mon, f); const d0 = h0 - f.hp; R = .5;
   t('結界期間受的傷比較少', dW < d0 && dW > 0, [dW, d0]); }
-// 6. 援護：Lv.2 以上法師替隊友加護，不加攻擊
+// 6. 援護：Lv.2 以上法師替你和隊友加護，不加攻擊
 { const [c, p, mon] = mk(['f1', 'm1']); mon.atk *= 4; const m = who(c, 'm1'), f = who(c, 'f1'); const atk0 = f.s.atk; m.atb = 1; P.tick(c, p);
-  t('開戰沒人危險：法師放援護', has(c, '援護') && f.fx.guard && f.fx.guard.t > 0, last(c));
+  t('開戰沒人危險：法師放援護', has(c, '援護') && f.fx.guard && f.fx.guard.t > 0 && c.arts.st.cover && c.arts.st.cover.t > 0, last(c));
   t('援護不加攻擊', f.s.atk === atk0);
   t('援護不加你的能力（不動成長）', E.stats(c).atk === p.atk);
   R = .99; f.hp = f.s.maxhp; const h0 = f.hp; P.hitAlly(c, mon, f); const dG = h0 - f.hp; delete f.fx.guard; f.hp = h0; P.hitAlly(c, mon, f); const d0 = h0 - f.hp; R = .5;
-  t('援護期間受的傷比較少', dG < d0, [dG, d0]); }
+  t('援護期間受的傷比較少', dG < d0, [dG, d0]);
+  const A = require(path + 'arts');
+  const p2 = Object.assign(E.stats(c), { def: 0, block: 0, dr: 0, ev: 0 });
+  mon.atk = 80; c.arts.md = 1; c.state = 'hunt'; c.loc = { f: 5, zone: 'main' };
+  c.arts.st = { cover: { t: 10 } }; c.hp = p2.maxhp;
+  R = .99; A.hitPlayer(c, mon, p2); const dMe = p2.maxhp - c.hp;
+  c.arts.st = {}; c.hp = p2.maxhp; c.state = 'hunt'; A.hitPlayer(c, mon, p2); const dMe0 = p2.maxhp - c.hp; R = .5;
+  t('援護也罩你', dMe < dMe0 && dMe > 0 && Math.abs(dMe / dMe0 - .8) < .05, [dMe, dMe0]); }
+// 6b. 你掉到 78% 以下：奶媽就該補（以前要到 60%）
+{ const [c, p] = mk(['f1', 'h1']); const h = who(c, 'h1'); c.hp = p.maxhp * .7; h.atb = 1; c.log = []; P.tick(c, p);
+  t('你 70%：奶媽會補', has(c, '治癒之光') && c.hp > p.maxhp * .7, last(c)); }
 // 7. Lv.1 法師：只攻擊
 { const [c, p] = mk(['f1', 'm0']); const m = who(c, 'm0'); c.hp = p.maxhp * .3; m.atb = 1; P.tick(c, p);
   t('Lv.1 法師：不會結界和援護', !has(c, '結界') && !has(c, '援護'), last(c)); }

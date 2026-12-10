@@ -317,8 +317,9 @@ function act(c, a, p) {
   const brace = sk.find((s) => s.selfGuard && ready(s));
   const dmgS = sk.find((s) => !s.int && !s.selfGuard && ready(s));
   const charging = mons.find((m) => m.ch && !m.ch.noInt);
-  // 治療：危急先奶；否則有異常先解毒，再補最低的人
+  // 治療：危急先奶；否則有異常先解毒，再補最低的人（你門檻較鬆，別讓你自己灌藥水）
   if (a.role === 'heal') {
+    const healAt = (u) => (u.me ? (PD.HEAL.meAt || .78) : PD.HEAL.at);
     const hurt = units(c, p).filter((u) => u.hp > 0 && u.hp / u.max < PD.MASS.at);
     if ((a.lv || 1) >= PD.MASS.lv && hurt.length >= 2 && !(a.cd.mass > 0)) return massHeal(c, a, p);
     const U = units(c, p).filter((u) => u.hp > 0).sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
@@ -330,16 +331,17 @@ function act(c, a, p) {
       return false;
     };
     if (!critLow && doCure()) return;
-    if (U && U.hp / U.max < PD.HEAL.at && !(a.cd.heal > 0)) return heal(c, a, p, U);
+    if (U && U.hp / U.max < healAt(U) && !(a.cd.heal > 0)) return heal(c, a, p, U);
     if (doCure()) return;
   }
-  // 法師：結界（Lv.3，最危險的人）、援護（Lv.2，隊友）
+  // 法師：結界（Lv.3，最危險的人）、援護（Lv.2，含你）
   if (isMage(a)) {
     if ((a.lv || 1) >= PD.WARD.lv && !(a.cd.ward > 0)) {
-      const U = units(c, p).filter((u) => u.hp > 0 && u.hp / u.max < PD.WARD.at && !(u.me ? on(c.arts && c.arts.st, 'shield') : on(u.a.fx, 'ward'))).sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
+      const wardAt = (u) => (u.me ? (PD.WARD.meAt || .6) : PD.WARD.at);
+      const U = units(c, p).filter((u) => u.hp > 0 && u.hp / u.max < wardAt(u) && !(u.me ? on(c.arts && c.arts.st, 'shield') : on(u.a.fx, 'ward'))).sort((x, y) => x.hp / x.max - y.hp / y.max)[0];
       if (U) return ward(c, a, p, U);
     }
-    if ((a.lv || 1) >= PD.GUARD.lv && !(a.cd.guard > 0) && alive(c).some((x) => !on(x.fx, 'guard'))) return guard(c, a);
+    if ((a.lv || 1) >= PD.GUARD.lv && !(a.cd.guard > 0) && (!on(c.arts && c.arts.st, 'cover') || alive(c).some((x) => !on(x.fx, 'guard')))) return guard(c, a);
   }
   // 前衛：有怪在打後排（或快倒下的玩家）就挑釁
   if (a.role === 'front' && !(a.cd.taunt > 0)) {
@@ -478,7 +480,8 @@ function ward(c, a, p, U) {
 function guard(c, a) {
   a.cd.guard = PD.GUARD.cd; a.doing = PD.GUARD.n;
   for (const x of alive(c)) x.fx.guard = { t: PD.GUARD.t };
-  log(c, 'ally heal', `${a.n}：「${PD.GUARD.n}」——隊友身上罩了一層微光。`);
+  c.arts.st.cover = { t: PD.GUARD.t }; // 也罩你（減傷，不是防禦姿態）
+  log(c, 'ally heal', `${a.n}：「${PD.GUARD.n}」——光罩住了你和隊友。`);
 }
 function cure(c, a, t) {
   a.cd.cure = PD.CURE.cd;
