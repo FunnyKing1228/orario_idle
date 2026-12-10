@@ -36,7 +36,7 @@ const pnow = require(ROOT + '/src/party').now; RB._bag(27).S.bornAt = pnow();
 t('剛重生：遠征隊不打（grace）', G.lordKill('loki', 27, {}) === false && BO.api.npcNo === 'grace', BO.api.npcNo);
 // 世界看板要列全部共用樓層主（不只歌利亞 B17）
 { const board = G.lordsBoard();
-  t('看板樓層含 17／27／37／49／60', board.map((x) => x.f).join() === '17,27,37,49,60', board.map((x) => x.f));
+  t('看板樓層含 17／27／37／49／60／70', board.map((x) => x.f).join() === '17,27,37,49,60,70', board.map((x) => x.f));
   t('看板依樓層排序', board.every((x, i) => !i || x.f > board[i - 1].f), board.map((x) => x.f));
   t('看板有名字與死活', board.every((x) => x.n && typeof x.alive === 'boolean'), board);
   const ui = fs.readFileSync(ROOT + '/public/world_ui.js', 'utf8');
@@ -46,6 +46,6 @@ t('剛重生：遠征隊不打（grace）', G.lordKill('loki', 27, {}) === false
   c.wd = c.wd || {}; WM._pvp.lightView(c); c.wd.god = 'hestia';
   const hv = WM._pvp.heavyView(c);
   t('heavyView.cal 仍帶 stat', hv.cal && hv.cal.stat && typeof hv.cal.stat.lvups === 'number', hv.cal && hv.cal.stat);
-  t('heavyView.cal 仍帶 lords', !!(hv.cal && hv.cal.lords && hv.cal.lords.length === 5), hv.cal && hv.cal.lords && hv.cal.lords.map((x) => x.f));
+  t('heavyView.cal 仍帶 lords', !!(hv.cal && hv.cal.lords && hv.cal.lords.length === 6), hv.cal && hv.cal.lords && hv.cal.lords.map((x) => x.f));
 }
 console.log(`deeplords: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

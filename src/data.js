@@ -118,6 +118,19 @@ const MON = {
   // 樓層主（迷宮的孤王）：原作階梯約 Lv4 歌利亞／Lv5–6 雙頭／Lv6 烏戴歐斯／Lv7–8 巴洛爾；個人巢穴不能跟全城 raid 歌利亞比血量，但要比同層怪隔絕、且越深越兇
   balor:   { n: '獨眼巨魔',   lv: 55, hp: 140000, atk: 168, def: 52, spd: 50, dex: 220, val: 200000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'fire'], tele: { every: 2.6, k: 3.4, n: '巨大的獨眼開始蓄光', verb: '一道深紅光束掃過整片荒野', aoe: 1, mag: 1, cast: 1, st: { burn: [1, 10] } } },
   voidgaze:{ n: '深淵之瞳',   lv: 62, hp: 220000, atk: 200, def: 58, spd: 52, dex: 240, val: 320000, lord: 1, tags: ['armored', 'berserk', 'regen'], weak: ['light'], resist: ['dark', 'fire', 'ice'], tele: { every: 2.4, k: 3.6, n: '虛空中央睜開一隻沒有瞳孔的眼', verb: '視線壓碎整條裂縫——黑光掃過全場', aoe: 1, mag: 1, cast: 1, st: { slow: [.8, 6], burn: [.6, 8] } } },
+  // 沉鐘古城 B61–65：沉進地底的古城。亡者會再站起來（骸骨特性），鐘聲一響就有東西醒來
+  drowned: { n: '溺城亡者',   lv: 55, hp: 1300, atk: 118, def: 24, spd: 70,  dex: 240, val: 6200, undead: 1, tags: ['swarm', 'regen'], weak: ['light', 'fire'], resist: ['dark', 'ice'], hit: { poison: [.3, 8] }, tele: { every: 3, k: 2.2, n: '腰間的鏽鈴響了一聲', verb: '整群亡者一起撲上來', aoe: 1, st: { slow: [.5, 4] } } },
+  sarcog:  { n: '石棺衛士',   lv: 56, hp: 2300, atk: 124, def: 60, spd: 35,  dex: 170, val: 6600, undead: 1, tags: ['armored', 'guardian'], weak: ['fire', 'light'], resist: ['ice', 'dark'], tele: { every: 4, k: 3, n: '把棺蓋舉過頭頂', verb: '棺蓋整片砸下來', brk: 1, st: { stun: [.6, 2] } } },
+  bellcrow:{ n: '鐘樓鴉',     lv: 55, hp: 900,  atk: 120, def: 14, spd: 112, dex: 260, val: 6300, tags: ['flying', 'swarm'], weak: ['wind', 'thunder'], resist: ['dark'], hit: { bleed: [.4, 6] }, tele: { every: 3, k: 2.3, n: '整群鴉從鐘樓上飛起', verb: '黑羽像雨一樣啄下來', tg: 'weak', st: { bleed: [.7, 8] } } },
+  tidepriest:{ n: '沉城祭司', lv: 57, hp: 1000, atk: 108, def: 18, spd: 66,  dex: 230, val: 6500, undead: 1, tags: ['caster'], weak: ['light', 'thunder'], resist: ['ice', 'dark'], tele: { every: 3, k: 1.8, n: '舉起長滿水藻的聖印', verb: '冰冷的潮水從腳下湧上來', aoe: 1, mag: 1, cast: 1, st: { slow: [.8, 6] } } },
+  bellward:{ n: '沉鐘守',     lv: 59, hp: 10000, atk: 128, def: 55, spd: 45, dex: 210, val: 140000, rare: 1, undead: 1, tags: ['armored', 'guardian'], weak: ['fire'], resist: ['ice', 'dark'], tele: { every: 3, k: 3.1, n: '撞響了背上的大鐘', verb: '鐘聲震得人站不住', aoe: 1, brk: 1, st: { stun: [.7, 2] } } },
+  // 墜星之淵 B66–70：很久以前掉進地城的星星。地面還在燒（熔岩特性）
+  stardust:{ n: '星屑獸',     lv: 60, hp: 950,  atk: 130, def: 16, spd: 118, dex: 270, val: 7000, tags: ['flying', 'swarm'], weak: ['ice'], resist: ['fire', 'light'], hit: { burn: [.4, 6] }, tele: { every: 3, k: 2.3, n: '身上的星砂開始發亮', verb: '整團星砂炸開', aoe: 1, st: { burn: [.6, 6] } } },
+  meteorg: { n: '隕鐵巨人',   lv: 61, hp: 2600, atk: 136, def: 66, spd: 30,  dex: 160, val: 7600, tags: ['armored', 'guardian'], weak: ['thunder', 'ice'], resist: ['fire'], tele: { every: 4, k: 3.1, n: '把隕鐵拳頭高高舉起', verb: '一拳把地面砸出坑', brk: 1, st: { stun: [.6, 2] } } },
+  starserp:{ n: '熔星蛇',     lv: 61, hp: 1500, atk: 140, def: 28, spd: 100, dex: 250, val: 7400, tags: ['berserk'], weak: ['ice'], resist: ['fire'], hit: { burn: [.5, 8] }, tele: { every: 3, k: 2.6, n: '鱗片一片片燒紅', verb: '帶著火的身體捲了過來', st: { burn: [.8, 8] } } },
+  gazer:   { n: '觀星者',     lv: 62, hp: 1100, atk: 118, def: 18, spd: 68,  dex: 240, val: 7300, tags: ['caster'], weak: ['dark'], resist: ['light', 'fire'], tele: { every: 3, k: 1.9, n: '星盤上的指針開始轉', verb: '一道星光從頭頂直直打下', tg: 'weak', mag: 1, cast: 1, st: { slow: [.6, 5] } } },
+  starcore:{ n: '隕核守衛',   lv: 64, hp: 12000, atk: 138, def: 60, spd: 48, dex: 220, val: 160000, rare: 1, tags: ['armored', 'regen'], weak: ['ice'], resist: ['fire', 'light'], tele: { every: 3, k: 3.2, n: '胸口的隕核脈動起來', verb: '熱浪一圈圈往外推', aoe: 1, mag: 1, brk: 1, st: { burn: [.8, 8], stun: [.4, 2] } } },
+  fallstar:{ n: '墜星龍',     lv: 72, hp: 300000, atk: 220, def: 64, spd: 56, dex: 260, val: 400000, lord: 1, tags: ['flying', 'armored', 'berserk'], weak: ['ice'], resist: ['fire', 'light', 'dark'], tele: { every: 2.4, k: 3.8, n: '星核在龍的胸口亮成白色', verb: '龍息把整個坑底燒成玻璃', aoe: 1, mag: 1, cast: 1, st: { burn: [.9, 10], stun: [.4, 2] } } },
   udaeus:  { n: '黑骸骨巨人', lv: 42, hp: 70000, atk: 128, def: 42, spd: 48, dex: 200, val: 100000, lord: 1, tags: ['armored', 'berserk'], weak: ['light'], resist: ['dark', 'ice'], tele: { every: 2.8, k: 3, n: '從地面拔出一把漆黑的大劍', verb: '黑劍掃過整個白宮——斬擊撕開空氣', aoe: 1, brk: 1, cast: 1, st: { bleed: [.9, 10] } } },
   amphis:  { n: '雙頭水蛇',   lv: 32, hp: 28000, atk: 108, def: 34, spd: 62, dex: 200, val: 55000, lord: 1, tags: ['regen', 'berserk'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 2.5, k: 2.8, n: '右頭吐出紅霧、左頭燃起藍焰', verb: '紅霧吞掉魔法、藍焰貼著水面燒過來', aoe: 1, mag: 1, cast: 1, st: { slow: [.7, 5], burn: [.5, 6] } } },
   // 樓層主（boss.js 自己生成，不會從牆壁裡出來；hidden：手冊另外列）
@@ -220,6 +233,17 @@ const DROPS = {
   riftmage:[['裂縫術士的杖尖', 6500, .25]],
   coreg:   [['地核守護者的碎片', 200000, .9]],
   voidgaze:[['深淵之瞳的虹膜', 400000, 1], ['深淵之瞳的外殼', 160000, 1]],
+  drowned: [['溺城亡者的鏽鈴', 6800, .3]],
+  sarcog:  [['石棺衛士的棺板', 7400, .25]],
+  bellcrow:[['鐘樓鴉的黑羽', 7000, .28]],
+  tidepriest:[['沉城祭司的聖印', 7200, .25]],
+  bellward:[['沉鐘的鐘舌', 240000, .9]],
+  stardust:[['星屑獸的星砂', 7800, .3]],
+  meteorg: [['隕鐵巨人的鐵心', 8400, .25]],
+  starserp:[['熔星蛇的焰鱗', 8200, .28]],
+  gazer:   [['觀星者的星盤', 8000, .25]],
+  starcore:[['隕核的碎片', 280000, .9]],
+  fallstar:[['墜星龍的逆鱗', 500000, 1], ['墜星龍的星核', 220000, 1]],
   xenos:   [['異端兒的魔石', 30000, 1]],
   amphis:  [['雙頭水蛇的毒牙', 30000, 1], ['雙頭水蛇的鱗', 16000, 1]],
   // 歌利亞：不從擊殺掉落（機率 0），討伐的結算另外發。放在這裡是為了 priceOf 查得到價格
@@ -482,6 +506,39 @@ const FLOORS = {
     { k: 'main', n: '深淵之底', mons: ['cryshulk', 'riftmage', 'voidbat', 'hollow'], rare: ['coreg', .012] },
     { k: 'rift', n: '瞳前的裂縫', t: 'rift', mons: ['cryshulk', 'riftw', 'voidbat'] },
     { k: 'lair', n: '深淵的中央', t: 'lair', lord: 'voidgaze', mons: [] }] },
+  // 沉鐘古城 B61–65：深淵之底再往下，是一座整個沉進地底的城
+  61: { n: '無圖・沉鐘古城', areas: [
+    { k: 'main', n: '城門', mons: ['drowned', 'bellcrow', 'sarcog'] },
+    { k: 'bone', n: '淹沒的街道', t: 'bone', mons: ['drowned', 'drowned', 'tidepriest'] }] },
+  62: { n: '無圖・淹沒的市集', areas: [
+    { k: 'main', n: '市集', mons: ['drowned', 'tidepriest', 'bellcrow'], rare: ['bellward', .006] },
+    { k: 'bone', n: '攤位底下', t: 'bone', mons: ['drowned', 'sarcog', 'drowned'] }] },
+  63: { n: '無圖・鐘樓', areas: [
+    { k: 'main', n: '鐘樓', mons: ['bellcrow', 'bellcrow', 'sarcog', 'tidepriest'], rare: ['bellward', .008] },
+    { k: 'bone', n: '鐘樓地窖', t: 'bone', mons: ['sarcog', 'drowned', 'tidepriest'] }] },
+  64: { n: '無圖・石棺墓園', areas: [
+    { k: 'main', n: '墓園', mons: ['sarcog', 'drowned', 'tidepriest'], rare: ['bellward', .01] },
+    { k: 'bone', n: '開著的棺', t: 'bone', mons: ['sarcog', 'sarcog', 'drowned'] }] },
+  65: { n: '無圖・沉城大聖堂', areas: [
+    { k: 'main', n: '大聖堂', mons: ['tidepriest', 'sarcog', 'bellcrow', 'drowned'], rare: ['bellward', .012] },
+    { k: 'bone', n: '祭壇後面', t: 'bone', mons: ['tidepriest', 'drowned', 'sarcog'] }] },
+  // 墜星之淵 B66–70：古城的底下是一個大坑，很久以前有顆星星掉在這裡
+  66: { n: '無圖・坑緣', areas: [
+    { k: 'main', n: '坑緣', mons: ['stardust', 'starserp', 'gazer'] },
+    { k: 'lava', n: '還在燒的地', t: 'lava', mons: ['starserp', 'stardust', 'stardust'] }] },
+  67: { n: '無圖・星砂斜坡', areas: [
+    { k: 'main', n: '星砂斜坡', mons: ['stardust', 'meteorg', 'gazer'], rare: ['starcore', .006] },
+    { k: 'lava', n: '熔成玻璃的坡', t: 'lava', mons: ['stardust', 'stardust', 'starserp'] }] },
+  68: { n: '無圖・隕鐵林', areas: [
+    { k: 'main', n: '隕鐵林', mons: ['meteorg', 'starserp', 'stardust', 'gazer'], rare: ['starcore', .008] },
+    { k: 'lava', n: '燒紅的鐵柱間', t: 'lava', mons: ['meteorg', 'meteorg', 'starserp'] }] },
+  69: { n: '無圖・觀星台', areas: [
+    { k: 'main', n: '觀星台', mons: ['gazer', 'meteorg', 'starserp'], rare: ['starcore', .01] },
+    { k: 'lava', n: '台下的火溝', t: 'lava', mons: ['starserp', 'gazer', 'stardust'] }] },
+  70: { n: '無圖・墜星之底', areas: [
+    { k: 'main', n: '坑底', mons: ['meteorg', 'gazer', 'stardust', 'starserp'], rare: ['starcore', .012] },
+    { k: 'lava', n: '星核旁', t: 'lava', mons: ['meteorg', 'starserp', 'stardust'] },
+    { k: 'lair', n: '墜星的中心', t: 'lair', lord: 'fallstar', mons: [] }] },
 };
 // 深層的樓層主：打倒一次才找得到往下的樓梯；resp 是再出現的秒數（世界時間）
 // resp：個人打倒後多久可再挑戰（世界秒；一天≈1800）。原作約 1 個月／3 個月／9 個月，這裡縮成可玩的節奏但仍越深越久。
@@ -492,15 +549,16 @@ const LORDS = {
   37: { k: 'udaeus', zone: 'lair', shared: 1, summon: { k: 'spartoi', every: 10, max: 4 }, wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。骨縫裡湧出士兵的腳步聲。' },
   49: { k: 'balor', zone: 'lair', shared: 1, summon: { k: 'fomor', every: 12, max: 3 }, wake: '地平線上站起一座山。山的正中間，睜開了一隻眼睛。荒野的風忽然靜了。' },
   60: { k: 'voidgaze', zone: 'lair', shared: 1, summon: { k: 'cryshulk', every: 14, max: 3 }, wake: '裂縫中央，一隻沒有瞳孔的眼睛慢慢睜開。公會的地圖，到這裡就畫完了。' },
+  70: { k: 'fallstar', zone: 'lair', shared: 1, summon: { k: 'meteorg', every: 14, max: 3 }, wake: '坑底的星核裂開了。一條龍從裡面抬起頭，身上的鱗還在發光。' },
 };
 // 深層收入壓平（2026-12-07 使用者決定，DEEP_PLAN H）：B19 起魔石和素材每深一層 ×0.975（B37 約 ×0.62、B49 約 ×0.46）。B1–18 不變
 const deepK = (f) => f <= 18 ? 1 : Math.pow(.975, f - 18);
 { const first = {}; for (const [f, F] of Object.entries(FLOORS)) for (const a of F.areas) for (const k of [...(a.mons || []), ...(a.rare ? [a.rare[0]] : []), ...(a.lord ? [a.lord] : [])]) first[k] = Math.min(first[k] || 99, +f);
   for (const [k, L] of Object.entries(DROPS)) if (first[k] > 18) for (const d of L) d[1] = Math.round(d[1] * deepK(first[k])); }
-const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 照 FLOORS 最深的一層（現 B60 無圖地帶；B50 仍是前線營地）
+const MAX_FLOOR = Math.max(...Object.keys(FLOORS).map(Number)); // 照 FLOORS 最深的一層（現 B70 墜星之淵；B50 仍是前線營地）
 const BOSS_FLOOR = 17, SAFE_FLOOR = 18; // 歌利亞在 B17 的嘆息大廳；活著的時候往 B18 的路被擋住
 // 凶地：B4、B8、B12、B16 各一個（怪從同一層抽）
-for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座'], [20, '毒妖蛆的溫床'], [24, '食人花的花圃'], [28, '黑曜石兵的刑場'], [32, '晶蠍的晶窟'], [36, '亡者的大墓'], [40, '地獄犬的火窟'], [44, '冰原巨猿的雪洞'], [48, '影獸的獵場'], [52, '裂鏡人的鏡塚'], [56, '裂縫蟲的溫床'], [60, '紫晶巨像的祭壇']]) {
+for (const [f, n] of [[4, '狗頭人的巢窟'], [8, '鎧甲蟲的墓場'], [12, '半獸人的血池'], [16, '獠牙虎的王座'], [20, '毒妖蛆的溫床'], [24, '食人花的花圃'], [28, '黑曜石兵的刑場'], [32, '晶蠍的晶窟'], [36, '亡者的大墓'], [40, '地獄犬的火窟'], [44, '冰原巨猿的雪洞'], [48, '影獸的獵場'], [52, '裂鏡人的鏡塚'], [56, '裂縫蟲的溫床'], [60, '紫晶巨像的祭壇'], [64, '石棺衛士的墓室'], [68, '隕鐵巨人的熔爐']]) {
   const F = FLOORS[f]; if (!F || F.areas.some((a) => a.t === 'den')) continue;
   F.areas.push({ k: 'den', n, t: 'den', mons: [...new Set(F.areas.flatMap((a) => a.mons || []))] });
 }
@@ -727,6 +785,44 @@ Object.assign(GEAR, {
   echomail:    { slot: 'armor',  n: '殘響鏡甲',     fixed: { def: 210, hpPct: .19 }, cost: 26000000, b: 26, src: 'craft', need: { '裂鏡人的鏡片': 6, '空洞兵的空殼': 3 } },
   cryoshield:  { slot: 'shield', n: '紫晶裂盾',     fixed: { def: 140, block: .19 }, cost: 30000000, b: 28, src: 'craft', need: { '紫晶巨像的核': 3, '地核守護者的碎片': 1 } },
   voidring:    { slot: 'ring',   n: '深淵虹膜戒',   fixed: { crit: .11, magPct: .08 }, cost: 36000000, b: 29, src: 'craft', need: { '深淵之瞳的虹膜': 1, '虛空蝠的翼膜': 4 } },
+  // 無圖地帶補齊（12-10）：B51–55 回聲迷宮（帶 26）、B56–60 紫晶裂縫（帶 28–29），每種武器都有
+  echospear:    { slot: 'weapon', sub: 'spear', n: '迴廊刺槍', fixed: { atk: 301, dex: 347 }, cost: 28000000, b: 26, src: 'craft', need: { '空洞兵的空殼': 4, '回聲影的殘片': 3 } },
+  echobow:      { slot: 'weapon', sub: 'bow', n: '低語長弓', fixed: { atk: 282, crit: 0.15, dex: 411 }, cost: 28000000, b: 26, src: 'craft', need: { '低語者的聲囊': 5, '回聲影的殘片': 3 } },
+  echofist:     { slot: 'weapon', sub: 'fist', n: '空殼拳套', fixed: { atk: 296, speedPct: 0.07, crit: 0.12 }, cost: 28000000, b: 26, src: 'craft', need: { '空洞兵的空殼': 5, '低語者的聲囊': 2 } },
+  whisperstaff: { slot: 'weapon', sub: 'staff', n: '低語井的杖', fixed: { atk: 249, magPct: 0.84, mpPct: 0.38 }, cost: 31000000, b: 27, src: 'craft', need: { '低語者的聲囊': 5, '迴響之主的核': 1 } },
+  glassshield:  { slot: 'shield', n: '鏡廊大盾', fixed: { def: 120, block: 0.178 }, cost: 28000000, b: 26, src: 'craft', need: { '裂鏡人的鏡片': 5, '空洞兵的空殼': 2 } },
+  whisperneck:  { slot: 'neck', n: '低語封喉墜', fixed: { hpPct: 0.12, atkPct: 0.06 }, cost: 28000000, b: 26, src: 'craft', need: { '低語者的聲囊': 4, '迴響之主的核': 1 } },
+  riftknife:    { slot: 'weapon', sub: 'dagger', n: '虛空蝠牙短刀', fixed: { atk: 280, speedPct: 0.19, crit: 0.19 }, cost: 35000000, b: 28, src: 'craft', need: { '虛空蝠的翼膜': 5, '裂縫蟲的甲殼': 3 } },
+  cryosword:    { slot: 'weapon', sub: 'sword', n: '紫晶長劍', fixed: { atk: 410, dex: 251, crit: 0.13 }, cost: 35000000, b: 28, src: 'craft', need: { '紫晶巨像的核': 3, '裂縫術士的杖尖': 3 } },
+  coreaxe:      { slot: 'weapon', sub: 'heavy', n: '地核巨斧', fixed: { atk: 715, crit: 0.11 }, cost: 39000000, b: 29, src: 'craft', need: { '地核守護者的碎片': 1, '紫晶巨像的核': 4 } },
+  voidbow:      { slot: 'weapon', sub: 'bow', n: '虛空翼弓', fixed: { atk: 429, crit: 0.15, dex: 548 }, cost: 39000000, b: 29, src: 'craft', need: { '虛空蝠的翼膜': 5, '深淵之瞳的外殼': 1 } },
+  riftfist:     { slot: 'weapon', sub: 'fist', n: '裂縫蟲殼拳套', fixed: { atk: 392, speedPct: 0.07, crit: 0.12 }, cost: 35000000, b: 28, src: 'craft', need: { '裂縫蟲的甲殼': 5, '地核守護者的碎片': 1 } },
+  riftmail:     { slot: 'armor',  n: '紫晶殼鎧', fixed: { def: 319, hpPct: 0.205 }, cost: 39000000, b: 29, src: 'craft', need: { '紫晶巨像的核': 4, '深淵之瞳的外殼': 1 } },
+  // 沉鐘古城 B61–65（帶 30–32）
+  bellknife:    { slot: 'weapon', sub: 'dagger', n: '鏽鈴短刀', fixed: { atk: 425, speedPct: 0.215, crit: 0.215 }, cost: 49000000, b: 31, src: 'craft', need: { '溺城亡者的鏽鈴': 6, '鐘樓鴉的黑羽': 3 } },
+  bellsword:    { slot: 'weapon', sub: 'sword', n: '沉城騎士劍', fixed: { atk: 624, dex: 352, crit: 0.155 }, cost: 49000000, b: 31, src: 'craft', need: { '石棺衛士的棺板': 4, '溺城亡者的鏽鈴': 4 } },
+  sarcoaxe:     { slot: 'weapon', sub: 'heavy', n: '棺板巨斧', fixed: { atk: 945, crit: 0.135 }, cost: 49000000, b: 31, src: 'craft', need: { '石棺衛士的棺板': 5, '沉鐘的鐘舌': 1 } },
+  tidespear:    { slot: 'weapon', sub: 'spear', n: '退潮之槍', fixed: { atk: 605, dex: 559 }, cost: 49000000, b: 31, src: 'craft', need: { '溺城亡者的鏽鈴': 5, '石棺衛士的棺板': 3 } },
+  crowbow:      { slot: 'weapon', sub: 'bow', n: '鐘樓鴉羽弓', fixed: { atk: 567, crit: 0.175, dex: 663 }, cost: 49000000, b: 31, src: 'craft', need: { '鐘樓鴉的黑羽': 6, '沉城祭司的聖印': 2 } },
+  sarcofist:    { slot: 'weapon', sub: 'fist', n: '棺釘拳套', fixed: { atk: 596, speedPct: 0.085, crit: 0.145 }, cost: 49000000, b: 31, src: 'craft', need: { '石棺衛士的棺板': 4, '鐘樓鴉的黑羽': 3 } },
+  sealstaff:    { slot: 'weapon', sub: 'staff', n: '沉城聖印杖', fixed: { atk: 500, magPct: 0.99, mpPct: 0.43 }, cost: 55000000, b: 32, src: 'craft', need: { '沉城祭司的聖印': 5, '沉鐘的鐘舌': 1 } },
+  sarcomail:    { slot: 'armor',  n: '棺板重鎧', fixed: { def: 422, hpPct: 0.215 }, cost: 49000000, b: 31, src: 'craft', need: { '石棺衛士的棺板': 6, '溺城亡者的鏽鈴': 3 } },
+  bellshield:   { slot: 'shield', n: '大鐘盾', fixed: { def: 190, block: 0.214 }, cost: 55000000, b: 32, src: 'craft', need: { '沉鐘的鐘舌': 1, '石棺衛士的棺板': 4 } },
+  crowear:      { slot: 'ear', n: '黑羽耳墜', fixed: { speedPct: 0.06, crit: 0.06 }, cost: 49000000, b: 31, src: 'craft', need: { '鐘樓鴉的黑羽': 5, '沉城祭司的聖印': 1 } },
+  // 墜星之淵 B66–70（帶 32–34）；最頂的幾件要 B70 墜星龍的素材
+  starknife:    { slot: 'weapon', sub: 'dagger', n: '星砂短刀', fixed: { atk: 563, speedPct: 0.225, crit: 0.225 }, cost: 62000000, b: 33, src: 'craft', need: { '星屑獸的星砂': 6, '熔星蛇的焰鱗': 3 } },
+  meteorsword:  { slot: 'weapon', sub: 'sword', n: '隕鐵長劍', fixed: { atk: 825, dex: 442, crit: 0.165 }, cost: 62000000, b: 33, src: 'craft', need: { '隕鐵巨人的鐵心': 3, '觀星者的星盤': 2 } },
+  meteorhammer: { slot: 'weapon', sub: 'heavy', n: '隕鐵巨鎚', fixed: { atk: 1250, crit: 0.145 }, cost: 62000000, b: 33, src: 'craft', need: { '隕鐵巨人的鐵心': 4, '隕核的碎片': 1 } },
+  starspear:    { slot: 'weapon', sub: 'spear', n: '熔星蛇槍', fixed: { atk: 800, dex: 676 }, cost: 62000000, b: 33, src: 'craft', need: { '熔星蛇的焰鱗': 5, '隕鐵巨人的鐵心': 2 } },
+  starbow:      { slot: 'weapon', sub: 'bow', n: '流星弓', fixed: { atk: 750, crit: 0.185, dex: 802 }, cost: 62000000, b: 33, src: 'craft', need: { '星屑獸的星砂': 5, '觀星者的星盤': 2 } },
+  meteorfist:   { slot: 'weapon', sub: 'fist', n: '隕鐵拳套', fixed: { atk: 788, speedPct: 0.091, crit: 0.155 }, cost: 62000000, b: 33, src: 'craft', need: { '隕鐵巨人的鐵心': 3, '熔星蛇的焰鱗': 3 } },
+  gazerstaff:   { slot: 'weapon', sub: 'staff', n: '觀星杖', fixed: { atk: 575, magPct: 1.02, mpPct: 0.44 }, cost: 62000000, b: 33, src: 'craft', need: { '觀星者的星盤': 5, '隕核的碎片': 1 } },
+  meteormail:   { slot: 'armor',  n: '隕鐵鎧', fixed: { def: 559, hpPct: 0.225 }, cost: 62000000, b: 33, src: 'craft', need: { '隕鐵巨人的鐵心': 5, '星屑獸的星砂': 3 } },
+  starshield:   { slot: 'shield', n: '隕核盾', fixed: { def: 206, block: 0.22 }, cost: 62000000, b: 33, src: 'craft', need: { '隕核的碎片': 1, '隕鐵巨人的鐵心': 4 } },
+  starring:     { slot: 'ring', n: '星核指環', fixed: { atkPct: 0.1, critDmg: 0.25 }, cost: 62000000, b: 33, src: 'craft', need: { '隕核的碎片': 1, '觀星者的星盤': 3 } },
+  fallblade:    { slot: 'weapon', sub: 'heavy', n: '墜星龍牙大劍', fixed: { atk: 1438, crit: 0.15 }, cost: 69000000, b: 34, src: 'craft', need: { '墜星龍的逆鱗': 2, '隕鐵巨人的鐵心': 3 } },
+  fallstaff:    { slot: 'weapon', sub: 'staff', n: '墜星龍心杖', fixed: { atk: 661, magPct: 1.05, mpPct: 0.45 }, cost: 69000000, b: 34, src: 'craft', need: { '墜星龍的星核': 1, '觀星者的星盤': 3 } },
+  fallmail:     { slot: 'armor',  n: '墜星龍鱗鎧', fixed: { def: 642, hpPct: 0.23 }, cost: 69000000, b: 34, src: 'craft', need: { '墜星龍的逆鱗': 2, '熔星蛇的焰鱗': 4 } },
 });
 for (const [k, g] of Object.entries(GEAR)) { g.k = k; g.sub = g.sub || ''; g.b = g.b || bandOfCost(g.cost); g.need = g.need || null; }
 // 移動：每層要走幾秒（回地面、下樓都要走）。2026-12-09：15→8→2（掛機少等）

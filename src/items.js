@@ -24,8 +24,8 @@ const MAX_LINES = { fine: 3, rare: 5, set: 4, violet: 4, named: 6, myth: 5 }; //
 
 // ---------------- 樓層帶：B1–2 第 1 帶 … B11–12 第 6 帶 ----------------
 // B18 以前照舊（最多 8 帶，B17–18 不變）；B19 起接著往上：B19–20 帶 9……B50 帶 24、B60 帶 29
-const bandOf = (f) => f <= 18 ? Math.min(8, Math.max(1, Math.ceil(f / 2))) : Math.min(30, Math.ceil((f - 2) / 2));
-// 2026-12-09：無圖地帶延伸到 B60（帶數上限 30）
+const bandOf = (f) => f <= 18 ? Math.min(8, Math.max(1, Math.ceil(f / 2))) : Math.min(35, Math.ceil((f - 2) / 2));
+// 2026-12-09：無圖地帶延伸到 B60（帶數上限 30）；12-10 延伸到 B70（上限 35）
 const BAND_PRE = ['', '粗製', '鐵', '鋼', '精鋼', '黑鐵', '秘銀', '精金', '山銅', '魔鋼', '龍骨', '星鐵', '蒼鋼', '緋金', '黑曜', '玄鐵', '金剛', '天鋼', '魔金', '冥鐵', '聖銀', '龍鱗', '深淵', '神鋼', '天鐵', '神金', '回響', '裂縫', '紫晶', '深瞳', '無圖'];
 const ACC_PRE = ['', '銅', '銀', '金', '白金', '魔晶', '秘銀', '精金', '山銅', '翡翠', '紅玉', '藍玉', '月長石', '星辰', '龍眼', '虹晶', '黑珍珠', '琥珀', '天青', '緋晶', '冥晶', '聖晶', '龍晶', '神晶', '天晶', '星晶', '殘響', '縫晶', '瞳晶', '虛晶', '無圖晶'];
 
@@ -60,13 +60,13 @@ const formByName = (sub, n) => { const L = formsOf(sub); return (L.find((F) => F
 const hashS = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 // 隨機掉落的武器種類：法杖／弓／拳從 B19 起才混進來（B1–18 的掉落照舊，紅線）；前期靠商店和訂做
 const DROP_SUBS = (slot, f) => slot === 'weapon' && !(f >= 19) ? Object.keys(WEAPON_T).filter((k) => k !== 'staff' && k !== 'bow' && k !== 'fist') : subsOf(slot);
-const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52]; for (let b = 9; b <= 30; b++) W_ATK[b] = Math.round(W_ATK[b - 1] * 1.12); // 帶 9 以後每帶 ×1.12（無圖到 B60＝帶 29）
+const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52]; for (let b = 9; b <= 35; b++) W_ATK[b] = Math.round(W_ATK[b - 1] * 1.12); // 帶 9 以後每帶 ×1.12（無圖到 B60＝帶 29）
 const ARMOR_T = {
   heavy: { noun: '板甲', def: 1, spd: -.06 },
   mid:   { noun: '鎖子甲', def: .7 },
   light: { noun: '皮甲', def: .45, evade: .02 },
 };
-const A_DEF = [0, 2, 4, 7, 10, 14, 18, 23, 29]; for (let b = 9; b <= 30; b++) A_DEF[b] = Math.round(A_DEF[b - 1] * 1.12);
+const A_DEF = [0, 2, 4, 7, 10, 14, 18, 23, 29]; for (let b = 9; b <= 35; b++) A_DEF[b] = Math.round(A_DEF[b - 1] * 1.12);
 function baseStats(slot, sub, b) {
   const o = rawBase(slot, sub, b);
   for (const k of Object.keys(o)) if (o[k] < 0) delete o[k]; // 不要負面詞條
@@ -277,6 +277,17 @@ const NAMED = [
   { f: 58, slot: 'armor', sub: 'heavy', n: '紫晶殿的板甲', pas: 'shell', d: '整塊紫晶挖空做成的鎧，重，但縫打不穿。', fixed: { defPct: .14, hpPct: .1 } },
   { f: 59, slot: 'ring', n: '地核外緣的熱戒', pas: 'ember', d: '戒圈燙手，暴擊時火星會濺到旁邊。', fixed: { atkPct: .12, critDmg: .28 } },
   { f: 60, slot: 'weapon', sub: 'staff', n: '深淵之瞳的凝視', pas: 'giant', d: '杖頂嵌著一小片虹膜。它看著最大的獵物。', fixed: { atkPct: .15, magPct: .12, hpPct: .08 } },
+  // 沉鐘古城 B61–65、墜星之淵 B66–70
+  { f: 61, slot: 'head', n: '溺城衛兵的盔', pas: 'shell', d: '盔裡還積著水。戴上去，冷得腦袋發清。', fixed: { defPct: .1, hpPct: .1 } },
+  { f: 62, slot: 'hands', n: '市集秤手的手套', pas: 'exec', d: '秤了幾百年的東西，最懂什麼時候該收。', fixed: { atkPct: .1, critDmg: .25 } },
+  { f: 63, slot: 'ear', n: '鐘樓的小鈴', pas: 'first', d: '掛在耳邊。一有東西醒來，它先響。', fixed: { speedPct: .06, evade: .04 } },
+  { f: 64, slot: 'shield', n: '墓園的棺蓋盾', pas: 'guard', d: '一整片棺蓋。擋得住，也砸得回去。', fixed: { block: .13, defPct: .1 } },
+  { f: 65, slot: 'weapon', sub: 'sword', n: '大聖堂的斷劍', pas: 'reap', d: '祭壇上供著的劍，斷了一截還是很利。', fixed: { atkPct: .16, crit: .06 } },
+  { f: 66, slot: 'feet', n: '坑緣的焦靴', pas: 'first', d: '靴底燒焦了，踩在燙地上也不會停。', fixed: { travel: .12, speedPct: .05 } },
+  { f: 67, slot: 'neck', n: '星砂沙漏', pas: 'tide', d: '沙漏裡的星砂不會落完。挨一下，就多亮一點。', fixed: { hpPct: .12, regenPct: .005 } },
+  { f: 68, slot: 'weapon', sub: 'fist', n: '隕鐵林的鐵拳', pas: 'quake', d: '從燒紅的鐵柱上敲下來的拳套，一拳震到旁邊。', fixed: { atkPct: .16, aoeDmg: .3 } },
+  { f: 69, slot: 'ring', n: '觀星者的指環', pas: 'mirror', d: '戒面刻著星圖。打過來的東西，會照著星圖彈回去。', fixed: { atkPct: .1, evade: .04 } },
+  { f: 70, slot: 'weapon', sub: 'heavy', n: '墜星', pas: 'giant', d: '星核旁邊插著的一把劍，劍身是那顆星的碎片。', fixed: { atkPct: .2, critDmg: .3, hpPct: .08 } },
 ];
 
 // ---------------- 產生一件裝備 ----------------

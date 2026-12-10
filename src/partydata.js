@@ -194,9 +194,40 @@ const VOIDGAZE_RAID = {
     flee: '你們退出了深淵。背後那道縫，還是半開著……',
     regen: '沒有人在戰鬥——虹膜上的裂紋自己合了起來。',
   },
+  nextN: '往 B61 的路',
+};
+const FALLSTAR_RAID = {
+  f: 70, zone: 'lair', k: 'fallstar', feat: 'fallstar',
+  n: '墜星龍', lv: 72, title: '星墜之坑的主人',
+  hp: 3600000, atk: 760, def: 170, spd: 56, dex: 260,
+  respawnDays: 80,
+  regen: { fight: .001, idle: .016, steam: .06 },
+  atkGap: 1.05,
+  phases: [
+    { at: 1, n: '第一階段', gapK: 1, atkK: 1 },
+    { at: .55, n: '第二階段・星核發亮', gapK: .65, atkK: 1.3 },
+    { at: .2, n: '第三階段・墜星', gapK: .45, atkK: 1.6 },
+  ],
+  moves: {
+    slam: { n: '墜星', tell: '頭頂的岩壁開始發紅——（{t} 秒後星火砸落全場！）', verb: '燒紅的星屑整片砸了下來', t: 2.7, k: 3, aoe: 1, int: 0, st: { stun: [.55, 2], burn: [.6, 8] }, every: [16, 12, 9] },
+    roar: { n: '龍息', tell: '龍張開嘴，喉嚨裡的星核越來越亮——（{t} 秒後龍息掃過，打斷牠！）', verb: '白色的龍息把地面燒成玻璃', t: 2.7, k: .95, aoe: 1, int: 1, mag: 1, st: { burn: [.9, 10] }, every: [18, 14, 10] },
+    summon: { n: '喚出隕鐵巨人', tell: '坑壁上的隕鐵在動……（{t} 秒後隕鐵巨人站起來）', t: 2.2, int: 0, every: [0, 30, 22] },
+    howl: { n: '點名俯衝', tell: '龍盯上血最少的人——（{t} 秒後俯衝）', verb: '整條龍從上面撞了下來', t: 2.1, k: 3.8, tg: 'weak', int: 1, every: [22, 15, 0] },
+    steam: { n: '星核再燃', tell: '龍胸口的星核重新燒起來——（{t} 秒內打斷，否則大量再生！）', t: 4.6, int: 1, every: [0, 0, 24] },
+  },
+  summonMons: ['meteorg', 'meteorg', 'starserp'],
+  exc: { join: 8, share: 10, last: 6, minShare: .02 },
+  loot: { shard: '墜星龍的逆鱗', fang: '墜星龍的星核', hide: '墜星龍的逆鱗' },
+  lines: {
+    wake: '坑底的星核裂開了。一條龍從裡面抬起頭，身上的鱗還在發光。',
+    enter: '你走到坑的正中央。腳下的玻璃很燙——上面有東西在看著你。',
+    idle: '坑底空了。墜星龍已經倒下。',
+    flee: '你們退出了坑底。背後的星核，還在發光……',
+    regen: '沒有人在戰鬥——龍鱗上的裂痕被星火燒合了。',
+  },
   nextN: '已知世界的盡頭（目前到此為止）',
 };
-const SHARED_LORDS = { 27: AMPHIS_RAID, 37: UDAEUS_RAID, 49: BALOR_RAID, 60: VOIDGAZE_RAID };
+const SHARED_LORDS = { 27: AMPHIS_RAID, 37: UDAEUS_RAID, 49: BALOR_RAID, 60: VOIDGAZE_RAID, 70: FALLSTAR_RAID };
 
 // ---------------- 歌利亞（B17 嘆息大廳的樓層主）----------------
 // 全伺服器共用一隻；HP 共用，傷害累加。hp／atk／def 在檔案末用 lordStats(17) 覆寫。
@@ -303,4 +334,4 @@ const SIM_ALLIES = [
   for (const G of Object.values(SHARED_LORDS)) patch(G, G.f);
 })();
 
-module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };
+module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, FALLSTAR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };

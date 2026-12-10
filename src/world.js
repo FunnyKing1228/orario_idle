@@ -1317,7 +1317,7 @@ function golKill(k, back, e) {
   return true;
 }
 // 深層的樓層主（全城 raid，B27／37／49／60）：遠征隊路過時也順手打（使用者 12-09）。一層一層來，打不過就在巢外紮營，過幾小時再闖
-const DEEP_LORD_F = [27, 37, 49, 60];
+const DEEP_LORD_F = [27, 37, 49, 60, 70];
 const LORD_BOARD_F = [GOL_F, ...DEEP_LORD_F]; // 世界看板「樓層主」列：歌利亞＋深層共用王
 function lordsBoard() {
   const b = bossApi(); if (!b || typeof b.info !== 'function') return [];
@@ -1346,7 +1346,7 @@ function lordKill(k, f, e) {
     }
     return false;
   }
-  famPts(k, f >= 60 ? 1200 : f >= 49 ? 900 : f >= 37 ? 600 : 400);
+  famPts(k, f >= 70 ? 1500 : f >= 60 ? 1200 : f >= 49 ? 900 : f >= 37 ? 600 : 400);
   addNews(`【討伐】${famN(k)}的遠征隊在 B${f} 擊敗了樓層主「${nm}」！往下的路暫時通了。`, 'boss', true);
   return true;
 }
@@ -1761,6 +1761,11 @@ H.on('enterFloor', (c, f) => {
   if (f !== 51 || c.beyond51) return;
   c.beyond51 = 1;
   A.log(c, 'sys feat', '營火的光被拋在身後。公會地圖在這一層畫了一條虛線——再往下，沒有名字。');
+});
+// 走進沉鐘古城、墜星之淵：各講一次
+H.on('enterFloor', (c, f) => {
+  if (f === 61 && !c.beyond61) { c.beyond61 = 1; A.log(c, 'sys feat', '腳下的岩石變成了石板路。遠處有鐘聲——這裡曾經有人住過。'); }
+  if (f === 66 && !c.beyond66) { c.beyond66 = 1; A.log(c, 'sys feat', '古城的地板塌了一個大洞。往下看，坑底在發光。'); }
 });
 // 葬禮當天回地面：認識的人／家人給一句餘韻（每人每場一次）
 function funeralEcho(c) {
