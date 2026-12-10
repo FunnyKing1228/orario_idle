@@ -797,7 +797,7 @@ function equipNotes(it, off) {
 }
 
 function itemCard(it, acts) {
-  if (!it) return '<div class="empty-s">點一件裝備看詳細。</div>';
+  if (!it) return '<div class="dim small pempty">點一件裝備看詳細、強化或分享到聊天。</div>';
   let h = `<div class="icard q-${it.q}"><div class="ihead"><b>${iname(it)}</b><span class="sp"></span><span class="qtag">${QN(it.q)}</span></div>
     <div class="dim small">${esc(subN(it))}・${srcN(it)}${it.lock ? '・已鎖' : ''}${it.worn ? '・裝備中' : ''}</div>`;
   if (it.d) h += `<div class="idesc">${esc(it.d)}</div>`;

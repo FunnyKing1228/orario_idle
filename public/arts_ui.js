@@ -294,7 +294,7 @@
         ${shop}
         <div class="cardh mt">魔法覺醒</div>
         <div class="dim small">有些魔法不在書上，要靠經歷在恩惠裡長出來。</div>
-        ${ax.aw.map((a) => `<div class="skill off"><span>？？？</span> <span class="dim small">${esc(a.hint)}</span>${a.pct >= 50 ? ` <span class="dim small">${a.pct}%</span>` : ''}</div>`).join('') || '<div class="dim small">（都覺醒了）</div>'}`;
+        ${ax.aw.map((a) => `<div class="skill off"><span>？？？</span> <span class="dim small">${esc(a.hint)}</span>${a.pct >= 50 ? ` <span class="dim small">${a.pct}%</span>` : ''}</div>`).join('') || '<div class="dim small pempty">經歷向的魔法都覺醒了。還能從下面魔導書店買書，或靠戰鬥提高熟練。</div>'}`;
       paintCd(body, ax);
     });
   }
