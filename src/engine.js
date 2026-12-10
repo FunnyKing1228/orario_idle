@@ -418,6 +418,7 @@ function lordDown(c, m) {
   const bl = 2 + Math.floor(f / 15); c.ws.bless = (c.ws.bless || 0) + bl; c.invVer++;
   log(c, 'feat', `✦ 樓層主「${m.n}」倒下了。牠的巢裡留下了 ${gold} 顆金核和 ${bl} 顆祝福石。`);
   emit(`${c.name} 討伐了 B${f} 的樓層主「${m.n}」！`);
+  c.bossEcho = { day: PY().today(), n: m.n, f, kind: 'solo' }; // 回地面再結一句（只敘事）
   if (first) { F.addExc(c, F.firstVictory(c, F.needLv(f), 6), `首次討伐 B${f} 的樓層主「${m.n}」`, f); if (c.maxFloor === f) { log(c, 'sys', `${m.n}倒下的地方後面，就是往下的路。`); explore(c, f, D.exploreNeed(f)); } } // 打完就能下去
 }
 // 激流：沖到下一層（下一層要是去不了——等級不夠、樓層主擋著——就只是被沖上岸，嗆了幾口水）

@@ -324,6 +324,7 @@ function defeat(c, a) {
     x.party.res = { n: G.n, title: G.title, secs: Math.round(f.t), total: Math.round(total), board: board.map((b) => ({ ...b, mine: String(b.cid) === String(x.id), cid: undefined })),
       last: lastName, lastMe, lastInterrupt: f.lastInterrupt || null, rank: tm.rank, teams: order.length, share: Math.round(share * 1000) / 10, exc: amount, earnedExc, loot: loot.map(([n, q]) => ({ n, q })), item, day, kills: S.kills, t: Date.now() };
     if (tm.rank === 1 && tm.d > 0) try { require('./feattp').onGoliathTop(x); } catch (e) { /* */ }
+    x.bossEcho = { day: P.today(), n: G.n, f: F, kind: 'gol' }; // 回地面再結一句（只敘事）
     H.run('charDirty', x);
   }
   const names = order.filter((tm) => tm.d > 0).map((tm) => tm.n);
