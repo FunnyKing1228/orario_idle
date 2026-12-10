@@ -14,7 +14,8 @@ const seeded = (s) => () => { s = (s * 1103515245 + 12345) % 2147483648; return 
   same = r1() === r2(); t('取名不吃亂數', same); }
 const all = [];
 for (const f of [1, 3, 5, 8, 12, 17, 22, 30, 40]) for (let i = 0; i < 300; i++) { const it = I.rollDrop(seeded(f * 1000 + i), f, true); if (it) all.push(it); }
-const plain = all.filter((x) => x.q !== 'myth' && x.q !== 'named');
+// 神匠／名品／紫裝套都有自己的名字與固定屬性，不走 dropnames 規則
+const plain = all.filter((x) => x.q !== 'myth' && x.q !== 'named' && x.q !== 'violet' && !x.vset);
 t('有掉落可以檢查', plain.length > 1000, plain.length);
 const base = (it) => (it.form ? null : I.baseName(it.slot, it.sub, it.band));
 t('名字結尾還是原本的種類', plain.every((it) => { const b = base(it); return !b || it.n.endsWith(b); }), plain.filter((it) => base(it) && !it.n.endsWith(base(it))).slice(0, 3).map((x) => x.n));

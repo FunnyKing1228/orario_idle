@@ -74,8 +74,9 @@ const findNpc = (x, id, out = []) => { if (x && typeof x === 'object') { if (x.i
   A.cmd('w_pick', { fam: 'takemikazuchi' }); D.cmd('w_pick', { fam: 'takemikazuchi' }); B.cmd('w_pick', { fam: 'hestia' });
   await sleep(1200);
   const dm0 = D.v.money, am0 = A.v.money;
-  A.cmd('buy', { n: 2 }); await sleep(900);
-  t('A 買藥只扣 A 的錢', A.v.money < am0 && D.v.money === dm0, `${am0}->${A.v.money} D ${dm0}->${D.v.money}`);
+  A.cmd('buy', { n: 2 });
+  for (let i = 0; i < 25 && !(A.v.money < am0); i++) await sleep(200); // 畫面推送可能被歌利亞／其他指令擠到後面
+  t('A 買藥只扣 A 的錢', A.v.money < am0 && D.v.money === dm0, `${am0}->${A.v.money} D ${dm0}->${D.v.money} errs=${A.errs.slice(-3).join('|')}`);
   // A 帶一位 NPC（同眷族），D 的畫面不該顯示成「跟你同行」
   A.cmd('p_roster'); await sleep(900);
   const npc = (A.v.px.roster || [])[0];

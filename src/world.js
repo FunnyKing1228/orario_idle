@@ -220,17 +220,18 @@ function roleOf(n) {
 // 能力總和預算：對齊「真實玩家中段」恩惠總量（scripts/npc_parity_sim.js）。
 // 隊友戰鬥走 engine.stats，與玩家同規、無 ALLY_K／職責暗修；這裡只決定面板能力預算。
 // NPC_SUM＝該級實戰基線（prog≈0）；NPC_SPAN＝本級偉業進度再加的量（prog 0→1）。
-const NPC_SUM = { 1: 980, 2: 2550, 3: 3900, 4: 5600, 5: 9000, 6: 13200, 7: 17500 };
-const NPC_SPAN = { 1: 320, 2: 500, 3: 700, 4: 950, 5: 1400, 6: 1800, 7: 2200 };
+const NPC_SUM = { 1: 1050, 2: 2620, 3: 3950, 4: 5600, 5: 9000, 6: 13300, 7: 17500 };
+const NPC_SPAN = { 1: 320, 2: 480, 3: 680, 4: 950, 5: 1400, 6: 1750, 7: 2200 };
 // 各武器的能力分配（參考 sim.js 機器人升級時的樣子）
 const ST_W = {
-  dagger: { str: .26, end: .12, dex: .3, agi: .3, mag: .02 }, sword: { str: .46, end: .24, dex: .22, agi: .06, mag: .02 },
-  heavy: { str: .52, end: .3, dex: .12, agi: .04, mag: .02 }, spear: { str: .36, end: .16, dex: .34, agi: .12, mag: .02 },
+  dagger: { str: .26, end: .12, dex: .3, agi: .3, mag: .02 }, sword: { str: .48, end: .22, dex: .22, agi: .06, mag: .02 },
+  heavy: { str: .52, end: .3, dex: .12, agi: .04, mag: .02 }, spear: { str: .38, end: .15, dex: .33, agi: .12, mag: .02 },
   bow: { str: .16, end: .1, dex: .46, agi: .26, mag: .02 }, staff: { str: .06, end: .16, dex: .22, agi: .08, mag: .48 },
-  fist: { str: .44, end: .2, dex: .12, agi: .22, mag: .02 },
+  fist: { str: .46, end: .18, dex: .12, agi: .22, mag: .02 },
 };
-const ST_P = { hot: { str: 1.15 }, proud: { str: 1.1, dex: 1.05 }, timid: { agi: 1.3, end: .9 }, serious: { end: 1.2 }, cold: { dex: 1.15 },
-  cunning: { agi: 1.15, dex: 1.05 }, gentle: { mag: 1.4, end: 1.1 }, friendly: { end: 1.1 }, greedy: { dex: 1.05 }, lazy: {} };
+// 個性偏重別太狠：serious 以前 end×1.2 會把劍士攻擊壓到玩家中段 9 折以下
+const ST_P = { hot: { str: 1.15 }, proud: { str: 1.1, dex: 1.05 }, timid: { agi: 1.3, end: .9 }, serious: { end: 1.1 }, cold: { dex: 1.15 },
+  cunning: { agi: 1.15, dex: 1.05 }, gentle: { mag: 1.4, end: 1.1 }, friendly: { end: 1.08 }, greedy: { dex: 1.05 }, lazy: {} };
 const WT_PARTY = { dagger: 'dagger', sword: 'sword', heavy: 'heavy', spear: 'spear', staff: 'mage', bow: 'spear', fist: 'dagger' };
 // 裝備品級倍率：1.0≈同級良品；≥1.25 稀有；≥1.5 極品。找人門路越高、等級越高 → 越好裝
 const GEAR_LVQ = { 1: 1.0, 2: 1.1, 3: 1.25, 4: 1.4, 5: 1.55, 6: 1.7, 7: 1.85 };
@@ -263,13 +264,14 @@ function npcStats(n) {
   for (const k of Object.keys(w)) w[k] *= (pm[k] || 1) * (.92 + hashK(n.id + k) * .16) * (rg[k] || 1);
   const tot = Object.values(w).reduce((a, b) => a + b, 0), st = {};
   for (const k of Object.keys(w)) st[k] = Math.round(sum * w[k] / tot);
-  // 主能力地板：升級門檻 D×(Lv−1) 再乘實戰係數（不是剛好卡在 500×(Lv−1)）
-  // 本級進度至少當 35% 算進地板，避免新收的家人主能力看起來像剛按升級
-  const top = Object.keys(st).sort((x, y) => st[y] - st[x])[0];
-  const trainTop = 1.18 + .04 * (lv - 1);
-  const progFloor = lv < 7 ? Math.max(prog, .35) : 0;
-  const floor = Math.round((LV_D * (lv - 1) + LV_D * .85 * progFloor) * trainTop * (1.0 + hashK(n.id + 'top') * .14) * (n.scout ? 1.04 : 1));
-  if (st[top] < floor) st[top] = floor;
+  // 主能力地板：灌在「武器主能力」上（不是灌在個性加成後最高的那圍）
+  // 以前 serious 的 end×1.2 會讓地板灌進耐久 → 劍士攻擊莫名偏低
+  const primary = (n.wt === 'staff' || n.role === 'heal') ? 'mag' : (n.wt === 'bow' ? 'dex' : 'str');
+  // 對齊玩家「本級中段主能力」：Lv 門檻 + 本級進度地板，避免 serious／種族偏重把攻擊吃掉
+  const trainTop = 1.22 + .045 * (lv - 1);
+  const progFloor = lv < 7 ? Math.max(prog, .42) : 0;
+  const floor = Math.round((LV_D * (lv - 1) + LV_D * .9 * progFloor) * trainTop * (1.0 + hashK(n.id + 'pri') * .12) * (n.scout ? 1.04 : 1));
+  if ((st[primary] || 0) < floor) st[primary] = floor;
   return st;
 }
 const LV_D = 500; // 升級要的能力（fun.js LV_STAT）
