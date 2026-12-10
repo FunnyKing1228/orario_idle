@@ -161,6 +161,7 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
   t('樓層主排行空提示', pui.includes('還沒有人打中牠') && pui.includes('出手後排行') && pui.includes('pempty'));
   t('稱號空提示', wui.includes('還沒有稱號') && wui.includes('手冊「稱號」') && wui.includes('pempty'));
   t('設施空提示', wui.includes('還沒蓋任何設施') && wui.includes('捐建') && wui.includes('pempty'));
+  t('眷族倉庫空提示', wui.includes('倉庫是空的') && wui.includes('家人狩獵') && wui.includes('搬回自己的倉庫') && wui.includes('pempty'));
   t('治療院空提示', wui.includes('現在沒有人受傷') && wui.includes('遠征帶傷') && wui.includes('pempty'));
   t('遠征計畫空提示', wui.includes('眷族最近沒有遠征的計畫') && wui.includes('pempty'));
   t('覺醒空提示', arts2.includes('經歷向的魔法都覺醒了') && arts2.includes('魔導書店') && arts2.includes('pempty'));
