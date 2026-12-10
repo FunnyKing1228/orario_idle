@@ -143,6 +143,13 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
   t('背包空提示', shop.includes('背包是空的') && shop.includes('打怪會掉裝備') && shop.includes('pempty'));
   t('素材空提示', shop.includes('素材倉庫是空的') && shop.includes('訂做裝備') && shop.includes('pempty'));
   t('強化空提示', shop.includes('現在沒有能強化的裝備') && shop.includes('商店貨不能強化') && shop.includes('pempty'));
-  t('樓層主排行空提示', pui.includes('還沒有人打中牠') && pui.includes('出手後排行') && pui.includes('pempty')); }
+  t('樓層主排行空提示', pui.includes('還沒有人打中牠') && pui.includes('出手後排行') && pui.includes('pempty'));
+  t('稱號空提示', wui.includes('還沒有稱號') && wui.includes('手冊「稱號」') && wui.includes('pempty'));
+  t('設施空提示', wui.includes('還沒蓋任何設施') && wui.includes('捐建') && wui.includes('pempty'));
+  t('治療院空提示', wui.includes('現在沒有人受傷') && wui.includes('遠征帶傷') && wui.includes('pempty'));
+  t('遠征計畫空提示', wui.includes('眷族最近沒有遠征的計畫') && wui.includes('pempty'));
+  t('覺醒空提示', arts2.includes('經歷向的魔法都覺醒了') && arts2.includes('魔導書店') && arts2.includes('pempty'));
+  t('裝備詳情空提示', shop.includes('點一件裝備看詳細') && shop.includes('分享到聊天') && shop.includes('pempty'));
+  t('討伐報名空提示', pui.includes('還沒有人報名') && pui.includes('先登記') && pui.includes('pempty')); }
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);

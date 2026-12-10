@@ -576,7 +576,7 @@
       if (my.lastDuel && my.lastDuel.scene) { const Dl = my.lastDuel; h += `<div class="cardh">上一場代表戰 <span class="dim small">第 ${Dl.day} 天・對 ${esc(Dl.aN)}</span></div>` + sceneHtml('dl' + Dl.id.replace(/\W/g, '_'), Dl.scene, { a: Dl.aN, b: Dl.bN }, 'b', '家人一個接一個上場：誰對上誰、誰打中了誰'); }
       if (v.world && v.world.xenos) h += `<div class="dim small">異端兒：${esc(v.world.xenos.tip)}${v.world.xenos.room ? `・${esc(v.world.xenos.room.who)}提過 B${v.world.xenos.room.f}「${esc(v.world.xenos.room.zn)}」` : ''}${v.world.xenos.quiet && v.world.xenos.quiet.length ? `・${v.world.xenos.quiet.map((f) => `B${f}`).join('、')}近來很安靜` : ''}${v.world.xenos.pend ? '・有人在地面找你' : ''}</div>`;
       h += whimHtml(v, town);
-      if (WH.allT) h += `<div class="cardh">稱號 <span class="dim small">${WH.allT.length}</span></div>` + (WH.allT.length ? `<div class="small">${WH.allT.map((x) => `<b class="gold">「${esc(x.t)}」</b><span class="dim">${esc(x.n)}</span>`).join('・')}</div>` : '<div class="dim small">還沒有。（手冊「稱號」有各種拿法）</div>');
+      if (WH.allT) h += `<div class="cardh">稱號 <span class="dim small">${WH.allT.length}</span></div>` + (WH.allT.length ? `<div class="small">${WH.allT.map((x) => `<b class="gold">「${esc(x.t)}」</b><span class="dim">${esc(x.n)}</span>`).join('・')}</div>` : '<div class="dim small pempty">還沒有稱號。手冊「稱號」寫了各種拿法（遠征、護衛、黑角、失物招領等）。</div>');
       if (WH.titles && WH.titles.length) h += `<div class="cardh">你的二つ名</div>` + WH.titles.map((t) => `<div class="small">Lv.${t.lv}：<b class="gold">『${esc(t.t)}』</b><span class="dim">（${esc(t.r)}）第 ${t.day} 天的神會</span></div>`).join('');
       else h += '<div class="cardh">你的二つ名</div><div class="dim small pempty">還沒有。神會時升級的冒險者會拿到二つ名。</div>';
     } else if (famSub === 'mem') {
@@ -602,7 +602,7 @@
       if (my.exp) h += `<div class="wtile hot"><b>【遠征】${esc(my.n)}明天出發，目標第 ${my.exp.target} 層</b>${my.exp.done ? '<span class="green small">已登記後援</span>' : `<button class="btn small" data-wa="w_exp" ${dis(!my.exp.ok || !town, !town ? '要在地面才能做' : '要 Lv.2 以上，身上有 10 瓶藥水')}>出 10 瓶藥水當後援</button>`}<span class="dim small">Lv.2 以上・回來分戰利品</span></div>`;
       const px = pexpHtml(v, town);
       h += px; // 公會的求救單搬到城市的懸賞板（使用者 12-08）
-      if (!px && !my.exp) h += '<div class="dim small">眷族最近沒有遠征的計畫。</div>';
+      if (!px && !my.exp) h += '<div class="dim small pempty">眷族最近沒有遠征的計畫。大眷族會自己募集；小眷族可在眷族頁看遠征／帶隊。</div>';
     } else if (famSub === 'rep') h += repHtml(v, my, town);
     return h;
   }
@@ -691,7 +691,7 @@
       const U = my.upkeep, T = my.tax;
       h += `<div class="cardh">開銷 <span class="dim small">都從眷族資金付</span></div><div class="wledger">`;
       h += `<div class="wlrow now"><span>設施維護費</span><span class="sp"></span><b class="orange">₣${fmt(U.tot)}</b><span class="dim">／每個世界日</span></div>`;
-      h += U.list.length ? U.list.map((x) => `<div class="wlrow small"><span class="dim">${esc(x.n)} Lv.${x.lv}</span><span class="sp"></span><span>₣${fmt(x.v)}</span></div>`).join('') : '<div class="dim small">還沒蓋任何設施。</div>';
+      h += U.list.length ? U.list.map((x) => `<div class="wlrow small"><span class="dim">${esc(x.n)} Lv.${x.lv}</span><span class="sp"></span><span>₣${fmt(x.v)}</span></div>`).join('') : '<div class="dim small pempty">還沒蓋任何設施。上面可捐建訓練場、廚房、倉庫等；蓋好會改日常。</div>';
       if (U.due) h += `<div class="wlrow red"><span>欠著的維護費</span><span class="sp"></span><b>₣${fmt(U.due)}</b><span class="small">（藥房、鍛冶場的配給停了；資金夠了，下一個世界日會先補上）</span></div>`;
       if (U.last) h += `<div class="wlrow small dim"><span>第 ${U.last.d} 天</span><span class="sp"></span><span>實際付了 ₣${fmt(U.last.paid)}</span></div>`;
       if (T) {
@@ -706,7 +706,7 @@
       const X = my.expn, tot = X.hurt.reduce((a, n) => a + n.v, 0);
       h += `<div class="cardh">其他開銷 <span class="dim small">先從眷族資金付，不夠再從你身上</span></div>`;
       h += `<div class="grow"><div><b>宴會</b> <span class="dim small">在醉鹿亭包下整層樓，全家對你的好感 +${X.feastAff}。每 7 天一次。</span></div><div class="gact"><button class="btn small" data-wa="w_feast" ${dis(!town || X.feastIn > 0 || !my.npcs.length, !town ? '要在地面' : !my.npcs.length ? '家裡還沒有人' : `${X.feastIn} 天後才能再辦`)}>辦宴會 ₣${fmt(X.feast)}</button></div></div>`;
-      h += `<div class="grow"><div><b>治療院</b> <span class="dim small">把受傷的家人送去迪安凱特的治療院，馬上康復。價錢看等級和還要躺多久。</span>${X.hurt.length ? X.hurt.map((n) => `<div class="row small"><span>${esc(n.n)}（Lv.${n.lv}・還要躺 ${n.rest} 小時）</span><span class="sp"></span><button class="btn small" data-wa="w_heal" data-wid="${esc(n.id)}" ${dis(!town, '要在地面')}>₣${fmt(n.v)}</button></div>`).join('') : '<div class="dim small">現在沒有人受傷。</div>'}</div>${X.hurt.length > 1 ? `<div class="gact"><button class="btn small" data-wa="w_heal" ${dis(!town, '要在地面')}>全部 ₣${fmt(tot)}</button></div>` : ''}</div>`;
+      h += `<div class="grow"><div><b>治療院</b> <span class="dim small">把受傷的家人送去迪安凱特的治療院，馬上康復。價錢看等級和還要躺多久。</span>${X.hurt.length ? X.hurt.map((n) => `<div class="row small"><span>${esc(n.n)}（Lv.${n.lv}・還要躺 ${n.rest} 小時）</span><span class="sp"></span><button class="btn small" data-wa="w_heal" data-wid="${esc(n.id)}" ${dis(!town, '要在地面')}>₣${fmt(n.v)}</button></div>`).join('') : '<div class="dim small pempty">現在沒有人受傷。家人在地城倒下或遠征帶傷回來時，會出現在這裡。</div>'}</div>${X.hurt.length > 1 ? `<div class="gact"><button class="btn small" data-wa="w_heal" ${dis(!town, '要在地面')}>全部 ₣${fmt(tot)}</button></div>` : ''}</div>`;
       if (X.spent.length) h += `<div class="dim small">最近：${X.spent.map((e) => `第 ${e.d} 天 ${esc(e.k)} ₣${fmt(e.v)}`).join('・')}</div>`;
     }
     if (!my.big && (my.ledger.length || my.npcs.length)) {

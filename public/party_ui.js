@@ -184,7 +184,7 @@ OI.openPartyForm = () => openForm();
     let h = `<div class="bth"><b>樓層主・${esc(x.n)}</b><span class="sp"></span><span class="small dim">${esc(x.where)}</span></div>`;
     if (x.alive) {
       h += `<div class="small">${x.fighting ? `<span class="red">現在有 ${x.fighting} 人正在跟牠打</span>` : '盤踞在大廳中央，擋住通往第 18 層的路。'}${x.hp < 100 ? `（HP ${x.hp}%）` : ''}</div>`;
-      h += `<div class="small dim">討伐隊：${x.signup.length ? x.signup.map(esc).join('、') : '還沒有人報名'}</div>`;
+      h += `<div class="small dim">討伐隊：${x.signup.length ? x.signup.map(esc).join('、') : '<span class="pempty">還沒有人報名——下面可先登記，打不打隨你</span>'}</div>`;
       h += `<div class="row">${x.signed ? '<button class="btn small" data-ba="b_unsign">取消報名</button>' : `<button class="btn small gold" data-ba="b_signup" ${v.lv < 2 ? 'disabled title="公會規定：Lv.2 以上"' : ''}>報名討伐隊</button>`}
         <span class="small dim">${v.lv < 2 ? '公會規定 Lv.2 以上才能報名。' : '報名只是登記，打不打、什麼時候打都由你。第一次報名有三瓶藥水。'}</span></div>`;
     } else {
