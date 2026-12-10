@@ -1065,10 +1065,11 @@ function hitPlayer(c, m, p, rel, o) {
     const s = Math.min(d, a.st.shield.v); a.st.shield.v -= s; d -= s; note += `（護盾擋下 ${Math.round(s)}）`;
     if (a.st.shield.v <= 0) delete a.st.shield;
   }
-  // 魔力盾：每段都可擋（額度吃精神力），熟練度只算第一下
+  // 魔力盾：擋傷％與效率都隨熟練升（eff=7.5×M；I 時 1 點擋 3）。同傷耗魔不因升階變多；熟練度只算第一下
   if (has(c, 's_ward') && a.mp >= 1 && d > 0) {
     if (first) X(c, 's_ward');
-    const s = Math.min(d * .5 * M(c, 's_ward'), a.mp * 3); a.mp -= s / 3; d -= s; note += `（魔力盾擋下 ${Math.round(s)}）`;
+    const wm = M(c, 's_ward'), eff = 7.5 * wm;
+    const s = Math.min(d * .5 * wm, a.mp * eff); a.mp -= s / eff; d -= s; note += `（魔力盾擋下 ${Math.round(s)}）`;
   }
   if (a.chant && has(c, 'x_bc') && a.mp >= 1 && d > 0) { const s = Math.min(d * .25 * M(c, 'x_bc'), a.mp * 2); a.mp -= s / 2; d -= s; }
   if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .6 * M(c, 'g_ks_venge'), (a.venge || 0) + d * (guard ? 2 : 1));

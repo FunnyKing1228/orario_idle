@@ -350,7 +350,7 @@ const STYLES = {
     s_edge:    { t: 2, col: 'a', n: '魔刃',       k: '魔力加武技', u: '武技', req: ['s_infuse'], x: 's2', d: '武技傷害加上魔力（每 100 魔力 +{12}%）。' },
     s_arc:     { t: 2, col: 'a', n: '屬性看破',   k: '附魔追弱點', u: '換成弱點', req: ['s_infuse'], x: 's2', d: '附魔時，普攻自動換成目標弱的屬性（從你會的魔法裡挑）；附魔次數 +{#2}。' },
     s_echo:    { t: 2, col: 'c', n: '餘韻',       k: '魔法殺→回魔', u: '觸發', req: ['s_quick', 's_flow'], d: '魔法打倒怪物時退回 {50}% 精神力。' },
-    s_ward:    { t: 2, col: 'b', n: '魔力盾',     k: '用魔力擋', u: '擋傷害', req: ['s_flow'], d: '被打中時用精神力擋傷害（1 點擋 3 點，最多擋 {50}%）。' },
+    s_ward:    { t: 2, col: 'b', n: '魔力盾',     k: '用魔力擋', u: '擋傷害', req: ['s_flow'], d: '被打中時用精神力擋傷害（1 點擋 {7.5} 點，最多擋 {50}%）。' },
     s_rune:    { t: 3, col: 'a', n: '符文劍',     k: '普攻帶魔法', u: '觸發', req: ['s_edge', 's_arc'], d: '普攻有 {20}% 機率觸發第一格魔法的屬性追擊（×0.6，不花精神力）。' },
     s_double:  { t: 3, col: 'c', n: '雙重施法',   k: '瞬發＋普攻', u: '觸發', req: ['s_quick', 's_echo'], d: '瞬發魔法放完後，{100}% 機率立刻再普攻一次。' },
     s_burn:    { t: 3, col: 'b', n: '精神燃燒',   k: '不會 Mind Down', u: '觸發', req: ['s_ward'], d: 'Mind Down 時 {100}% 機率不會昏倒，改成扣 20% 最大 HP。' },
@@ -446,7 +446,7 @@ const MX = {
   y_marked: 3000, y_warcry: 300, y_holyfire: 3000, y_holyblade: 5000, y_stormfield: 300, y_unbroken: 1500, y_spiritvolley: 3000, y_mirage: 600, z_bastion: 1500, z_bladestorm: 1500,
   // 每一下、每一隻都會算的
   a_ambush: 28000, a_cap: 32000, a_chain: 32000, a_feint: 32000, b_charge: 27000, b_lust: 24000, r_prey: 20000, r_snare: 25000,
-  s_flow: 23000, s_ks_magic: 22000, b_ks_thirst: 20000, r_ks_snipe: 15000, s_ward: 9000, r_hunt: 10000, r_eye: 6500, g_stagger: 6400,
+  s_flow: 23000, s_ks_magic: 22000, b_ks_thirst: 20000, r_ks_snipe: 15000, s_ward: 3600, r_hunt: 10000, r_eye: 6500, g_stagger: 6400,
   g_grudge: 5000, s_edge: 5000, x_br: 5000, g_vigor: 5000, b_thick: 4000, b_frenzy: 4000, s_quick: 3000, s_infuse: 3000, a_exec: 3000,
   // 施法、武技、擋下
   c_ks_flood: 3500, c_ks_free: 2800, s_rune: 2500, c_parallel: 2200, c_ward: 2200, c_short: 2000, r_trap: 5000, g_ks_venge: 2000,
