@@ -70,8 +70,8 @@ const CX = { noGap: 2,
   // 有空間時至少再深 minPush 層（缺治療略保守用 2）；上限只吃 PEXP.maxAhead，單次不會一路衝到底。
   // 12-10：遠征是練手機會——不再用公會個人等級門檻硬擋目標深度（風險可接受；指揮官仍可口頭提醒）。
   minPush: 3,
-  // 12-10：不要電梯式直達最深——從上次最深回退 back 層起清；已知層磨練／下令較快，再一層層推到新 to。
-  back: 5, trainKnown: 2, gapKnown: 10 };
+  // 不要電梯直達：從上次最深回退 back 層起清。熟路比初探快，但不能快到「跟沒待差不多」（舊 2 隻／10 秒太搶）。
+  back: 5, trainKnown: 4, gapKnown: 16 };
 // 個人走樓梯的公會門檻（fun.js GATE；遠征訂目標／途中不硬擋，只當指揮官勸告用）
 const GATE = [[49, 5], [37, 4], [19, 3], [13, 2]];
 const gateMax = (lv) => { let m = D.MAX_FLOOR; for (const [f, need] of GATE) if (lv < need) m = Math.min(m, f - 1); return m; };
@@ -141,7 +141,7 @@ function judge(c) {
   const lvTxt = lvs[0] === lvs[lvs.length - 1] ? `清一色 Lv.${lvs[0]}` : `主力 Lv.${Math.round(avg)}、最高 Lv.${lvs[0]}`;
   const read = to - Math.round(real), mood = heal === 0 ? '「名單上沒有治療。這次不能推太深，靠換班硬撐。」' : read >= 2 ? '「這次一次多推幾層。」' : read <= -2 ? '「保險起見，這次不要太深。」' : '「差不多就是這樣。」';
   const route = start < mf
-    ? `「不直達最深——從 B${start} 起清熟路（走快一點），再一層層推到 B${to}。」`
+    ? `「不直達最深——從 B${start} 起清熟路（比初探快一點，仍要過層），再一層層推到 B${to}。」`
     : `「從 B${start} 往下推，目標 B${to}。」`;
   const guildCap = gateMax(c.lv || 1);
   const pace = aim > hi || to < Math.round(aim) ? `「不過補給節奏這次只訂到 B${hi}。」` : '';
@@ -171,7 +171,7 @@ function go(c) {
   d.cxPlan = null;
   // 不電梯直達最深：從上次最深回退後的 start 進場，再一層層清上去（x.from＝出發時最深，lead 用來分辨熟路）
   const start = J.start != null ? J.start : startOf(J.mf);
-  H.api.log(c, 'feat', `【遠征】${J.cmN}：「出發。跟緊我。」——全隊先往 B${start}，熟路快走，再推到 B${J.to}。`);
+  H.api.log(c, 'feat', `【遠征】${J.cmN}：「出發。跟緊我。」——全隊先往 B${start}，熟路仍要清過，再推到 B${J.to}。`);
   const E = require('./engine'), f = Math.min(c.maxFloor || 1, start), z = huntZone(f);
   let er = E.goDungeon(c, f, z);
   if (er && f > D.BOSS_FLOOR && !require('./boss').passable()) {
