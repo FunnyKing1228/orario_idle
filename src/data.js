@@ -759,11 +759,17 @@ const MON_SPD_K = (f) => {
   return k;
 };
 // 怪物普攻／蓄力拆成幾段（硬殼每下封頂；多段各自結算才能磨穿）
-// 淺層幾乎不拆；B30+／高敏／swarm／精英較容易連擊；樓層主／首領最多輕拆兩段。
+// 淺層幾乎不拆；B30+／高敏／swarm／精英較容易連擊；樓層主跟同層精英一樣拆（連擊磨硬殼）。
 function monHitSegs(m, f) {
   f = Math.max(1, f | 0);
   if (!m) return 1;
-  if (m.ext || m.boss) return f >= 40 ? 2 : 1;
+  if (m.ext || m.boss) {
+    // 樓層主：至少不輸同層精英；深層四連，讓硬殼／hitCap 真的要靠連擊磨
+    if (f >= 40) return 4;
+    if (f >= 27) return 3;
+    if (f >= 17) return 2;
+    return 2;
+  }
   if (m.rare && !m.elite && !m.named) return 1;
   const tags = m.tags || (MON[m.k] && MON[m.k].tags) || [];
   const spd = m.spd || 0;
@@ -781,6 +787,27 @@ function monHitSegs(m, f) {
   if (elite && f >= 20) n = Math.max(n, f >= 30 ? 3 : 2);
   if (tags.includes('berserk') && f >= 30) n = Math.max(n, 2);
   return Math.min(4, n);
+}
+// 同層普通怪的目標強度（對齊 monK 的 mid／deep 倍率）；樓層主以此為底再加碼
+function trashTarget(f) {
+  f = Math.max(1, f | 0);
+  const deep = { 16: [2.2, 1.2], 17: [2.8, 1.35], 18: [3.5, 1.5] }[f] || (f >= 19 ? [3.5 * .55, 1.5] : [1, 1]);
+  const mid = f >= 13 ? 1.08 : 1;
+  const rh = [.45, .62, .82][f - 1] || 1, ra = [.6, .75, .9][f - 1] || 1;
+  return { hp: MON_HP(f) * rh * mid * deep[1], atk: MON_ATK(f) * ra * deep[0] };
+}
+// 樓層主數值：血／攻跟同層小怪曲線走，單下攻至少約 3× 小怪，血量維持 raid 壓倒性（以前深層王攻／血被小怪反超）
+function lordStats(f) {
+  f = Math.max(1, f | 0);
+  const t = trashTarget(f);
+  const hpK = f <= 17 ? 100 : f <= 27 ? 85 : f <= 37 ? 70 : f <= 49 ? 50 : 42;
+  const atkK = 3.25;
+  return {
+    hp: Math.round(t.hp * hpK),
+    atk: Math.round(t.atk * atkK * 10) / 10,
+    def: Math.round(55 * floorK(f) * deepDefK(f)),
+    hitCap: .12, // 跟黑角同套：單段封頂，連擊才能磨硬殼
+  };
 }
 const STRATA_JUMP = (f) => (f >= 25 ? 1.15 : 1) * (f >= 37 ? 1.2 : 1) * (f >= 49 ? 1.2 : 1) * (f >= 51 ? 1.18 : 1);
 // 目標 HP：B1–18 照舊；B19–30 仍 ×1.08／層；B31 起改 ×1.125／層；B41 起再 ×1.05／層（抗秒怪，仍要喝藥而非軟鎖）
@@ -868,4 +895,4 @@ const CRAFT_Q = {
   named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
 };
 
-module.exports = { MON_SPD_K, monHitSegs, deepK, deepPack, deepDefK, deepTeleK, deepGapK, growStripK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { MON_SPD_K, monHitSegs, trashTarget, lordStats, deepK, deepPack, deepDefK, deepTeleK, deepGapK, growStripK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };

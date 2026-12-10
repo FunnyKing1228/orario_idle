@@ -71,10 +71,9 @@ const LINES = {
 };
 
 // ---------------- 深層樓層主（全城 raid，同歌利亞）----------------
-// B27／37／49：共用 HP、誰打倒都行、重生前全城可過。數值拉到多人討伐尺度（個人巢已廢）。
-// 難度備註（2026-12-09）：初版 20／40／70 萬偏鬆（雙頭攻擊還低於歌利亞）。
-// 對齊歌利亞 15 萬／atk280 的全城戰體感，並依原作階梯拉高：雙頭約 ×3、烏戴歐斯 ×6、巴洛爾 ×12。
-// 目標：頂裝 3～4 人約 25～45 分鐘；中等裝打不動或磨很久。未跑長時 sim，依舊個人巢擊殺時間＋歌利亞基準推估。
+// B27／37／49／60：共用 HP、誰打倒都行、重生前全城可過。
+// 2026-12-10：固定表已被同層小怪曲線反超（深層王攻／血輸小怪）→ 載入時用 data.lordStats 重算。
+// 血／攻跟 MON 曲線走且明顯高過同層小怪；hitCap＋連擊磨硬殼（壓力至少不輸黑角）。
 const AMPHIS_RAID = {
   f: 27, zone: 'lair', k: 'amphis', feat: 'amphis',
   n: '雙頭水蛇', lv: 32, title: '大瀑布的雙頭',
@@ -200,10 +199,10 @@ const VOIDGAZE_RAID = {
 const SHARED_LORDS = { 27: AMPHIS_RAID, 37: UDAEUS_RAID, 49: BALOR_RAID, 60: VOIDGAZE_RAID };
 
 // ---------------- 歌利亞（B17 嘆息大廳的樓層主）----------------
-// 全伺服器共用一隻；HP 共用，傷害累加。數值是「Lv.2～3 的四人隊伍」的強度（sim 校準）
+// 全伺服器共用一隻；HP 共用，傷害累加。hp／atk／def 在檔案末用 lordStats(17) 覆寫。
 const GOLIATH = {
   n: '歌利亞', lv: 22, title: '嘆息之壁的巨人',
-  hp: 150000, atk: 280, def: 100, spd: 60, dex: 200, // 2026-12-07 使用者：太簡單（Lv3 短刀輕鬆打）。原本 60000/105/40
+  hp: 150000, atk: 280, def: 100, spd: 60, dex: 200, // 佔位；載入後 lordStats 覆寫
   respawnDays: 14,          // 被打倒後幾個世界日重生
   // 回血：每秒回最大 HP 的比例。戰鬥中（有人在打）、沒人在打（撤退或全滅之後）、第三階段的蒸氣再生
   regen: { fight: .0015, idle: .02, steam: .1 },
@@ -295,5 +294,13 @@ const SIM_ALLIES = [
   { id: 'sim_b', n: '模擬後衛', wt: 'spear', role: 'back', pers: 'cold' },
   { id: 'sim_c', n: '模擬治療', wt: 'mage', role: 'heal', pers: 'gentle' },
 ];
+
+// 套用同層小怪曲線的樓層主強度（含 hitCap）；存檔 maxhp 會在 boss／raidboss.norm 對齊
+(function applyLordCurve() {
+  const D = require('./data');
+  const patch = (G, f) => { const s = D.lordStats(f); G.hp = s.hp; G.atk = s.atk; G.def = s.def; G.hitCap = s.hitCap; G.f = G.f || f; };
+  patch(GOLIATH, 17);
+  for (const G of Object.values(SHARED_LORDS)) patch(G, G.f);
+})();
 
 module.exports = { PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, ALLY_K, DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES, GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES };

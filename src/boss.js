@@ -43,7 +43,12 @@ let DIR = null;
 
 function norm(s) {
   const o = { ...fresh(), ...(s && typeof s === 'object' ? s : {}) };
-  o.maxhp = G.hp; o.hp = clamp(Number(o.hp) || 0, 0, o.maxhp); if (o.alive && o.hp <= 0) o.hp = o.maxhp;
+  const oldMax = Math.max(1, Number((s && s.maxhp) || o.maxhp) || G.hp);
+  const oldHp = Number((s && s.hp) != null ? s.hp : o.hp);
+  o.maxhp = G.hp;
+  // 曲線重算後：血量照「舊百分比」換算，避免存檔突然只剩一絲血或溢出血條
+  o.hp = clamp(Math.round((Number.isFinite(oldHp) ? oldHp : o.maxhp) / oldMax * o.maxhp), 0, o.maxhp);
+  if (o.alive && o.hp <= 0) o.hp = o.maxhp;
   o.phase = clamp(Math.floor(o.phase) || 0, 0, G.phases.length - 1);
   o.hist = Array.isArray(o.hist) ? o.hist.slice(-10) : []; o.signup = Array.isArray(o.signup) ? o.signup : []; o.got = o.got && typeof o.got === 'object' ? o.got : {};
   if (o.fight && (typeof o.fight !== 'object' || typeof o.fight.dmg !== 'object')) o.fight = null;
@@ -52,7 +57,7 @@ function norm(s) {
 const phase = () => G.phases[S.phase];
 function mkM() {
   M = { id: -1700, k: 'goliath', n: G.n, ext: 'boss', boss: 1, lv: G.lv, hp: S.hp, maxhp: S.maxhp, atk: G.atk * phase().atkK, def: G.def, spd: G.spd, dex: G.dex,
-    val: 0, atb: 0, age: 0, st: {}, ag: { _c: 'x' }, ch: null };
+    val: 0, atb: 0, age: 0, st: {}, ag: { _c: 'x' }, ch: null, hitCap: G.hitCap || .12 };
   T = null; atkT = G.atkGap; resetTimers(.5);
   return M;
 }

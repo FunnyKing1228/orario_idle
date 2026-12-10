@@ -26,8 +26,9 @@ const equipShell = (c) => {
   t('B30 高敏至少 3', D.monHitSegs({ spd: 100, tags: ['swarm'] }, 32) >= 3);
   t('B45 精英／快可到 4', D.monHitSegs({ spd: 110, elite: 1 }, 45) === 4);
   t('稀有不拆', D.monHitSegs({ spd: 200, rare: 1 }, 50) === 1);
-  t('樓層主淺層 1', D.monHitSegs({ ext: 1, spd: 80 }, 20) === 1);
-  t('樓層主深層輕拆 2', D.monHitSegs({ ext: 1, spd: 80 }, 42) === 2);
+  t('樓層主 B17 兩連', D.monHitSegs({ ext: 1, spd: 80 }, 17) === 2);
+  t('樓層主 B27 三連', D.monHitSegs({ ext: 1, spd: 80 }, 27) === 3);
+  t('樓層主 B40+ 四連', D.monHitSegs({ ext: 1, spd: 80 }, 42) === 4);
 }
 
 // —— 硬殼：等總傷下多段 > 單段 ——

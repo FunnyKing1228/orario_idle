@@ -1040,6 +1040,8 @@ function hitPlayer(c, m, p, rel, o) {
     d = Math.max(1, base + (si < rem ? 1 : 0));
   }
   if (crit) d *= 1.5;
+  // hitCap 先卡毛傷，再乘格擋／姿態——不然樓層主這種高攻會讓防禦姿態完全沒差（兩邊都貼滿 cap）
+  if (m.hitCap) d = Math.min(d, p.maxhp * m.hitCap); // Y3 特別種／黑角／樓層主
   const blk = !mag && rnd() < blockP, pre = d;
   if (blk) { d *= fort ? .15 : .3; if (fort) X(c, 'g_ks_fort'); if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; }
   let k = 1 - p.dr;
@@ -1053,7 +1055,6 @@ function hitPlayer(c, m, p, rel, o) {
   if (first && rel && has(c, 'g_brace')) { k *= 1 - .35 * M(c, 'g_brace'); X(c, 'g_brace'); }
   if (first && a.chant && has(c, 'c_ward')) { k *= 1 - .4 * M(c, 'c_ward'); X(c, 'c_ward'); }
   d = Math.max(1, d * k);
-  if (m.hitCap) d = Math.min(d, p.maxhp * m.hitCap); // Y3 特別種：一擊最多打掉這麼多（不會被秒掉）
   const raw = d;
   let note = '';
   if (on(a.st, 'summon') && a.st.summon.kind === 'tank' && a.st.summon.hp > 0 && rnd() < .4) { // 冰之守衛
@@ -1089,12 +1090,11 @@ function hitPlayer(c, m, p, rel, o) {
       d = take;
     } else d = Instant.single(p.maxhp, d);
   }
-  // 神匠硬殼：最後封頂（競技場未進化 18%、進化 12%；一般 12%/10%）；樓層主無視
+  // 神匠硬殼：最後封頂（競技場未進化 18%、進化 12%；一般 12%/10%）；樓層主也吃硬殼，靠連擊／hitCap 磨穿
   if (E.PAS(c, 'shell')) {
     const evo = E.PASe(c, 'shell2'), az = E.areaHere(c) || {};
     const cap = evo ? (az.arena ? .12 : .10) : (az.arena ? .18 : .12);
-    if (m.ext) { if (d > p.maxhp * cap) note += '（硬殼擋不住樓層主）'; }
-    else d = Math.min(d, Math.round(p.maxhp * cap));
+    d = Math.min(d, Math.round(p.maxhp * cap));
   }
   if (E.PAS(c, 'tide') && d > 0) a.tide = Math.min(E.PASe(c, 'tide2') ? 4 : 3, (a.tide || 0) + 1); // 神匠：潮汐／深層（存起來）
   if (E.PAS(c, 'mirror') && d > 0 && !m.ext && c.mons.includes(m) && m.hp > 0) { const rf = Math.min(m.hp, Math.round(d * (E.PASe(c, 'mirror2') ? .22 : .15))); m.hp -= rf; note += `（鏡晶彈回 ${fmt(rf)}）`; if (m.hp <= 0) E.kill(c, m); } // 神匠：鏡晶／深層
