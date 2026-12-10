@@ -11,7 +11,10 @@ H.run('worldLoad', process.env.DATA_DIR, world); WM.ensure();
 const W = WM.W, N = WM._name, A = WM._api();
 c.wd.god = 'hestia';
 
-t('EAST 池夠大', WD.EAST.length >= 40, WD.EAST.length);
+t('東方姓×名池夠大', WD.EAST_FAM.length >= 50 && WD.EAST_GIVEN.length >= 50 && WD.EAST_FAM.length * WD.EAST_GIVEN.length >= 2500, [WD.EAST_FAM.length, WD.EAST_GIVEN.length]);
+t('西式名・姓池夠大', WD.GIVEN.length >= 80 && WD.FAMILY.length >= 50, [WD.GIVEN.length, WD.FAMILY.length]);
+t('二つ名武器名詞夠多', Object.values(WD.TITLE.noun).every((a) => a.length >= 18), Object.fromEntries(Object.entries(WD.TITLE.noun).map(([k, a]) => [k, a.length])));
+t('二つ名形容／中二夠多', Object.values(WD.TITLE.adj).every((a) => a.length >= 6) && WD.TITLE.chuuni.length >= 28, [WD.TITLE.chuuni.length, Object.fromEntries(Object.entries(WD.TITLE.adj).map(([k, a]) => [k, a.length]))]);
 {
   const alive = W.npcs.filter((n) => n && n.n && n.st !== 'dead');
   const names = alive.map((n) => n.n);

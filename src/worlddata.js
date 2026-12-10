@@ -980,17 +980,37 @@ const NPCS = [
   ['n51', '無名的女人', 'thanatos', 2, 'staff', 'cold', '只有在冒險者失蹤的地方才會被目擊', '……', null, null],
 ];
 
-// 公會登錄的新人：名字的字庫
-const GIVEN = ['亞倫', '貝絲', '柯林', '黛西', '艾略特', '芬恩斯', '葛蕾絲', '哈利', '艾薇', '傑克', '琪拉', '里昂', '瑪雅', '諾亞', '奧莉', '彼得', '奎妮', '羅伊', '莎拉', '提姆', '烏娜', '文斯', '溫蒂', '薩克', '伊芙', '柔伊', '亞當', '布蘭', '卡拉', '德克', '艾瑪', '佛雷', '吉兒', '霍爾', '伊恩', '茱莉', '凱爾', '露西', '馬汀', '妮娜', '奧文', '菲比', '蓋文', '海倫', '伊萊', '裘德', '凱薩', '莉娜', '馬克', '諾拉', '奧斯卡', '珮拉', '昆恩', '莉亞', '賽門', '塔莎', '尤里', '薇拉'];
-const FAMILY = ['史密斯', '布朗', '格雷', '懷特', '伍德', '希爾', '庫克', '貝克', '史東', '霍克', '費雪', '泰勒', '米勒', '卡特', '帕克', '班尼特', '杜爾', '芬奇', '葛林', '羅賓', '沃克', '克萊', '諾斯', '菲爾德', '萊特', '布萊克', '蕭', '摩爾', '瑞德', '藍恩', '福斯特', '哈特', '威爾斯', '佩吉'];
-const EAST = [
-  ['桐生', '朔'], ['水瀨', '楓'], ['柊', '一馬'], ['真壁', '凜'], ['九條', '湊'], ['葛城', '雪乃'], ['早瀨', '迅'], ['神樂', '鈴'],
-  ['霧島', '蓮'], ['白峰', '陽'], ['黑川', '夜'], ['蒼井', '優'], ['橘', '詩織'], ['藤原', '隼'], ['高遠', '葵'], ['伊吹', '涼'],
-  ['七瀨', '遙'], ['月島', '新'], ['秋月', '澪'], ['天野', '光'], ['星野', '翼'], ['雨宮', '透'], ['遠野', '志織'], ['神崎', '麗'],
-  ['朝倉', '南'], ['西園寺', '玲'], ['東雲', '朔'], ['北原', '結'], ['南條', '涼'], ['松風', '颯'], ['櫻井', '奈'], ['梅原', '誠'],
-  ['竹內', '響'], ['森下', '悠'], ['川上', '凪'], ['石川', '蒼'], ['渡邊', '亮'], ['神代', '朔'], ['雪村', '葵'], ['火野', '紅'],
-  ['水無月', '藍'], ['風間', '烈'], ['雷堂', '迅'], ['氷室', '凛'], ['花京院', '典'], ['御影', '玲'], ['御子柴', '京'], ['白銀', '圭'],
+// 公會登錄的新人：名字的字庫（西式名・姓 組合；東方姓×名 組合）
+const GIVEN = [
+  '亞倫', '貝絲', '柯林', '黛西', '艾略特', '芬恩斯', '葛蕾絲', '哈利', '艾薇', '傑克', '琪拉', '里昂', '瑪雅', '諾亞', '奧莉', '彼得', '奎妮', '羅伊', '莎拉', '提姆',
+  '烏娜', '文斯', '溫蒂', '薩克', '伊芙', '柔伊', '亞當', '布蘭', '卡拉', '德克', '艾瑪', '佛雷', '吉兒', '霍爾', '伊恩', '茱莉', '凱爾', '露西', '馬汀', '妮娜',
+  '奧文', '菲比', '蓋文', '海倫', '伊萊', '裘德', '凱薩', '莉娜', '馬克', '諾拉', '奧斯卡', '珮拉', '昆恩', '莉亞', '賽門', '塔莎', '尤里', '薇拉',
+  '艾登', '布萊安', '克洛伊', '狄倫', '艾拉', '菲利克斯', '吉娜', '雨果', '艾拉絲', '喬許', '凱特', '里歐', '蜜拉', '奈特', '奧莉薇', '保羅', '莉薇', '賽巴斯', '蒂娜', '烏爾',
+  '薇拉莉', '韋恩', '夏恩', '優娜', '扎克', '艾莉絲', '班', '賽琳', '丹', '艾薇兒', '法蘭克', '葛蕾', '漢娜', '伊芙琳', '傑瑞德', '凱拉', '勞拉', '梅森', '妮可', '歐文',
 ];
+const FAMILY = [
+  '史密斯', '布朗', '格雷', '懷特', '伍德', '希爾', '庫克', '貝克', '史東', '霍克', '費雪', '泰勒', '米勒', '卡特', '帕克', '班尼特', '杜爾', '芬奇', '葛林', '羅賓',
+  '沃克', '克萊', '諾斯', '菲爾德', '萊特', '布萊克', '蕭', '摩爾', '瑞德', '藍恩', '福斯特', '哈特', '威爾斯', '佩吉',
+  '亞岱爾', '貝爾', '克萊恩', '戴維斯', '艾文斯', '福克斯', '高登', '杭特', '瓊斯', '金恩', '藍伯特', '馬什', '奈特', '普萊斯', '昆西', '羅斯', '史特恩', '桑恩',
+  '安德森', '巴雷特', '柯林斯', '道森', '艾許', '弗雷澤', '格蘭特', '霍洛威', '艾弗斯', '傑克森', '摩根', '尼爾森', '奧利佛', '派特森', '里德',
+];
+// 東方名：姓×名 自由組合（以前是固定配對，池子太小容易撞）
+const EAST_FAM = [
+  '桐生', '水瀨', '柊', '真壁', '九條', '葛城', '早瀨', '神樂', '霧島', '白峰', '黑川', '蒼井', '橘', '藤原', '高遠', '伊吹',
+  '七瀨', '月島', '秋月', '天野', '星野', '雨宮', '遠野', '神崎', '朝倉', '西園寺', '東雲', '北原', '南條', '松風', '櫻井', '梅原',
+  '竹內', '森下', '川上', '石川', '渡邊', '神代', '雪村', '火野', '水無月', '風間', '雷堂', '氷室', '花京院', '御影', '御子柴', '白銀',
+  '赤城', '青柳', '紫苑', '金井', '銀月', '翠川', '朱雀', '玄武', '白虎', '鳳凰', '鳴海', '汐見', '霞野', '霧谷', '陽炎', '影山',
+  '千歲', '八重', '三島', '四條', '五條', '六花', '七海', '八神', '九重', '十文字', '皇', '帝', '劍崎', '槍原', '弓月', '盾島',
+];
+const EAST_GIVEN = [
+  '朔', '楓', '一馬', '凜', '湊', '雪乃', '迅', '鈴', '蓮', '陽', '夜', '優', '詩織', '隼', '葵', '涼',
+  '遙', '新', '澪', '光', '翼', '透', '志織', '麗', '南', '玲', '結', '颯', '奈', '誠', '響', '悠',
+  '凪', '蒼', '亮', '紅', '藍', '烈', '典', '京', '圭', '曉', '焰', '嵐', '雫', '茜', '碧', '玄',
+  '司', '律', '奏', '詠', '舞', '慧', '智', '剛', '毅', '靜', '茜音', '結衣', '大和', '千早', '朝陽', '夕凪',
+  '零', '焰太', '雪緒', '風花', '雷太', '冰華', '影', '月', '星', '海', '空', '峰', '谷', '森', '朔夜', '白',
+];
+// 相容舊測試／腳本：仍匯出一組「常見配對」樣本
+const EAST = EAST_FAM.slice(0, Math.min(EAST_FAM.length, EAST_GIVEN.length)).map((f, i) => [f, EAST_GIVEN[i]]);
 const INTRO_ROOKIE = ['我是今天剛登錄的 {n}！請多指教！', '聽說地下城很危險……不過我會加油的。', '我要在這座都市出人頭地！', '我、我只是想賺點錢寄回老家……', '從鄉下來的。地下城跟傳說中的一樣嗎？', '我叫 {n}！夢想是成為第一級冒險者！', '老家的爺爺說，歐拉麗是勇者的城市。我來了！', '我、我昨天在 B1 被哥布林追著跑……今天會更好的！', '我帶了全部的存款來買裝備……結果只夠買一把短刀。', '聽說有人在地下城遇到了命中注定的人……我也想要！', '我是 {n}，請多多指教！什麼都不會，但什麼都願意學！', '我是為了報恩才來的。救過我的那個人，就是冒險者。', '我想寫一本冒險的書。所以要先去冒險！', '家裡的田被怪物毀了。我要變強，再也不讓那種事發生。', '我只是想看看，世界上最深的地方長什麼樣子。'];
 const STYLE_ROOKIE = { dagger: '握刀的手還在發抖', sword: '照著教本揮劍', heavy: '被武器的重量拖著走', spear: '學著保持距離', bow: '箭射得比怪物快一點點', staff: '還在背詠唱文', fist: '只相信自己的拳頭' };
 const WEAPN = { dagger: '短刀', sword: '劍', heavy: '大劍', spear: '長槍', bow: '弓', staff: '杖', fist: '拳' };
@@ -1004,45 +1024,82 @@ const WEAPV = { dagger: ['揮動短刀', '從側面刺入', '反手一劃'], swo
 const TITLE = {
   // 依武器
   noun: {
-    dagger: [['夜鴉', 'Night Crow'], ['蜂針', 'Sting'], ['鼬', 'Weasel'], ['月影', 'Moonshade'], ['毒蛇', 'Viper'], ['細雪', 'Sleet'], ['斷弦', 'Snapped String'], ['黑貓', 'Black Cat'], ['影', 'Shade'], ['牙', 'Fang'], ['燕', 'Swallow'], ['棘', 'Thorn'], ['爪', 'Claw']],
-    sword: [['白刃', 'Bare Steel'], ['裂空', 'Skyrender'], ['銀閃', 'Silver Flash'], ['劍姬', 'Sword Maiden'], ['騎士', 'Knight'], ['燕返', 'Swallow Return'], ['斷鋼', 'Steelcutter'], ['曉光', 'Dawnlight'], ['刃', 'Edge'], ['劍', 'Blade'], ['閃光', 'Flash'], ['劍舞', 'Sword Dance'], ['斬', 'Cleaver']],
-    heavy: [['巨人', 'Titan'], ['雷槌', 'Thunderhammer'], ['崩落', 'Landslide'], ['鬼', 'Ogre'], ['城牆', 'Rampart'], ['地鳴', 'Earthshaker'], ['熊', 'Bear'], ['斷頭台', 'Guillotine'], ['鐵槌', 'Hammer'], ['巨岩', 'Boulder'], ['破城', 'Siege'], ['山', 'Mountain'], ['重鎚', 'Maul']],
-    spear: [['龍騎', 'Dragoon'], ['一角', 'Unicorn'], ['貫星', 'Starpiercer'], ['雷槍', 'Thunderlance'], ['朱槍', 'Crimson Lance'], ['疾槍', 'Swiftspear'], ['碧落', 'Azure Sky'], ['鷲', 'Eagle'], ['槍', 'Lance'], ['流星', 'Meteor'], ['穿雲', 'Cloudpiercer'], ['尖塔', 'Spire'], ['角', 'Horn']],
-    bow: [['流矢', 'Stray Arrow'], ['夜梟', 'Owl'], ['魔彈', 'Magic Bullet'], ['獵星', 'Starhunter'], ['千里', 'Farsight'], ['蒼弓', 'Azure Bow'], ['鷹眼', 'Hawkeye'], ['箭雨', 'Arrow Rain'], ['弦月', 'Crescent'], ['風羽', 'Windfeather']],
-    staff: [['賢者', 'Sage'], ['焰帝', 'Flame Lord'], ['冰晶', 'Frost Crystal'], ['極光', 'Aurora'], ['歌姬', 'Diva'], ['魔女', 'Witch'], ['詠者', 'Chanter'], ['星詠', 'Starsong'], ['聖燈', 'Lantern'], ['雷鳴', 'Thunder']],
-    fist: [['金剛', 'Diamond'], ['猛虎', 'Tiger'], ['破軍', 'Army Breaker'], ['鐵壁', 'Ironwall'], ['旋風', 'Whirlwind'], ['鐵拳', 'Iron Fist'], ['爆拳', 'Burst'], ['鬥士', 'Brawler']],
+    dagger: [
+      ['夜鴉', 'Night Crow'], ['蜂針', 'Sting'], ['鼬', 'Weasel'], ['月影', 'Moonshade'], ['毒蛇', 'Viper'], ['細雪', 'Sleet'], ['斷弦', 'Snapped String'], ['黑貓', 'Black Cat'],
+      ['影', 'Shade'], ['牙', 'Fang'], ['燕', 'Swallow'], ['棘', 'Thorn'], ['爪', 'Claw'], ['刺', 'Spike'], ['霧刃', 'Mistblade'], ['悄音', 'Whisper'],
+      ['短鋒', 'Short Edge'], ['夜梟爪', 'Owl Claw'], ['銀棘', 'Silver Thorn'], ['暗巷', 'Alley'], ['狐', 'Fox'], ['切裂', 'Rip'],
+    ],
+    sword: [
+      ['白刃', 'Bare Steel'], ['裂空', 'Skyrender'], ['銀閃', 'Silver Flash'], ['劍姬', 'Sword Maiden'], ['騎士', 'Knight'], ['燕返', 'Swallow Return'], ['斷鋼', 'Steelcutter'], ['曉光', 'Dawnlight'],
+      ['刃', 'Edge'], ['劍', 'Blade'], ['閃光', 'Flash'], ['劍舞', 'Sword Dance'], ['斬', 'Cleaver'], ['聖劍', 'Holy Blade'], ['斬月', 'Mooncut'], ['雙星', 'Twin Star'],
+      ['劍士', 'Swordsman'], ['銀翼', 'Silver Wing'], ['破曉', 'Daybreak'], ['烈斬', 'Fierce Cut'], ['劍心', 'Swordheart'], ['霜刃', 'Frostedge'],
+    ],
+    heavy: [
+      ['巨人', 'Titan'], ['雷槌', 'Thunderhammer'], ['崩落', 'Landslide'], ['鬼', 'Ogre'], ['城牆', 'Rampart'], ['地鳴', 'Earthshaker'], ['熊', 'Bear'], ['斷頭台', 'Guillotine'],
+      ['鐵槌', 'Hammer'], ['巨岩', 'Boulder'], ['破城', 'Siege'], ['山', 'Mountain'], ['重鎚', 'Maul'], ['鐵牛', 'Iron Ox'], ['崩山', 'Mountainfall'], ['碎顱', 'Skullcrush'],
+      ['黑鐵', 'Black Iron'], ['戰鎚', 'Warhammer'], ['壓碎', 'Crush'], ['磐槌', 'Bedrock Maul'], ['重斧', 'Greataxe'], ['裂地', 'Earthsplit'],
+    ],
+    spear: [
+      ['龍騎', 'Dragoon'], ['一角', 'Unicorn'], ['貫星', 'Starpiercer'], ['雷槍', 'Thunderlance'], ['朱槍', 'Crimson Lance'], ['疾槍', 'Swiftspear'], ['碧落', 'Azure Sky'], ['鷲', 'Eagle'],
+      ['槍', 'Lance'], ['流星', 'Meteor'], ['穿雲', 'Cloudpiercer'], ['尖塔', 'Spire'], ['角', 'Horn'], ['貫雷', 'Thunderpierce'], ['長鋒', 'Longpoint'], ['騎槍', 'Joust'],
+      ['槍陣', 'Phalanx'], ['蒼槍', 'Azure Lance'], ['貫月', 'Moonpierce'], ['刺天', 'Skypierce'], ['槍花', 'Spear Bloom'], ['飛槍', 'Flying Lance'],
+    ],
+    bow: [
+      ['流矢', 'Stray Arrow'], ['夜梟', 'Owl'], ['魔彈', 'Magic Bullet'], ['獵星', 'Starhunter'], ['千里', 'Farsight'], ['蒼弓', 'Azure Bow'], ['鷹眼', 'Hawkeye'], ['箭雨', 'Arrow Rain'],
+      ['弦月', 'Crescent'], ['風羽', 'Windfeather'], ['神弓', 'Divine Bow'], ['連射', 'Rapidfire'], ['落日', 'Sundrop'], ['銀矢', 'Silver Arrow'], ['遠擊', 'Longshot'], ['風弦', 'Windstring'],
+      ['獵鷹', 'Falcon'], ['穿林', 'Forestpierce'], ['弦音', 'Bownote'], ['落星', 'Falling Star'], ['箭神', 'Arrowlord'], ['青羽', 'Bluefeather'],
+    ],
+    staff: [
+      ['賢者', 'Sage'], ['焰帝', 'Flame Lord'], ['冰晶', 'Frost Crystal'], ['極光', 'Aurora'], ['歌姬', 'Diva'], ['魔女', 'Witch'], ['詠者', 'Chanter'], ['星詠', 'Starsong'],
+      ['聖燈', 'Lantern'], ['雷鳴', 'Thunder'], ['魔導士', 'Magus'], ['咒言', 'Hex'], ['星術', 'Astromancy'], ['聖詠', 'Hymn'], ['法燈', 'Arc Lamp'], ['霜詠', 'Frostchant'],
+      ['咒杖', 'Hexstaff'], ['光輝', 'Radiance'], ['魔書', 'Grimoire'], ['靈媒', 'Medium'], ['炎詠', 'Flamechant'], ['虛空', 'Voidspace'],
+    ],
+    fist: [
+      ['金剛', 'Diamond'], ['猛虎', 'Tiger'], ['破軍', 'Army Breaker'], ['鐵壁', 'Ironwall'], ['旋風', 'Whirlwind'], ['鐵拳', 'Iron Fist'], ['爆拳', 'Burst'], ['鬥士', 'Brawler'],
+      ['拳王', 'Fist King'], ['碎拳', 'Bonefist'], ['白虎', 'White Tiger'], ['剛拳', 'Hardfist'], ['連擊', 'Combo'], ['鬥神', 'War God'], ['碎顎', 'Jawbreak'], ['鐵肘', 'Iron Elbow'],
+      ['裸拳', 'Barefist'], ['雷拳', 'Thunderfist'], ['狂拳', 'Madfist'], ['拳嵐', 'Fiststorm'], ['破岩拳', 'Rockfist'], ['無影拳', 'Shadowfist'],
+    ],
   },
   // 依特徵（world.js 決定特徵）
   adj: {
-    str: [['怪力', 'Herculean'], ['斷岩', 'Rocksplitter'], ['狂牛', 'Mad Bull'], ['剛毅', 'Stalwart'], ['剛力', 'Mighty'], ['豪腕', 'Brawn'], ['碎骨', 'Bonecrush']],
-    end: [['鐵壁', 'Ironclad'], ['磐石', 'Bedrock'], ['不屈', 'Indomitable'], ['金剛不壞', 'Adamant'], ['不倒', 'Unbroken'], ['鋼鐵', 'Steel'], ['不沉', 'Unsinking']],
-    dex: [['神射', 'Deadeye'], ['精妙', 'Finesse'], ['無瑕', 'Flawless'], ['一閃', 'Single Flash'], ['精準', 'Precise'], ['百中', 'Bullseye'], ['針孔', 'Pinpoint']],
-    agi: [['神速', 'Godspeed'], ['電光', 'Spark'], ['無影', 'Shadowless'], ['瞬步', 'Blink'], ['疾風', 'Gale'], ['迅雷', 'Lightning'], ['殘像', 'Afterimage']],
-    mag: [['紅蓮', 'Crimson Lotus'], ['冰華', 'Ice Bloom'], ['雷霆', 'Thunderclap'], ['萬象', 'Myriad'], ['星屑', 'Stardust'], ['魔導', 'Arcane'], ['蒼焰', 'Blue Flame']],
-    mino: [['牛殺', 'Oxkiller'], ['迷宮的鬥牛士', 'Matador'], ['斬牛', 'Bullslayer'], ['紅角', 'Red Horn']],
-    faint: [['不放棄', 'Never Quit'], ['屢敗屢戰', 'Again and Again'], ['七轉八起', 'Seven Falls'], ['不死鳥（自稱）', 'Phoenix?'], ['醫務室常客', 'Infirmary Regular']],
-    help: [['救世', 'Savior'], ['白衣', 'White Robe'], ['守護', 'Guardian'], ['慈悲', 'Mercy'], ['聖藥', 'Holy Tonic']],
-    elite: [['獵王', 'Kinghunter'], ['怪物獵人', 'Monster Hunter'], ['紅眼獵人', 'Red-eye Hunter'], ['異端狩', 'Aberrant Hunter']],
-    party: [['群舞', 'Ensemble'], ['同伴', 'Comrade'], ['宴會', 'Party'], ['亂舞', 'Frenzy']],
-    rich: [['財神', 'Fortune'], ['寶石', 'Jewel'], ['金庫', 'Vault'], ['黃金', 'Golden']],
-    war: [['常勝', 'Ever-Victorious'], ['戰鬼', 'War Demon'], ['凱旋', 'Triumph'], ['不敗', 'Undefeated']],
-    rookie: [['新芽', 'Sprout'], ['初陣', 'First Battle'], ['期待', 'Hopeful'], ['新星', 'Rising Star'], ['雛鳥', 'Fledgling'], ['未完成', 'Unfinished']],
-    dark: [['冥府', 'Underworld'], ['黃昏', 'Twilight'], ['夜叉', 'Yaksha'], ['漆黑', 'Jet Black'], ['深淵', 'Abyssal'], ['墮天', 'Fallen']],
-    giant: [['巨人殺手', 'Colossus Bane'], ['逆天', 'Defiant'], ['屠巨', 'Giantslayer'], ['嘆息', 'Lament'], ['碎岩巨人', 'Goliath Breaker']],
+    str: [['怪力', 'Herculean'], ['斷岩', 'Rocksplitter'], ['狂牛', 'Mad Bull'], ['剛毅', 'Stalwart'], ['剛力', 'Mighty'], ['豪腕', 'Brawn'], ['碎骨', 'Bonecrush'], ['力拔', 'Uprooting'], ['剛腕', 'Iron Arm'], ['暴拳', 'Rampant'], ['裂甲', 'Armorsplit']],
+    end: [['鐵壁', 'Ironclad'], ['磐石', 'Bedrock'], ['不屈', 'Indomitable'], ['金剛不壞', 'Adamant'], ['不倒', 'Unbroken'], ['鋼鐵', 'Steel'], ['不沉', 'Unsinking'], ['堅守', 'Holdfast'], ['不動', 'Immovable'], ['厚甲', 'Thickplate'], ['永固', 'Everfirm']],
+    dex: [['神射', 'Deadeye'], ['精妙', 'Finesse'], ['無瑕', 'Flawless'], ['一閃', 'Single Flash'], ['精準', 'Precise'], ['百中', 'Bullseye'], ['針孔', 'Pinpoint'], ['巧手', 'Deft'], ['絕技', 'Masterstroke'], ['寸勁', 'Inchforce'], ['無誤', 'Unerring']],
+    agi: [['神速', 'Godspeed'], ['電光', 'Spark'], ['無影', 'Shadowless'], ['瞬步', 'Blink'], ['疾風', 'Gale'], ['迅雷', 'Lightning'], ['殘像', 'Afterimage'], ['輕羽', 'Lightfeather'], ['疾走', 'Sprint'], ['閃躲', 'Sidestep'], ['風步', 'Windstep']],
+    mag: [['紅蓮', 'Crimson Lotus'], ['冰華', 'Ice Bloom'], ['雷霆', 'Thunderclap'], ['萬象', 'Myriad'], ['星屑', 'Stardust'], ['魔導', 'Arcane'], ['蒼焰', 'Blue Flame'], ['咒縛', 'Hexbound'], ['星輝', 'Starshine'], ['秘法', 'Occult'], ['詠唱', 'Chanting']],
+    mino: [['牛殺', 'Oxkiller'], ['迷宮的鬥牛士', 'Matador'], ['斬牛', 'Bullslayer'], ['紅角', 'Red Horn'], ['鬥牛', 'Bullfight'], ['角折', 'Hornbreak'], ['迷宮牛狩', 'Labyrinth Oxhunt']],
+    faint: [['不放棄', 'Never Quit'], ['屢敗屢戰', 'Again and Again'], ['七轉八起', 'Seven Falls'], ['不死鳥（自稱）', 'Phoenix?'], ['醫務室常客', 'Infirmary Regular'], ['包紮專家', 'Bandage Pro'], ['傷兵', 'Wounded'], ['再起', 'Comeback'], ['血透甲', 'Bloodsoaked']],
+    help: [['救世', 'Savior'], ['白衣', 'White Robe'], ['守護', 'Guardian'], ['慈悲', 'Mercy'], ['聖藥', 'Holy Tonic'], ['援護', 'Support'], ['治癒', 'Healing'], ['守護者', 'Protector'], ['援手', 'Helping Hand']],
+    elite: [['獵王', 'Kinghunter'], ['怪物獵人', 'Monster Hunter'], ['紅眼獵人', 'Red-eye Hunter'], ['異端狩', 'Aberrant Hunter'], ['討伐者', 'Exterminator'], ['狩人', 'Hunter'], ['特異狩', 'Anomaly Hunt'], ['精英狩', 'Elite Hunt']],
+    party: [['群舞', 'Ensemble'], ['同伴', 'Comrade'], ['宴會', 'Party'], ['亂舞', 'Frenzy'], ['連攜', 'Linkup'], ['隊友', 'Teammate'], ['合擊', 'Combo Strike'], ['共鬥', 'Side by Side']],
+    rich: [['財神', 'Fortune'], ['寶石', 'Jewel'], ['金庫', 'Vault'], ['黃金', 'Golden'], ['富豪', 'Tycoon'], ['魔石商', 'Magic Stone Dealer'], ['錢包', 'Purse'], ['金脈', 'Goldvein']],
+    war: [['常勝', 'Ever-Victorious'], ['戰鬼', 'War Demon'], ['凱旋', 'Triumph'], ['不敗', 'Undefeated'], ['戰神', 'War God'], ['戰場', 'Battlefield'], ['旗手', 'Standard'], ['鐵軍', 'Iron Host']],
+    rookie: [['新芽', 'Sprout'], ['初陣', 'First Battle'], ['期待', 'Hopeful'], ['新星', 'Rising Star'], ['雛鳥', 'Fledgling'], ['未完成', 'Unfinished'], ['新人', 'Rookie'], ['青澀', 'Green'], ['初學者', 'Beginner'], ['練習生', 'Trainee']],
+    dark: [['冥府', 'Underworld'], ['黃昏', 'Twilight'], ['夜叉', 'Yaksha'], ['漆黑', 'Jet Black'], ['深淵', 'Abyssal'], ['墮天', 'Fallen'], ['闇影', 'Darkshade'], ['夜行', 'Nightwalker'], ['黑翼', 'Blackwing'], ['無光', 'Lightless']],
+    giant: [['巨人殺手', 'Colossus Bane'], ['逆天', 'Defiant'], ['屠巨', 'Giantslayer'], ['嘆息', 'Lament'], ['碎岩巨人', 'Goliath Breaker'], ['打倒巨人', 'Giantfall'], ['抗命', 'Defiance'], ['巨敵', 'Colossus Foe']],
   },
   // 「中二」型：眾神最愛、本人想死的那種（隨機混進去）
-  chuuni: [['漆黑的', 'Jet-black'], ['被詛咒的', 'Accursed'], ['宿命之', 'Fated'], ['永劫的', 'Eternal'], ['禁忌的', 'Forbidden'], ['終焉的', 'Final'], ['蒼穹的', 'Azure'], ['煉獄的', 'Purgatorial'], ['孤高的', 'Solitary'], ['黎明的', 'Dawning'], ['災厄的', 'Calamitous'], ['虛無的', 'Void'], ['神殺的', 'Godslaying'], ['不滅的', 'Undying'], ['月蝕的', 'Eclipsed'], ['紅蓮的', 'Crimson'], ['天穹的', 'Celestial'], ['無限的', 'Infinite']],
+  chuuni: [
+    ['漆黑的', 'Jet-black'], ['被詛咒的', 'Accursed'], ['宿命之', 'Fated'], ['永劫的', 'Eternal'], ['禁忌的', 'Forbidden'], ['終焉的', 'Final'], ['蒼穹的', 'Azure'], ['煉獄的', 'Purgatorial'],
+    ['孤高的', 'Solitary'], ['黎明的', 'Dawning'], ['災厄的', 'Calamitous'], ['虛無的', 'Void'], ['神殺的', 'Godslaying'], ['不滅的', 'Undying'], ['月蝕的', 'Eclipsed'], ['紅蓮的', 'Crimson'],
+    ['天穹的', 'Celestial'], ['無限的', 'Infinite'], ['深淵的', 'Abyssal'], ['血染的', 'Bloodstained'], ['忘卻的', 'Forgotten'], ['斷罪的', 'Judging'], ['黃昏之', 'Twilight'], ['永夜的', 'Evernight'],
+    ['破碎的', 'Shattered'], ['逆襲的', 'Counter'], ['封印之', 'Sealed'], ['覺醒的', 'Awakened'], ['狂氣的', 'Mad'], ['純白的', 'Pure White'], ['絕對的', 'Absolute'], ['零之', 'Zero'],
+  ],
   // 神會上被否決的提案（{w} 武器、{n} 名字的第一個字）
   joke: [
     '「每天都迷路的{w}使」', '「藥水吞噬者」', '「晚餐吃三碗」', '「一直被打的人」', '「穿錯鞋子的勇者」', '「地下城的常客（物理）」',
     '「被哥布林追著跑的{w}」', '「{n}醬」', '「今天也很努力（敬語）」', '「長得有點像我前男友」', '「回家的路痴」', '「魔石換錢狂」',
     '「肌肉就是正義」', '「看起來很好捏」', '「全身都是 OK 繃」', '「沒有存在感的{w}」',
+    '「地圖反著拿的人」', '「先喝藥水再想辦法」', '「一聽到神會就臉白」', '「把兩個名寫進遺書的人」',
+    '「背包比人重」', '「永遠缺一顆魔石」', '「對鏡練習中二台詞」', '「被主神當吉祥物」',
+    '「電梯層數都會搞錯」', '「只會喊技能名」', '「打完怪先自拍」', '「收費跟人打招呼」',
   ],
   // 主持神會的神們說的話
   host: ['洛基', '赫爾墨斯', '甘尼許', '伊絲塔', '阿波羅', '芙蕾雅', '迪安凱特', '尼約爾德'],
   react: [
     '眾神鼓掌叫好。你只覺得想找個洞鑽進去。', '全場一致通過。有幾位神笑到從椅子上跌下來。', '「很帥吧！」眾神很得意。你不確定該不該道謝。',
     '這個名字會跟著你一輩子。……大概會習慣的。', '公會的布告欄上已經貼出來了。路人都在偷看你。', '你的主神在會場外面等你，表情很複雜。',
+    '有神提出更中二的版本，被全票否決——你暗自鬆了口氣。', '旁邊的神已經開始練習怎麼唸你的二つ名。',
   ],
 };
 
@@ -1383,4 +1440,4 @@ const HOME_DAY = {
   lazy: ['{n} 躺平在沙發上比劃：「錢在口袋……我不動了。」', '{n} 打著哈欠：「能回來就不錯了吧……」'],
 };
 
-module.exports = { HOME_MS, DONATE, FRANK_GATE, NEWFAMS, NATIONS, NAT_POWER, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, WHIM_DONE, WHIM_TITLE_SAY, WHIM_ECHO, JOB_SAY, FEAST_L, WAR_SAY, HOME_DAY, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN, XENOS_GIFT };
+module.exports = { HOME_MS, DONATE, FRANK_GATE, NEWFAMS, NATIONS, NAT_POWER, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, WHIM_DONE, WHIM_TITLE_SAY, WHIM_ECHO, JOB_SAY, FEAST_L, WAR_SAY, HOME_DAY, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, EAST_FAM, EAST_GIVEN, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN, XENOS_GIFT };

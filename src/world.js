@@ -713,7 +713,7 @@ function usedNpcNames(extra) {
   return s;
 }
 function rollNpcName(east) {
-  if (east) { const [a, b] = pick(WD.EAST); return `${a} ${b}`; }
+  if (east) return `${pick(WD.EAST_FAM)} ${pick(WD.EAST_GIVEN)}`;
   return `${pick(WD.GIVEN)}・${pick(WD.FAMILY)}`;
 }
 function uniqueNpcName(o = {}) {
@@ -2353,7 +2353,7 @@ function npcTitle(n, boss) {
   const tr = (NPC_TR[n.pers] || ['str']).slice(); if (boss) tr.unshift('giant', 'giant');
   const used = new Set(W.npcs.map((o) => o.alias).filter(Boolean));
   for (const c of chars()) if (c.wd && c.wd.alias) used.add(c.wd.alias);
-  let t; for (let i = 0; i < 10; i++) { t = genTitle(n.wt, tr, n.lv); if (!used.has(t.title)) break; }
+  let t; for (let i = 0; i < 40; i++) { t = genTitle(n.wt, tr, n.lv); if (!used.has(t.title)) break; }
   return t;
 }
 // Lv.2 以上卻沒有二つ名的人（以前的神會就該取了）：
