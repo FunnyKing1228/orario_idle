@@ -809,6 +809,10 @@ const deepGapK = (f) => {
   if (f <= 47) return Math.max(.72, mid);
   return Math.max(.6, .796 - .015 * (f - 47));
 };
+// 成長脫鉤指數（engine 的 ghk／gak）：1＝monK 超出 floorK 全不進恩惠。
+// B1–29 維持全脫鉤（前中期 sim 校準）；B30+ 略放寬，讓深層壓迫後的硬仗有一點能力回饋，
+// 避免「怪變厚／變多 → 休息變多／每分擊殺變少，但每刀成長仍按舊 floorK」導致越難越慢練。
+const growStripK = (f) => (f < 30 ? 1 : f < 40 ? .88 : f < 50 ? .82 : .78);
 const MONK = {};
 // 老面孔往深處走會變強：每比牠第一次出現的樓層深一層 ×1.12（樓層平均照舊對到目標；專家評測二 D4）
 const NATIVE = {};
@@ -864,4 +868,4 @@ const CRAFT_Q = {
   named: { n: '名匠', mk: 3, ck: 8, blue: 3, gold: 1 },
 };
 
-module.exports = { MON_SPD_K, monHitSegs, deepK, deepPack, deepDefK, deepTeleK, deepGapK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };
+module.exports = { MON_SPD_K, monHitSegs, deepK, deepPack, deepDefK, deepTeleK, deepGapK, growStripK, LORDS, monAge, MON_HP, MON_ATK, monK, RMAT, RTIER_N, rtierOfF, rtierOfB, rmatName, rmatFix, rmatOld, RDROP, CRAFT_Q, BOSS_FLOOR, SAFE_FLOOR, VAL_K, earlyK, MON, MAX_FLOOR, DROPS, TRAITS, FLOORS, areaOf, floorK, EXPLORE_PER_KILL, exploreNeed, WTYPE, WEAP, WEAP_DESC, POTION, RANKS, rankOf, STATN, GEAR, TRAVEL_PER_FLOOR };

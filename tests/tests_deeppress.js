@@ -66,4 +66,18 @@ t('實刷：B47 單隻 HP 遠高於 B10', m47.maxhp > m10.maxhp * 40, [m10.n, m1
 t('實刷：B47 有防禦加碼', m47.def > D.MON[m47.k].def * D.floorK(47) * 1.2, [m47.def, D.MON[m47.k].def * D.floorK(47)]);
 if (D.MON[m47.k].tele) t('實刷：B47 蓄力 every 縮短', m47.tele && m47.tele.every < D.MON[m47.k].tele.every, [m47.tele && m47.tele.every, D.MON[m47.k].tele.every]);
 
+// 恩惠回饋：B1–29 仍全脫鉤；B30+ 略放寬，深層壓迫後能力成長不會被完全剝光
+t('growStripK：B10／B25 全脫鉤', D.growStripK(10) === 1 && D.growStripK(25) === 1);
+t('growStripK：B30+ 放寬', D.growStripK(30) < 1 && D.growStripK(47) < D.growStripK(30) && D.growStripK(50) < D.growStripK(47));
+{
+  const fullOf = (m, f) => {
+    const b = D.MON[m.k], fk = D.floorK(f), mk = D.monK(f), ag = b.fixed || b.rare ? 1 : D.monAge(m.k, f);
+    return (mk.hp * ag) / fk;
+  };
+  const full10 = fullOf(m10, 10), full47 = fullOf(m47, 47), soft47 = Math.pow(full47, D.growStripK(47));
+  t('B10 ghk 仍全脫鉤', Math.abs(m10.ghk - full10) < 1e-6, [m10.ghk, full10]);
+  t('B47 ghk 低於全脫鉤（有回饋）', m47.ghk < full47 * .99 && Math.abs(m47.ghk - soft47) < 1e-6, [m47.ghk, full47, soft47]);
+  t('B47 成長用 HP > 全脫鉤底', (m47.maxhp / m47.ghk) > (m47.maxhp / full47) * 1.2, [m47.maxhp / m47.ghk, m47.maxhp / full47]);
+}
+
 console.log(`deeppress: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

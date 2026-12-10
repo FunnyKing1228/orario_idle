@@ -215,10 +215,14 @@ function spawn(c, forceK, opt) {
     const VS = (() => { try { return require('./vsets'); } catch (_) { return null; } })();
     if (!VS || VS.duskMaybeAwake(c, rnd)) m.acted = 1;
   }
-  // 凶地的加成、和 monK 比舊曲線（floorK）多出來的強度，都是為了難度，不算進成長（arts 的 powOf 會除掉）
+  // 凶地／monK 超出 floorK：記在 ghk／gak，powOf 除掉。B30+ 用 growStripK 略放寬，深層壓迫才不會越難越慢練。
   if (z.arena) { const n = c.arenaN || 0; m.val = Math.round(m.val * (1 + Math.min(1, n * .01))); } // 競技場：連殺越多魔石越大
   if (z.bone && b.undead) m.rise = z.bone; // 骸骨區：亡者倒下一次會再站起來
-  m.ghk = (z.den ? z.hpK : 1) * mk.hp / fk; m.gak = (z.den ? z.atkK : 1) * mk.atk / fk;
+  {
+    const sk = D.growStripK(f), exH = Math.max(1e-9, mk.hp / fk), exA = Math.max(1e-9, mk.atk / fk);
+    m.ghk = (z.den ? z.hpK : 1) * Math.pow(exH, sk);
+    m.gak = (z.den ? z.atkK : 1) * Math.pow(exA, sk);
+  }
   c.mons.push(m);
   { const co = PY().CO().coOf(c); if (co) m.co = co; } // 真人組隊：整隊共用的怪
   F.decorate(c, m);
