@@ -275,6 +275,7 @@ function defeat(c, a) {
       const FT = require('./feattp');
       if (lastMe && !a && FT.isSoloFight(x, f)) FT.onDeepSolo(x, F);
     } catch (e) { /* */ }
+    x.bossEcho = { day: P.today(), n: G.n, f: F, kind: 'raid' }; // 回地面再結一句（只敘事）
     H.run('charDirty', x);
   }
   const names = order.filter((tm) => tm.d > 0).map((tm) => tm.n);
