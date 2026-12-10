@@ -549,6 +549,16 @@ function onTown(c, fainted) {
   for (const a of P.mem) if (!a.ko) event(c, a.id, 'leave', { dmg: a.dmg, kills: a.kills, fainted: !!fainted });
   P.mem = []; P.gone = [];
 }
+// 里維拉託運後第一次回地面：倉庫口一句（只敘事；貨已當場入帳）
+function shipEcho(c) {
+  const e = c.shipEcho; if (!e || !c.loc || !c.loc.town) return;
+  if (today() > (e.day || 0) + 1) { c.shipEcho = null; return; }
+  c.shipEcho = null;
+  const bits = [];
+  if (e.stone) bits.push(`${e.stone} 顆魔石的收據`);
+  if (e.mat) bits.push(`${e.mat} 件素材的木箱`);
+  log(c, 'sys', `【里維拉】公會倉庫口還堆著剛卸下的箱子。搬運工朝你點頭：「${bits.join('、') || '託運的貨'}——到了。」`);
+}
 
 // ---------------- 里維拉（B18）----------------
 const inRivira = (c) => !!(c.loc && c.loc.f === D.SAFE_FLOOR && E.areaHere(c).safe && !c.trip);
@@ -614,13 +624,15 @@ function rivira(c, m) {
       if (!MOD().ship) return '里維拉還沒有倉庫。';
       const nb = Object.values(c.bag).reduce((a, b) => a + b, 0);
       if (!c.stoneN && !nb) return '背包是空的。';
+      const sn = c.stoneN;
       const fee = Math.round(c.stones * (1 + p.val) * .1);
       c.money += Math.round(c.stones * (1 + p.val)) - fee;
       c.mats = c.mats || {}; for (const [name, q] of Object.entries(c.bag)) c.mats[name] = (c.mats[name] || 0) + q;
       const ship = Object.entries(c.bag).reduce((a, [name, q]) => a + Math.round(H.api.priceOf(name) * q * .1), 0);
       c.money = Math.max(0, c.money - ship);
-      log(c, 'loot', `倉庫的人把你的背包封箱、綁上公會的標籤：${c.stoneN} 顆魔石換成 ₣${fmt(Math.round(c.stones * (1 + p.val)))}，素材 ${nb} 件送到地面的倉庫。運費 ₣${fmt(fee + ship)}。`);
+      log(c, 'loot', `倉庫的人把你的背包封箱、綁上公會的標籤：${sn} 顆魔石換成 ₣${fmt(Math.round(c.stones * (1 + p.val)))}，素材 ${nb} 件送到地面的倉庫。運費 ₣${fmt(fee + ship)}。`);
       c.stones = 0; c.stoneN = 0; c.bag = {}; c.invVer = (c.invVer || 0) + 1;
+      c.shipEcho = { day: today(), mat: nb, stone: sn }; // 回地面再結一句（只敘事；貨已當場入帳）
       return null;
     }
     case 'rv_inn': {
@@ -702,7 +714,7 @@ function command(c, m) {
 
 // ---------------- 鉤子 ----------------
 H.on('init', (c) => { init(c); CO().init(c); });
-H.on('town', (c, fainted) => onTown(c, fainted));
+H.on('town', (c, fainted) => { onTown(c, fainted); if (!fainted) shipEcho(c); });
 H.on('faint', (c) => { for (const a of alive(c)) a.doing = '撤退'; });
 H.on('view', view);
 H.on('command', command);
@@ -715,7 +727,7 @@ const setClock = (f) => { clockOver = f; };
 
 module.exports = {
   init, roster, allyStats, mkAlly, alive, inParty, target, tgName, taunt, onPlayerHit, addThreat, topOf, capAdd, rateK, ready, restDone, regen, restTick,
-  tick, hitAlly, hitAllies, down, setParty, depart, dismiss, onTown, inRivira, rivira, view, command, now, today, news, event, chars, clockKind,
+  tick, hitAlly, hitAllies, down, setParty, depart, dismiss, onTown, shipEcho, inRivira, rivira, view, command, now, today, news, event, chars, clockKind,
   setRoster, setClock, strike, meK, tkey, agOf, CH,
   gainK, hpK, passable: (f) => BO().passable(f), worldTick: () => { CO().endTick(); BO().tick(); CO().endTick(); },
   CO: () => CO(), aoeOf: (c, m) => CO().aoeOf(c, m),
