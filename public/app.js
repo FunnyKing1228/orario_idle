@@ -860,7 +860,7 @@ function attrCmp(it, t) {
   const keys = [...new Set([...A.keys(), ...C.keys()])], nm = (k) => (A.get(k) || C.get(k)).n;
   keys.sort((a, b) => keys.findIndex((k) => nm(k) === nm(a)) - keys.findIndex((k) => nm(k) === nm(b)) || a.length - b.length);
   const dup = new Set(keys.filter((k) => !k.endsWith('%') && keys.includes(k + '%')).map((k) => k + '%'));
-  if (!keys.length) return '<div class="dim small">沒有屬性。</div>';
+  if (!keys.length) return '<div class="dim small pempty">這件沒有額外屬性。強化或神匠詞條會出現在這裡。</div>';
   let h = `<div class="dtab"><span></span><span class="dim">${it.worn ? '' : '身上'}</span><span class="dim">${it.worn ? '現在' : '這件'}</span><span></span>`;
   for (const k of keys) {
     const a = A.get(k), c = C.get(k), x = a || c, va = a ? a.v : 0, vc = c ? c.v : 0;
@@ -1002,7 +1002,7 @@ function statPanel(B, A, cur) {
   for (const [gn, L] of SGROUPS) {
     const rows = L.filter(([k, , , must]) => must || Math.abs(B[k] || 0) >= NF[SDEF[k][2]].eps || (A && Math.abs(A[k] || 0) >= NF[SDEF[k][2]].eps));
     h += `<div class="sgrp"><div class="sgh">${gn}</div>`;
-    if (!rows.length) h += '<div class="dim small">（沒有加成）</div>';
+    if (!rows.length) h += '<div class="dim small pempty">現在沒有額外加成。眷族設施、餐食、學區課等會列在這裡。</div>';
     for (const [k, n, f, , , tip] of rows) {
       const F = NF[f], d = A ? diffOf(k, B, A) : 0, open = statOpen === k;
       h += `<div class="srow ${open ? 'open' : ''}" data-stat="${k}" title="${esc(tip || '')}"><span class="sn">${n}</span><span class="sv">${F.v(B[k] || 0)}</span>` +
