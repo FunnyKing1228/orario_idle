@@ -98,9 +98,9 @@ function spillOld(c, k, up) {
 const lvK = (c) => 1 + LV_K * ((c.lv || 1) - 1);
 const STAT_KEYS = ['str', 'end', 'dex', 'agi', 'mag'];
 const bestStat = (c) => Math.max(...STAT_KEYS.map((k) => (c.st && c.st[k]) || 0));
-// Lv.4 起隱藏交手／升級：五圍都要到 D（與 LV_STAT 同門檻）；更低等級仍只要最高一項
-const allStatsReady = (c) => STAT_KEYS.every((k) => ((c.st && c.st[k]) || 0) >= LV_STAT);
-const statsReady = (c) => ((c.lv || 1) >= LV_GATE_FROM ? allStatsReady(c) : bestStat(c) >= LV_STAT);
+// 升級／隱藏交手：至少一項能力到 D（500）即可；不要求五圍齊
+const statsReady = (c) => bestStat(c) >= LV_STAT;
+const allStatsReady = statsReady; // view 相容欄位：語意＝能力門檻已到（任一項）
 const need = (c) => LV_NEED[c.lv] || Infinity;
 // 偉業上限：無門檻／已過關＝LV_NEED；門檻未清＝need−EXC_SOFT_GAP（例 Lv4：1100/1200）
 function excCap(c) {

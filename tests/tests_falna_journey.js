@@ -52,18 +52,19 @@ test('強化種頭兩場照舊、再勝仍有進度，幼龍與瀕死獲勝不�
   c.hp=1;c.ev.near=0;c.mons=[];F.onKill(c,{k:'goblin',n:'前線稀有種',rare:true});
   assert.equal(c.exc,5.05);assert.equal(c.excLog.at(-1).why,'在瀕死之中獲勝');
 });
-test('Lv.4 未過關卡 soft-cap；過關後堆滿且五圍到 D 才可升',()=>{
+test('Lv.4 未過關卡 soft-cap；過關後堆滿且任一項到 D 才可升',()=>{
   const c=char(4,37);c.loc.zone=D.LORDS[37].zone;kill(c,D.LORDS[37].k,{lord:37});
   const mon={k:'goblin',n:'前線稀有種',rare:true};
   for(let i=0;i<800;i++)F.onKill(c,mon);
   assert.equal(c.exc,1100); // soft-cap＝1200−100
-  c.st={str:500,end:500,dex:500,agi:500,mag:500};
+  c.st={str:450,end:156,dex:277,agi:502,mag:192}; // 任一項到 D 即可
   assert.equal(F.canLevel(c),false); // 還要過關＋堆滿
   c.lvGate={cleared:{4:1},hinted:{},loses:{}};
   F.addExc(c,200,'補');
   assert.equal(c.exc,1200);
-  c.st.end=499;assert.equal(F.canLevel(c),false);
-  c.st.end=500;assert.equal(F.canLevel(c),true);
+  assert.equal(F.canLevel(c),true);
+  c.st.agi=499;assert.equal(F.canLevel(c),false); // 五項都不到 D
+  c.st.agi=500;assert.equal(F.canLevel(c),true);
 });
 test('歌利亞：有效參戰者首勝 24，觀戰不消耗首勝，之後可用實際出力補得',()=>{
   const a=char(2,17),b=char(2,17),old=char(2,17);

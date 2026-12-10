@@ -26,29 +26,39 @@ t('SOFT_GAP 對齊 LOSE', F.EXC_SOFT_GAP === LG.LOSE_EXC && SOFT === 1100);
 t('未過關 soft-cap', (() => { const c = mk('cap'); c.exc = 0; F.addExc(c, 2000, '刷'); return c.exc === SOFT && F.excCap(c) === SOFT; })());
 t('溢位載入壓回', (() => { const c = mk('over'); c.exc = 1311.55; F.clampExc(c); return c.exc === SOFT; })());
 t('未過關不能升', (() => { const c = mk('a'); c.exc = SOFT; return !F.canLevel(c) && !F.lvGateOk(c); })());
-t('偉業滿但五圍未齊不提示', (() => {
+t('偉業滿但能力未到 D 不提示', (() => {
   const c = mk('grind0'); c.exc = SOFT;
   c.st = { str: 415, end: 138, dex: 253, agi: 452, mag: 187 };
   LG.onExc(c);
   const v = LG.view(c);
   return !(c.lvGate && c.lvGate.hinted[4]) && v.lvGate.grind && !v.lvGate.near && /磨練/.test(v.lvGate.grindMsg || '');
 })());
-t('五圍未齊不能開', (() => {
+t('能力未到 D 不能開', (() => {
   const c = mk('grind1'); c.exc = SOFT; c.loc = { f: 28, zone: 'main' }; c.hp = 99999;
   c.st = { str: 415, end: 138, dex: 253, agi: 452, mag: 187 };
   const err = LG.begin(c, 4);
   return err === LG.GRIND_MSG && !(c.lvGate && c.lvGate.fight);
 })());
-t('提示要 soft-cap＋五圍', (() => {
+t('提示要 soft-cap＋任一項到 D', (() => {
   const c = mk('b');
-  c.st.end = 499; c.exc = SOFT; LG.onExc(c);
+  c.st = { str: 450, end: 156, dex: 277, agi: 499, mag: 192 }; c.exc = SOFT; LG.onExc(c);
   const early = !(c.lvGate && c.lvGate.hinted[4]);
-  c.st.end = 500; LG.onExc(c);
+  c.st.agi = 502; LG.onExc(c); // 只要一項到 D 即可
   const msgs = (c.log || []).map((l) => l.s).join('\n');
   return early && c.lvGate.hinted[4] && /B28/.test(msgs) && !/升級試煉/.test(msgs);
 })());
 t('偉業未到 soft-cap 不能開', (() => { const c = mk('c0'); c.exc = SOFT - 1; c.loc = { f: 28, zone: 'main' }; c.hp = 99999; return typeof LG.begin(c, 4) === 'string' && !(c.lvGate && c.lvGate.fight); })());
-t('soft-cap＋五圍可開', (() => { const c = mk('c1'); c.exc = SOFT; c.loc = { f: 28, zone: 'main' }; c.hp = 99999; return LG.begin(c, 4) == null && c.lvGate.fight; })());
+t('soft-cap＋任一項到 D 可開', (() => {
+  const c = mk('c1'); c.exc = SOFT; c.loc = { f: 28, zone: 'main' }; c.hp = 99999;
+  c.st = { str: 450, end: 156, dex: 277, agi: 502, mag: 192 };
+  return LG.begin(c, 4) == null && c.lvGate.fight;
+})());
+t('五圍未齊但一項到 D 可開', (() => {
+  const c = mk('one'); c.exc = SOFT; c.loc = { f: 28, zone: 'main' }; c.hp = 99999;
+  c.st = { str: 450, end: 156, dex: 277, agi: 502, mag: 192 };
+  const v = LG.view(c);
+  return v.lvGate.near && !v.lvGate.grind && LG.begin(c, 4) == null;
+})());
 t('錯層不能開', (() => { const c = mk('c'); c.exc = SOFT; c.loc = { f: 10, zone: 'main' }; return typeof LG.begin(c, 4) === 'string'; })());
 t('B28 可開四兄弟', (() => { const c = mk('d'); c.exc = SOFT; c.loc = { f: 28, zone: 'main' }; c.hp = 99999; return LG.begin(c, 4) == null && c.lvGate.fight && LG.living(c).length === 4 && LG.stripPas(c); })());
 t('交手中 PAS 關', (() => { const c = mk('e'); c.exc = SOFT; c.loc = { f: 28, zone: 'main' }; c.hp = 99999; c.eq = { armor: { pas: 'shell', q: 'myth', n: 'x', slot: 'armor', lines: [], enh: {}, fixed: {} } }; LG.begin(c, 4); return E.PAS(c, 'shell') === false; })());

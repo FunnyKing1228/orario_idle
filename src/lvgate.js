@@ -1,10 +1,10 @@
 'use strict';
-// 升 Lv.5／6／7 前的隱藏挑戰：偉業達 soft-cap 且五圍到 D 才暗示／可開；失敗扣偉業、遊戲內 7 日後才可再戰。不對外稱為「升級試煉」。
+// 升 Lv.5／6／7 前的隱藏挑戰：偉業達 soft-cap 且至少一項能力到 D 才暗示／可開；失敗扣偉業、遊戲內 7 日後才可再戰。不對外稱為「升級試煉」。
 const H = require('./hooks');
 const F = require('./fun');
 const CD_DAYS = 7;
 const LOSE_EXC = F.EXC_SOFT_GAP || 100; // 失敗扣偉業；未過關 soft-cap＝need−此值
-const GRIND_MSG = '恩惠還不夠，還需要多磨練。';
+const GRIND_MSG = '最高能力還不到 D，還需要多磨練。';
 const GATES = {
   4: { to: 5, floor: 28, kind: 'bros', title: '賈里巴四兄弟', wait: '有人說，B28 的通道裡站著四個差不多高的小人族，像在等人。', start: '通道裡站著四個差不多高的小人族。長槍、大槌、大斧、大劍同時抬起——賈里巴四兄弟。「四對一。這是規矩。」', win: '四兄弟收起武器。阿爾弗里格點頭：「……過關。回去讓你的主神看看吧。」', lose: '格雷爾收劍：「還早。」四人同時轉身，消失在岔路。' },
   5: { to: 6, floor: 34, kind: 'ryu', title: '琉·璃昂', wait: '風裡有刀聲。有人在 B34 等著。', start: '風聲先到。精靈劍士落地，刀尖朝下：「阿斯特莉亞眷族・琉。來吧。」', win: '琉收刀，輕聲：「……你有資格再往前走。」', lose: '琉停住腳步：「回去練。活著比較重要。」人影被風捲走。' },
@@ -32,10 +32,10 @@ const stripPas = (c) => !!(c.lvGate && c.lvGate.fight);
 const living = (c) => (c.mons || []).filter((m) => m.lvGate && m.hp > 0);
 // 「偉業到了」：未過關看 soft-cap（need−LOSE_EXC），已過關／無門檻看 LV_NEED
 const excFull = (c) => { const cap = F.excCap(c); return Number.isFinite(cap) && (c.exc || 0) >= cap; };
-const statsOk = (c) => !!(F.allStatsReady && F.allStatsReady(c));
+const statsOk = (c) => !!(F.statsReady && F.statsReady(c));
 const onCd = (c) => { const g = G(c); return !!(g.cdDay && worldDay() < g.cdDay); };
 const cdLeft = (c) => { const g = G(c); if (!g.cdDay) return 0; return Math.max(0, g.cdDay - worldDay()); };
-// 可挑戰：偉業達適用上限 + 五圍到 D + 不在冷卻
+// 可挑戰：偉業達適用上限 + 至少一項能力到 D + 不在冷卻
 const gateReady = (c) => excFull(c) && statsOk(c) && !onCd(c);
 function readyHint(c) {
   if (!live() || (c.lv || 1) < F.LV_GATE_FROM || !F.LV_NEED[c.lv] || cleared(c, c.lv)) return false;
@@ -179,7 +179,7 @@ function view(c) {
       floor: gate && gate.floor,
       wait: gate && gate.wait,
       hinted: !!(g.hinted && g.hinted[c.lv]),
-      // near＝可去挑戰（偉業＋五圍）；grind＝偉業到了但恩惠未齊，只提示磨練
+      // near＝可去挑戰（偉業＋任一項到 D）；grind＝偉業到了但最高能力未到 D，只提示磨練
       near: pending && gateReady(c),
       grind: grind,
       grindMsg: grind ? GRIND_MSG : null,
