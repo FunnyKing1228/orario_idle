@@ -570,7 +570,7 @@
         <div class="row"><input id="wDon" type="number" min="100" step="100" placeholder="金額" class="winp"><button class="btn small" data-wa="donate">捐給眷族資金</button><span class="dim small">${my.donCap ? `今天還能捐 ₣${fmt(my.donLeft)}／₣${fmt(my.donCap)}・眷族的錢，大家一起賺。` : '眷族的錢，大家一起出。'}</span></div>`;
       if (my.cmdr) { const C = my.cmdr; // W3 指揮官與成長紀錄
         h += `<div class="cardh">指揮官</div><div class="wcmd"><div class="wch"><b class="wfn" data-wnpc="${C.id}">${esc(C.n)}</b><span class="sp"></span><span class="dim small">指揮</span> <b class="wrank">${C.cmdR}</b> <b>${C.cmd}</b></div>
-          <div class="dim small">${C.led ? `帶過 ${C.led} 次隊` : '還沒帶過隊'}</div>${C.log.length >= 2 ? (() => { const vs = C.log.map((e) => e.v), lo = Math.min(...vs) - 1, hi = Math.max(...vs); return `<div class="wcspark" title="最近 ${vs.length} 次帶隊後的指揮">${vs.map((x) => `<i style="height:${Math.round(15 + 85 * (x - lo) / Math.max(1, hi - lo))}%"></i>`).join('')}<span class="small dim">${vs[0]} → <b>${vs[vs.length - 1]}</b></span></div>`; })() : ''}${C.log.length ? `<div class="wcmdlog small">${C.log.slice(-6).reverse().map((e) => `<div>第 ${e.d} 天・${esc(e.k)}<span class="${e.ok ? 'green' : 'red'}">${e.ok ? '成功' : '失利'}</span><span class="sp"></span>指揮 <b>${e.v}</b></div>`).join('')}</div>` : ''}</div>`;
+          <div class="dim small">${C.led ? `帶過 ${C.led} 次隊` : '<span class="pempty">還沒帶過隊。眷族遠征或大亂戰上場後，這裡會留下指揮紀錄。</span>'}</div>${C.log.length >= 2 ? (() => { const vs = C.log.map((e) => e.v), lo = Math.min(...vs) - 1, hi = Math.max(...vs); return `<div class="wcspark" title="最近 ${vs.length} 次帶隊後的指揮">${vs.map((x) => `<i style="height:${Math.round(15 + 85 * (x - lo) / Math.max(1, hi - lo))}%"></i>`).join('')}<span class="small dim">${vs[0]} → <b>${vs[vs.length - 1]}</b></span></div>`; })() : ''}${C.log.length ? `<div class="wcmdlog small">${C.log.slice(-6).reverse().map((e) => `<div>第 ${e.d} 天・${esc(e.k)}<span class="${e.ok ? 'green' : 'red'}">${e.ok ? '成功' : '失利'}</span><span class="sp"></span>指揮 <b>${e.v}</b></div>`).join('')}</div>` : ''}</div>`;
       }
       if (my.lastMass) h += massHtml(my.lastMass);
       if (my.lastDuel && my.lastDuel.scene) { const Dl = my.lastDuel; h += `<div class="cardh">上一場代表戰 <span class="dim small">第 ${Dl.day} 天・對 ${esc(Dl.aN)}</span></div>` + sceneHtml('dl' + Dl.id.replace(/\W/g, '_'), Dl.scene, { a: Dl.aN, b: Dl.bN }, 'b', '家人一個接一個上場：誰對上誰、誰打中了誰'); }
@@ -760,7 +760,7 @@
       else if (C.st === 'on') h += '<div class="dim small">隊伍已經出發了，這一場趕不上了。</div>';
       else if (C.ready) h += `<div class="small green">你已經在古戰場外的集合地點了。人到齊（或集合時間到）就由指揮官帶隊出發。</div>`;
       else if (C.in || C.host) h += `<div class="row"><button class="btn ${C.sign ? '' : 'danger-b'}" data-wa="ml_sign">${C.sign ? '取消報名' : C.in ? '報名上場' : `以客將身分助陣（${esc(C.host)}）`}</button><span class="dim small">${C.sign ? `${C.host ? `以客將身分站在${esc(C.host)}那邊。` : ''}${C.st === 'gather' ? '<b class="red">集合中：回到地面就算報到。</b>' : '集合時間內回到地面報到，人到齊了由指揮官帶隊出發。'}` : C.in ? '只有報名的人會上場。贏方各得祝福石 5 顆。' : '你的眷族不在名單上，但跟你有交情的眷族願意讓你一起上場。'}</span></div>`;
-      else h += '<div class="dim small">你的眷族這次不在名單上，參戰的眷族裡也沒有跟你有交情的。</div>';
+      else h += '<div class="dim small pempty">你的眷族這次不在名單上，參戰的眷族裡也沒有跟你有交情的。平時多幫忙別家（護衛、救援、遺品），下次也許能以客將身分上場。</div>';
       if (C.ppl.length) h += `<div class="dim small">上過場的冒險者：${C.ppl.map((p) => `${esc(p.n)}${p.team ? '・' + esc(p.team) : ''}（${p.beat}）`).join('、')}</div>`;
     } else if (Ml.next != null) h += `<div class="dim small">下一場大約 ${Ml.next} 天後。</div>`;
     if (Ml.last && Ml.last.scene) h += `<details class="mt" ${BSOPEN.has('ml') ? 'open' : ''} data-bsopen="ml"><summary class="small">觀看上一場的戰況</summary>${sceneHtml('ml' + Ml.last.id, Ml.last.scene, Ml.last.names, Ml.last.mine, '')}</details>`;
@@ -916,7 +916,7 @@
           h += `<div class="small">實習：帶學生下地城一起打——學生會編進你的隊伍（隊伍欄看得到血條），照自己的職責出手、也會挨打；被打倒的學生這趟就退到牆邊。<b>在 B${Sc.intern ? Sc.intern.cap : '5–7'} 以內打怪</b>（走更深學生會折返），<b>回到地面就結算</b>：打倒越多評分越高（C／B 30 隻／A 80 隻／S 150 隻），好感和學區點數也越多。你倒下的話學生會受傷。</div>`;
           if (Sc.intern) { const I = Sc.intern; h += `<div class="small gold">實習中：${esc(I.n)} 跟著你・打倒 <b>${I.kills}</b> 隻・現在評分 <b>${I.g}</b>${I.next ? `，再 <b>${I.next.left}</b> 隻到 ${I.next.g}` : '（最高了）'}。在 B${I.cap} 以內繼續打，回地面結算。</div>`; }
           if (Sc.wantN) h += `<div class="row"><button class="btn small primary" data-wa="sch_intern" data-wid="all" ${dis(!town, '要在地面')}>${Sc.intern ? `把其他來參訪的也帶上（${Sc.wantN} 人）` : `帶今天來參訪的學生一起去（${Sc.wantN} 人）`}</button><span class="dim small">出發前還可以一個一個加</span></div>`;
-          else if (!Sc.intern && !Sc.visN) h += `<div class="dim small">今天沒有學生來你家參訪。實習只能帶來你家參訪的學生。</div>`;
+          else if (!Sc.intern && !Sc.visN) h += `<div class="dim small pempty">今天沒有學生來你家參訪。實習只能帶來你家參訪的學生；可先去接待別家來的學生，或等明天再看。</div>`;
           h += `<div class="row"><button class="btn small" data-wa="sch_mock" ${dis(!town || Sc.mockDone, !town ? '要在地面' : '今天比過了')}>模擬戰（三個學生挑戰你）</button></div>`;
           if (Sc.fest) h += `<div class="cardh gold">學區祭 <span class="dim small">今天是停靠的最後一天</span></div>
             <div class="row"><span class="small">學生的成果發表</span><span class="sp"></span><button class="btn small" data-wa="sch_show" ${dis(!town || (Sc.show && Sc.show.got), !town ? '要在地面' : '這次聽過了')}>${Sc.show && Sc.show.got ? '聽過了' : '去聽'}</button></div>
