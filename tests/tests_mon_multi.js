@@ -137,9 +137,9 @@ const equipShell = (c) => {
   t('硬殼四連遠小於 4×raw', four < rawOne * 1.2, { four, rawOne, one });
 }
 
-// —— 魔力盾：四連擋量 ≈ 單下（精神力池共用，不因段數變 4 倍）——
+// —— 魔力盾（被動％）：四連擋量 ≈ 單下；不耗 MP；熟練只算第一下——
 {
-  const c = mk(45); c.tp = 99; c.lv = 5;
+  const c = mk(45); c.tp = 99; c.lv = 5; c.st.mag = 500;
   E.spawn(c, 'goblin');
   const m = c.mons[0]; m.atk = 800; m.dex = 0; m.spd = 40;
   t('魔力盾可學會', !A.learnNode(c, 's_flow') && !A.learnNode(c, 's_infuse') && !A.learnNode(c, 's_ward') && A.has(c, 's_ward'));
@@ -152,14 +152,14 @@ const equipShell = (c) => {
   E.setRandom(() => .99);
   c.hp = 1e9; c.log = []; c.arts.mp = 40; c.arts.nm = {};
   A.hitPlayer(c, m, p, null, { segs: 1, si: 0, swing });
-  const block1 = noteSum(c.log); const lost1 = 1e9 - c.hp; const mp1 = 40 - c.arts.mp;
+  const block1 = noteSum(c.log); const lost1 = 1e9 - c.hp; const mp1 = c.arts.mp;
   c.hp = 1e9; c.log = []; c.state = 'hunt'; c.arts.mp = 40; c.arts.nm = {}; c.arts.st = {};
   for (let i = 0; i < 4; i++) A.hitPlayer(c, m, p, null, { segs: 4, si: i, swing });
-  const block4 = noteSum(c.log); const lost4 = 1e9 - c.hp; const mp4 = 40 - c.arts.mp;
+  const block4 = noteSum(c.log); const lost4 = 1e9 - c.hp; const mp4 = c.arts.mp;
   const nm = (c.arts.nm && c.arts.nm.s_ward) || 0;
   E.setRandom(Math.random);
   t('魔力盾四連擋量 ≈ 單下', Math.abs(block4 - block1) <= 3, { block1, block4 });
-  t('魔力盾四連耗 MP ≈ 單下', Math.abs(mp4 - mp1) <= 1, { mp1, mp4 });
+  t('魔力盾不耗精神', mp1 === 40 && mp4 === 40, { mp1, mp4 });
   t('魔力盾四連 HP 損 ≈ 單下', Math.abs(lost4 - lost1) <= 4, { lost1, lost4 });
   t('魔力盾熟練只加一次', nm === 1, nm);
 }

@@ -1065,11 +1065,15 @@ function hitPlayer(c, m, p, rel, o) {
     const s = Math.min(d, a.st.shield.v); a.st.shield.v -= s; d -= s; note += `（護盾擋下 ${Math.round(s)}）`;
     if (a.st.shield.v <= 0) delete a.st.shield;
   }
-  // 魔力盾：擋傷％與效率都隨熟練升（eff=7.5×M；I 時 1 點擋 3）。同傷耗魔不因升階變多；熟練度只算第一下
-  if (has(c, 's_ward') && a.mp >= 1 && d > 0) {
+  // 魔力盾：被動減傷（不耗精神）。擋量跟魔力＋熟練；擋下後短時間戰鬥回魔變慢（非法職池小也不會被盾抽乾）。
+  if (has(c, 's_ward') && d > 0) {
     if (first) X(c, 's_ward');
-    const wm = M(c, 's_ward'), eff = 7.5 * wm;
-    const s = Math.min(d * .5 * wm, a.mp * eff); a.mp -= s / eff; d -= s; note += `（魔力盾擋下 ${Math.round(s)}）`;
+    const wm = M(c, 's_ward');
+    const mag = F.stOf(c, 'mag') || 0;
+    const magK = Math.min(1, mag / 500); // 500 魔力視為滿貢獻
+    const pct = Math.min(0.40 * wm, wm * (0.08 + 0.32 * magK));
+    const s = d * pct;
+    if (s > 0) { d -= s; note += `（魔力盾擋下 ${Math.round(s)}）`; a.wardSlow = Math.max(a.wardSlow || 0, 4); }
   }
   if (a.chant && has(c, 'x_bc') && a.mp >= 1 && d > 0) { const s = Math.min(d * .25 * M(c, 'x_bc'), a.mp * 2); a.mp -= s / 2; d -= s; }
   if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .6 * M(c, 'g_ks_venge'), (a.venge || 0) + d * (guard ? 2 : 1));
@@ -1186,8 +1190,10 @@ function fightTick(c, p) {
   if (a.li > 0) a.li -= TICK;
   if (a.md > 0) { a.md -= TICK; if (a.md <= 0) { a.md = 0; log(c, 'sys', '你搖搖晃晃地站了起來。'); } }
   const fight = c.mons.length > 0;
-  // 戰鬥中回魔收斂（.006→.0035），避免邊打邊灌滿再連射
-  a.mp = Math.min(p.maxmp, a.mp + p.maxmp * (fight ? .0035 : .022) * (1 + M(c, 'c_well')) * TICK);
+  // 戰鬥中回魔收斂（.006→.0035）；魔力盾剛擋過則再打折（代價，不耗當前精神）
+  let mpR = (fight ? .0035 : .022) * (1 + M(c, 'c_well'));
+  if (fight && (a.wardSlow || 0) > 0) { mpR *= 0.4; a.wardSlow = Math.max(0, a.wardSlow - TICK); }
+  a.mp = Math.min(p.maxmp, a.mp + p.maxmp * mpR * TICK);
   // 玩家身上的狀態
   let undyEnd = false;
   for (const [k, s] of Object.entries(a.st)) {

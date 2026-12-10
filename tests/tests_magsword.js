@@ -35,24 +35,27 @@ const lines = (c) => c.log.map((l) => l.s);
   t('改寫成怪物撐住了', L.some((s) => /硬是撐住了/.test(s)), L);
   A.strike(c, p, m, 50, '補一劍', false, { basic: 1 });
   t('下一次出手可以補刀', m.hp <= 0, m.hp); }
-// ③ 魔力盾：升階擋更多、同傷耗魔不增；熟練門檻比舊版低
+// ③ 魔力盾：被動擋傷（魔力／熟練）、不耗精神；擋後戰鬥回魔變慢
 { const AD = require('../src/artsdata');
   t('魔力盾升到 II 門檻明顯低於舊 720', AD.NODE.s_ward.mx * AD.RANK_AT[1] <= 300, AD.NODE.s_ward.mx * AD.RANK_AT[1]);
-  t('說明數字隨熟練：I 仍 1 擋 3、最多 20%', AD.fmtD(AD.NODE.s_ward.d, AD.RANK_K[0]).includes('1 點擋 3 點') && AD.fmtD(AD.NODE.s_ward.d, AD.RANK_K[0]).includes('20%'));
-  t('說明數字隨熟練：V 1 擋 7.5、最多 50%', AD.fmtD(AD.NODE.s_ward.d, AD.RANK_K[4]).includes('1 點擋 7.5 點') && AD.fmtD(AD.NODE.s_ward.d, AD.RANK_K[4]).includes('50%'));
-  const hit = (nm) => {
-    const c = setup(); learn(c, 's_flow', 1e9); learn(c, 's_ward', nm);
+  t('說明改為被動／不耗精神', /被動/.test(AD.NODE.s_ward.d) && /不消耗精神/.test(AD.NODE.s_ward.d) && /回魔變慢/.test(AD.NODE.s_ward.d));
+  t('說明上限隨熟練：V 約 40%', AD.fmtD(AD.NODE.s_ward.d, AD.RANK_K[4]).includes('40%'));
+  const hit = (nm, mag) => {
+    const c = setup(); c.st.mag = mag;
+    learn(c, 's_flow', 1e9); learn(c, 's_ward', nm);
     E.spawn(c, 'goblin'); const m = c.mons[0]; m.atk = 600; m.dex = 0; m.spd = 40;
     const p = Object.assign(E.stats(c), { def: 0, block: 0, dr: 0, ev: 0 });
-    c.arts.md = 1; c.arts.mp = 80; c.hp = 1e9; c.log = [];
+    c.arts.md = 1; c.arts.mp = 80; c.hp = 1e9; c.log = []; c.arts.wardSlow = 0;
     E.setRandom(() => .99);
     A.hitPlayer(c, m, p, null, { segs: 1, si: 0, swing: { roll: 1, crit: false, magBudget: null } });
     E.setRandom(Math.random);
     const blocked = c.log.reduce((s, l) => { const x = /魔力盾擋下 (\d+)/.exec(l.s); return s + (x ? +x[1] : 0); }, 0);
-    return { blocked, mp: 80 - c.arts.mp, lost: 1e9 - c.hp };
+    return { blocked, mp: c.arts.mp, lost: 1e9 - c.hp, slow: c.arts.wardSlow || 0 };
   };
-  const lo = hit(0), hi = hit(1e9);
+  const lo = hit(0, 500), hi = hit(1e9, 500), lowMag = hit(1e9, 100);
   t('高熟練擋更多傷', hi.blocked > lo.blocked && lo.blocked > 0, { lo, hi });
-  t('高熟練同傷耗魔 ≤ 低熟練', hi.mp <= lo.mp + 1e-6, { lo: lo.mp, hi: hi.mp });
-  t('高熟練 HP 損 ≤ 低熟練', hi.lost <= lo.lost, { lo: lo.lost, hi: hi.lost }); }
+  t('不消耗精神力', hi.mp === 80 && lo.mp === 80, { hi: hi.mp, lo: lo.mp });
+  t('擋下後掛回魔變慢', hi.slow > 0 && lo.slow > 0, { hi: hi.slow, lo: lo.slow });
+  t('高熟練 HP 損 ≤ 低熟練', hi.lost <= lo.lost, { lo: lo.lost, hi: hi.lost });
+  t('同熟練高魔力擋更多', hi.blocked > lowMag.blocked, { hi: hi.blocked, lowMag: lowMag.blocked }); }
 console.log(`magsword: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
