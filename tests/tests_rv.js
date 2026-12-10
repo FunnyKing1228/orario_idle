@@ -150,6 +150,11 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
   t('遠征計畫空提示', wui.includes('眷族最近沒有遠征的計畫') && wui.includes('pempty'));
   t('覺醒空提示', arts2.includes('經歷向的魔法都覺醒了') && arts2.includes('魔導書店') && arts2.includes('pempty'));
   t('裝備詳情空提示', shop.includes('點一件裝備看詳細') && shop.includes('分享到聊天') && shop.includes('pempty'));
-  t('討伐報名空提示', pui.includes('還沒有人報名') && pui.includes('先登記') && pui.includes('pempty')); }
+  t('討伐報名空提示', pui.includes('還沒有人報名') && pui.includes('先登記') && pui.includes('pempty'));
+  t('指揮官未帶隊提示', wui.includes('還沒帶過隊') && wui.includes('指揮紀錄') && wui.includes('pempty'));
+  t('學區無參訪提示', wui.includes('今天沒有學生來你家參訪') && wui.includes('接待') && wui.includes('pempty'));
+  t('大亂戰無交情提示', wui.includes('也沒有跟你有交情的') && wui.includes('客將') && wui.includes('pempty'));
+  t('裝備無屬性提示', shop.includes('這件沒有額外屬性') && shop.includes('強化') && shop.includes('pempty'));
+  t('無加成提示', shop.includes('現在沒有額外加成') && shop.includes('眷族設施') && shop.includes('pempty')); }
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
