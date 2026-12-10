@@ -344,7 +344,8 @@ function respawn() {
   P.news(`嘆息大廳的牆壁再次裂開——樓層主「${G.n}」重生了。往 B18 的路又被堵住了。`);
   for (const c of P.chars()) {
     if (!c.loc || c.loc.town) continue;
-    if (c.loc.f === D.SAFE_FLOOR) log(c, 'danger', '頭上傳來地鳴一樣的咆哮……歌利亞重生了。回地面的時候要沿著大廳的牆邊溜過去。');
+    if (c.loc.f > F) log(c, 'danger', '頭上傳來地鳴一樣的咆哮……歌利亞重生了。往地面的路被堵住了——不打倒牠，回不去。');
+    else if (c.loc.f === D.SAFE_FLOOR) log(c, 'danger', '頭上傳來地鳴一樣的咆哮……歌利亞重生了。往地面的路被堵住了——不打倒牠，回不去。');
     else if (inHall(c)) log(c, 'danger', G.lines.wake);
   }
 }

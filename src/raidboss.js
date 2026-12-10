@@ -218,6 +218,7 @@ function respawn(B) {
   for (const c of P.chars()) {
     if (!c.loc || c.loc.town) continue;
     if (inNest(B, c)) log(c, 'danger', G.lines.wake);
+    else if (c.loc.f > G.f) log(c, 'danger', `遠處傳來異響……「${G.n}」重生了。往地面的路被堵住了——不打倒牠，回不去。`);
     else if (c.loc.f === G.f) log(c, 'danger', `遠處傳來異響……「${G.n}」重生了。`);
   }
 }

@@ -658,12 +658,35 @@ function newSess() { return { start: Date.now(), secs: 0, kills: 0, val: 0, deal
 
 // ---------------- 移動：回地面、下樓都要走（每層 TRAVEL_PER_FLOOR 秒）----------------
 function travelSecs(c, a, b) { return Math.abs(a - b) * D.TRAVEL_PER_FLOOR * (1 - stats(c).travel); }
+// 活著的全城樓層主擋在「L｜L+1」邊界：往下過不去、往上（回家）也過不去（重生後不能再溜過去）
+function crossingLord(from, to) {
+  if (from == null || to == null || from === to) return null;
+  const down = to > from;
+  const gates = [];
+  if (!PY().passable()) gates.push({ f: D.BOSS_FLOOR, n: '歌利亞', zone: 'main' });
+  for (const [lf, LD] of Object.entries(D.LORDS)) {
+    if (!LD.shared) continue;
+    const L = +lf;
+    if (!PY().passable(L)) gates.push({ f: L, n: D.MON[LD.k].n, zone: 'main' });
+  }
+  const hit = gates.filter((g) => (from <= g.f && to > g.f) || (to <= g.f && from > g.f));
+  if (!hit.length) return null;
+  hit.sort((a, b) => (down ? a.f - b.f : b.f - a.f));
+  return hit[0];
+}
 function startTrip(c, to, zone) {
-  const from = c.loc.town ? 0 : c.loc.f, secs = travelSecs(c, from, to);
-  c.trip = { from, to, zone, left: secs, total: secs };
+  let from = c.loc.town ? 0 : c.loc.f, dest = to, destZone = zone;
+  const blk = crossingLord(from, dest);
+  if (blk && dest !== blk.f) {
+    dest = blk.f; destZone = blk.zone;
+    log(c, 'danger', dest < from || to === 0
+      ? `樓層主「${blk.n}」擋住了往${to === 0 ? '地面' : ` B${to}`}的路——只能先停在 B${blk.f}。打倒牠才能通過。`
+      : `樓層主「${blk.n}」擋在 B${blk.f}——往更深的路過不去，只好先停在這裡。`);
+  }
+  const secs = travelSecs(c, from, dest);
+  c.trip = { from, to: dest, zone: destZone, left: secs, total: secs, want: to };
   c.loc = { trip: true }; c.mons = []; c.state = 'travel'; c.atb = 0;
-  if (from > D.BOSS_FLOOR && to <= D.BOSS_FLOOR && !PY().passable()) log(c, 'sys', '歌利亞還在嘆息大廳裡。你們貼著牆邊、屏住呼吸溜了過去……');
-  log(c, 'sys', to === 0 ? `往地面走回去……（約 ${Math.round(secs)} 秒）` : `往 B${to} 移動……（約 ${Math.round(secs)} 秒）`);
+  log(c, 'sys', dest === 0 ? `往地面走回去……（約 ${Math.round(secs)} 秒）` : `往 B${dest} 移動……（約 ${Math.round(secs)} 秒）`);
 }
 function tickTrip(c) {
   const p = stats(c);
@@ -677,8 +700,14 @@ function tickTrip(c) {
   if (!c.trip) return;
   if (c.trip.left > 0) return;
   const t = c.trip; c.trip = null;
-  // 走到一半歌利亞重生了：被擋在 B17
-  if (t.to > D.BOSS_FLOOR && !PY().passable()) { log(c, 'danger', '嘆息大廳裡站著重生的歌利亞——往 B18 的路被擋住了，只好先停在 B17。'); enterArea(c, D.BOSS_FLOOR, 'main'); return; }
+  // 走到一半樓層主重生／仍活著：擋在最近的邊界（往上回家也一樣）
+  const blk = crossingLord(t.from, t.want != null ? t.want : t.to);
+  if (blk && t.to !== blk.f && (t.want == null || t.want !== blk.f)) {
+    log(c, 'danger', t.want === 0 || (t.want != null && t.want < t.from)
+      ? `「${blk.n}」擋住了回程——只好先停在 B${blk.f}。`
+      : `「${blk.n}」擋住了往下的路——只好先停在 B${blk.f}。`);
+    enterArea(c, blk.f, blk.zone); return;
+  }
   if (t.to === 0) arriveTown(c); else enterArea(c, t.to, t.zone);
 }
 function enterArea(c, f, zone) {
@@ -708,14 +737,11 @@ function goDungeon(c, f, zone) {
   { const blk = H.first('dunBlock', c); if (blk) return blk; }
   if (!(f >= 1 && f <= c.maxFloor)) return '還不能去那一層。';
   if (!D.FLOORS[f].areas.some((a) => a.k === zone)) return '沒有這個區域。';
-  // 歌利亞活著：往 B18 以下的路被嘆息大廳擋住（已經在 B18 的人在樓層裡走動不受影響）
-  if (f > D.BOSS_FLOOR && !(c.loc.f > D.BOSS_FLOOR) && !PY().passable()) return '樓層主「歌利亞」擋在嘆息大廳裡，過不去。';
-  // 深層全城王活著：從牠那層（含）以上要往更深走，被擋在巢裡
-  for (const [lf, LD] of Object.entries(D.LORDS)) {
-    if (!LD.shared) continue;
-    const L = +lf;
-    if (f > L && !(c.loc && c.loc.f > L) && !PY().passable(L)) {
-      return `樓層主「${D.MON[LD.k].n}」擋在 B${L}，過不去。先討伐牠（B${L}・${D.areaOf(L, LD.zone).n}），或等牠被打倒。`;
+  const from = c.loc.town ? 0 : (c.loc.f || 0);
+  // 歌利亞／深層全城王：往下或往上穿過活著的王都不行（重生後不能再溜回家）
+  { const gate = crossingLord(from, f);
+    if (gate && f !== gate.f) {
+      return `樓層主「${gate.n}」擋在 B${gate.f}，過不去。先討伐牠${D.LORDS[gate.f] ? `（B${gate.f}・${D.areaOf(gate.f, D.LORDS[gate.f].zone).n}）` : ''}，或等牠被打倒。`;
     }
   }
   if (c.hp <= 0) c.hp = stats(c).maxhp;
@@ -730,9 +756,13 @@ function goDungeon(c, f, zone) {
 function toTown(c, fainted) {
   foldFlush(c, true);
   if (c.arts) c.arts.king = 0; // 不退之王：回地面歸零
-  if (fainted) { arriveTown(c, true); return null; }
+  if (fainted) { arriveTown(c, true); return null; } // 倒下仍可被抬回地面
   if (c.trip) return '正在移動中。';
   if (c.loc.town) return '你已經在地面上了。';
+  const from = c.loc.f || 0;
+  const gate = crossingLord(from, 0);
+  if (gate && from === gate.f) return `樓層主「${gate.n}」擋住了往地面的路。打倒牠才能回家。`;
+  // 若更深一側有活著的王：行程會停在牠那層（startTrip 改道），不能穿過回家
   startTrip(c, 0);
   return null;
 }
@@ -1284,7 +1314,7 @@ function view(c) {
 // 剛登錄的冒險者：選完武器、種族後 HP 和精神力是滿的（法杖、精靈的精神力上限比 20 高）
 function topUp(c) { const p = stats(c); c.hp = p.maxhp; if (c.arts) c.arts.mp = p.maxmp; }
 module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
-  TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, sellAll, updateFalna,
+  TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, crossingLord, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined

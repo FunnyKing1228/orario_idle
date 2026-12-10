@@ -40,4 +40,29 @@ const logHas = (c, re) => c.log.some((l) => re.test(l.s || ''));
   B._state().alive = false; E.explore(c, 17, 1);
   t('歌利亞倒下後就過得去', c.maxFloor >= 18, c.maxFloor);
   const c2 = mk(17); E.explore(c2, 17, D.exploreNeed(17)); t('歌利亞不在：照舊找到樓梯', c2.maxFloor >= 18); }
+// 4. 重生後不能穿過樓層主回家（也不能往上穿過）
+{ B._reset && B._reset(); B._state().alive = true;
+  RB._reset(27); RB._bag(27).S.alive = true;
+  const c = mk(30); c.maxFloor = 30; c.loc = { f: 30, zone: 'main' }; c.log = [];
+  const g = E.crossingLord(30, 0);
+  t('回程會撞上最深的活王', g && g.f === 27 && g.n === D.MON[D.LORDS[27].k].n, g);
+  t('歌利亞擋 B18 邊界', E.crossingLord(20, 0) && E.crossingLord(20, 0).f === 17);
+  B._state().alive = false;
+  t('已在雙頭那層往淺處：不擋雙頭本身', !E.crossingLord(27, 0));
+  B._state().alive = true;
+  t('已在歌利亞那層往地面：不擋', !E.crossingLord(17, 0));
+  const z10 = D.FLOORS[10].areas[0].k;
+  const err = E.goDungeon(c, 10, z10);
+  t('往上穿過活王：拒絕', typeof err === 'string' && /擋/.test(err), err);
+  E.toTown(c);
+  t('回家改道停在活王那層', c.trip && c.trip.to === 27 && c.trip.want === 0, c.trip);
+  t('有擋路提示', logHas(c, /擋住了往地面|只能先停在 B27/));
+  c.trip.left = 0; E.tickChar(c, Date.now());
+  t('抵達停在 B27', !c.trip && c.loc && c.loc.f === 27 && !c.loc.town, c.loc);
+  RB._bag(27).S.alive = false; B._state().alive = true;
+  c.log = []; E.toTown(c);
+  t('只剩歌利亞：回家停在 B17', c.trip && c.trip.to === 17, c.trip);
+  B._state().alive = false; c.trip = null; c.loc = { f: 20, zone: 'main' };
+  E.toTown(c); t('王都倒了：可以一路回家', c.trip && c.trip.to === 0, c.trip);
+}
 console.log(`lordgate: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
