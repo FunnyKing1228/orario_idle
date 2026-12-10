@@ -105,7 +105,7 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
 }
 // 遇襲餘韻：結束後第一次走進里維拉給一句；每人每場一次
 { t('守住後有餘韻旗', W.rv.echo === 'held' && W.rv.echoN === W.rv.n, W.rv.echo);
-  delete A.rvEchoN; A.loc = { f: 18, zone: 'rivira' }; A.log = [];
+  delete A.rvEchoN; A.rvTownEcho = null; A.loc = { f: 18, zone: 'rivira' }; A.log = [];
   RV.rvRaidEcho(A);
   t('守住餘韻日誌', A.rvEchoN === W.rv.echoN && A.log.some((l) => /撐過來|重蓋|清血/.test(l.s)), A.log.map((l) => l.s));
   const nEcho = A.log.length; RV.rvRaidEcho(A);
@@ -113,8 +113,23 @@ H.run('town', A, false); t('回地面清氣氛旗', A.rvMood === 0);
   W.rv.raid = { st: 'on', until: W.sec + 10, kills: { [A.id]: 1 }, names: { [A.id]: A.name }, npc: 0 };
   W.sec = W.rv.raid.until + 1; W.rv.raid.npc = 0; RV.rvHour();
   t('沒守住餘韻旗', W.rv.echo === 'lost', W.rv.echo);
-  delete A.rvEchoN; A.log = []; RV.rvRaidEcho(A);
+  delete A.rvEchoN; A.rvTownEcho = null; A.log = []; RV.rvRaidEcho(A);
   t('沒守住餘韻日誌', A.rvEchoN === W.rv.echoN && A.log.some((l) => /又來一次|重建|廢墟|碎片/.test(l.s)), A.log.map((l) => l.s));
+}
+// 參戰者回地面也有餘韻（進 B18 與回地面一場共用一次）
+{ W.rv.raid = { st: 'on', until: W.sec + 10, kills: { [A.id]: 20 }, names: { [A.id]: A.name }, npc: 40 };
+  A.loc = { f: 17, zone: 'main' }; delete A.rvEchoN; A.rvTownEcho = null; A.log = [];
+  const money0 = A.money; W.sec = W.rv.raid.until + 1; RV.rvHour();
+  t('參戰結束寫入 rvTownEcho', A.rvTownEcho && A.rvTownEcho.echoN === W.rv.echoN && A.rvTownEcho.held, A.rvTownEcho);
+  const money1 = A.money; A.loc = { town: true }; A.log = [];
+  H.run('town', A, false);
+  t('回地面守城餘韻', !A.rvTownEcho && A.rvEchoN === W.rv.echoN && A.log.some((l) => /【里維拉】/.test(l.s) && /撐住了|公會門口/.test(l.s)), A.log.map((l) => l.s).filter((s) => /里維拉/.test(s)));
+  t('回地面餘韻不加錢', A.money === money1, [A.money, money1, money0]);
+  const nTown = A.log.filter((l) => /【里維拉】/.test(l.s) && /撐住了|公會門口/.test(l.s)).length;
+  H.run('town', A, false);
+  t('回地面餘韻不重複', A.log.filter((l) => /【里維拉】/.test(l.s) && /撐住了|公會門口/.test(l.s)).length === nTown);
+  A.loc = { f: 18, zone: 'rivira' }; A.log = []; RV.rvRaidEcho(A);
+  t('進 B18 不與回地面重複', !A.log.some((l) => /【里維拉】/.test(l.s)));
 }
 { delete W.rv; const v0 = RV.rvView(A); t('未建設時 vibe 空', !v0.vibe, v0.vibe);
   const ui = fs.readFileSync(ROOT + '/public/world_ui.js', 'utf8');
