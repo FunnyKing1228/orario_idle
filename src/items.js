@@ -17,10 +17,10 @@ const QUALITY = {
   set:   { n: '珍品', lines: [2, 3], enh: 8, price: 8, color: 'set', base: 1.3 },
   violet:{ n: '紫裝', lines: [3, 4], enh: 9, price: 12, color: 'violet', base: 1.35 }, // B40+ 主題套裝；成套才有區域答案
   named: { n: '名品', lines: [4, 4], enh: 10, price: 20, color: 'named', base: 1.4 },  // 金色：4 條，可以用魔石
-  myth:  { n: '神匠', lines: [4, 4], enh: 10, price: 50, color: 'myth', base: 1.5 },   // 紅色：被動＋出廠 4 條流派詞條（不能用魔石重洗）
+  myth:  { n: '神匠', lines: [5, 5], enh: 10, price: 50, color: 'myth', base: 1.5 },   // 紅色：被動＋出廠 5 條溢價流派詞條（不能用魔石重洗）
 };
 const QORDER = ['plain', 'fine', 'rare', 'set', 'violet', 'named', 'myth'];
-const MAX_LINES = { fine: 3, rare: 5, set: 4, violet: 4, named: 6, myth: 4 }; // 添石最多加到幾條（神匠仍不能用魔石）
+const MAX_LINES = { fine: 3, rare: 5, set: 4, violet: 4, named: 6, myth: 5 }; // 添石最多加到幾條（神匠仍不能用魔石）
 
 // ---------------- 樓層帶：B1–2 第 1 帶 … B11–12 第 6 帶 ----------------
 // B18 以前照舊（最多 8 帶，B17–18 不變）；B19 起接著往上：B19–20 帶 9……B50 帶 24、B60 帶 29
@@ -308,32 +308,36 @@ function mythDef(f) {
   if (!L.length) return null;
   return L.reduce((a, b) => (a.f >= b.f ? a : b));
 }
-// 神匠出廠詞條：不能洗，但依被動／部位塞 4 條偏強（T1×2＋T2×2）的流派向屬性
-const MYTH_N = 4;
+// 神匠出廠詞條：不能洗；5 條全 T1 頂再乘溢價，固定表定額外屬性也加碼（避免紅裝固定數值輸給洗過／強化過的金）
+const MYTH_N = 5;
+const MYTH_LINE_VER = 2; // 舊存檔出廠詞條版本；小於這個就重鋪
+const MYTH_LINE_K = 1.35; // 詞條相對同階天花板
+const MYTH_FIXED_K = 1.25; // NAMED.fixed 額外屬性（不含底材）
 const PAS_LINE = {
-  exec: ['crit', 'critDmg', 'atkPct', 'killHeal', 'armorPen', 'vsStrong'],
-  first: ['speedPct', 'travel', 'evade', 'crit', 'speed2'],
+  exec: ['crit', 'critDmg', 'atkPct', 'killHeal', 'armorPen', 'vsStrong', 'speedPct'],
+  first: ['speedPct', 'travel', 'evade', 'crit', 'speed2', 'stairs'],
   tail: ['hpPct', 'regenPct', 'dmgTaken', 'defPct', 'potionHeal', 'restK'],
-  guard: ['block', 'defPct', 'dmgTaken', 'hp', 'counter'],
-  ambush: ['crit', 'critDmg', 'atkPct', 'vsStrong', 'speedPct'],
-  shadow: ['crit', 'critDmg', 'armorPen', 'atkPct', 'aoeDmg'],
-  lure: ['lure', 'dropK', 'val', 'stairs', 'atkPct'],
+  guard: ['block', 'defPct', 'dmgTaken', 'hp', 'counter', 'hpPct'],
+  ambush: ['crit', 'critDmg', 'atkPct', 'vsStrong', 'speedPct', 'armorPen'],
+  shadow: ['crit', 'critDmg', 'armorPen', 'atkPct', 'speedPct', 'aoeDmg', 'killHeal'],
+  lure: ['lure', 'dropK', 'val', 'stairs', 'atkPct', 'speedPct'],
   shell: ['defPct', 'hpPct', 'dmgTaken', 'hp', 'regenPct', 'restK'],
-  king: ['atkPct', 'speedPct', 'killHeal', 'crit', 'critDmg'],
-  quake: ['aoeDmg', 'atkPct', 'armorPen', 'atk', 'critDmg'],
-  rage: ['speedPct', 'hpPct', 'atkPct', 'regenPct', 'crit'],
-  swarm: ['aoeDmg', 'atkPct', 'lure', 'crit', 'killHeal'],
-  tide: ['atkPct', 'hpPct', 'regenPct', 'dmgTaken', 'killHeal', 'leech'],
-  mirror: ['defPct', 'counter', 'dmgTaken', 'block', 'hpPct'],
+  king: ['atkPct', 'speedPct', 'killHeal', 'crit', 'critDmg', 'armorPen'],
+  quake: ['aoeDmg', 'atkPct', 'armorPen', 'atk', 'critDmg', 'speedPct'],
+  rage: ['speedPct', 'hpPct', 'atkPct', 'regenPct', 'crit', 'critDmg'],
+  swarm: ['aoeDmg', 'atkPct', 'lure', 'crit', 'killHeal', 'speedPct'],
+  tide: ['atkPct', 'killHeal', 'leech', 'armorPen', 'crit', 'critDmg', 'hpPct', 'regenPct', 'dmgTaken'],
+  mirror: ['defPct', 'counter', 'dmgTaken', 'block', 'hpPct', 'regenPct'],
   reap: ['critDmg', 'atkPct', 'aoeDmg', 'crit', 'killHeal', 'vsStrong', 'armorPen2'],
-  ember: ['critDmg', 'crit', 'aoeDmg', 'atkPct', 'armorPen'],
-  giant: ['vsStrong', 'atkPct', 'hpPct', 'dmgTaken', 'critDmg'],
-  scale: ['atkPct', 'crit', 'critDmg', 'armorPen', 'hpPct'],
+  ember: ['critDmg', 'crit', 'aoeDmg', 'atkPct', 'armorPen', 'speedPct'],
+  giant: ['vsStrong', 'atkPct', 'hpPct', 'dmgTaken', 'critDmg', 'armorPen'],
+  scale: ['atkPct', 'crit', 'critDmg', 'armorPen', 'hpPct', 'speedPct'],
 };
+const mythPasKey = (pas) => (pas && PAS_LINE[pas]) ? pas : (pas && /2$/.test(pas) && PAS_LINE[pas.slice(0, -1)] ? pas.slice(0, -1) : pas);
 function mythLineKeys(N) {
   const band = bandOf(N.f), slot = N.slot;
   if (N.aff && N.aff.length) return N.aff.filter((k) => AFFIX[k] && affOk(k, slot, band)).slice(0, MYTH_N);
-  const want = [...(PAS_LINE[N.pas] || ['atkPct', 'crit', 'hpPct', 'speedPct'])];
+  const want = [...(PAS_LINE[mythPasKey(N.pas)] || ['atkPct', 'crit', 'hpPct', 'speedPct', 'critDmg'])];
   const ok = [], taken = new Set();
   for (const k of want) {
     if (!AFFIX[k] || !affOk(k, slot, band) || taken.has(affAs(k))) continue;
@@ -350,28 +354,39 @@ function mythLineKeys(N) {
   return ok;
 }
 function makeMythLines(N, band) {
-  return mythLineKeys(N).map((s, i) => {
-    const tier = i < 2 ? 1 : 2; // 前兩條 T1 頂、後兩條 T2 頂
+  return mythLineKeys(N).map((s) => {
+    const tier = 1; // 全 T1 頂
     const A = AFFIX[s];
-    let v = A.v[tier - 1];
+    let v = A.v[tier - 1] * MYTH_LINE_K;
     if (A.unit === 'flat') v = Math.max(1, Math.round(v * flatK(band)));
     else v = Math.round(v * 1000) / 1000;
-    const l = { s, tier, v, myth: 1 }; if (s === 'hp') l.h2 = 1;
+    const l = { s, tier, v, myth: MYTH_LINE_VER }; if (s === 'hp') l.h2 = 1;
     return l;
   });
 }
+function mythApplyFixed(N, sub, band, evo) {
+  const fixed = { ...baseStats(N.slot, sub, band) };
+  for (const [k, v] of Object.entries(N.fixed || {})) fixed[k] = (fixed[k] || 0) + Math.round(v * MYTH_FIXED_K * 1000) / 1000;
+  if (evo) for (const k of Object.keys(fixed)) if (typeof fixed[k] === 'number') fixed[k] = Math.round(fixed[k] * 1.12 * 1000) / 1000;
+  return fixed;
+}
 function mythFix(it) {
-  if (!it || it.q !== 'myth' || ((it.lines || []).length > 0)) return 0;
-  const N = NAMED.find((x) => x.n === it.n) || mythDef(it.f);
+  if (!it || it.q !== 'myth') return 0;
+  const lines = it.lines || [];
+  const ver = lines.length ? Math.min(...lines.map((l) => l.myth || 0)) : 0;
+  if (lines.length >= MYTH_N && ver >= MYTH_LINE_VER) return 0;
+  const N = NAMED.find((x) => x.n === it.n || x.n === it.evoFrom) || mythDef(it.f);
   if (!N) return 0;
-  it.lines = makeMythLines(N, it.band || bandOf(it.f || 1));
+  const band = it.band || bandOf(it.f || N.f);
+  const sub = it.sub ?? N.sub ?? '';
+  it.fixed = mythApplyFixed(N, sub, band, it.evo);
+  it.lines = makeMythLines({ ...N, pas: it.pas || N.pas, slot: it.slot || N.slot, f: it.f || N.f }, band);
   return 1;
 }
 function makeNamed(rnd, f) {
   const N = mythDef(f); if (!N) return null;
   const band = bandOf(N.f), sub = N.sub ?? pick(rnd, DROP_SUBS(N.slot, N.f));
-  const fixed = { ...baseStats(N.slot, sub, band) };
-  for (const [k, v] of Object.entries(N.fixed)) fixed[k] = (fixed[k] || 0) + v;
+  const fixed = mythApplyFixed(N, sub, band, false);
   return { id: newId(), slot: N.slot, sub, band, q: 'myth', pas: N.pas, f: N.f, n: N.n, d: N.d, fixed, lines: makeMythLines(N, band), tries: 0, plus: 0, enh: {}, isNew: true };
 }
 // 怪物掉裝備：一般怪 3%、稀有怪一定掉（而且至少上品）；名品 0.15%
@@ -489,8 +504,31 @@ function itemStats(it) {
   return o;
 }
 
+/** 副屬預算（以 T1 天花板為 1）：神匠＝出廠詞條＋表定固定額外；名匠＝詞條 */
+function lineBudgetOf(lines, band) {
+  let s = 0;
+  for (const l of lines || []) {
+    const A = AFFIX[l.s]; if (!A) continue;
+    s += A.unit === 'flat' ? l.v / flatK(band) / A.v[0] : l.v / A.v[0];
+  }
+  return s;
+}
+function mythAffixBudget(it) {
+  const N = NAMED.find((x) => x.n === (it && (it.evoFrom || it.n))) || mythDef(it && it.f);
+  const band = (it && it.band) || bandOf((it && it.f) || 1);
+  let s = lineBudgetOf(it && it.lines, band);
+  if (N && N.fixed) for (const [a, v] of Object.entries(N.fixed)) {
+    const A = AFFIX[a]; if (!A) continue;
+    const vv = v * MYTH_FIXED_K;
+    s += A.unit === 'flat' ? vv / flatK(band) / A.v[0] : vv / A.v[0];
+  }
+  return s;
+}
+const namedAffixBudget = (it) => lineBudgetOf(it && it.lines, (it && it.band) || 1);
+
 module.exports = { rollLineOf, affOk, affAs,
   SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, WFORM, formsOf, formOf, formByName, ARMOR_T, AFFIX, CATN, NAMED, mythDef,
   c1Fix, mythFix, makeItem, makeNamed, makeMythLines, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, ENH_BAND_K, DEEP_DROP_K, breakRate,
   STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE, mileOf, mileView, MILE,
+  MYTH_N, MYTH_LINE_K, MYTH_FIXED_K, MYTH_LINE_VER, mythAffixBudget, namedAffixBudget,
 };

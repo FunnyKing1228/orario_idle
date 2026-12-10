@@ -112,12 +112,13 @@ const giveMyth = (c, fromName) => {
   const m = { id: 9, k: 'goblin', n: '潮', hp: 1e9, maxhp: 1e9, atk: p.maxhp * 10, def: 0, spd: 1, dex: 1, atb: 0, acted: 1 };
   c.mons = [m];
   E.setRandom(() => .99);
-  AR.hitPlayer(c, m, p);
+  // 單段：B30+ 連擊會每段各吃硬殼上限，這裡只驗「一下」的封頂比例
+  AR.hitPlayer(c, m, p, null, { segs: 1, si: 0 });
   const lost = p.maxhp - c.hp;
   t('競技場未進化硬殼約 18%', Math.abs(lost / p.maxhp - .18) < .02, lost / p.maxhp);
   sh.pas = 'shell2'; sh.evo = 1;
   c.hp = p.maxhp;
-  AR.hitPlayer(c, m, p);
+  AR.hitPlayer(c, m, p, null, { segs: 1, si: 0 });
   const lost2 = p.maxhp - c.hp;
   t('進化硬殼競技場約 12%', Math.abs(lost2 / p.maxhp - .12) < .02, lost2 / p.maxhp);
 }

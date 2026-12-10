@@ -13,9 +13,9 @@ const my = I.makeNamed(rnd, 1);
 t('名品升神匠、有被動', my.q === 'myth' && my.pas === 'exec' && I.PASSIVE.exec);
 t('神匠不能洗', /神匠/.test(I.stoneBlock(my) || ''));
 t('神匠基本 ×1.5', Math.abs(I.fixedOf(my).atkPct - my.fixed.atkPct * 1.5) < 1e-9);
-t('神匠出廠 4 條詞條', my.lines.length === 4 && my.lines.every((l) => l.tier <= 2), JSON.stringify(my.lines));
+t('神匠出廠 5 條詞條', my.lines.length === 5 && my.lines.every((l) => l.tier === 1), JSON.stringify(my.lines));
 t('處刑流派偏暴擊／攻擊', my.lines.some((l) => /crit|atk/i.test(l.s)), my.lines.map((l) => l.s));
-{ const old = I.makeNamed(rnd, 37); old.lines = []; t('舊神匠補詞條', I.mythFix(old) === 1 && old.lines.length === 4);
+{ const old = I.makeNamed(rnd, 37); old.lines = []; t('舊神匠補詞條', I.mythFix(old) === 1 && old.lines.length === 5);
   const st = I.itemStats(old); t('收割指骨有暴傷或攻擊詞條', (st.critDmg || 0) > 0 || (st.atkPct || 0) > .12, st); }
 // 被動
 const mk = (k) => { const c = E.newChar('m' + k, 'm' + k, 'dagger'); c.loc = { f: 1, zone: 'main' }; c.state = 'hunt'; c.sess = { val: 0, dealt: 0, taken: 0, secs: 0, faints: 0, kills: 0 }; c.online = true; return c; };
