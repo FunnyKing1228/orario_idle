@@ -15,10 +15,17 @@ for (const n of W.npcs) if (n.fam === g) n.fam = 'miach';
 const fam = W.npcs.filter((n) => n.fam !== g && n.st !== 'dead' && n.fam !== 'miach').slice(0, 6);
 fam.forEach((n, i) => { n.fam = g; n.lv = i < 2 ? 3 : 2; n.st = 'town'; n.trap = 0; n.role = i % 3 === 2 ? 'heal' : 'front'; });
 
-// 1. 找眷族（4～6）
-{ let ok = true, sizes = new Set(); for (let i = 0; i < 40; i++) { const L = ML.pickFams(); if (!L || !L.includes(g) || new Set(L).size !== L.length || L.includes('thanatos') || L.some((k) => WM._ml.massUnits(k).length < 3)) ok = false; if (L) sizes.add(L.length); }
-  t('玩家的眷族在名單上、四到六家、不重複、人數夠', ok);
-  t('有時四家有時六家', sizes.has(4) && sizes.has(6), [...sizes]); }
+// 1. 找眷族（全城夠格的都進——盛大）＋報名代表
+{ let ok = true, sizes = new Set(); for (let i = 0; i < 20; i++) {
+    const L = ML.pickFams();
+    if (!L || !L.includes(g) || new Set(L).size !== L.length || L.includes('thanatos') || L.length < 4) ok = false;
+    if (L) sizes.add(L.length);
+  }
+  t('玩家的眷族在名單上、全城受邀、不重複、至少四家', ok, [...sizes]);
+  t('每次都是同一批夠格眷族（不再抽 4～6）', sizes.size === 1 && [...sizes][0] >= 4, [...sizes]);
+  { const reps = ML.pickNpcReps('loki', () => .2); const pool = WM._ml.massUnits('loki');
+    t('NPC 代表有上限、少於全家', reps.length >= 1 && reps.length <= ML.ML.perFam && reps.length < pool.length, { n: reps.length, pool: pool.length, per: ML.ML.perFam });
+    t('高階優先進代表（Loki 有 Lv.6）', reps.some((u) => (u.lv || 1) >= 6) || !pool.some((u) => (u.lv || 1) >= 6), reps.map((u) => u.lv)); } }
 // 1b. 分邊
 { for (let i = 0; i < 20; i++) {
     const L = ['a', 'b', 'c', 'd', 'e', 'f'].slice(0, 4 + (i % 3));
@@ -32,18 +39,21 @@ t('預告：上新聞（紅藍）', W.news.slice(W.news.indexOf(n0) + 1).some((x
 t('預告：家人收到信（陣營＋祝福石）', c.wd.inbox.some((i) => /紅方|藍方/.test(i.s) && i.s.includes('祝福石')));
 t('預告：紅藍分邊寫進場次', Ev.red && Ev.blue && Ev.red.length && Ev.blue.length && Ev.red.length + Ev.blue.length === Ev.fams.length);
 t('預告階段不能上場', typeof ML.go(c) === 'string');
-// 3. 報名（不在名單上的人不行）
-o2.wd.god = Object.keys(require(ROOT + '/src/worlddata').FAMS).find((k) => k !== 'thanatos' && !Ev.fams.includes(k));
+// 3. 報名（thanatos 不在受邀名單 → 客將路徑）
+t('預告就抽好各家 NPC 代表', Ev.roster && Object.keys(Ev.roster).length === Ev.fams.length && ML.npcSigned(Ev) >= Ev.fams.length);
+t('戰場只用報名代表、不是全家', Ev.fams.every((k) => (Ev.roster[k] || []).length <= Math.min(ML.ML.perFam, Math.max(1, WM._ml.massUnits(k).length))));
+t('高階進池（有 Loki／Freya 時含 Lv.6）', (() => { const hi = Ev.fams.reduce((a, k) => a + (Ev.roster[k] || []).filter((u) => (u.lv || 1) >= 6).length, 0); const can = ['loki', 'freya'].some((k) => Ev.fams.includes(k) && WM._ml.massUnits(k).some((u) => (u.lv || 1) >= 6)); return !can || hi >= 1; })());
+o2.wd.god = 'thanatos';
 o2.wd.rep = {}; for (const k of Ev.fams) o2.wd.rep[k] = -20;
 t('不在名單上、也沒有交情：不能報名', /交情/.test(H.first('command', o2, { a: 'ml_sign' }) || ''));
 const host = Ev.fams.find((k) => k !== g); o2.wd.rep[host] = 10; o2.loc = { f: 3, zone: 'main' };
 t('畫面：可以當客將（交情最好的那家）', H.merge('worldView', o2).melee.cur.host === A.famN(host));
 t('客將報名', H.first('command', o2, { a: 'ml_sign' }) === null && Ev.guest[o2.id] === host && o2.log.some((l) => (l.s || '').includes('客將')));
-t('地面的公告：有大亂戰、可以報名', (() => { const L = ML.light(c); return L && L.st === 'ann' && L.can && !L.sign && L.n === Ev.fams.length; })());
+t('地面的公告：有大亂戰、可以報名', (() => { const L = ML.light(c); return L && L.st === 'ann' && L.can && !L.sign && L.n === Ev.fams.length && L.allN >= L.npcN; })());
 t('預告信寫了在哪裡報名', c.wd.inbox.some((i) => i.s.includes('報名告示')));
 t('報名', H.first('command', c, { a: 'ml_sign' }) === null && Ev.sign[c.id]);
 t('地面的公告：已報名', ML.light(c).sign);
-t('畫面：預告、參戰眷族、已報名、紅藍', (() => { const v = H.merge('worldView', c).melee; return v.cur.st === 'ann' && v.cur.sign && v.cur.fams.length === Ev.fams.length && v.cur.fams.some((f) => f.me) && v.cur.red && v.cur.blue; })());
+t('畫面：預告、參戰眷族、已報名、紅藍、報名人數', (() => { const v = H.merge('worldView', c).melee; return v.cur.st === 'ann' && v.cur.sign && v.cur.fams.length === Ev.fams.length && v.cur.fams.some((f) => f.me) && v.cur.red && v.cur.blue && v.cur.allN >= v.cur.npcN && v.cur.fams.every((f) => f.cnt >= 0); })());
 // 4. 集合
 W.sec = Ev.at + 1; H.run('worldHour');
 t('預告結束：開始集合（還沒開打）', Ev.st === 'gather' && Ev.plan && Object.keys(Ev.plan).length === Ev.fams.length, Ev.st);
@@ -59,7 +69,8 @@ t('一起上場（鬥技場、戰爭遊戲的規則）', ar && ar.mode === 'war'
 t('指揮官帶隊', c.log.some((l) => /跟我走/.test(l.s || '')));
 const myTeam = ML.teamOfFam(g, Ev);
 t('對手 1–4 個、都是對面陣營', ar.list.length >= 1 && ar.list.length <= 4 && ar.list.every((e) => ML.teamOfFam(e.fam, Ev) && ML.teamOfFam(e.fam, Ev) !== myTeam), ar.list);
-t('帶頭的最多高兩級、其他最多高一級', ar.list[ar.list.length - 1].lv <= c.lv + 2 && ar.list.slice(0, -1).every((e) => e.lv <= c.lv + 1), ar.list.map((e) => e.lv));
+t('帶頭的最多高三級、其他最多高一級', ar.list[ar.list.length - 1].lv <= c.lv + ML.ML.lvUp && ar.list.slice(0, -1).every((e) => e.lv <= c.lv + 1), ar.list.map((e) => e.lv));
+t('開打時 plan 只有報名代表', Ev.fams.every((k) => Ev.plan[k].units.every((u) => (Ev.roster[k] || []).some((r) => r.id === u.id))));
 t('帶頭的排在最後（團長）', ar.list[ar.list.length - 1].cap && ar.list.slice(0, -1).every((e) => !e.cap));
 t('不能上第二次', typeof ML.go(c) === 'string');
 t('出發後不能再報名', typeof H.first('command', o2, { a: 'ml_sign' }) === 'string');
@@ -142,10 +153,16 @@ const scOk = (S) => S && Array.isArray(S.u) && S.u.length > 0 && S.f.length >= 2
     }
     t('紅藍戰：有 winTeam、不打同色', bad === 0 && ok === 40, { bad, ok }); }
 }
-// 家人只有兩個也行：眷族裡的冒險者也算人數
-{ const keep = fam.slice(0, 2); for (const n of fam.slice(2)) n.fam = 'miach'; for (const n of keep) n.st = 'town';
-  t('家人 2＋冒險者 1：會被找', ML.pickFams().includes(g));
-  for (const n of keep) n.fam = 'miach'; t('只剩冒險者 1 個：不會被找', !(ML.pickFams() || []).includes(g)); }
+// 小家也能受邀：有人能上場就算；空家才排除
+{ const keep = fam.slice(0, 1); for (const n of fam.slice(1)) n.fam = 'miach'; for (const n of keep) n.st = 'town';
+  t('家人 1＋冒險者 1：會被找', ML.pickFams().includes(g));
+  for (const n of keep) n.fam = 'miach'; t('只剩冒險者 1 個：仍會被找（報名制）', (ML.pickFams() || []).includes(g));
+  const bak = A.chars().map((o) => ({ o, god: A.wdOf(o).god }));
+  for (const o of A.chars()) if (A.wdOf(o).god === g) A.wdOf(o).god = 'miach';
+  for (const n of W.npcs) if (n.fam === g) n.fam = 'miach';
+  t('眷族空了：不會被找', !(ML.pickFams() || []).includes(g));
+  for (const x of bak) x.o.wd.god = x.god;
+  for (const n of fam) { n.fam = g; n.st = 'town'; } }
 // 8b. 集合時間到還沒回來
 { const E2 = { id: 99, fams: fams.slice(), red: fams.slice(0, Math.ceil(fams.length / 2)), blue: fams.slice(Math.ceil(fams.length / 2)), st: 'ann', at: W.sec, sign: {}, pcs: {}, beat: [], wait: 0 }; ML.S().cur = E2; if (E2.fams.includes(g)) { c.loc = { f: 4, zone: 'main' }; c.wd.ver = 0; H.first('command', c, { a: 'ml_sign' });
     W.sec = E2.at + 1; H.run('worldHour'); t('集合中：人在地下城沒報到', E2.st === 'gather' && !E2.ready[c.id]);

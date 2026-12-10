@@ -1,5 +1,5 @@
 'use strict';
-// Y5 大亂戰 → 紅藍陣營（2026-12-09）：多個眷族隨機拆成紅／藍，同隊不互打；贏方上場者各得 5 顆祝福石。
+// Y5 大亂戰 → 紅藍陣營：全城眷族同場；只有報名者上場（玩家自願＋各家 NPC 代表自動報名）；高階（含 Lv.6）進池。
 // - 預告半天 → 集合 → 指揮官帶隊出發；現場三路仍用 squad.royal（帶 team）。
 // - sim 裡不辦（紅線數字照舊）。
 const H = require('./hooks');
@@ -10,11 +10,19 @@ const CMD = () => require('./command');
 
 const ML = {
   every: 10, first: 5, ann: .5, open: 6, gather: 4, fight: 2,
-  sides: 6, pMin: 4, // 4～6 家
-  minU: 3, near: 8,
+  pMin: 4, // 至少四家才開得起來；受邀＝全部夠格的眷族（不再抽 4～6）
+  minU: 1, // 有人能上場就算受邀（盛大：小家也能派代表）
   ptsWin: 120, payWin: 2000, payLose: 400,
   blessWin: 5,
-  lvUp: 2, waitMax: 3, hurt: [3, 6], guestRep: -5, guestAff: 5,
+  lvUp: 3, // 帶頭最多高三級 → Lv.3 起就能跟 Lv.6 過招
+  waitMax: 3, hurt: [3, 6], guestRep: -5, guestAff: 5,
+  // 報名制：NPC 代表自動報名（不是全員硬上）
+  perFam: 6, // 每家最多幾個 NPC 代表
+  hiKeep: 2, // 每家優先留下最高階的幾個（保證 Loki／Freya 的 Lv.6 進池）
+  minRep: 2, // 人夠的話至少派幾個
+  npcRate: .45, // 其餘自願報名機率
+  fieldMax: 72, // 全場同時上場上限（感覺盛大、又不卡）
+  hiLv: 6, // 「高階」門檻（顯示／偏重）
 };
 const SIM = () => !!process.env.ORARIO_SIM;
 const LANES = ['左翼', '中央', '右翼'];
@@ -29,6 +37,12 @@ const teamOf = (c, E) => { const k = famOf(c, E); return k ? teamOfFam(k, E) : n
 function hostFor(c, E) { const A = X(), d = A.wdOf(c); return E.fams.map((k) => ({ k, r: (d.rep || {})[k] || 0 })).filter((x) => x.r >= ML.guestRep).sort((a, b) => b.r - a.r)[0] || null; }
 const avgLv = (U) => U.reduce((a, u) => a + (u.lv || 1), 0) / Math.max(1, U.length);
 const foeFams = (E, k) => { const t = teamOfFam(k, E); return E.fams.filter((x) => teamOfFam(x, E) && teamOfFam(x, E) !== t); };
+const rosterOf = (E, k) => (E.roster && E.roster[k]) || [];
+const npcSigned = (E) => E.fams.reduce((a, k) => a + rosterOf(E, k).length, 0);
+const pcSigned = (E) => Object.keys(E.sign || {}).length;
+const allSigned = (E) => npcSigned(E) + pcSigned(E);
+const topOf = (U) => Math.max(1, ...U.map((u) => u.lv || 1), 1);
+const hiCount = (U) => U.filter((u) => (u.lv || 1) >= ML.hiLv).length;
 
 // 隨機拆紅藍：人數盡量接近（ceil/floor）
 function splitTeams(fams, rnd) {
@@ -37,39 +51,84 @@ function splitTeams(fams, rnd) {
   return { red: L.slice(0, n), blue: L.slice(n) };
 }
 
-// 找參戰的眷族：玩家的眷族（家人夠的話）先，剩下的找實力相近的；4～6 家
+// 受邀：全部夠格的眷族（玩家家優先保證在內）；不再抽 4～6
 function pickFams() {
   const A = X(), WD = require('./worlddata');
   const pcN = (k) => A.chars().filter((c) => A.wdOf(c).god === k).length;
-  const pcF = [...new Set(A.chars().map((c) => A.wdOf(c).god).filter(Boolean))].filter((k) => k !== 'thanatos' && fit(k).length + pcN(k) >= ML.minU);
-  const n = ML.pMin + Math.floor(A.rnd() * (ML.sides - ML.pMin + 1)); // 4..6
-  const SH = (L_) => SQ().shuf(L_, A.rnd);
-  const L = SH(pcF).slice(0, n);
-  const ref = L.length ? L.reduce((a, k) => a + avgLv(fit(k)), 0) / L.length : 1 + A.rnd() * 2;
-  const cand = Object.keys(WD.FAMS).filter((k) => k !== 'thanatos' && !L.includes(k) && fit(k).length >= ML.minU + 1)
-    .map((k) => ({ k, d: Math.abs(avgLv(fit(k)) - ref) })).sort((a, b) => a.d - b.d).slice(0, ML.near); SH(cand);
-  while (L.length < n && cand.length) L.push(cand.shift().k);
+  const ok = (k) => k !== 'thanatos' && fit(k).length + pcN(k) >= ML.minU;
+  const pcF = [...new Set(A.chars().map((c) => A.wdOf(c).god).filter(Boolean))].filter(ok);
+  const rest = Object.keys(WD.FAMS).filter((k) => ok(k) && !pcF.includes(k));
+  const L = [...pcF, ...rest];
   return L.length >= ML.pMin ? L : (L.length >= 3 ? L : null);
 }
+
+// 各家 NPC 代表自動報名：高階優先、有上限；不是全家硬上
+function pickNpcReps(k, rnd) {
+  rnd = rnd || Math.random;
+  const pool = fit(k);
+  if (!pool.length) return [];
+  const pick = new Map();
+  const byLv = pool.slice().sort((a, b) => (b.lv || 1) - (a.lv || 1) || ((b.cmd ? 1 : 0) - (a.cmd ? 1 : 0)));
+  for (let i = 0; i < Math.min(ML.hiKeep, byLv.length); i++) pick.set(byLv[i].id, byLv[i]);
+  const cm = pool.find((u) => u.cmd);
+  if (cm) pick.set(cm.id, cm);
+  const rest = SQ().shuf(pool.filter((u) => !pick.has(u.id)), rnd);
+  const want = Math.min(ML.perFam, pool.length);
+  const floor = Math.min(ML.minRep, want);
+  for (const u of rest) {
+    if (pick.size >= want) break;
+    if (pick.size < floor || rnd() < ML.npcRate) pick.set(u.id, u);
+  }
+  return [...pick.values()];
+}
+
+// 預告時就抽好各家報名代表；超過 fieldMax 時從最大家開始削（高階先留）
+function rollRoster(E, rnd) {
+  rnd = rnd || X().rnd;
+  E.roster = {};
+  for (const k of E.fams) E.roster[k] = pickNpcReps(k, rnd);
+  let tot = npcSigned(E);
+  if (tot <= ML.fieldMax) return E.roster;
+  const order = E.fams.slice().sort((a, b) => rosterOf(E, b).length - rosterOf(E, a).length);
+  while (tot > ML.fieldMax) {
+    let cut = false;
+    for (const k of order) {
+      const U = E.roster[k];
+      if (U.length <= ML.minRep) continue;
+      // 削掉等級最低的（高階留下）
+      U.sort((a, b) => (a.lv || 1) - (b.lv || 1) || ((a.cmd ? 1 : 0) - (b.cmd ? 1 : 0)));
+      const drop = U.find((u) => !u.cmd) || U[0];
+      E.roster[k] = U.filter((u) => u.id !== drop.id);
+      tot--; cut = true;
+      if (tot <= ML.fieldMax) break;
+    }
+    if (!cut) break;
+  }
+  return E.roster;
+}
+
 function announce() {
   const A = X(), s = S(), fams = pickFams(); if (!fams) return null;
   const { red, blue } = splitTeams(fams, A.rnd);
-  const E = { id: ++s.seq, fams, red, blue, st: 'ann', at: A.W.sec + A.DAY * ML.ann, sign: {}, pcs: {}, beat: [], wait: 0 };
+  const E = { id: ++s.seq, fams, red, blue, st: 'ann', at: A.W.sec + A.DAY * ML.ann, sign: {}, pcs: {}, beat: [], wait: 0, roster: {} };
+  rollRoster(E, A.rnd);
   s.cur = E;
   const rn = red.map((k) => A.famN(k)).join('、'), bn = blue.map((k) => A.famN(k)).join('、');
-  A.addNews(`【大亂戰】紅方（${rn}）對藍方（${bn}）。半天後，城外古戰場。贏的一方每人祝福石 ${ML.blessWin} 顆。`, 'war', true);
+  const hi = E.fams.reduce((a, k) => a + hiCount(rosterOf(E, k)), 0);
+  A.addNews(`【大亂戰】全城 ${fams.length} 個眷族受邀：紅方（${rn}）對藍方（${bn}）。只有報名的人上場（各家派代表）；已有 ${npcSigned(E)} 位家人報名${hi ? `，其中 Lv.${ML.hiLv} 以上 ${hi} 人` : ''}。半天後古戰場集合。贏的一方每人祝福石 ${ML.blessWin} 顆。`, 'war', true);
   for (const c of A.chars()) if (fams.includes(A.wdOf(c).god)) {
     const t = teamOfFam(A.wdOf(c).god, E);
-    A.inbox(c, `【大亂戰】${A.famN(A.wdOf(c).god)}編進${TEAM_N[t]}，對手${t === 'red' ? bn : rn}。半天後集合，報名告示貼在巴別塔廣場。贏了每人祝福石 ${ML.blessWin} 顆。`, 'danger ev');
+    A.inbox(c, `【大亂戰】全城眷族同場：${A.famN(A.wdOf(c).god)}編進${TEAM_N[t]}，對手${t === 'red' ? bn : rn}。這不是全員強制——想打的人自己報名；各家也派了代表（含高階）。報名告示在巴別塔廣場。贏了每人祝福石 ${ML.blessWin} 顆。`, 'danger ev');
   }
   return E;
 }
 function open(E) {
   const A = X(); E.st = 'gather'; E.at = A.W.sec + A.HOUR * ML.gather; E.ready = {};
-  const sides = E.fams.map((k) => { const cm = CMD().commander(k); return { k, units: fit(k), cmd: cm ? CMD().cmdOf(cm) : 0, team: teamOfFam(k, E) }; });
+  if (!E.roster) rollRoster(E, A.rnd);
+  const sides = E.fams.map((k) => { const cm = CMD().commander(k); return { k, units: rosterOf(E, k).slice(), cmd: cm ? CMD().cmdOf(cm) : 0, team: teamOfFam(k, E) }; });
   const P = SQ().royalPlan(sides, A.rnd);
   E.plan = Object.fromEntries(E.fams.map((k) => [k, { strat: P[k].strat, lanes: P[k].lanes, units: sides.find((x) => x.k === k).units, cmd: sides.find((x) => x.k === k).cmd, team: teamOfFam(k, E) }]));
-  A.addNews(`【大亂戰】紅方（${E.red.map((k) => A.famN(k)).join('、')}）與藍方（${E.blue.map((k) => A.famN(k)).join('、')}）開始在古戰場外集合。`, 'war');
+  A.addNews(`【大亂戰】紅方（${E.red.map((k) => A.famN(k)).join('、')}）與藍方（${E.blue.map((k) => A.famN(k)).join('、')}）開始在古戰場外集合——報名 ${allSigned(E)} 人（家人代表 ${npcSigned(E)}＋冒險者 ${pcSigned(E)}）。`, 'war');
   A.W.ver++;
   for (const c of A.chars()) if (E.sign[c.id] && !(c.loc && c.loc.town)) {
     const k = famOf(c, E), t = teamOfFam(k, E);
@@ -100,7 +159,7 @@ function openLive(E, pcs) {
     const cm = CMD().commander(k);
     return { k, n: A.famN(k), team: teamOfFam(k, E), units, cmd: pl.cmd, lead: cm && units.some((u) => u.id === cm.id) ? cm.n : (cm && cm.n), strat: pl.strat, lanes };
   });
-  const R = SQ().openRoyal({ sides, rnd: A.rnd, pre: ['號角響起——紅藍兩軍在古戰場三路交鋒。同色是隊友；衝著你來的人要你親手解決。'] });
+  const R = SQ().openRoyal({ sides, rnd: A.rnd, pre: ['號角響起——全城眷族的報名者在古戰場分成紅藍兩軍交鋒。同色是隊友；衝著你來的人要你親手解決。'] });
   E.live = { R, phase: 'duel', nextAt: Date.now() + 500, duels: {}, done: false };
   return E.live;
 }
@@ -128,7 +187,7 @@ function march(E) {
   for (const id of Object.keys(E.ready)) { const o = A.chars().find((x) => x.id === id); if (!here(o)) { delete E.ready[id]; if (o) H.api.log(o, 'danger ev', '【大亂戰】隊伍出發的時候你不在集合地點。'); } }
   const go_ = Object.keys(E.ready).map((id) => A.chars().find((o) => o.id === id)).filter(Boolean);
   for (const id of Object.keys(E.sign)) if (!E.ready[id]) { const o = A.chars().find((x) => x.id === id); if (o) H.api.log(o, 'danger ev', `【大亂戰】你沒趕上集合，${A.famN(famOf(o, E))}的隊伍已經出發了。`); delete E.sign[id]; }
-  A.addNews(`【大亂戰】號角響起，紅方與藍方走進了古戰場。`, 'war');
+  A.addNews(`【大亂戰】號角響起，紅方與藍方走進了古戰場（報名 ${npcSigned(E) + go_.length} 人上場）。`, 'war');
   openLive(E, go_);
   for (const c of go_) {
     const k = famOf(c, E), cm = CMD().commander(k);
@@ -151,6 +210,7 @@ function foesFor(E, c, lane) {
   if (!L.length) for (const kk of foeFams(E, k)) for (const u of E.plan[kk].units) if (!beat.has(u.id)) L.push({ ...u, fam: kk, P: SQ().pw(u.lv, u.tier) });
   if (!L.length) return [];
   L.sort((a, b) => b.P - a.P);
+  // 帶頭：優先挑「夠刺激但還打得過」的高階（含 Lv.6）；其餘最多高一級
   const head = L.find((u) => (u.lv || 1) <= lv + ML.lvUp) || L[L.length - 1];
   const rest = L.filter((u) => u !== head && (u.lv || 1) <= lv + 1).slice(0, 3).reverse();
   return [...rest, head].map((u, i, a) => ({ n: `${u.n}（${A.famN(u.fam)}）`, lv: u.lv || 1, tier: u.tier || 0, mult: 1, id: u.id, fam: u.fam, cap: i === a.length - 1 }));
@@ -303,7 +363,8 @@ function light(c) {
   const rd = E.ready || {};
   const live = !!(E.live && E.live.R && !E.live.done);
   const k = famOf(c, E) || (h && h.k);
-  return { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), sign: !!E.sign[c.id], ready: !!rd[c.id], readyN: Object.keys(rd).length, signN: Object.keys(E.sign).length, went: P ? P.st : null, can: inL || !!g || !!h, host: g ? A.famN(g) : h ? A.famN(h.k) : null, n: E.fams.length, live, team: k ? TEAM_N[teamOfFam(k, E)] : null, redN: (E.red || []).length, blueN: (E.blue || []).length };
+  const npcN = npcSigned(E), hi = E.fams.reduce((a, kk) => a + hiCount(rosterOf(E, kk)), 0);
+  return { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), sign: !!E.sign[c.id], ready: !!rd[c.id], readyN: Object.keys(rd).length, signN: Object.keys(E.sign).length, npcN, allN: npcN + Object.keys(E.sign).length, hi, went: P ? P.st : null, can: inL || !!g || !!h, host: g ? A.famN(g) : h ? A.famN(h.k) : null, n: E.fams.length, live, team: k ? TEAM_N[teamOfFam(k, E)] : null, redN: (E.red || []).length, blueN: (E.blue || []).length };
 }
 const sideOfLast = (c, L) => { const P = (L.pcs || {})[c.id]; if (P) return P.k; const g = X().wdOf(c).god; return (L.rank || []).includes(g) ? g : null; };
 function view(c) {
@@ -311,11 +372,17 @@ function view(c) {
   const k = E ? famOf(c, E) || A.wdOf(c).god : A.wdOf(c).god, own = A.wdOf(c).god;
   const o = {};
   if (E) {
-    o.cur = { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), in: E.fams.includes(own) || !!famOf(c, E), host: !E.fams.includes(own) ? (E.guest && E.guest[c.id] ? A.famN(E.guest[c.id]) : (hostFor(c, E) ? A.famN(hostFor(c, E).k) : null)) : null, sign: !!E.sign[c.id], ready: !!(E.ready || {})[c.id], readyN: Object.keys(E.ready || {}).length, signN: Object.keys(E.sign).length, me: E.pcs[c.id] ? { st: E.pcs[c.id].st, beat: E.pcs[c.id].beat, lane: LANES[E.pcs[c.id].lane], team: TEAM_N[E.pcs[c.id].team] } : null,
+    const npcN = npcSigned(E), hi = E.fams.reduce((a, kk) => a + hiCount(rosterOf(E, kk)), 0);
+    o.cur = { st: E.st, left: Math.max(0, Math.round((E.at - A.W.sec) / 60)), in: E.fams.includes(own) || !!famOf(c, E), host: !E.fams.includes(own) ? (E.guest && E.guest[c.id] ? A.famN(E.guest[c.id]) : (hostFor(c, E) ? A.famN(hostFor(c, E).k) : null)) : null, sign: !!E.sign[c.id], ready: !!(E.ready || {})[c.id], readyN: Object.keys(E.ready || {}).length, signN: Object.keys(E.sign).length, npcN, allN: npcN + Object.keys(E.sign).length, hi,
+      me: E.pcs[c.id] ? { st: E.pcs[c.id].st, beat: E.pcs[c.id].beat, lane: LANES[E.pcs[c.id].lane], team: TEAM_N[E.pcs[c.id].team] } : null,
       live: !!(E.live && E.live.R && !E.live.done),
       team: famOf(c, E) ? TEAM_N[teamOf(c, E)] : null,
       red: E.red.map((kk) => A.famN(kk)), blue: E.blue.map((kk) => A.famN(kk)),
-      fams: E.fams.map((kk) => { const U = E.plan ? E.plan[kk].units : fit(kk); return { n: A.famN(kk), cnt: U.length, avg: Math.round(avgLv(U) * 10) / 10, top: Math.max(1, ...U.map((u) => u.lv || 1)), me: kk === k, team: TEAM_N[teamOfFam(kk, E)] }; }),
+      fams: E.fams.map((kk) => {
+        const U = E.plan ? E.plan[kk].units : rosterOf(E, kk);
+        const pool = fit(kk).length;
+        return { n: A.famN(kk), cnt: U.length, pool, avg: Math.round(avgLv(U) * 10) / 10, top: topOf(U), hi: hiCount(U), me: kk === k, team: TEAM_N[teamOfFam(kk, E)] };
+      }),
       ppl: Object.values(E.pcs).map((P) => ({ n: P.n, st: P.st, beat: P.beat, team: TEAM_N[P.team] })) };
   } else if (s.next != null) o.next = Math.max(0, s.next - A.clock().day);
   if (s.last) {
@@ -339,4 +406,4 @@ function liveFrame(c) {
   if (F) { F.phase = E.live.phase; F.ruleN = '大亂戰・紅藍'; F.teamN = TEAM_N; }
   return F;
 }
-module.exports = { light, ML, S, pickFams, splitTeams, teamOfFam, announce, open, march, arrive, go, sign, resolve, view, myLane, foesFor, tickLive, liveFrame, openLive, finishLive, sideOf, famOf, mlEcho, applyResult };
+module.exports = { light, ML, S, pickFams, splitTeams, teamOfFam, announce, open, march, arrive, go, sign, resolve, view, myLane, foesFor, tickLive, liveFrame, openLive, finishLive, sideOf, famOf, mlEcho, applyResult, pickNpcReps, rollRoster, rosterOf, npcSigned, allSigned };
