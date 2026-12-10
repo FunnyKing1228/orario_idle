@@ -191,7 +191,7 @@ t('還有怪的時候不下令', !c.trip); c.mons = [];
 x.sup = 0; c.potions = 0; c.hp = 1; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
 t('撐不住：撤退', c.trip && c.trip.to === 0, c.trip); c.trip = null; c.loc = { f: 21, zone: 'main' }; x.sup = 30; c.hp = 100;
 // 8. 抵達目標：帶大家回家
-c.maxFloor = to; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
+c.maxFloor = to; c.loc = { f: to, zone: CX.huntZone(to) }; W.sec += 60; H.run('kill', c, { k: 'goblin', lv: 1 });
 t('抵達：遠征成功', !c.wd.pexp && c.wd.pexpRes && c.wd.pexpRes.ok, c.wd.pexpRes);
 t('指揮官帶大家回地面', c.trip && c.trip.to === 0, c.trip);
 t('指揮官長了經驗', (fam[0].cmdN || 0) >= 1);

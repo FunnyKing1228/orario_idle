@@ -35,7 +35,7 @@ c.loc = { f: 3 }; t('要在地面', /地面/.test(cmd({ a: 'w_feast' }))); c.loc
   t('宴會隔日餘韻', c.feastEchoSaw === S.feastD && c.log.some((l) => /宴會/.test(l.s) && /酒氣|夠吵/.test(l.s)), c.log.map((l) => l.s).slice(-3));
   t('餘韻不加好感', mem.every((n, i) => (c.wd.aff[n.id] || 0) === aff1[i]), mem.map((n) => c.wd.aff[n.id]));
   const n0 = c.log.length; H.run('town', c, false);
-  t('餘韻不重複', c.log.length === n0);
+  t('餘韻不重複', !c.log.slice(n0).some((l) => /宴會/.test(l.s))); // 城裡隨機閒話不算
   S.feastD = WM.clock().day; delete c.feastEchoSaw; c.log = [];
   WM._expn.feastEcho(c);
   t('當天不唸宿醉', !c.feastEchoSaw && !c.log.some((l) => /酒氣|夠吵/.test(l.s))); }

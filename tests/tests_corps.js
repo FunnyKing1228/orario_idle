@@ -46,8 +46,8 @@ t('後援隊不能再編進別的隊', !(H.run('partyRoster', A) || []).some((r)
 // 結算畫面
 { const B = mk('cr', 3); B.wd.god = big; for (const n of fifty) { n.st = 'town'; n.sub = 0; }
   t('組遠征', !cmd(B, { a: 'w_pexp', to: 21, sup: 30, corps: 5 }));
-  B.loc = { f: 21, zone: 'main' }; B.trip = null; for (let i = 0; i < 7; i++) X.pexpKill(B);
-  B.maxFloor = 21; X.pexpKill(B);
+  B.loc = { f: 20, zone: 'main' }; B.trip = null; for (let i = 0; i < 7; i++) X.pexpKill(B);
+  B.maxFloor = 21; B.loc = { f: 21, zone: 'main' }; X.pexpKill(B);
   const r = B.wd.pexpRes;
   t('成功有結算', r && r.ok && r.to === 21 && r.kills === 8, r);
   t('結算有報酬和裝備', r && r.v > 0 && Array.isArray(r.items));

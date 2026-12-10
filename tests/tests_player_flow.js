@@ -30,7 +30,7 @@ for (const mode of ['full','filtered','normal']) test('兌換主神禮物：'+mo
 test('遠征：一格、兩件獎品；關閉結算、存讀及重複領取都不丟失或複製', () => {
   let c=char(); fill(c,E.INV_MAX-1); c.filter.minF=999;
   assert.equal(cmd(c,'w_pexp',{to:21,sup:20}),null);
-  E.setRandom(()=>.51); hunt(c,20,'main'); c.maxFloor=21; X.pexpKill(c);
+  E.setRandom(()=>.51); hunt(c,21,'main'); c.maxFloor=21; X.pexpKill(c);
   const rows=c.wd.pexpRes.items; assert.deepEqual(rows.map(x=>x.status),['bag','held']);
   const original=JSON.stringify(c.guildGear[0]);
   assert.equal(c.guildGear[0].id,rows[1].id); assert.equal(c.inv.length,E.INV_MAX);
@@ -47,7 +47,7 @@ test('多人遠征：離線留城的隊員滿包仍分到兩件；隊長收自�
   const c=char(), member=char(); fill(member); c.filter.minF=999;
   assert.equal(cmd(c,'w_pexp',{to:21,sup:20}),null);
   assert.equal(cmd(member,'w_pexpj',{id:c.id,sup:0}),null); member.online=false;
-  E.setRandom(()=>.51); hunt(c,20,'main'); c.maxFloor=21; X.pexpKill(c);
+  E.setRandom(()=>.51); hunt(c,21,'main'); c.maxFloor=21; X.pexpKill(c);
   assert.deepEqual(c.wd.pexpRes.items.map(i=>i.id),c.inv.map(i=>i.id));
   assert.deepEqual(member.wd.pexpRes.items.map(i=>i.id),member.guildGear.map(i=>i.id));
   assert.deepEqual(member.wd.pexpRes.items.map(i=>i.status),['held','held']); assert.ok(dirty.has(member.id));

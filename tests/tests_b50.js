@@ -46,7 +46,7 @@ t('休息帳蓋好', W.b50.fac.rest.done && H.api.b50CampRegen() === 2);
 t('休息帳新聞', W.news.some((n) => /休息帳蓋好了/.test(n.s)));
 // 休息回血：蓋好後單次 tick 約兩倍
 A.online = true; A.lastSeen = Date.now();
-A.loc = { f: 50, zone: 'camp' }; A.state = 'rest'; A.hunt = false; A.mons = []; A.potions = 30;
+A.loc = { f: 50, zone: 'camp' }; A.state = 'rest'; A.hunt = false; A.mons = []; A.potions = 30; A.tactic = Object.assign({}, A.tactic, { potAt: 0 }); /* 關掉自動喝藥，只量休息回血 */
 const p = E.stats(A); A.hp = Math.floor(p.maxhp * .2);
 const h1 = A.hp; E.tickChar(A, Date.now()); const dWith = A.hp - h1;
 W.b50.fac.rest.done = false;
