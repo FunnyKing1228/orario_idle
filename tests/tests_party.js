@@ -77,6 +77,9 @@ const tickAll = (n = 1) => { for (let i = 0; i < n; i++) { T += .5; E.tick(world
   R = 0.9; t('前衛打得多 → 仇恨又拉回去', P.target(c, m2, null) === fr);
   const hp0 = fr.hp; R = 0.9; m2.ch = null; m2.acts = 0; E.monAct(c, m2);
   t('怪物打隊友（玩家不扣血）', fr.hp < hp0, last(c, 1));
+  // 有坦：亂戰多數砸前衛，不該一直點玩家
+  { m2.taunt = 0; m2.ag = null; let me = 0, tank = 0; for (let i = 0; i < 100; i++) { R = (i % 10) / 10; const tg = P.target(c, m2, null); if (!tg) me++; else if (tg.role === 'front') tank++; }
+    t('有前衛時亂戰多數打坦', tank >= me * 1.5 && tank + me >= 50, `tank=${tank} me=${me}`); }
   // 隊友打倒怪：玩家拿得到魔石，但能力不會因此成長
   R = 0.5; const m3 = spawn(c, 'goblin'); m3.hp = 1; const pend = JSON.stringify(c.pend), st0 = c.stones;
   P.strike(c, c.party.mem[1], m3, 1, '測試', {});

@@ -2,7 +2,7 @@
 // 「法師的支援 buff 一次給大範圍的人」「領域內瘋狂給隊友回血」「25 層以後怪物更常打玩家、傷害更高，靠治療的家人把血拉回來」）
 //
 // 遠征帶下去的後援隊，由指揮官（後援隊裡指揮最高的人）編成四人一組的小隊，分派職責：
-//   先鋒：擋在最前面吃傷害（你受到的傷害 −15%）
+//   先鋒：擋在最前面吃傷害（你受到的傷害約 −45%；深層加成後仍應比沒人護時輕）
 //   主攻：清掉圍上來的怪（戰果算進遠征）
 //   支援：治療補所有小隊的血；Lv.3 以上的治療展開「領域回復」，你也一直回血；法師給全體加攻擊與防禦（看等級）
 //   （12-09 使用者：「大家都要好好做事」「就算不在支援隊也應該補血」）每個治療都出手：在支援隊的照看全體，
@@ -25,7 +25,7 @@ const DUTY = { van: '先鋒', atk: '主攻', sup: '支援', res: '後備', jr: '
 const DUTY_HIT = { van: 1, atk: .55, jr: .4, sup: .2, res: 0 };
 const DEEP = 25;           // 這一層以後怪物更兇
 const DEEP_K = { dmg: 1.2, spd: 1.15, aggro: .3 };
-const VAN_K = .85;         // 先鋒擋在前面：你受到的傷害
+const VAN_K = .55;         // 先鋒擋在前面：你受到的傷害（深層 DEEP_K.dmg×VAN_K≈0.66，真的比較不痛）
 const SQ_CAP = 2;          // 遠征時額外出怪上限（先鋒／主攻在場再加）
 const SQ_RATE = .55;       // 遠征時出怪間隔倍率（越小越密）
 const floorLv = (f) => 1 + Math.max(0, (f || 1) - 1) / 12;   // B13≈Lv2、B25≈Lv3、B37≈Lv4、B49≈Lv5
@@ -246,21 +246,25 @@ H.on('combatTick', (c) => {
     else sqLog(x.sq, '治療在後面補血。撐不住就換後備。');
     if ((c.loc.f || 0) >= SCOUT_MIN_F) sqLog(x.sq, '閒著的小隊分頭找樓梯。');
     const atkN = x.sq.squads.filter((q) => q.duty === 'atk').length;
-    sqLog(x.sq, `你在最前面。${DUTY.van}護著你，主攻 ${atkN} 隊清周圍，治療在後，後備待命。`);
+    sqLog(x.sq, `你在最前面。${DUTY.van}替你擋傷，主攻 ${atkN} 隊清周圍，治療在後，後備待命。`);
   }
   x.sq.t = (x.sq.t || 0) + .5;
   if (x.sq.t >= STEP) { x.sq.t -= STEP; step(c, x); }
 });
 
-// 先鋒擋在前面；25 層以後怪物更兇（打玩家更痛）
+// 先鋒擋在前面；25 層以後怪物更兇（打玩家更痛）——有先鋒時用 VAN_K 壓回去
 function activeSq(c) {
   const A = px(); if (!A || !A.pexpOf) return null;
   const x = A.pexpOf(c); return x && x.sq && !c.loc.town && c.loc.f ? x.sq : null;
 }
+function vanOk(c) {
+  const S = activeSq(c);
+  return !!(S && S.squads.some((q) => q.duty === 'van' && q.st === 'ok' && q.hp > 0));
+}
 H.on('takenK', (c, m) => {
   if (!c || !c.loc || c.loc.town || !m || m.pvp) return undefined;
   let k = c.loc.f >= DEEP ? DEEP_K.dmg : 1;
-  const S = activeSq(c); if (S && S.squads.some((q) => q.duty === 'van' && q.st === 'ok' && q.hp > 0)) k *= VAN_K;
+  if (vanOk(c)) k *= VAN_K;
   return k === 1 ? undefined : k;
 });
 // 分頭找路（使用者 12-08：「大隊伍一起找路才合理」）：還站得住的小隊各自去探，每一隊算一個你。
@@ -307,9 +311,9 @@ function view(c) {
     healN, mageN, field, hard, hold, jr: jrs.length,
     buff: buff ? { n: '法師援護', t: `攻擊、防禦 +${buff.pct}%`, pct: buff.pct, d: buff.d } : null,
     fieldBuff: field ? { n: '領域回復', d: '治療的領域。你和隊友一直在回血。' } : null,
-    me: { front: true, cover: van ? van.n : null, tip: '眼前的你打。先鋒護著你，主攻清周圍，治療在後，後備待命。' },
+    me: { front: true, cover: van ? van.n : null, tip: '眼前的你打。先鋒替你擋傷；前線有前衛時怪也比較少點你。主攻清周圍，治療在後。' },
     how: van || atks.length || jrs.length
-      ? `眼前的你打${van ? `・${van.n}護著你` : ''}${atks.length ? `・主攻 ${atks.length} 隊清周圍` : ''}${jrs.length ? `・後備 ${jrs.length} 隊幫手` : ''}`
+      ? `眼前的你打${van ? `・${van.n}替你擋傷` : ''}${atks.length ? `・主攻 ${atks.length} 隊清周圍` : ''}${jrs.length ? `・後備 ${jrs.length} 隊幫手` : ''}`
       : '先鋒、主攻都退了。只剩你。',
     scout: (() => { // 分頭找路：只在最深、還沒找到往下的路的那一層
       const f = c.loc && c.loc.f, n = scoutN(c), D = require('./data');
@@ -343,4 +347,4 @@ function settle(x) {
   return { kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, best: best ? best.n : null };
 }
 
-module.exports = { scoutN, SCOUT_MIN_F, form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, DUTY, SQ_CAP, SQ_RATE, mageBuffOf, jrSlots };
+module.exports = { scoutN, SCOUT_MIN_F, form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, DUTY, SQ_CAP, SQ_RATE, mageBuffOf, jrSlots, activeSq, vanOk };

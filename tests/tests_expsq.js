@@ -53,11 +53,12 @@ t('畫面標你在前線', V0 && V0.me && V0.me.front && V0.how);
 t('先鋒小隊標守你', V0.squads.some((q) => q.cover && /先鋒/.test(q.duty)));
 t('遠征多出怪', X.capAdd(c) >= 2 && X.rateK(c) < 1, [X.capAdd(c), X.rateK(c)]);
 t('fun 合併遠征出怪', require(ROOT + '/src/fun').capAdd(c) >= 2);
-// 先鋒擋傷：受到的傷害 ×0.85，B25 以後 ×1.2
+// 先鋒擋傷：×VAN_K；B25 以後先 ×DEEP 再 ×VAN_K（應仍 < 1，真的比較不痛）
 const tk = H.mul('takenK', c, { n: 'm' }, {});
-t('B26：先鋒擋著，還是比較痛', Math.abs(tk - X.DEEP_K.dmg * X.VAN_K) < 1e-9, tk);
+t('B26：先鋒擋著仍比沒護輕', tk < 1 && Math.abs(tk - X.DEEP_K.dmg * X.VAN_K) < 1e-9, tk);
 c.loc.f = 10; const tk10 = H.mul('takenK', c, { n: 'm' }, {}); c.loc.f = 26;
 t('B10：只有先鋒的減傷', Math.abs(tk10 - X.VAN_K) < 1e-9, tk10);
+t('先鋒減傷夠深', X.VAN_K <= .6);
 // 法師 buff
 const sup = x.sq.squads.find((q) => q.duty === 'sup'), hasMage = sup.ids.some((id) => { const n = PX.npcById(id); return n.role === 'back' || n.wt === 'staff'; });
 const st = E.stats(c);

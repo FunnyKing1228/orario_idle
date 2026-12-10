@@ -176,6 +176,11 @@ function topOf(c, m) {
   for (const a of al) { const v = ag[a.id] || 0; if (v > bv) { bv = v; best = a; } }
   return best;
 }
+// 前線前衛還站著＝有坦；遠征先鋒也算「有人護著」（擋傷在 expsquad.takenK）
+function frontsOf(c) { return alive(c).filter((a) => a.role === 'front'); }
+function vanCover(c) {
+  try { return !!require('./expsquad').vanOk(c); } catch (_) { return false; }
+}
 // 怪物要打誰（arts.monAct 呼叫）；沒有隊友就一定是玩家（而且不吃亂數，跟單人時完全一樣）
 function target(c, m, rel) {
   if (m.ext) return null;
@@ -189,9 +194,26 @@ function target(c, m, rel) {
     m.tgt = best ? best.id : 'me';
     return best;
   }
+  const fronts = frontsOf(c);
+  const covered = fronts.length > 0 || vanCover(c);
   let tg = topOf(c, m);
-  if (!(m.taunt > 0) && rnd() < RAND_TG) { const r = Math.floor(rnd() * (al.length + 1)); tg = r < al.length ? al[r] : null; }
-  if (tg && !(m.taunt > 0) && c.loc && c.loc.f >= 25 && rnd() < .3) tg = null; // W5：25 層以後的怪更常衝著你來
+  // 亂戰：有前衛時優先砸坦，少點玩家（以前含玩家均勻抽，坦等於白帶）
+  if (!(m.taunt > 0) && rnd() < RAND_TG) {
+    if (fronts.length) {
+      const r = rnd();
+      if (r < .75) tg = pick(fronts);
+      else if (r < .95) tg = pick(al);
+      else tg = null;
+    } else {
+      const r = Math.floor(rnd() * (al.length + 1));
+      tg = r < al.length ? al[r] : null;
+    }
+  }
+  // 仇恨在你身上、但前衛還在：有機會被坦擋下來
+  if (!tg && !(m.taunt > 0) && fronts.length && rnd() < .5) tg = pick(fronts);
+  // W5：25 層以後更常衝你——有坦／先鋒護著就少硬鎖
+  const deepForce = fronts.length ? .08 : covered ? .15 : .3;
+  if (tg && !(m.taunt > 0) && c.loc && c.loc.f >= 25 && rnd() < deepForce) tg = null;
   m.tgt = tg ? tg.id : 'me';
   return tg;
 }
