@@ -50,7 +50,9 @@ t('jrSlots：沒治療就 0', X.jrSlots(99, 0, 5) === 0);
   x.sq = X.form(x); X.seatPc(x.sq); // 後面測先鋒擋傷／畫面，重編乾淨的一隊
   c.loc.f = 26; }
 const V0 = X.view(c);
-t('畫面標你編在小隊', V0 && V0.me && !V0.me.front && V0.me.q && V0.how, V0 && V0.me);
+t('畫面標你編在小隊', V0 && V0.me && !V0.me.front && V0.me.q && V0.me.seat && V0.how, V0 && V0.me);
+t('seat 含隊名與職責', V0 && V0.me && V0.me.seat && V0.me.seat.includes(V0.me.q) && V0.me.duty && V0.me.seat.includes(V0.me.duty), V0 && V0.me);
+t('你的小隊排第一', V0 && V0.squads[0] && V0.squads[0].you);
 t('你的名字在小隊名單', V0 && V0.squads.some((q) => q.you && q.mem.some((m) => m.you)));
 t('先鋒小隊有標', V0.squads.some((q) => q.cover && /先鋒/.test(q.duty)));
 t('遠征多出怪', X.capAdd(c) >= 1 && X.rateK(c) < 1, [X.capAdd(c), X.rateK(c)]);

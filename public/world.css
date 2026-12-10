@@ -180,17 +180,19 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wmact.hit { opacity: .95; }
 .wmlog .hit { opacity: .9; }
 /* W5 遠征小隊（戰鬥中預設收合為一行摘要） */
-.wsq { border: 1px solid var(--line); padding: 4px 8px; margin: 6px 0; }
+.wsqwrap { border: 1px solid var(--line); padding: 4px 8px; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; }
+.wsq { border: none; padding: 0; margin: 0; }
 .wsqsum { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; cursor: pointer; list-style: none; }
 .wsqsum::-webkit-details-marker { display: none; }
 .wsqbody { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; padding-top: 4px; border-top: 1px dashed var(--line); }
 .wsqh { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.wsqme { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 3px 6px; border: 1px solid rgba(201,162,39,.45); background: rgba(36,30,16,.55); border-radius: 3px; font-size: 12px; }
+.wsqme { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 4px 8px; border: 1px solid rgba(201,162,39,.55); background: rgba(36,30,16,.55); border-radius: 3px; font-size: 13px; }
 .wsqg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 5px; }
 .wsqc { border: 1px solid var(--line); padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; transition: box-shadow .2s, border-color .2s; }
 .wsqc.sq-van { border-color: var(--red, #d9534f); }
 .wsqc.sq-sup { border-color: var(--green, #5cb85c); }
 .wsqc.cover { box-shadow: 0 0 0 1px rgba(201,162,39,.55); }
+.wsqc.you { border-color: rgba(201,162,39,.95); box-shadow: 0 0 0 1px rgba(201,162,39,.7); background: rgba(36,30,16,.4); }
 .wsqc.sq-back { opacity: .75; }
 .wsqc.sq-down { opacity: .4; }
 .wsqc.healflash { border-color: rgba(90, 200, 130, .95); animation: healPulse .7s ease-in-out infinite; }

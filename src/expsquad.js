@@ -274,7 +274,7 @@ H.on('combatTick', (c) => {
     else sqLog(x.sq, '治療在後面補血。撐不住就換後備。');
     if ((c.loc.f || 0) >= SCOUT_MIN_F) sqLog(x.sq, '閒著的小隊分頭找樓梯。');
     const atkN = x.sq.squads.filter((q) => q.duty === 'atk').length;
-    const seat = mine ? `${mine.n}（${DUTY[mine.duty] || mine.duty}）` : '其中一隊';
+    const seat = mine ? `${mine.n}，職責是${DUTY[mine.duty] || mine.duty}` : '其中一隊';
     sqLog(x.sq, `你編進${seat}。${DUTY.van}擋在前面，主攻 ${atkN} 隊清周圍，治療在後，後備待命。`);
   } else if (x.sq.pcQ == null) seatPc(x.sq);
   x.sq.t = (x.sq.t || 0) + .5;
@@ -342,9 +342,10 @@ function view(c) {
   const buff = mageBuffOf(S);
   const hold = S.squads.some((q) => q.healHold);
   const dutyN = mine ? (mine.st === 'back' ? '在後面喘口氣' : mine.st === 'down' ? '倒下' : DUTY[mine.duty]) : null;
-  const tip = mine
-    ? `你在${mine.n}（${dutyN}）。先鋒擋傷；身邊有前衛時怪也比較少點你。`
-    : '你跟小隊一起推進。';
+    const seat = mine ? `${mine.n}・${dutyN}` : null;
+    const tip = seat
+      ? `你固定在${mine.n}，職責是${dutyN}。先鋒擋傷；身邊有前衛時怪也比較少點你。`
+      : '你跟小隊一起推進。';
   return {
     cmdr: cm ? { n: cm.n, cmd: CM().cmdOf(cm), r: CM().rankOf(CM().cmdOf(cm)) } : null,
     kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, log: S.log.slice(-6),
@@ -355,11 +356,12 @@ function view(c) {
       front: false,
       q: mine ? mine.n : null,
       duty: dutyN,
+      seat, // 「第二小隊・主攻」——畫面固定寫死
       cover: van ? van.n : null,
       tip,
     },
-    how: mine
-      ? `你在${mine.n}${van && mine !== van ? `・${van.n}擋在前面` : ''}${atks.length ? `・主攻 ${atks.length} 隊` : ''}${jrs.length ? `・遊擊 ${jrs.length} 隊` : ''}`
+    how: seat
+      ? `你：${seat}${van && mine !== van ? `・${van.n}擋在前面` : ''}${atks.length ? `・主攻 ${atks.length} 隊` : ''}${jrs.length ? `・遊擊 ${jrs.length} 隊` : ''}`
       : (van || atks.length || jrs.length
         ? `${van ? `${van.n}擋在前面` : ''}${atks.length ? `${van ? '・' : ''}主攻 ${atks.length} 隊` : ''}${jrs.length ? `・遊擊 ${jrs.length} 隊` : ''}`
         : '先鋒、主攻都退了。'),
@@ -370,25 +372,30 @@ function view(c) {
       return { n, to: f + 1, pct: Math.min(99, Math.floor(cur / need * 100)) };
     })(),
     boss: (() => { const b = (c.mons || []).find((m) => m.ext && m.hp > 0); return b ? { n: b.n, hp: Math.round(b.hp / b.maxhp * 100) } : null; })(),
-    squads: S.squads.map((q) => {
-      const you = !!(mine && q.id === mine.id);
-      const mem = q.ids.map(A.npcById).filter(Boolean).map((n) => ({ n: n.n, lv: n.lv, r: n.role }));
-      if (you) mem.unshift({ n: c.name || '你', lv: c.lv || 1, r: 'you', you: true });
-      return {
-        n: q.n, bd: Math.round(q.boss || 0),
-        duty: q.st === 'back' ? '在後面喘口氣' : q.st === 'down' ? '倒下' : DUTY[q.duty],
-        dk: q.st === 'ok' ? q.duty : q.st, hp: Math.round(q.hp / q.mx * 100), hard: !!q.hard,
-        cover: !!(q.duty === 'van' && q.st === 'ok'),
-        you,
-        healFlash: (q.hf || 0) > 0,
-        healHold: !!q.healHold,
-        mageBuff: !!(buff && q.st !== 'down' && q.ids.some((id) => (A.npcById(id) || {}).n === buff.n)),
-        cast: q.cast ? `${q.cast.n}・${q.cast.k}` : null,
-        fieldOn: !!(q.duty === 'sup' && q.st === 'ok' && field),
-        mem,
-        kills: Math.floor(q.kills),
-      };
-    }),
+    squads: (() => {
+      const list = S.squads.map((q) => {
+        const you = !!(mine && q.id === mine.id);
+        const mem = q.ids.map(A.npcById).filter(Boolean).map((n) => ({ n: n.n, lv: n.lv, r: n.role }));
+        if (you) mem.unshift({ n: c.name || '你', lv: c.lv || 1, r: 'you', you: true });
+        return {
+          n: q.n, bd: Math.round(q.boss || 0),
+          duty: q.st === 'back' ? '在後面喘口氣' : q.st === 'down' ? '倒下' : DUTY[q.duty],
+          dk: q.st === 'ok' ? q.duty : q.st, hp: Math.round(q.hp / q.mx * 100), hard: !!q.hard,
+          cover: !!(q.duty === 'van' && q.st === 'ok'),
+          you,
+          healFlash: (q.hf || 0) > 0,
+          healHold: !!q.healHold,
+          mageBuff: !!(buff && q.st !== 'down' && q.ids.some((id) => (A.npcById(id) || {}).n === buff.n)),
+          cast: q.cast ? `${q.cast.n}・${q.cast.k}` : null,
+          fieldOn: !!(q.duty === 'sup' && q.st === 'ok' && field),
+          mem,
+          kills: Math.floor(q.kills),
+        };
+      });
+      // 你的小隊排最前，一眼就看到
+      list.sort((a, b) => (b.you ? 1 : 0) - (a.you ? 1 : 0));
+      return list;
+    })(),
   };
 }
 
