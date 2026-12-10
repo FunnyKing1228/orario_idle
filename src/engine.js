@@ -102,7 +102,7 @@ function gw(c) { const w = c.eq && c.eq.weapon; return w ? { t: w.sub, n: w.n } 
 // 九格裝備的屬性加總
 // 副手：盾牌，或第二把單手武器（短刀、劍）。副手武器屬性算一半，普攻後有機率用副手追擊（追擊不長能力）
 // 雙持（2026-03-10）：副手詞條略加權、追擊更常／更痛——定位是「多一段硬殼磨損」，不是取代盾
-const OFF_OK = ['dagger', 'sword'], OFF_K = .65, OFF_HIT = { dagger: .65, sword: .5 }, OFF_MUL = .8;
+const OFF_OK = ['dagger', 'sword'], OFF_K = .7, OFF_HIT = { dagger: .72, sword: .58 }, OFF_MUL = .9;
 const offWeapon = (c) => { const x = c.eq && c.eq.shield; return x && x.slot === 'weapon' ? x : null; };
 function gearSum(c) {
   const o = {};
@@ -472,8 +472,8 @@ function basicAttack(c, p, tg, o = {}) {
   // 戰斧非第三下也拆兩段（慢刀換硬殼磨損）；一般重武仍單下
   const axeSplit = t === 'heavy' && form === 'axe' && !third;
   const splitN = t === 'dagger' ? (twinForm ? 3 : 2) : ((t === 'fist' && !fistFin) || t === 'bow' || axeSplit ? 2 : 1);
-  const fistO = fistFin ? { ...o, st: { stun: [.5, 1] } } : (t === 'fist' ? { ...o, pen: .15 } : o); // 拳：天生略穿甲，硬甲比較不難受
-  const maulO = t === 'heavy' && form === 'maul' ? { ...o, st: { sunder: [.2, 3] }, pen: .08 } : o;
+  const fistO = fistFin ? { ...o, st: { stun: [.5, 1] }, pen: .25 } : (t === 'fist' ? { ...o, pen: .25 } : o); // 拳：天生穿甲，硬甲比較不難受
+  const maulO = t === 'heavy' && form === 'maul' ? { ...o, st: { sunder: [.25, 4] }, pen: .12 } : (t === 'heavy' ? { ...o, pen: .06 } : o);
   if (splitN > 1) {
     const total = solo ? 1.25 : 1;
     const seg = total / splitN;
@@ -491,17 +491,17 @@ function basicAttack(c, p, tg, o = {}) {
   const ow = offWeapon(c);
   if (ow && tg.hp > 0 && c.mons.includes(tg) && rnd() < (OFF_HIT[ow.sub] || 0)) strike(c, p, tg, OFF_MUL, `反手用${ow.n}追擊`, false, { ...o, noGain: 1 });
   // 長槍：刺中就把怪往後推（行動條倒退；強敵減半）
-  if (t === 'spear' && tg.hp > 0 && c.mons.includes(tg)) tg.atb = Math.max(0, tg.atb - (tg.ext || tg.boss ? .12 : .2));
+  if (t === 'spear' && tg.hp > 0 && c.mons.includes(tg)) tg.atb = Math.max(0, tg.atb - (tg.ext || tg.boss ? .15 : .25));
   // 劍：每下帶到旁邊一隻（×0.5），第三下掃到全部（×0.65）
   if (t === 'sword' && others.length) { if (third) for (const m of others) strike(c, p, m, .65, '順勢一掃', true, side); else strike(c, p, others[0], .5, '順勢帶到', true, side); }
   // 弓：連射旁邊一隻，第三下箭雨掃全部——雙手、沒有推條，靠連射換輸出
   if (t === 'bow' && others.length) { if (third) for (const m of others) strike(c, p, m, .55, '的箭雨掃中', true, side); else strike(c, p, others[0], .45, '連射出第二箭，打中', true, side); }
   // 拳：第三下餘波掃到旁邊一隻
-  if (t === 'fist' && third && others.length) strike(c, p, others[0], .5, '的餘拳掃到', true, side);
-  // 長槍／戟：被圍時順勢掃到旁邊一隻（戟更痛）——深層群攻下槍也有清場感
-  if (t === 'spear' && others.length >= 2) strike(c, p, others[0], form === 'halb' ? .45 : .3, '槍柄一撥掃到', true, side);
+  if (t === 'fist' && third && others.length) strike(c, p, others[0], .6, '的餘拳掃到', true, side);
+  // 長槍／戟：旁邊有怪就槍柄一掃（戟更痛）
+  if (t === 'spear' && others.length) strike(c, p, others[0], form === 'halb' ? .55 : .4, '槍柄一撥掃到', true, side);
   // 大劍／重武：每下的餘勁波及其他全部
-  if (t === 'heavy' && others.length) for (const m of others) strike(c, p, m, .55, '的餘勁波及', true, side);
+  if (t === 'heavy' && others.length) for (const m of others) strike(c, p, m, .65, '的餘勁波及', true, side);
   // 影分身：每第三下（進化：每第二下 ×1.0），影子在另一隻（沒有就同一隻）身上重複一次
   const shEvo = PASe(c, 'shadow2'), shHit = shEvo ? (c.combo % 2 === 0) : third;
   if (shHit && PAS(c, 'shadow') && c.mons.length) { const L = c.mons.filter((m) => m !== tg), m = L.length ? pick(L) : c.mons[0]; strike(c, p, m, shEvo ? 1 : .8, '的影子跟著斬了過去', true, side); }

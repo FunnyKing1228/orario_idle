@@ -306,8 +306,8 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   }
   const reso = !!(inf && weakHit && has(c, 's_cap')); // 元素共鳴：打中弱點不扣附魔次數，追加魔法追擊
   if (inf && !reso && --inf.n <= 0) delete a.st.infuse;
-  // 拳套天生略吃得下硬甲（×0.8）；其他物理 ×0.65。破甲後照常全傷。
-  if (tags.includes('armored') && !on(S, 'sunder') && !mag) { mult *= E.gw(c).t === 'fist' ? .8 : .65; if (!tag) tag = '（硬甲）'; }
+  // 拳套天生較吃得下硬甲（×0.88）；其他物理 ×0.65。破甲後照常全傷。
+  if (tags.includes('armored') && !on(S, 'sunder') && !mag) { mult *= E.gw(c).t === 'fist' ? .88 : .65; if (!tag) tag = '（硬甲）'; }
   { const g = guardK(c, m); if (g < 1) { mult *= g; if (!tag) tag = '（被守護）'; } }
   mult *= styleK(c, p, m, o);
   if (E.PAS(c, 'swarm')) { const n = (c.mons || []).filter((x) => x.hp > 0).length; if (n > 1) mult *= 1 + (E.PASe(c, 'swarm2') ? .1 : .08) * Math.min(5, n - 1); } // 神匠：蟲群／深層
@@ -777,21 +777,21 @@ const AFX = {
   s_stance: (c) => { c.arts.st.stance = { t: 8 }; log(c, 'me', '你壓低劍尖擺好架式，等著對方出手。'); },
   s_pommel: (c, p, tg) => strike(c, p, tg, .5, '用劍柄敲下去', false, { art: 1, single: 1, int: 1, st: { stun: [1, 1.5] } }),
   s_cross: (c, p, tg) => { for (let i = 0; i < 2; i++) { const t = c.mons.includes(tg) ? tg : defTarget(c); if (!t) break; strike(c, p, t, 1.1, i ? '再一刀交叉斬下' : '斜斬', false, { art: 1, single: 1, crit: .25, gk: .5 }); } },
-  h_quake: (c, p) => { for (const m of [...c.mons]) strike(c, p, m, .6, '震裂的地面打中', true, { art: 1, int: 1, st: { stun: [1, 1.5] } }); },
+  h_quake: (c, p) => { for (const m of [...c.mons]) strike(c, p, m, .75, '震裂的地面打中', true, { art: 1, int: 1, st: { stun: [1, 1.8] } }); },
   h_charge: (c, p, tg) => { strike(c, p, tg, 2.8, '把全身的力氣壓進這一斬', false, { art: 1, single: 1 }); c.atb -= .5; },
-  h_sunder: (c, p, tg) => strike(c, p, tg, 1, '朝甲殼的接縫砸下', false, { art: 1, single: 1, st: { sunder: [1, 10] } }),
-  h_wall: (c) => { c.arts.st.wall = { t: 6 }; log(c, 'me', '你把武器橫在身前，像一面牆（受到的傷害 −50%，6 秒）。'); },
+  h_sunder: (c, p, tg) => strike(c, p, tg, 1.15, '朝甲殼的接縫砸下', false, { art: 1, single: 1, st: { sunder: [1, 12] } }),
+  h_wall: (c) => { c.arts.st.wall = { t: 7 }; log(c, 'me', '你把武器橫在身前，像一面牆（受到的傷害 −50%，7 秒）。'); },
   h_crush: (c, p, tg) => { let k = 1.5; if (on(tg.st, 'stun')) k *= 1.6; if (tg.hp / tg.maxhp < .3) k *= 1.6; strike(c, p, tg, k, '高高舉起武器砸碎', false, { art: 1, single: 1 }); },
   p_lunge: (c, p, tg) => strike(c, p, tg, 1.6, '往前突刺', false, { art: 1, single: 1, int: 1 }),
-  p_sweep: (c, p) => { for (const m of [...c.mons]) strike(c, p, m, .7, '的槍桿橫掃到', true, { art: 1, st: { slow: [1, 5] } }); },
-  p_brace: (c) => { c.arts.st.brace = { t: 8 }; log(c, 'me', '你把槍尾抵住地面，槍尖對著前方（槍陣，8 秒）。'); },
-  p_impale: (c, p, tg) => { for (const m of [tg, ...others(c, tg)].slice(0, 2)) strike(c, p, m, 1.2, '一槍貫穿', true, { art: 1, st: { bleed: [1, 6] } }); },
-  p_star: (c, p) => { for (let i = 0; i < 5 && c.mons.length; i++) strike(c, p, c.mons[Math.floor(rnd() * c.mons.length)], .45, '的槍尖像流星一樣落下', false, { art: 1, gk: .25 }); },
+  p_sweep: (c, p) => { for (const m of [...c.mons]) strike(c, p, m, .85, '的槍桿橫掃到', true, { art: 1, st: { slow: [1, 6] } }); },
+  p_brace: (c) => { c.arts.st.brace = { t: 9 }; log(c, 'me', '你把槍尾抵住地面，槍尖對著前方（槍陣，9 秒）。'); },
+  p_impale: (c, p, tg) => { for (const m of [tg, ...others(c, tg)].slice(0, 2)) strike(c, p, m, 1.35, '一槍貫穿', true, { art: 1, st: { bleed: [1, 7] } }); },
+  p_star: (c, p) => { for (let i = 0; i < 5 && c.mons.length; i++) strike(c, p, c.mons[Math.floor(rnd() * c.mons.length)], .5, '的槍尖像流星一樣落下', false, { art: 1, gk: .25 }); },
   // 法杖（R1）：staffHit 讓這些招式用魔法攻擊力、成長給魔力
   t_bolt: (c, p, tg) => strike(c, p, tg, 1.5, '的魔力箭射中', false, { art: 1, single: 1, int: 1 }),
   t_burst: (c, p) => { for (const m of [...c.mons]) strike(c, p, m, .7, '杖尖炸開的魔力打中', true, { art: 1 }); },
-  t_focus: (c, p) => { const a = c.arts, before = a.mp; a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .25); log(c, 'me', `你閉上眼睛調息（精神力 +${Math.round(a.mp - before)}）。`); },
-  t_ward: (c, p) => { c.arts.st.shield = { t: 10, v: p.maxhp * .25 }; log(c, 'me', `杖尖畫了一個圈，一層淡淡的護壁張開了（可以擋 ${Math.round(p.maxhp * .25)} 點傷害）。`); },
+  t_focus: (c, p) => { const a = c.arts, before = a.mp; a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .3); log(c, 'me', `你閉上眼睛調息（精神力 +${Math.round(a.mp - before)}）。`); },
+  t_ward: (c, p) => { c.arts.st.shield = { t: 10, v: p.maxhp * .3 }; log(c, 'me', `杖尖畫了一個圈，一層淡淡的護壁張開了（可以擋 ${Math.round(p.maxhp * .3)} 點傷害）。`); },
   t_nova: (c, p) => { for (let i = 0; i < 6 && c.mons.length; i++) strike(c, p, c.mons[Math.floor(rnd() * c.mons.length)], .4, '的星屑落下，打中', false, { art: 1, gk: .2 }); },
   // 弓
   o_shot: (c, p, tg) => strike(c, p, tg, 1.5, '仔細瞄準後一箭射中', false, { art: 1, single: 1, int: 1 }),
@@ -801,10 +801,10 @@ const AFX = {
   o_pierce: (c, p, tg) => { for (const m of [tg, ...others(c, tg)].slice(0, 2)) strike(c, p, m, 1.15, '的貫穿箭穿過', true, { art: 1, st: { bleed: [1, 5] } }); },
   // 拳
   f_jab: (c, p, tg) => strike(c, p, tg, 1.5, '直拳打中', false, { art: 1, single: 1, int: 1 }),
-  f_flurry: (c, p) => { for (const m of [...c.mons]) strike(c, p, m, .6, '的亂拳打中', true, { art: 1 }); },
-  f_guard: (c) => { c.arts.st.wall = { t: 8 }; log(c, 'me', '你雙臂護在身前（受到的傷害 −50%，8 秒）。'); },
-  f_kick: (c, p, tg) => strike(c, p, tg, 1.1, '迴旋踢踢中', false, { art: 1, single: 1, int: 1, st: { stun: [1, 1.5] } }),
-  f_burst: (c, p, tg) => { const k = on(tg.st, 'stun') ? 3.3 : 2.2; strike(c, p, tg, k, '把力氣壓進爆拳', false, { art: 1, single: 1 }); },
+  f_flurry: (c, p) => { for (const m of [...c.mons]) strike(c, p, m, .75, '的亂拳打中', true, { art: 1 }); },
+  f_guard: (c) => { c.arts.st.wall = { t: 9 }; log(c, 'me', '你雙臂護在身前（受到的傷害 −50%，9 秒）。'); },
+  f_kick: (c, p, tg) => strike(c, p, tg, 1.25, '迴旋踢踢中', false, { art: 1, single: 1, int: 1, st: { stun: [1, 1.8] } }),
+  f_burst: (c, p, tg) => { const k = on(tg.st, 'stun') ? 3.6 : 2.4; strike(c, p, tg, k, '把力氣壓進爆拳', false, { art: 1, single: 1 }); },
   g_bash: (c, p, tg) => strike(c, p, tg, .6, '用盾牌猛撞', false, { art: 1, single: 1, int: 1, st: { stun: [1, 2 * Math.max(.4, M(c, 'g_bash'))] } }),
 };
 
@@ -908,7 +908,7 @@ function resolveCast(c, p, k, tg, free, ultra) {
   if (S.ch >= 2 && (S.t === 'hit' || S.t === 'aoe') && has(c, 'c_cap') && c.mons.length) { a.st.circle = { t: Math.round(6 * M(c, 'c_cap') * 10) / 10, v: S.el }; X(c, 'c_cap'); log(c, 'me spell', '魔法的殘響在地上留下了法陣。'); }
   if (free) return;
   if (!endless && !scFree) mindCheck(c, p);
-  if (has(c, 'c_chain') && a.md <= 0 && rnd() < .25 * M(c, 'c_chain') && (c.mons.length || S.t === 'heal')) {
+  if (has(c, 'c_chain') && a.md <= 0 && rnd() < .35 * M(c, 'c_chain') && (c.mons.length || S.t === 'heal')) {
     X(c, 'c_chain');
     log(c, 'me spell', '魔力在體內迴響——連鎖詠唱！');
     cast(c, p, k, defTarget(c), true);
@@ -1144,7 +1144,7 @@ function hitPlayer(c, m, p, rel, o) {
   if (first && has(c, 'b_frenzy')) { c.atb = Math.min(1.2, c.atb + .2 * M(c, 'b_frenzy')); X(c, 'b_frenzy'); }
   if (first && has(c, 'g_grudge')) a.gr = Math.min(5, (a.gr || 0) + 1);
   if (first && has(c, 'g_auto') && c.hp > 0 && c.hp < p.maxhp * .35 * M(c, 'g_auto') && !(a.cd._auto > 0) && !guard) {
-    a.st.guard = { t: GUARD_T }; a.cd._auto = 20 / M(c, 'g_auto'); X(c, 'g_auto'); log(c, 'me', '身體自己動了——你擺出防禦姿態。');
+    a.st.guard = { t: GUARD_T }; a.cd._auto = 12 / M(c, 'g_auto'); X(c, 'g_auto'); log(c, 'me', '身體自己動了——你擺出防禦姿態。');
   }
   if (on(a.st, 'undying')) c.hp = Math.max(1, c.hp);
   if (c.hp > 0) tryAutoPot(c, p);
@@ -1232,7 +1232,7 @@ function fightTick(c, p) {
     for (const m of [...c.mons]) {
       if (!c.mons.includes(m) || m.hp <= 0) continue;
       const ek = el && weakOf(m).includes(el) ? (1.5 + .5 * M(c, 'c_amp')) : el && resOf(m).includes(el) ? .5 : 1;
-      const d = Math.min(m.hp, p.matk * .4 * ek * TICK);
+      const d = Math.min(m.hp, p.matk * .5 * ek * TICK);
       m.hp -= d; c.sess.dealt += d; PA().onPlayerHit(c, m, d);
       if (m.hp <= 0) { log(c, 'me hit', `${m.n} 倒在法陣裡。`); if (m.ext) BO().defeat(c, null); else E.kill(c, m); if (c.state !== 'hunt') return; }
     }
@@ -1307,11 +1307,11 @@ function onSpawn(c, m) {
   if (m.ext || !c.mons.includes(m)) return;
   // 陷阱（連環陷阱：每隻都踩到，只緩速）
   const snare = has(c, 'r_snare');
-  if (snare || (has(c, 'r_trap') && rnd() < .45 * M(c, 'r_trap'))) {
+  if (snare || (has(c, 'r_trap') && rnd() < .6 * M(c, 'r_trap'))) {
     const p = E.stats(c);
     m.trapped = 1;
     let ok;
-    if (snare) { ok = applyM(c, p, m, 'slow', 5 * M(c, 'r_snare'), null, 1); X(c, 'r_snare'); } else { ok = applyM(c, p, m, 'stun', 2, null, 1); X(c, 'r_trap'); }
+    if (snare) { ok = applyM(c, p, m, 'slow', 6 * M(c, 'r_snare'), null, 1); X(c, 'r_snare'); } else { ok = applyM(c, p, m, 'stun', 2.5, null, 1); X(c, 'r_trap'); }
     log(c, 'me', `${m.n} 踩到了你設的陷阱${ok === false ? '' : snare ? '，腳步慢了下來' : '，暈了過去'}！`, 1); // 一行就好（PLAYTEST D10）
     if (has(c, 'x_ar')) { c.atb = Math.max(c.atb, 1); c.arts.nc = 1; CBt(c, 'x_ar', `${m.n} 一踩進陷阱，你就撲了上去。`, 10); }
     const el = c.arts.spells.map((k) => SPELLS[k].el).find(Boolean);
