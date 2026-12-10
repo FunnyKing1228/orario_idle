@@ -727,7 +727,7 @@
     const tot = my.store.reduce((a, x) => a + x.q, 0);
     h += `<div class="cardh">眷族倉庫 <span class="dim small">${tot}/${my.storeCap}・家人帶回來的素材</span>${tot ? `<span class="sp"></span><button class="btn small" data-wa="w_store" ${town ? '' : NT}>全部搬回去</button>` : ''}</div>`;
     h += tot ? `<div class="wstore small">${my.store.map((x) => `<span>${esc(x.m)} ×${x.q}</span>`).join('')}</div><div class="dim small">家人帶回來的東西堆在本部。${town ? '' : '（人在地下城，搬不了）'}</div>`
-      : '<div class="dim small pempty">倉庫是空的。</div>';
+      : '<div class="dim small pempty">倉庫是空的。家人狩獵／打工帶回來的素材會堆在這裡；回到地面後可全部搬回自己的倉庫。</div>';
     return h;
   }
 
