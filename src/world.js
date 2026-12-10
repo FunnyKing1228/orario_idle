@@ -2391,7 +2391,7 @@ function denatus() {
     } else {
       const c = chars().find((o) => o.id === e.id); if (!c) continue;
       const d = wdOf(c), used = new Set([...W.npcs.map((o) => o.alias), ...chars().map((o) => o.wd && o.wd.alias)].filter(Boolean));
-      let t; for (let i = 0; i < 10; i++) { t = genTitle(A.gw(c).t, traitsOf(c), c.lv); if (!used.has(t.title)) break; } // 盡量不跟別人撞名
+      let t; for (let i = 0; i < 40; i++) { t = genTitle(A.gw(c).t, traitsOf(c), c.lv); if (!used.has(t.title)) break; } // 盡量不跟別人撞名
       const jokes = [];
       while (jokes.length < 2) { const j = fill(pick(WD.TITLE.joke), { w: WD.WEAPN[A.gw(c).t] || '劍', n: c.name.slice(0, 1) }); if (!jokes.includes(j)) jokes.push(j); }
       const g = d.god && WD.FAMS[d.god];
