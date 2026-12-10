@@ -33,7 +33,7 @@ kill(); t('不會疊第二隻', c.mons.filter((x) => x.rival).length === 1);
 // 4. 一擊上限
 { const a0 = m.atk; m.atk = 1e7; let worst = 0;
   for (let i = 0; i < 30; i++) { c.hp = st.maxhp; c.arts.st = {}; c.arts.md = 0; AR.hitPlayer(c, m, st); worst = Math.max(worst, st.maxhp - c.hp); }
-  m.atk = a0; t('一擊最多一成二', worst > 0 && worst <= st.maxhp * P.cap + 1, [worst, st.maxhp]); c.hp = st.maxhp; }
+  m.atk = a0; t('一擊最多一成五', worst > 0 && worst <= st.maxhp * P.cap + 1, [worst, st.maxhp]); c.hp = st.maxhp; }
 // 5. 血到三成：被放過，不會倒
 { const k0 = c.rival.k; c.hp = st.maxhp * .25; H.run('combatTick', c, st);
   t('三成以下：牠收刀', !has() && c.rival.on === 0 && c.rival.l === 1);
