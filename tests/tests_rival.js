@@ -26,7 +26,8 @@ t('只有牠一隻', c.mons.length === 1);
 t('第一次的台詞', c.log.some((l) => (l.s || '').includes('跟我打')));
 const st = E.stats(c);
 t('牠很耐打（要砍 40 下以上）', m.maxhp / st.atk >= 40, [m.maxhp, st.atk]);
-t('等級比你高', m.lv === c.lv + 1);
+t('危險度不低於你高一級', m.lv >= c.lv + 1, m && m.lv);
+t('危險度跟樓層帶對齊（≥ 當地普通怪上限）', m.lv >= 5, m && m.lv); // B5 main 普通怪約 4–5
 // 3. 冷卻：同一場不會再來第二隻
 kill(); t('不會疊第二隻', c.mons.filter((x) => x.rival).length === 1);
 // 4. 一擊上限
@@ -106,4 +107,10 @@ t('血量係數加厚', P.hp >= 200);
   E.H.api.stats = st0; t('法杖：HP 照魔力算（跟同樣攻擊力的劍一樣耐打）', a === b && a > 10000, [a, b]); }
 // 12-09：同行的 NPC 不插手一對一
 { const src = require('fs').readFileSync(ROOT + '/src/world.js', 'utf8'); t('helpTick：黑角一對一時同行的人不出手', /function helpTick[\s\S]{0,800}c\.rival && c\.rival\.on/.test(src)); }
+// 12-10：深層危險度跟樹海帶對齊，不再卡在冒險者 Lv+1（使用者：血幾千萬還寫危險度 5）
+{ const deep = E.newChar('rvD', 'rvD', 'sword'); deep.lv = 4; deep.maxFloor = 50; deep.loc = { f: 47, zone: 'main' };
+  deep.rival = { n: 3, w: 2, l: 1, k: 1.5, last: null, log: [] }; deep.sess = { start: Date.now(), secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 }; deep.hp = E.stats(deep).maxhp;
+  const md = RV.make(deep), band = RV.dangerLv(deep);
+  t('B47 危險度遠高於冒險者 Lv+1', md.lv >= 40 && md.lv === band && md.lv > deep.lv + 1, [md.lv, band, deep.lv + 1]);
+  t('B47 危險度 ≥ 樹海普通怪上限 +2', md.lv >= 40, md.lv); }
 console.log(`rival: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

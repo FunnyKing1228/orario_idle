@@ -198,8 +198,14 @@ function spawn(c, forceK, opt) {
   const pk = PY().hpK(c); // 組隊：人多，怪也比較耐打（成長照原本的強度算，見 arts 的 powOf）
   const mk0 = b.fixed ? { hp: 1, atk: 1 } : D.monK(f), ag = b.fixed || b.rare ? 1 : D.monAge(k, f), mk = { hp: mk0.hp * ag, atk: mk0.atk * ag }; // 戰鬥強度照樓層目標（data.js monK）＋老面孔變強
   const hp = Math.round(b.hp * mk.hp * hk * pk);
+  // 危險度：普通怪 = 模板 + 區域；稀有怪本來不加區域，但至少要踩在該區普通怪上限之上（深層稀有血已 × monK，標籤卻卡在舊模板會很好笑）
+  let lv = b.lv + (b.rare ? 0 : z.lv);
+  if (b.rare && !b.fixed) {
+    const local = (z.mons || []).map((x) => D.MON[x]).filter((x) => x && !x.rare && !x.fixed && !x.hidden && !x.lord);
+    if (local.length) lv = Math.max(lv, Math.max(...local.map((x) => x.lv + (z.lv || 0))) + 1);
+  }
   const m = {
-    id: c.nextId++, k, n: b.n, hp, maxhp: hp, pk, lv: b.lv + (b.rare ? 0 : z.lv), rare: !!b.rare,
+    id: c.nextId++, k, n: b.n, hp, maxhp: hp, pk, lv, rare: !!b.rare,
     atk: b.atk * mk.atk * ak, def: b.def * fk * (b.fixed || b.rare ? 1 : D.deepDefK(f)), spd: b.spd * D.MON_SPD_K(f), dex: b.dex * fk,
     val: Math.max(1, Math.round(b.val * fk * z.valK * D.VAL_K * D.earlyK(f) * D.deepK(f))),
     atb: z.firstK ? .55 + rnd() * .4 : z.frenzy ? rnd() * .1 : rnd() * .4, age: 0, // 食料庫：還在吃，慢半拍

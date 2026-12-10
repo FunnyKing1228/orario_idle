@@ -46,11 +46,20 @@ const live = () => !process.env.ORARIO_SIM || process.env.ORARIO_RIVAL === '1'; 
 const solo = (c) => !c.coop && !c.intern && !(c.wd && c.wd.pexp) && !(c.party && c.party.mem && c.party.mem.some((a) => !a.ko)); // 遠征、帶實習生也算有人跟著
 const now = () => { const wt = H.api.worldTime; try { const t = wt && wt(); if (t && isFinite(t.sec)) return t.sec; } catch (e) { /* */ } return Date.now() / 1000; };
 
+// 危險度標示：跟當地怪同一套數字（B47≈40），不要只寫冒險者 Lv+1——血已跟戰力／樓層膨脹，標 5 很可笑。
+// 至少比該區普通怪上限高一截，並隨交手成長略抬；淺層仍不低於「比你高一級」。
+function dangerLv(c) {
+  const f = (c.loc && c.loc.f) || 1, z = D.areaOf(f, (c.loc && c.loc.zone) || 'main') || {};
+  const L = (z.mons || []).map((k) => D.MON[k]).filter((b) => b && !b.fixed && !b.rare && !b.hidden && !b.lord);
+  const hi = L.length ? Math.max(...L.map((b) => b.lv + (z.lv || 0))) : Math.max(1, Math.round(f * .85));
+  const grow = Math.min(10, Math.round((((R(c).k || 1) - 1) * 5)));
+  return Math.max(hi + 2 + grow, (c.lv || 1) + 1);
+}
 // 牠的數值：照你現在的戰力（比你高一級的份量），再乘上牠自己的成長
 function make(c) {
   const p = H.api.stats(c), r = R(c), k = r.k * 1.5; // 高一級：攻擊比你兇一截
   const m = H.api.spawnK(c, 'rival');
-  m.n = '黑角'; m.rival = 1; m.lv = (c.lv || 1) + 1;
+  m.n = '黑角'; m.rival = 1; m.lv = dangerLv(c);
   // 血量跟你的輸出掛鉤（攻速越快牠越厚），頂裝別十秒收掉；法師看魔力
   const out = Math.max(60, p.atk, p.matk || 0) * Math.max(1, Math.min(2.2, (p.spd || 100) / 220));
   m.hp = m.maxhp = Math.round(out * RV.hp * r.k * 1.7);
@@ -112,4 +121,4 @@ function end(c, how, m) {
 H.on('town', (c) => { if (c.rival && c.rival.on) end(c, 'flee'); });
 H.on('view', (c) => { const r = c.rival; return r && r.n ? { rival: { n: r.n, w: r.w, l: r.l, grow: Math.round(((r.k || 1) - 1) * 100), titles: (c.wd && c.wd.rivalT) || [], log: (r.log || []).slice().reverse() } } : undefined; });
 
-module.exports = { RV, make, meet, end, R, winExc, meetLine, LINES, now };
+module.exports = { RV, make, meet, end, R, winExc, meetLine, LINES, now, dangerLv };
