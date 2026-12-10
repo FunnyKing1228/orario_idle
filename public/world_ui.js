@@ -1026,7 +1026,7 @@
         if (!town) return h + '<div class="warn">要在地面才能去酒館。</div>';
         h += `<div class="row"><button class="btn" data-wa="w_rumor" ${dis(v.money < 30, '法利不夠')}>點一杯麥酒、聽聽傳聞（₣30）</button></div>`;
         if (WH.rumor) h += `<div class="wq">「${esc(WH.rumor.s)}」</div>`;
-        if (WH.date) h += `<div class="small green">已經跟 ${esc(WH.date)} 約好下次一起下地城。</div>`;
+        if (WH.date) h += `<div class="small green">已經跟 ${esc(WH.date)} 約好——會編進隊伍一起出發；隊伍滿或暫時不能編隊時，下去後會在地城會合一起打一陣子。</div>`;
         h += `<div class="cardh">現在在店裡的人 <span class="dim small">${WH.tavern.length}</span></div>`;
         if (!WH.tavern.length) h += '<div class="dim small pempty">現在沒什麼人。傍晚（暮）之後比較熱鬧。</div>';
         h += WH.tavern.map((n) => n.known ? npcCard(n, true, true) : `<div class="wnpc"><b class="dim">陌生的${esc(n.wt)}使</b> <span class="dim small">${esc(n.fam)}</span><div class="row"><button class="btn small" data-wa="w_treat" data-wid="${n.id}">請他喝一杯（₣80）</button></div></div>`).join('');

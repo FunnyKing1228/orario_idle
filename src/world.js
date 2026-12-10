@@ -2235,10 +2235,12 @@ function encounter(c, p) {
   if (c.rival && c.rival.on) return; // 黑角一對一：路過的冒險者不來插手
   const d = wdOf(c), x = wx(c);
   let cs = candidates(c);
-  if (d.date) { const dn = npcById(d.date.id); if (alive(dn) && dn.st !== 'exp' && dn.st !== 'hurt' && dn.st !== 'party' && !dn.trap && !inParty(dn.id)) { dn.st = 'dun'; dn.f = c.loc.f; dn.left = Math.max(dn.left, 3); cs = [dn]; } }
+  // 約好的人優先（且不被下面洛基「常遇前輩」蓋掉——以前約了也會被換成別人）
+  let dated = false;
+  if (d.date) { const dn = npcById(d.date.id); if (alive(dn) && dn.st !== 'exp' && dn.st !== 'hurt' && dn.st !== 'party' && !dn.trap && !inParty(dn.id)) { dn.st = 'dun'; dn.f = c.loc.f; dn.left = Math.max(dn.left, 3); cs = [dn]; dated = true; } }
   if (!cs.length) { x.enc = 60 + rnd() * 60; return; }
-  // 洛基眷族：常常遇到自家前輩
-  if (d.god === 'loki' && rnd() < .3) { const ls = W.npcs.filter((n) => isMember(n, 'loki') && n.st !== 'exp' && n.st !== 'hurt'); if (ls.length) { const n = pick(ls); n.st = 'dun'; n.f = c.loc.f; n.left = Math.max(n.left, 2); cs = [n]; } }
+  // 洛基眷族：常常遇到自家前輩（有約會時跳過，免得把約好的人沖掉）
+  if (!dated && d.god === 'loki' && rnd() < .3) { const ls = W.npcs.filter((n) => isMember(n, 'loki') && n.st !== 'exp' && n.st !== 'hurt'); if (ls.length) { const n = pick(ls); n.st = 'dun'; n.f = c.loc.f; n.left = Math.max(n.left, 2); cs = [n]; } }
   const n = pick(cs);
   n.f = c.loc.f; const pals = palsOf(n); for (const m of pals) m.f = c.loc.f;
   const first = meet(c, n);
@@ -3776,7 +3778,9 @@ function partyEvent(c, id, type, data) {
   const f = (c.loc && c.loc.f) || n.f || 0;
   switch (type) {
     case 'join': if (n.st !== 'exp') n.st = 'party'; // 遠征後援隊補位的還算在遠征裡
-      n.f = f; n.trap = false; affBit(c, n, 1, 3); break;
+      n.f = f; n.trap = false; affBit(c, n, 1, 3);
+      if (d.date && d.date.id === n.id) { d.date = null; d.ver++; } // 已當隊友出發，約會清掉（不必再等地城相遇）
+      break;
     case 'leave': if (n.st === 'party') n.st = 'town'; affBit(c, n, 2, 4); break;
     case 'down': {
       const fam = famState(n.fam), fk = managed(n.fam) ? 1 - .1 * (fam.home.forge || 0) : 1;
@@ -4069,8 +4073,29 @@ function cmd(c, m) {
     case 'w_date': {
       if (!alive(n) || n.st === 'exp' || n.st === 'hurt') return '他現在沒空。';
       if (affOf(c, n) < 30) return `好感度要 30 以上（現在 ${Math.round(affOf(c, n))}）。`;
-      d.date = { id: n.id, day: clock().day };
-      A.log(c, 'sys npc', `你跟 ${n.n} 約好下次一起下地城。「好啊，到時候見！」`);
+      d.date = { id: n.id, day: clock().day }; d.ver++;
+      // 約好就編進隊伍——以前只記約定、要自己去「編組」，很多人以為約了沒生效
+      const ids = ((c.party && c.party.ids) || []).map(String);
+      if (ids.includes(n.id)) {
+        A.log(c, 'sys npc', `你跟 ${n.n} 約好下次一起下地城——他已經在隊伍名單裡了。「到時候見！」`);
+        return null;
+      }
+      const why = partyWhy(c, n);
+      if (why) {
+        A.log(c, 'sys npc', `你跟 ${n.n} 約好下次一起下地城。「好啊！」（現在不能編隊：${why}——下去後會在地城會合，一起打一陣子）`);
+        return null;
+      }
+      const PD = require('./partydata');
+      if (ids.length >= PD.PARTY_MAX) {
+        A.log(c, 'sys npc', `你跟 ${n.n} 約好下次一起下地城。「好啊！」（隊伍已滿 ${PD.PARTY_MAX} 人——可先在編組換人，或下去後在地城會合一起打）`);
+        return null;
+      }
+      const err = require('./party').setParty(c, [...ids, n.id]);
+      if (err) {
+        A.log(c, 'sys npc', `你跟 ${n.n} 約好下次一起下地城。「好啊，到時候見！」（${err}——下去後會在地城會合）`);
+        return null;
+      }
+      A.log(c, 'sys npc', `你跟 ${n.n} 約好了，已編進隊伍。下次出發會一起下地城。「走吧！」`);
       return null;
     }
     case 'w_carry': {
