@@ -17,7 +17,10 @@ fam[0].pers = 'serious'; fam[0].cmdXp = 2000; // 指揮官
 const cmd = (m) => H.first('command', c, m);
 
 // 1. 深度表、門檻、目標選層（連續遠征不能每次只 +1）
-t('Lv3 走得到 B26 左右', Math.round(CX.depthOf(3)) === 26);
+t('B30 前深度表不變', Math.round(CX.depthOf(1)) === 8 && Math.round(CX.depthOf(2)) === 16 && Math.round(CX.depthOf(3)) === 26);
+t('深層壓迫後 Lv4 估深 ≈ B34（舊 B38）', Math.round(CX.depthOf(4)) === 34, CX.depthOf(4));
+t('深層壓迫後 Lv5 估深 ≈ B43（舊 B47）', Math.round(CX.depthOf(5)) === 43, CX.depthOf(5));
+t('深層壓迫後 Lv6 估深 ≈ B48（舊 B52）', Math.round(CX.depthOf(6)) === 48, CX.depthOf(6));
 t('個人門檻表：Lv3 卡 B36、Lv2 卡 B18（遠征不硬擋，只勸告）', CX.gateMax(3) === 36 && CX.gateMax(2) === 18);
 t('minPush 至少 3', CX.CX.minPush >= 3, CX.CX.minPush);
 { const hi = (mf) => Math.min(D.MAX_FLOOR, mf + P.PEXP.maxAhead);
@@ -32,6 +35,9 @@ t('minPush 至少 3', CX.CX.minPush >= 3, CX.CX.minPush);
   t('靠近 maxAhead：不會超過 hi', CX.targetOf(34, 40, Math.min(hi(34), 36), true) === 36, CX.targetOf(34, 40, 36, true));
   t('只剩 1 層空間：可以只 +1', CX.targetOf(35, 40, 36, true) === 36);
   t('缺治療：至少 +2、比有治療保守', CX.targetOf(25, 26, hi(25), false) === 27 && CX.targetOf(25, 30, hi(25), false) <= CX.targetOf(25, 30, hi(25), true), [CX.targetOf(25, 26, hi(25), false), CX.targetOf(25, 30, hi(25), true)]);
+  // 同戰力 aim：舊表會推到 B47；深層壓迫後 aim 地板是 B43（仍吃 maxAhead／minPush）
+  t('同戰力 aim B43：戰力遠高於最深時推到 aim', CX.targetOf(38, 43, hi(38), true) === 43, CX.targetOf(38, 43, hi(38), true));
+  t('同戰力 aim 已貼近：仍 minPush、不會樂觀衝到舊 B47', CX.targetOf(42, 43, hi(42), true) === 42 + CX.CX.minPush && CX.targetOf(42, 43, hi(42), true) < 47, CX.targetOf(42, 43, hi(42), true));
 }
 // 1b. 起點回退、熟路加速（不要電梯直達最深）
 t('起點＝最深 − back', CX.startOf(20) === 15 && CX.startOf(3) === 1, [CX.startOf(20), CX.startOf(3)]);

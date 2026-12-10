@@ -61,7 +61,11 @@ function useTurn(c, dry) {
   if (!dry) { q.selfAt = nowMs(); d.ver++; }
   return null;
 }
-const CX = { noGap: 2, lvDepth: [[1, 8], [2, 16], [3, 26], [4, 38], [5, 47], [6, 52]], errMax: 5, train: 6, gap: 20, call: 12, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50, cdMs: CD_MS,
+const CX = { noGap: 2,
+  // 戰力→「大概走得到」深度。B1–26 仍照舊；B30+ 經深層壓迫（HP／pack／多段／ATB）後，
+  // 舊表（Lv4→38、Lv5→47、Lv6→52）會樂觀過頭、把遠征訂到會全滅／永遠休息的層。
+  // 12-10 重校：同 maxAhead／minPush 哲學，只把 B30+ 的 aim 地板下修（例：同戰力舊估 B47→B43）。
+  lvDepth: [[1, 8], [2, 16], [3, 26], [4, 34], [5, 43], [6, 48]], errMax: 5, train: 6, gap: 20, call: 12, callKeep: 2, supBase: 15, supPer: 6, flareCmd: 50, cdMs: CD_MS,
   // 12-10 澄清：玩家嫌每次遠征目標只比上次 +1 太龜——不是途中卡一層，是「邀請／出發」訂的 to 每次只深一層。
   // 有空間時至少再深 minPush 層（缺治療略保守用 2）；上限只吃 PEXP.maxAhead，單次不會一路衝到底。
   // 12-10：遠征是練手機會——不再用公會個人等級門檻硬擋目標深度（風險可接受；指揮官仍可口頭提醒）。
