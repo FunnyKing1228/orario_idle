@@ -41,5 +41,11 @@ t('剛重生：遠征隊不打（grace）', G.lordKill('loki', 27, {}) === false
   t('看板有名字與死活', board.every((x) => x.n && typeof x.alive === 'boolean'), board);
   const ui = fs.readFileSync(ROOT + '/public/world_ui.js', 'utf8');
   t('世界 UI 用 C.lords 列多隻', /C\.lords/.test(ui) && /join\('<br>'\)/.test(ui));
+  // 看板改 lords 時不可漏掉 cal.stat（城市日曆會讀 C.stat.lvups）
+  const c = E.newChar('lb', 'lb', 'sword'); c.loc = { town: true }; world.chars.lb = c;
+  c.wd = c.wd || {}; WM._pvp.lightView(c); c.wd.god = 'hestia';
+  const hv = WM._pvp.heavyView(c);
+  t('heavyView.cal 仍帶 stat', hv.cal && hv.cal.stat && typeof hv.cal.stat.lvups === 'number', hv.cal && hv.cal.stat);
+  t('heavyView.cal 仍帶 lords', !!(hv.cal && hv.cal.lords && hv.cal.lords.length === 5), hv.cal && hv.cal.lords && hv.cal.lords.map((x) => x.f));
 }
 console.log(`deeplords: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

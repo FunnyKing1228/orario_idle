@@ -5133,6 +5133,7 @@ function heavyView(c) {
   o.cal = { pop: { n: popN, avg: Math.round(popAvg * 100) / 100, hi: popHi, top: Math.max(1, ...pop) }, day, h, part, theme: weekTheme(day), den: nd, denIn: realMin(nd - day + (12 - h) / 24), philia: np, philiaIn: realMin(np - day + (9 - h) / 24), dayMin: DAY / 60,
     exps: Object.entries(W.exp).map(([k, e]) => ({ k, n: famN(k), st: e.st, at: e.at, target: e.target, last: e.last || null, sup: d.exp === e.id, n2: (e.who || []).length })),
     anom: W.anom && (W.anom.st === 'on' || g === 'hermes') ? { ...WD.ANOM.find((x) => x.k === W.anom.k), st: W.anom.st } : null,
+    stat: W.stat,
     // 世界看板：全部共用樓層主（B17 歌利亞＋深層），按樓層排序；gol 仍給舊畫面／相容
     ...(() => {
       const lords = lordsBoard();
