@@ -295,7 +295,7 @@ const RANK_K = [.4, .55, .7, .85, 1];
 const RANK_AT = [0, .08, .25, .5, 1];   // 升到 II、III、IV、V 要 mx 的幾成
 const RANK_N = ['I', 'II', 'III', 'IV', 'V'];
 const STYLES = {
-  guard: { n: '盾衛', d: '擋下、承受、還手。一片天：深層多段群攻與樓層主蓄力——別人閃不完時你擋得住；組隊時替大家扛。', k: '扛傷害的前衛', brs: require('./branchdata').BRS.guard, nodes: {
+  guard: { n: '盾衛', d: '擋下、承受、還手；組隊時替大家扛。', k: '扛傷害的前衛', brs: require('./branchdata').BRS.guard, nodes: {
     g_block:   { t: 1, col: 'a', n: '盾反',       k: '格擋反擊', u: '格擋', d: '格擋率 +{4}%；格擋成功時反擊（×{0.6}）並打斷蓄力。' },
     g_wall:    { t: 1, col: 'c', n: '不動如山',   k: '姿態反彈', u: '姿態中被打', d: '防禦姿態的減傷再 +{20}%（60% → 80%）；姿態中被打，反彈 {30}% 傷害。' },
     g_brace:   { t: 1, col: 'b', n: '硬撐',       k: '硬吃蓄力', u: '被蓄力或魔法打中', d: '蓄力重擊和魔法對你的傷害 −{35}%。' },
@@ -311,7 +311,7 @@ const STYLES = {
     ...require('./branchdata').guard,
     g_cap:     { t: 5, col: 'c', n: '不落',       k: '姿態彈反蓄力', u: '彈反', cap: 1, req: ['g_ks_fort', 'g_ks_venge'], d: '防禦姿態中被蓄力攻擊打中：傷害 −80%，反擊（×{1.5}）並讓牠暈 {2} 秒（樓層主也會硬直）。' },
   } },
-  assassin: { n: '刺客', d: '閃開、找空隙、一刀斃命。一片天：單挑與硬殼——多段暴擊、流血毒疊，玻璃刀鋒但不削成灰。', k: '閃避和暴擊', brs: require('./branchdata').BRS.assassin, nodes: {
+  assassin: { n: '刺客', d: '閃開、找空隙、一刀斃命。', k: '閃避和暴擊', brs: require('./branchdata').BRS.assassin, nodes: {
     a_slip:    { t: 1, col: 'a', n: '閃身',       k: '閃避反擊', u: '閃避', d: '閃避後立刻白打一下（×{0.5}）。' },
     a_ambush:  { t: 1, col: 'c', n: '先制',       k: '開場搶攻', u: '新的怪出現', d: '新的怪出現時，你的行動條 +{30}%。' },
     a_rend:    { t: 1, col: 'b', n: '割傷',       k: '暴擊流血', u: '讓怪流血', d: '暴擊時 {100}% 機率讓目標流血 6 秒。' },
@@ -327,7 +327,7 @@ const STYLES = {
     ...require('./branchdata').assassin,
     a_cap:     { t: 5, col: 'c', n: '無影',       k: '殺→隱身', u: '隱身', cap: 1, req: ['a_ks_dance', 'a_ks_toxin'], d: '打倒怪物後隱身 {3} 秒：怪物打不到你，下一次攻擊 +{80}% 而且必定暴擊。' },
   } },
-  berserk: { n: '狂戰士', d: '用血換傷害。一片天：殘血續戰與群怪橫掃——血越少越兇，深層潮湧也能硬生生砍穿。', k: '殘血爆發', brs: require('./branchdata').BRS.berserk, nodes: {
+  berserk: { n: '狂戰士', d: '用血換傷害。', k: '殘血爆發', brs: require('./branchdata').BRS.berserk, nodes: {
     b_thick:   { t: 1, col: 'a', n: '厚皮',       k: '耐打', u: '被打中', d: 'HP +{12}%，暈眩時間 −{50}%。' },
     b_cleave:  { t: 1, col: 'c', n: '豪砍',       k: '波及', u: '波及', d: '普攻有 {40}% 機率波及第二隻怪（×0.5）。' },
     b_frenzy:  { t: 1, col: 'b', n: '狂亂',       k: '挨打加速', u: '被打中', d: '被打中時行動條 +{20}%。' },
@@ -343,7 +343,7 @@ const STYLES = {
     ...require('./branchdata').berserk,
     b_cap:     { t: 5, col: 'c', n: '修羅',       k: '殘血連擊', u: '補刀', cap: 1, req: ['b_ks_thirst', 'b_ks_mad'], d: 'HP 30% 以下時，每次普攻和武技都多砍一下（×{0.6}）。不死的冷卻減半。' },
   } },
-  blade: { n: '魔法劍士', d: '劍和魔法交替，互相加速。一片天：附魔追弱點與魔力盾續航——近戰主菜、咒文調味，深層也不只靠刀。', k: '劍與魔法交替', brs: require('./branchdata').BRS.blade, nodes: {
+  blade: { n: '魔法劍士', d: '劍和魔法交替，互相加速。', k: '劍與魔法交替', brs: require('./branchdata').BRS.blade, nodes: {
     s_infuse:  { t: 1, col: 'a', n: '附魔',       k: '魔法→屬性普攻', u: '附魔普攻', d: '施放屬性魔法後，接下來 {#3} 次普攻帶那個屬性（吃弱點和抗性）。' },
     s_quick:   { t: 1, col: 'c', n: '劍速詠唱',   k: '砍→快詠唱', u: '縮短詠唱', d: '每次普攻讓下一個魔法的詠唱 −{0.6} 秒（最多累積 4 次）。' },
     s_flow:    { t: 1, col: 'b', n: '魔力循環',   k: '砍→回魔', u: '普攻命中', d: '普攻命中回 {1} 點精神力。' },
@@ -359,7 +359,7 @@ const STYLES = {
     ...require('./branchdata').blade,
     s_cap:     { t: 5, col: 'c', n: '元素共鳴',   k: '弱點連鎖', u: '觸發', cap: 1, req: ['s_ks_magic', 's_ks_chant'], d: '附魔的普攻打中弱點時，追加一次魔法追擊（×{0.8}，不花精神力），而且那次不扣附魔次數。' },
   } },
-  chanter: { n: '詠唱者', d: '長詠唱、大魔法，前提是不被打斷。一片天：弱點爆發與法陣清場——法杖／咒文主輸出，深層對硬甲最舒服。', k: '大魔法', brs: require('./branchdata').BRS.chanter, nodes: {
+  chanter: { n: '詠唱者', d: '長詠唱、大魔法，前提是不被打斷。', k: '大魔法', brs: require('./branchdata').BRS.chanter, nodes: {
     c_focus:   { t: 1, col: 'a', n: '專注',       k: '不容易斷', u: '詠唱中被打', d: '詠唱被打斷的機率 −{50}%。' },
     c_short:   { t: 1, col: 'c', n: '縮詠',       k: '詠唱快', u: '施法', d: '詠唱時間 −{25}%。' },
     c_well:    { t: 1, col: 'b', n: '精神之泉',   k: '精神力多', u: '施法', d: '精神力上限 +{30}%、回復 +{100}%。' },
@@ -376,7 +376,7 @@ const STYLES = {
     ...require('./branchdata').chanter,
     c_cap:     { t: 5, col: 'c', n: '殘響法陣',   k: '留下法陣', u: '法陣', cap: 1, req: ['c_ks_free', 'c_ks_flood'], d: '詠唱 2 秒以上的魔法放完後，原地留下法陣 {6} 秒：每秒對全部的怪造成魔法攻擊 ×0.4（同屬性，吃弱點）。' },
   } },
-  ranger: { n: '遊俠', d: '看穿、設陷阱、打斷節奏。一片天：蓄力王戰與飛行／成群——別人硬吃大招時你先讀打斷。', k: '控場和打斷', brs: require('./branchdata').BRS.ranger, nodes: {
+  ranger: { n: '遊俠', d: '看穿、設陷阱、打斷節奏。', k: '控場和打斷', brs: require('./branchdata').BRS.ranger, nodes: {
     r_scout:   { t: 1, col: 'a', n: '偵查',       k: '看穿弱點', u: '看到蓄力', d: '一眼看出怪物的弱點和特性；怪物的蓄力時間 +{30}%。' },
     r_trap:    { t: 1, col: 'c', n: '陷阱',       k: '陷阱暈', u: '踩到陷阱', d: '新的怪出現時 {45}% 機率踩到陷阱（暈 2 秒）。' },
     r_herb:    { t: 1, col: 'b', n: '野外求生',   k: '藥效好', u: '喝藥', d: '藥水回復 +{25}%，兩波之間回血 +{100}%。' },
@@ -393,7 +393,7 @@ const STYLES = {
     r_cap:     { t: 5, col: 'c', n: '先讀',       k: '自動打斷', u: '觸發', cap: 1, req: ['r_ks_volley', 'r_ks_snipe'], d: '怪物開始蓄力的瞬間，你自動打斷牠（{/10} 秒一次；樓層主的大招也算，打斷不了的除外）。' },
   } },
   // S1（2026-12-08 使用者：「應該也有支援型的職業？回血呀、加速呀」）：祈禱師。效果寫在 priest.js
-  priest: { n: '祈禱師', d: '回血、加速、張開聖域。一片天：深層續航與組隊保險——一個人靠聖域審判也能磨，組隊讓全家活著回去。', k: '治癒和加護', nodes: {
+  priest: { n: '祈禱師', d: '回血、加速、張開聖域；一個人也撐得久，組隊時讓大家撐得更久。', k: '治癒和加護', nodes: {
     p_mend:    { t: 1, col: 'a', n: '祈癒',       k: '殘血自動治療', u: '治療', d: '你或隊友 HP 低於 60% 時，祈禱回復 {15}% 最大 HP（每 {/8} 秒一次，挑最危險的人）。' },
     p_haste:   { t: 1, col: 'c', n: '迅捷祈禱',   k: '全隊加速', u: '祈禱', d: '戰鬥中每 {/20} 秒祈禱一次：你和隊友的行動條 +{25}%。' },
     p_sanct:   { t: 1, col: 'b', n: '聖域',       k: '戰鬥中再生', u: '聖域中每秒', d: '戰鬥中腳下張開聖域：你和隊友每秒回 {1}% 最大 HP。' },

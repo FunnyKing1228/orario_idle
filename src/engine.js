@@ -490,7 +490,7 @@ function basicAttack(c, p, tg, o = {}) {
   }
   const ow = offWeapon(c);
   if (ow && tg.hp > 0 && c.mons.includes(tg) && rnd() < (OFF_HIT[ow.sub] || 0)) strike(c, p, tg, OFF_MUL, `反手用${ow.n}追擊`, false, { ...o, noGain: 1 });
-  // 長槍：刺中就把怪往後推（行動條倒退；強敵減半）——控場是槍的一片天
+  // 長槍：刺中就把怪往後推（行動條倒退；強敵減半）
   if (t === 'spear' && tg.hp > 0 && c.mons.includes(tg)) tg.atb = Math.max(0, tg.atb - (tg.ext || tg.boss ? .12 : .2));
   // 劍：每下帶到旁邊一隻（×0.5），第三下掃到全部（×0.65）
   if (t === 'sword' && others.length) { if (third) for (const m of others) strike(c, p, m, .65, '順勢一掃', true, side); else strike(c, p, others[0], .5, '順勢帶到', true, side); }

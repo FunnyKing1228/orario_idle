@@ -1,5 +1,5 @@
 'use strict';
-// 流派／武器「一片天」平衡檢查（2026-03-10）：定位文案、偏弱線強化、雙持／重武／槍／拳／祈禱
+// 偏弱流派／武器數值檢查：雙持／重武／槍／拳／祈禱／遊俠等（不測手冊口號）
 const ROOT = require('path').join(__dirname, '..');
 process.env.DATA_DIR = __dirname + '/P_style_niche_tmp';
 const fs = require('fs');
@@ -16,11 +16,11 @@ const fsApp = fs.readFileSync(ROOT + '/public/app.js', 'utf8');
 let pass = 0, fail = 0;
 const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
 
-// —— 定位：每個流派說明都寫了「一片天」——
+// —— 不要再塞「一片天／流派定位」行銷文案 ——
 for (const [k, S] of Object.entries(AD.STYLES)) {
-  t(`流派「${S.n}」有一片天定位`, /一片天/.test(S.d), S.d);
+  t(`流派「${S.n}」說明沒有一片天口號`, !/一片天/.test(S.d), S.d);
 }
-t('手冊有「流派定位」條目', /\[\'流派定位\'/.test(fsApp) || /\"流派定位\"/.test(fsApp));
+t('手冊沒有「流派定位」條目', !(/\[\'流派定位\'/.test(fsApp) || /\"流派定位\"/.test(fsApp)));
 t('手冊有「雙持」條目', /\[\'雙持\'/.test(fsApp));
 
 // —— 武器數值：偏弱線加、短刀不動刀鋒——
@@ -44,7 +44,6 @@ t('各武器 WEAP_DESC 有定位關鍵字', ['磨殼', '清場', '群戰', '控�
   c.eq.shield = off; c.eq.weapon = main;
   c.mons = [{ id: 1, n: '哥布林', k: 'goblin', hp: 1e9, maxhp: 1e9, dex: 1, def: 0, st: {}, atb: 0, tags: [] }];
   let chase = 0;
-  const R = require(ROOT + '/src/engine');
   // 用固定隨機：多打幾下看追擊有沒有出現
   let seed = 7; E.setRandom(() => ((seed = (seed * 16807) % 2147483647) / 2147483647));
   for (let i = 0; i < 80; i++) {
