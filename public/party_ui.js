@@ -42,9 +42,10 @@
         // 地面：顯示編好的隊（出發時才會跟上）
         const R = px.roster || [];
         for (const id of ids) {
-          const n = R.find((r) => r.id === id);
-          h += `<div class="member ally wait"><div class="line"><b>${esc(n ? n.n : id)}</b><span class="sp"></span><span class="role r-${n ? n.role : ''}">${n ? esc(n.rn) : ''}</span></div>
-            <div class="line small dim"><span>${n ? `${OI.lvb(n.lv, n.tier || 0)} ・ ${esc(n.wtN)}` : ''}</span><span class="sp"></span><span title="下地下城時會一起出發">待命中</span></div></div>`;
+          const n = R.find((r) => String(r.id) === String(id));
+          const label = n ? n.n : (NAMES[id] || '隊友');
+          h += `<div class="member ally wait"><div class="line"><b>${esc(label)}</b><span class="sp"></span><span class="role r-${n ? n.role : ''}">${n ? esc(n.rn) : ''}</span></div>
+            <div class="line small dim"><span>${n ? `${OI.lvb(n.lv, n.tier || 0)} ・ ${esc(n.wtN)}` : '待命'}</span><span class="sp"></span><span title="下地下城時會一起出發">待命中</span></div></div>`;
         }
         if (!ids.length) h += '<div class="dim small pempty">現在一個人。點「編組」選家人一起下去；地面編好，出發才會跟上。</div>';
       } else {

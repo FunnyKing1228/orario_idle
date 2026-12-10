@@ -3753,6 +3753,12 @@ function partyRoster(c) {
   if (d.god) for (const n of npcMembers(d.god)) if (!partyWhy(c, n)) out.push(rosterOf(n, 'fam'));
   if (d.date) { const n = npcById(d.date.id); if (n && n.fam !== d.god && !partyWhy(c, n)) out.push(rosterOf(n, 'date')); }
   for (const x of sosHelpers(c)) if (!out.some((y) => y.id === x.id)) out.push(x);
+  // 已編進隊伍的人：約會被下一個約蓋掉後仍要留在名單（否則介面只剩 id「n08」、再約別人 setParty 會因舊隊友不在名單而失敗）
+  for (const id of (c.party && c.party.ids) || []) {
+    if (out.some((y) => String(y.id) === String(id))) continue;
+    const n = npcById(id);
+    if (alive(n)) out.push(rosterOf(n, 'party'));
+  }
   return out;
 }
 H.on('partyRoster', (c) => { ensure(); return partyRoster(c); });

@@ -44,5 +44,19 @@ t('滿隊仍記約會', !!(c.wd.date && c.wd.date.id === n2.id), c.wd.date);
 t('滿隊不擠人', !c.party.ids.includes(n2.id) && c.party.ids.length === 3, c.party.ids);
 t('滿隊有提示', c.log.some((l) => /隊伍已滿|地城會合/.test(l.s)), c.log.map((x) => x.s).slice(-3));
 
+// 連續約兩人：舊隊友不能因約會被蓋掉而從名單消失（否則介面顯示 n08、再約失敗）
+c.party.ids = []; c.wd.date = null; c.loc = { town: true };
+const a = W.npcs.find((x) => x.st !== 'dead' && x.fam !== 'hestia');
+const b = W.npcs.find((x) => x.st !== 'dead' && x.fam !== 'hestia' && x.id !== a.id);
+a.st = 'town'; a.trap = false; a.lv = Math.min(a.lv || 1, c.lv + 1); c.wd.aff[a.id] = 50;
+b.st = 'town'; b.trap = false; b.lv = Math.min(b.lv || 1, c.lv + 1); c.wd.aff[b.id] = 50;
+E.command(c, { a: 'w_date', id: a.id });
+t('先約 A 進隊', c.party.ids.includes(String(a.id)), c.party.ids);
+E.command(c, { a: 'w_date', id: b.id });
+t('再約 B 也進隊', c.party.ids.includes(String(a.id)) && c.party.ids.includes(String(b.id)), c.party.ids);
+const R = P.roster(c);
+t('名單仍有 A 名字', !!(R.find((x) => x.id === String(a.id)) || {}).n, R.map((x) => x.id + ':' + x.n));
+t('名單有 B', !!(R.find((x) => x.id === String(b.id)) || {}).n, R.map((x) => x.id + ':' + x.n));
+
 console.log(`${pass} 通過，${fail} 失敗`);
 if (fail) process.exit(1);

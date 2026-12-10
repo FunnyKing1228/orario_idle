@@ -485,6 +485,7 @@ function setParty(c, ids) {
   ids = [...new Set(ids.map(String))];
   if (ids.length > PD.PARTY_MAX) return `最多帶 ${PD.PARTY_MAX} 位隊友。`;
   { const e = CO().npcCap(c, ids.length); if (e) return e; }
+  RV_CACHE.delete(c.id); // 約會／編組剛改過，不要用 3 秒快取的舊名單
   const R = roster(c), ok = new Set(R.map((n) => n.id));
   const bad = ids.find((id) => !ok.has(id));
   if (bad) return '這位現在不能一起下地城（可能在養傷、遠征，或已經不在名單上）。';
@@ -496,6 +497,7 @@ function setParty(c, ids) {
   if (add.length) log(c, 'sys', `${add.join('、')} 加入了隊伍。下次出發時一起下地城。`);
   if (rem.length && !ids.length) log(c, 'sys', '隊伍解散了，下次一個人出發。');
   else if (rem.length) log(c, 'sys', `${rem.join('、')} 從隊伍名單移除了。下次出發時不會一起下去。`);
+  RV_CACHE.delete(c.id);
   return null;
 }
 // 出發（從地面往下走的瞬間，engine.goDungeon 呼叫）：照名單把隊友編進來
