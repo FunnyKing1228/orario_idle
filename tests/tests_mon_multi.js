@@ -1,10 +1,11 @@
 'use strict';
-// 怪物多段：硬殼每下封頂；2–3 段總傷 > 等量單下
+// 怪物多段：硬殼以整下共用額度；2–3 段總傷 > 單下，但遠小於每段滿額 ×N
 process.env.DATA_DIR = __dirname + '/P_mon_multi_tmp';
 require('fs').mkdirSync(process.env.DATA_DIR, { recursive: true });
 const E = require('../src/engine'), A = require('../src/arts'), I = require('../src/items'), D = require('../src/data');
 let pass = 0, fail = 0;
 const t = (n, ok, info) => { if (ok) pass++; else { fail++; console.log('FAIL', n, info === undefined ? '' : info); } };
+const mkSwing = () => ({ roll: 1, crit: false, magBudget: null, shellLeft: null });
 
 const mk = (f = 1) => {
   const c = E.newChar('mm' + Math.random().toString(36).slice(2, 7), '怪連', 'sword');
@@ -31,7 +32,7 @@ const equipShell = (c) => {
   t('樓層主 B40+ 四連', D.monHitSegs({ ext: 1, spd: 80 }, 42) === 4);
 }
 
-// —— 硬殼：等總傷下多段 > 單段 ——
+// —— 硬殼：多段總傷 > 單下，但共用額度遠小於每段滿額 ×N ——
 {
   const c = mk(35); equipShell(c); E.spawn(c, 'goblin');
   const m = c.mons[0]; m.atk = 99999; m.spd = 40; m.dex = 0; // 強制不閃；段數用 o.segs 指定
@@ -39,17 +40,19 @@ const equipShell = (c) => {
   E.setRandom(() => .99);
 
   c.hp = p.maxhp; c.sess.taken = 0;
-  A.hitPlayer(c, m, p, null, { segs: 1, si: 0 });
+  A.hitPlayer(c, m, p, null, { segs: 1, si: 0, swing: mkSwing() });
   const one = p.maxhp - c.hp;
 
   c.hp = p.maxhp; c.sess.taken = 0; c.state = 'hunt';
-  for (let i = 0; i < 3; i++) A.hitPlayer(c, m, p, null, { segs: 3, si: i });
+  const sw3 = mkSwing();
+  for (let i = 0; i < 3; i++) A.hitPlayer(c, m, p, null, { segs: 3, si: i, swing: sw3 });
   const three = p.maxhp - c.hp;
   E.setRandom(Math.random);
 
   t('硬殼單下 ≤12%', one <= Math.ceil(p.maxhp * .12) + 1, one);
-  t('硬殼三連 > 等量單下', three > one * 2.2, { one, three, pct: +(three / p.maxhp).toFixed(3) });
-  t('硬殼三連約 36%', Math.abs(three / p.maxhp - .36) < .05, three / p.maxhp);
+  t('硬殼三連 > 單下', three > one * 1.4, { one, three, pct: +(three / p.maxhp).toFixed(3) });
+  t('硬殼三連約 1.9×單下（非 3×）', Math.abs(three / one - 1.9) < .2, { one, three, ratio: three / one });
+  t('硬殼三連遠小於 3×單下', three < one * 2.5, { one, three });
 }
 
 // —— 自動拆段：深層高敏走 monHitSegs ——
@@ -68,7 +71,8 @@ const equipShell = (c) => {
   const hitN = c.log.filter((l) => /受到/.test(l.s) && /點傷害/.test(l.s)).length;
   t('自動多段戰報 ≥2', hitN >= 2, hitN);
   t('自動多段有連擊提示', c.log.some((l) => /連|thrash/.test(l.s)));
-  t('硬殼下自動多段 > 單下上限', lost > p.maxhp * .12 * 1.5, { lost, pct: lost / p.maxhp, segs });
+  t('硬殼下自動多段 > 單下上限', lost > p.maxhp * .12 * 1.2, { lost, pct: lost / p.maxhp, segs });
+  t('硬殼下自動多段遠小於段數×上限', lost < p.maxhp * .12 * segs * .85, { lost, pct: lost / p.maxhp, segs });
 }
 
 // —— 蓄力技也拆段（總傷／段，硬殼各算）——
@@ -79,13 +83,15 @@ const equipShell = (c) => {
   const rel = { n: '指刃', verb: '十根指刃一起劃了過來', k: 2 };
   E.setRandom(() => .99);
   c.hp = p.maxhp;
-  A.hitPlayer(c, m, p, rel, { segs: 1, si: 0 });
+  A.hitPlayer(c, m, p, rel, { segs: 1, si: 0, swing: mkSwing() });
   const one = p.maxhp - c.hp;
   c.hp = p.maxhp; c.state = 'hunt'; c.log = [];
-  for (let i = 0; i < 2; i++) A.hitPlayer(c, m, p, rel, { segs: 2, si: i });
+  const sw2 = mkSwing();
+  for (let i = 0; i < 2; i++) A.hitPlayer(c, m, p, rel, { segs: 2, si: i, swing: sw2 });
   const two = p.maxhp - c.hp;
   E.setRandom(Math.random);
-  t('蓄力兩連 > 單下硬殼', two > one * 1.5, { one, two });
+  t('蓄力兩連 > 單下硬殼', two > one * 1.2, { one, two });
+  t('蓄力兩連遠小於 2×單下', two < one * 1.8, { one, two });
   t('蓄力連擊只報一次 verb', c.log.filter((l) => /十根指刃/.test(l.s)).length === 1, c.log.map((l) => l.s));
 }
 
@@ -123,13 +129,15 @@ const equipShell = (c) => {
   const rawOne = Math.round(m.atk * 1);
 
   c.hp = p.maxhp; c.sess.taken = 0;
-  A.hitPlayer(c, m, p, null, { segs: 1, si: 0, swing });
+  A.hitPlayer(c, m, p, null, { segs: 1, si: 0, swing: mkSwing() });
   const one = p.maxhp - c.hp;
   c.hp = p.maxhp; c.sess.taken = 0; c.state = 'hunt';
-  for (let i = 0; i < 4; i++) A.hitPlayer(c, m, p, null, { segs: 4, si: i, swing });
+  const sw4 = mkSwing();
+  for (let i = 0; i < 4; i++) A.hitPlayer(c, m, p, null, { segs: 4, si: i, swing: sw4 });
   const four = p.maxhp - c.hp;
   E.setRandom(Math.random);
-  t('硬殼四連 > 單下', four > one * 2, { one, four });
+  t('硬殼四連 > 單下', four > one * 1.5, { one, four });
+  t('硬殼四連約 2.35×單下（非 4×）', four < one * 2.8 && four > one * 2, { one, four, ratio: four / one });
   t('硬殼四連遠小於 4×raw', four < rawOne * 1.2, { four, rawOne, one });
 }
 

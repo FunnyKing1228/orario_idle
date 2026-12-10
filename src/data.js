@@ -103,7 +103,7 @@ const MON = {
   behem:   { n: '古代巨獸',   lv: 45, hp: 6000, atk: 98, def: 44, spd: 40, dex: 160, val: 40000, rare: 1, tags: ['armored', 'regen'], weak: ['thunder'], tele: { every: 4, k: 3, n: '大地開始震動', verb: '整隻踩了下來', aoe: 1, brk: 1, st: { stun: [.8, 2] } } },
   // 無圖地帶 B51–55：回聲迷宮（打倒後有機率留下殘響）；B56–60：紫晶裂縫（精神力流失＋裂縫湧怪）
   echos:   { n: '回聲影',     lv: 46, hp: 900,  atk: 100, def: 18, spd: 105, dex: 240, val: 4200, tags: ['swarm'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.2, n: '影子裂成兩半', verb: '兩道殘影同時撲向最虛弱的人', tg: 'weak', st: { bleed: [.6, 6] } } },
-  glassm:  { n: '裂鏡人',     lv: 47, hp: 1400, atk: 96,  def: 40, spd: 55,  dex: 180, val: 4400, tags: ['armored', 'guardian'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 4, k: 2.6, n: '鏡面全身裂開', verb: '碎鏡四散，割傷整隊', aoe: 1, st: { bleed: [.7, 7] } } },
+  glassm:  { n: '裂鏡人',     lv: 47, hp: 1400, atk: 96,  def: 40, spd: 55,  dex: 180, val: 4400, tags: ['armored', 'guardian'], weak: ['thunder'], resist: ['ice', 'fire'], tele: { every: 4, k: 2.2, n: '鏡面全身裂開', verb: '碎鏡四散，割傷整隊', aoe: 1, st: { bleed: [.7, 7] } } },
   whisper: { n: '低語者',     lv: 47, hp: 720,  atk: 88,  def: 12, spd: 70,  dex: 210, val: 4300, tags: ['caster', 'flying'], weak: ['light', 'fire'], resist: ['dark'], tele: { every: 3, k: 1.5, n: '牆壁開始重複你的名字', verb: '低語鑽進腦子裡', aoe: 1, mag: 1, cast: 1, st: { slow: [.8, 5], stun: [.25, 1] } } },
   hollow:  { n: '空洞兵',     lv: 48, hp: 1600, atk: 104, def: 34, spd: 45,  dex: 170, val: 4600, tags: ['armored', 'regen', 'berserk'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.8, n: '空洞的胸膛吸進空氣', verb: '整具空殼撞了過來', aoe: 1, brk: 1, st: { stun: [.55, 2] } } },
   echolord:{ n: '迴響之主',   lv: 50, hp: 7000, atk: 110, def: 42, spd: 70,  dex: 220, val: 90000, rare: 1, tags: ['berserk'], weak: ['light'], resist: ['dark'], tele: { every: 3, k: 2.8, n: '整條迴廊都在共振', verb: '殘響同時從四面襲來', aoe: 1, mag: 1, st: { stun: [.5, 2] } } },
@@ -854,7 +854,7 @@ const MON_SPD_K = (f) => {
   if (f > 47) k *= 1 + .015 * (f - 47);
   return k;
 };
-// 怪物普攻／蓄力拆成幾段（硬殼每下封頂；多段各自結算才能磨穿）
+// 怪物普攻／蓄力拆成幾段（硬殼以「一整下」共用額度封頂，多段總傷仍高於單下、可磨穿）
 // 淺層幾乎不拆；B30+／高敏／swarm／精英較容易連擊；樓層主跟同層精英一樣拆（連擊磨硬殼）。
 function monHitSegs(m, f, rel) {
   f = Math.max(1, f | 0);

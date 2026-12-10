@@ -977,11 +977,12 @@ function hitPlayer(c, m, p, rel, o) {
   if (!o.segs) {
     const n = D.monHitSegs(m, (c.loc && c.loc.f) || 1, rel);
     if (n > 1) {
-      // 同一下的亂數／暴擊／瞬發額度只 roll 一次，再均分到各段（避免每段滿傷 ×N）
+      // 同一下的亂數／暴擊／瞬發／硬殼額度只 roll 一次，再均分到各段（避免每段滿傷 ×N）
       const swing = {
         roll: .85 + rnd() * .3,
         crit: !rel && rnd() < .05,
         magBudget: (rel && rel.mag && !m.ext && !rel.warned) ? { left: Math.floor(p.maxhp * .9) } : null,
+        shellLeft: null, // 第一段落到硬殼時依段數灌入共用桶
       };
       for (let i = 0; i < n; i++) {
         if (c.hp <= 0 || c.state !== 'hunt') break;
@@ -1103,11 +1104,18 @@ function hitPlayer(c, m, p, rel, o) {
       d = take;
     } else d = Instant.single(p.maxhp, d);
   }
-  // 神匠硬殼：最後封頂（競技場未進化 18%、進化 12%；一般 12%/10%）；樓層主也吃硬殼，靠連擊／hitCap 磨穿
+  // 神匠硬殼：最後封頂（競技場未進化 18%、進化 12%；一般 12%/10%）
+  // 連擊共用一個額度：比單下痛（仍能磨硬殼），但不准每段各吃滿額 ×N（深層 thrash 會秒殺）
   if (E.PAS(c, 'shell')) {
     const evo = E.PASe(c, 'shell2'), az = E.areaHere(c) || {};
-    const cap = evo ? (az.arena ? .12 : .10) : (az.arena ? .18 : .12);
-    d = Math.min(d, Math.round(p.maxhp * cap));
+    const capPct = evo ? (az.arena ? .12 : .10) : (az.arena ? .18 : .12);
+    const cap = Math.round(p.maxhp * capPct);
+    if (segs > 1 && swing) {
+      if (swing.shellLeft == null) swing.shellLeft = Math.round(cap * Math.min(2.4, 1 + .45 * (segs - 1))); // 2→1.45×、3→1.9×、4→2.35×
+      const take = Math.min(d, Math.max(0, swing.shellLeft));
+      swing.shellLeft -= take;
+      d = take;
+    } else d = Math.min(d, cap);
   }
   if (E.PAS(c, 'tide') && d > 0) a.tide = Math.min(E.PASe(c, 'tide2') ? 4 : 3, (a.tide || 0) + 1); // 神匠：潮汐／深層（存起來）
   if (E.PAS(c, 'mirror') && d > 0 && !m.ext && c.mons.includes(m) && m.hp > 0) { const rf = Math.min(m.hp, Math.round(d * (E.PASe(c, 'mirror2') ? .22 : .15))); m.hp -= rf; note += `（鏡晶彈回 ${fmt(rf)}）`; if (m.hp <= 0) E.kill(c, m); } // 神匠：鏡晶／深層
