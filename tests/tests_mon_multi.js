@@ -88,5 +88,100 @@ const equipShell = (c) => {
   t('蓄力連擊只報一次 verb', c.log.filter((l) => /十根指刃/.test(l.s)).length === 1, c.log.map((l) => l.s));
 }
 
+// —— 無硬殼：4 段 pre-shell 總傷 ≈ 1 段（不可每段滿傷 ×4）——
+{
+  const c = mk(45); E.spawn(c, 'nightreaver');
+  const m = c.mons[0]; m.atk = 2000; m.dex = 0; m.spd = 40;
+  const p = Object.assign(E.stats(c), { def: 0, block: 0, dr: 0, ev: 0 });
+  c.arts.md = 1; // 不閃
+  const rel = { n: '撕', verb: '從死角撕開', k: 2.8, st: { bleed: [1, 10] } };
+  const swing = { roll: 1, crit: false, magBudget: null };
+  E.setRandom(() => .99);
+  c.hp = 1e9; c.sess.taken = 0; c.log = []; c.arts.st = {};
+  A.hitPlayer(c, m, p, rel, { segs: 1, si: 0, swing });
+  const one = 1e9 - c.hp;
+  c.hp = 1e9; c.sess.taken = 0; c.log = []; c.state = 'hunt'; c.arts.st = {};
+  for (let i = 0; i < 4; i++) A.hitPlayer(c, m, p, rel, { segs: 4, si: i, swing });
+  const four = 1e9 - c.hp;
+  const bleeds = c.log.filter((l) => /流血/.test(l.s)).length;
+  E.setRandom(Math.random);
+  t('無硬殼四連總傷 ≈ 單下', Math.abs(four - one) <= 4, { one, four });
+  t('無硬殼四連遠小於 4×單下', four < one * 1.5, { one, four });
+  t('流血只觸發一次', bleeds === 1, bleeds);
+}
+
+// —— 硬殼：四連可超過單下 HP%，但有效傷不可接近 4× 未封頂 raw ——
+{
+  const c = mk(45); equipShell(c); E.spawn(c, 'nightreaver');
+  const m = c.mons[0]; m.atk = 50000; m.dex = 0; m.spd = 40;
+  const p = Object.assign(E.stats(c), { def: 0, block: 0, dr: 0, ev: 0 });
+  c.arts.md = 1;
+  const swing = { roll: 1, crit: false, magBudget: null };
+  E.setRandom(() => .99);
+  // 無硬殼 raw（卸掉 shell 量測）
+  const rawC = mk(45); E.spawn(rawC, 'goblin');
+  const rm = rawC.mons[0]; rm.atk = 50000; rm.dex = 0;
+  const rp = Object.assign(E.stats(rawC), { def: 0, block: 0, dr: 0, ev: 0 });
+  rawC.arts.md = 1; rawC.hp = 1e9;
+  A.hitPlayer(rawC, rm, rp, null, { segs: 1, si: 0, swing });
+  const rawOne = 1e9 - rawC.hp;
+
+  c.hp = p.maxhp; c.sess.taken = 0;
+  A.hitPlayer(c, m, p, null, { segs: 1, si: 0, swing });
+  const one = p.maxhp - c.hp;
+  c.hp = p.maxhp; c.sess.taken = 0; c.state = 'hunt';
+  for (let i = 0; i < 4; i++) A.hitPlayer(c, m, p, null, { segs: 4, si: i, swing });
+  const four = p.maxhp - c.hp;
+  E.setRandom(Math.random);
+  t('硬殼四連 > 單下', four > one * 2, { one, four });
+  t('硬殼四連遠小於 4×raw', four < rawOne * 1.2, { four, rawOne, one });
+}
+
+// —— 魔力盾：四連擋量 ≈ 單下（精神力池共用，不因段數變 4 倍）——
+{
+  const c = mk(45); c.tp = 99; c.lv = 5;
+  E.spawn(c, 'goblin');
+  const m = c.mons[0]; m.atk = 800; m.dex = 0; m.spd = 40;
+  t('魔力盾可學會', !A.learnNode(c, 's_flow') && !A.learnNode(c, 's_infuse') && !A.learnNode(c, 's_ward') && A.has(c, 's_ward'));
+  const p = Object.assign(E.stats(c), { def: 0, block: 0, dr: 0, ev: 0 });
+  c.arts.md = 1; c.arts.mp = 40;
+  const swing = { roll: 1, crit: false, magBudget: null };
+  const noteSum = (logs) => logs.reduce((s, l) => {
+    const m = /魔力盾擋下 (\d+)/.exec(l.s); return s + (m ? +m[1] : 0);
+  }, 0);
+  E.setRandom(() => .99);
+  c.hp = 1e9; c.log = []; c.arts.mp = 40; c.arts.nm = {};
+  A.hitPlayer(c, m, p, null, { segs: 1, si: 0, swing });
+  const block1 = noteSum(c.log); const lost1 = 1e9 - c.hp; const mp1 = 40 - c.arts.mp;
+  c.hp = 1e9; c.log = []; c.state = 'hunt'; c.arts.mp = 40; c.arts.nm = {}; c.arts.st = {};
+  for (let i = 0; i < 4; i++) A.hitPlayer(c, m, p, null, { segs: 4, si: i, swing });
+  const block4 = noteSum(c.log); const lost4 = 1e9 - c.hp; const mp4 = 40 - c.arts.mp;
+  const nm = (c.arts.nm && c.arts.nm.s_ward) || 0;
+  E.setRandom(Math.random);
+  t('魔力盾四連擋量 ≈ 單下', Math.abs(block4 - block1) <= 3, { block1, block4 });
+  t('魔力盾四連耗 MP ≈ 單下', Math.abs(mp4 - mp1) <= 1, { mp1, mp4 });
+  t('魔力盾四連 HP 損 ≈ 單下', Math.abs(lost4 - lost1) <= 4, { lost1, lost4 });
+  t('魔力盾熟練只加一次', nm === 1, nm);
+}
+
+// —— 魔法連擊：瞬發九成額度整段共用（不可每段各 90%）——
+{
+  const c = mk(45); E.spawn(c, 'hellhnd');
+  const m = c.mons[0]; m.atk = 1e7; m.dex = 0; m.spd = 40;
+  c.st.end = 8000;
+  const p = Object.assign(E.stats(c), { def: 0, block: 0, dr: 0, ev: 0 });
+  c.arts.md = 1;
+  const rel = { n: '火舌', verb: '吐出火焰', k: 2, mag: 1 };
+  const budget = Math.floor(p.maxhp * .9);
+  const swing = { roll: 1, crit: false, magBudget: { left: budget } };
+  E.setRandom(() => .99);
+  c.hp = p.maxhp; c.log = [];
+  for (let i = 0; i < 4; i++) A.hitPlayer(c, m, p, rel, { segs: 4, si: i, swing });
+  const lost = p.maxhp - Math.max(0, c.hp);
+  E.setRandom(Math.random);
+  t('魔法四連 ≤ 瞬發九成', lost <= budget + 1, { lost, budget, maxhp: p.maxhp });
+  t('魔法四連遠小於 4×九成', lost < budget * 2, { lost, budget });
+}
+
 console.log(`${pass} 通過，${fail} 失敗`);
 if (fail) process.exit(1);

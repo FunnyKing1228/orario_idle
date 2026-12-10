@@ -968,21 +968,28 @@ function monAct(c, m, p) {
   hitPlayer(c, m, p, rel);
 }
 // 怪物的一下打在玩家身上（rel：蓄力的那一下；樓層主也用這個）
-// o.segs／o.si：多段連擊（硬殼每下封頂；總傷拆段後各自結算）
+// o.segs／o.si：多段連擊（總傷拆成 N 段再各自結算；硬殼／魔力盾每段獨立，瞬發九成額度整段共用）
 function hitPlayer(c, m, p, rel, o) {
   o = o || {};
   if (!o.segs) {
     const n = D.monHitSegs(m, (c.loc && c.loc.f) || 1);
     if (n > 1) {
+      // 同一下的亂數／暴擊／瞬發額度只 roll 一次，再均分到各段（避免每段滿傷 ×N）
+      const swing = {
+        roll: .85 + rnd() * .3,
+        crit: !rel && rnd() < .05,
+        magBudget: (rel && rel.mag && !m.ext && !rel.warned) ? { left: Math.floor(p.maxhp * .9) } : null,
+      };
       for (let i = 0; i < n; i++) {
         if (c.hp <= 0 || c.state !== 'hunt') break;
-        const ok = hitPlayer(c, m, p, rel, { segs: n, si: i });
+        const ok = hitPlayer(c, m, p, rel, { segs: n, si: i, swing });
         if (i === 0 && ok === false) break; // 第一下閃過／卸掉 → 整段連擊取消
       }
       return;
     }
   }
   const segs = o.segs || 1, si = o.si || 0, first = si === 0, follow = si > 0;
+  const swing = o.swing || null;
   const a = c.arts, b = MONB(m);
   const mag = !!(rel && rel.mag), r = powOf(m) / E.pow(p);
   const dance = has(c, 'a_ks_dance'), fort = has(c, 'g_ks_fort');
@@ -1024,9 +1031,14 @@ function hitPlayer(c, m, p, rel, o) {
   if (first && on(a.st, 'brace')) { if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; strike(c, p, m, .6, '的槍陣先刺中迎上來的牠', false, { gk: .5, noAct: 1 }); if (!c.mons.includes(m)) return false; }
   const guard = on(a.st, 'guard');
   const parry = !!(first && rel && guard && has(c, 'g_cap')); // 不落：姿態彈反蓄力（只算第一下）
-  const crit = !rel && rnd() < .05;
-  let d = Math.max(1, m.atk * (rel ? rel.k : 1) * monAtkK(m) * (.85 + rnd() * .3) - (mag ? 0 : p.def * .5));
-  if (segs > 1) d = Math.max(1, d / segs); // 總傷拆段；硬殼各段獨立封頂
+  const crit = swing ? !!swing.crit : (!rel && rnd() < .05);
+  const roll = swing ? swing.roll : (.85 + rnd() * .3);
+  let d = Math.max(1, m.atk * (rel ? rel.k : 1) * monAtkK(m) * roll - (mag ? 0 : p.def * .5));
+  if (segs > 1) { // 總傷均分：各段之和 ≈ 單下；硬殼仍各段獨立封頂
+    const total = Math.max(1, Math.round(d));
+    const base = Math.floor(total / segs), rem = total - base * segs;
+    d = Math.max(1, base + (si < rem ? 1 : 0));
+  }
   if (crit) d *= 1.5;
   const blk = !mag && rnd() < blockP, pre = d;
   if (blk) { d *= fort ? .15 : .3; if (fort) X(c, 'g_ks_fort'); if (has(c, 'x_gs') && a.spells.length) a.st.qcast = { t: 10 }; }
@@ -1053,15 +1065,25 @@ function hitPlayer(c, m, p, rel, o) {
     const s = Math.min(d, a.st.shield.v); a.st.shield.v -= s; d -= s; note += `（護盾擋下 ${Math.round(s)}）`;
     if (a.st.shield.v <= 0) delete a.st.shield;
   }
-  if (has(c, 's_ward') && a.mp >= 1 && d > 0) { X(c, 's_ward'); const s = Math.min(d * .5 * M(c, 's_ward'), a.mp * 3); a.mp -= s / 3; d -= s; note += `（魔力盾擋下 ${Math.round(s)}）`; }
+  // 魔力盾：每段都可擋（額度吃精神力），熟練度只算第一下
+  if (has(c, 's_ward') && a.mp >= 1 && d > 0) {
+    if (first) X(c, 's_ward');
+    const s = Math.min(d * .5 * M(c, 's_ward'), a.mp * 3); a.mp -= s / 3; d -= s; note += `（魔力盾擋下 ${Math.round(s)}）`;
+  }
   if (a.chant && has(c, 'x_bc') && a.mp >= 1 && d > 0) { const s = Math.min(d * .25 * M(c, 'x_bc'), a.mp * 2); a.mp -= s / 2; d -= s; }
   if (has(c, 'g_ks_venge') && d > 0) a.venge = Math.min(p.maxhp * .6 * M(c, 'g_ks_venge'), (a.venge || 0) + d * (guard ? 2 : 1));
   if (has(c, 'g_stagger') && d > 0) { X(c, 'g_stagger'); const s = d * .3 * M(c, 'g_stagger'); d -= s; const st = a.st.stagger || (a.st.stagger = { t: 4, v: 0 }); st.v += s; st.t = 4; }
   if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) d *= E.PASe(c, 'giant2') ? .7 : .8; // 神匠：巨眼／深層
   d *= H.mul('takenK', c, m, { blk, guard, crit, mag, rel: !!rel, p });
   d = Math.round(d);
-  // 樓層主的魔法／大招也不吃瞬發九成上限（warned 的大招本來就不吃；普通魔擊對樓層主同樣貫穿）
-  if (mag && !(rel && rel.warned) && !m.ext) d = Instant.single(p.maxhp, d);
+  // 瞬發九成：整段連擊共用額度（不可每段各吃 90%）
+  if (mag && !(rel && rel.warned) && !m.ext) {
+    if (swing && swing.magBudget) {
+      const take = Math.min(d, Math.max(0, swing.magBudget.left));
+      swing.magBudget.left -= take;
+      d = take;
+    } else d = Instant.single(p.maxhp, d);
+  }
   // 神匠硬殼：最後封頂（競技場未進化 18%、進化 12%；一般 12%/10%）；樓層主無視
   if (E.PAS(c, 'shell')) {
     const evo = E.PASe(c, 'shell2'), az = E.areaHere(c) || {};
