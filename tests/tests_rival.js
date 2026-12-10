@@ -42,6 +42,11 @@ kill(); t('不會疊第二隻', c.mons.filter((x) => x.rival).length === 1);
   const dmg = (rv) => { let s = 0; E.setRandom(() => .5); for (let i = 0; i < 20; i++) { c.hp = st.maxhp * 10; c.arts.st = {}; c.arts.md = 0; const h0 = c.hp; const mm = Object.assign({}, m, { rival: rv, hitCap: 9 }); AR.hitPlayer(c, mm, st); s += h0 - c.hp; } E.setRandom(Math.random); return s; };
   const a = dmg(1), b = dmg(0);
   t('連斬總傷比一般怪的同一下重', a > b * 1.15, [a, b]); c.hp = st.maxhp; }
+// 4c. 成長（12-10）：黑角的血是為了打得久灌的，成長照「跟你一樣強」算，不吃滿 2.5 倍
+{ t('黑角固定成長比', m.gr === P.gr && P.gr === 1, m.gr);
+  const rOld = AR.powOf(m) / E.pow(st);
+  t('以前算成遠強於你（吃滿 2.5 倍）', rOld * rOld >= 2.5, rOld);
+  t('現在照一樣強算（1 倍，約以前的四成）', AR.gRatio(m, st) === 1); }
 // 5. 血到三成：被放過，不會倒
 { const k0 = c.rival.k; c.hp = st.maxhp * .25; H.run('combatTick', c, st);
   t('三成以下：牠收刀', !has() && c.rival.on === 0 && c.rival.l === 1);

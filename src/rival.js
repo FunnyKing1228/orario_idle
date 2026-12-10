@@ -12,7 +12,7 @@ const H = require('./hooks');
 const D = require('./data');
 
 // cd／p：出現更稀（12-10 使用者：冷卻 3→6 小時、出手更重 hitPct .09→.12、cap .12→.15）；hp：血更厚；kMax：偉業成長倍率上限
-const RV = { minF: 3, cd: 21600, p: 1 / 70, hp: 260, hitPct: .12, cap: .15, spare: .3, growWin: .03, growLose: .08, target: 180, fastMax: 3, exc: 4, firstExc: 2, dodge: .9, kMax: 1.25 };
+const RV = { minF: 3, cd: 21600, p: 1 / 70, hp: 260, hitPct: .12, cap: .15, spare: .3, growWin: .03, growLose: .08, target: 180, fastMax: 3, exc: 4, firstExc: 2, dodge: .9, kMax: 1.25, gr: 1 };
 const LINES = {
   first: '通道深處站著一個人影——不，是一隻怪物。漆黑的角、比你還高的大刀，牠開口了：「……你。跟我打。」',
   meet: ['黑角站在通道正中間，大刀拄在地上。「找到你了。」', '其他的怪物都不見了。黑角從陰影裡走出來：「上次的，繼續。」', '腳步聲。黑角把大刀扛上肩：「你變強了。很好。」'],
@@ -65,6 +65,7 @@ function make(c) {
   m.hp = m.maxhp = Math.round(out * RV.hp * r.k * 1.7);
   m.atk = p.maxhp * RV.hitPct * k + p.def * .5; m.def = 0; m.spd = p.spd * .95; m.dex = p.dex * RV.dodge; m.val = 0;
   m.hitCap = RV.cap; m.noFlee = 1;
+  m.gr = RV.gr; // 成長照「跟你一樣強」算（血是為了打得久才灌的；以前每一下都吃滿 2.5 倍）
   return m;
 }
 function meet(c) {

@@ -60,6 +60,8 @@ const resOf = (m) => MONB(m).resist || [];
 const isStrong = (m) => !!(m.rare || m.elite || m.k === 'mino' || m.boss);
 const mst = (m) => m.st || (m.st = {});
 const powOf = (m) => E.pow({ atk: m.atk / (m.gak || 1), def: m.def, maxhp: m.maxhp / (m.pk || 1) / (m.ghk || 1), spd: m.spd }); // pk：組隊加的 HP；ghk/gak：凶地／monK 脫鉤（B30+ 見 data.growStripK 略回饋）
+// 成長用的強度比：黑角這類 m.gr 固定（血量是為了決鬥長度灌的，不該把每一下都算成 2.5 倍成長；12-10 使用者）
+const gRatio = (m, p) => (m && m.gr != null ? m.gr : powOf(m) / E.pow(p));
 const slots = (c) => clamp(AD.GAM_MIN + (c.lv || 1) - 1, AD.GAM_MIN, AD.GAM_MAX);
 const cnt = (c, k, n = 1) => { c.cnt = c.cnt || {}; c.cnt[k] = (c.cnt[k] || 0) + n; };
 const weaponTypes = Object.keys(AD.ART_ORDER);
@@ -282,7 +284,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   const snipe = !!(o.basic && !aoe && !o.noGain && has(c, 'r_ks_snipe'));
   if (snipe) { mul *= 1 + .7 * M(c, 'r_ks_snipe'); o = { ...o, int: 1 }; X(c, 'r_ks_snipe'); }
   if (aoe) mul *= 1 + p.aoe;
-  const r = powOf(m) / E.pow(p), gk = o.gk == null ? 1 : o.gk;
+  const r = gRatio(m, p), gk = o.gk == null ? 1 : o.gk;
   if (!mag && !snipe) {
     let mist = E.areaHere(c).mist;
     if (tags.includes('flying') && !['spear', 'bow'].includes(E.gw(c).t)) { if (has(c, 'r_eye')) X(c, 'r_eye'); else mist += .12; }
@@ -870,7 +872,7 @@ function resolveCast(c, p, k, tg, free, ultra) {
   const pk = spK(c, k), ck = (S.t === 'hit' || S.t === 'aoe') ? spChantK(S.ch) : 1;
   // 施法會成長魔力（一次施法算一次；長詠唱略多但有頂，魔力高了會收斂）
   const ref = tg && c.mons.includes(tg) ? tg : c.mons[0];
-  E.gain(c, 'mag', castMagGain(c, S.ch), ref ? powOf(ref) / E.pow(p) : .6);
+  E.gain(c, 'mag', castMagGain(c, S.ch), ref ? gRatio(ref, p) : .6);
   const o = { mag: 1, el: S.el, spell: 1, spellMp: paid || spMp(c, k), int: S.int, st: S.st, drain: S.drain, ultra, flood, gsCast: !free && a.gsc, silent: !free && a.sil };
   if (!free) { a.gsc = 0; a.sil = 0; }
   switch (S.t) {
@@ -992,7 +994,7 @@ function hitPlayer(c, m, p, rel, o) {
   const segs = o.segs || 1, si = o.si || 0, first = si === 0, follow = si > 0;
   const swing = o.swing || null;
   const a = c.arts, b = MONB(m);
-  const mag = !!(rel && rel.mag), r = powOf(m) / E.pow(p);
+  const mag = !!(rel && rel.mag), r = gRatio(m, p);
   const dance = has(c, 'a_ks_dance'), fort = has(c, 'g_ks_fort');
   if (on(a.st, 'holy')) { if (first) log(c, 'me hit', `聖光擋下了 ${m.n} 的${rel ? `「${rel.n}」` : '攻擊'}。`); return false; } // 聖戰：無敵
   let ev = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + E.areaHere(c).mist * .8 + p.ev, .02, dance ? .5 + .25 * M(c, 'a_ks_dance') : .5);
@@ -1696,7 +1698,7 @@ H.on('command', command);
 
 // 送的書（學術交流祭的謝禮）：這一類沒有那種裝幀就換「雜學全書」
 function freeBook(c, cat, tier, why) { const e = drawBook(c, cat, tier, why || '你收到了'); return e ? drawBook(c, 'all', tier, why || '你收到了') : null; }
-module.exports = { spBase, spChantK, SP_CHANT_K, SP_CHANT_CAP, _cast: cast, _freeBook: freeBook,
+module.exports = { gRatio, powOf, spBase, spChantK, SP_CHANT_K, SP_CHANT_CAP, _cast: cast, _freeBook: freeBook,
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p), tryAutoPot,
   learnNode, resetStyle, unlearnNode, setGam, defGam, refreshPreset, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
   CATALOG, spRank, spMp, spCd, spMpMul, SP_MP, SP_GCD, rankK: M, use: X, runArt, artReady, artCond, spellReady,
