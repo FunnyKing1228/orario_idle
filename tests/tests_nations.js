@@ -26,6 +26,29 @@ const V = WM._nat.natView ? WM._nat.natView() : null;
   const cap = foes[foes.length - 1] || {}, top = Math.max(...N2.natElites('rakia').map((e) => e.lv));
   t('帶頭的是高手（有稱號、名字、等級＝最強的高手）', cap.elite === 1 && /「.+」/.test(cap.n) && cap.lv === top, cap);
   t('兵的等級照「訓練過的平均」（拉基亞不再是 Lv.1）', foes.slice(0, 4).every((e) => e.lv >= 2), foes.map((e) => e.lv)); }
+// 4b. 切磋：名號遞增、強度跟玩家最深走（不能卡在國家淺層）
+{ const foes = N2.nwFoes('altena', true);
+  t('切磋對手名號不重複一串戰士', foes.slice(0, 4).map((e) => e.n).every((n, i, a) => a.indexOf(n) === i) && foes.slice(0, 4).every((e) => /新銳|精銳|猛將|宿將/.test(e.n)), foes.map((e) => e.n));
+  t('切磋最後一場是高手', foes[4].elite === 1 && /「.+」/.test(foes[4].n), foes[4]);
+  const Foe = WM._foe, mk = () => ({ k: 'w_foe', n: 'x', hp: 100, maxhp: 100, atk: 10, ghk: 1, gak: 1, def: 1, dex: 1, lv: 1 });
+  // 補一個假怪物基底給 warToughen（MON.w_foe）
+  const D = require(ROOT + '/src/data');
+  if (!D.MON.w_foe) D.MON.w_foe = { hp: 100, atk: 10, def: 5, dex: 5 };
+  c.maxFloor = 55; c.lv = 5;
+  const floors = [0, 1, 2, 3, 4].map((i) => Foe.cupFloor(c, i, 5, foes[i]));
+  t('切磋樓層跟最深走且遞增', floors[0] >= Math.round(55 * 0.88) - 1 && floors[4] > floors[0] && floors[4] >= 55, floors);
+  const hps = [];
+  for (let i = 0; i < 5; i++) {
+    const m = mk(), e = { ...foes[i], cup: 1, f: floors[i] };
+    Foe.scaleFoe(c, m, { ...e, adv: true }); Foe.warToughen(c, m, i, 5, e); Foe.pvpBuff(m);
+    const k = 1.35 + 0.2 * i; m.hp = m.maxhp = Math.round(m.maxhp * k);
+    hps.push(m.maxhp);
+  }
+  const shallow = mk(), se = { ...foes[0], cup: 0 }; // 舊邏輯：不帶 f／cup → 卡國家淺層
+  Foe.scaleFoe(c, shallow, { ...se, adv: true }); Foe.warToughen(c, shallow, 0, 5, se); Foe.pvpBuff(shallow);
+  t('切磋血量一場比一場厚', hps.every((h, i) => i === 0 || h > hps[i - 1]), hps);
+  t('切磋比卡國家淺層硬得多', hps[0] > shallow.maxhp * 1.5, [hps[0], shallow.maxhp]);
+}
 // 5. 挖角：只挖沒有真人玩家的眷族；人不在城裡；回來會變強
 { const R0 = E.H ? null : null; WD.NAT_POWER.altena.poach = 1e9; const rnd0 = H.api.rnd;
   for (const n of W.npcs) if (n.st === 'abroad') { n.st = 'town'; n.abroad = null; }
