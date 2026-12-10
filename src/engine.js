@@ -172,7 +172,8 @@ function gain(c, k, base, ratio) {
   if (!c.sess) return;
   const cur = c.st[k] + c.pend[k];
   if (cur >= 999) return;
-  const g = GAIN_K * base * clamp(ratio * ratio, .03, 2.5) * Math.max(.15, 1 - cur / 1100) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1) * (D.WTYPE[gw(c).t].gk || 1) * lvGK(c.lv) * H.mul('gainK', c, k); // gainK：種族的成長偏重（race.js）。gk：四種武器 8 小時的成長拉平（sim 校準）
+  // ratio² 地板 .05：過強一刀秒仍有下限；軟頂 1250／地板 .22：400–500 段別再貼死（前中期 cur 低時幾乎不變）
+  const g = GAIN_K * base * clamp(ratio * ratio, .05, 2.5) * Math.max(.22, 1 - cur / 1250) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1) * (D.WTYPE[gw(c).t].gk || 1) * lvGK(c.lv) * H.mul('gainK', c, k); // gainK：種族的成長偏重（race.js）。gk：四種武器 8 小時的成長拉平（sim 校準）
   c.pend[k] = Math.min(999 - c.st[k], c.pend[k] + g);
   // 全身鍛鍊：身體能力（力、耐、靈、敏）的成長，有一部分會分給落後太多的身體能力（不到最高的 40%）。
   // 落後越多分得越多；總量從係數扣回來（GAIN_K 跟著調），所以不會比較快，只是比較平均。

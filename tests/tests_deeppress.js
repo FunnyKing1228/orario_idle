@@ -78,6 +78,9 @@ t('growStripK：B30+ 放寬', D.growStripK(30) < 1 && D.growStripK(47) < D.growS
   t('B10 ghk 仍全脫鉤', Math.abs(m10.ghk - full10) < 1e-6, [m10.ghk, full10]);
   t('B47 ghk 低於全脫鉤（有回饋）', m47.ghk < full47 * .99 && Math.abs(m47.ghk - soft47) < 1e-6, [m47.ghk, full47, soft47]);
   t('B47 成長用 HP > 全脫鉤底', (m47.maxhp / m47.ghk) > (m47.maxhp / full47) * 1.2, [m47.maxhp / m47.ghk, m47.maxhp / full47]);
+  // 2026-12-10：B47 回饋要夠強，秒殺最高層時 ratio 才不會貼成長地板
+  t('B47 成長用 HP ≥ 全脫鉤底 ×3', (m47.maxhp / m47.ghk) >= (m47.maxhp / full47) * 3, [m47.maxhp / m47.ghk, m47.maxhp / full47]);
+  t('growStripK：B47 明顯低於舊 .82', D.growStripK(47) <= .55);
 }
 
 console.log(`deeppress: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

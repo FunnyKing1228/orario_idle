@@ -369,8 +369,9 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   else log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
   // 出手慢的武器每下長得多，每秒的成長跟快武器一樣（魔法的成長在施放時另外算）
   // 短刀靠速度：力量的成長分一部分給敏捷（總量不變）；長槍分一點點
-  if (staffB(c, o) && !o.noGain) { const gk2 = gk * 40 / (40 + c.st.agi * .12); E.gain(c, 'mag', p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); } // 法杖的魔力彈：成長給魔力（取代力量）
-  else if ((!mag || sword) && !o.noGain) { const ag = AGI_SPLIT[E.gw(c).t] || 0, gk2 = gk * 40 / (40 + c.st.agi * .12); /* 敏捷帶來的出手速度不多給成長（每秒的成長不變） */ E.gain(c, 'str', (1 - ag) * p.gap * gk2, r); if (ag) E.gain(c, 'agi', ag * p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); }
+  // gk2：敏捷加快出手時每下略收，讓每秒成長大致持平。.12→.09：高敏短刀秒殺被出怪卡住時，別被收到幾乎不長。
+  if (staffB(c, o) && !o.noGain) { const gk2 = gk * 40 / (40 + c.st.agi * .09); E.gain(c, 'mag', p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); } // 法杖的魔力彈：成長給魔力（取代力量）
+  else if ((!mag || sword) && !o.noGain) { const ag = AGI_SPLIT[E.gw(c).t] || 0, gk2 = gk * 40 / (40 + c.st.agi * .09); /* 敏捷帶來的出手速度不多給成長（每秒的成長不變） */ E.gain(c, 'str', (1 - ag) * p.gap * gk2, r); if (ag) E.gain(c, 'agi', ag * p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); }
   if (has(c, 'b_ks_thirst') && !(c.lvGate && c.lvGate.fight)) { c.hp = Math.min(p.maxhp, c.hp + d * .08 * M(c, 'b_ks_thirst')); if (!o.noAct) X(c, 'b_ks_thirst'); } // 血之渴望（升等交手關掉）
   if (m.hp > 0) {
     if (o.int) {
