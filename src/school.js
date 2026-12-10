@@ -246,9 +246,12 @@ function endIntern(c, why) {
     H.api.log(c, 'sys', `【學區】船要開了，${I.n} 匆匆跑回港口。`);
   } else {
     const G = INT.grade.find(([n]) => I.kills >= n);
-    add(G[2]); sp(c, Math.round(G[3] * (1 + .5 * Math.max(0, L.length - 1)))); for (const y of L) y.learn = c.wt;
+    const pts = Math.round(G[3] * (1 + .5 * Math.max(0, L.length - 1)));
+    add(G[2]); sp(c, pts); for (const y of L) y.learn = c.wt;
     const own = (I.own || []).filter((a) => a.k > 0).sort((x, y) => y.k - x.k);
-    A.inbox(c, `【學區】實習結束。${I.n} 跟著你打倒了 ${I.kills} 隻${own.length ? `（自己出手打倒的：${own.map((a) => `${a.n} ${a.k}`).join('、')}）` : ''}${(I.hurt || []).length ? `，${I.hurt.length} 人受了傷` : ''}，評分 ${G[1]}。學區點數 +${Math.round(G[3] * (1 + .5 * Math.max(0, L.length - 1)))}。${INT_BYE[G[1]]}`, 'loot ev');
+    // 主日誌一句（inbox 另有明細；獎勵不變）
+    H.api.log(c, 'sys', `【學區】實習結束。${I.n} 跟你道了別：「評分 ${G[1]}……謝謝前輩。」（打倒 ${I.kills} 隻・學區點數 +${pts}${(I.hurt || []).length ? `・${I.hurt.length} 人受傷` : ''}）`);
+    A.inbox(c, `【學區】實習結束。${I.n} 跟著你打倒了 ${I.kills} 隻${own.length ? `（自己出手打倒的：${own.map((a) => `${a.n} ${a.k}`).join('、')}）` : ''}${(I.hurt || []).length ? `，${I.hurt.length} 人受了傷` : ''}，評分 ${G[1]}。學區點數 +${pts}。${INT_BYE[G[1]]}`, 'loot ev');
     // 平安結算的實習累積稱號（倒下／折返／開船不算）
     const d = A.wdOf(c); d.schIntN = (d.schIntN || 0) + 1;
     for (const [n, tn] of INT_TITLE) if (d.schIntN === n && title(c, tn)) {
