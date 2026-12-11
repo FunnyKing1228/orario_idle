@@ -111,14 +111,25 @@ t('琉開打還在場上', (() => {
   c.arts = c.arts || {}; c.arts.pass = Object.assign({}, c.arts.pass || {}, { b_charge: 1 });
   LG.begin(c, 5);
   const m = LG.living(c)[0];
-  return !!m && m.n === '琉·璃昂' && m.hp === LG.FIXED.ryu.hp && m.hp > 1e6;
+  return !!m && m.n === '琉·璃昂' && m.hp === m.maxhp && m.hp > 10000 && !m.needScale;
 })());
 t('奧塔爾開打還在場上', (() => {
   const c = mk('alive6'); c.lv = 6; c.exc = F.LV_NEED[6] - F.EXC_SOFT_GAP; c.loc = { f: 42, zone: 'main' }; c.hp = 99999;
   c.arts = c.arts || {}; c.arts.pass = Object.assign({}, c.arts.pass || {}, { b_charge: 1 });
   LG.begin(c, 6);
   const m = LG.living(c)[0];
-  return !!m && m.n === '奧塔爾' && m.hp === LG.FIXED.ottar.hp;
+  return !!m && m.n === '奧塔爾' && m.hp === m.maxhp && m.hp > 10000 && m.regenFlat > 0;
+})());
+t('琉血量掛玩家輸出', (() => {
+  const weak = mk('w5'); weak.lv = 5; weak.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; weak.loc = { f: 34, zone: 'main' }; weak.hp = 99999;
+  weak.st = { str: 120, end: 100, dex: 100, agi: 500, mag: 50 }; // 一項到 D 才能開
+  weak.eq = {};
+  LG.begin(weak, 5); const mw = LG.living(weak)[0];
+  const strong = mk('s5'); strong.lv = 5; strong.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; strong.loc = { f: 34, zone: 'main' }; strong.hp = 99999;
+  strong.st = { str: 900, end: 400, dex: 400, agi: 900, mag: 200 };
+  strong.eq = {};
+  LG.begin(strong, 5); const ms = LG.living(strong)[0];
+  return !!mw && !!ms && ms.maxhp > mw.maxhp * 2;
 })());
 t('無門檻不溢位', (() => { const c = mk('j'); c.lv = 3; c.exc = 0; F.addExc(c, 9999, '刷'); return c.exc === F.LV_NEED[3]; })());
 t('琉低血開始詠唱', (() => {

@@ -18,11 +18,21 @@ const BROS = [
 ];
 const FIXED = {
   bros: { hp: 780000, atk: 820, def: 190, spd: 88, dex: 255, hitCap: .034, combo: .13, syncAtk: 1.14 },
-  // 琉：高攻速疾風；精神槽換輸出；光明之風壓血；低血詠唱自補（可打斷）
-  ryu: { hp: 2200000, atk: 980, def: 125, spd: 320, dex: 310, hitCap: .11, wind: .13, heal: .16, healCast: 3, healBreak: .08 },
-  // 奧塔爾：厚血自回；戰豬狂化後虛弱；惟尼有前搖
-  ottar: { hp: 4200000, atk: 1150, def: 240, spd: 220, dex: 280, hitCap: .12, vini: .22, viniCast: 2.5, regen: .006 },
+  // 琉／奧塔爾血量改掛玩家輸出（spawnOne）；這裡留招式參數與底版攻防
+  // pad≈22：深層裝暴擊／連段相對白字攻擊的膨脹；sec＝目標純普攻秒數
+  // pad：深層裝暴擊／連段／武技相對白字的膨脹（PINGU 實測約 ×200）
+  ryu: { atk: 980, def: 125, spd: 320, dex: 310, hitCap: .11, wind: .13, heal: .16, healCast: 3, healBreak: .08, sec: 95, pad: 180 },
+  ottar: { atk: 1150, def: 240, spd: 220, dex: 280, hitCap: .12, vini: .22, viniCast: 2.5, regen: .006, sec: 140, pad: 180, regenDps: .12 },
 };
+// 跟黑角同型：白字輸出 × 出手軟頂 APS × 目標秒數 × 招式膨脹
+function playerOut(c) {
+  const p = H.api.stats(c);
+  const soft = p.spdSoft != null ? p.spdSoft : 200 * (p.gap || 1);
+  const eff = Math.min(p.spd || 40, soft);
+  const aps = Math.min(2, Math.max(0.25, eff / 100 / Math.max(0.01, p.gap || 1)));
+  const out = Math.max(25, p.atk || 0, p.matk || 0);
+  return { p, out, aps, soft };
+}
 const G = (c) => (c.lvGate = c.lvGate || { cleared: {}, hinted: {}, loses: {}, cdDay: 0 });
 const cleared = (c, fromLv) => !!(G(c).cleared && G(c).cleared[fromLv]);
 const gateOf = (fromLv) => GATES[fromLv] || null;
@@ -57,13 +67,32 @@ function spawnOne(c, name, kind, extra = {}) {
   const F0 = FIXED[kind]; if (!F0) return null;
   const m = H.api.spawnK(c, 'lvgate'); if (!m) return null;
   m.n = name; m.lv = (c.lv || 1) + 2;
-  m.hp = m.maxhp = Math.round(F0.hp * (extra.hpK || 1));
   m.atk = F0.atk * (extra.atkK || 1); m.def = F0.def * (extra.mageResist ? 1.4 : 1);
   m.spd = F0.spd; m.dex = F0.dex; m.hitCap = F0.hitCap;
   m.lvGate = 1; m.gateKind = kind; m.val = 0; m.noFlee = 1; m.boss = 1;
-  m.atb = .05 + Math.random() * .15; Object.assign(m, extra); m._atk0 = m.atk; m._spd0 = m.spd; return m;
+  if (kind === 'ryu' || kind === 'ottar') {
+    const { p, out, aps } = playerOut(c);
+    const pad = F0.pad || 180, sec = F0.sec || 90;
+    m.hp = m.maxhp = Math.round(out * aps * sec * pad * (extra.hpK || 1));
+    // 威脅主要靠 hitCap；底攻至少能蹭到防，並跟玩家血量掛一點鉤
+    m.atk = Math.max(F0.atk, (p.maxhp || 1000) * (kind === 'ryu' ? .045 : .055)) * (extra.atkK || 1);
+    if (kind === 'ottar') m.regenFlat = Math.max(1, Math.round(out * aps * pad * (F0.regenDps || .12) * .5)); // 每 tick ≈ 玩家 DPS 的 12%
+    if (kind === 'ryu') m.healFlat = Math.max(1, Math.round(out * aps * pad * 4)); // 一發自補 ≈ 4 秒玩家輸出
+  } else {
+    m.hp = m.maxhp = Math.round((F0.hp || 780000) * (extra.hpK || 1));
+  }
+  m.atb = .05 + Math.random() * .15; Object.assign(m, extra); m._atk0 = m.atk; m._spd0 = m.spd;
+  if (H.api.openSpawn) H.api.openSpawn(c, m);
+  return m;
 }
-function startBros(c) { const L = []; for (const b of BROS) { const m = spawnOne(c, b.n, 'bros', { bro: b.id, broRole: b.role, mageResist: b.role === 'mage', tele: { every: 5, k: 1.4, n: `${b.n} 舉起${b.w}`, verb: `${b.n} 揮下${b.w}` } }); if (m) L.push(m); } return L; }
+function startBros(c) {
+  const L = [];
+  for (const b of BROS) {
+    const m = spawnOne(c, b.n, 'bros', { bro: b.id, broRole: b.role, mageResist: b.role === 'mage', tele: { every: 5, k: 1.4, n: `${b.n} 舉起${b.w}`, verb: `${b.n} 揮下${b.w}` } });
+    if (m) L.push(m);
+  }
+  return L;
+}
 function startRyu(c) { const m = spawnOne(c, '琉·璃昂', 'ryu', { mind: 100, mindMax: 100, aero: 1 }); if (m) m.tele = { every: 3.5, k: 1.6, n: '琉踏出疾風步', verb: '琉的斬擊掃過通道' }; return m; }
 function startOttar(c) { const m = spawnOne(c, '奧塔爾', 'ottar', { rage: 0, stortus: 1 }); if (m) m.tele = { every: 4, k: 1.9, n: '奧塔爾沉下腰', verb: '大斧橫掃整條通道' }; return m; }
 function sayArt(c, who, art, s) { const g = G(c), key = who + ':' + art, t = Date.now() / 1000; g.artCd = g.artCd || {}; if (g.artCd[key] && t - g.artCd[key] < 8) return; g.artCd[key] = t; H.api.log(c, 'danger enemy', `${who}・${art}${s ? '——' + s : ''}`); }
@@ -85,14 +114,15 @@ function tickRyu(c, p) {
     const lost = Math.max(0, (g.healHp0 || m.hp) - m.hp);
     g.healDmg = (g.healDmg || 0) + lost;
     g.healHp0 = m.hp;
-    if (g.healDmg >= m.maxhp * FIXED.ryu.healBreak) {
+    const breakNeed = m.healFlat != null ? Math.max(1, m.healFlat * .45) : m.maxhp * FIXED.ryu.healBreak;
+    if (g.healDmg >= breakNeed) {
       g.healCast = 0; g.healDmg = 0; g.healCd = Date.now() / 1000 + 10;
       if (g.artCd) delete g.artCd['琉:諾亞治癒'];
       sayArt(c, '琉', '諾亞治癒', '詠唱被打斷');
     } else {
       g.healCast -= .5;
       if (g.healCast <= 0) {
-        const heal = Math.round(m.maxhp * FIXED.ryu.heal);
+        const heal = m.healFlat != null ? m.healFlat : Math.round(m.maxhp * FIXED.ryu.heal);
         m.hp = Math.min(m.maxhp, m.hp + heal);
         g.healCd = Date.now() / 1000 + 20;
         g.healDmg = 0;
@@ -129,7 +159,8 @@ function tickOttar(c, p) {
   const m = living(c)[0]; if (!m) return; const g = G(c);
   if (m.stortus) {
     const before = m.hp;
-    m.hp = Math.min(m.maxhp, m.hp + Math.round(m.maxhp * FIXED.ottar.regen));
+    const regen = m.regenFlat != null ? m.regenFlat : Math.round(m.maxhp * FIXED.ottar.regen);
+    m.hp = Math.min(m.maxhp, m.hp + regen);
     g.regenLog = (g.regenLog || 0) + .5;
     if (g.regenLog >= 12 && m.hp > before) { g.regenLog = 0; sayArt(c, '奧塔爾', '我戰我在', '傷口正以可見的速度合攏'); }
   }
@@ -275,4 +306,4 @@ H.on('town', (c) => { if (c.lvGate && c.lvGate.fight) end(c, 'flee'); maybeHint(
 H.on('enterFloor', (c) => { tryAuto(c); });
 H.on('view', (c) => view(c));
 H.on('command', (c, m) => (m.a === 'lvgate' ? (begin(c, c.lv) || null) : undefined));
-module.exports = { GATES, BROS, FIXED, G, CD_DAYS, LOSE_EXC, GRIND_MSG, cleared, gateOf, nearHint: readyHint, readyHint, gateReady, onExc, maybeHint, stripPas, begin, end, checkWin, topUpClearedExc, view, live, spawnOne, startBros, startRyu, startOttar, tickBros, tickRyu, tickOttar, living, tryAuto, onCd, cdLeft, excFull, statsOk };
+module.exports = { GATES, BROS, FIXED, G, CD_DAYS, LOSE_EXC, GRIND_MSG, cleared, gateOf, nearHint: readyHint, readyHint, gateReady, onExc, maybeHint, stripPas, begin, end, checkWin, topUpClearedExc, view, live, spawnOne, startBros, startRyu, startOttar, tickBros, tickRyu, tickOttar, living, tryAuto, onCd, cdLeft, excFull, statsOk, playerOut };
