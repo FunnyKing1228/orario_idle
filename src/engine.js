@@ -54,23 +54,35 @@ function mkChar(id, name, weapon) {
   };
 }
 
+// 攻速軟頂：每 0.5s tick 最多出手一次 → 填滿 ATB 要的速度＝200×gap；再堆只會卡在滿條。
+// 溢出轉成薄攻擊／魔攻（遞減、最多約 +25%），別讓敏堆成廢屬性。
+const spdSoftOf = (gap) => 200 * Math.max(.01, gap || 1);
+const spdOverK = (spd, gap) => {
+  const soft = spdSoftOf(gap), over = Math.max(0, (spd || 0) - soft);
+  if (!(over > 0)) return 0;
+  return Math.min(.25, .08 * Math.log2(1 + over / soft));
+};
 // 能力值 → 戰鬥數值（公式沿用動作版 pStats 的 Lv.1 部分）＋九格裝備的屬性
 function stats(c) {
   // 能力值＝這一級的＋升級前累積的（原作：升級後能力歸零，但身體的強度都還在）
   const s = Object.fromEntries(STAT_KEYS.map((k) => [k, F.stOf(c, k)]));
   const t = D.WTYPE[gw(c).t], x = gearSum(c), g = (k) => x[k] || 0, L = F.lvK(c);
   const maxhp = Math.round((40 + s.end * .12 + s.str * .03 + g('hp')) * (1 + g('hpPct')) * (t.hpK || 1) * L); // 大劍的人比較耐打（t.hpK）
+  const spd = (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')) * (PAS(c, 'rage') && c.hp < maxhp * (PASe(c, 'rage2') ? .6 : .5) ? (PASe(c, 'rage2') ? 1.55 : 1.4) : 1); // 狂暴／進化
+  const overK = spdOverK(spd, t.gap), overM = 1 + overK;
   return {
     maxhp,
     // 出手越慢每下越重（乘上間隔倍率），各武器的基本每秒傷害一樣，差別在類型係數和特色
-    atk: (6 + s.str * .05) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * t.dmg * t.gap * (1 + g('atkPct')) * L * F.lowHpK(c, maxhp) * (PAS(c, 'king') ? 1 + (PASe(c, 'king2') ? .02 : .015) * ((c.arts && c.arts.king) || 0) : 1), // 不退之王／進化
+    atk: (6 + s.str * .05) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * t.dmg * t.gap * (1 + g('atkPct')) * L * F.lowHpK(c, maxhp) * (PAS(c, 'king') ? 1 + (PASe(c, 'king2') ? .02 : .015) * ((c.arts && c.arts.king) || 0) : 1) * overM, // 不退之王／進化；溢出攻速→薄攻擊
     // 裝備的防禦 ×0.6 加上去（動作版的數字直接用會太硬）
     def: (1 + s.end * .03 + g('def') * .6) * (1 + g('defPct')) * L,
-    spd: (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')) * (PAS(c, 'rage') && c.hp < maxhp * (PASe(c, 'rage2') ? .6 : .5) ? (PASe(c, 'rage2') ? 1.55 : 1.4) : 1), // 狂暴／進化
+    spd,
+    spdSoft: spdSoftOf(t.gap),
+    spdOver: overK,
     dex: 45 + s.dex + g('dex'),
     crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)) + g('crit'),
     // 魔法攻擊：魔力＋武器的攻擊力（一部分）；精神力上限跟魔力掛鉤（系統 B）
-    matk: (5 + s.mag * .06) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * (1 + g('magPct')) * (t.magK || 1) * L, // 法杖 magK
+    matk: (5 + s.mag * .06) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * (1 + g('magPct')) * (t.magK || 1) * L * overM, // 法杖 magK；溢出攻速同樣轉魔攻
     // 2026-12-10：0.3→0.18、底 20→18，後期精神池不再像無限
     maxmp: Math.round((18 + s.mag * .18) * (1 + g('mpPct')) * (t.mpK || 1)),
     restK: g('restK'), idleK: g('idleK'), masteryK: g('masteryK'),
@@ -1281,6 +1293,7 @@ function view(c) {
     name: c.name, lv: c.lv, weapon: gw(c).n, wtype: D.WTYPE[gw(c).t].n, invVer: c.invVer, invN: c.inv.length, invMax: INV_MAX,
     hp: Math.max(0, Math.round(c.hp)), maxhp: p.maxhp,
     atk: Math.round(p.atk * 10) / 10, def: Math.round(p.def * 10) / 10, spd: Math.round(p.spd),
+    spdSoft: Math.round(p.spdSoft), spdOver: Math.round((p.spdOver || 0) * 1000) / 1000, gap: p.gap,
     st: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k])])),
     pend: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k] + c.pend[k]) - Math.floor(c.st[k])])),
     money: c.money, potions: c.potions, potStash: c.potStash || 0, potCap: potCap(c), pouch: POUCH[c.pouch || 0] || null, stoneN: c.stoneN,
@@ -1325,7 +1338,7 @@ function view(c) {
 // 剛登錄的冒險者：選完武器、種族後 HP 和精神力是滿的（法杖、精靈的精神力上限比 20 高）
 function topUp(c) { const p = stats(c); c.hp = p.maxhp; if (c.arts) c.arts.mp = p.maxmp; }
 module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
-  TICK, GRACE, STAT_KEYS, newChar, stats, tick, tickChar, goDungeon, toTown, crossingLord, sellAll, updateFalna,
+  TICK, GRACE, STAT_KEYS, newChar, stats, spdSoftOf, spdOverK, tick, tickChar, goDungeon, toTown, crossingLord, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, monCapOf, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
