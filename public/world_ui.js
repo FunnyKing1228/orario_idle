@@ -250,6 +250,29 @@
   }
   alm.addEventListener('click', (e) => { if (!e.target.closest('.al-ok')) return; alShown = 'closing'; alm.hidden = true; cmd('w_alfiaok'); setTimeout(() => { alShown = null; }, 3000); });
 
+  // ---------------- 升級關王牌招短演出（琉／奧塔爾；戰鬥繼續）----------------
+  const gsm = document.createElement('div'); gsm.className = 'modal pmodal almodal lgmodal'; gsm.hidden = true; document.body.appendChild(gsm);
+  let gsShown = null;
+  function renderGateShow(v) {
+    const A = v && v.lvGateShow;
+    if (!A) { if (gsShown !== 'closing') gsm.hidden = true; return; }
+    if (A.t === gsShown) return; gsShown = A.t;
+    const theme = A.theme === 'ottar' ? 'lg-ottar' : A.theme === 'ryu' ? 'lg-ryu' : '';
+    gsm.innerHTML = `<div class="modal-card al-card ${theme}"><div class="al-lines"></div><button class="btn primary al-ok" hidden>……</button></div>`;
+    gsm.hidden = false;
+    const box = gsm.querySelector('.al-lines'), ok = gsm.querySelector('.al-ok'), card = gsm.querySelector('.al-card');
+    let i = 0;
+    const next = () => {
+      if (i >= A.lines.length) { ok.hidden = false; setTimeout(() => { if (!gsm.hidden && gsShown === A.t) ok.click(); }, 2200); return; }
+      const L = A.lines[i++], p = document.createElement('div'); p.className = 'al-l ' + (L.c || ''); p.textContent = L.s; box.appendChild(p);
+      if (L.c === 'al-cast') card.classList.add('al-dark');
+      if (L.c === 'al-boom') { card.classList.remove('al-dark'); card.classList.add('al-shake'); gsm.classList.add('al-flash'); setTimeout(() => { card.classList.remove('al-shake'); gsm.classList.remove('al-flash'); }, 1600); }
+      box.scrollTop = box.scrollHeight; setTimeout(next, L.w || 2200);
+    };
+    setTimeout(next, 400);
+  }
+  gsm.addEventListener('click', (e) => { if (!e.target.closest('.al-ok')) return; gsShown = 'closing'; gsm.hidden = true; cmd('lvgate_showok'); setTimeout(() => { gsShown = null; }, 2000); });
+
   // ---------------- 遠征結算（12-08）----------------
   const pxm = document.createElement('div'); pxm.className = 'modal pmodal pres'; pxm.hidden = true; document.body.appendChild(pxm);
   let pxShown = null;
@@ -291,6 +314,7 @@
       for (const [k, L] of Object.entries(al)) for (const b of document.querySelectorAll(`#tabs [data-tab=${k}], [data-subtab=${k}]`)) { b.classList.toggle('tab-alert', L.length > 0); b.title = L.join('\n'); } }
     renderPexpRes(w);
     renderAlfia(w);
+    renderGateShow(v);
     renderSq(v, w);
     renderWarLive(v, w);
     renderIntern(v, w);

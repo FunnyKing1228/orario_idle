@@ -120,6 +120,23 @@ t('奧塔爾開打還在場上', (() => {
   const m = LG.living(c)[0];
   return !!m && m.n === '奧塔爾' && m.hp === m.maxhp && m.hp > 10000 && m.regenFlat > 0;
 })());
+t('琉夜間王牌有演出', (() => {
+  const c = mk('show5'); c.lv = 5; c.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; c.loc = { f: 34, zone: 'main' }; c.hp = 99999;
+  LG.begin(c, 5);
+  const _wt = H.api.worldTime; H.api.worldTime = () => ({ day: 1, h: 22 });
+  c.lvGate.windT = 8; c.lvGate.shownStar = 0; c.lvGate.showAt = 0;
+  LG.tickRyu(c, E.stats(c));
+  H.api.worldTime = _wt;
+  const sh = c.lvGateShow;
+  return !!sh && sh.theme === 'ryu' && sh.lines.some((l) => /妖精星唱/.test(l.s)) && LG.view(c).lvGateShow;
+})());
+t('奧塔爾惟尼有演出', (() => {
+  const c = mk('show6'); c.lv = 6; c.exc = F.LV_NEED[6] - F.EXC_SOFT_GAP; c.loc = { f: 42, zone: 'main' }; c.hp = E.stats(c).maxhp;
+  LG.begin(c, 6); const m = LG.living(c)[0]; m.hp = m.maxhp;
+  c.lvGate.viniT = 11; c.lvGate.weakT = 0; c.lvGate.shownVini = 0; c.lvGate.showAt = 0;
+  LG.tickOttar(c, E.stats(c));
+  return c.lvGateShow && c.lvGateShow.theme === 'ottar' && c.lvGateShow.lines.some((l) => /惟尼/.test(l.s));
+})());
 t('琉血量掛玩家輸出', (() => {
   const weak = mk('w5'); weak.lv = 5; weak.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; weak.loc = { f: 34, zone: 'main' }; weak.hp = 99999;
   weak.st = { str: 120, end: 100, dex: 100, agi: 500, mag: 50 }; // 一項到 D 才能開
@@ -149,8 +166,9 @@ t('琉詠唱可打斷', (() => {
 t('奧塔爾低血狂化', (() => {
   const c = mk('otR'); c.lv = 6; c.exc = F.LV_NEED[6] - F.EXC_SOFT_GAP; c.loc = { f: 42, zone: 'main' }; c.hp = 99999;
   LG.begin(c, 6); const m = LG.living(c)[0]; m.hp = m.maxhp * .5;
+  c.lvGate.showAt = 0; c.lvGate.shownRage = 0;
   LG.tickOttar(c, E.stats(c));
-  return m.rage === 1 && (c.log || []).some((l) => /戰豬招來/.test(l.s));
+  return m.rage === 1 && (c.lvGateShow && /戰豬招來/.test(JSON.stringify(c.lvGateShow.lines)) || (c.log || []).some((l) => /戰豬招來/.test(l.s)));
 })());
 t('奧塔爾惟尼有前搖', (() => {
   const c = mk('otV'); c.lv = 6; c.exc = F.LV_NEED[6] - F.EXC_SOFT_GAP; c.loc = { f: 42, zone: 'main' }; c.hp = E.stats(c).maxhp;

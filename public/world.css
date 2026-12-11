@@ -357,3 +357,13 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .al-l.al-boom { font-size: 1.15em; text-align: center; color: #fff; }
 .al-l.al-res { color: #e7c66b; font-weight: bold; border-top: 1px solid #444; padding-top: 10px; }
 .al-ok { display: block; margin: 12px auto 0; }
+
+/* 升級關王牌招（琉＝風光、奧塔爾＝金獸；共用阿爾霏亞的詠唱節奏） */
+.lgmodal { pointer-events: auto; }
+.al-card.lg-ryu { border-color: #6a8a9a; box-shadow: 0 0 40px rgba(140, 200, 220, .12) inset; }
+.al-card.lg-ryu .al-l.al-chant { color: #cfe8f2; text-shadow: 0 0 10px rgba(160, 220, 255, .55); }
+.al-card.lg-ryu .al-l.al-cast { color: #e8f7ff; text-shadow: 0 0 14px #9cf, 0 0 36px #4af, 0 0 70px #268; }
+.al-card.lg-ottar { border-color: #8a7340; box-shadow: 0 0 40px rgba(220, 180, 80, .12) inset; }
+.al-card.lg-ottar .al-l.al-chant { color: #f0e0b0; text-shadow: 0 0 10px rgba(255, 200, 80, .45); }
+.al-card.lg-ottar .al-l.al-cast { color: #ffe9a8; text-shadow: 0 0 14px #fc6, 0 0 36px #c80, 0 0 70px #840; }
+.al-card.lg-ottar.al-dark { background: #120e06; box-shadow: 0 0 60px rgba(255, 200, 100, .2) inset; }

@@ -96,6 +96,43 @@ function startBros(c) {
 function startRyu(c) { const m = spawnOne(c, '琉·璃昂', 'ryu', { mind: 100, mindMax: 100, aero: 1 }); if (m) m.tele = { every: 3.5, k: 1.6, n: '琉踏出疾風步', verb: '琉的斬擊掃過通道' }; return m; }
 function startOttar(c) { const m = spawnOne(c, '奧塔爾', 'ottar', { rage: 0, stortus: 1 }); if (m) m.tele = { every: 4, k: 1.9, n: '奧塔爾沉下腰', verb: '大斧橫掃整條通道' }; return m; }
 function sayArt(c, who, art, s) { const g = G(c), key = who + ':' + art, t = Date.now() / 1000; g.artCd = g.artCd || {}; if (g.artCd[key] && t - g.artCd[key] < 8) return; g.artCd[key] = t; H.api.log(c, 'danger enemy', `${who}・${art}${s ? '——' + s : ''}`); }
+// 王牌招短演出（對齊阿爾霏亞那種詠唱＋招名，但不中斷整場——蓋在畫面上播完）
+function queueShow(c, theme, lines) {
+  const g = G(c), now = Date.now();
+  if (g.showAt && now - g.showAt < 18000) return false; // 同場不疊戲
+  g.showAt = now;
+  c.lvGateShow = { t: now, theme: theme || 'gate', lines };
+  if (c.wd) c.wd.ver = (c.wd.ver || 0) + 1;
+  try { H.run('charDirty', c); } catch (e) { /* */ }
+  return true;
+}
+function clearShow(c) { c.lvGateShow = null; if (c.wd) c.wd.ver = (c.wd.ver || 0) + 1; return null; }
+function showRyuStar(c, dmg) {
+  queueShow(c, 'ryu', [
+    { s: '通道裡的風忽然停了。連火把都歪向一側。', w: 1800 },
+    { s: '琉的腳尖點地，長髮被看不見的氣流捲起。', w: 2200 },
+    { s: '「疾風啊——」', c: 'al-chant', w: 2000 },
+    { s: '「把光帶去她還回不去的地方。」', c: 'al-chant', w: 2400 },
+    { s: '「——妖精星唱・光明之風。」', c: 'al-cast', w: 3400 },
+    { s: `光彈撕裂整條通道（${dmg}）。`, c: 'al-boom', w: 2400 },
+  ]);
+}
+function showOttarRage(c) {
+  queueShow(c, 'ottar', [
+    { s: '奧塔爾的呼吸變沉。瞳孔縮成豎縫。', w: 1800 },
+    { s: '「……來。」', c: 'al-say', w: 1600 },
+    { s: '「——戰豬招來。」', c: 'al-cast', w: 3000 },
+    { s: '獸化的氣息炸開，岩壁上的霜都顫了一下。', c: 'al-boom', w: 2400 },
+  ]);
+}
+function showOttarVini(c) {
+  queueShow(c, 'ottar', [
+    { s: '奧塔爾沉下腰。斧刃一寸一寸亮成金色。', w: 2000 },
+    { s: '「希爾帝斯——」', c: 'al-chant', w: 2000 },
+    { s: '「——惟尼。」', c: 'al-cast', w: 3200 },
+    { s: '下一擊要來了。金色的重量壓進整條通道。', c: 'al-boom', w: 2200 },
+  ]);
+}
 function tickBros(c, p) {
   const L = living(c); if (!L.length) return; const n = L.length; const sync = n >= 4 ? 1.12 : n === 3 ? 1.0 : n === 2 ? .88 : .7;
   for (const m of L) { m.spd = m._spd0 * sync; m.atk = m._atk0 * (n >= 3 ? FIXED.bros.syncAtk : .8); }
@@ -145,10 +182,11 @@ function tickRyu(c, p) {
   }
   g.windT = (g.windT || 0) + .5;
   if (g.windT >= 8) {
-    g.windT = 0; const k = night() ? 1.45 : 1;
+    g.windT = 0; const isNight = night(), k = isNight ? 1.45 : 1;
     const dmg = Math.min(p.maxhp * .22, Math.round(p.maxhp * FIXED.ryu.wind * k));
     c.hp = Math.max(1, c.hp - dmg);
-    sayArt(c, '琉', night() ? '妖精星唱・光明之風' : '光明之風', `光彈炸開（${dmg}）`);
+    if (isNight && !g.shownStar) { g.shownStar = 1; showRyuStar(c, dmg); }
+    else sayArt(c, '琉', isNight ? '妖精星唱・光明之風' : '光明之風', `光彈炸開（${dmg}）`);
   }
   if (m.hp < m.maxhp * .35 && !(g.healCd > Date.now() / 1000)) {
     g.healCast = FIXED.ryu.healCast; g.healDmg = 0; g.healHp0 = m.hp;
@@ -177,7 +215,8 @@ function tickOttar(c, p) {
   }
   if (!m.rage && m.hp < m.maxhp * .55) {
     m.rage = 1; m.rageT = 16; m.atk = m._atk0 * 1.9; m.spd = m._spd0 * 1.35;
-    sayArt(c, '奧塔爾', '戰豬招來', '獸化本能炸開');
+    if (!g.shownRage) { g.shownRage = 1; showOttarRage(c); }
+    else sayArt(c, '奧塔爾', '戰豬招來', '獸化本能炸開');
   }
   if (m.rage) {
     m.rageT -= .5;
@@ -192,7 +231,8 @@ function tickOttar(c, p) {
   g.viniT = (g.viniT || 0) + .5;
   if (g.viniT >= 11 && !(g.weakT > 0) && !(g.viniCast > 0)) {
     g.viniT = 0; g.viniCast = FIXED.ottar.viniCast;
-    sayArt(c, '奧塔爾', '希爾帝斯・惟尼', '金色纏上斧刃——下一擊要來了');
+    if (!g.shownVini) { g.shownVini = 1; showOttarVini(c); }
+    else sayArt(c, '奧塔爾', '希爾帝斯・惟尼', '金色纏上斧刃——下一擊要來了');
   }
 }
 function combatTick(c, p) { const g = c.lvGate; if (!g || !g.fight) return; if (g.kind === 'bros') tickBros(c, p); else if (g.kind === 'ryu') tickRyu(c, p); else if (g.kind === 'ottar') tickOttar(c, p); if (living(c).length && (c.hp <= 0 || c.hp <= p.maxhp * .05)) end(c, 'lose'); }
@@ -209,6 +249,7 @@ function begin(c, fromLv) {
   if (c.rival && c.rival.on) return '現在騰不出手。';
   const g = G(c); if (g.fight) return '還在打。';
   c.mons = []; g.fight = 1; g.fromLv = fromLv; g.kind = gate.kind; g.t0 = Date.now() / 1000; g.artCd = {}; g.comboT = 0; g.windT = 0; g.viniT = 0; g.weakT = 0; g.healCast = 0; g.healDmg = 0; g.viniCast = 0; g.regenLog = 0;
+  g.showAt = 0; g.shownStar = 0; g.shownRage = 0; g.shownVini = 0; c.lvGateShow = null;
   H.api.log(c, 'danger ev', gate.start);
   H.api.log(c, 'sys', '（交手期間：神匠被動、紫套與戰中吸血暫時失效。）');
   let ok = false; if (gate.kind === 'bros') ok = startBros(c).length >= 4; else if (gate.kind === 'ryu') ok = !!startRyu(c); else ok = !!startOttar(c);
@@ -275,12 +316,12 @@ function tryAuto(c) {
 function view(c) {
   topUpClearedExc(c); // 舊存檔：已 cleared 但偉業仍卡 soft-cap → 補滿
   maybeHint(c);
-  const g = G(c), gate = gateOf(c.lv);
-  if (!gate && !Object.keys(g.cleared || {}).length) return undefined;
+  const g = G(c), gate = gateOf(c.lv), show = c.lvGateShow || null;
+  if (!gate && !Object.keys(g.cleared || {}).length && !show) return undefined;
   const pending = !!gate && !cleared(c, c.lv);
   const grind = pending && excFull(c) && !statsOk(c) && !onCd(c);
   // 給 UI 的資料刻意不叫「試煉」；側欄也不要寫系統名
-  return {
+  const out = {
     lvGate: {
       from: c.lv,
       need: pending,
@@ -298,12 +339,18 @@ function view(c) {
       stripPas: stripPas(c),
     },
   };
+  if (show) out.lvGateShow = show;
+  return out;
 }
 H.on('combatTick', (c, p) => { if (c.lvGate && c.lvGate.fight) combatTick(c, p); });
 H.on('kill', (c, m) => { if (!m || !m.lvGate) return; if (m.gateKind === 'bros') { const left = living(c); H.api.log(c, 'sys', `${m.n} 退到後方。（連攜${left.length >= 3 ? '還在' : '斷了一截'}）`); } checkWin(c); });
 H.on('faint', (c) => { if (c.lvGate && c.lvGate.fight) end(c, 'lose'); });
-H.on('town', (c) => { if (c.lvGate && c.lvGate.fight) end(c, 'flee'); maybeHint(c); });
+H.on('town', (c) => { if (c.lvGate && c.lvGate.fight) end(c, 'flee'); maybeHint(c); clearShow(c); });
 H.on('enterFloor', (c) => { tryAuto(c); });
 H.on('view', (c) => view(c));
-H.on('command', (c, m) => (m.a === 'lvgate' ? (begin(c, c.lv) || null) : undefined));
-module.exports = { GATES, BROS, FIXED, G, CD_DAYS, LOSE_EXC, GRIND_MSG, cleared, gateOf, nearHint: readyHint, readyHint, gateReady, onExc, maybeHint, stripPas, begin, end, checkWin, topUpClearedExc, view, live, spawnOne, startBros, startRyu, startOttar, tickBros, tickRyu, tickOttar, living, tryAuto, onCd, cdLeft, excFull, statsOk, playerOut };
+H.on('command', (c, m) => {
+  if (m.a === 'lvgate') return begin(c, c.lv) || null;
+  if (m.a === 'lvgate_showok') return clearShow(c);
+  return undefined;
+});
+module.exports = { GATES, BROS, FIXED, G, CD_DAYS, LOSE_EXC, GRIND_MSG, cleared, gateOf, nearHint: readyHint, readyHint, gateReady, onExc, maybeHint, stripPas, begin, end, checkWin, topUpClearedExc, view, live, spawnOne, startBros, startRyu, startOttar, tickBros, tickRyu, tickOttar, living, tryAuto, onCd, cdLeft, excFull, statsOk, playerOut, queueShow, clearShow, showRyuStar, showOttarRage, showOttarVini };
