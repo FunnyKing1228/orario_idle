@@ -187,7 +187,25 @@ function acFestEcho(c) {
     ? `【學術交流祭】廣場上的帳篷收了。幾個${hostN()}的學者還在跟公會的人握手告別——看到你時點了點頭。`
     : `【學術交流祭】公會前的帳篷拆了大半。地上還有幾張寫滿公式的紙，風一吹就飛走。`);
 }
-H.on('town', (c) => { acFestMood(c); acFestEcho(c); });
+// 預告：有眷族的人 inbox；地城錯過的回地面再結一句（只敘事；開幕後改走開幕氣氛）
+function acAnnNotify(sc, day) {
+  const A = X();
+  for (const c of A.chars()) {
+    if (!A.wdOf(c).god) continue;
+    A.inbox(c, `【學術交流祭】${hostN()}的學者團再 ${AC.ann} 天就到歐拉麗了。公會前的廣場會搭帳篷。`, 'sys ev');
+    if (!(c.loc && c.loc.town)) c.acAnnEcho = { day, yr: (sc.yr || 0) + 1 };
+  }
+}
+function acAnnEcho(c) {
+  const e = c.acAnnEcho; if (!e || !c.loc || !c.loc.town) return;
+  const day = X().clock().day;
+  if (day > (e.day || 0) + 1) { c.acAnnEcho = null; return; }
+  const sc = S();
+  if (sc && sc.st === 'on') { c.acAnnEcho = null; return; } // 已開幕：改由 acFestMood 唸廣場
+  c.acAnnEcho = null;
+  H.api.log(c, 'sys', `【學術交流祭】公會門口貼了告示：「${hostN()}的學者團快到了。」有人已經在搬帳篷木架。`);
+}
+H.on('town', (c) => { acAnnEcho(c); acFestMood(c); acFestEcho(c); });
 
 function close(sc, day) {
   const A = X(), Ar = require('./arts');
@@ -221,7 +239,7 @@ function onDay(day) {
   const A = X(), sc = S();
   if (sc.st === 'idle' && day >= sc.at - AC.ann) {
     if (relOf(AC.host) <= AC.minRel) { sc.at = day + AC.every; A.addNews(`【世界】${hostN()}的學院今年不派學者團來了。聽說是跟公會鬧得不太愉快。`, 'nat'); return; }
-    sc.st = 'ann'; A.addNews(`【世界】${A.pick(LINES.ann)}`, 'nat', true);
+    sc.st = 'ann'; A.addNews(`【世界】${A.pick(LINES.ann)}`, 'nat', true); acAnnNotify(sc, day);
   } else if (sc.st === 'ann' && day >= sc.at) open(sc, day);
   else if (sc.st === 'on' && day >= sc.end) close(sc, day);
   A.W.ver++;
@@ -246,4 +264,4 @@ H.on('worldView', (c) => ({ acad: view(c) }));
 H.on('command', (c, m) => { if (m.a !== 'ac_open') return undefined; const e = canGo(c); if (e) return e; const p = me(c); if (!p.q) p.q = makeQuiz(c, X().rnd); bump(c); return null; });
 const lightOf = () => { const sc = S(); return sc.st === 'on' ? { left: Math.max(0, sc.end - X().clock().day) } : null; };
 
-module.exports = { AC, S, makeQuiz, mkQ, mkSQ, firstFloor, quiz, demo, research, onDay, view, lightOf, scoreOf, _close: close, _open: open, acFestMood, acFestEcho };
+module.exports = { AC, S, makeQuiz, mkQ, mkSQ, firstFloor, quiz, demo, research, onDay, view, lightOf, scoreOf, _close: close, _open: open, acFestMood, acFestEcho, acAnnNotify, acAnnEcho };
