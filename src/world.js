@@ -2125,7 +2125,7 @@ function b50View(c) {
   const w = b50W(), R = B50F(), d = wdOf(c), have = (n) => (c.bag[n] || 0) + ((c.mats || {})[n] || 0);
   const open = R.fac.filter((F) => w.fac[F.k] && w.fac[F.k].done);
   return { fac: R.fac.map((F) => { const f = w.fac[F.k]; return { k: F.k, n: F.n, d: F.d, mood: F.mood || '', done: f.done, m: f.m, need: F.m, mats: Object.entries(F.mats).map(([n, q]) => ({ n, q, got: f.mats[n] || 0, have: have(n) })), by: rvPlate(f) }; }),
-    first: w.first || null, titles: (d.b50T || []).slice(), arrived: !!c.b50Arr,
+    first: w.first ? { n: w.first.n, day: w.first.day, me: w.first.id === c.id } : null, titles: (d.b50T || []).slice(), arrived: !!c.b50Arr,
     vibe: open.length === R.fac.length ? '帳篷連成一小排，營火邊有人在低聲說話——這裡已經像個真正的營地了。' : open.length ? `已經立起來的：${open.map((F) => F.n).join('、')}。` : '' };
 }
 H.api.b50PotK = () => (W && b50Built('apot') ? 2 : 4);
