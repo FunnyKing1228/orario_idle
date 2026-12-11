@@ -199,6 +199,8 @@ function gain(c, k, base, ratio) {
 const BODY = ['str', 'end', 'dex', 'agi'];
 // 凶地：怪一直來、一直在打，每秒的出手和挨打是一般區域的 3 倍多；成長打折，讓凶地只多「錢和掉落」，不會練得更快
 const DEN_GK = Number(process.env.DEN_GK || .18);
+// 占位怪會在外面灌血：spawn 時先 defer 開場技
+const DEFER_OPEN = new Set(['lvgate', 'rival', 'w_foe', 'w_ph1', 'w_ph2', 'w_ph3', 'w_ph4']);
 
 // ---------------- 地下城 ----------------
 function spawn(c, forceK, opt) {
@@ -251,17 +253,22 @@ function spawn(c, forceK, opt) {
   else if (m.elite || m.k === 'mino' || m.named || b.hidden) {} // 強化種、牛頭人在 fun.js 另外寫紀錄；特別種在 named.js
   else if (m.rare) log(c, 'rare', `稀有怪物 ${m.n} 出現了！`, 1); // 不廣播（使用者 12-08：稀有怪不要佔頻道）
   else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));
-  // 黑角／升級隱藏關：占位怪血量會在外面重算；開場衝鋒／槍弓先手會先砍死占位 → 交手瞬間空場通關
-  const deferOpen = opt.quiet || forceK === 'lvgate' || forceK === 'rival';
-  if (!deferOpen) {
-    AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
-    // 長槍：新的怪一出現就先刺一下；弓：先射一箭（×0.55，略弱於槍，因為普攻還有連射）
-    if (c.hp > 0 && c.mons.includes(m)) {
-      if (gw(c).t === 'spear') strike(c, stats(c), m, .6, '搶先刺出', false, { gk: PY().rateK(c) });
-      else if (gw(c).t === 'bow') strike(c, stats(c), m, .55, '搶先射出一箭', false, { gk: PY().rateK(c) });
-    } // 組隊時怪來得快，搶先出手的成長照比例縮（不會因為人多長更快）
-  }
+  // 占位怪會在外面重算血量（黑角／升級關／鬥技場 w_foe…）：開場技先砍會秒掉占位 → 空場假通關
+  const deferOpen = opt.quiet || opt.deferOpen || DEFER_OPEN.has(forceK);
+  if (deferOpen) { m.needScale = 1; }
+  else openSpawn(c, m);
   return m;
+}
+// 灌完真血後再叫：陷阱／衝鋒／槍弓先手（可重入防護）
+function openSpawn(c, m) {
+  if (!c || !m || !c.mons.includes(m) || m.hp <= 0 || m.opened) return false;
+  m.opened = 1; delete m.needScale;
+  AR().onSpawn(c, m);
+  if (c.hp > 0 && c.mons.includes(m)) {
+    if (gw(c).t === 'spear') strike(c, stats(c), m, .6, '搶先刺出', false, { gk: PY().rateK(c) });
+    else if (gw(c).t === 'bow') strike(c, stats(c), m, .55, '搶先射出一箭', false, { gk: PY().rateK(c) });
+  }
+  return true;
 }
 
 function hitRoll(aDex, dDex, mist = 0) { return rnd() < clamp(.85 + (aDex - dDex) / 300 - mist, .3, .97); }
@@ -1349,20 +1356,20 @@ module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, lvGK, addPot,
   levelNow,
   buildCraft, gearFx, gearView, itemView, explore, pickUp, bagSwap, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
-  PAS, PASe, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, MON_GAP,
+  PAS, PASe, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, openSpawn, MON_GAP,
 };
 
 // 外部模組（世界事件、求救、里維拉遇襲…）叫怪：黑角一對一時不准別的怪加進來（rival 自己除外）
-const spawnK = (c, k) => {
+const spawnK = (c, k, opt) => {
   if (c && c.rival && c.rival.on && k !== 'rival') return null;
   if (c && c.lvGate && c.lvGate.fight && k !== 'lvgate') return null;
-  return spawn(c, k);
+  return spawn(c, k, opt);
 };
-F.bind({ addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawnK(c, k), pickUp,
+F.bind({ addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k, opt) => spawnK(c, k, opt), pickUp,
   crew: (c) => PY().CO().crew(c), follower: (c) => PY().CO().follower(c), // 真人組隊：突發事件由隊長觸發、全隊共享
   onAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 給外掛模組用的引擎工具（ARCH.md 第 3 節）
-Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k) => spawnK(c, k), pickUp, giveReward,
+Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k, opt) => spawnK(c, k, opt), openSpawn, pickUp, giveReward,
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）

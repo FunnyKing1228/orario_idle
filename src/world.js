@@ -134,11 +134,12 @@ const godN = (k) => (WD.FAMS[k] ? WD.FAMS[k].god : '');
 // ---------------- 執行時加進資料：地面的特殊區域（怪物祭會場、鬥技場）、敵對冒險者 ----------------
 // 這些怪物都是 fixed（不吃樓層倍率），出現後由 world.js 依玩家的程度重新調整數值
 Object.assign(D.MON, {
-  w_foe: { n: '冒險者', lv: 1, hp: 45, atk: 9, def: 2, spd: 50, dex: 60, val: 0, fixed: 1 },
-  w_ph1: { n: '逃走的銀背猩猩', lv: 1, hp: 30, atk: 6.5, def: 1, spd: 40, dex: 50, val: 0, fixed: 1 },
-  w_ph2: { n: '逃走的洞窟蜥蜴', lv: 1, hp: 30, atk: 6.5, def: 1, spd: 40, dex: 50, val: 0, fixed: 1 },
-  w_ph3: { n: '暴走的一角兔', lv: 1, hp: 30, atk: 6.5, def: 1, spd: 70, dex: 50, val: 0, fixed: 1 },
-  w_ph4: { n: '迷路的狗頭人', lv: 1, hp: 30, atk: 6.5, def: 1, spd: 50, dex: 50, val: 0, fixed: 1 },
+  // 占位血：外面會 scaleFoe；主解是 defer 開場，這裡只當雙重保險
+  w_foe: { n: '冒險者', lv: 1, hp: 1e12, atk: 9, def: 2, spd: 50, dex: 60, val: 0, fixed: 1 },
+  w_ph1: { n: '逃走的銀背猩猩', lv: 1, hp: 1e12, atk: 6.5, def: 1, spd: 40, dex: 50, val: 0, fixed: 1 },
+  w_ph2: { n: '逃走的洞窟蜥蜴', lv: 1, hp: 1e12, atk: 6.5, def: 1, spd: 40, dex: 50, val: 0, fixed: 1 },
+  w_ph3: { n: '暴走的一角兔', lv: 1, hp: 1e12, atk: 6.5, def: 1, spd: 70, dex: 50, val: 0, fixed: 1 },
+  w_ph4: { n: '迷路的狗頭人', lv: 1, hp: 1e12, atk: 6.5, def: 1, spd: 50, dex: 50, val: 0, fixed: 1 },
 });
 const PH_MUL = { w_ph1: [2, 1.2], w_ph2: [1.2, 1], w_ph3: [.9, 1], w_ph4: [.8, .8] };
 D.FLOORS[0] = { n: '地面', areas: [
@@ -3200,6 +3201,7 @@ function answerOffer(c, yes, ch) {
     const m = c.mons[c.mons.length - 1];
     if (!m || m.k !== 'w_foe') return null;
     scaleFoe(c, m, { n: n.n, lv: n.lv, mult: 1, cap: false, tier: npcTier(n), adv: true }); pvpBuff(m);
+    if (A.openSpawn) A.openSpawn(c, m);
     m.duel = n.id; x.duel = { id: n.id, mid: m.id };
     A.log(c, 'danger ev', `你拔出武器。${n.n} 擺好了架式——決鬥開始！`);
   }
@@ -3289,10 +3291,11 @@ function specialTick(c, p, x) {
       if (x.arena.mode === 'war' || x.arena.mode === 'nat') warToughen(c, m, x.arena.i, x.arena.list.length, e);
       pvpBuff(m);
       if (x.arena.cup) { const k = 1.35 + 0.2 * x.arena.i; m.hp = m.maxhp = Math.round(m.maxhp * k); m.ghk = (m.ghk || 1) * k; m.atk *= 1.08 + 0.04 * x.arena.i; }
+      if (A.openSpawn) A.openSpawn(c, m);
       const tag = x.arena.cup ? `危險度 ${m.lv}` : `Lv.${e0.lv}`;
       A.log(c, 'danger ev', `【第 ${x.arena.i + 1}/${x.arena.list.length} 戰】${m.n}（${tag}）${x.arena.mode === 'nat' ? (x.arena.cup ? '走上了比武場。' : '衝了上來。') : x.arena.ml ? '從人群裡殺了過來。' : '走進了鬥技場。'}`);
     }
-    else if (PH_MUL[m.k]) { const [hk, ak] = PH_MUL[m.k]; scaleFoe(c, m, { n: m.n, lv: 1, mult: 1 }); m.hp = m.maxhp = Math.round(m.maxhp * hk); m.atk *= ak; }
+    else if (PH_MUL[m.k]) { const [hk, ak] = PH_MUL[m.k]; scaleFoe(c, m, { n: m.n, lv: 1, mult: 1 }); m.hp = m.maxhp = Math.round(m.maxhp * hk); m.atk *= ak; if (A.openSpawn) A.openSpawn(c, m); }
     else m.wsc = true;
   }
   if (zone === 'arena') {

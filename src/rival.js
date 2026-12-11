@@ -66,6 +66,7 @@ function make(c) {
   m.atk = p.maxhp * RV.hitPct * k + p.def * .5; m.def = 0; m.spd = p.spd * .95; m.dex = p.dex * RV.dodge; m.val = 0;
   m.hitCap = RV.cap; m.noFlee = 1;
   m.gr = RV.gr; // 成長照「跟你一樣強」算（血是為了打得久才灌的；以前每一下都吃滿 2.5 倍）
+  if (H.api.openSpawn) H.api.openSpawn(c, m);
   return m;
 }
 function meet(c) {
