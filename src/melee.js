@@ -130,12 +130,34 @@ function open(E) {
   E.plan = Object.fromEntries(E.fams.map((k) => [k, { strat: P[k].strat, lanes: P[k].lanes, units: sides.find((x) => x.k === k).units, cmd: sides.find((x) => x.k === k).cmd, team: teamOfFam(k, E) }]));
   A.addNews(`【大亂戰】紅方（${E.red.map((k) => A.famN(k)).join('、')}）與藍方（${E.blue.map((k) => A.famN(k)).join('、')}）開始在古戰場外集合——報名 ${allSigned(E)} 人（家人代表 ${npcSigned(E)}＋冒險者 ${pcSigned(E)}）。`, 'war');
   A.W.ver++;
-  for (const c of A.chars()) if (E.sign[c.id] && !(c.loc && c.loc.town)) {
-    const k = famOf(c, E), t = teamOfFam(k, E);
-    H.api.log(c, 'danger ev', `【大亂戰】集合了！${TEAM_N[t]}・${A.famN(k)}在古戰場外等你——約 ${Math.round(ML.gather * A.HOUR / 60)} 分鐘內回到地面報到，沒趕上的不能上場。`);
-  }
+  mlGatherNotify(E);
   for (const c of A.chars()) arrive(c);
   checkGo(E);
+}
+// 集合開始：已報名在地城仍立刻日誌催回；未報名的受邀／客將補 inbox，地城錯過回地面再結一句（只敘事）
+function mlGatherNotify(E) {
+  const A = X(), mins = Math.round(ML.gather * A.HOUR / 60);
+  for (const c of A.chars()) {
+    const k = famOf(c, E); if (!k) continue;
+    const t = teamOfFam(k, E), signed = !!E.sign[c.id], town = !!(c.loc && c.loc.town);
+    if (!town && signed) {
+      H.api.log(c, 'danger ev', `【大亂戰】集合了！${TEAM_N[t]}・${A.famN(k)}在古戰場外等你——約 ${mins} 分鐘內回到地面報到，沒趕上的不能上場。`);
+      continue;
+    }
+    if (!signed) {
+      A.inbox(c, `【大亂戰】集合開始了！${TEAM_N[t]}・${A.famN(k)}在古戰場外。還沒報名的到巴別塔廣場看告示。`, 'danger ev');
+      if (!town) c.mlGatherEcho = { day: A.clock().day, id: E.id, team: TEAM_N[t], fam: A.famN(k) };
+    }
+  }
+}
+function mlGatherEcho(c) {
+  const e = c.mlGatherEcho; if (!e || !c.loc || !c.loc.town) return;
+  const A = X();
+  if (A.clock().day > (e.day || 0) + 1) { c.mlGatherEcho = null; return; }
+  const E = S().cur;
+  if (E && E.id === e.id && (E.st === 'on' || E.st === 'done')) { c.mlGatherEcho = null; return; }
+  c.mlGatherEcho = null;
+  H.api.log(c, 'sys', `【大亂戰】巴別塔廣場還貼著報名告示。「${e.team}・${e.fam}已經在古戰場外集合了。」`);
 }
 function arrive(c) {
   const A = X(), E = S().cur; if (!E || E.st !== 'gather' || !E.sign[c.id] || E.ready[c.id]) return;
@@ -335,7 +357,7 @@ H.on('worldHour', () => {
     resolve(E);
   }
 });
-H.on('town', (c) => { arrive(c); mlEcho(c); });
+H.on('town', (c) => { mlGatherEcho(c); arrive(c); mlEcho(c); });
 function sign(c) {
   const A = X(), E = S().cur, g = A.wdOf(c).god;
   if (!E || E.st === 'done') return '現在沒有大亂戰。';
@@ -406,4 +428,4 @@ function liveFrame(c) {
   if (F) { F.phase = E.live.phase; F.ruleN = '大亂戰・紅藍'; F.teamN = TEAM_N; }
   return F;
 }
-module.exports = { light, ML, S, pickFams, splitTeams, teamOfFam, announce, open, march, arrive, go, sign, resolve, view, myLane, foesFor, tickLive, liveFrame, openLive, finishLive, sideOf, famOf, mlEcho, applyResult, pickNpcReps, rollRoster, rosterOf, npcSigned, allSigned };
+module.exports = { light, ML, S, pickFams, splitTeams, teamOfFam, announce, open, march, arrive, go, sign, resolve, view, myLane, foesFor, tickLive, liveFrame, openLive, finishLive, sideOf, famOf, mlEcho, applyResult, pickNpcReps, rollRoster, rosterOf, npcSigned, allSigned, mlGatherNotify, mlGatherEcho };
