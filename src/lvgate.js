@@ -18,8 +18,10 @@ const BROS = [
 ];
 const FIXED = {
   bros: { hp: 780000, atk: 820, def: 190, spd: 88, dex: 255, hitCap: .034, combo: .13, syncAtk: 1.14 },
-  ryu: { hp: 2000000, atk: 950, def: 130, spd: 300, dex: 300, hitCap: .11, wind: .12, heal: .18 },
-  ottar: { hp: 3800000, atk: 1100, def: 220, spd: 230, dex: 280, hitCap: .13, vini: .2, regen: .007 },
+  // 琉：高攻速疾風；精神槽換輸出；光明之風壓血；低血詠唱自補（可打斷）
+  ryu: { hp: 2200000, atk: 980, def: 125, spd: 320, dex: 310, hitCap: .11, wind: .13, heal: .16, healCast: 3, healBreak: .08 },
+  // 奧塔爾：厚血自回；戰豬狂化後虛弱；惟尼有前搖
+  ottar: { hp: 4200000, atk: 1150, def: 240, spd: 220, dex: 280, hitCap: .12, vini: .22, viniCast: 2.5, regen: .006 },
 };
 const G = (c) => (c.lvGate = c.lvGate || { cleared: {}, hinted: {}, loses: {}, cdDay: 0 });
 const cleared = (c, fromLv) => !!(G(c).cleared && G(c).cleared[fromLv]);
@@ -77,31 +79,89 @@ function tickBros(c, p) {
 }
 function tickRyu(c, p) {
   const m = living(c)[0]; if (!m) return;
+  const g = G(c);
+  // 詠唱中：扣血夠多就打斷；否則讀完再補
+  if (g.healCast > 0) {
+    const lost = Math.max(0, (g.healHp0 || m.hp) - m.hp);
+    g.healDmg = (g.healDmg || 0) + lost;
+    g.healHp0 = m.hp;
+    if (g.healDmg >= m.maxhp * FIXED.ryu.healBreak) {
+      g.healCast = 0; g.healDmg = 0; g.healCd = Date.now() / 1000 + 10;
+      if (g.artCd) delete g.artCd['琉:諾亞治癒'];
+      sayArt(c, '琉', '諾亞治癒', '詠唱被打斷');
+    } else {
+      g.healCast -= .5;
+      if (g.healCast <= 0) {
+        const heal = Math.round(m.maxhp * FIXED.ryu.heal);
+        m.hp = Math.min(m.maxhp, m.hp + heal);
+        g.healCd = Date.now() / 1000 + 20;
+        g.healDmg = 0;
+        sayArt(c, '琉', '諾亞治癒', `傷口合攏（+${heal}）`);
+      }
+    }
+    m.atk = m._atk0 * .55; m.spd = m._spd0 * .7; // 詠唱時動作變慢
+    return;
+  }
   const aero = 1 + Math.min(1.2, Math.max(0, (m.spd - (p.spd || 40)) / 200));
-  m.atk = m._atk0 * (1 + aero * .35);
-  if ((m.mind || 0) > 0) { m.mind = Math.max(0, m.mind - 5); m.atk *= 1.12; if (m.mind <= 0) sayArt(c, '琉', '精神裝填', '精神見底，劍勢一滯'); }
-  else { m.atk *= .8; m.mind = Math.min(m.mindMax || 100, (m.mind || 0) + 7); }
-  const g = G(c); g.windT = (g.windT || 0) + .5;
+  m.spd = m._spd0 * (1 + aero * .08);
+  m.atk = m._atk0 * (1 + aero * .38);
+  if ((m.mind || 0) > 0) {
+    m.mind = Math.max(0, m.mind - 5); m.atk *= 1.14;
+    if (m.mind <= 0) { m._mindDry = 1; sayArt(c, '琉', '精神裝填', '精神見底，劍勢一滯'); }
+  } else {
+    m.atk *= .78; m.spd = m._spd0 * .85;
+    m.mind = Math.min(m.mindMax || 100, (m.mind || 0) + 7);
+    if (m._mindDry && m.mind >= (m.mindMax || 100)) { m._mindDry = 0; sayArt(c, '琉', '精神裝填', '氣息重新灌滿'); }
+  }
+  g.windT = (g.windT || 0) + .5;
   if (g.windT >= 8) {
-    g.windT = 0; const k = night() ? 1.4 : 1;
-    const dmg = Math.min(p.maxhp * .2, Math.round(p.maxhp * FIXED.ryu.wind * k));
-    c.hp = Math.max(1, c.hp - dmg); sayArt(c, '琉', night() ? '妖精星唱・光明之風' : '光明之風', `光彈炸開（${dmg}）`);
+    g.windT = 0; const k = night() ? 1.45 : 1;
+    const dmg = Math.min(p.maxhp * .22, Math.round(p.maxhp * FIXED.ryu.wind * k));
+    c.hp = Math.max(1, c.hp - dmg);
+    sayArt(c, '琉', night() ? '妖精星唱・光明之風' : '光明之風', `光彈炸開（${dmg}）`);
   }
   if (m.hp < m.maxhp * .35 && !(g.healCd > Date.now() / 1000)) {
-    g.healCd = Date.now() / 1000 + 18; const heal = Math.round(m.maxhp * FIXED.ryu.heal);
-    m.hp = Math.min(m.maxhp, m.hp + heal); sayArt(c, '琉', '諾亞治癒', `傷口合攏（+${heal}）`);
+    g.healCast = FIXED.ryu.healCast; g.healDmg = 0; g.healHp0 = m.hp;
+    sayArt(c, '琉', '諾亞治癒', '開始詠唱');
   }
 }
 function tickOttar(c, p) {
   const m = living(c)[0]; if (!m) return; const g = G(c);
-  if (m.stortus) m.hp = Math.min(m.maxhp, m.hp + Math.round(m.maxhp * FIXED.ottar.regen));
-  if (!m.rage && m.hp < m.maxhp * .55) { m.rage = 1; m.rageT = 16; m.atk = m._atk0 * 1.85; m.spd = m._spd0 * 1.3; sayArt(c, '奧塔爾', '戰豬招來', '獸化本能炸開'); }
-  if (m.rage) { m.rageT -= .5; if (m.rageT <= 0) { m.rage = 0; m.atk = m._atk0 * .7; m.spd = m._spd0 * .75; sayArt(c, '奧塔爾', '戰豬招來', '餘勁散去，動作一頓'); g.weakT = 8; } }
-  if (g.weakT > 0) g.weakT -= .5; g.viniT = (g.viniT || 0) + .5;
-  if (g.viniT >= 10 && !(g.weakT > 0)) {
-    g.viniT = 0; sayArt(c, '奧塔爾', '希爾帝斯・惟尼', '金色纏上斧刃');
-    const dmg = Math.min(p.maxhp * .32, Math.round(p.maxhp * FIXED.ottar.vini));
-    c.hp = Math.max(1, c.hp - dmg); H.api.log(c, 'danger enemy', `惟尼的一擊砸下（${dmg}）`);
+  if (m.stortus) {
+    const before = m.hp;
+    m.hp = Math.min(m.maxhp, m.hp + Math.round(m.maxhp * FIXED.ottar.regen));
+    g.regenLog = (g.regenLog || 0) + .5;
+    if (g.regenLog >= 12 && m.hp > before) { g.regenLog = 0; sayArt(c, '奧塔爾', '我戰我在', '傷口正以可見的速度合攏'); }
+  }
+  // 惟尼前搖：抬斧期間可喝藥；讀完才砸
+  if (g.viniCast > 0) {
+    g.viniCast -= .5;
+    m.atk = m._atk0 * (g.weakT > 0 ? .55 : .9);
+    if (g.viniCast <= 0) {
+      const dmg = Math.min(p.maxhp * .34, Math.round(p.maxhp * FIXED.ottar.vini * (m.rage ? 1.15 : 1)));
+      c.hp = Math.max(1, c.hp - dmg);
+      H.api.log(c, 'danger enemy', `惟尼的一擊砸下（${dmg}）`);
+    }
+    return;
+  }
+  if (!m.rage && m.hp < m.maxhp * .55) {
+    m.rage = 1; m.rageT = 16; m.atk = m._atk0 * 1.9; m.spd = m._spd0 * 1.35;
+    sayArt(c, '奧塔爾', '戰豬招來', '獸化本能炸開');
+  }
+  if (m.rage) {
+    m.rageT -= .5;
+    if (m.rageT <= 0) {
+      m.rage = 0; m.atk = m._atk0 * .65; m.spd = m._spd0 * .7;
+      sayArt(c, '奧塔爾', '戰豬招來', '餘勁散去，動作一頓');
+      g.weakT = 9;
+    }
+  }
+  if (g.weakT > 0) { g.weakT -= .5; if (!(m.rage)) { m.atk = m._atk0 * .65; m.spd = m._spd0 * .7; } }
+  else if (!m.rage) { m.atk = m._atk0; m.spd = m._spd0; }
+  g.viniT = (g.viniT || 0) + .5;
+  if (g.viniT >= 11 && !(g.weakT > 0) && !(g.viniCast > 0)) {
+    g.viniT = 0; g.viniCast = FIXED.ottar.viniCast;
+    sayArt(c, '奧塔爾', '希爾帝斯・惟尼', '金色纏上斧刃——下一擊要來了');
   }
 }
 function combatTick(c, p) { const g = c.lvGate; if (!g || !g.fight) return; if (g.kind === 'bros') tickBros(c, p); else if (g.kind === 'ryu') tickRyu(c, p); else if (g.kind === 'ottar') tickOttar(c, p); if (living(c).length && (c.hp <= 0 || c.hp <= p.maxhp * .05)) end(c, 'lose'); }
@@ -117,7 +177,7 @@ function begin(c, fromLv) {
   if (!solo(c)) return '這裡擠不下那麼多人。';
   if (c.rival && c.rival.on) return '現在騰不出手。';
   const g = G(c); if (g.fight) return '還在打。';
-  c.mons = []; g.fight = 1; g.fromLv = fromLv; g.kind = gate.kind; g.t0 = Date.now() / 1000; g.artCd = {}; g.comboT = 0; g.windT = 0; g.viniT = 0; g.weakT = 0;
+  c.mons = []; g.fight = 1; g.fromLv = fromLv; g.kind = gate.kind; g.t0 = Date.now() / 1000; g.artCd = {}; g.comboT = 0; g.windT = 0; g.viniT = 0; g.weakT = 0; g.healCast = 0; g.healDmg = 0; g.viniCast = 0; g.regenLog = 0;
   H.api.log(c, 'danger ev', gate.start);
   H.api.log(c, 'sys', '（交手期間：神匠被動、紫套與戰中吸血暫時失效。）');
   let ok = false; if (gate.kind === 'bros') ok = startBros(c).length >= 4; else if (gate.kind === 'ryu') ok = !!startRyu(c); else ok = !!startOttar(c);

@@ -106,4 +106,33 @@ t('冷卻結束再提示', (() => {
 t('琉可開', (() => { const c = mk('h'); c.lv = 5; c.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; c.loc = { f: 34, zone: 'main' }; c.hp = 99999; return LG.begin(c, 5) == null && LG.living(c)[0].n === '琉·璃昂'; })());
 t('奧塔爾可開', (() => { const c = mk('i'); c.lv = 6; c.exc = F.LV_NEED[6] - F.EXC_SOFT_GAP; c.loc = { f: 42, zone: 'main' }; c.hp = 99999; return LG.begin(c, 6) == null && LG.living(c)[0].n === '奧塔爾'; })());
 t('無門檻不溢位', (() => { const c = mk('j'); c.lv = 3; c.exc = 0; F.addExc(c, 9999, '刷'); return c.exc === F.LV_NEED[3]; })());
+t('琉低血開始詠唱', (() => {
+  const c = mk('ryuH'); c.lv = 5; c.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; c.loc = { f: 34, zone: 'main' }; c.hp = 99999;
+  LG.begin(c, 5); const m = LG.living(c)[0]; m.hp = m.maxhp * .3; c.lvGate.healCd = 0;
+  LG.tickRyu(c, E.stats(c));
+  return c.lvGate.healCast > 0 && (c.log || []).some((l) => /諾亞治癒/.test(l.s) && /詠唱/.test(l.s));
+})());
+t('琉詠唱可打斷', (() => {
+  const c = mk('ryuB'); c.lv = 5; c.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; c.loc = { f: 34, zone: 'main' }; c.hp = 99999;
+  LG.begin(c, 5); const m = LG.living(c)[0]; m.hp = m.maxhp * .3; c.lvGate.healCd = 0;
+  LG.tickRyu(c, E.stats(c));
+  const cast0 = c.lvGate.healCast; m.hp -= m.maxhp * .1; // 超過 healBreak
+  LG.tickRyu(c, E.stats(c));
+  return cast0 > 0 && !(c.lvGate.healCast > 0) && (c.log || []).some((l) => /打斷/.test(l.s));
+})());
+t('奧塔爾低血狂化', (() => {
+  const c = mk('otR'); c.lv = 6; c.exc = F.LV_NEED[6] - F.EXC_SOFT_GAP; c.loc = { f: 42, zone: 'main' }; c.hp = 99999;
+  LG.begin(c, 6); const m = LG.living(c)[0]; m.hp = m.maxhp * .5;
+  LG.tickOttar(c, E.stats(c));
+  return m.rage === 1 && (c.log || []).some((l) => /戰豬招來/.test(l.s));
+})());
+t('奧塔爾惟尼有前搖', (() => {
+  const c = mk('otV'); c.lv = 6; c.exc = F.LV_NEED[6] - F.EXC_SOFT_GAP; c.loc = { f: 42, zone: 'main' }; c.hp = E.stats(c).maxhp;
+  LG.begin(c, 6); const m = LG.living(c)[0]; m.hp = m.maxhp; // 不狂化
+  c.lvGate.viniT = 11; c.lvGate.weakT = 0;
+  const hp0 = c.hp; LG.tickOttar(c, E.stats(c));
+  const casting = c.lvGate.viniCast > 0 && c.hp === hp0;
+  while (c.lvGate.viniCast > 0) LG.tickOttar(c, E.stats(c));
+  return casting && c.hp < hp0 && (c.log || []).some((l) => /惟尼/.test(l.s));
+})());
 console.log(`lvgate: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
