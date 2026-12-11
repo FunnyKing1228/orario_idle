@@ -1,3 +1,12 @@
+## 2026-12-11 外部體檢 P0 修復：資安、里維拉市價、定時存檔戰爭、原型鏈檢查
+
+- **對外公開 ID 與登入憑證分離**：新增 `E.pubId`／`H.api.pubId`（單向 SHA-256 短碼），名冊 `pcView`、真人組隊 `coop.js`、團戰／大亂戰 `pcUnit` 改送公開 ID，不再外洩 `tok_*`；`coop.byId` 同時相容 `pubId` 與內部 `c.id`。
+- **防跨站 WebSocket 劫持（CSWSH）**：`server.js` 的 `upgrade` 檢查 `req.headers.origin`（須與 `host` 同源；本機 loopback 無 Origin 仍放行以相容 Node 測試）。
+- **修里維拉每 0.5 秒砸崩全服市價**：`world.js` 的 `priceK(c, name, preview)` 支援預覽模式，`party.js` 的 `riviraView` 改走 `preview=true` 不再扣 `W.mkt`，實際 `rv_sell` 才壓價。
+- **修每 30 秒自動存檔腰斬團戰與清空 PvP 戰報**：`server.js` 區分 `saveAll(false)` 與關機 `saveAll(true)` 傳給 `worldSave`；定時存檔只略過序列化不可存的戰場物件（`w.live.B` / `E.live.R`），不中斷進行中團戰、也不再誤清空 PvP 的 `w.live` 陣列；`worldLoad` 補清異常殘留的壞 `live`。
+- **修寄賣所與公會賣素材原型鏈繞過**：`market.js` 與 `engine.js` `sellMat` 改用 `Object.hasOwn` 檢查庫存，擋掉 `toString`／`valueOf`／`hasOwnProperty` 憑空上架或把法利變 `NaN`。
+- 驗證：`tests_p0sec`（34 項全過）＋ 205 檔（5,007 項斷言）全過。不代重開 8742。
+
 ## 2026-12-11 overnight：地城現象平息 inbox／餘韻（#167）
 
 - 地城現象開打已有 inbox；平息原本只有新聞＋回地面餘韻，地城裡聽不到。

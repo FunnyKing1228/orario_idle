@@ -1164,10 +1164,10 @@ function perkStats(c, o) {
 const keepFrac = (c) => { const d = c.wd; if (!d || !d.god) return 0; return Math.min(.8, (d.god === 'hestia' ? .5 : 0) + .15 * homeLv(c, 'storage')); };
 
 // ---------------- 市場 ----------------
-function priceK(c, name) {
+function priceK(c, name, preview) {
   ensure();
   let k = 1;
-  if (LIVE && W.mkt[name]) { k *= W.mkt[name]; W.mkt[name] = Math.max(.6, W.mkt[name] - .005); }
+  if (LIVE && W.mkt[name]) { k *= W.mkt[name]; if (!preview) W.mkt[name] = Math.max(.6, W.mkt[name] - .005); }
   const g = c.wd && c.wd.god;
   if (g === 'soma') k *= 1.12;
   if (g === 'goibniu' && HARD.test(name)) k *= 1.15;
@@ -3355,7 +3355,7 @@ function arenaEnd(c, won, why) {
 }
 function leaveSpecial(c, why) {
   const x = wx(c), d = wdOf(c);
-  if (x.warWatch) { const w = W.wars.find((y) => y.id === x.warWatch); if (w && w.live) finishLiveWar(w); x.warWatch = null; }
+  if (x.warWatch) { const w = W.wars.find((y) => y.id === x.warWatch); if (w && w.live && w.live.B) finishLiveWar(w); x.warWatch = null; }
   if (x.mlWatch) { require('./melee').tickLive(); const E = require('./melee').S().cur; if (E && E.live) require('./melee').finishLive(E); x.mlWatch = null; }
   if (x.arena) arenaEnd(c, false, why);
   if (d.phK) {
@@ -3370,7 +3370,7 @@ function leaveSpecial(c, why) {
 // ---------------- 鉤子 ----------------
 H.on('init', (c) => { initChar(c); });
 H.on('stats', (c, o) => perkStats(c, o));
-H.on('priceK', (c, name) => priceK(c, name));
+H.on('priceK', (c, name, preview) => priceK(c, name, preview));
 
 H.on('dungeonTick', (c, p) => {
   ensure();
@@ -4112,8 +4112,8 @@ H.on('faint', (c) => {
   x.snap = null;
   if (x.rescue) rescueFail(c, '你倒下了');
   x.help = null; x.offer = null; x.duel = null;
-  if (x.warWatch) { const w = W.wars.find((y) => y.id === x.warWatch); if (w && w.live) { const me = SQ().findUnit(w.live.B, w.live.meId); if (me && me.hp > 0) SQ().dropUnit(w.live.B, w.live.meId, null); w.live.phase = 'field'; } }
-  if (x.mlWatch) { const ML = require('./melee'), E = ML.S().cur; if (E && E.live && E.live.R) { const D = E.live.duels[c.id]; const me = SQ().findUnit(E.live.R, (D && D.meId) || ('pc:' + c.id)); if (me && me.hp > 0) SQ().dropUnit(E.live.R, me.id, null); E.live.phase = 'field'; } }
+  if (x.warWatch) { const w = W.wars.find((y) => y.id === x.warWatch); if (w && w.live && w.live.B) { const me = SQ().findUnit(w.live.B, w.live.meId); if (me && me.hp > 0) SQ().dropUnit(w.live.B, w.live.meId, null); w.live.phase = 'field'; } }
+  if (x.mlWatch) { const ML = require('./melee'), E = ML.S().cur; if (E && E.live && E.live.R) { const D = E.live.duels[c.id]; const me = SQ().findUnit(E.live.R, (D && D.meId) || ('pc:' + A.pubId(c))); if (me && me.hp > 0) SQ().dropUnit(E.live.R, me.id, null); E.live.phase = 'field'; } }
   if (x.arena) arenaEnd(c, false, '在鬥技場倒下了');
   if (c.loc.f === 0) leaveSpecial(c, '倒下了');
 });
@@ -4204,6 +4204,9 @@ H.on('worldLoad', (dir, world) => {
     try { if (W) normalize(W); } catch (e) { console.error('world.json 內容有問題，重新建立世界', e.message); W = null; }
   }
   if (!W) freshWorld();
+  // 清掉異常重開殘留的不可序列化即時戰場物件（PvP 的 w.live 是文字陣列，照常保留）
+  for (const w of W.wars || []) if (w && w.live && !Array.isArray(w.live)) w.live = null;
+  if (W.melee && W.melee.cur && W.melee.cur.live && (!W.melee.cur.live.R || typeof W.melee.cur.live.R.rnd !== 'function')) W.melee.cur.live = null;
   namedSync();
   seedBig();
   ssMig();
@@ -4214,13 +4217,18 @@ H.on('worldLoad', (dir, world) => {
   if (!W.bounties.filter((b) => !b.done).length) for (let i = 0; i < 4; i++) newBounty();
   for (const c of Object.values(world.chars)) initChar(c);
 });
-H.on('worldSave', (dir) => {
-  try { for (const w of (W && W.wars) || []) if (w.live) { try { finishLiveWar(w); } catch (_) { w.live = null; } } } catch (_) { /* */ }
+H.on('worldSave', (dir, _world, closing) => {
+  // 只有關機存檔才收掉進行中的即時戰場；定時存檔只略過序列化，不可中斷團戰或誤刪 PvP 戰報陣列
+  if (closing) {
+    try { for (const w of (W && W.wars) || []) if (w.live && w.live.B && !w.live.done) { try { finishLiveWar(w); } catch (_) { w.live = null; } } } catch (_) { /* */ }
+    try { const ML = require('./melee'), E = ML.S().cur; if (E && E.live && E.live.R && !E.live.done) ML.finishLive(E); } catch (_) { /* */ }
+  }
   if (!W) return;
   const file = path.join(dir, 'world.json');
   try {
     if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak');
-    fs.writeFileSync(file + '.tmp', JSON.stringify(W));
+    const json = JSON.stringify(W, (k, v) => (k === 'live' && v && !Array.isArray(v) && (v.B || v.R) ? undefined : v));
+    fs.writeFileSync(file + '.tmp', json);
     fs.renameSync(file + '.tmp', file);
   } catch (e) { console.error('世界存檔失敗', e.message); }
 });
@@ -5452,7 +5460,7 @@ function massUnits(k, extra) {
     .map((n) => ({ id: n.id, n: n.n, lv: n.lv, tier: npcTier(n), role: n.role || 'front', cmd: !!(cm && cm.id === n.id) }));
   return [...L, ...(extra || [])];
 }
-const pcUnit = (o) => ({ id: 'pc:' + o.id, n: o.name, lv: o.lv || 1, tier: 0, role: PC_ROLE[o.wt] || 'front', pc: true });
+const pcUnit = (o) => ({ id: 'pc:' + A.pubId(o), n: o.name, lv: o.lv || 1, tier: 0, role: PC_ROLE[o.wt] || 'front', pc: true });
 function applyMassResult(w, r, o2) {
   o2 = o2 || {};
   w.mass = { scene: r.scene, mode: w.rule, win: r.win, rounds: r.rounds, strat: r.strat, log: r.log, snaps: r.snaps, acts: r.acts || [], units: r.units, hl: r.hl, mvp: r.mvp, flag: r.flag, at: W.sec };
@@ -5463,7 +5471,7 @@ function applyMassResult(w, r, o2) {
   { const H1 = r.hl.find((h) => h.k === '1vN' && h.n >= 4) || r.hl.find((h) => h.k === 'up' && h.gap >= 2) || r.hl.find((h) => h.k === 'cmdDown');
     const un = (id) => r.units.find((u) => u.id === id) || {};
     if (H1) addNews(H1.k === '1vN' ? `【戰爭遊戲】${un(H1.u).n}（${H1.side === 'a' ? famN(w.a) : famN(w.b)}）一個人擋住了 ${H1.n} 個人。` : H1.k === 'up' ? `【戰爭遊戲】Lv.${un(H1.u).lv} 的${un(H1.u).n}打倒了 Lv.${un(H1.t).lv} 的${un(H1.t).n}！` : `【戰爭遊戲】${un(H1.u).n}突破陣線，打倒了對方的指揮官${un(H1.t).n}。`, 'war');
-    if (o2.c) { const n = r.hl.filter((h) => h.k === 'up' && h.u === 'pc:' + o2.c.id).length; if (n) A.addExc(o2.c, Math.min(3, n), '在戰爭遊戲的亂戰中打倒了高等級的對手'); } }
+    if (o2.c) { const n = r.hl.filter((h) => h.k === 'up' && h.u === 'pc:' + A.pubId(o2.c)).length; if (n) A.addExc(o2.c, Math.min(3, n), '在戰爭遊戲的亂戰中打倒了高等級的對手'); } }
   for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲・${w.ruleN}】雙方全員上場。\n── 指揮與高光 ──\n${hot.join('\n')}\n── 交手片段 ──\n${scenes.length ? scenes.join('\n') : '（這一場幾乎沒留下單人交手紀錄。）'}`, 'ev');
   pcWarEnd(w, r.win === 'b', o2.c || null, r.win === 'b' ? null : w.rule === 'siege' ? `${famN(w.a)}拔下了城上的旗子` : `家人一個接一個倒下了`);
   return r;
@@ -5505,7 +5513,7 @@ function massGo(c, w) {
   return arenaStart(c, 'war', { wid: w.id, fam: w.a, list, mass: 1 });
 }
 function finishLiveWar(w) {
-  const L = w.live; if (!L || L.done) return null;
+  const L = w.live; if (!L || L.done || !L.B) return null;
   while (!L.B.win && L.B.r < SQ().MAX_R) SQ().tickBattle(L.B);
   const r = SQ().closeBattle(L.B);
   L.done = true; w.live = null;
@@ -5918,7 +5926,7 @@ function priceKPreview(c, name) {
 function pcView(c, p) {
   const g = p.wd.god, on = !!p.online, l = p.loc || {};
   const st = !on ? '不在城裡' : l.town ? '在地面' : l.zone === 'arena' ? '在鬥技場' : l.f > 0 ? `B${l.f}` : '在街上';
-  return { id: 'pc:' + p.id, pc: true, me: p.id === c.id, known: true, n: p.name, alias: p.wd.alias || '', fam: famN(g), famK: g, lv: p.lv || 1, tier: 0,
+  return { id: 'pc:' + A.pubId(p), pc: true, me: p.id === c.id, known: true, n: p.name, alias: p.wd.alias || '', fam: famN(g), famK: g, lv: p.lv || 1, tier: 0,
     wt: WD.WEAPN[p.wt] || '', st, dead: false, best: p.maxFloor || 1, mine: g === wdOf(c).god };
 }
 // 成長看得到（使用者 12-09）：這一級的偉業進度、最近幾次升級（第幾天）、三天內升過級

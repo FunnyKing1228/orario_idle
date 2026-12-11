@@ -829,7 +829,7 @@ function craftKeep(c) {
 }
 // 只賣一種素材
 function sellMat(c, name) {
-  const q = (c.mats || {})[name]; if (!q) return '倉庫沒有這個素材。';
+  const q = c.mats && Object.hasOwn(c.mats, name) ? Number(c.mats[name]) || 0 : 0; if (!(q > 0)) return '倉庫沒有這個素材。';
   const v = Math.round(priceOf(name) * q * (1 + stats(c).val) * H.mul('priceK', c, name));
   delete c.mats[name]; c.money += v;
   log(c, 'loot', `【公會】賣掉 ${name} ×${q}，拿到 ${fmt(v)} 法利。`);
@@ -1046,7 +1046,7 @@ function buildCraft(c, k, q, picks, f) {
 }
 function craftGear(c, k, q = 'plain', picks) {
   const g = D.GEAR[k]; if (!g || g.src !== 'craft') return '做不了這個。';
-  if (!D.CRAFT_Q[q]) q = 'plain';
+  if (!Object.hasOwn(D.CRAFT_Q, q)) q = 'plain';
   const SM = require('./smith'), { need } = craftNeed(g, q), cost = SM.craftCost(c, craftNeed(g, q).cost);
   for (const [n, x] of Object.entries(need)) if (((c.mats || {})[n] || 0) < x) return `素材不夠：${n} 要 ${x} 個。`;
   if (c.money < cost) return '工錢不夠。';
@@ -1348,7 +1348,13 @@ function view(c) {
 
 // 剛登錄的冒險者：選完武器、種族後 HP 和精神力是滿的（法杖、精靈的精神力上限比 20 高）
 function topUp(c) { const p = stats(c); c.hp = p.maxhp; if (c.arts) c.arts.mp = p.maxmp; }
-module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
+// 對外公開用的角色 ID（單向雜湊，避免把登入憑證 c.id 透過名冊／組隊／戰報送給其他玩家）
+const crypto = require('crypto');
+function pubId(x) {
+  const raw = x && typeof x === 'object' ? x.id : x;
+  return raw ? 'p_' + crypto.createHash('sha256').update('orario_pub:' + String(raw)).digest('hex').slice(0, 12) : '';
+}
+module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, pubId, lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
   TICK, GRACE, STAT_KEYS, newChar, stats, spdSoftOf, spdOverK, tick, tickChar, goDungeon, toTown, crossingLord, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, monCapOf, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
@@ -1369,7 +1375,7 @@ F.bind({ addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: (
   crew: (c) => PY().CO().crew(c), follower: (c) => PY().CO().follower(c), // 真人組隊：突發事件由隊長觸發、全隊共享
   onAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 給外掛模組用的引擎工具（ARCH.md 第 3 節）
-Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k, opt) => spawnK(c, k, opt), openSpawn, pickUp, giveReward,
+Object.assign(H.api, { addPot: (c, n) => addPot(c, n), log, emit: (s, k) => emit(s, k), rnd: () => rnd(), R, stats, area: areaHere, spawnK: (c, k, opt) => spawnK(c, k, opt), openSpawn, pickUp, giveReward, pubId,
   addExc: F.addExc, toTown, gain, strike, gw, priceOf, fmt, clamp, pick, kill, monAct, playerAct, areaOf: D.areaOf,
   questAct: (c, a) => { if (Q.onAct(c, a)) questReady(c); } });
 // 載入外掛模組（各自用 H.on 註冊）

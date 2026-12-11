@@ -23,7 +23,7 @@ const say = (s) => { try { if (H.api.say) H.api.say('news', '', s); } catch (_) 
 const news = (s, k = 'w') => { try { if (H.api.news) H.api.news(s, k); } catch (_) { /* */ } };
 const ev = (c, type, data) => { try { H.run('coopEvent', c, type, data || {}); } catch (e) { console.error('coopEvent', type, e && e.message); } };
 const TICK = 0.5;
-const byId = (id) => P().chars().find((x) => String(x.id) === String(id)) || null;
+const byId = (id) => P().chars().find((x) => String(x.id) === String(id) || E.pubId(x) === String(id)) || null;
 const grp = (c) => (c && c.coop && G.get(c.coop.g)) || null;
 const lead = (g) => byId(g.lead);
 const mems = (g) => g.mem.map(byId).filter(Boolean);
@@ -379,7 +379,7 @@ function view(c) {
   if (g) {
     const L = lead(g);
     out.co = { id: g.id, lead: L ? L.name : '', me: String(g.lead) === String(c.id), with: !!(L && sameSpot(c, L)),
-      mem: mems(g).map((x) => { const p = E.stats(x); return { id: x.id, n: x.name, lv: x.lv, tier: require('./fun').tier(x), hp: Math.max(0, Math.round(x.hp)), maxhp: p.maxhp, atb: Math.min(1, x.atb || 0), st: x.state, where: where(x), on: !!x.online, npc: npcN(x), lead: String(x.id) === String(g.lead), me: x === c, with: !!(L && sameSpot(x, L)) }; }),
+      mem: mems(g).map((x) => { const p = E.stats(x); return { id: E.pubId(x), n: x.name, lv: x.lv, tier: require('./fun').tier(x), hp: Math.max(0, Math.round(x.hp)), maxhp: p.maxhp, atb: Math.min(1, x.atb || 0), st: x.state, where: where(x), on: !!x.online, npc: npcN(x), lead: String(x.id) === String(g.lead), me: x === c, with: !!(L && sameSpot(x, L)) }; }),
       inv: Object.keys(g.inv).map((id) => (byId(id) || {}).name).filter(Boolean), max: HUMAN_MAX, total: TOTAL_MAX, bodies: bodies(g) };
   }
   const inv = [];

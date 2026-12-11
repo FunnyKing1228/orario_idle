@@ -246,7 +246,7 @@ function go(c) {
   if (!list.length) return '戰場上已經沒有對手了。';
   if (!E.live) openLive(E, [c]);
   const head = list[list.length - 1];
-  const meId = 'pc:' + c.id;
+  const meId = 'pc:' + H.api.pubId(c);
   const holdIds = [meId, ...list.map((e) => e.id)];
   SQ().setHold(E.live.R, holdIds, true);
   E.live.duels[c.id] = { meId, ids: list.map((e) => e.id), lane };
@@ -294,7 +294,7 @@ function applyResult(E, r) {
     const pay = Math.round((won ? ML.payWin : ML.payLose) * (o.lv || 1));
     o.money = (o.money || 0) + pay;
     if (won) { o.ws = o.ws || {}; o.ws.bless = (o.ws.bless || 0) + ML.blessWin; o.invVer = (o.invVer || 0) + 1; }
-    const up = r.hl.filter((h) => h.k === 'up' && h.u === 'pc:' + id).length;
+    const up = r.hl.filter((h) => h.k === 'up' && h.u === 'pc:' + H.api.pubId(id)).length;
     if (up) H.api.addExc(o, Math.min(3, up), '在大亂戰的陣裡打倒了高等級的對手');
     if (P.guest && A.addRep) A.addRep(o, P.k, ML.guestAff);
     const tn = TEAM_N[teamOfFam(P.k, E)] || '';
@@ -423,7 +423,7 @@ function liveFrame(c) {
   tickLive();
   if (!E.live || E.live.done) return null;
   const mine = famOf(c, E) || X().wdOf(c).god;
-  const meId = (E.live.duels[c.id] && E.live.duels[c.id].meId) || (E.pcs[c.id] ? 'pc:' + c.id : null);
+  const meId = (E.live.duels[c.id] && E.live.duels[c.id].meId) || (E.pcs[c.id] ? 'pc:' + H.api.pubId(c) : null);
   const F = SQ().liveRoyalFrame(E.live.R, meId, mine);
   if (F) { F.phase = E.live.phase; F.ruleN = '大亂戰・紅藍'; F.teamN = TEAM_N; }
   return F;

@@ -662,7 +662,7 @@ function rvDeal() {
 // 歌利亞的戰利品不在里維拉賤賣（要留著打造；想賣回地面賣）
 const KEEP = new Set(Object.values(PD.GOLIATH.loot));
 function rvSellable(c) { return Object.entries(c.bag).filter(([name]) => !KEEP.has(name)); }
-function rvSellK(c, name) { return (1 + E.stats(c).val) * H.mul('priceK', c, name) * rvBuyK(); }
+function rvSellK(c, name, preview, val) { return (1 + (val != null ? val : E.stats(c).val)) * H.mul('priceK', c, name, preview) * rvBuyK(); }
 function rivira(c, m) {
   if (!inRivira(c)) return '要在里維拉才能用。';
   const R = PD.RIVIRA, p = E.stats(c);
@@ -681,7 +681,7 @@ function rivira(c, m) {
     case 'rv_sell': {
       let v = c.stones * (1 + p.val) * rvBuyK(), n = c.stoneN;
       const L = rvSellable(c);
-      for (const [name, q] of L) { v += H.api.priceOf(name) * q * rvSellK(c, name); n += q; }
+      for (const [name, q] of L) { v += H.api.priceOf(name) * q * rvSellK(c, name, false, p.val); n += q; }
       if (!n) return '背包裡沒有可以賣的（歌利亞的戰利品不在這裡賣）。';
       v = Math.round(v); c.money += v; c.stones = 0; c.stoneN = 0; for (const [name] of L) delete c.bag[name];
       log(c, 'loot', `里維拉的收購站壓著價收走了 ${n} 件魔石和素材：₣${fmt(v)}（地面的${MOD().buyK ? '七成半' : '六成'}）。「嫌便宜？那你扛回去啊。」`);
@@ -730,7 +730,7 @@ function riviraView(c) {
   const R = PD.RIVIRA, p = E.stats(c), d = rvDeal(), day = today();
   let v = c.stones * (1 + p.val) * rvBuyK();
   const L = rvSellable(c);
-  for (const [name, q] of L) v += H.api.priceOf(name) * q * rvSellK(c, name);
+  for (const [name, q] of L) v += H.api.priceOf(name) * q * rvSellK(c, name, true, p.val);
   const n = c.stoneN + L.reduce((a, [, q]) => a + q, 0), kept = Object.keys(c.bag).filter((k) => KEEP.has(k));
   const rum = []; for (let i = 0; i < 3; i++) rum.push(R.rumors[(day * 5 + i * 7 + (c.id ? String(c.id).length : 0)) % R.rumors.length]);
   return { n: R.n, d: R.d, shops: R.shops, deeper: R.deeper,

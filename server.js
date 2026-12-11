@@ -57,16 +57,25 @@ function save(key) {
     return true;
   } catch (e) { console.error('存檔失敗', key, e.message); }
 }
-function saveAll() {
+function saveAll(closing) {
   for (const k of dirty) if (!world.chars[k] || save(k)) dirty.delete(k);
-  try { H.run('worldSave', DATA_DIR, world); } catch (e) { console.error('世界存檔出錯', e && e.stack || e); errLog(`[世界存檔出錯] ${e && e.stack || e}`); } // 一個模組存檔出錯，不影響角色存檔
+  try { H.run('worldSave', DATA_DIR, world, !!closing); } catch (e) { console.error('世界存檔出錯', e && e.stack || e); errLog(`[世界存檔出錯] ${e && e.stack || e}`); } // 一個模組存檔出錯，不影響角色存檔
 }
-setInterval(() => { try { for (const c of Object.values(world.chars)) if (!c.loc.town || c.online) dirty.add(c.id); saveAll(); } catch (e) { console.error('定時存檔出錯', e && e.stack || e); errLog(`[定時存檔出錯] ${e && e.stack || e}`); } }, 30000);
+setInterval(() => { try { for (const c of Object.values(world.chars)) if (!c.loc.town || c.online) dirty.add(c.id); saveAll(false); } catch (e) { console.error('定時存檔出錯', e && e.stack || e); errLog(`[定時存檔出錯] ${e && e.stack || e}`); } }, 30000);
 
 // ---------------- 身分：Tailscale 查連進來的裝置；本機測試用瀏覽器的 token ----------------
 const TS = ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', 'tailscale'];
+const isLoopback = (ip) => /^(127\.|::1$|::ffff:127\.)/.test(ip || '');
+function originOk(req) {
+  const o = req.headers.origin;
+  if (!o) return isLoopback(req.socket && req.socket.remoteAddress);
+  try {
+    const u = new URL(o);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.host.toLowerCase() === String(req.headers.host || '').toLowerCase();
+  } catch (_) { return false; }
+}
 function whois(ip, cb, i = 0) {
-  if (i >= TS.length || /^(127\.|::1$|::ffff:127\.)/.test(ip)) return cb(null);
+  if (i >= TS.length || isLoopback(ip)) return cb(null);
   execFile(TS[i], ['whois', '--json', ip], { timeout: 4000 }, (e, out) => {
     if (e) return whois(ip, cb, i + 1);
     try { cb('ts_' + JSON.parse(out).Node.StableID); } catch (_) { cb(null); }
@@ -92,7 +101,7 @@ const wss = new WebSocketServer({ noServer: true });
 const servers = String(HOST).split(',').map((h) => h.trim()).filter(Boolean).map((h) => {
   const sv = http.createServer(handler);
   sv.on('upgrade', (req, sock, head) => {
-    if (req.url.split('?')[0] !== '/ws') return sock.destroy();
+    if (req.url.split('?')[0] !== '/ws' || !originOk(req)) { sock.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return sock.destroy(); }
     wss.handleUpgrade(req, sock, head, (ws) => wss.emit('connection', ws, req));
   });
   return { h, sv };
@@ -319,7 +328,7 @@ setInterval(() => {
 }, E.TICK * 1000);
 
 for (const { h, sv } of servers) sv.listen(PORT, h, () => console.log(`歐拉麗・文字掛機版：http://${h}:${PORT}/  （存檔：${DATA_DIR}）`));
-const bye = (code = 0) => { try { for (const c of Object.values(world.chars)) dirty.add(c.id); saveAll(); } catch (e) { console.error('關機存檔出錯', e && e.stack || e); } process.exit(code); };
+const bye = (code = 0) => { try { for (const c of Object.values(world.chars)) dirty.add(c.id); saveAll(true); } catch (e) { console.error('關機存檔出錯', e && e.stack || e); } process.exit(code); };
 process.on('SIGINT', () => bye(0)); process.on('SIGTERM', () => bye(0));
 // 最後一道保險：還是有沒接住的錯，先把所有人存檔再結束（不然最多丟 30 秒的進度）
 let dying = false;
