@@ -62,6 +62,7 @@ function dock(sc, day) {
   if (sc.stu.length) A.addNews(`【學區】上次的學生也回來了：${sc.stu.map((s) => s.n).join('、')}——個子都長高了。`, 'w');
   for (let i = 0; i < SCH.n * 3 && sc.stu.length < SCH.n; i++) { const x = newStudent(); if (!sc.stu.some((y) => y.n === x.n)) sc.stu.push(x); } // 同一船不要撞名
   A.addNews(`【學區】${A.pick(LINES.dock)}這次停 ${SCH.stay} 天。`, 'w', true);
+  schDockNotify(sc);
   visitDay(sc, day);
 }
 function leave(sc, day) {
@@ -129,6 +130,23 @@ function onDay(day) {
   A.W.ver++;
 }
 H.on('worldDay', (day) => onDay(day));
+// 學區靠岸：有眷族的人 inbox；地面當場氣氛；地城錯過的回地面再走 schDockMood（只敘事；接待／點數照舊）
+function schDockNotify(sc) {
+  const A = X();
+  for (const c of A.chars()) {
+    if (!A.wdOf(c).god) continue;
+    A.inbox(c, `【學區】學區的船靠岸了！學生們在港口下船，會到各個眷族參訪——這次停 ${SCH.stay} 天。`, 'sys ev');
+    if (c.loc && c.loc.town) schDockMood(c);
+  }
+}
+// 靠岸期間第一次回地面／靠岸時在地面：港口一句（每屆一次）
+function schDockMood(c) {
+  const sc = S(); if (!sc || sc.st !== 'dock') return;
+  if (!c || !c.loc || !c.loc.town) return;
+  if (c.schDockYr === sc.yr) return;
+  c.schDockYr = sc.yr;
+  H.api.log(c, 'sys', '【學區】港口的纜繩還在晃。制服袖子捲起的學生們拖著行李往大街走，有人抬頭盯著巴別塔看了很久。');
+}
 // 學區祭開幕：有眷族的人 inbox；地面當場氣氛；地城錯過的回地面再走 schFestMood（只敘事；點數／胸針照舊）
 function schFestNotify(sc) {
   const A = X();
@@ -146,7 +164,7 @@ function schFestMood(c) {
   c.schFestYr = sc.yr;
   H.api.log(c, 'sys', '【學區祭】港邊攤販的燈從船舷一路掛到大街。學生們把制服袖子捲起來，在烤串攤和展示牌之間穿梭。');
 }
-H.on('town', (c) => { schFestMood(c); schLeaveEcho(c); });
+H.on('town', (c) => { schDockMood(c); schFestMood(c); schLeaveEcho(c); });
 
 function host(c, id, k) {
   const A = X(), sc = S(), { day } = A.clock();
@@ -415,4 +433,4 @@ function festShow(c) {
 }
 H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : m.a === 'sch_show' ? festShow(c) : undefined));
 
-module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock, schFestMood, schLeaveEcho, schFestNotify };
+module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock, schFestMood, schLeaveEcho, schFestNotify, schDockNotify, schDockMood };
