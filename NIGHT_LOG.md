@@ -1,3 +1,12 @@
+## 2026-12-12 遊戲系統與 QA 審查修復（Bug 止血＋3 項平衡）
+
+- **經濟與刷寶漏洞**：`smith.js` 禁自接單、修正詞條帶數驗證、委託成品刪 `cost` 阻斷套利印鈔；`world.js` 地面暈倒（`f === 0`）不再觸發 `keepFrac` 避免複製魔石；`priest.js` `smite` 與 `arts.js` `g_wall` 反傷打死共用王改走 `BO.defeat`（不再殭屍復活刷寶）。
+- **多人／樓層主／大亂戰／token 補漏**：`boss.js`/`raidboss.js` `join` 改原地修改 `c.mons` 修 Co-op 打歌利亞無法出手；`world.js` 倒下進 `mlWatch`/`warWatch` 不再立刻觸發 `leaveSpecial` 終結全服大亂戰；`pexpView` 與護送好友清單改用 `pubId`（並修 Co-op 護送交接）。
+- **隱藏關與 Lv.6 成長**：`fun.js` `GATE` 補 `[61, 6]` 修 Lv.6 在 B61–70 偉業被錯砍 75%；`arts.js`/`engine.js` 實作 `noFlee`、`f===0` 禁逃、`lvGate.fight` 阻擋雜怪／切區／戰中點流派；`lvgate.js` 修琉精神回氣死碼、奧塔爾疲勞 0.5 秒立刻再狂暴、補擋飾品／分支／魔吸三處吸血，並依暴擊／穿透分級 `buildK`（`regenDps` 0.12→0.07）讓坦／法構築能過關。
+- **戰鬥與邊界 Bug**：`branches.js` 開放打共用王、`boss`/`raidboss` 補毒 DoT、修 `dealK` 傳 `p` 與先驗條件再扣 CD；`priest.js` 修 `p_cap` 不扣滿血隊友、修 `p_revive` 可從 `P.gone` 拉人；`party.js` 修隊友斷招傳物件不印 `undefined`；`spellinstinct.js` 計入 `spChantK`／`c_ultra`；B68 鐵拳 `quake` 第三拳可觸發；`items.js` 補齊 B63–70 裝備前綴不出現 `undefined`；`accfx.js` 快取加 `invVer`；`fun.js` `devPick` 改計數器不丟發展能力。
+- **使用者拍板平衡**：`engine.js` `pow()` 計入 `matk`＋魔力不吃重武 `gk`＋校準 `data.js` `staff.gk=0.98`／`heavy.gk=1.38`（8h 模擬法杖 Σ600–622、大劍 Σ710–759 皆穩在 772 紅線內）；`fun.js` 打倒中層正常 `minotaur` 也能解鎖「英雄願望」不再永久錯過。
+- 驗證：`tests_qa_fixes`（33 項）＋ `tests_idleak`（7 項）＋ 全套 207 檔（5,045+ 項斷言）全過。不代重開 8742。
+
 ## 2026-12-11 外部體檢 P0 修復：資安、里維拉市價、定時存檔戰爭、原型鏈檢查
 
 - **對外公開 ID 與登入憑證分離**：新增 `E.pubId`／`H.api.pubId`（單向 SHA-256 短碼），名冊 `pcView`、真人組隊 `coop.js`、團戰／大亂戰 `pcUnit` 改送公開 ID，不再外洩 `tok_*`；`coop.byId` 同時相容 `pubId` 與內部 `c.id`。

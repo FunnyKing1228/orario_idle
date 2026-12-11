@@ -11,7 +11,7 @@ const KEYS = Object.keys(CAP);
 // 身上這幾個詞條的總和（照裝備 id 快取）
 function acc(c) {
   if (!c || !c.eq) return null;
-  const key = Object.values(c.eq).map((it) => (it ? it.id + ':' + (it.plus || 0) : '')).join(',');
+  const key = (c.invVer || 0) + '|' + Object.values(c.eq).map((it) => (it ? it.id + ':' + (it.plus || 0) : '')).join(',');
   if (c._accK === key) return c._acc;
   let o = null;
   for (const it of Object.values(c.eq)) for (const l of (it && it.lines) || []) if (CAP[l.s]) { o = o || {}; o[l.s] = (o[l.s] || 0) + l.v; }
@@ -24,6 +24,7 @@ const strong = (m) => !!(m && (m.rare || m.elite || m.boss || m.ext || m.lord ||
 
 H.on('dealK', (c, m) => { const A = acc(c); return A && A.vsStrong && strong(m) ? 1 + A.vsStrong : undefined; });
 H.on('dealt', (c, m, d, o) => {
+  if (c.lvGate && c.lvGate.fight) return;
   const A = acc(c); if (!A || !A.leech || !(d > 0)) return;
   const mx = (o && o.p && o.p.maxhp) || E().stats(c).maxhp;
   c.hp = Math.min(mx, c.hp + d * A.leech);

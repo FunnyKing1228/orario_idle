@@ -386,6 +386,8 @@ function onKill(c, m) {
     addExc(c, first ? firstVictory(c, 1, 6) : 6, first ? '首次在上層打倒了牛頭人' : '在上層打倒了牛頭人');
     X.emit(`${c.name} 在 B${f} 打倒了牛頭人！`);
   }
+  // 補救：若 Lv1 沒改逃跑設定就升級，打倒中層正常牛頭人也能解鎖「英雄願望」（不再永久錯過）
+  if (m.k === 'minotaur' && !(c.cnt.mino >= 1)) cnt(c, 'mino');
   if (m.k === 'dragon') addExc(c, 2, '打倒幼龍');
   // 瀕死獲勝：打倒最後一隻時 HP 不到 15%（10 分鐘最多一次）
   const p = X.stats(c);
@@ -443,7 +445,7 @@ function levelUp(c) {
   c.baseL[c.lv] = {};
   for (const k of Object.keys(c.base)) { c.base[k] += c.st[k]; c.baseL[c.lv][k] = c.st[k]; c.st[k] = 0; c.pend[k] = 0; }
   c.exc = 0; c.lv++; c.lvHinted = false;
-  c.devPick = true;
+  c.devPick = (c.devPick === true ? 1 : (Number(c.devPick) || 0)) + 1;
   X.log(c, 'feat lvup', `✦✦ 主神的手停了下來。「……恭喜你。升級了——Lv.${c.lv}。」`);
   X.log(c, 'feat', '能力值歸零。練過的都還在身上（攻擊、防禦、HP ×1.2）。選一個發展能力。');
   X.emit(`${c.name} 升到了 Lv.${c.lv}！`);
@@ -451,9 +453,10 @@ function levelUp(c) {
   require('./hooks').run('levelUp', c);
 }
 function pickDev(c, k) {
-  if (!c.devPick) return '現在不能選發展能力。';
+  const left = c.devPick === true ? 1 : (Number(c.devPick) || 0);
+  if (left <= 0) return '現在不能選發展能力。';
   if (!DEV[k] || c.dev.includes(k)) return '不能選這個。';
-  c.dev.push(k); c.devPick = false;
+  c.dev.push(k); c.devPick = left > 1 ? left - 1 : false;
   X.log(c, 'feat', `發展能力「${DEV[k].n}」出現在你的恩惠上。（${DEV[k].d}）`);
   return null;
 }
@@ -461,7 +464,7 @@ function pickDev(c, k) {
 // 中層的關口：Lv 不夠找不到往 B13 的樓梯（自己一個人走）
 // 公會的等級門檻（DEEP_PLAN.md）：B13 要 Lv2、B19 要 Lv3、B37 要 Lv4、B49 要 Lv5
 // 遠征中（c.solo）：不硬擋——給低等新人練手機會；結束後 soloBack 還原個人進度
-const GATE = [[49, 5], [37, 4], [19, 3], [13, MID_LV]];
+const GATE = [[61, 6], [49, 5], [37, 4], [19, 3], [13, MID_LV]];
 const needLv = (f) => (GATE.find(([g]) => f >= g) || [0, 1])[1];
 const stairLocked = (c, f) => !c.solo && (c.lv || 1) < needLv(f + 1);
 

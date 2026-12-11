@@ -392,7 +392,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
     }
   }
   if (o.basic && !o.noGain && has(c, 's_flow')) { a.mp = Math.min(p.maxmp, a.mp + M(c, 's_flow')); X(c, 's_flow'); }
-  if (o.drain) c.hp = Math.min(p.maxhp, c.hp + d * o.drain);
+  if (o.drain && !(c.lvGate && c.lvGate.fight)) c.hp = Math.min(p.maxhp, c.hp + d * o.drain);
   if (reso && m.hp > 0 && c.mons.includes(m)) { X(c, 's_cap'); strike(c, p, m, .8 * M(c, 's_cap'), `劍上的${ELEM[infEl]}共鳴，追擊`, false, { mag: 1, el: infEl, noGain: 1, noAct: 1 }); } // 12-09：以前沒累積熟練度、倍率也沒照熟練度
   if (m.hp <= 0 && c.mons.includes(m)) { // 追擊（共鳴、分支的影子）可能已經先把牠打倒了：不重複結算
     if (o.spell && X(c, 's_echo')) a.mp = Math.min(p.maxmp, a.mp + (o.spellMp || 0) * .5 * M(c, 's_echo'));
@@ -492,7 +492,7 @@ function usable(c, p, act, tg) {
     case 'attack': return !!tg;
     case 'guard': return !on(c.arts.st, 'guard') && !on(c.arts.st, 'roar') && !has(c, 'b_ks_thirst');
     case 'potion': return c.potions > 0 && c.hp < p.maxhp && !(madOn(c, p) && c.hp >= p.maxhp * .25);
-    case 'flee': return !madOn(c, p) && !c.arts.corner;
+    case 'flee': return !madOn(c, p) && !c.arts.corner && !(c.loc && c.loc.f === 0) && !(c.lvGate && c.lvGate.fight) && !(c.mons || []).some((m) => m && m.noFlee);
     case 'taunt': return !!c.mons.length && !(c.arts.cd.taunt > 0) && (PA().alive(c).length > 0 || c.mons.some((m) => m.ext || m.co) || !!(c.wd && c.wd.esc && c.wd.esc.on));
   }
   const [t, k] = act.split(':');
@@ -664,6 +664,7 @@ function tryAutoPot(c, p) {
   return true;
 }
 function flee(c, p) {
+  if ((c.loc && c.loc.f === 0) || (c.lvGate && c.lvGate.fight) || (c.mons || []).some((m) => m && m.noFlee)) return;
   const t = E.areaHere(c).t || '';
   const kite = has(c, 'r_kite') && rnd() < M(c, 'r_kite'); if (kite) X(c, 'r_kite');
   const ok = kite || rnd() < clamp(.45 + ({ spring: .4, '': .3, mist: .2 }[t] ?? .1) + (p.spd - Math.max(...c.mons.map((m) => m.spd), 0)) / 120, .2, .95);
@@ -1141,7 +1142,11 @@ function hitPlayer(c, m, p, rel, o) {
   // 反擊、反彈（連擊只在第一下觸發，避免刷爆）
   if (first && guard && has(c, 'g_wall') && c.mons.includes(m)) {
     const rf = Math.min(m.hp, Math.round(raw / k * .3 * M(c, 'g_wall')));
-    if (rf > 0) { m.hp -= rf; log(c, 'me hit', `姿態把 ${fmt(rf)} 點傷害彈回給 ${m.n}。`); if (m.hp <= 0) E.kill(c, m); }
+    if (rf > 0) {
+      m.hp -= rf; PA().onPlayerHit(c, m, rf);
+      log(c, 'me hit', `姿態把 ${fmt(rf)} 點傷害彈回給 ${m.n}。`);
+      if (m.hp <= 0) { if (m.ext) BO().defeat(c, null); else E.kill(c, m); }
+    }
   }
   if (first && blk && has(c, 'g_block') && c.mons.includes(m)) { X(c, 'g_block'); strike(c, p, m, .6 * M(c, 'g_block'), '用盾頂回去', false, { gk: .5, int: 1, noAct: 1 }); }
   // 影盾：格擋成功 → 閃到背後刺一刀（3 秒一次）
@@ -1479,6 +1484,7 @@ function nodeWhy(c, sn, k) {
   return null;
 }
 function learnNode(c, k) {
+  if (c.lvGate && c.lvGate.fight) return '交手中不能臨時更動流派。';
   const N = NODE[k]; if (!N) return '沒有這個節點。';
   const a = c.arts;
   if (a.sn[k]) return '已經學會了。';

@@ -128,7 +128,7 @@ function gearSum(c) {
 }
 const gearFx = gearSum;
 const potHeal = (p) => Math.round((D.POTION.flat + p.maxhp * D.POTION.pct) * (1 + p.potK));
-const pow = (u) => u.atk * 1.5 + u.def * 2 + u.maxhp * .15 + u.spd * .05;
+const pow = (u) => Math.max(u.atk, u.matk || 0) * 1.5 + u.def * 2 + u.maxhp * .15 + u.spd * .05;
 
 // ---------------- 紀錄 ----------------
 // merge：一樣的句子 60 秒內又來，就把前一行改成「（×N）」移到最下面，不再多寫一行（PLAYTEST D10）
@@ -185,7 +185,8 @@ function gain(c, k, base, ratio) {
   const cur = c.st[k] + c.pend[k];
   if (cur >= 999) return;
   // ratio² 地板 .05：過強一刀秒仍有下限；軟頂 1250／地板 .22：400–500 段別再貼死（前中期 cur 低時幾乎不變）
-  const g = GAIN_K * base * clamp(ratio * ratio, .05, 2.5) * Math.max(.22, 1 - cur / 1250) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1) * (D.WTYPE[gw(c).t].gk || 1) * lvGK(c.lv) * H.mul('gainK', c, k); // gainK：種族的成長偏重（race.js）。gk：四種武器 8 小時的成長拉平（sim 校準）
+  const wgk = D.WTYPE[gw(c).t].gk || 1;
+  const g = GAIN_K * base * clamp(ratio * ratio, .05, 2.5) * Math.max(.22, 1 - cur / 1250) * PY().gainK(c, k) * (c.loc && c.loc.zone === 'den' ? DEN_GK : 1) * (k === 'mag' ? Math.min(1, wgk) : wgk) * lvGK(c.lv) * H.mul('gainK', c, k); // gainK：種族的成長偏重（race.js）；魔力不吃重武器 1.5× gk 紅利
   c.pend[k] = Math.min(999 - c.st[k], c.pend[k] + g);
   // 全身鍛鍊：身體能力（力、耐、靈、敏）的成長，有一部分會分給落後太多的身體能力（不到最高的 40%）。
   // 落後越多分得越多；總量從係數扣回來（GAIN_K 跟著調），所以不會比較快，只是比較平均。
@@ -362,7 +363,7 @@ function explore(c, f, pts) {
   c.explore[f] = (c.explore[f] || 0) + pts;
   if (F.stairLocked(c, f) && c.explore[f] >= D.exploreNeed(f)) {
     c.explore[f] = D.exploreNeed(f) - 1;
-    const need = F.needLv(f + 1), seg = { 2: '中層', 3: '更深的地方', 4: '深層', 5: '最深處' }[need] || '下面';
+    const need = F.needLv(f + 1), seg = { 2: '中層', 3: '更深的地方', 4: '深層', 5: '最深處', 6: '更深淵的無圖地帶' }[need] || '下面';
     if ((c.gateHint || (c.midHint ? 2 : 0)) < need) { c.gateHint = need; c.midHint = true; log(c, 'sys', `你找到了往${seg}的樓梯，但公會規定 Lv.${need} 以上才能下去。`); }
     return;
   }
@@ -506,8 +507,9 @@ function basicAttack(c, p, tg, o = {}) {
   if (t === 'sword' && others.length) { if (third) for (const m of others) strike(c, p, m, .6, '順勢一掃', true, side); else strike(c, p, others[0], .5, '順勢帶到', true, side); }
   // 弓：連射旁邊一隻（×0.35，弱於劍），第三下箭雨掃全部（×0.5）——雙手、沒有推條，靠連射換輸出
   if (t === 'bow' && others.length) { if (third) for (const m of others) strike(c, p, m, .5, '的箭雨掃中', true, side); else strike(c, p, others[0], .35, '連射出第二箭，打中', true, side); }
-  // 拳：第三下餘波掃到旁邊一隻（×0.35）——沒有每下範圍，靠連打節奏
+  // 拳：第三下餘波掃到旁邊一隻（×0.35）；裝備「震地」神匠拳套（隕鐵林的鐵拳）也能觸發震地
   if (t === 'fist' && third && others.length) strike(c, p, others[0], .35, '的餘拳掃到', true, side);
+  if (fistFin && PAS(c, 'quake') && c.mons.length) { const st = PASe(c, 'quake2') ? 2.5 : 1.5; for (const m of [...c.mons]) AR().applyM(c, p, m, 'stun', st, null, 1); log(c, 'me hit', '地面被震裂了，怪物們站不穩（震地）！', 1); }
   // 大劍：每下的餘勁波及其他全部（×0.4）
   if (t === 'heavy' && others.length) for (const m of others) strike(c, p, m, .4, '的餘勁波及', true, side);
   // 影分身：每第三下（進化：每第二下 ×1.0），影子在另一隻（沒有就同一隻）身上重複一次
@@ -594,7 +596,7 @@ function tickChar(c, now) {
     const m = spawn(c, z0.lord); if (m) { m.lord = c.loc.f; log(c, 'danger', `${(D.LORDS[c.loc.f] || {}).wake || '整個巢都在動。'}樓層主「${m.n}」抬起了頭。`); emit(`${c.name} 在 B${c.loc.f} 挑戰樓層主「${m.n}」。`); }
   }
   // 怪潮：每隔一陣子一整波怪湧過來（不管上限）
-  const duel = !!(c.rival && c.rival.on); // 黑角的一對一：旁邊的怪不會來湊熱鬧（怪潮也一樣）
+  const duel = !!(c.rival && c.rival.on) || !!(c.lvGate && c.lvGate.fight); // 黑角與隱藏關的一對一：旁邊的怪和怪潮不會來湊熱鬧
   if (z0.tide && c.hunt && !duel && c.state === 'hunt' && !F.paused(c)) {
     c.tideIn = (c.tideIn == null ? z0.tide : c.tideIn) - TICK;
     if (c.tideIn <= 0) { c.tideIn = z0.tide * (.7 + rnd() * .6); log(c, 'danger', '地平線上揚起沙塵——怪潮來了！'); for (let i = 0; i < 3; i++) spawn(c); }
@@ -757,6 +759,7 @@ function arriveTown(c, fainted) {
 function goDungeon(c, f, zone) {
   f = Math.floor(Number(f));
   if (c.trip) return '正在移動中。';
+  if (c.lvGate && c.lvGate.fight) return '交手中不能離開這裡（要放棄請直接回地面）。';
   { const blk = H.first('dunBlock', c); if (blk) return blk; }
   if (!(f >= 1 && f <= c.maxFloor)) return '還不能去那一層。';
   if (!D.FLOORS[f].areas.some((a) => a.k === zone)) return '沒有這個區域。';
@@ -781,6 +784,7 @@ function toTown(c, fainted) {
   if (c.arts) c.arts.king = 0; // 不退之王：回地面歸零
   if (fainted) { arriveTown(c, true); return null; } // 倒下仍可被抬回地面
   if (c.trip) return '正在移動中。';
+  if (c.lvGate && c.lvGate.fight) return '交手中不能離開這裡（要放棄請直接回地面）。';
   if (c.loc.town) return '你已經在地面上了。';
   const from = c.loc.f || 0;
   const gate = crossingLord(from, 0);

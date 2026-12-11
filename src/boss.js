@@ -73,8 +73,9 @@ function parts() { return P.chars().filter((c) => inHall(c) && c.state === 'hunt
 const say = (L, cls, s) => { for (const c of L) log(c, cls, s); };
 
 function join(c) {
-  c.mons = c.mons.filter((m) => !(m.ext && !m.bf));
-  c.mons.unshift(M);
+  // 原地修改陣列，避免真人組隊共用的 g.mons 脫鉤後被 CO().endTick() 洗回空陣列
+  for (let i = c.mons.length - 1; i >= 0; i--) if (c.mons[i] && c.mons[i].ext && !c.mons[i].bf) c.mons.splice(i, 1);
+  if (!c.mons.includes(M)) c.mons.unshift(M);
   if (!S.fight) S.fight = { start: P.now(), t: 0, dmg: {}, who: {}, last: null, wipe: 0 };
   const first = !S.fight.who[c.id];
   S.fight.who[c.id] = c.name;
@@ -172,7 +173,7 @@ function tick() {
   // 狀態：流血、燃燒（算給上狀態的人）、暈眩、緩速、破甲
   const st = M.st;
   let dot = 0, by = null;
-  for (const k of ['bleed', 'burn']) if (on(st, k)) { dot += st[k].d * (st[k].n || 1) * TICK; by = by || st[k].by; }
+  for (const k of ['bleed', 'burn', 'poison']) if (on(st, k)) { dot += st[k].d * (st[k].n || 1) * TICK; by = by || st[k].by; }
   for (const k of Object.keys(st)) { st[k].t -= TICK; if (st[k].t <= 0) delete st[k]; }
   if (M.sti > 0) M.sti -= TICK;
   if (dot > 0) {

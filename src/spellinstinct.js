@@ -11,16 +11,19 @@ function needInfuse(c) {
     && !hasBuff(c, 'infuse')
     && (c.mons || []).some(m => m.hp > 0);
 }
-// 粗估傷害／時間；弱點加成。只在可放的咒裡比較。
-function spellScore(k, p, n, tg) {
+// 粗估傷害／時間（含詠唱威力補償 spChantK 與 c_ultra 瞬發）；弱點加成。只在可放的咒裡比較。
+function spellScore(k, p, n, tg, c) {
   const S = SPELLS[k]; if (!S || !(S.k > 0)) return 0;
   const base = (p.matk || 0) + 8;
-  let mult = S.k * (S.t === 'aoe' ? Math.max(1, n) : 1);
+  const chRaw = S.ch || 0;
+  const ck = 1 + Math.min(4, Math.max(0, chRaw)) * .35; // 對齊 arts.spChantK
+  let mult = S.k * ck * (S.t === 'aoe' ? Math.max(1, n) : 1);
   if (S.el && tg) {
     if ((tg.weak || []).includes(S.el)) mult *= 1.5;
     else if ((tg.resist || []).includes(S.el)) mult *= .5;
   }
-  const time = Math.max(S.ch || 0, S.ch === 0 ? .55 : 1);
+  const chEff = c && hasNode(c, 'c_ultra') && chRaw <= 2 ? 0 : chRaw;
+  const time = Math.max(chEff, chEff === 0 ? .55 : 1);
   return (base * mult) / time;
 }
 function pickSpell(c, p, tg, usable, n, wt = 'staff') {
@@ -34,7 +37,7 @@ function pickSpell(c, p, tg, usable, n, wt = 'staff') {
     if (!S || !['hit', 'aoe'].includes(S.t)) continue;
     if (S.t === 'aoe' && n < aoeMin(S)) continue;
     if (!usable('spell:' + k, tg)) continue;
-    const s = spellScore(k, p, n, tg);
+    const s = spellScore(k, p, n, tg, c);
     if (s > bestS) { bestS = s; best = k; }
   }
   return bestS > basic * bar ? best : null;

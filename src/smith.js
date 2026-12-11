@@ -119,7 +119,7 @@ function odPost(c, m) {
   if (c.money < pay) return `工錢 ₣${X.fmt(pay)} 不夠。`;
   for (const [n, x] of Object.entries(need)) { c.mats[n] -= x; if (!c.mats[n]) delete c.mats[n]; }
   c.money -= pay;
-  const picks = (Array.isArray(m.p) ? m.p : []).map(String).filter((s) => I.AFFIX[s] && I.AFFIX[s].slots.includes(g.slot)).slice(0, 3);
+  const picks = (Array.isArray(m.p) ? m.p : []).map(String).filter((s) => I.affOk(s, g.slot, g.b)).slice(0, 3);
   const M = MK().M; M.oseq = (M.oseq || 0) + 1;
   ods().push({ id: M.oseq, by: c.id, bn: c.name, k, q, picks, pay, mats: need, f: c.maxFloor || 1, at: Date.now() });
   MK().bump();
@@ -147,8 +147,10 @@ function odTake(c, m) {
   if (!has(c, 'smith')) return '只有恩惠上有「鍛冶」的人能接打造委託。';
   if (!c.loc.town || c.trip) return '要在地面才能打（爐子在工坊）。';
   const o = ods().find((x) => x.id === Number(m.id)); if (!o) return '這張委託已經被接走了。';
+  if (!o.npc && o.by === c.id) return '不能接自己貼的委託（自己打請直接去工坊訂做）。';
   MK().M.orders = ods().filter((x) => x !== o);
   const it = E().buildCraft(c, o.k, o.q, o.picks, o.f);
+  delete it.cost; // 委託成品不帶商店原價，避免買賣雙方套利印鈔
   c.money += o.pay;
   const pk = o.picks.length ? `（指定的${o.picks.slice(0, smithPicks(c)).map((s) => I.AFFIX[s].n).join('、') || '屬性你還做不到'}）` : '';
   if (o.npc) X.log(c, 'loot', `【委託】你替${o.bn}打好了${odName(o)}${pk}，對方很滿意。工錢 ₣${X.fmt(o.pay)}。`);

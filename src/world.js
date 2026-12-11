@@ -2311,10 +2311,11 @@ function escEcho(c) {
 function escHand(c, toId) {
   const d = wdOf(c), e = d.esc; if (!e) return '沒有護衛委託。';
   if (c.loc.town || c.trip) return '要在地下城裡才能交接。';
-  const o = chars().find((x) => x.id === toId); if (!o || o === c) return '找不到對方。';
+  const o = chars().find((x) => x.id === toId || A.pubId(x) === toId); if (!o || o === c) return '找不到對方。';
   if (!o.loc || o.loc.town || o.trip || o.loc.f !== c.loc.f) return '對方要跟你在同一層。';
   if (wdOf(o).esc) return '對方已經有護衛了。';
-  const sameParty = !!(c.party && (c.party.ids || []).includes(o.id)) || !!(o.party && (o.party.ids || []).includes(c.id));
+  const gCo = require('./coop').grp(c), sameCoop = !!(gCo && gCo === require('./coop').grp(o));
+  const sameParty = sameCoop || !!(c.party && (c.party.ids || []).includes(o.id)) || !!(o.party && (o.party.ids || []).includes(c.id));
   const a = pexpOf(c), b = pexpOf(o), samePexp = !!(a && b && a === b);
   if (!sameParty && !samePexp) return '只能交給同行的朋友（組隊或同遠征）。';
   wdOf(o).esc = { ...e, away: 0, awayT: 0 }; d.esc = null; d.ver++; wdOf(o).ver++;
@@ -3356,7 +3357,13 @@ function arenaEnd(c, won, why) {
 function leaveSpecial(c, why) {
   const x = wx(c), d = wdOf(c);
   if (x.warWatch) { const w = W.wars.find((y) => y.id === x.warWatch); if (w && w.live && w.live.B) finishLiveWar(w); x.warWatch = null; }
-  if (x.mlWatch) { require('./melee').tickLive(); const E = require('./melee').S().cur; if (E && E.live) require('./melee').finishLive(E); x.mlWatch = null; }
+  if (x.mlWatch) {
+    const ML = require('./melee'); ML.tickLive();
+    const E = ML.S().cur;
+    // 只有場上沒有其他玩家還在決鬥時才收掉大亂戰，避免一人退場直接終結全服大亂戰
+    if (E && E.live && !Object.entries(E.pcs || {}).some(([id, p]) => id !== c.id && p && p.st === 'in')) ML.finishLive(E);
+    x.mlWatch = null;
+  }
   if (x.arena) arenaEnd(c, false, why);
   if (d.phK) {
     const tier = clamp(c.maxFloor || 1, 1, D.MAX_FLOOR), k = d.god === 'ganesha' ? 1.5 : 1;
@@ -3694,7 +3701,7 @@ function pexpStart(c, to, sup, corpsN, kit, ids, cx) { // ids：指定後援隊�
 }
 // 加入朋友的遠征（可以順便捐補給）
 function pexpJoin(c, id, sup) {
-  const d = wdOf(c), L = charById(String(id)), x = L && wdOf(L).pexp;
+  const d = wdOf(c), sid = String(id), L = charById(sid) || chars().find((o) => A.pubId(o) === sid) || null, x = L && wdOf(L).pexp;
   if (!c.loc.town) return '要在地面才能加入遠征。';
   if (d.pexp) return '你已經在一支遠征裡了。';
   if ((c.lv || 1) < PEXP.minLv) return `要 Lv.${PEXP.minLv} 才能參加遠征。`;
@@ -3834,7 +3841,7 @@ function pexpView(c) {
       corps: live.map((n) => ({ n: n.n, lv: n.lv, st: n.st === 'exp' ? (inParty(n.id) ? '前線' : '後援') : n.st === 'hurt' ? '帶傷撤回' : '' })),
       power: prev };
   }
-  else o.open = chars().filter((L) => L !== c && wdOf(L).pexp && !wdOf(L).pexp.lead).map((L) => { const y = wdOf(L).pexp; return { id: L.id, n: L.name, to: y.to, from: y.from, left: Math.max(0, Math.ceil((y.until - W.sec) / 60)), sup: Math.floor(y.sup), n2: 1 + (y.mem || []).length, ok: (c.maxFloor || 1) >= y.from - 2 && (y.mem || []).length < PEXP.memMax }; });
+  else o.open = chars().filter((L) => L !== c && wdOf(L).pexp && !wdOf(L).pexp.lead).map((L) => { const y = wdOf(L).pexp; return { id: A.pubId(L), n: L.name, to: y.to, from: y.from, left: Math.max(0, Math.ceil((y.until - W.sec) / 60)), sup: Math.floor(y.sup), n2: 1 + (y.mem || []).length, ok: (c.maxFloor || 1) >= y.from - 2 && (y.mem || []).length < PEXP.memMax }; });
   o.rec = Object.entries(W.deepRec || {}).sort((a, b) => b[0] - a[0]).slice(0, 5).map(([f, r]) => ({ f: +f, n: r.n, fam: r.fam }));
   const d = wdOf(c); o.titles = (d.pexpT || []).slice(); o.pexpN = d.pexpN || 0;
   return o;
@@ -4100,14 +4107,16 @@ function packHour() {
 }
 H.on('faint', (c) => {
   ensure();
-  const x = wx(c), k = keepFrac(c);
-  dropPack(c, c._lost, k > 0 && x.snap ? k : 0);
-  packCoopCarry(c);
-  if (k > 0 && x.snap) {
-    c.stones += Math.floor(x.snap.s * k); c.stoneN += Math.floor(x.snap.n * k);
-    for (const [n, q] of Object.entries(x.snap.b)) { const v = Math.floor(q * k); if (v) c.bag[n] = (c.bag[n] || 0) + v; }
-    const g = wdOf(c).god;
-    A.log(c, 'loot', g === 'hestia' ? `赫斯緹雅衝進醫務室：「笨蛋！笨蛋笨蛋！……背包我幫你撿回來 ${Math.round(k * 100)}% 了啦！」` : `眷族倉庫的保險起了作用：背包的 ${Math.round(k * 100)}% 保住了。`);
+  const x = wx(c), k = keepFrac(c), inDun = !!(c.loc && c.loc.f > 0);
+  if (inDun) {
+    dropPack(c, c._lost, k > 0 && x.snap ? k : 0);
+    packCoopCarry(c);
+    if (k > 0 && x.snap) {
+      c.stones += Math.floor(x.snap.s * k); c.stoneN += Math.floor(x.snap.n * k);
+      for (const [n, q] of Object.entries(x.snap.b)) { const v = Math.floor(q * k); if (v) c.bag[n] = (c.bag[n] || 0) + v; }
+      const g = wdOf(c).god;
+      A.log(c, 'loot', g === 'hestia' ? `赫斯緹雅衝進醫務室：「笨蛋！笨蛋笨蛋！……背包我幫你撿回來 ${Math.round(k * 100)}% 了啦！」` : `眷族倉庫的保險起了作用：背包的 ${Math.round(k * 100)}% 保住了。`);
+    }
   }
   x.snap = null;
   if (x.rescue) rescueFail(c, '你倒下了');
@@ -4115,7 +4124,7 @@ H.on('faint', (c) => {
   if (x.warWatch) { const w = W.wars.find((y) => y.id === x.warWatch); if (w && w.live && w.live.B) { const me = SQ().findUnit(w.live.B, w.live.meId); if (me && me.hp > 0) SQ().dropUnit(w.live.B, w.live.meId, null); w.live.phase = 'field'; } }
   if (x.mlWatch) { const ML = require('./melee'), E = ML.S().cur; if (E && E.live && E.live.R) { const D = E.live.duels[c.id]; const me = SQ().findUnit(E.live.R, (D && D.meId) || ('pc:' + A.pubId(c))); if (me && me.hp > 0) SQ().dropUnit(E.live.R, me.id, null); E.live.phase = 'field'; } }
   if (x.arena) arenaEnd(c, false, '在鬥技場倒下了');
-  if (c.loc.f === 0) leaveSpecial(c, '倒下了');
+  if (c.loc.f === 0 && !x.mlWatch && !x.warWatch) leaveSpecial(c, '倒下了');
 });
 
 // 樓層主打倒後第一次回地面：公會門口一句（只敘事；當場戰利品／偉業已發過）
@@ -4932,9 +4941,10 @@ function lightView(c) {
   if (W.rv && W.rv.raid) { const r = W.rv.raid; v.raid = { st: r.st, near: rvNear(c) && c.loc.f >= 16, kills: rvKillsAll(r), need: RVF().raid.need, left: Math.max(0, Math.round(((r.st === 'on' ? r.until : r.at) - W.sec) / 60)) }; }
   if (d.esc) {
     const e = d.esc;
+    const gCo = require('./coop').grp(c);
     const friends = (!c.loc.town && !c.trip) ? chars().filter((o) => o !== c && o.loc && !o.loc.town && !o.trip && o.loc.f === c.loc.f && !wdOf(o).esc
-      && ((c.party && (c.party.ids || []).includes(o.id)) || (o.party && (o.party.ids || []).includes(c.id)) || (pexpOf(c) && pexpOf(c) === pexpOf(o))))
-      .map((o) => ({ id: o.id, n: o.name })) : [];
+      && ((gCo && gCo === require('./coop').grp(o)) || (c.party && (c.party.ids || []).includes(o.id)) || (o.party && (o.party.ids || []).includes(c.id)) || (pexpOf(c) && pexpOf(c) === pexpOf(o))))
+      .map((o) => ({ id: A.pubId(o), n: o.name })) : [];
     v.esc = { who: e.who, goal: e.goal, st: e.st, on: e.on, hp: Math.max(0, Math.round(e.hp)), max: e.max, t: Math.round(e.t || 0), stay: e.stay || (ESC_KIND[e.kind] && ESC_KIND[e.kind].stay) || 0, kind: e.kind, away: !!e.away, friends };
   }
   if (W.philia && W.philia.st === 'on') v.philia = { on: true, k: d.phK, left: Math.max(0, 20 - h), here: c.loc.f === 0 && c.loc.zone === 'philia' };

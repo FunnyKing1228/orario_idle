@@ -38,16 +38,17 @@ function purge(c, st) {
 }
 // 光屬性傷害打全部的怪（聖戰士、審判）
 function smite(c, p, dmg, k) {
-  const A = H.api; let hit = 0;
+  const A = H.api, PA = require('./party'), BO = require('./boss'); let hit = 0;
   for (const m of [...c.mons]) {
     if (!(m.hp > 0)) continue;
     const res = (m.resist || []).includes('light') ? .5 : (m.weak || []).includes('light') ? 1.5 : 1;
     const d = Math.min(m.hp, Instant.single(m.maxhp, Math.max(1, Math.round(dmg * res * (.9 + A.rnd() * .2)))));
     m.hp -= d; m.lastEl = 'light'; hit++;
     c.sess && (c.sess.dealt += d);
+    PA.onPlayerHit(c, m, d);
   }
   if (hit) use(c, k);
-  for (const m of [...c.mons]) if (m.hp <= 0) A.kill(c, m);
+  for (const m of [...c.mons]) if (m.hp <= 0) { if (m.ext) BO.defeat(c, null); else A.kill(c, m); }
 }
 
 H.on('combatTick', (c, p) => {
@@ -76,11 +77,18 @@ H.on('combatTick', (c, p) => {
   // 光之帳：新的一波（上一個 tick 沒有怪）
   if (has(c, 'p_ward') && !a._pwave) { const v = p.maxhp * .12 * M(c, 'p_ward'); if (!on(a.st, 'shield') || a.st.shield.v < v) { a.st.shield = { t: 20, v }; use(c, 'p_ward'); } }
   a._pwave = 1;
-  // 復甦：倒下的隊友拉回來
+  // 復甦：倒下的隊友拉回來（先找 mem 裡的，再找這趟撤回 gone 且仍在 down 冷卻裡的隊友）
   if (has(c, 'p_revive') && !(a.cd._prev > 0) && c.party) {
-    const x = c.party.mem.find((y) => y.ko && c.party.down && c.party.down[y.id]);
+    let x = c.party.mem.find((y) => y.ko && c.party.down && c.party.down[y.id]);
+    if (!x && c.party.gone && c.party.down) {
+      const gi = c.party.gone.findIndex((g) => g && g.ko && c.party.down[g.id] && g._snap);
+      if (gi >= 0) {
+        const g = c.party.gone.splice(gi, 1)[0];
+        x = g._snap; c.party.mem.push(x);
+      }
+    }
     if (x) {
-      x.ko = false; x.hp = x.s.maxhp * .3 * M(c, 'p_revive'); x.doing = ''; delete c.party.down[x.id];
+      x.ko = false; x.hp = Math.max(1, Math.round(x.s.maxhp * .3 * M(c, 'p_revive'))); x.doing = ''; delete c.party.down[x.id];
       a.cd._prev = 180 / M(c, 'p_revive'); use(c, 'p_revive');
       H.api.log(c, 'feat', `你跪在 ${x.n} 身邊祈禱——${x.n} 咳了一聲，撐著站了起來。`);
     }
@@ -103,7 +111,7 @@ function saveFromDeath(c, p) {
   if (has(c, 'p_cap') && !a.miracle) {
     a.miracle = 1; const m = M(c, 'p_cap');
     c.hp = Math.max(1, Math.round(p.maxhp * m)); a.st.shield = { t: 20, v: p.maxhp * .3 };
-    for (const x of allies(c)) x.hp = x.s.maxhp * m;
+    for (const x of allies(c)) x.hp = Math.max(x.hp, Math.round(x.s.maxhp * m));
     use(c, 'p_cap');
     H.api.log(c, 'feat', '倒下的瞬間，天上落下一道光——奇蹟。你站了起來，身邊的每個人都被光包住了。');
     return true;

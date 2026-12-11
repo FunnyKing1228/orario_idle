@@ -22,16 +22,19 @@ const FIXED = {
   // pad≈22：深層裝暴擊／連段相對白字攻擊的膨脹；sec＝目標純普攻秒數
   // pad：深層裝暴擊／連段／武技相對白字的膨脹（PINGU 實測約 ×200）
   ryu: { atk: 980, def: 125, spd: 320, dex: 310, hitCap: .11, wind: .13, heal: .16, healCast: 3, healBreak: .08, sec: 95, pad: 180 },
-  ottar: { atk: 1150, def: 240, spd: 220, dex: 280, hitCap: .12, vini: .22, viniCast: 2.5, regen: .006, sec: 140, pad: 180, regenDps: .12 },
+  ottar: { atk: 1150, def: 240, spd: 220, dex: 280, hitCap: .12, vini: .22, viniCast: 2.5, regen: .006, sec: 140, pad: 180, regenDps: .07 },
 };
-// 跟黑角同型：白字輸出 × 出手軟頂 APS × 目標秒數 × 招式膨脹
+// 跟黑角同型：白字輸出 × 出手軟頂 APS × 依流派暴擊／穿透調整後的有效倍率（坦／法系不會被極限暴擊的 pad=180 卡死）
 function playerOut(c) {
   const p = H.api.stats(c);
   const soft = p.spdSoft != null ? p.spdSoft : 200 * (p.gap || 1);
   const eff = Math.min(p.spd || 40, soft);
   const aps = Math.min(2, Math.max(0.25, eff / 100 / Math.max(0.01, p.gap || 1)));
   const out = Math.max(25, p.atk || 0, p.matk || 0);
-  return { p, out, aps, soft };
+  const critM = 1 + Math.min(1, p.crit || 0) * (p.critDmg || .5);
+  const penM = 1 + (p.pen || 0) * .6;
+  const buildK = Math.min(1, Math.max(.35, (critM * penM - 1) / 2.2 + .35));
+  return { p, out, aps, soft, buildK };
 }
 const G = (c) => (c.lvGate = c.lvGate || { cleared: {}, hinted: {}, loses: {}, cdDay: 0 });
 const cleared = (c, fromLv) => !!(G(c).cleared && G(c).cleared[fromLv]);
@@ -71,12 +74,12 @@ function spawnOne(c, name, kind, extra = {}) {
   m.spd = F0.spd; m.dex = F0.dex; m.hitCap = F0.hitCap;
   m.lvGate = 1; m.gateKind = kind; m.val = 0; m.noFlee = 1; m.boss = 1;
   if (kind === 'ryu' || kind === 'ottar') {
-    const { p, out, aps } = playerOut(c);
-    const pad = F0.pad || 180, sec = F0.sec || 90;
+    const { p, out, aps, buildK } = playerOut(c);
+    const pad = (F0.pad || 180) * buildK, sec = F0.sec || 90;
     m.hp = m.maxhp = Math.round(out * aps * sec * pad * (extra.hpK || 1));
     // 威脅主要靠 hitCap；底攻至少能蹭到防，並跟玩家血量掛一點鉤
     m.atk = Math.max(F0.atk, (p.maxhp || 1000) * (kind === 'ryu' ? .045 : .055)) * (extra.atkK || 1);
-    if (kind === 'ottar') m.regenFlat = Math.max(1, Math.round(out * aps * pad * (F0.regenDps || .12) * .5)); // 每 tick ≈ 玩家 DPS 的 12%
+    if (kind === 'ottar') m.regenFlat = Math.max(1, Math.round(out * aps * pad * (F0.regenDps || .07) * .5)); // 每 tick ≈ 估算實戰 DPS 的 7%
     if (kind === 'ryu') m.healFlat = Math.max(1, Math.round(out * aps * pad * 4)); // 一發自補 ≈ 4 秒玩家輸出
   } else {
     m.hp = m.maxhp = Math.round((F0.hp || 780000) * (extra.hpK || 1));
@@ -172,7 +175,7 @@ function tickRyu(c, p) {
   const aero = 1 + Math.min(1.2, Math.max(0, (m.spd - (p.spd || 40)) / 200));
   m.spd = m._spd0 * (1 + aero * .08);
   m.atk = m._atk0 * (1 + aero * .38);
-  if ((m.mind || 0) > 0) {
+  if (!m._mindDry && (m.mind || 0) > 0) {
     m.mind = Math.max(0, m.mind - 5); m.atk *= 1.14;
     if (m.mind <= 0) { m._mindDry = 1; sayArt(c, '琉', '精神裝填', '精神見底，劍勢一滯'); }
   } else {
@@ -213,7 +216,7 @@ function tickOttar(c, p) {
     }
     return;
   }
-  if (!m.rage && m.hp < m.maxhp * .55) {
+  if (!m.rage && !(g.weakT > 0) && m.hp < m.maxhp * .55) {
     m.rage = 1; m.rageT = 16; m.atk = m._atk0 * 1.9; m.spd = m._spd0 * 1.35;
     if (!g.shownRage) { g.shownRage = 1; showOttarRage(c); }
     else sayArt(c, '奧塔爾', '戰豬招來', '獸化本能炸開');
@@ -224,6 +227,8 @@ function tickOttar(c, p) {
       m.rage = 0; m.atk = m._atk0 * .65; m.spd = m._spd0 * .7;
       sayArt(c, '奧塔爾', '戰豬招來', '餘勁散去，動作一頓');
       g.weakT = 9;
+    } else {
+      m.atk = m._atk0 * 1.9; m.spd = m._spd0 * 1.35;
     }
   }
   if (g.weakT > 0) { g.weakT -= .5; if (!(m.rage)) { m.atk = m._atk0 * .65; m.spd = m._spd0 * .7; } }

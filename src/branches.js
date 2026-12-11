@@ -64,10 +64,10 @@ function fire(c, k, f, ctx) {
   const p = ctx.p || E.stats(c), m = sc(c, k, f), key = '_br' + k + (f.tag || '');
   if (f.cd && a.cd[key] > 0) return;
   if (f.ch && A.rnd() >= f.ch * m) return;
-  if (f.cd) a.cd[key] = f.cd;
   if (f.tgt && !ctx.m) ctx = { ...ctx, m: c.mons.find((x) => x.hp > 0) }; // 時機沒有對象（新的一波、每秒）：打第一隻
   const mon = ctx.m && c.mons.includes(ctx.m) && ctx.m.hp > 0 ? ctx.m : null;
   if (f.vs && !vsOk(f, ctx.m)) return;
+  if (f.cd) a.cd[key] = f.cd;
   if (f.heal) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * f.heal * m);
   if (f.hurt) c.hp = Math.max(1, c.hp - p.maxhp * f.hurt * (f.fixedHurt ? 1 : m));
   if (f.allyHeal) for (const x of allies(c)) x.hp = Math.min(x.s.maxhp, x.hp + x.s.maxhp * f.allyHeal * m);
@@ -86,24 +86,32 @@ function fire(c, k, f, ctx) {
     if (f.poison) poison(c, p, x, f.poison, m);
     if (f.burn) AR().applyM(c, p, x, 'burn', f.burn);
   }
-  if (f.leech && ctx.d) c.hp = Math.min(p.maxhp, c.hp + ctx.d * f.leech * m);
-  if (f.dmgAll) { let n = 0; for (const x of [...c.mons]) if (x.hp > 0 && !x.ext) { const v = Instant.limit(c, x, Math.min(x.hp, Math.round(p.atk * f.dmgAll * m))); x.hp -= v; n++; c.sess && (c.sess.dealt += v); } for (const x of [...c.mons]) if (x.hp <= 0 && !(ctx.inStrike && x === ctx.m)) A.kill(c, x); }
+  if (f.leech && ctx.d && !(c.lvGate && c.lvGate.fight)) c.hp = Math.min(p.maxhp, c.hp + ctx.d * f.leech * m);
+  const PA = () => require('./party'), BO = () => require('./boss');
+  const finish = (x) => { if (x.ext) BO().defeat(c, null); else A.kill(c, x); };
+  if (f.dmgAll) {
+    for (const x of [...c.mons]) if (x.hp > 0) {
+      const v = Instant.limit(c, x, Math.min(x.hp, Math.round(p.atk * f.dmgAll * m)));
+      x.hp -= v; c.sess && (c.sess.dealt += v); if (v > 0) PA().onPlayerHit(c, x, v);
+    }
+    for (const x of [...c.mons]) if (x.hp <= 0 && !(ctx.inStrike && x === ctx.m)) finish(x);
+  }
   // 魔法彈：對象（bolt）或另一隻（boltOther）受到魔法攻擊 ×k；全體魔法傷害 dmgAllM
   const zap = (x, k2) => {
-    if (!x || !(x.hp > 0) || x.ext) return;
+    if (!x || !(x.hp > 0)) return;
     const raw = Math.round(p.matk * k2 * m * (.9 + A.rnd() * .2));
     const v = Instant.limit(c, x, Math.min(x.hp, Instant.single(x.maxhp, raw)));
-    x.hp -= v; c.sess && (c.sess.dealt += v);
+    x.hp -= v; c.sess && (c.sess.dealt += v); if (v > 0) PA().onPlayerHit(c, x, v);
   };
   if (f.bolt && mon) zap(mon, f.bolt);
   if (f.boltOther) { const L = c.mons.filter((x) => x !== ctx.m && x.hp > 0); if (L.length) zap(L[Math.floor(A.rnd() * L.length)], f.boltOther); }
   if (f.dmgAllM) for (const x of c.mons) zap(x, f.dmgAllM);
-  if (f.bolt || f.boltOther || f.dmgAllM) for (const x of [...c.mons]) if (x.hp <= 0 && x !== ctx.m) A.kill(c, x);
-  if (f.bolt && mon && mon.hp <= 0 && c.mons.includes(mon) && !ctx.inStrike) A.kill(c, mon);
+  if (f.bolt || f.boltOther || f.dmgAllM) for (const x of [...c.mons]) if (x.hp <= 0 && x !== ctx.m) finish(x);
+  if (f.bolt && mon && mon.hp <= 0 && c.mons.includes(mon) && !ctx.inStrike) finish(mon);
   if (f.splash && ctx.m) for (const x of [...c.mons]) if (x !== ctx.m && x.hp > 0) AR().strike(c, p, x, f.splash * m, '的餘勁掃到', true, { noAct: 1, br: 1, gk: .2 });
   if (mon && (f.reflect || f.reflectRaw)) {
     const v = Math.min(mon.hp, Math.round((f.reflect ? ctx.d * f.reflect : (ctx.raw || ctx.d) * f.reflectRaw) * m));
-    if (v > 0 && !mon.ext) { mon.hp -= v; c.sess && (c.sess.dealt += v); A.log(c, 'me hit', `${mon.n} 被彈回 ${v} 點傷害。`, '_brref'); if (mon.hp <= 0) A.kill(c, mon); }
+    if (v > 0) { mon.hp -= v; c.sess && (c.sess.dealt += v); PA().onPlayerHit(c, mon, v); A.log(c, 'me hit', `${mon.n} 被彈回 ${v} 點傷害。`, '_brref'); if (mon.hp <= 0) finish(mon); }
   }
   const cb = AD.NODE[k] && AD.NODE[k].s === 'combo'; // S4 分支組合技：紀錄寫「◆ 組合技」並計次
   if (cb) { a.cc = a.cc || {}; a.cc[k] = (a.cc[k] || 0) + 1; if (f.say) A.log(c, 'combo', `◆ 組合技・${AD.NODE[k].n}！${f.say}。`, 'combo:' + k); }
@@ -120,7 +128,8 @@ H.on('stats', (c, r) => {
 });
 H.on('dealK', (c, mon, o) => {
   let x = 1;
-  for (const [k, f] of mine(c)) if (f.deal && pass(f, o) && cond(c, f) && vsOk(f, mon)) { x *= 1 + f.deal * sc(c, k, f); if (f.use) delete c.arts.st[f.use]; if (!o.noAct) AR().use(c, k); }
+  const p = (o && o.p) || (c && c.st ? require('./engine').stats(c) : null);
+  for (const [k, f] of mine(c)) if (f.deal && pass(f, o) && cond(c, f, p) && vsOk(f, mon)) { x *= 1 + f.deal * sc(c, k, f); if (f.use) delete c.arts.st[f.use]; if (!o.noAct) AR().use(c, k); }
   return x;
 });
 H.on('takenK', (c, mon, o) => {

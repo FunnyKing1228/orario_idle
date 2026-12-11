@@ -71,8 +71,8 @@ function bagAt(c) {
 }
 
 function join(B, c) {
-  c.mons = c.mons.filter((m) => !m.ext);
-  c.mons.unshift(B.M);
+  for (let i = c.mons.length - 1; i >= 0; i--) if (c.mons[i] && c.mons[i].ext) c.mons.splice(i, 1);
+  if (!c.mons.includes(B.M)) c.mons.unshift(B.M);
   if (!B.S.fight) B.S.fight = { start: P.now(), t: 0, dmg: {}, who: {}, last: null, wipe: 0 };
   const first = !B.S.fight.who[c.id];
   B.S.fight.who[c.id] = c.name;
@@ -310,7 +310,7 @@ function tickOne(B) {
   S.fight.t += TICK;
   const st = M.st;
   let dot = 0, by = null;
-  for (const k of ['bleed', 'burn']) if (on(st, k)) { dot += st[k].d * (st[k].n || 1) * TICK; by = by || st[k].by; }
+  for (const k of ['bleed', 'burn', 'poison']) if (on(st, k)) { dot += st[k].d * (st[k].n || 1) * TICK; by = by || st[k].by; }
   for (const k of Object.keys(st)) { st[k].t -= TICK; if (st[k].t <= 0) delete st[k]; }
   if (M.sti > 0) M.sti -= TICK;
   if (dot > 0) {

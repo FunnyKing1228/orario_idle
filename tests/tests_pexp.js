@@ -88,7 +88,7 @@ t('畫面資料', X.pexpView(A).rec.length >= 1 && X.pexpView(A).can);
 // ---- 朋友一起 ----
 const Ld = mk('gl'), F1 = mk('gf1'), F2 = mk('gf2', 3, 17), F3 = mk('gf3', 2);
 cmd(Ld, { a: 'w_pexp', to: 23, sup: 30 });
-t('看得到朋友的遠征', X.pexpView(F1).open.some((e) => e.id === 'gl' && e.ok));
+t('看得到朋友的遠征', X.pexpView(F1).open.some((e) => e.id === E.pubId('gl') && e.ok));
 t('Lv2 不能加入', typeof cmd(F3, { a: 'w_pexpj', id: 'gl' }) === 'string');
 t('太淺跟不上', typeof cmd(F2, { a: 'w_pexpj', id: 'gl', sup: 0 }) === 'string');
 const fm = F1.money; t('加入並帶補給', cmd(F1, { a: 'w_pexpj', id: 'gl', sup: 10 }) === null && Ld.wd.pexp.sup === 40 && Ld.wd.pexp.mem.includes('gf1') && F1.money === fm - 10 * X.PEXP.supCost, JSON.stringify(Ld.wd.pexp));

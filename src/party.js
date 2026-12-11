@@ -432,7 +432,7 @@ function strike(c, a, m, mul, verb, o = {}) {
       else { const n = m.ch.n; m.ch = null; m.acts = 0; m.atb = Math.max(0, m.atb - .3); log(c, 'ally int', `${a.n} 打斷了 ${m.n} 的「${n}」！`); if (m.ext) BO().interrupted(c, a.n); }
     }
     const pp = { atk: s.atk, matk: s.matk };
-    for (const [k, [ch, secs]] of Object.entries(o.st || {})) if (rnd() < ch) Ar.applyM(c, pp, m, k, secs, a.n);
+    for (const [k, [ch, secs]] of Object.entries(o.st || {})) if (rnd() < ch) Ar.applyM(c, pp, m, k, secs, { n: a.n, key: `a:${c.id}:${a.id}` });
   } else {
     a.kills++;
     if (m.ext) BO().defeat(c, a);
@@ -553,7 +553,9 @@ function down(c, a, by) {
   event(c, a.id, 'down', { by, f: c.loc && c.loc.f });
   // 撤回前線（不再佔隊伍格）；這趟戰果記在 gone，回城再結算
   P.gone = P.gone || [];
-  P.gone.push({ id: a.id, n: a.n, dmg: a.dmg || 0, heal: a.heal || 0, kills: a.kills || 0, ko: 1, src: a.src });
+  const goneRec = { id: a.id, n: a.n, dmg: a.dmg || 0, heal: a.heal || 0, kills: a.kills || 0, ko: 1, src: a.src };
+  Object.defineProperty(goneRec, '_snap', { value: a, enumerable: false, configurable: true });
+  P.gone.push(goneRec);
   P.mem = P.mem.filter((x) => x !== a);
   // 遠征的後援隊：前線還沒滿才補上（world.js 的 corpsSub）——不可把倒下的人堆在 mem 裡
   if (alive(c).length < PD.PARTY_MAX) {

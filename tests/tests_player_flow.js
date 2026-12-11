@@ -93,7 +93,7 @@ for(const permit of [false,true]) test('期限、實際分鐘、過期結算：'
   const c=char(), minutes=permit?120:90;
   assert.equal(cmd(c,'w_pexp',{to:21,sup:20,kit:permit?['permit']:[]}),null);
   assert.equal(X.pexpView(c).on.left,minutes); assert.match(log(c),new RegExp(`現實 ${minutes} 分鐘`));
-  const friend=char(); assert.equal(X.pexpView(friend).open.find(e=>e.id===c.id).left,minutes);
+  const friend=char(); assert.equal(X.pexpView(friend).open.find(e=>e.id===E.pubId(c)).left,minutes);
   hunt(c,20,'main'); c.online=false; c.lastSeen=0; E.tickChar(c,121000); assert.equal(c.state,'away');
   const before=c.wd.pexp.sup; X.pexpHour(); assert.equal(c.wd.pexp.sup,before);
   WM.W.sec=c.wd.pexp.until+1; X.pexpHour(); assert.equal(c.wd.pexpRes.ok,false); assert.match(c.wd.pexpRes.why,/期限/);
