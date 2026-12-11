@@ -123,12 +123,21 @@ function onDay(day) {
     if (day >= sc.end) leave(sc, day);
     else { visitDay(sc, day); if (day >= sc.end - 1 && !sc.fest) {
       sc.fest = true; A.addNews('【學區祭】學區停靠的最後一天，港口辦起了學區祭！攤販、展示、學生的成果發表——整條港邊大街都是人。', 'w', true);
-      for (const c of A.chars()) if (c.loc && c.loc.town) schFestMood(c);
+      schFestNotify(sc);
     } }
   }
   A.W.ver++;
 }
 H.on('worldDay', (day) => onDay(day));
+// 學區祭開幕：有眷族的人 inbox；地面當場氣氛；地城錯過的回地面再走 schFestMood（只敘事；點數／胸針照舊）
+function schFestNotify(sc) {
+  const A = X();
+  for (const c of A.chars()) {
+    if (!A.wdOf(c).god) continue;
+    A.inbox(c, '【學區祭】港口辦起了學區祭！攤販、展示、學生的成果發表——整條港邊大街都是人。', 'sys ev');
+    if (c.loc && c.loc.town) schFestMood(c);
+  }
+}
 // 學區祭進行中回地面／祭開始時在地面：給一句氣氛（每屆一次）
 function schFestMood(c) {
   const sc = S(); if (!sc || sc.st !== 'dock' || !sc.fest) return;
@@ -406,4 +415,4 @@ function festShow(c) {
 }
 H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : m.a === 'sch_show' ? festShow(c) : undefined));
 
-module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock, schFestMood, schLeaveEcho };
+module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock, schFestMood, schLeaveEcho, schFestNotify };
