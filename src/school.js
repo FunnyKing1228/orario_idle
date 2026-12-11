@@ -98,8 +98,17 @@ function leave(sc, day) {
   sc.hist = [...(sc.hist || []), { yr: sc.yr, d: day, stu: sc.stu.map((s) => ({ n: s.n, lv: s.lv, pot: s.pot, gone: s.gone ? A.famN(s.gone) : null })) }].slice(-5);
   sc.echo = sc.yr; sc.echoDay = day;
   sc.st = 'idle'; sc.at = day + SCH.every; sc.stu = []; sc.end = null; sc.fest = false;
+  schLeaveNotify(sc);
   for (const c of A.chars()) if (c.loc && c.loc.town) schLeaveEcho(c);
   return out;
+}
+// 學區開船：有眷族的人 inbox；地面當場／地城錯過回地面再走 schLeaveEcho（只敘事；應徵／稱號照舊）
+function schLeaveNotify(sc) {
+  const A = X();
+  for (const c of A.chars()) {
+    if (!A.wdOf(c).god) continue;
+    A.inbox(c, '【學區】學區的船起錨了。港口擠滿了送行的人——下一次大概是一個月後。', 'sys ev');
+  }
 }
 // 開船後第一次回地面：港口一句餘韻（接待過／路過；一天內）
 function schLeaveEcho(c) {
@@ -433,4 +442,4 @@ function festShow(c) {
 }
 H.on('command', (c, m) => (m.a === 'sch_lesson' ? lesson(c, String(m.k), m.how) : m.a === 'sch_vet' ? vet(c) : m.a === 'sch_pin' ? buyPin(c) : m.a === 'sch_show' ? festShow(c) : undefined));
 
-module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock, schFestMood, schLeaveEcho, schFestNotify, schDockNotify, schDockMood };
+module.exports = { internView, internAll, INT_TALK, INT_TITLE, TEACH, VET, FEST, lesson, vet, buyPin, festShow, INT, MOCK, intern, endIntern, mock, SCH, POT, HOST, S, onDay, host, leave, dock, schFestMood, schLeaveEcho, schFestNotify, schDockNotify, schDockMood, schLeaveNotify };
