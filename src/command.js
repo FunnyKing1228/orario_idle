@@ -17,10 +17,11 @@ function cmdOf(n) {
 }
 const RANKS = [[80, 'S'], [65, 'A'], [50, 'B'], [38, 'C'], [26, 'D'], [15, 'E'], [0, 'F']];
 const rankOf = (v) => RANKS.find(([x]) => v >= x)[1];
-// 指揮能帶幾人（含指揮官自己，不含玩家）。約 F~4–5、E~7、D~9、C~11、B~14、A~17、S~20+；再被眷族後援上限卡住。
+// 指揮能帶幾人（含指揮官自己，不含玩家）。約 F~8、E~13、D~19、C~25、B~31、A~38、S~46+；再被眷族後援上限卡住。
+// （眷族上限已拉到 100；指揮太弱仍帶不動整團。）
 function leadCap(cmd, famCap) {
   const v = Math.max(0, Math.round(Number(cmd) || 0));
-  const by = Math.min(28, 4 + Math.floor(v / 5));
+  const by = Math.min(72, 6 + Math.floor(v / 2));
   if (famCap == null) return Math.max(2, by);
   return Math.max(2, Math.min(Math.max(2, Math.floor(Number(famCap) || 0)), by));
 }

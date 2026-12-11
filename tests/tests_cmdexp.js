@@ -53,15 +53,19 @@ t('熟路下令間隔較短', CX.gapNeed(18, 20) === CX.CX.gapKnown && CX.gapNee
   t('帶人人數＝指揮 leadCap（≤眷族上限）', J.n === CMD.leadCap(J.cmd, P.corpsCap(c)) && J.n === J.cap && J.n <= P.corpsCap(c), [J.n, J.cmd, J.cap]);
   t('理由寫能帶幾人', /能帶 \d+/.test(J.why), J.why);
   t('指揮官在名單裡', J.ids[0] === fam[0].id);
-  { const snap = fam.map((n) => ({ n, lv: n.lv, pers: n.pers, xp: n.cmdXp }));
-    const cm0 = CMD.commander(g);
-    fam.forEach((n) => { if (n.id !== cm0.id) { n.lv = 1; n.pers = 'lazy'; n.cmdXp = 0; } });
-    cm0.lv = 2; cm0.pers = 'timid'; cm0.cmdXp = 36; // 仍最高，但 leadCap 約 7–9 < 眷族 10
-    const Jw = CX.judge(c), cmW = CMD.commander(g);
-    t('弱化後指揮官不變', cmW && cmW.id === cm0.id, cmW && CMD.cmdOf(cmW));
-    t('指揮弱帶得比眷族上限少', !Jw.err && Jw.n < P.corpsCap(c) && Jw.n === Jw.cap && /顧不過來/.test(Jw.why), [Jw.n, P.corpsCap(c), Jw.cmd, Jw.cap, Jw.why]);
-    snap.forEach((s) => { s.n.lv = s.lv; s.n.pers = s.pers; s.n.cmdXp = s.xp; }); }
+  { const snap = fam.map((n) => ({ n, lv: n.lv, pers: n.pers, xp: n.cmdXp, fam: n.fam }));
+    // 眷族再塞人把 famCap 拉高；全員壓弱指揮 → leadCap < famCap
+    const extra = W.npcs.filter((n) => n.st !== 'dead' && n.fam !== g && n.fam !== 'apollo').slice(0, 24);
+    extra.forEach((n) => { n.fam = g; n.st = 'town'; n.lv = 1; n.pers = 'lazy'; n.cmdXp = 0; n.trap = 0; });
+    fam.forEach((n) => { n.lv = 1; n.pers = 'lazy'; n.cmdXp = 0; });
+    const famCap = P.corpsCap(c), cmW = CMD.commander(g), cmdV = CMD.cmdOf(cmW), need = CMD.leadCap(cmdV, famCap);
+    const Jw = CX.judge(c);
+    t('弱指揮 leadCap 低於大眷族上限', need < famCap && famCap > 12, [need, famCap, cmdV, cmW && cmW.n]);
+    t('指揮弱帶得比眷族上限少', !Jw.err && Jw.n < famCap && Jw.n === Jw.cap && /顧不過來/.test(Jw.why), [Jw.n, famCap, Jw.cmd, Jw.cap, Jw.why]);
+    snap.forEach((s) => { s.n.lv = s.lv; s.n.pers = s.pers; s.n.cmdXp = s.xp; s.n.fam = s.fam; });
+    extra.forEach((n) => { n.fam = 'apollo'; }); }
   t('leadCap 隨指揮上升', CMD.leadCap(15) < CMD.leadCap(50) && CMD.leadCap(50) < CMD.leadCap(80) && CMD.leadCap(100, 12) === 12, [CMD.leadCap(15), CMD.leadCap(50), CMD.leadCap(80)]);
+  t('高指揮能帶過舊 28 上限', CMD.leadCap(80) > 28 && CMD.leadCap(100) >= 50, [CMD.leadCap(80), CMD.leadCap(100)]);
   t('有補給與費用', J.sup >= 10 && J.cost > 0);
   t('指揮高：帶信號彈', J.kit.includes('flare'), J.kit);
   const toHeal = J.to;

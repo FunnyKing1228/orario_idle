@@ -3435,8 +3435,8 @@ const pexpMembers = (L, x) => [L, ...(x.mem || []).map(charById).filter(Boolean)
 // 遠征的後援隊（12-08 使用者：「遠征為什麼只能拉三人？洛基都 51 人」）
 // 前線還是 3 位隊友跟你一起打（戰鬥照舊）；後援隊是另外帶下去的家人：
 //   搬補給（每人補給上限 +10、每小時只吃前線的一半）、4 人以上紮營不花補給、前線有人倒下就從後援隊補上（等級不能比你高超過 1）。
-//   人數上限照眷族的大小：4 + 家人數 × 0.5，最多 40。遠征期間他們不在城裡；成功每人好感 +5、經驗；失敗有人帶傷回來。
-const CORPS = { base: 4, per: .5, max: 40, sup: 10, eat: .5, camp: 4 };
+//   人數上限照眷族的大小：4 + 家人數 × 0.5，最多 100（上百人的眷族不該卡在 40）。遠征期間他們不在城裡；成功每人好感 +5、經驗；失敗有人帶傷回來。
+const CORPS = { base: 4, per: .5, max: 100, sup: 10, eat: .5, camp: 4 };
 const corpsCap = (c) => { const d = wdOf(c); return d.god ? Math.min(CORPS.max, Math.floor(CORPS.base + npcMembers(d.god).filter(alive).length * CORPS.per)) : 0; };
 const corpsPool = (c) => { const d = wdOf(c); if (!d.god) return []; const ids = new Set(((c.party && c.party.ids) || []).map(String));
   return npcMembers(d.god).filter((n) => alive(n) && !ids.has(String(n.id)) && !['exp', 'hurt', 'sos'].includes(n.st) && !n.trap && !inParty(n.id)).sort((a, b) => b.lv - a.lv || (b.exc || 0) - (a.exc || 0)); };

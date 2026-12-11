@@ -24,7 +24,16 @@ t('大眷族後援隊上限照人數（50 人 → 29）', X.corpsCap(A) === 29, 
   t('有 corpsTips', V.corpsTips && V.corpsTips[V.corpsDef] && V.corpsTips[V.corpsDef].tip);
 }
 const small = 'hestia'; t('沒有家人：上限 4', (() => { const B = mk('cb'); B.wd.god = small; for (const n of W.npcs) if (n.fam === small) n.fam = 'ganesha'; return X.corpsCap(B) === 4; })());
-t('上限 40', (() => { const many = W.npcs.filter((n) => n.st !== 'dead').slice(0, 120); const C = mk('cc'); C.wd.god = 'freya'; const keep = many.filter((n) => n.fam !== big).slice(0, 100); keep.forEach((n) => { n.fam = 'freya'; }); return X.corpsCap(C) <= 40; })());
+t('CORPS.max 提到 100', X.CORPS.max === 100);
+t('百人眷族遠高於舊上限 40', (() => {
+  const god = 'takemikazuchi', C = mk('c100'); C.wd.god = god;
+  for (const n of W.npcs) if (n.fam === god) n.fam = 'apollo';
+  const pool = W.npcs.filter((n) => n.st !== 'dead' && n.fam !== big && n.fam !== 'hestia').slice(0, 100);
+  pool.forEach((n) => { n.fam = god; n.st = 'town'; });
+  const n = W.npcs.filter((x) => x.fam === god && x.st !== 'dead').length;
+  const cap = X.corpsCap(C), expect = Math.min(100, Math.floor(4 + n * .5));
+  return n >= 80 && cap > 40 && cap === expect;
+})());
 t('超過上限不行', typeof cmd(A, { a: 'w_pexp', to: 21, sup: 20, corps: 30 }) === 'string');
 t('補給上限照後援隊增加', !cmd(A, { a: 'w_pexp', to: 21, sup: 300, corps: 20 }), A.wd.pexp);
 const x = A.wd.pexp;
