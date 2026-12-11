@@ -560,6 +560,7 @@ function npcLevel(n) {
   addNews(fill(pick(WD.NEWS.lvup), { n: n.n, fam: famN(n.fam), lv: n.lv }), 'lvup', n.lv >= 3);
   W.denQ.push({ t: 'npc', id: n.id, lv: n.lv });
   famPts(n.fam, 150 * n.lv);
+  try { if (n.lv >= 5) require('./npcsig').unlock(n, true); } catch (_) { /* */ }
   for (const c of chars()) {
     if (affOf(c, n) < 30) continue;
     inbox(c, `你認識的 ${n.n} 升到了 Lv.${n.lv}！在酒館大概會聽到這個名字。`, 'loot ev');
@@ -4100,8 +4101,10 @@ function partyLine(n) {
 }
 function rosterOf(n, src) {
   const gq = npcGearQ(n);
+  let sig = null; try { sig = require('./npcsig').view(n); } catch (_) { /* */ }
   return { id: n.id, n: n.n, lv: n.lv, tier: npcTier(n), fam: famN(n.fam), famK: n.fam, wt: WT_PARTY[n.wt] || 'sword', wtN: WD.WEAPN[n.wt] || '',
-    role: n.role || roleOf(n), st: npcStats(n), pers: n.pers, persN: (WD.PERS[n.pers] || {}).n || '', line: partyLine(n), alias: n.alias || '', src, gq };
+    role: n.role || roleOf(n), st: npcStats(n), pers: n.pers, persN: (WD.PERS[n.pers] || {}).n || '', line: partyLine(n), alias: n.alias || '', src, gq,
+    sig: sig ? sig.n : '', sigK: sig ? sig.k : '', sigD: sig ? sig.d : '' };
 }
 function partyRoster(c) {
   const d = wdOf(c), out = [];
@@ -5751,8 +5754,10 @@ function npcView(c, n) {
   const st = { dun: n.trap ? `B${n.f}（被困在里維拉）` : gath ? `B${n.f} 採集中` : `B${n.f}${palTag(n)}`, tav: WD.TAVERN.n, town: '街上', hurt: '養傷中', exp: '遠征中', sos: `B${n.sosF}（受困，等待救援）`, dead: `殉職（第 ${n.died} 天・B${n.dieF}）`,
     work: `在${(WD.WORKPLACE[n.pers] || ['城裡'])[Math.floor(hashK(n.id) * (WD.WORKPLACE[n.pers] || ['']).length)]}打工`, guard: '駐守本部', train: '在訓練場特訓', party: '跟冒險者同行', abroad: n.abroad ? `在${WD.NATIONS[n.abroad.k].n}（約第 ${n.abroad.back} 天回來）` : '在國外' }[n.st] || '';
   if (!known) return { id: n.id, known: false, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), lv: null, st: n.st === 'dead' ? st : '', dead: n.st === 'dead', wt: WD.WEAPN[n.wt] };
+  let sig = null; try { sig = require('./npcsig').view(n); } catch (_) { /* */ }
   return { id: n.id, known: true, n: n.n, alias: n.alias, ruby: n.ruby, fam: n.fam === 'thanatos' ? '？？？' : famN(n.fam), famK: n.fam, lv: n.lv, tier: npcTier(n), wt: WD.WEAPN[n.wt], pers: WD.PERS[n.pers].n, style: n.style, intro: n.intro,
-    st, stK: n.st, dead: n.st === 'dead', aff: Math.round(affOf(c, n)), best: n.best, mine: n.fam === d.god, ...npcGrowView(n), rn: WD.ROLEN[n.role] || '', role: n.role, ...CMD().cmdView(n), race: (require('./race').RACE[require('./race').npcRace(n)] || {}).n || '' };
+    st, stK: n.st, dead: n.st === 'dead', aff: Math.round(affOf(c, n)), best: n.best, mine: n.fam === d.god, ...npcGrowView(n), rn: WD.ROLEN[n.role] || '', role: n.role, ...CMD().cmdView(n), race: (require('./race').RACE[require('./race').npcRace(n)] || {}).n || '',
+    sig: sig ? sig.n : '', sigK: sig ? sig.k : '', sigD: sig ? sig.d : '' };
 }
 H.on('view', (c) => {
   if (!c.wd) return {};

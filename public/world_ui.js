@@ -667,6 +667,7 @@
       h += `<div class="wfm ${hurt ? 'hurt' : ''} ${n.inp ? 'inp' : ''}">
         <div class="wch"><b class="wfn" data-wnpc="${n.id}">${esc(n.n)}</b><span class="wrole ${ROLE_CLS[n.role] || ''}">${esc(n.rn)}</span><span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}</div>
         ${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}
+        ${n.sig ? `<div class="small gold" title="${esc(n.sigD || '')}">個性技「${esc(n.sig)}」</div>` : ''}
         <div class="dim small">${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}・${esc(n.pers)}・<span class="${hurt ? 'red' : n.inp ? 'cyan' : n.trap ? 'orange' : ''}">${esc(n.st)}</span></div>
         <div class="small wfst" title="力/耐/靈/敏/魔 ${n.st6.str}/${n.st6.end}/${n.st6.dex}/${n.st6.agi}/${n.st6.mag}">能力 Σ${fmt(n.pw)} <span class="dim">指揮</span> ${n.cmdR || ''}${n.cmd != null ? `<span class="dim">${n.cmd}</span>` : ''}${my.cmdr && my.cmdr.id === n.id ? ' <span class="gold">★指揮官</span>' : ''} ${n.nlv != null ? `<span class="dim">偉業</span>${pbar(n.nlv, 'g')}${n.nlv >= 90 ? ' <span class="gold small" title="酒館裡大概很快會有人提起這名字">快升級了</span>' : ''}` : ''}</div>
         ${my.mng ? `<div class="wjobs">${JOB_ORDER.map((k) => `<button class="wjb ${n.job === k ? 'on' : ''}" data-wa="w_job" data-wid="${n.id}" data-wk="${k}" ${k === 'train' && !my.training ? 'disabled title="要先蓋訓練場"' : `title="${esc(my.jobs[k].d)}"`}>${esc(my.jobs[k].n)}</button>`).join('')}</div>` : ''}
@@ -1261,6 +1262,7 @@
   function npcCard(n, town, tav) {
     return `<div class="wncard ${n.dead ? 'dead' : ''}"><div class="wch"><b>${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}</div>
       <div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}${n.cmd != null ? `・指揮 ${n.cmdR}` : ''}</div>
+      ${n.sig ? `<div class="small gold">個性技「${esc(n.sig)}」</div><div class="dim small">${esc(n.sigD || '')}</div>` : ''}
       <div class="small">${esc(n.style)}</div><div class="wq">「${esc(n.intro)}」</div>
       ${n.dead ? '' : `<div class="small">偉業 ${n.prog == null ? '<span class="dim">已到頂</span>' : `${pbar(n.prog, 'o')} <span class="dim">${n.prog}%（到 Lv.${n.lv + 1}）</span>${n.prog >= 90 ? ' <span class="gold small" title="酒館裡大概很快會有人提起這名字">快升級了</span>' : ''}`}${n.upNew != null ? ` <span class="gold">${n.upNew ? `${n.upNew} 天前` : '今天'}剛升上 Lv.${n.lv}</span>` : ''}</div>`}
       ${n.lvHist && n.lvHist.length ? `<div class="dim small">升級紀錄：${n.lvHist.map(([lv, d]) => `第 ${d} 天 Lv.${lv}`).join('・')}</div>` : ''}

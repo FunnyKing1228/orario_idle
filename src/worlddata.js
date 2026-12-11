@@ -1425,6 +1425,16 @@ const WAR_SAY = {
   _: ['戰爭遊戲——用這個方式認識彼此吧。', '神會准了。準備好你們的孩子。', '勝負之外，我也想看看你們長進了多少。'],
 };
 
+// Lv5+ 個性技：具名角色覆寫（其餘走 npcsig 組合池）
+const SIG_OF = {
+  n01: { k: 'cmdAura', n: '凍原號令', d: '長槍開路的人，用冷靜把小隊釘在節奏上。' },
+  n02: { k: 'ironGuard', n: '不動之壁', d: '膝蓋壞掉也沒後退過——擋線寫進恩惠裡。' },
+  n03: { k: 'frenzy', n: '碎岩熱血', d: '連岩壁一起劈的人，出手總帶多餘的熱。' },
+  n04: { k: 'fieldGrace', n: '星屑領域', d: '後衛魔導把長詠練成會留下餘光的陣。' },
+  n08: { k: 'dragonHate', n: '白夜一閃', d: '只為女神揮劍的人，對強敵特別不留情。' },
+  n09: { k: 'ambush', n: '月下之棘', d: '無聲靠近、一擊就走——暗襲寫進名字裡。' },
+};
+
 // 家計簿結算時，家人用個性多說一句
 const HOME_DAY = {
   _: ['{n} 把今天的戰利品往桌上一倒：「就這樣。」', '{n} 邊擦汗邊報告：「今天沒出事。」'],
@@ -1440,4 +1450,4 @@ const HOME_DAY = {
   lazy: ['{n} 躺平在沙發上比劃：「錢在口袋……我不動了。」', '{n} 打著哈欠：「能回來就不錯了吧……」'],
 };
 
-module.exports = { HOME_MS, DONATE, FRANK_GATE, NEWFAMS, NATIONS, NAT_POWER, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, WHIM_DONE, WHIM_TITLE_SAY, WHIM_ECHO, JOB_SAY, FEAST_L, WAR_SAY, HOME_DAY, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, EAST_FAM, EAST_GIVEN, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN, XENOS_GIFT };
+module.exports = { HOME_MS, DONATE, FRANK_GATE, NEWFAMS, NATIONS, NAT_POWER, NAT_REL, CRUSH, FAME, WHIM, WHIM_SHOP, WHIM_TITLE, WHIM_DONE, WHIM_TITLE_SAY, WHIM_ECHO, JOB_SAY, FEAST_L, WAR_SAY, HOME_DAY, SIG_OF, CAP, HALL_RANK, STORE_CAP, JOBS, WORKPLACE, HARASS, APPLY_LINE, ROLE, ROLEN, PARTY_L, FAMS, START_FAMS, FRANK, HOME, PERS, NPCS, GIVEN, FAMILY, EAST, EAST_FAM, EAST_GIVEN, INTRO_ROOKIE, STYLE_ROOKIE, WEAPN, WEAPV, TITLE, NEWS, RUMOR, BOUNTY_TXT, WAR_RULE, WAR_CAUSE, ANOM, MEALS, TAVERN, XENOS_GIFT };

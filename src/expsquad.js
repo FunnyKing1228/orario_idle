@@ -110,7 +110,8 @@ function mageBuffOf(S) {
   if (!S) return null;
   const A = px(), mages = S.squads.filter((q) => q.st !== 'down').flatMap(memMage).sort((a, b) => b.lv - a.lv); if (!mages.length) return null;
   const lv = Math.max(...mages.map((n) => n.lv)), cm = S.cmdr && A.npcById(S.cmdr), ck = 1 + (cm ? CM().cmdOf(cm) : 0) / 200;
-  const v = Math.min(.15, .03 * lv) * ck, pct = Math.round(v * 100);
+  let mk = 1; try { mk = require('./npcsig').sqFx(mages).mage || 1; } catch (_) { /* */ }
+  const v = Math.min(.18, .03 * lv * mk) * ck, pct = Math.round(v * 100);
   return { pct, v, n: mages[0].n, nMage: mages.length, d: `${mages[0].n}${mages.length > 1 ? `等 ${mages.length} 人` : ''}的援護：全隊攻擊、防禦 +${pct}%。` };
 }
 
@@ -123,6 +124,7 @@ function step(c, x) {
   const hardLine = thr * .45;                                       // 硬撤退線：有治療時先邊打邊回，掉更深才換班
   const mem = (q) => q.ids.map(A.npcById).filter(Boolean);
   const lvOf = (q) => { const L = mem(q); return L.length ? L.reduce((s, n) => s + n.lv, 0) / L.length : 1; };
+  const sigFx = (q) => { try { return require('./npcsig').sqFx(mem(q)); } catch (_) { return { heal: 1, tank: 1, atk: 1, boss: 1, deep: 1, mage: 1 }; } };
   const sup = S.squads.find((q) => q.duty === 'sup' && q.st === 'ok');
   const healers = sup ? mem(sup).filter((n) => n.role === 'heal') : [];
   if (S.fightHealCd > 0) S.fightHealCd -= 1;
@@ -132,9 +134,10 @@ function step(c, x) {
     if (q.hf > 0) q.hf -= 1; // 回血綠光剩餘 tick
     if (q.st === 'down') { q.dn = (q.dn || 0) + 1; if (q.dn >= 40) { q.dn = 0; q.st = 'back'; q.hp = q.mx * .3; sqLog(S, `${q.n}的人醒過來了，退在後面包紮。`); } continue; }
     q.hp = Math.min(q.mx, q.hp + q.mx * (q.duty === 'res' ? .02 : .004)); // 喘口氣：後備回得快
+    const fx = sigFx(q);
     // 吃傷害（後備、後撤中的不吃）
     if (q.st === 'ok' && DUTY_HIT[q.duty]) {
-      const d = q.mx * .014 * Math.pow(1.8, fl - lvOf(q)) * deep * DUTY_HIT[q.duty] * (.6 + rnd() * .8) * (q.ward > 0 ? .6 : 1);
+      const d = q.mx * .014 * Math.pow(1.8, fl - lvOf(q)) * deep * DUTY_HIT[q.duty] * (.6 + rnd() * .8) * (q.ward > 0 ? .6 : 1) * fx.tank * (f >= DEEP ? fx.deep : 1);
       q.hp -= d; q.tank += d;
     }
     if (q.st === 'back') {
@@ -145,13 +148,13 @@ function step(c, x) {
     if (q.hp <= 0) { q.hp = 0; q.st = 'down'; q.dn = 0; S.downs++; sqLog(S, `${q.n}撐不住了——整隊被抬到後面。`); for (const n of mem(q)) n.sqDown = 1; }
     // 打王：先鋒擋王、主攻／遊擊砍王（各小隊的狀況在畫面上一次看到）
     if (boss && q.st === 'ok' && (q.duty === 'atk' || q.duty === 'van' || q.duty === 'jr')) {
-      const d = boss.maxhp * .0015 * (q.duty === 'atk' ? 1 : q.duty === 'jr' ? .7 : .5) * mem(q).reduce((s, n) => s + P(n.lv), 0) / P(fl) * ck * (.7 + rnd() * .6);
+      const d = boss.maxhp * .0015 * (q.duty === 'atk' ? 1 : q.duty === 'jr' ? .7 : .5) * mem(q).reduce((s, n) => s + P(n.lv), 0) / P(fl) * ck * (.7 + rnd() * .6) * fx.atk * fx.boss;
       boss.hp = Math.max(1, boss.hp - d); q.boss = (q.boss || 0) + d; S.bossD = (S.bossD || 0) + d;
       if (!S.bossSaid) { S.bossSaid = 1; sqLog(S, `${cm ? cm.n + '：' : ''}「${S.squads.find((y) => y.duty === 'van').n}擋住${boss.n}！其他人從側面砍！」`); }
     }
     // 戰果
     if (!boss && q.st === 'ok' && (q.duty === 'atk' || q.duty === 'van' || q.duty === 'jr')) {
-      const k = (q.duty === 'atk' ? .5 : q.duty === 'jr' ? .35 : .2) * mem(q).reduce((s, n) => s + P(n.lv), 0) / P(fl) / 4 * (.5 + rnd());
+      const k = (q.duty === 'atk' ? .5 : q.duty === 'jr' ? .35 : .2) * mem(q).reduce((s, n) => s + P(n.lv), 0) / P(fl) / 4 * (.5 + rnd()) * fx.atk;
       q.kills += k; S.kills += k;
     }
   }
@@ -205,7 +208,8 @@ function step(c, x) {
   // 領域回復：支援隊有 Lv.3 以上的治療，你（和隊友）一直回血（深層略加強，讓人感覺得到在補）
   const field = healers.filter((n) => n.lv >= 3);
   if (field.length) {
-    const rate = Math.min(.08, .02 * field.length * ck * (f >= DEEP ? 1.8 : 1));
+    let fk = 1; try { for (const n of field) { const fx = require('./npcsig').fxOf(n); if (fx.fieldFeel || fx.sqHeal) fk = Math.max(fk, fx.sqHeal || 1.1); } } catch (_) { /* */ }
+    const rate = Math.min(.08, .02 * field.length * ck * (f >= DEEP ? 1.8 : 1) * fk);
     for (const o of A.pexpMembers(A.pexpRoot(c).L, x)) if (o.loc && !o.loc.town && !o.trip && o.hp > 0) { const mx = require('./engine').stats(o).maxhp; o.hp = Math.min(mx, o.hp + mx * rate); }
     if (!S.fieldSaid) { S.fieldSaid = 1; sqLog(S, `${field[0].n}展開了領域——光一直落在你身上。`); }
   }
@@ -229,13 +233,14 @@ function heal(S, ck, mem, lvOf, fl) {
     for (const n of mem(own).filter((m) => m.role === 'heal')) {
       healUp++;
       const isSup = own.duty === 'sup', pw = P(n.lv) * ck, id = n.id;
+      let hk = 1; try { hk = require('./npcsig').allyHealK(n) || 1; } catch (_) { /* */ }
       // 復甦：把倒下的小隊拉起來（Lv.4 以上，一個人大約 2 分鐘一次）
       const dn = n.lv >= 4 && !(S.cd['rev' + id] > 0) && S.squads.find((q) => q.st === 'down');
       if (dn) { dn.st = 'back'; dn.hp = dn.mx * .35; dn.dn = 0; S.cd['rev' + id] = 40; cast(dn, n, 'rev'); sqLog(S, `${n.n}：復甦。${dn.n}站起來了，退到後面包紮。`); continue; }
       // 群體治癒：兩隊以上受傷（Lv.2 以上，支援隊的人才放）
       const many = up.filter(hurt);
       if (isSup && n.lv >= 2 && many.length >= 2 && !(S.cd['mass' + id] > 0)) {
-        for (const q of many) give(q, q.mx * HEAL_K * pw / Math.max(1, P(lvOf(q))) * .75, own);
+        for (const q of many) give(q, q.mx * HEAL_K * pw / Math.max(1, P(lvOf(q))) * .75 * hk, own);
         S.cd['mass' + id] = 3; cast(own, n, 'mass');
         if (!(S.cd.massLog > 0) && many.some((q) => q.hp < q.mx * .5)) { S.cd.massLog = 30; sqLog(S, `${n.n}：群體治癒。`); }
         continue;
@@ -244,7 +249,7 @@ function heal(S, ck, mem, lvOf, fl) {
       const tg = (!isSup && own.st === 'ok' && hurt(own)) ? own : [...up].filter(hurt).sort((a, b) => a.hp / a.mx - b.hp / b.mx)[0];
       if (!tg) continue;
       const eff = isSup ? 1 : tg === own ? .7 : .5;
-      const h = give(tg, tg.mx * HEAL_K * pw / Math.max(1, P(lvOf(tg))) * eff, own);
+      const h = give(tg, tg.mx * HEAL_K * pw / Math.max(1, P(lvOf(tg))) * eff * hk, own);
       if (h > 0) { cast(tg, n, 'aid'); if (tg.st === 'ok' && (tg.duty === 'van' || tg.duty === 'atk') && tg.hp < tg.mx * .6 && !(S.fightHealCd > 0)) { S.fightHealCd = 4; sqLog(S, `${n.n}：急救。${tg.n}撐住了。`); } }
     }
   }

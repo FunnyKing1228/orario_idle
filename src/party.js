@@ -99,6 +99,7 @@ function allyStats(n) {
 function mkAlly(n) {
   const a = { ...n, cd: {}, fx: {}, atb: rnd() * .5, ko: false, dmg: 0, heal: 0, kills: 0, doing: '待命', saveCd: 0 };
   a.kit = PD.kitOf(a);
+  try { require('./npcsig').ensure(a); } catch (_) { /* */ }
   a.s = allyStats(a); a.hp = a.s.maxhp;
   return a;
 }
@@ -414,7 +415,8 @@ function strike(c, a, m, mul, verb, o = {}) {
   const def = m.def * (on(m.st, 'sunder') ? .3 : 1), pen = o.mag ? .75 : (o.pen || 0);
   if (o.exec && m.maxhp > 0 && m.hp / m.maxhp <= o.exec) { mult *= 1.35; tag = tag || '（追擊）'; }
   const pk = PD.allyPowerK(a);
-  let d = Math.max(1, (o.mag ? s.matk : s.atk) * mult * pk * (.85 + rnd() * .3) - def * .5 * (1 - pen));
+  let sigK = 1; try { sigK = require('./npcsig').allyAtkK(a, m) || 1; } catch (_) { /* */ }
+  let d = Math.max(1, (o.mag ? s.matk : s.atk) * mult * pk * sigK * (.85 + rnd() * .3) - def * .5 * (1 - pen));
   if (crit) d *= 1.5;
   if (o.mag && E.areaHere(c).crystal) d *= .7; // 晶石區
   d = Math.round(Math.min(d, m.hp));
@@ -445,7 +447,8 @@ function strike(c, a, m, mul, verb, o = {}) {
 }
 function heal(c, a, p, U) {
   a.cd.heal = PD.HEAL.cd;
-  const v = Math.round((U.max * PD.HEAL.k + a.s.matk * PD.HEAL.magK) * PD.allyPowerK(a));
+  let hk = 1; try { hk = require('./npcsig').allyHealK(a) || 1; } catch (_) { /* */ }
+  const v = Math.round((U.max * PD.HEAL.k + a.s.matk * PD.HEAL.magK) * PD.allyPowerK(a) * hk);
   a.doing = `治療 ${U.n}`;
   if (U.me) {
     const before = c.hp, low = c.hp < p.maxhp * .25;
@@ -463,9 +466,10 @@ const isMage = (a) => a.role !== 'heal' && !!(PD.WT[a.wt] && PD.WT[a.wt].magic);
 function massHeal(c, a, p) {
   a.cd.mass = PD.MASS.cd; a.cd.heal = Math.max(a.cd.heal || 0, 2);
   a.doing = PD.MASS.n; let tot = 0;
+  let hk = 1; try { hk = require('./npcsig').allyHealK(a) || 1; } catch (_) { /* */ }
   for (const U of units(c, p)) {
     if (!(U.hp > 0)) continue;
-    const v = (U.max * PD.MASS.k + a.s.matk * PD.MASS.magK) * PD.allyPowerK(a);
+    const v = (U.max * PD.MASS.k + a.s.matk * PD.MASS.magK) * PD.allyPowerK(a) * hk;
     if (U.me) { const b = c.hp; c.hp = Math.min(p.maxhp, c.hp + v); tot += c.hp - b; }
     else { const b = U.a.hp; U.a.hp = Math.min(U.a.s.maxhp, U.a.hp + v); tot += U.a.hp - b; }
   }
@@ -510,6 +514,11 @@ function hitAlly(c, m, a, rel) {
   if (a.role === 'front' && !mag) d *= .85; // 前衛會用武器和身體擋
   if (rel && rel.aoe) d *= PD.ALLY_AOE_K; // 全隊攻擊：隊友沒玩家那套裝／硬殼，先打折
   if (on(a.fx, 'ward')) d *= 1 - .4; else if (on(a.fx, 'guard')) d *= PD.GUARD.k; // 法師的結界／援護
+  try {
+    const SG = require('./npcsig'), fx = SG.fxOf(a);
+    d *= SG.allyTakenK(a) || 1;
+    if (fx.deepTaken && c.loc && (c.loc.f || 0) >= 25) d *= fx.deepTaken;
+  } catch (_) { /* */ }
   d = Math.round(d);
   if (mag && !rel.warned) d = Instant.single(s.maxhp, d);
   else {
@@ -747,7 +756,7 @@ function rosterView(c) {
   const v = roster(c).map((n) => {
     const s = allyStats(n), kit = PD.kitOf(n);
     return { id: n.id, n: n.n, lv: n.lv, fam: n.fam, wt: n.wt, wtN: PD.WT[n.wt].n, role: n.role, rn: PD.ROLE[n.role].n, pers: n.pers, line: n.line, alias: n.alias, src: n.src,
-      kit: kit.n, kitK: kit.k,
+      kit: kit.n, kitK: kit.k, sig: n.sig || '', sigD: n.sigD || '',
       st: n.st, hp: s.maxhp, atk: Math.round(n.wt === 'mage' || n.role === 'heal' ? s.matk : s.atk), def: Math.round(s.def), spd: Math.round(s.spd), down: c.party.down[n.id] > t2 ? Math.ceil(c.party.down[n.id] - t2) : 0 };
   });
   RV_CACHE.set(c.id, { t, v });
@@ -759,7 +768,7 @@ function view(c) {
   const out = {
     px: {
       ids: P.ids, max: PD.PARTY_MAX,
-      mem: P.mem.map((a) => ({ id: a.id, stu: !!a.stu, n: a.n, lv: a.lv, role: a.role, rn: PD.ROLE[a.role].n, wt: PD.WT[a.wt].n, kit: (a.kit && a.kit.n) || PD.kitOf(a).n, hp: Math.max(0, Math.round(a.hp)), maxhp: a.s.maxhp, atb: Math.min(1, a.atb),
+      mem: P.mem.map((a) => ({ id: a.id, stu: !!a.stu, n: a.n, lv: a.lv, role: a.role, rn: PD.ROLE[a.role].n, wt: PD.WT[a.wt].n, kit: (a.kit && a.kit.n) || PD.kitOf(a).n, sig: (a.sig && a.sig.n) || '', hp: Math.max(0, Math.round(a.hp)), maxhp: a.s.maxhp, atb: Math.min(1, a.atb),
         ko: !!a.ko, doing: a.doing, fx: Object.entries(a.fx).filter(([, s]) => s.t > 0).map(([k, s]) => ({ k, n: (AR().STATUS[k] || { n: k }).n, t: Math.ceil(s.t) })), dmg: Math.round(a.dmg), heal: Math.round(a.heal), kills: a.kills })),
       down: Object.entries(P.down).filter(([, v]) => v > t).map(([id, v]) => ({ id, left: Math.ceil(v - t) })),
       res: P.res || null,
