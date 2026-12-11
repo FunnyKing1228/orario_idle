@@ -251,12 +251,16 @@ function spawn(c, forceK, opt) {
   else if (m.elite || m.k === 'mino' || m.named || b.hidden) {} // 強化種、牛頭人在 fun.js 另外寫紀錄；特別種在 named.js
   else if (m.rare) log(c, 'rare', `稀有怪物 ${m.n} 出現了！`, 1); // 不廣播（使用者 12-08：稀有怪不要佔頻道）
   else log(c, 'enemy hit', pick([`${m.n} 從岩縫裡鑽了出來。`, `${m.n} 發現了你。`, `${m.n} 朝你逼近。`]));
-  AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
-  // 長槍：新的怪一出現就先刺一下；弓：先射一箭（×0.55，略弱於槍，因為普攻還有連射）
-  if (!opt.quiet && c.hp > 0 && c.mons.includes(m)) {
-    if (gw(c).t === 'spear') strike(c, stats(c), m, .6, '搶先刺出', false, { gk: PY().rateK(c) });
-    else if (gw(c).t === 'bow') strike(c, stats(c), m, .55, '搶先射出一箭', false, { gk: PY().rateK(c) });
-  } // 組隊時怪來得快，搶先出手的成長照比例縮（不會因為人多長更快）
+  // 黑角／升級隱藏關：占位怪血量會在外面重算；開場衝鋒／槍弓先手會先砍死占位 → 交手瞬間空場通關
+  const deferOpen = opt.quiet || forceK === 'lvgate' || forceK === 'rival';
+  if (!deferOpen) {
+    AR().onSpawn(c, m); // 系統 B：蓄力、狀態、成群、陷阱
+    // 長槍：新的怪一出現就先刺一下；弓：先射一箭（×0.55，略弱於槍，因為普攻還有連射）
+    if (c.hp > 0 && c.mons.includes(m)) {
+      if (gw(c).t === 'spear') strike(c, stats(c), m, .6, '搶先刺出', false, { gk: PY().rateK(c) });
+      else if (gw(c).t === 'bow') strike(c, stats(c), m, .55, '搶先射出一箭', false, { gk: PY().rateK(c) });
+    } // 組隊時怪來得快，搶先出手的成長照比例縮（不會因為人多長更快）
+  }
   return m;
 }
 

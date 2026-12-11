@@ -105,6 +105,21 @@ t('冷卻結束再提示', (() => {
 })());
 t('琉可開', (() => { const c = mk('h'); c.lv = 5; c.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; c.loc = { f: 34, zone: 'main' }; c.hp = 99999; return LG.begin(c, 5) == null && LG.living(c)[0].n === '琉·璃昂'; })());
 t('奧塔爾可開', (() => { const c = mk('i'); c.lv = 6; c.exc = F.LV_NEED[6] - F.EXC_SOFT_GAP; c.loc = { f: 42, zone: 'main' }; c.hp = 99999; return LG.begin(c, 6) == null && LG.living(c)[0].n === '奧塔爾'; })());
+// 開場衝鋒／槍弓先手不能在重算血量前秒掉占位怪（否則 living 空、下一 tick 直接通關）
+t('琉開打還在場上', (() => {
+  const c = mk('alive5'); c.lv = 5; c.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; c.loc = { f: 34, zone: 'main' }; c.hp = 99999;
+  c.arts = c.arts || {}; c.arts.pass = Object.assign({}, c.arts.pass || {}, { b_charge: 1 });
+  LG.begin(c, 5);
+  const m = LG.living(c)[0];
+  return !!m && m.n === '琉·璃昂' && m.hp === LG.FIXED.ryu.hp && m.hp > 1e6;
+})());
+t('奧塔爾開打還在場上', (() => {
+  const c = mk('alive6'); c.lv = 6; c.exc = F.LV_NEED[6] - F.EXC_SOFT_GAP; c.loc = { f: 42, zone: 'main' }; c.hp = 99999;
+  c.arts = c.arts || {}; c.arts.pass = Object.assign({}, c.arts.pass || {}, { b_charge: 1 });
+  LG.begin(c, 6);
+  const m = LG.living(c)[0];
+  return !!m && m.n === '奧塔爾' && m.hp === LG.FIXED.ottar.hp;
+})());
 t('無門檻不溢位', (() => { const c = mk('j'); c.lv = 3; c.exc = 0; F.addExc(c, 9999, '刷'); return c.exc === F.LV_NEED[3]; })());
 t('琉低血開始詠唱', (() => {
   const c = mk('ryuH'); c.lv = 5; c.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; c.loc = { f: 34, zone: 'main' }; c.hp = 99999;
