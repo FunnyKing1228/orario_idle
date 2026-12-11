@@ -2434,6 +2434,8 @@ function denatus() {
       d.ver++; named.push(c.id);
       addNews(`【神會】${c.name}（${famN(d.god)}，Lv.${c.lv}）的二つ名：『${t.title}（${t.ruby}）』`, 'den', true);
       A.log(c, 'feat', `✦ 神會結束了。你的二つ名是——『${t.title}（${t.ruby}）』`);
+      // 同眷族其他人：inbox（跟 NPC 命名一樣）；地城錯過的靠 denEcho 街景補一句
+      if (d.god) for (const o of pcMembers(d.god)) if (o !== c) inbox(o, `【神會】${c.name} 拿到了二つ名『${t.title}』！`, 'loot ev');
     }
   }
   if (rest.length) addNews(`【神會】其他命名：${rest.slice(0, 8).join('、')}${rest.length > 8 ? `……等 ${rest.length} 位` : ''}。`, 'den');
@@ -2442,7 +2444,7 @@ function denatus() {
   W.denEcho = { day, n: q.length, named };
   for (const c of chars()) if (c.loc && c.loc.town) denEcho(c);
 }
-// 神會結束後第一次回地面：街上一句餘韻（自己被命名／路過；喝酒大會另句；一天內）
+// 神會結束後第一次回地面：街上一句餘韻（自己被命名／同眷族被命名／路過；喝酒大會另句；一天內）
 function denEcho(c) {
   const e = W && W.denEcho; if (!e) return;
   if (!c || !c.loc || !c.loc.town) return;
@@ -2450,11 +2452,16 @@ function denEcho(c) {
   if (c.denEchoDay === e.day) return;
   c.denEchoDay = e.day;
   const did = (e.named || []).includes(c.id);
+  const g = wdOf(c).god;
+  const mate = !did && g && (e.named || []).map((id) => chars().find((o) => o.id === id)).find((o) => o && wdOf(o).god === g);
+  const alias = mate && wdOf(mate).alias;
   A.log(c, 'sys', !e.n
     ? '【神會】巴別塔頂樓傳出笑聲——今晚改成喝酒大會了。街上有人搖頭，有人跟著舉杯。'
     : did
       ? '【神會】巴別塔頂樓的燈還亮著。有人在街上念你的二つ名，念得不太順。'
-      : '【神會】巴別塔頂樓的窗還亮著。街上有人在傳今晚剛取的二つ名。');
+      : mate && alias
+        ? `【神會】巴別塔頂樓的燈還亮著。同眷族有人在街上喊：『${alias}』——那是 ${mate.name} 剛拿到的二つ名。`
+        : '【神會】巴別塔頂樓的窗還亮著。街上有人在傳今晚剛取的二つ名。');
 }
 
 // ---------------- 每小時、每天 ----------------
