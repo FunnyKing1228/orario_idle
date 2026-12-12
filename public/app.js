@@ -872,7 +872,7 @@ function vsetCard(k, compact) {
 }
 // 神匠被動、被動共鳴、樓層主靈魂銘刻、職業副手、紫裝套裝：卡片和詳細頁共用
 const pasBox = (it) =>
-  (it.pas ? `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b>${it.evo ? ' <span class="dim small">已進化</span>' : ''}${it.pasRes >= 2 ? ` <span class="res-tag">✦ 共鳴 ×${it.pasRes}（升格進階＋全屬性）</span>` : it.willRes >= 2 ? ' <span class="res-tag dim">✦ 換上後觸發被動共鳴</span>' : ''}</div><div>${esc(it.pas.d)}</div></div>` : '')
+  (it.pas ? `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b>${it.evo ? ' <span class="dim small">已進化</span>' : ''}${it.pasRes >= 2 ? ` <span class="res-tag">✦ 共鳴 ×${it.pasRes}（升格進階＋全屬性）</span>` : it.willRes >= 2 ? ' <span class="res-tag dim">✦ 換上後觸發被動共鳴</span>' : ''}${it.pasPow && it.pasPow < 100 ? ` <span class="red small">⚠ 材質落後當前樓層（威能 ${it.pasPow}%，建議換深層裝或重鍛進化）</span>` : ''}</div><div>${esc(it.pas.d)}</div></div>` : '')
   + (it.soul ? `<div class="ist soul"><div class="gold qn"><b>✨ 靈魂銘刻【${esc(it.soul.n)}】</b> <span class="dim small">${esc(it.soul.lord)}</span></div><div class="small">${esc(it.soul.d)}</div></div>` : '')
   + (it.temper ? `<div class="ist soul"><div class="gold qn"><b>🔨 神匠淬鍊</b> <span class="dim small">「${esc(it.temper.by)} 淬鍊」</span></div><div class="small">${esc(it.temper.d)}</div></div>` : '')
   + (it.offhand ? `<div class="ist offh"><div class="cyan qn"><b>職業副手【${esc(it.offhand.noun)}】</b></div><div class="small">${esc(it.offhand.d)}</div></div>` : '')

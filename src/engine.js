@@ -69,26 +69,44 @@ const spdExtraOf = (spd, gap) => {
   const r = spd / soft;
   return r >= 7 ? 3 : r >= 4 ? 2 : 1;
 };
-// 能力值 → 戰鬥數值（公式沿用動作版 pStats 的 Lv.1 部分）＋九格裝備的屬性
+// 戰鬥 2.0 有效 ATB 速度：140 以下線性（B1–18 體感不變），140 以上平滑對數漸近，永遠保留武器快慢手感
+const effAtbSpd = (spd) => (spd <= 140 ? spd : 140 + 70 * Math.log2(1 + (spd - 140) / 140));
+// 戰鬥 2.0 平滑防禦減傷：告別線性減法「要嘛刮痧 1 點、要嘛破防秒殺」的二元極端
+function applyDef(raw, def, pen = 0, defK = .5) {
+  const effDef = Math.max(0, (def || 0) * (1 - Math.min(.85, pen || 0)));
+  if (!(effDef > 0)) return Math.max(1, raw);
+  const ratio = (effDef * defK * 1.55) / (Math.max(18, raw * .8) + effDef * defK * 1.55);
+  return Math.max(1, raw * (1 - Math.min(.78, ratio)));
+}
+// 能力值 → 戰鬥數值（戰鬥 2.0：防具活力同步拉起後期血防池，讓攻防血回到同一量級）
 function stats(c) {
   // 能力值＝這一級的＋升級前累積的（原作：升級後能力歸零，但身體的強度都還在）
   const s = Object.fromEntries(STAT_KEYS.map((k) => [k, F.stOf(c, k)]));
   const t = D.WTYPE[gw(c).t], x = gearSum(c), g = (k) => x[k] || 0, L = F.lvK(c);
-  const maxhp = Math.round((40 + s.end * .12 + s.str * .03 + g('hp')) * (1 + g('hpPct')) * (t.hpK || 1) * L); // 大劍的人比較耐打（t.hpK）
+  // 戰鬥 2.0 深層防具生命池補齊：實掉 B19–70 防具原本平血僅有合成裝的 1/12，讓深層高防防具同步撐起實戰血池（不動 B1–18 與合成裝）
+  const realArmorDef = Math.max(0, g('def') - 120);
+  const effFlatHp = Math.max(g('hp'), realArmorDef * 4.5);
+  const armorVit = Math.max(0, g('def') * .45 + g('hp') * .35 - 105);
+  const hpGearK = 1 + .20 * (armorVit / (armorVit + 380));
+  const dOver = Math.max(0, g('def') - 120);
+  const defGearK = 1 + .45 * (dOver / (dOver + 400));
+  const maxhp = Math.round((40 + s.end * .12 + s.str * .03 + effFlatHp) * (1 + g('hpPct')) * (t.hpK || 1) * L * hpGearK); // 大劍的人比較耐打（t.hpK）
   const spd = (40 + s.agi * .12) * Math.max(.3, 1 + g('speedPct')) * (PAS(c, 'rage') && c.hp < maxhp * (PASe(c, 'rage2') ? .6 : .5) ? (PASe(c, 'rage2') ? 1.55 : 1.4) : 1); // 狂暴／進化
   const overK = spdOverK(spd, t.gap), overM = 1 + overK;
+  const kingK = PAS(c, 'king') ? 1 + (PASe(c, 'king2') ? .02 : .015 * pasPow(c, 'king')) * ((c.arts && c.arts.king) || 0) : 1;
   return {
     maxhp,
     // 出手越慢每下越重（乘上間隔倍率），各武器的基本每秒傷害一樣，差別在類型係數和特色
-    atk: (6 + s.str * .05) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * t.dmg * t.gap * (1 + g('atkPct')) * L * F.lowHpK(c, maxhp) * (PAS(c, 'king') ? 1 + (PASe(c, 'king2') ? .02 : .015) * ((c.arts && c.arts.king) || 0) : 1) * overM, // 不退之王／進化；溢出攻速→薄攻擊
-    // 裝備的防禦 ×0.6 加上去（動作版的數字直接用會太硬）
-    def: (1 + s.end * .03 + g('def') * .6) * (1 + g('defPct')) * L,
+    atk: (6 + s.str * .05) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * t.dmg * t.gap * (1 + g('atkPct')) * L * F.lowHpK(c, maxhp) * kingK * overM, // 不退之王／進化；溢出攻速→薄攻擊
+    // 裝備防禦乘平滑深層係數（防禦在深層不再形同虛設）
+    def: (1 + s.end * .03 + g('def') * .6) * (1 + g('defPct')) * L * defGearK,
     spd,
+    effSpd: Math.round(effAtbSpd(spd)),
     spdSoft: spdSoftOf(t.gap),
     spdOver: overK,
     spdExtra: spdExtraOf(spd, t.gap),
     dex: 45 + s.dex + g('dex'),
-    crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)) + g('crit'),
+    crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)) + g('crit') + overK * .25, // 溢出攻速轉精準暴率（最高 +6.25%）
     // 魔法攻擊：魔力＋武器的攻擊力（一部分）；精神力上限跟魔力掛鉤（系統 B）
     matk: (5 + s.mag * .06) * (1 + Math.pow(Math.max(0, g('atk')), .8) * .045) * (1 + g('magPct')) * (t.magK || 1) * L * overM, // 法杖 magK；溢出攻速同樣轉魔攻
     // 2026-12-10：0.3→0.18、底 20→18，後期精神池不再像無限
@@ -97,7 +115,7 @@ function stats(c) {
     critDmg: .5 + g('critDmg'), pen: Math.min(.8, g('armorPen')), aoe: g('aoeDmg'),
     block: Math.min(.5, g('block') + (t.block || 0)), dr: Math.min(.5, g('dmgTaken')), potK: g('potionHeal'),
     gap: t.gap,
-    ev: g('evade'), regen: Math.min(.012, g('regenPct')), // 專家 C1：自然回復每秒最多 1.2%
+    ev: g('evade') + overK * .2, regen: Math.min(.012, g('regenPct')), // 溢出攻速轉身法迴避（最高 +5%）；自然回復每秒最多 1.2%
     kheal: g('killHeal'),
     travel: Math.min(.6, g('travel')), lure: Math.min(.5, g('lure')), val: g('val'),
     castSpd: Math.min(.5, g('castSpd')), skillDmg: g('skillDmg'), dotDmg: g('dotDmg'), cdr: Math.min(.35, g('cdr')), healPow: g('healPow'),
@@ -133,6 +151,29 @@ const PASe = (c, k) => {
   const base = PAS_BASE[k];
   return !!(base && PASn(c, base) >= 2);
 };
+// 戰鬥 2.0 神匠材質壓迫：未進化的低層神匠在深超過來源層 22 層以上時，被動威能隨落差遞減（最低 35%），解決初期神匠永遠換不掉
+function itemPasPow(it, f, cnt) {
+  if (!it || !it.pas) return 1;
+  const pk = pasKeyOf(it.pas);
+  if ((cnt || 0) >= 2) return 1; // 同被動共鳴視同深層重鍛
+  const evo = !!(it.evo || (it.pas && it.pas !== pk));
+  const srcF = evo ? Math.max(55, it.f || 55) : (it.f || (it.band ? it.band * 2 : f));
+  const gap = Math.max(0, (f || 1) - srcF - 32);
+  return gap <= 0 ? 1 : Math.max(.35, 1 - gap * .025);
+}
+function pasPow(c, k) {
+  if (!c || !c.eq) return 1;
+  const f = (c.loc && !c.loc.town && c.loc.f) || 1;
+  const cnt = pasCounts(c)[k] || 0;
+  if (cnt >= 2) return 1;
+  let best = 0;
+  for (const it of Object.values(c.eq)) {
+    if (!it || pasKeyOf(it.pas) !== k) continue;
+    const pow = itemPasPow(it, f, cnt);
+    if (pow > best) best = pow;
+  }
+  return best || 1;
+}
 const SOUL = (c, k) => {
   if (c && c.lvGate && c.lvGate.fight) return false;
   return !!(c && c.eq && Object.values(c.eq).some((it) => it && it.soul === k));
@@ -747,7 +788,7 @@ function tickChar(c, now) {
     const VS = (() => { try { return require('./vsets'); } catch (_) { return null; } })();
     const chillRaw = (c.mix && c.mix.t.cold > 0 ? 0 : az.chill || 0);
     const chill = chillRaw * (VS ? VS.chillK(c) : 1); // 霜紋紫套減免冰原減速
-    c.atb += p.spd / 100 * TICK / p.gap * AR().speedK(c) * (1 - chill);
+    c.atb += effAtbSpd(p.spd) / 100 * TICK / p.gap * AR().speedK(c) * (1 - chill);
     if (c.atb >= 1) { c.atb = Math.min(1, c.atb - 1); playerAct(c); }
   }
   for (const m of [...c.mons]) {
@@ -1242,11 +1283,12 @@ function useStone(c, id, k, li) {
 
 const MWV = (it) => { try { return require('./mwep').view(it); } catch (_) { return null; } };
 // 給網頁的裝備資料（有變才送）
-function itemView(it, worn, at, pcnt) {
+function itemView(it, worn, at, pcnt, curF) {
   const lim = I.enhLimit(it), pk = pasKeyOf(it.pas), cnt = pcnt && pk ? (pcnt[pk] || 0) : 0;
+  const pp = pk && curF ? itemPasPow(it, curF, cnt) : 1;
   return { id: it.id, slot: it.slot, at: at || it.slot, offOk: it.slot === 'weapon' && OFF_OK.includes(it.sub), sub: it.sub, form: it.slot === 'weapon' ? (I.formOf(it) || {}).k || '' : '', n: it.n, q: it.q, f: it.f, band: it.band, plus: it.plus, tries: it.tries, lim,
     lock: !!it.lock, isNew: !!it.isNew, d: it.d || '', shop: !!it.shop, worn: !!worn, twoHand: !!twoHand(it),
-    fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null, pasK: pk || null, pasRes: worn && cnt >= 2 ? cnt : 0, willRes: !worn && cnt >= 1 ? cnt + 1 : 0,
+    fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null, pasK: pk || null, pasRes: worn && cnt >= 2 ? cnt : 0, willRes: !worn && cnt >= 1 ? cnt + 1 : 0, pasPow: pp < 1 ? Math.round(pp * 100) : 100,
     soul: it.soul && I.SOUL_MARKS[it.soul] ? { k: it.soul, ...I.SOUL_MARKS[it.soul] } : null,
     temper: it.temper ? { by: it.temper.by, d: it.temper.d } : null,
     offhand: it.slot === 'shield' && I.OFFHAND_T[it.sub] ? I.OFFHAND_T[it.sub] : null,
@@ -1259,10 +1301,10 @@ function itemView(it, worn, at, pcnt) {
     st: I.itemStats(it) }; // 原始數值（屬性 key → 數字），給網頁逐條比較用；名稱和單位看目錄的 aff
 }
 function gearView(c) {
-  const pcnt = pasCounts(c);
+  const pcnt = pasCounts(c), curF = (c.loc && !c.loc.town && c.loc.f) || c.maxFloor || 1;
   const resPairs = Object.entries(pcnt).filter(([, n]) => n >= 2).map(([k, n]) => ({ k, n: (I.PASSIVE[k] || {}).n || k, cnt: n }));
-  return { eq: Object.fromEntries(I.SLOTS.map((s) => [s, c.eq[s] ? itemView(c.eq[s], true, s, pcnt) : null])),
-    inv: c.inv.map((it) => itemView(it, false, null, pcnt)), filter: c.filter, ws: c.ws, max: INV_MAX, resPairs };
+  return { eq: Object.fromEntries(I.SLOTS.map((s) => [s, c.eq[s] ? itemView(c.eq[s], true, s, pcnt, curF) : null])),
+    inv: c.inv.map((it) => itemView(it, false, null, pcnt, curF)), filter: c.filter, ws: c.ws, max: INV_MAX, resPairs };
 }
 
 // 舊存檔：weapon/armor/acc/owned → 九格＋背包
@@ -1491,14 +1533,14 @@ function pubId(x) {
   return raw ? 'p_' + crypto.createHash('sha256').update('orario_pub:' + String(raw)).digest('hex').slice(0, 12) : '';
 }
 module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, pubId, lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
-  TICK, GRACE, STAT_KEYS, newChar, stats, spdSoftOf, spdOverK, spdExtraOf, speedChase, tick, tickChar, goDungeon, toTown, crossingLord, sellAll, updateFalna,
+  TICK, GRACE, STAT_KEYS, newChar, stats, spdSoftOf, spdOverK, spdExtraOf, effAtbSpd, applyDef, speedChase, tick, tickChar, goDungeon, toTown, crossingLord, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, monCapOf, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   levelNow,
   buildCraft, gearFx, gearView, itemView, explore, pickUp, bagSwap, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, engrave, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
-  PAS, PASe, PASn, SOUL, offSub, bookResearch, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, openSpawn, MON_GAP,
+  PAS, PASe, PASn, pasPow, SOUL, offSub, bookResearch, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, openSpawn, MON_GAP,
 };
 
 // 外部模組（世界事件、求救、里維拉遇襲…）叫怪：黑角一對一時不准別的怪加進來（rival 自己除外）

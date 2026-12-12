@@ -103,7 +103,7 @@ function fire(c, k, f, ctx) {
     if (f.poison) poison(c, p, x, f.poison, m);
     if (f.burn) AR().applyM(c, p, x, 'burn', f.burn);
   }
-  if (f.leech && ctx.d && !(c.lvGate && c.lvGate.fight)) c.hp = Math.min(p.maxhp, c.hp + ctx.d * f.leech * m);
+  if (f.leech && ctx.d && !(c.lvGate && c.lvGate.fight)) AR().leechHeal(c, p, ctx.d * f.leech * m);
   const PA = () => require('./party'), BO = () => require('./boss');
   const finish = (x) => { if (x.ext) BO().defeat(c, null); else A.kill(c, x); };
   // 正規化分支傷害：讓陷阱、召喚、元素連鎖、屬性附魔與組合技都能吃戰技威力、暴擊與增傷，在 B50–70 真正能打

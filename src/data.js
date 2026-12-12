@@ -918,19 +918,22 @@ function lordStats(f) {
   };
 }
 const STRATA_JUMP = (f) => (f >= 25 ? 1.15 : 1) * (f >= 37 ? 1.2 : 1) * (f >= 49 ? 1.2 : 1) * (f >= 51 ? 1.18 : 1);
-// 目標 HP：B1–18 照舊；B19–30 仍 ×1.08／層；B31 起改 ×1.125／層；B41 起再 ×1.05／層（抗秒怪，仍要喝藥而非軟鎖）
+const ATK_JUMP = (f) => (f >= 25 ? 1.15 : 1) * (f >= 37 ? 1.18 : 1) * (f >= 49 ? 1.15 : 1) * (f >= 51 ? 1.12 : 1);
+// 戰鬥 2.0 目標 HP：B1–30 維持原線；B31–47 ×1.075、B48–60 ×1.16、B61–70 ×1.085（消除千萬血沙包，同時保留層間壓迫）
 const MON_HP = (f) => {
   if (f <= 18) return 34 * Math.pow(1.3, f - 1);
   let hp = 34 * Math.pow(1.3, 17) * Math.pow(1.08, Math.min(f, 30) - 18);
-  if (f > 30) hp *= Math.pow(1.125, f - 30);
-  if (f > 40) hp *= Math.pow(1.05, f - 40);
-  return hp * STRATA_JUMP(f); // 實際輸出（暴擊、武技、流派、副手）大約是公式估的 2 倍
+  if (f > 30) hp *= Math.pow(1.075, Math.min(f, 47) - 30);
+  if (f > 47) hp *= Math.pow(1.16, Math.min(f, 60) - 47);
+  if (f > 60) hp *= Math.pow(1.085, f - 60);
+  return hp * STRATA_JUMP(f);
 };
-// 攻擊：B19–30 仍 ×1.06；B31 起 ×1.075（出手變勤時單下也不要太廢）
+// 戰鬥 2.0 攻擊：B1–52 維持原壓迫曲線（由平滑減傷防禦吸收破防秒殺），B53–70 收斂增速避免過度膨脹
 const MON_ATK = (f) => {
   if (f <= 18) return .075 * 48 * Math.pow(1.22, f - 1) + (3 + 2.6 * (f - 1)) / 2;
   let atk = MON_ATK(18) * Math.pow(1.06, Math.min(f, 30) - 18);
-  if (f > 30) atk *= Math.pow(1.075, f - 30);
+  if (f > 30) atk *= Math.pow(1.075, Math.min(f, 52) - 30);
+  if (f > 52) atk *= Math.pow(1.055, f - 52);
   return atk * STRATA_JUMP(f);
 };
 // 深層防禦／蓄力節奏：輕抗爆發、技能較勤（B1–29 為 1）；B50／B55 再跳，避免 B40–60 同檔。

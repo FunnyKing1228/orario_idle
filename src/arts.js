@@ -344,10 +344,10 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (has(c, 'a_mark') && (on(S, 'stun') || on(S, 'slow')) && rnd() < M(c, 'a_mark')) { critP = 1; X(c, 'a_mark'); }
   if (has(c, 'a_feint') && !m.acted && !m.ext && rnd() < M(c, 'a_feint')) { critP = 1; X(c, 'a_feint'); } // 虛招：還沒出過手的怪
   if (o.silent) critP = 1;                                           // 無聲詠唱
-  if (!m.ext && E.PAS(c, 'ambush') && !(m.co && PA().CO().syncK(c) < 1)) { // 神匠：暗殺／深闇暗殺
-    const evo = E.PASe(c, 'ambush2'), awake = !!m.acted;
+  if (!m.ext && E.PAS(c, 'ambush') && !(m.co && PA().CO().syncK(c) < 1)) { // 神匠：暗殺／深闇暗殺（吃材質衰減）
+    const evo = E.PASe(c, 'ambush2'), awake = !!m.acted, pp = evo ? 1 : E.pasPow(c, 'ambush');
     if (!awake || (evo && rnd() < .5)) {
-      critP = 1; if (m.elite || m.rare || m.boss || m.k === 'mino') mult *= 2; tag += '（暗殺）';
+      critP = 1; if (m.elite || m.rare || m.boss || m.k === 'mino') mult *= 1 + pp; tag += '（暗殺）';
       if (evo && tags.includes('armored')) mult *= 1.25;
     }
   }
@@ -361,9 +361,12 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   const pPen = crit && !mag && E.PAS(c, 'pierce') ? (E.PASe(c, 'pierce2') ? .4 : .25) : 0;
   const pCdmg = crit && !mag && E.PAS(c, 'pierce') ? (E.PASe(c, 'pierce2') ? .35 : .2) : 0;
   const def = m.def * (on(S, 'sunder') ? .3 : 1), pen = mag ? .75 : Math.min(.92, p.pen + (o.pen || 0) + pPen);
-  let d = Math.max(1, (mag ? p.matk + (o.spell ? spBase(c) : 0) : p.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen)); // U3：魔法有固定白值
+  const rawAtk = (mag ? p.matk + (o.spell ? spBase(c) : 0) : p.atk) * mult * (.85 + rnd() * .3);
+  let d = E.applyDef(rawAtk, def, pen, .5); // 戰鬥 2.0：平滑減傷防禦（U3 魔法含固定白值）
   if (crit) d *= mag ? (o.silent ? 1 + M(c, 'x_ac') : 1.65 + p.critDmg * .75) : 1 + p.critDmg + pCdmg;
   if (crit && E.SOUL(c, 'fallstar')) { d *= 1.15; tag += '（墜星餘輝）'; }
+  // 競技場／戰爭遊戲：對人節奏適度收斂（避免互秒）
+  if (c.loc && c.loc.f === 0) d *= .78;
   // 三重奏：同一隻怪踩過陷阱、被打中弱點、被暴擊
   if (has(c, 't_arb') && m.trapped && (weakHit || m.wk) && crit && !o.trio) {
     if (m.ext) { d *= 1 + 2 * M(c, 't_arb'); CB(c, 't_arb', `陷阱、弱點、暴擊——${m.n} 受到 ×${(1 + 2 * M(c, 't_arb')).toFixed(1)} 的一擊！`); }
@@ -385,9 +388,9 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   const held = d0 > 0 && d === 0; // 瞬發上限吃光了這一下（12-09 朋友回報「0 點傷害（暗殺）（暴擊！）」）
   m.hp -= d; m.lastEl = el || null;
   if (cz && d > 0) { const rb = Math.min(c.hp - 1, Math.round(d * cz)); if (rb > 0) { c.hp -= rb; tag += `（晶石彈回 ${fmt(rb)}）`; } }
-  if (m.hp > 0 && m.hp < m.maxhp * (E.PASe(c, 'exec2') ? .25 : .2) && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec') && Instant.limit(c, m, m.hp) >= m.hp) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑／深層
+  if (m.hp > 0 && m.hp < m.maxhp * (E.PASe(c, 'exec2') ? .25 : .2 * E.pasPow(c, 'exec')) && !m.ext && !m.boss && sk >= 1 && E.PAS(c, 'exec') && Instant.limit(c, m, m.hp) >= m.hp) { m.hp = 0; tag += '——處刑'; } // 神匠：處刑／深層
   { // 神匠：收割（打倒時）、餘燼（暴擊時）——波及場上其他的怪，但不會因此倒下
-    const sp = (m.hp <= 0 && E.PAS(c, 'reap') ? m.maxhp * (E.PASe(c, 'reap2') ? .22 : .15) : 0) + (crit && E.PAS(c, 'ember') ? d * (E.PASe(c, 'ember2') ? .4 : .3) : 0);
+    const sp = (m.hp <= 0 && E.PAS(c, 'reap') ? m.maxhp * (E.PASe(c, 'reap2') ? .22 : .15 * E.pasPow(c, 'reap')) : 0) + (crit && E.PAS(c, 'ember') ? d * (E.PASe(c, 'ember2') ? .4 : .3 * E.pasPow(c, 'ember')) : 0);
     if (sp > 0) { let hit = 0; for (const o2 of c.mons || []) if (o2 !== m && o2.hp > 1 && !o2.ext) { o2.hp -= Instant.limit(c, o2, Math.min(o2.hp - 1, Math.round(sp))); hit++; } if (hit) tag += m.hp <= 0 && E.PAS(c, 'reap') ? '（收割）' : '（餘燼）'; }
   }
   c.sess.dealt += d;
@@ -404,11 +407,11 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   // gk2：敏捷加快出手時每下略收，讓每秒成長大致持平。.12→.09：高敏短刀秒殺被出怪卡住時，別被收到幾乎不長。
   if (staffB(c, o) && !o.noGain) { const gk2 = gk * 40 / (40 + c.st.agi * .09); E.gain(c, 'mag', p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); } // 法杖的魔力彈：成長給魔力（取代力量）
   else if ((!mag || sword) && !o.noGain) { const ag = AGI_SPLIT[E.gw(c).t] || 0, gk2 = gk * 40 / (40 + c.st.agi * .09); /* 敏捷帶來的出手速度不多給成長（每秒的成長不變） */ E.gain(c, 'str', (1 - ag) * p.gap * gk2, r); if (ag) E.gain(c, 'agi', ag * p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); }
-  if (has(c, 'b_ks_thirst') && !(c.lvGate && c.lvGate.fight)) { c.hp = Math.min(p.maxhp, c.hp + d * .08 * M(c, 'b_ks_thirst')); if (!o.noAct) X(c, 'b_ks_thirst'); } // 血之渴望（升等交手關掉）
+  if (has(c, 'b_ks_thirst') && !(c.lvGate && c.lvGate.fight)) { leechHeal(c, p, d * .08 * M(c, 'b_ks_thirst')); if (!o.noAct) X(c, 'b_ks_thirst'); } // 血之渴望（統一吸血節流）
   if (E.PAS(c, 'blood') && d > 0 && !(c.lvGate && c.lvGate.fight)) {
     const evo = E.PASe(c, 'blood2'), low = c.hp < p.maxhp * (evo ? .5 : .4);
-    const bh = Math.min(p.maxhp * (evo ? .09 : .06), d * (evo ? .065 : .04) * (low ? 2 : 1));
-    c.hp = Math.min(p.maxhp, c.hp + bh);
+    const bh = Math.min(p.maxhp * (evo ? .06 : .045), d * (evo ? .05 : .035) * (low ? 1.6 : 1));
+    leechHeal(c, p, bh);
   }
   if (crit && E.PAS(c, 'frost') && m.hp > 0) applyM(c, p, m, 'slow', E.PASe(c, 'frost2') ? 7 : 5, null, 1);
   if (!o.noAct && E.SOUL(c, 'amphis') && m.hp > 0 && rnd() < .28) applyM(c, p, m, 'poison', 5, null, 1);
@@ -429,7 +432,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
     }
   }
   if (o.basic && !o.noGain && has(c, 's_flow')) { a.mp = Math.min(p.maxmp, a.mp + M(c, 's_flow')); X(c, 's_flow'); }
-  if (o.drain && !(c.lvGate && c.lvGate.fight)) c.hp = Math.min(p.maxhp, c.hp + d * o.drain);
+  if (o.drain && !(c.lvGate && c.lvGate.fight)) leechHeal(c, p, d * o.drain);
   if (reso && m.hp > 0 && c.mons.includes(m)) { X(c, 's_cap'); strike(c, p, m, .8 * M(c, 's_cap'), `劍上的${ELEM[infEl]}共鳴，追擊`, false, { mag: 1, el: infEl, noGain: 1, noAct: 1 }); } // 12-09：以前沒累積熟練度、倍率也沒照熟練度
   if (m.hp <= 0 && c.mons.includes(m)) { // 追擊（共鳴、分支的影子）可能已經先把牠打倒了：不重複結算
     if (o.spell && X(c, 's_echo')) a.mp = Math.min(p.maxmp, a.mp + (o.spellMp || 0) * .5 * M(c, 's_echo'));
@@ -1120,15 +1123,16 @@ function hitPlayer(c, m, p, rel, o) {
   const roll = swing ? swing.roll : (.85 + rnd() * .3);
   // 蓄力吃防較重（以前一律 def×0.5，深層 atk×k 破萬時防禦等於沒作用 → 逼人綁硬殼）
   // 對手為高階冒險者時會附帶破甲 m.pen（對齊真實玩家實戰裝備破甲，避免高階團長只打 1 滴）
-  const defMul = (mag ? 0 : (rel ? 1.25 : .5)) * (1 - Math.min(.75, m.pen || 0));
-  let d = Math.max(1, m.atk * (rel ? rel.k : 1) * monAtkK(m) * roll - p.def * defMul);
+  const defMul = (mag ? 0 : (rel ? 1.15 : .5));
+  const rawIn = m.atk * (rel ? rel.k : 1) * monAtkK(m) * roll;
+  let d = mag ? Math.max(1, rawIn) : E.applyDef(rawIn, p.def, m.pen || 0, defMul);
   if (rel && !mag) {
     const f = (c.loc && c.loc.f) || 1;
-    // 深層小怪 atk 已沿曲線暴衝，蓄力 k 再乘會讓「撐防禦」也必須硬殼；收斂倍率、AoE 再略散
-    if (f >= 50) d *= .66;
-    else if (f >= 40) d *= .76;
-    else if (f >= 30) d *= .86;
-    if (rel.aoe) d *= .8;
+    // 深層蓄力略收斂，AoE 再散開
+    if (f >= 50) d *= .72;
+    else if (f >= 40) d *= .8;
+    else if (f >= 30) d *= .88;
+    if (rel.aoe) d *= .82;
   }
   if (segs > 1) { // 總傷均分：各段之和 ≈ 單下；硬殼仍各段獨立封頂
     const total = Math.max(1, Math.round(d * (m.rival ? 1 + RIVAL_COMBO * (segs - 1) : 1))); // 黑角：每多一段總傷再 +25%
@@ -1188,11 +1192,12 @@ function hitPlayer(c, m, p, rel, o) {
       d = take;
     } else d = Instant.single(p.maxhp, d);
   }
-  // 神匠硬殼：最後封頂（競技場未進化 18%、進化 12%；一般 12%/10%）
-  // 連擊共用一個額度：比單下痛（仍能磨硬殼），但不准每段各吃滿額 ×N（深層 thrash 會秒殺）
+  // 神匠硬殼：受材質樓層壓迫（未進化低層硬殼在深層封頂放寬，避免 B8 破甲穿到 B70）；進化版／深層重鍛不衰減
   if (E.PAS(c, 'shell')) {
     const evo = E.PASe(c, 'shell2'), az = E.areaHere(c) || {};
-    const capPct = evo ? (az.arena ? .12 : .10) : (az.arena ? .18 : .12);
+    const pp = evo ? 1 : E.pasPow(c, 'shell');
+    const baseCap = evo ? (az.arena ? .12 : .10) : (az.arena ? .18 : .12);
+    const capPct = Math.min(.42, baseCap / pp);
     const cap = Math.round(p.maxhp * capPct);
     if (segs > 1 && swing) {
       if (swing.shellLeft == null) swing.shellLeft = Math.round(cap * Math.min(2.4, 1 + .45 * (segs - 1))); // 2→1.45×、3→1.9×、4→2.35×
@@ -1301,8 +1306,24 @@ function saveFromDeath(c, p) {
 }
 
 // ---------------- 每 0.5 秒（在地城、狩獵或戰鬥中）----------------
+// 戰鬥 2.0 統一吸血節流：單擊上限 4.5% MaxHP、每秒總額 10% MaxHP（B1 新手底線 40/80 保留既有測試相容）
+function leechHeal(c, p, raw) {
+  if (!c || !p || !(raw > 0) || c.hp <= 0 || (c.lvGate && c.lvGate.fight)) return 0;
+  const a = c.arts || (c.arts = {});
+  const hitCap = Math.max(40, p.maxhp * .045);
+  const secCap = Math.max(80, p.maxhp * .10);
+  if (a._lcBud == null) a._lcBud = secCap;
+  const gain = Math.min(raw, hitCap, Math.max(0, a._lcBud));
+  if (!(gain > 0)) return 0;
+  a._lcBud -= gain;
+  const before = c.hp;
+  c.hp = Math.min(p.maxhp, c.hp + gain);
+  return c.hp - before;
+}
 function fightTick(c, p) {
   const a = c.arts;
+  const secCap = Math.max(80, p.maxhp * .10);
+  a._lcBud = Math.min(secCap, (a._lcBud ?? secCap) + secCap * TICK); // 每秒恢復 10% MaxHP 吸血額度
   for (const k of Object.keys(a.cd)) { a.cd[k] -= TICK; if (a.cd[k] <= 0) delete a.cd[k]; }
   if (a.la && (a.la.t -= TICK) <= 0) a.la = null; // 接招的計時
   if (a.lc > 0) a.lc -= TICK;
@@ -1371,7 +1392,7 @@ function fightTick(c, p) {
       U.cd = 2;
       const m = c.mons[Math.floor(rnd() * c.mons.length)];
       const d = strike(c, p, m, U.v, `的${U.n}撲向`, false, { mag: 1, el: U.el, noGain: 1, noAct: 1, summon: 1 });
-      if (U.drain && d > 0) c.hp = Math.min(p.maxhp, c.hp + d * U.drain);
+      if (U.drain && d > 0) leechHeal(c, p, d * U.drain);
       if (c.state !== 'hunt') return;
     }
   }
@@ -1827,5 +1848,5 @@ function freeBook(c, cat, tier, why) { const e = drawBook(c, cat, tier, why || '
 module.exports = { gRatio, powOf, spBase, spChantK, SP_CHANT_K, SP_CHANT_CAP, _cast: cast, _freeBook: freeBook,
   hitPlayer, monAtkK, guardK, STATUS, init, strike, playerAct, monAct, fightTick, restTick, canAct, speedK, monSpeedK, onSpawn, drinkPotion: (c, p) => drinkPotion(c, p), tryAutoPot,
   learnNode, resetStyle, unlearnNode, setGam, defGam, refreshPreset, slots, condTarget, usable, interrupt, applyM, applyP, cast, startSpell, has, tagsOf, teleOf,
-  CATALOG, spRank, spMp, spCd, spMpMul, SP_MP, SP_GCD, rankK: M, use: X, runArt, artReady, artCond, spellReady,
+  CATALOG, spRank, spMp, spCd, spMpMul, SP_MP, SP_GCD, rankK: M, use: X, runArt, artReady, artCond, spellReady, leechHeal,
 };

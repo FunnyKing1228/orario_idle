@@ -170,11 +170,14 @@ function evolve(c, id) {
   it.n = e.n;
   it.d = e.d;
   it.pas = e.pas;
-  it.band = Math.max(it.band || 1, e.band);
+  const oldBand = it.band || 1;
+  it.band = Math.max(oldBand, e.band);
   it.evo = 1;
   it.f = Math.max(it.f || 1, e.minF);
+  // 戰鬥 2.0：進化低層神匠時，將固定屬性依新舊檔位落差補升，讓進化的老神匠真正跟上深層防禦與血量
+  const bandBoost = Math.min(3.2, Math.max(1.12, Math.pow(1.06, Math.max(0, it.band - oldBand))));
   for (const k of Object.keys(it.fixed || {})) {
-    if (typeof it.fixed[k] === 'number') it.fixed[k] = Math.round(it.fixed[k] * 1.12 * 1000) / 1000;
+    if (typeof it.fixed[k] === 'number') it.fixed[k] = Math.round(it.fixed[k] * bandBoost * 1000) / 1000;
   }
   c.invVer = (c.invVer || 0) + 1;
   const smith = hasSmith(c) ? '你自己守著爐火，把神匠重新鍛了一遍。' : '工房的匠人把神匠重新鍛了一遍。';

@@ -27,8 +27,8 @@ H.on('dealK', (c, m) => { const A = acc(c); return A && A.vsStrong && strong(m) 
 H.on('dealt', (c, m, d, o) => {
   if (c.lvGate && c.lvGate.fight) return;
   const A = acc(c); if (!A || !A.leech || !(d > 0)) return;
-  const mx = (o && o.p && o.p.maxhp) || E().stats(c).maxhp;
-  c.hp = Math.min(mx, c.hp + d * A.leech);
+  const p = (o && o.p) || E().stats(c);
+  AR().leechHeal(c, p, d * A.leech);
 });
 H.on('taken', (c, m, d, o) => {
   const A = acc(c); if (!A || !A.counter || !m || !(m.hp > 0) || !c.mons.includes(m) || c.hp <= 0) return;

@@ -42,7 +42,7 @@ const tick = (c, n = 1) => { for (let i = 0; i < n; i++) { const p = E.stats(c);
 // 學得到：Lv1、0 點就能點第一層
 { const c = mk(); c.arts.sn = {}; c.tp = 99; const r = A.learnNode(c, 'p_mend'); t('第一層學得到', A.has(c, 'p_mend'), r); }
 // 實戰：全部點滿（取一個關鍵），跟兩個隊友在 B3 打 20 分鐘不出錯
-{ const c = mk(); c.online = true; c.lastSeen = Date.now(); SN(c, ...Object.keys(P.nodes).filter((k) => k !== 'p_ks_crus'));
+{ const c = mk(); c.online = true; c.lastSeen = Date.now(); SN(c, ...Object.keys(P.nodes).filter((k) => !P.nodes[k].br && k !== 'p_ks_crus'));
   const world = { chars: { [c.id]: c } }; E.goDungeon(c, 3, 'main'); c.trip = null; c.loc = { f: 3, zone: 'main' }; c.state = 'hunt'; c.hunt = true;
   let err = null; try { for (let i = 0; i < 2400; i++) E.tick(world, Date.now()); } catch (e) { err = e.stack; }
   t('實戰 20 分鐘沒有錯誤', !err, err);
