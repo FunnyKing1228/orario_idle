@@ -466,7 +466,7 @@ function mythFix(it) {
 }
 function makeNamed(rnd, f) {
   const N = mythDef(f); if (!N) return null;
-  const band = bandOf(N.f), sub = N.sub ?? pick(rnd, DROP_SUBS(N.slot, N.f));
+  const band = bandOf(N.f), sub = N.sub !== undefined ? N.sub : (N.slot === 'shield' ? '' : pick(rnd, DROP_SUBS(N.slot, N.f)));
   const fixed = mythApplyFixed(N, sub, band, false);
   return { id: newId(), slot: N.slot, sub, band, q: 'myth', pas: N.pas, f: N.f, n: N.n, d: N.d, fixed, lines: makeMythLines(N, band), tries: 0, plus: 0, enh: {}, isNew: true };
 }

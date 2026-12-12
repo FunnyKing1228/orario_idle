@@ -1606,10 +1606,10 @@ $('huntBtn').onclick = () => V && cmd('hunt', { on: !V.hunt });
 const EXT = { tabs: {}, always: [] };
 // 6 個精簡主分頁：冒險｜角色｜商業｜眷族｜歐拉麗｜設定手冊
 const TAB_GROUPS = {
-  act: [['act', '現場'], ['sess', '本趟'], ['quest', '任務']],
+  act: [['act', '現場'], ['dmap', '迷宮斷面圖'], ['sess', '本趟'], ['quest', '任務']],
   gear: [['gear', '裝備'], ['forge', '工坊'], ['arts', '戰技與流派']],
   shop: [['shop', '裝備訂做'], ['cshop', '街區店家'], ['bt', '二手攤'], ['mk', '寄賣所'], ['cmkt', '素材行情']],
-  world: [['world', '世界動態'], ['city', '城市導覽']],
+  world: [['world', '世界動態'], ['city', '城市導覽'], ['chron', '歐拉麗年代記'], ['mentor', '引路人契約']],
   tactic: [['tactic', '戰鬥生存'], ['lootf', '掉落篩選'], ['book', '手冊圖鑑']],
 };
 const tabHead = (k) => Object.keys(TAB_GROUPS).find((g) => TAB_GROUPS[g].some(([x]) => x === k)) || k;
@@ -1645,6 +1645,7 @@ function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; c
 // ---------------- 全域快速搜尋跳轉（Ctrl+K / 🔍）----------------
 const QJ_DESTS = [
   { n: '冒險 › 現場', k: '戰鬥 行動 回城 路線 藥水 魔石 主神 下地城', go: () => goTab('act') },
+  { n: '冒險 › 巴別塔 70 層迷宮斷面圖', k: '斷面圖 地圖 巴別塔 70層 朋友位置 樓層主', go: () => goTab('dmap') },
   { n: '冒險 › 本趟統計', k: '本趟 傷害 收益 每小時 倒下 戰技統計', go: () => goTab('sess') },
   { n: '冒險 › 公會任務', k: '任務 主線 流派點數', go: () => goTab('quest') },
   { n: '角色 › 裝備與倉庫', k: '裝備 背包 換裝 方案 素材 倉庫 能力 數值', go: () => goTab('gear') },
@@ -1665,6 +1666,8 @@ const QJ_DESTS = [
   { n: '眷族 › 遠征', k: '遠征 補給 後援 帶隊', go: () => OI.goWorld?.('fam', 'exp') },
   { n: '眷族 › 各眷族聲望與改宗', k: '聲望 改宗 入團考驗 洛基 芙蕾雅 赫斯緹雅', go: () => OI.goWorld?.('fam', 'rep') },
   { n: '歐拉麗 › 世界動態（大亂戰／大討伐／外國／交流祭）', k: '世界 大亂戰 野外大討伐 外國 城外 切磋 學術交流祭', go: () => goTab('world') },
+  { n: '歐拉麗 › 歐拉麗年代記（編年史／個人足跡）', k: '年代記 編年史 歷史 足跡 首殺 紀錄', go: () => goTab('chron') },
+  { n: '歐拉麗 › 引路人契約（老手帶新朋友）', k: '引路人 師徒 新手 門徒 朋友 賀禮', go: () => goTab('mentor') },
   { n: '歐拉麗 › 城市日曆與緊張度', k: '日曆 時間 神會 怪物祭 緊張度', go: () => OI.goWorld?.('city', 'cal') },
   { n: '歐拉麗 › 新聞與信箱', k: '新聞 信箱 通知 公告', go: () => OI.goWorld?.('city', 'news') },
   { n: '歐拉麗 › 公會懸賞、護衛與求救', k: '懸賞 護衛 委託 求救 特別種 檢舉 怪轉嫁', go: () => OI.goWorld?.('city', 'bounty') },

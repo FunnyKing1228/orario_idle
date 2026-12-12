@@ -30,7 +30,7 @@ t('左欄隊伍卡移除重複自我血條且未解鎖技能可收合', !pui.inc
 // 包 2：介面大整理（6 主頁 + 全域搜尋 + 流派分支切換 + 魔劍保養）
 t('頂部 6 主分頁群組完整', app.includes("gear: [['gear', '裝備'], ['forge', '工坊'], ['arts', '戰技與流派']]")
   && app.includes("shop: [['shop', '裝備訂做'], ['cshop', '街區店家'], ['bt', '二手攤'], ['mk', '寄賣所'], ['cmkt', '素材行情']]")
-  && app.includes("world: [['world', '世界動態'], ['city', '城市導覽']]")
+  && app.includes("world: [['world', '世界動態'], ['city', '城市導覽'], ['chron', '歐拉麗年代記'], ['mentor', '引路人契約']]")
   && app.includes("tactic: [['tactic', '戰鬥生存'], ['lootf', '掉落篩選'], ['book', '手冊圖鑑']]"));
 t('HTML 含掉落篩選頁與快速跳轉按鈕及彈窗', html.includes('id="tab-lootf"') && html.includes('id="qjBtn"') && html.includes('id="qjModal"'));
 t('全域快速跳轉支援 Ctrl+K 與規則／名冊搜尋', app.includes('openQJ') && app.includes('QJ_DESTS') && app.includes('QJ_RULES') && wui.includes('OI.goWorld'));

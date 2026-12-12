@@ -581,4 +581,78 @@ body[data-boss="arena"] #mons { box-shadow: inset 0 0 18px rgba(240, 194, 74, .1
 .bt-vip { display: inline-block; padding: 0 6px; border-radius: 999px; font-size: 11px; border: 1px solid rgba(182, 132, 247, .6); color: var(--violet, #d4b5ff); background: rgba(182, 132, 247, .14); font-weight: 600; }
 .bt-viprow { border-left: 3px solid var(--violet, #b684f7); padding-left: 8px; }
 .bt-box { padding: 10px; border: 1px solid rgba(240, 194, 74, .4); border-radius: 8px; background: rgba(240, 194, 74, .06); }
-@media (prefers-reduced-motion: reduce) { body, .topbar { transition: none; } }
+
+/* 氛圍音效鈕＋紅／紫裝掉寶高光橫幅 */
+.sfx-btn.muted { opacity: .65; }
+.lootflash { position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 95; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 10px; background: var(--panel); border: 1px solid var(--gold); box-shadow: 0 8px 28px rgba(0, 0, 0, .55); max-width: min(460px, 92vw); animation: lfPop .28s ease-out; }
+.lootflash.myth { border-color: #ef6461; box-shadow: 0 0 22px rgba(239, 100, 97, .38); }
+.lootflash.violet { border-color: #b684f7; box-shadow: 0 0 22px rgba(182, 132, 247, .38); }
+.lootflash.trophy { border-color: var(--gold); box-shadow: 0 0 22px rgba(240, 194, 74, .35); }
+.lf-ic { font-size: 22px; }
+@keyframes lfPop { from { opacity: 0; transform: translate(-50%, -10px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+
+/* 地城短篇抉擇奇遇橫幅 */
+.curio-box { margin: 8px 0; padding: 10px 12px; border: 1px solid rgba(240, 194, 74, .5); border-left: 4px solid var(--gold); border-radius: 8px; background: linear-gradient(90deg, rgba(240, 194, 74, .10), rgba(182, 132, 247, .05)); }
+
+/* 公會招待員新手導覽卡 */
+.rguide { margin-bottom: 10px; padding: 8px 10px; border: 1px solid rgba(126, 224, 160, .4); border-left: 3px solid var(--green, #7ee0a0); border-radius: 6px; background: rgba(126, 224, 160, .06); }
+.rg-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.rg-st { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+.rg-st.ok { border-color: rgba(126, 224, 160, .55); color: var(--green, #7ee0a0); background: rgba(126, 224, 160, .10); }
+
+/* 巴別塔 70 層垂直斷面圖 */
+.dmap-sky { position: relative; padding: 14px 14px 12px; border-radius: 8px; margin-bottom: 10px; overflow: hidden; border: 1px solid var(--line); }
+.dmap-sky.dawn { background: linear-gradient(180deg, rgba(240, 185, 110, .25), rgba(100, 120, 180, .10)); }
+.dmap-sky.day { background: linear-gradient(180deg, rgba(110, 175, 240, .24), rgba(80, 110, 160, .08)); }
+.dmap-sky.dusk { background: linear-gradient(180deg, rgba(235, 125, 70, .26), rgba(95, 70, 130, .12)); }
+.dmap-sky.night { background: linear-gradient(180deg, rgba(75, 70, 175, .28), rgba(20, 22, 45, .18)); }
+.dmap-spire { position: absolute; right: 18px; bottom: 0; width: 16px; height: 46px; background: linear-gradient(180deg, rgba(255, 255, 255, .45), rgba(255, 255, 255, .10)); clip-path: polygon(50% 0%, 100% 100%, 0% 100%); pointer-events: none; }
+.dmap-spine { display: flex; flex-direction: column; gap: 6px; position: relative; }
+.dmap-band { display: flex; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 7px; background: rgba(255, 255, 255, .02); transition: border-color .2s; }
+.dmap-band.lock { opacity: .52; }
+.dmap-band.here { border-color: var(--gold); box-shadow: inset 0 0 14px rgba(240, 194, 74, .14); }
+.dmap-band.dm-town { border-left-color: #82b9f0; }
+.dmap-band.dm-up1, .dmap-band.dm-up2 { border-left-color: #be9155; }
+.dmap-band.dm-mid { border-left-color: #5a8cc3; }
+.dmap-band.dm-boss { border-left-color: #e05a5a; }
+.dmap-band.dm-rv { border-left-color: #50c89b; }
+.dmap-band.dm-tree { border-left-color: #5ea86e; }
+.dmap-band.dm-water { border-left-color: #3cafd2; }
+.dmap-band.dm-palace { border-left-color: #c3d7f0; }
+.dmap-band.dm-ext { border-left-color: #e08245; }
+.dmap-band.dm-camp { border-left-color: #f09641; }
+.dmap-band.dm-cry { border-left-color: #9b5fe6; }
+.dmap-band.dm-bell { border-left-color: #8a95b5; }
+.dmap-band.dm-star { border-left-color: #f0c24a; }
+.dm-depth { min-width: 82px; font-size: 12px; color: var(--dim); padding-top: 2px; }
+.dm-body { flex: 1; min-width: 0; }
+.dm-here { display: inline-block; padding: 0 6px; border-radius: 999px; font-size: 11px; background: rgba(240, 194, 74, .20); color: var(--gold); font-weight: 600; }
+.dm-pins { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.dm-pin { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); }
+.dm-pin.on { border-color: rgba(126, 224, 160, .6); color: var(--green, #7ee0a0); }
+.dm-pin.me { border-color: var(--gold); color: var(--gold); background: rgba(240, 194, 74, .16); font-weight: 600; }
+.dm-exp { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(102, 208, 208, .45); color: var(--cyan); }
+.dm-boss-tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; margin-left: 6px; }
+.dm-boss-tag.live { background: rgba(224, 90, 90, .18); color: #f08080; border: 1px solid rgba(224, 90, 90, .45); }
+.dm-boss-tag.down { background: rgba(126, 224, 160, .12); color: var(--green, #7ee0a0); border: 1px solid rgba(126, 224, 160, .35); }
+
+/* 歐拉麗年代記＋引路人契約 */
+.chron-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.chron-row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, .02); }
+.chron-ic { font-size: 16px; line-height: 1.3; }
+.chron-m { flex: 1; }
+.mentor-card { border-left: 3px solid var(--gold); background: rgba(240, 194, 74, .06); margin-bottom: 8px; }
+
+/* 主神客廳日常＋眷族據點戰利品陳列牆 */
+.god-say { margin-top: 8px; padding: 7px 10px; border-radius: 6px; border-left: 3px solid var(--gold); background: rgba(240, 194, 74, .08); line-height: 1.5; }
+.trophy-wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 6px; margin: 6px 0 8px; }
+.tr-tile { padding: 8px; border: 1px dashed var(--line); border-radius: 7px; text-align: center; opacity: .55; }
+.tr-tile.got { opacity: 1; border-style: solid; border-color: rgba(240, 194, 74, .45); background: rgba(240, 194, 74, .06); }
+.tr-ic { font-size: 20px; line-height: 1.2; }
+.tr-n { font-size: 12px; font-weight: 600; margin-top: 3px; }
+.tr-s { font-size: 11px; margin-top: 2px; }
+.tr-visit { margin: 6px 0 10px; }
+.tr-visit > summary { cursor: pointer; }
+.tr-olist { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-left: 8px; }
+.tr-chip { display: inline-block; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(240, 194, 74, .4); font-size: 11px; margin: 1px 2px; }
+@media (prefers-reduced-motion: reduce) { body, .topbar, .lootflash { transition: none; animation: none; } }

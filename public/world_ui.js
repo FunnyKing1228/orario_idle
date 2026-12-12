@@ -541,7 +541,7 @@
   // ---------------- 「眷族」分頁 ----------------
   OI.tab('fam', '眷族', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
-    OI.once('x_fam', [famSub, WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, v.invN >= v.invMax, JSON.stringify(v.world && v.world.pexp), JSON.stringify(v.world && v.world.sos), JSON.stringify(v.px && v.px.ids), ((v.px && v.px.roster) || []).length], () => keepInputs(el, () => {
+    OI.once('x_fam', [famSub, WH.ver, !!v.loc.town, v.money, v.lv, JSON.stringify(v.world && v.world.whim), v.world && v.world.whimPts, v.invN >= v.invMax, JSON.stringify(v.world && v.world.pexp), JSON.stringify(v.world && v.world.sos), JSON.stringify(v.px && v.px.ids), ((v.px && v.px.roster) || []).length, v.hq && v.hq.gotN, v.hq && v.hq.godSay && v.hq.godSay.at, v.hq && v.hq.others && v.hq.others.length], () => keepInputs(el, () => {
       // 畫不出來時不要整頁空白：留下錯誤（也回報伺服器），其他分頁照常
       let h; try { h = famHtml(v); } catch (e) { OI.uiErr('fam:' + famSub, e); h = `<div class="wtile"><b class="red">這一頁畫不出來</b><div class="dim small">${esc(String(e && e.message || e))}（${esc(((e && e.stack) || '').split('\n')[1] || '').trim().slice(0, 120)}）</div></div>`; }
       el.innerHTML = h; }));
@@ -668,7 +668,8 @@
       { const Mc = WH.melee && WH.melee.cur; if (Mc && (Mc.in || Mc.host) && Mc.st !== 'done') h += `<button class="wtile hot" data-tabgo="world"><b class="red">【大亂戰】${Mc.in ? '眷族被神會點名了' : `可以替${esc(Mc.host)}助陣`}</b><span class="dim small">${Mc.st === 'on' ? '開打中' : Mc.st === 'gather' ? `集合中・剩 ${mins(Mc.left)}・到了 ${Mc.readyN}/${Mc.signN} 人` : `${mins(Mc.left)}後集合`}${Mc.ready ? '・你已報到' : Mc.sign ? (Mc.st === 'gather' ? '・快回地面報到' : '・已報名') : Mc.st === 'on' ? '' : '・到「世界」頁報名'}</span></button>`; }
       h += `<div class="wgod"><div class="wch"><span class="wgodn">${esc(my.god)}</span><span class="dim">${esc(my.dom)}之神</span><span class="sp"></span><span class="wrank big ${my.rank === 'SS' ? 'ss' : ''}">${my.rank}</span></div>
         <div class="wq">「${esc(my.line)}」</div><div class="dim small">${esc(my.pers)}</div>
-        <div class="wperk"><b>【${esc(my.perk.n)}】</b>${esc(my.perk.d)}</div></div>`;
+        <div class="wperk"><b>【${esc(my.perk.n)}】</b>${esc(my.perk.d)}</div>
+        ${v.hq && v.hq.godSay ? `<div class="god-say small"><b class="gold">🏠 客廳日常・${esc(v.hq.godSay.god)}：</b>${esc(v.hq.godSay.text)}</div>` : ''}</div>`;
       // 眷族概況
       const prev = my.prev || 0;
       const rpct = my.next ? Math.min(100, (my.pts - prev) / (my.next - prev) * 100) : 100;
@@ -690,6 +691,19 @@
       if (my.lastDuel && my.lastDuel.scene) { const Dl = my.lastDuel; h += `<div class="cardh">上一場代表戰 <span class="dim small">第 ${Dl.day} 天・對 ${esc(Dl.aN)}</span></div>` + sceneHtml('dl' + Dl.id.replace(/\W/g, '_'), Dl.scene, { a: Dl.aN, b: Dl.bN }, 'b', '家人一個接一個上場：誰對上誰、誰打中了誰'); }
       if (v.world && v.world.xenos) h += `<div class="dim small">異端兒：${esc(v.world.xenos.tip)}${v.world.xenos.room ? `・${esc(v.world.xenos.room.who)}提過 B${v.world.xenos.room.f}「${esc(v.world.xenos.room.zn)}」` : ''}${v.world.xenos.quiet && v.world.xenos.quiet.length ? `・${v.world.xenos.quiet.map((f) => `B${f}`).join('、')}近來很安靜` : ''}${v.world.xenos.pend ? '・有人在地面找你' : ''}</div>`;
       h += whimHtml(v, town);
+      if (v.hq && v.hq.list) {
+        const H = v.hq;
+        h += `<div class="cardh">🏆 據點戰利品陳列牆 <span class="dim small">已收藏 ${H.gotN}/${H.total} 件</span></div>`;
+        h += `<div class="trophy-wall">${H.list.map((tr) => `<div class="tr-tile${tr.got ? ' got' : ''}" title="${esc(tr.got ? `${tr.d}（由 ${tr.meta.by} 於第 ${tr.meta.day} 天帶回）` : `取得方式：${tr.src}`)}">
+          <div class="tr-ic">${tr.got ? esc(tr.ic) : '？'}</div>
+          <div class="tr-n">${tr.got ? esc(tr.n) : '未解鎖展示位'}</div>
+          <div class="dim small tr-s">${tr.got ? esc(tr.meta.by) : esc(tr.src)}</div></div>`).join('')}</div>`;
+        if (H.others && H.others.length) {
+          h += `<details class="tr-visit"><summary class="dim small">🚪 串門子：參觀其他眷族的戰利品陳列室（${H.others.length} 個眷族）</summary><div class="tr-olist">`
+            + H.others.map((o) => `<div class="small"><b>${esc(o.n)}</b>：${o.items.map((x) => `<span class="tr-chip" title="${esc(x.by)}帶回">${esc(x.ic)} ${esc(x.n)}</span>`).join(' ')}</div>`).join('')
+            + '</div></details>';
+        }
+      }
       { const Ft = v.featTp || (OI.V && OI.V.featTp); if (Ft) {
         h += `<div class="cardh">殊勳銘刻 <span class="dim small">額外流派點 ${Ft.n}/${Ft.max}</span></div>`;
         h += `<div class="small">${(Ft.list || []).map((x) => x.got ? `<b class="gold">「${esc(x.title || x.n)}」</b>` : `<span class="dim">？ ${esc(x.tip)}</span>`).join('・')}</div>`;

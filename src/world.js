@@ -1537,6 +1537,7 @@ function pvpEnd(w) {
   for (const o of pcMembers(L_).sort((x, y) => y.money - x.money)) { if (left <= 0) break; const t = Math.min(o.money, left); o.money -= t; left -= t; }
   const got = w.prize - left; if (sw) sw.fund += got;
   famPts(W_, 400); famPts(L_, -Math.round(((sl && sl.pts) || 0) * .05));
+  try { const CH = require('./chronicle'); CH.recordWorld('war_' + w.id, `戰爭遊戲：${famN(W_)} 擊敗 ${famN(L_)}，奪下全城頭條！`, 'war'); for (const o of pcMembers(W_)) CH.awardTrophy(o, 'war_banner'); } catch (_) { /* */ }
   CMD().lead(W_, 'war', true, npcMembers(W_).length); CMD().lead(L_, 'war', false, npcMembers(L_).length);
   addNews(`【戰爭遊戲結果】${famN(W_)} 打敗了 ${famN(L_)}！（${famN(w.a)} ${S(sa)} 對 ${famN(w.b)} ${S(sb)}）`, 'war', true);
   for (const o of pcMembers(W_)) { addGuild(o, 5); wdOf(o).cnt.war = (wdOf(o).cnt.war || 0) + 1; inbox(o, `【勝利】戰爭遊戲贏了！${famN(L_)}付了 ₣${fmt(got)}，放進了眷族資金。`, 'loot ev'); }
