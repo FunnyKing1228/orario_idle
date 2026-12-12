@@ -356,11 +356,10 @@ function render(m) {
     $('mdTxt').textContent = ax.md ? `Mind Down ${ax.md} 秒` : '';
     $('chantWrap').hidden = !ax.chant;
     if (ax.chant) { $('chantBar').style.width = (ax.chant.pct * 100) + '%'; $('chantTxt').textContent = `詠唱「${ax.chant.n}」 ${ax.chant.left}s`; }
-    once('pst', ax.st, () => {
-      $('pSt').innerHTML = ax.st.map((s) => {
-        const ic = s.bad ? '☠' : (s.k === 'shield' || s.k === 'cover' || s.k === 'guard' || s.k === 'wall' || s.k === 'warden' || s.k === 'fortc') ? '🛡' : (s.k === 'regen' || s.k === 'holy') ? '💚' : '✨';
-        return `<span class="${s.bad ? 'bad' : 'buff'}" title="${esc(s.d || (s.bad ? '負面狀態' : '增益效果'))}">${ic} ${esc(s.n)}${s.t != null ? ' ' + s.t + 's' : ''}</span>`;
-      }).join('');
+    once('pst', (ax.st || []).filter((s) => s.bad), () => {
+      // 正面 Buff 統一集中顯示於中間行動列 #buffs；左上角僅留紅色負面異常警示，避免重複佔位跳動
+      const bads = (ax.st || []).filter((s) => s.bad);
+      $('pSt').innerHTML = bads.map((s) => `<span class="bad" title="${esc(s.d || '負面狀態')}">☠ ${esc(s.n)}${s.t != null ? ' ' + s.t + 's' : ''}</span>`).join('');
     });
   }
   const st = v.stair;
