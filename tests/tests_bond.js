@@ -68,16 +68,16 @@ target2.st = 'tav';
   t('關閉互動劇場成功', c.bonds.scene === null);
 
   c.wd.aff[target.id] = 65;
-  t('並肩次數不足 3 趟時無法開啟摯友長談 s2', !!B.startStory(c, target.id, 's2'));
-  B.recOf(c, target.id).runs = 3;
+  t('共同擊殺不足 150 隻時無法開啟摯友長談 s2', !!B.startStory(c, target.id, 's2'));
+  B.recOf(c, target.id).coKills = 150;
   B.startStory(c, target.id, 's2'); B.replyScene(c, 'a'); B.replyScene(c, 'a'); B.closeScene(c);
-  t('並肩滿 3 趟後完成第二段摯友長談 s2', B.recOf(c, target.id).stories.includes('s2'));
+  t('共同擊殺滿 150 隻後完成第二段摯友長談 s2', B.recOf(c, target.id).stories.includes('s2'));
 
   c.wd.aff[target.id] = 88;
-  t('並肩次數不足 8 趟時無法開啟過命長談 s3', !!B.startStory(c, target.id, 's3'));
-  B.recOf(c, target.id).runs = 8;
+  t('共同擊殺不足 1,500 隻時無法開啟過命長談 s3', !!B.startStory(c, target.id, 's3'));
+  B.recOf(c, target.id).coKills = 1500;
   B.startStory(c, target.id, 's3'); B.replyScene(c, 'a'); B.replyScene(c, 'a'); B.closeScene(c);
-  t('並肩滿 8 趟後完成第三段過命之交長談 s3 並收到羈絆信物', B.recOf(c, target.id).stories.includes('s3') && !!B.recOf(c, target.id).keepsake);
+  t('共同擊殺滿 1,500 隻後完成第三段過命之交長談 s3 並收到羈絆信物', B.recOf(c, target.id).stories.includes('s3') && !!B.recOf(c, target.id).keepsake);
 }
 
 // 4. 歐拉麗約會流程（花費、同日上限、慢熱節奏與多地標條件）
@@ -90,19 +90,19 @@ target2.st = 'tav';
   t('完成約會後紀錄次數、去過地標與適度提升心動值（不會一次暴漲）', B.recOf(c, target.id).dateCount === 1 && B.recOf(c, target.id).dates.includes('nightmarket') && h1 > h0 && h1 - h0 <= 18, { gain: h1 - h0 });
   t('同一世界日不可重複約會', !B.canDate(c, target).ok);
 
-  // 2 次約會還不夠告白（需 4 次、3 地標、並肩 10 趟、好感 90、心動 80）
+  // 2 次約會還不夠告白（需 4 次、3 地標、共同擊殺 10,000 隻、好感 90、心動 80）
   B.recOf(c, target.id).lastDateDay = 0;
   B.startDate(c, target.id, 'spar'); B.replyScene(c, 'b'); B.replyScene(c, 'a'); B.closeScene(c);
-  t('只約會 2 次時還不能倉促告白', !B.canConfess(c, target).ok);
+  t('只約會 2 次且擊殺未滿一萬隻時還不能倉促告白', !B.canConfess(c, target).ok);
 
-  // 補齊 4 次約會（3 個不同地標）與 10 趟並肩
+  // 補齊 4 次約會（3 個不同地標）與 10,000 隻共同擊殺
   for (const v of ['babel', 'canal']) {
     B.recOf(c, target.id).lastDateDay = 0;
     B.startDate(c, target.id, v); B.replyScene(c, 'a'); B.replyScene(c, 'a'); B.closeScene(c);
   }
-  B.recOf(c, target.id).runs = 10;
+  B.recOf(c, target.id).coKills = 10000;
   c.wd.aff[target.id] = 92;
-  t('完成 4 次多地標約會與 10 趟並肩後心動值穩健推進至 70+', B.recOf(c, target.id).dateCount === 4 && B.recOf(c, target.id).dates.length >= 3 && B.recOf(c, target.id).heart >= 70 && B.recOf(c, target.id).heart <= 85, { heart: B.recOf(c, target.id).heart });
+  t('完成 4 次多地標約會與 10,000 隻共同擊殺後心動值穩健推進至 70+', B.recOf(c, target.id).dateCount === 4 && B.recOf(c, target.id).dates.length >= 3 && B.recOf(c, target.id).heart >= 70 && B.recOf(c, target.id).heart <= 85, { heart: B.recOf(c, target.id).heart });
 }
 
 // 5. 親手贈予汰換裝備並實質強化 NPC 隊友面板
@@ -173,6 +173,11 @@ target2.st = 'tav';
   t('戀人誓約守護擋下致命一擊並保留約 15% HP', c.bonds._vowUsed === true && c.hp - survivedDmg >= 1);
   const secondDmg = B.interceptPlayerDmg(c, p, mon, 999999);
   t('誓約守護每趟只觸發一次（第二次不再免死）', secondDmg === 999999);
+
+  // 帶隊友打普通怪也會累積共同擊殺 coKills
+  const ck0 = B.recOf(c, target.id).coKills || 0;
+  H.run('kill', c, { id: 100, k: 'goblin', n: '哥布林', elite: false, rare: false, boss: false });
+  t('帶隊友打倒普通怪同樣累積共同擊殺數 coKills', B.recOf(c, target.id).coKills === ck0 + 1);
 
   // 帶隊友打怪：不搶尾刀也會共享偉業、更新最深樓層並隨討伐強敵／升級自我換裝成長
   const excBefore = target.exc || 0, gqBefore = W._npcGear.npcGearQ(target);

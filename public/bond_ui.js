@@ -263,8 +263,8 @@
     const gifts = Object.values(n.gifts || {}).filter(Boolean);
     const STAGE_HINT = {
       s1: '好感度 30 解鎖',
-      s2: '好感度 60、完成第一段長談且並肩下地城 3 趟解鎖',
-      s3: '好感度 85、完成第二段長談且並肩下地城 8 趟解鎖',
+      s2: '好感度 60、完成第一段長談且共同擊殺 150 隻怪物解鎖',
+      s3: '好感度 85、完成第二段長談且共同擊殺 1,500 隻怪物解鎖',
       s4: '成為誓約戀人後解鎖',
     };
     const stageBtns = ['s1', 's2', 's3', ...(n.isLover ? ['s4'] : [])].map((st) => {
@@ -288,7 +288,7 @@
         <span class="small">心動 ${bbar(n.heart, 'heart')} <b class="pink-t">${n.heart}</b></span>
       </div>
       <div class="bmem small dim">
-        <span>並肩 ${n.runs} 趟</span>・<span>強敵 ${n.kills}</span>・<span>約會 ${n.dateCount} 次</span>${n.savedMe > 0 ? `・<span>救援 ${n.savedMe} 次</span>` : ''}
+        <span>共同擊殺 <b style="color:var(--text)">${fmt(n.coKills || 0)}</b> 隻</span>・<span>強敵 ${n.kills}</span>・<span>約會 ${n.dateCount} 次</span>${n.savedMe > 0 ? `・<span>救援 ${n.savedMe} 次</span>` : ''}
         ${n.lords && n.lords.length ? `・<span class="gold">共同討伐：${esc(n.lords.slice(-3).join('、'))}</span>` : ''}
       </div>
       ${n.tags && n.tags.length ? `<div class="btags">${n.tags.map((t) => `<span class="btag">🏷 ${esc(t)}</span>`).join('')}</div>` : ''}
@@ -337,7 +337,7 @@
     const slice = shown.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
     let h = `<div class="cardh">💞 歐拉麗羈絆冊 <span class="dim small">深度長談・歐拉麗約會・汰換贈裝・雙人合體連攜・戀愛誓約</span></div>`;
-    h += `<div class="small dim" style="margin-bottom:8px">熟識（好感 30）解鎖首段長談與贈裝；摯友（好感 60＋並肩 3 趟）解鎖約會與戰場救援；過命之交（好感 85＋並肩 8 趟）解鎖雙人合體連攜技；告白需好感 90、心動 80、並肩 10 趟與約會 4 次（至少 3 個不同地標）。帶隊友一起下地城也會讓對方累積偉業、刷新深層紀錄並自我換裝成長！</div>`;
+    h += `<div class="small dim" style="margin-bottom:8px">熟識（好感 30）解鎖首段長談與贈裝；摯友（好感 60＋共同擊殺 150 隻）解鎖約會與戰場救援；過命之交（好感 85＋共同擊殺 1,500 隻）解鎖雙人合體連攜技；告白需好感 90、心動 80、共同擊殺 10,000 隻怪物與約會 4 次（至少 3 個不同地標）。帶隊友打怪雙方恩惠平級，對方也會同步長偉業並自我換裝！</div>`;
 
     if (B.lover && lovRec) {
       h += `<div class="blover-hero">

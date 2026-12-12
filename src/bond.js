@@ -40,7 +40,7 @@ function recOf(c, nid) {
   const k = String(nid);
   if (!b.map[k]) {
     b.map[k] = {
-      runs: 0, kills: 0, lords: [], savedMe: 0, iSaved: 0,
+      runs: 0, coKills: 0, kills: 0, lords: [], savedMe: 0, iSaved: 0,
       heart: 0, stories: [], dates: [], dateCount: 0, lastDateDay: 0,
       tags: [], gifts: { weapon: null, armor: null, acc: null }, keepsake: null,
     };
@@ -107,14 +107,16 @@ function pushTag(rec, tag) {
   }
 }
 
+const NEED_KILLS = { s2: 150, s3: 1500, confess: 10000 };
+
 function nextStoryStage(c, n) {
   const rec = recOf(c, n.id);
   const a = affOf(c, n);
-  const runs = rec.runs || 0;
+  const ck = rec.coKills || 0;
   const isLover = !!(c.bonds && c.bonds.lover && String(c.bonds.lover.id) === String(n.id));
   if (a >= 30 && !rec.stories.includes('s1')) return 's1';
-  if (a >= 60 && runs >= 3 && rec.stories.includes('s1') && !rec.stories.includes('s2')) return 's2';
-  if (a >= 85 && runs >= 8 && rec.stories.includes('s2') && !rec.stories.includes('s3')) return 's3';
+  if (a >= 60 && ck >= NEED_KILLS.s2 && rec.stories.includes('s1') && !rec.stories.includes('s2')) return 's2';
+  if (a >= 85 && ck >= NEED_KILLS.s3 && rec.stories.includes('s2') && !rec.stories.includes('s3')) return 's3';
   if (isLover && rec.stories.includes('s3') && !rec.stories.includes('s4')) return 's4';
   return null;
 }
@@ -126,7 +128,8 @@ function canDate(c, n) {
   if (a < 60) return { ok: false, why: '好感度達 60（摯友）才能邀約約會。' };
   const rec = recOf(c, n.id);
   if (!rec.stories.includes('s1')) return { ok: false, why: '先完成第一段深度長談，彼此更熟絡後再邀約吧。' };
-  if ((rec.runs || 0) < 3) return { ok: false, why: `先一起並肩下地城至少 3 趟（目前 ${rec.runs || 0}/3）。` };
+  const ck = rec.coKills || 0;
+  if (ck < NEED_KILLS.s2) return { ok: false, why: `先一起打倒至少 ${fmt(NEED_KILLS.s2)} 隻怪物（目前 ${fmt(ck)}/${fmt(NEED_KILLS.s2)}）。` };
   if (rec.lastDateDay === curDay()) return { ok: false, why: '今天已經一起約會過了，留點期待給明天吧。' };
   return { ok: true };
 }
@@ -139,7 +142,8 @@ function canConfess(c, n) {
   if (a < 90) return { ok: false, why: `需要好感度 90 以上（目前 ${a}）。` };
   const rec = recOf(c, n.id);
   if (!rec.stories.includes('s2')) return { ok: false, why: '先完成前兩段深度長談，好好聽聽對方的心聲。' };
-  if ((rec.runs || 0) < 10) return { ok: false, why: `至少並肩下地城 10 趟（目前 ${rec.runs || 0}/10）。` };
+  const ck = rec.coKills || 0;
+  if (ck < NEED_KILLS.confess) return { ok: false, why: `至少一起打倒 ${fmt(NEED_KILLS.confess)} 隻怪物（目前 ${fmt(ck)}/${fmt(NEED_KILLS.confess)}）。` };
   if ((rec.dateCount || 0) < 4) return { ok: false, why: `至少一起約會 4 次（目前 ${rec.dateCount || 0}/4）。` };
   if ((rec.dates || []).length < 3) return { ok: false, why: `需去過至少 3 個不同約會地標（目前 ${(rec.dates || []).length}/3）。` };
   if ((rec.heart || 0) < 80) return { ok: false, why: `心動值需達 80（目前 ${rec.heart || 0}/80，透過長談與約會慢慢累積）。` };
@@ -154,12 +158,12 @@ function startStory(c, nid, reqStage) {
   const rec = recOf(c, n.id);
   const avail = nextStoryStage(c, n);
   const stage = reqStage || avail;
-  if (!stage) return '目前沒有新的深度長談可觸發，多一起下地城並提升好感度試試。';
-  const a = affOf(c, n), runs = rec.runs || 0;
+  if (!stage) return '目前沒有新的深度長談可觸發，多一起打怪並提升好感度試試。';
+  const a = affOf(c, n), ck = rec.coKills || 0;
   const isLover = !!(c.bonds.lover && String(c.bonds.lover.id) === String(n.id));
   if (stage === 's1' && a < 30) return '好感度 30（熟識）解鎖第一段深度長談。';
-  if (stage === 's2' && (a < 60 || runs < 3 || !rec.stories.includes('s1'))) return `需好感度 60、完成第一段長談，並一起下地城 3 趟（目前 ${runs}/3）。`;
-  if (stage === 's3' && (a < 85 || runs < 8 || !rec.stories.includes('s2'))) return `需好感度 85、完成第二段長談，並一起下地城 8 趟（目前 ${runs}/8）。`;
+  if (stage === 's2' && (a < 60 || ck < NEED_KILLS.s2 || !rec.stories.includes('s1'))) return `需好感度 60、完成第一段長談，並一起打倒 ${fmt(NEED_KILLS.s2)} 隻怪物（目前 ${fmt(ck)}/${fmt(NEED_KILLS.s2)}）。`;
+  if (stage === 's3' && (a < 85 || ck < NEED_KILLS.s3 || !rec.stories.includes('s2'))) return `需好感度 85、完成第二段長談，並一起打倒 ${fmt(NEED_KILLS.s3)} 隻怪物（目前 ${fmt(ck)}/${fmt(NEED_KILLS.s3)}）。`;
   if (stage === 's4' && !isLover) return '成為誓約戀人後才可開啟「誓約之夜」。';
   const pack = BD.STORIES[n.pers] || BD.STORIES.friendly;
   const sc = pack[stage]; if (!sc) return '找不到對應劇本。';
@@ -464,18 +468,22 @@ function onPartyEnter(c) {
 function onPartyKill(c, m) {
   if (!c || !m || !c.party || !c.party.mem || !c.party.mem.length) return;
   const strong = !!(m.elite || m.rare || m.boss || m.ext || m.k === 'mino');
-  if (!strong) return;
+  let needBump = strong;
   for (const a of c.party.mem) {
     if (a.ko) continue;
     const rec = recOf(c, a.id);
     if (!rec) continue;
-    rec.kills = (rec.kills || 0) + 1;
-    if ((m.ext || m.boss) && m.n && !rec.lords.includes(m.n)) {
-      rec.lords.push(m.n);
-      if (rec.lords.length > 8) rec.lords.shift();
+    rec.coKills = (rec.coKills || 0) + 1;
+    if (rec.coKills === NEED_KILLS.s2 || rec.coKills === NEED_KILLS.s3 || rec.coKills === NEED_KILLS.confess || rec.coKills % 20 === 0) needBump = true;
+    if (strong) {
+      rec.kills = (rec.kills || 0) + 1;
+      if ((m.ext || m.boss) && m.n && !rec.lords.includes(m.n)) {
+        rec.lords.push(m.n);
+        if (rec.lords.length > 8) rec.lords.shift();
+      }
     }
   }
-  bump(c);
+  if (needBump) bump(c);
 }
 
 function onAllySavedMe(c, a) {
@@ -688,8 +696,8 @@ function memoryChatLines(c, n) {
       const ld = rec.lords[rec.lords.length - 1];
       out.push(`上次一起扛下「${ld}」那一仗，現在回想起來手心都還在發熱呢。`);
     }
-    if (rec.runs >= 10) out.push(`算一算我們已經並肩走過 ${rec.runs} 趟迷宮了吧？你的出手節奏我閉著眼都接得上。`);
-    else if (rec.runs >= 3) out.push(`最近跟你一起下地城越來越順手了，下次出發記得叫我一聲。`);
+    if ((rec.coKills || 0) >= 1000) out.push(`算一算我們已經聯手斬了 ${fmt(rec.coKills)} 隻怪物了吧？你的出手節奏我閉著眼都接得上。`);
+    else if ((rec.coKills || 0) >= 150) out.push(`一起清了 ${fmt(rec.coKills)} 隻怪，最近跟你下地城越來越順手了，下次出發記得叫我一聲。`);
     const g = rec.gifts && (rec.gifts.weapon || rec.gifts.armor || rec.gifts.acc);
     if (g) out.push(`你上次送我的「${g.n}」我每天都有好好擦油保養，在深層幫了大忙！`);
     if (rec.savedMe >= 2) out.push(`算上之前那幾回，我已經從怪堆裡把你拉出來 ${rec.savedMe} 次囉——記得請我吃燉肉。`);
@@ -949,6 +957,7 @@ function buildView(c) {
         isChild: n.isChildOf === String(c.id),
         heart: rec.heart || 0,
         runs: rec.runs || 0,
+        coKills: rec.coKills || 0,
         kills: rec.kills || 0,
         lords: rec.lords || [],
         savedMe: rec.savedMe || 0,
