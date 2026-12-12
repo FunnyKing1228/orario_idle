@@ -1697,7 +1697,8 @@ const CATALOG = {
 };
 const stList = (st) => Object.entries(st || {}).filter(([, s]) => s.t > 0)
   .map(([k, s]) => {
-    const S = STATUS[k] || { n: k };
+    const N = NODE[k];
+    const S = STATUS[k] || (N ? { n: N.n, d: String(N.d || '').replace(/\{([^}]+)\}/g, '$1') } : { n: k });
     let n = S.n + (s.n > 1 && (k === 'bleed' || k === 'shura') ? '×' + s.n : '');
     let d = S.d || '';
     if (k === 'shield' && s.v > 0) { n += `(${fmt(s.v)})`; d = `剩餘吸收傷害 ${fmt(s.v)} 點。`; }
