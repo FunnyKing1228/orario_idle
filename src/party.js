@@ -350,7 +350,7 @@ function tick(c, p) {
     if (a.s.regen > 0 && a.hp < a.s.maxhp) a.hp = Math.min(a.s.maxhp, a.hp + a.s.maxhp * a.s.regen * TICK);
     if (!c.mons.length) {
       a.hp = Math.min(a.s.maxhp, a.hp + a.s.maxhp * .015 * (z.regen || 1) * TICK);
-      a.atb = Math.min(1, a.atb + a.s.spd / 100 * TICK / a.s.gap);
+      a.atb = Math.min(1, a.atb + E.effAtbSpd(a.s.spd) / 100 * TICK / a.s.gap);
       a.doing = '警戒';
       if (c.state === 'hunt' && c.loc && !c.loc.town && a.hp > a.s.maxhp * .6 && Date.now() - c._pRestAt >= 150000 && rnd() < .025) {
         if (banter(c, a, 'rest', 45000)) c._pRestAt = Date.now();
@@ -358,7 +358,7 @@ function tick(c, p) {
       continue;
     }
     if (on(a.fx, 'stun')) { a.doing = '暈眩'; continue; }
-    a.atb += a.s.spd / 100 * TICK / a.s.gap * (on(a.fx, 'slow') ? .7 : 1);
+    a.atb += E.effAtbSpd(a.s.spd) / 100 * TICK / a.s.gap * (on(a.fx, 'slow') ? .7 : 1);
     if (a.atb >= 1) { a.atb = Math.min(1, a.atb - 1); act(c, a, p); if (c.state !== 'hunt' || !c.mons.length) break; }
   }
 }
@@ -484,14 +484,15 @@ function strike(c, a, m, mul, verb, o = {}) {
   if (o.exec && m.maxhp > 0 && m.hp / m.maxhp <= o.exec) { mult *= 1.35; tag = tag || '（追擊）'; }
   const pk = PD.allyPowerK(a);
   let sigK = 1; try { sigK = require('./npcsig').allyAtkK(a, m) || 1; } catch (_) { /* */ }
-  let d = Math.max(1, (o.mag ? s.matk : s.atk) * mult * pk * sigK * (.85 + rnd() * .3) - def * .5 * (1 - pen));
+  const rawOut = (o.mag ? s.matk : s.atk) * mult * pk * sigK * (.85 + rnd() * .3);
+  let d = E.applyDef(rawOut, def, pen, .5); // 戰鬥 2.0：隊友攻擊同步改用平滑減傷防禦
   if (crit) d *= 1 + (s.critDmg || .5);
   if (o.mag && E.areaHere(c).crystal) d *= .7; // 晶石區
   d = Math.round(Math.min(d, m.hp));
   if (o.mag) d = Instant.limit(a, m, Instant.single(m.maxhp, d));
   m.hp -= d; a.dmg += d; m.lastEl = o.el || null;
   if (s.leech > 0 && d > 0 && !a.ko && a.hp < s.maxhp) {
-    a.hp = Math.min(s.maxhp, a.hp + Math.min(s.maxhp * .06, d * s.leech));
+    a.hp = Math.min(s.maxhp, a.hp + Math.min(s.maxhp * .045, d * s.leech));
   }
   addThreat(c, m, a.id, d * PD.ROLE[a.role].threat);
   if (m.ext) BO().credit(c, a, d);
@@ -598,7 +599,8 @@ function hitAlly(c, m, a, rel) {
   if (on(a.fx, 'stun')) ev = 0;
   const what = rel ? `「${rel.n}」` : '攻擊';
   if (rnd() < ev) { log(c, 'ally ah', `${a.n} 閃開了 ${m.n} 的${what}。`); return; }
-  let d = Math.max(1, (m.atk * (rel ? rel.k : 1) * AR().monAtkK(m)) * (.85 + rnd() * .3) - (mag ? 0 : s.def * .5));
+  const rawIn = (m.atk * (rel ? rel.k : 1) * AR().monAtkK(m)) * (.85 + rnd() * .3);
+  let d = mag ? Math.max(1, rawIn) : E.applyDef(rawIn, s.def, m.pen || 0, rel ? 1.15 : .5); // 戰鬥 2.0：隊友承傷同步走平滑減傷防禦
   const blk = !mag && !on(a.fx, 'stun') && rnd() < (s.block || 0);
   if (blk) d *= a.role === 'front' ? .3 : .4;
   if (a.role === 'front' && !mag) d *= .85; // 前衛會用武器和身體擋

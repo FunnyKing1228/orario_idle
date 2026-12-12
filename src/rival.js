@@ -60,10 +60,15 @@ function make(c) {
   const p = H.api.stats(c), r = R(c), k = r.k * 1.5; // 高一級：攻擊比你兇一截
   const m = H.api.spawnK(c, 'rival');
   m.n = '黑角'; m.rival = 1; m.lv = dangerLv(c);
-  // 血量跟你的輸出掛鉤（攻速越快牠越厚），頂裝別十秒收掉；法師看魔力
-  const out = Math.max(60, p.atk, p.matk || 0) * Math.max(1, Math.min(2.2, (p.spd || 100) / 220));
+  // 血量跟你的有效輸出掛鉤（吃戰鬥 2.0 有效攻速），頂裝別十秒收掉；法師看魔力
+  const E = require('./engine');
+  const effSpd = E.effAtbSpd ? E.effAtbSpd(p.spd || 100) : (p.spd || 100);
+  const out = Math.max(60, p.atk, p.matk || 0) * Math.max(1, Math.min(2.2, effSpd / 180));
   m.hp = m.maxhp = Math.round(out * RV.hp * r.k * 1.7);
-  m.atk = p.maxhp * RV.hitPct * k + p.def * .5; m.def = 0; m.spd = p.spd * .95; m.dex = p.dex * RV.dodge; m.val = 0;
+  // 戰鬥 2.0：對齊平滑防禦減傷公式，讓黑角連斬對高防玩家仍維持有來有回的壓力
+  const tgt = p.maxhp * RV.hitPct * k;
+  m.atk = tgt * (1 + Math.min(1.1, (p.def * .55) / Math.max(50, tgt)));
+  m.pen = .25; m.def = 0; m.spd = effSpd * .95; m.dex = p.dex * RV.dodge; m.val = 0;
   m.hitCap = RV.cap; m.noFlee = 1;
   m.gr = RV.gr; // 成長照「跟你一樣強」算（血是為了打得久才灌的；以前每一下都吃滿 2.5 倍）
   if (H.api.openSpawn) H.api.openSpawn(c, m);

@@ -105,9 +105,44 @@ const R = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   t('B8 硬殼進化為深層玄甲後，B65 恢復 100% 威能且基礎血量補升', err === null && E.pasPow(c, 'shell') === 1 && (b8.fixed.hp || 0) > hpBefore * 1.3, { err, pow: E.pasPow(c, 'shell'), hpBefore, hpAfter: b8.fixed.hp, defBefore });
 }
 
-// 6. B70 怪物曲線不再出現 1780 萬血沙包
+// 6. B70 怪物曲線不再出現 1780 萬血沙包，且深層樓層主具合理討伐血量
 {
   t('B70 目標血量收斂於合理區間（50 萬～150 萬，不再破千萬）', D.MON_HP(70) >= 500000 && D.MON_HP(70) <= 1500000, Math.round(D.MON_HP(70)));
+  t('B37／B49 樓層主血量對齊新曲線（不會被一隊秒溶）', D.lordStats(37).hp >= 3000000 && D.lordStats(49).hp >= 10000000, [D.lordStats(37).hp, D.lordStats(49).hp]);
+}
+
+// 7. 爆發乘區軟頂＋黑角與隊友全面對齊戰鬥 2.0
+{
+  const RV = require(ROOT + '/src/rival');
+  const P = require(ROOT + '/src/party');
+  const c = E.newChar('rv2', 'rv2', 'sword');
+  c.lv = 5; c.maxFloor = 49; c.loc = { f: 49, zone: 'main' }; c.state = 'hunt'; c.hunt = true; c.online = true; c.log = [];
+  for (const k of Object.keys(c.st)) { c.st[k] = 750; c.base[k] = 3000; }
+  for (const sl of I.SLOTS) { const it = I.makeItem(R, { slot: sl, sub: sl === 'weapon' ? 'sword' : sl === 'shield' ? '' : undefined, band: 24, q: 'named', f: 49 }); it.plus = 9; c.eq[sl] = it; }
+  c.hp = E.stats(c).maxhp; c.sess = { start: 0, secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 };
+  const m = RV.meet(c);
+  t('黑角對齊戰鬥 2.0（含破甲與有效攻速血量）', m && m.pen === .25 && m.spd <= E.effAtbSpd(E.stats(c).spd), { pen: m.pen, spd: m.spd });
+  // 極端多層疊乘（附加倍率 > 4.5×）受軟天花板收斂
+  m.hp = m.maxhp = 1e9; m.def = 0; m.elite = true; c.mons = [m];
+  c.arts.sn = { a_cap: 1, x_ar: 1 }; c.arts.nm = { a_cap: 1e6, x_ar: 1e6 };
+  c.arts.actK = 1;
+  const p = E.stats(c);
+  E.setRandom(() => .5);
+  const dBase = A.strike(c, p, m, 2, '試砍基準', false, { noGain: 1, autoCrit: 1 });
+  // 疊加 actK × 1.5、riposte × 1.5、hide × 1.8、nc × 1.3、giant × 1.4 = 7.37× 附加倍率
+  c.arts.actK = 1.5; c.riposte = true; c.arts.st.hide = { t: 5 }; c.arts.nc = 1;
+  c.eq.ring.pas = 'giant';
+  const dStack = A.strike(c, p, m, 2, '試砍極限疊乘', false, { noGain: 1, autoCrit: 1 });
+  E.setRandom(Math.random);
+  t('爆發乘區軟天花板：多層疊乘（7.37× 附加）平滑收斂至 ~5.8× 防秒殺', dStack > dBase * 5.2 && dStack < dBase * 6.3, { dBase, dStack, ratio: (dStack / dBase).toFixed(2) });
+  // 隊友承傷走平滑防禦減傷
+  const ally = P.mkAlly({ id: 'a_c2', n: '鐵壁', lv: 5, fam: '測', wt: 'sword', role: 'front', st: { str: 3000, end: 2500, dex: 1500, agi: 800, mag: 100 }, gq: 1.4 });
+  c.party = { ids: ['a_c2'], mem: [ally], gone: [], down: {} };
+  const hpA0 = ally.hp;
+  E.setRandom(() => .99);
+  P.hitAlly(c, { id: 9, k: 'fomor', n: '弗摩爾', atk: 5000, def: 100, spd: 50, dex: 100, hp: 99999, maxhp: 99999, st: {}, ag: {} }, ally, null);
+  E.setRandom(Math.random);
+  t('隊友承傷對齊平滑防禦減傷（受實質傷害且不會被一掌拍死）', ally.hp < hpA0 && ally.hp > hpA0 * .6, { before: hpA0, after: ally.hp });
 }
 
 fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });

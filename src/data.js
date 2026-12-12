@@ -908,7 +908,7 @@ function trashTarget(f) {
 function lordStats(f) {
   f = Math.max(1, f | 0);
   const t = trashTarget(f);
-  const hpK = f <= 17 ? 100 : f <= 27 ? 85 : f <= 37 ? 70 : f <= 49 ? 50 : 42;
+  const hpK = f <= 17 ? 100 : f <= 27 ? 95 : f <= 37 ? 135 : f <= 49 ? 145 : f <= 60 ? 55 : 42;
   const atkK = 3.25;
   return {
     hp: Math.round(t.hp * hpK),
@@ -928,12 +928,12 @@ const MON_HP = (f) => {
   if (f > 60) hp *= Math.pow(1.085, f - 60);
   return hp * STRATA_JUMP(f);
 };
-// 戰鬥 2.0 攻擊：B1–52 維持原壓迫曲線（由平滑減傷防禦吸收破防秒殺），B53–70 收斂增速避免過度膨脹
+// 戰鬥 2.0 攻擊：B1–52 維持原壓迫曲線（由平滑減傷防禦吸收破防秒殺），B53–70 收斂增速讓單刷與組隊皆有發揮空間
 const MON_ATK = (f) => {
   if (f <= 18) return .075 * 48 * Math.pow(1.22, f - 1) + (3 + 2.6 * (f - 1)) / 2;
   let atk = MON_ATK(18) * Math.pow(1.06, Math.min(f, 30) - 18);
   if (f > 30) atk *= Math.pow(1.075, Math.min(f, 52) - 30);
-  if (f > 52) atk *= Math.pow(1.055, f - 52);
+  if (f > 52) atk *= Math.pow(1.045, f - 52);
   return atk * STRATA_JUMP(f);
 };
 // 深層防禦／蓄力節奏：輕抗爆發、技能較勤（B1–29 為 1）；B50／B55 再跳，避免 B40–60 同檔。

@@ -361,7 +361,10 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   const pPen = crit && !mag && E.PAS(c, 'pierce') ? (E.PASe(c, 'pierce2') ? .4 : .25) : 0;
   const pCdmg = crit && !mag && E.PAS(c, 'pierce') ? (E.PASe(c, 'pierce2') ? .35 : .2) : 0;
   const def = m.def * (on(S, 'sunder') ? .3 : 1), pen = mag ? .75 : Math.min(.92, p.pen + (o.pen || 0) + pPen);
-  const rawAtk = (mag ? p.matk + (o.spell ? spBase(c) : 0) : p.atk) * mult * (.85 + rnd() * .3);
+  // 戰鬥 2.0 爆發乘區軟天花板：一般招式與單層弱點（附加倍率 ≤ 4.5×）完全不壓，僅對極致多層疊乘（> 4.5×）做平滑遞減防一刀秒王
+  const baseM = Math.max(1, mul), bonusM = mult / baseM;
+  const effMult = baseM * (bonusM > 4.5 ? 4.5 + (bonusM - 4.5) * .45 : bonusM);
+  const rawAtk = (mag ? p.matk + (o.spell ? spBase(c) : 0) : p.atk) * effMult * (.85 + rnd() * .3);
   let d = E.applyDef(rawAtk, def, pen, .5); // 戰鬥 2.0：平滑減傷防禦（U3 魔法含固定白值）
   if (crit) d *= mag ? (o.silent ? 1 + M(c, 'x_ac') : 1.65 + p.critDmg * .75) : 1 + p.critDmg + pCdmg;
   if (crit && E.SOUL(c, 'fallstar')) { d *= 1.15; tag += '（墜星餘輝）'; }
@@ -1155,7 +1158,7 @@ function hitPlayer(c, m, p, rel, o) {
   if (dance) k *= 1.3;
   if (has(c, 'a_ks_toxin')) k *= 1.15;
   if (first && rel && has(c, 'g_brace')) { k *= 1 - .35 * M(c, 'g_brace'); X(c, 'g_brace'); }
-  if (first && a.chant && has(c, 'c_ward')) { k *= 1 - .4 * M(c, 'c_ward'); X(c, 'c_ward'); }
+  if (first && has(c, 'c_ward')) { k *= a.chant ? (1 - .4 * M(c, 'c_ward')) : (1 - .14 * M(c, 'c_ward')); X(c, 'c_ward'); }
   d = Math.max(1, d * k);
   const raw = d;
   let note = '';
