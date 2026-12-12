@@ -75,7 +75,7 @@ function roster(c) {
 
 // ---------------- 隊友的戰鬥數值：跟真實玩家同一套 engine.stats（無 ALLY_K／職責暗修）----------------
 // 能力用 n.st；裝用 synthGear（該級實戰詞條與強化裝，無神匠被動）。完整保留爆傷、破甲、格擋、減傷、吸血與連斬。
-function allyStats(n) {
+function allyStats(n, c) {
   const lv = Math.max(1, n.lv | 0), q = n.gq > 0 ? n.gq : 1;
   const wt = n.wt === 'mage' ? 'staff' : (n.wt || 'sword');
   const st = n.st || {};
@@ -92,8 +92,10 @@ function allyStats(n) {
   };
   const p = E.stats(ghost), T = PD.GEAR_TIER[Math.min(7, lv)] || PD.GEAR_TIER[1];
   const t = PD.WT[normWt(n.wt)] || PD.WT.sword;
+  let bb = { atkK: 1, defK: 1, hpK: 1 };
+  if (c && n.id) { try { bb = require('./bond').allyBondBonus(c, n.id) || bb; } catch (_) { /* */ } }
   return {
-    maxhp: p.maxhp, atk: p.atk, matk: p.matk, def: p.def, spd: p.spd, dex: p.dex, crit: p.crit,
+    maxhp: Math.round(p.maxhp * bb.hpK), atk: Math.round(p.atk * bb.atkK), matk: Math.round(p.matk * bb.atkK), def: Math.round(p.def * bb.defK), spd: p.spd, dex: p.dex, crit: p.crit,
     critDmg: p.critDmg || .5, pen: p.pen || 0, block: p.block || 0, dr: p.dr || 0,
     ev: p.ev || 0, leech: Math.min(.12, T.leech || 0), regen: p.regen || 0, spdExtra: p.spdExtra || 0,
     gap: t.gap,
@@ -103,12 +105,12 @@ const allyPotInit = (lv) => ({
   potions: 6 + Math.max(1, lv | 0) * 3,
   hiPot: (lv | 0) >= 5 ? 3 : (lv | 0) >= 4 ? 1 : 0,
 });
-function mkAlly(n) {
+function mkAlly(n, c) {
   const pots = allyPotInit(n.lv);
   const a = { ...n, cd: {}, fx: {}, atb: rnd() * .5, ko: false, dmg: 0, heal: 0, kills: 0, doing: '待命', saveCd: 0, chatCd: 10 + Math.floor(rnd() * 15), ...pots };
   a.kit = PD.kitOf(a);
   try { require('./npcsig').ensure(a); } catch (_) { /* */ }
-  a.s = allyStats(a); a.hp = a.s.maxhp;
+  a.s = allyStats(a, c); a.hp = a.s.maxhp;
   return a;
 }
 
@@ -125,7 +127,7 @@ function init(c) {
     if (!(a.potions >= 0)) a.potions = pots.potions;
     if (!(a.hiPot >= 0)) a.hiPot = pots.hiPot;
     if (!(a.chatCd >= 0)) a.chatCd = 10;
-    a.s = allyStats(a); if (!(a.hp >= 0)) a.hp = a.s.maxhp; a.hp = Math.min(a.hp, a.s.maxhp);
+    a.s = allyStats(a, c); if (!(a.hp >= 0)) a.hp = a.s.maxhp; a.hp = Math.min(a.hp, a.s.maxhp);
   }
   // 遠征補位舊 bug：倒下的後援堆在 mem 裡（曾出現 29/4）。前線只留還站著的，最多 PARTY_MAX
   if (p.mem.length > PD.PARTY_MAX) p.mem = p.mem.filter((a) => !a.ko).slice(0, PD.PARTY_MAX);
@@ -336,6 +338,7 @@ function tryDrinkPot(c, a) {
 }
 function tick(c, p) {
   const P = c.party; if (!P || !P.mem.length) return;
+  try { require('./bond').tickCombat(c, TICK); } catch (_) { /* */ }
   const z = E.areaHere(c);
   if (!c._pRestAt) c._pRestAt = Date.now();
   for (const m of c.mons) if (m.taunt > 0 && !(m.co && m.ttk === CO().tk())) { m.taunt -= TICK; if (m.co) m.ttk = CO().tk(); }
@@ -587,6 +590,7 @@ function saved(c, a) {
   a.saveCd = 90;
   log(c, 'ally', `${a.n}：${pick(PD.LINES.save)}`);
   event(c, a.id, 'save', {});
+  try { require('./bond').onAllySavedMe(c, a); } catch (_) { /* */ }
 }
 
 // ---------------- 怪物打隊友（arts.monAct 呼叫）----------------
@@ -692,12 +696,13 @@ function depart(c) {
   for (const id of P.ids) {
     const n = R.find((x) => x.id === id);
     if (!n || P.down[id] > t) { miss.push(id); continue; }
-    const a = mkAlly(n); P.mem.push(a); names.push(`${a.n}（${PD.ROLE[a.role].n}）`);
+    const a = mkAlly(n, c); P.mem.push(a); names.push(`${a.n}（${PD.ROLE[a.role].n}）`);
   }
   if (miss.length) { P.ids = P.ids.filter((id) => !miss.includes(id)); log(c, 'sys', `有 ${miss.length} 位隊友這次沒辦法一起去，從隊伍裡拿掉了。`); }
-  for (const x of extra) { const n = normNpc(x); if (!n || P.mem.some((a) => a.id === n.id)) continue; const a = mkAlly(n); a.stu = 1; P.mem.push(a); names.push(`${a.n}（實習生・${PD.ROLE[a.role].n}）`); }
+  for (const x of extra) { const n = normNpc(x); if (!n || P.mem.some((a) => a.id === n.id)) continue; const a = mkAlly(n, c); a.stu = 1; P.mem.push(a); names.push(`${a.n}（實習生・${PD.ROLE[a.role].n}）`); }
   if (!P.mem.length) return;
   c._pRestAt = Date.now();
+  try { require('./bond').onPartyEnter(c); } catch (_) { /* */ }
   log(c, 'sys', `隊伍出發：${names.join('、')}。`);
   const a0 = pick(P.mem);
   log(c, 'ally', `${a0.n}：${a0.line ? `「${a0.line.replace(/^「|」$/g, '')}」` : pick(PD.LINES.join)}`);

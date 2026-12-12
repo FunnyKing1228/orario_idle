@@ -1,0 +1,187 @@
+'use strict';
+const fs = require('fs'), os = require('os'), path = require('path');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'oi-bond-'));
+
+const ROOT = path.join(__dirname, '..');
+const E = require(ROOT + '/src/engine');
+const W = require(ROOT + '/src/world');
+const WD = require(ROOT + '/src/worlddata');
+const P = require(ROOT + '/src/party');
+const I = require(ROOT + '/src/items');
+const H = require(ROOT + '/src/hooks');
+const BD = require(ROOT + '/src/bonddata');
+const B = require(ROOT + '/src/bond');
+
+let pass = 0, fail = 0;
+const t = (name, ok, info) => {
+  if (ok) pass++;
+  else { fail++; console.log('FAIL', name, info === undefined ? '' : info); }
+};
+
+W.ensure();
+const npcs = W.W.npcs.filter((n) => n && n.st !== 'dead');
+const target = npcs.find((n) => n.pers === 'hot') || npcs[0];
+const target2 = npcs.find((n) => n !== target && n.pers === 'cold') || npcs[1];
+
+// 1. 劇本與文案完整性（10 個性 × 4 階段＋告白＋零他她）
+{
+  const persKeys = Object.keys(WD.PERS);
+  const allStories = persKeys.every((k) => BD.STORIES[k] && BD.STORIES[k].s1 && BD.STORIES[k].s2 && BD.STORIES[k].s3 && BD.STORIES[k].s4);
+  const allConfess = persKeys.every((k) => BD.CONFESS[k] && BD.CONFESS[k].accept && BD.CONFESS[k].keepsake && BD.CONFESS[k].vowSave && BD.CONFESS[k].home.length >= 3);
+  t('全部 10 種個性皆有完整四段互動劇本', allStories);
+  t('全部 10 種個性皆有完整告白、定情信物、歸來迎候與誓約守護台詞', allConfess);
+  t('五大地標歐拉麗約會劇本齊全', BD.DATES.length === 5 && BD.DATES.every((d) => d.s1.length >= 2 && d.s2.length >= 2));
+
+  const badPron = /(?<!其)[他她](?!們)/;
+  const raw = fs.readFileSync(ROOT + '/src/bonddata.js', 'utf8').split('\n').map((l) => l.replace(/\/\/.*$/, ''));
+  const pronHits = raw.filter((l) => badPron.test(l));
+  t('bonddata.js 完全遵守無性別 NPC 不寫他／她規範', pronHits.length === 0, pronHits.slice(0, 2));
+}
+
+// 建立測試角色
+const c = E.newChar('b_pc', '阿爾', 'sword');
+c.lv = 4; c.maxFloor = 37; c.loc = { town: true }; c.state = 'town'; c.money = 50000; c.log = [];
+c.wd.god = 'hestia';
+c.wd.met[target.id] = 1;
+c.wd.met[target2.id] = 1;
+target.st = 'tav';
+target2.st = 'tav';
+
+// 2. 階級門檻與防呆
+{
+  c.wd.aff[target.id] = 20;
+  t('好感 20 無法開啟第一段深度長談', !!B.startStory(c, target.id, 's1'));
+  t('好感 20 無法邀約約會', !B.canDate(c, target).ok);
+  c.wd.aff[target.id] = 35;
+  t('好感 35 達熟識階級且解鎖 s1', B.tierOf(c, target).lv === 1 && B.nextStoryStage(c, target) === 's1');
+}
+
+// 3. 三段多回合深度長談流程＋記憶印象＋s3 信物
+{
+  const e1 = H.first('command', c, { a: 'bond_story_start', id: target.id, stage: 's1' });
+  t('透過 command 鉤子開啟第一段長談成功', e1 === null && c.bonds.scene && c.bonds.scene.step === 1);
+  H.first('command', c, { a: 'bond_reply', ch: 'a' });
+  t('回覆第一步後推進至第二步並記下記憶印象', c.bonds.scene.step === 2 && B.recOf(c, target.id).tags.length >= 1);
+  H.first('command', c, { a: 'bond_reply', ch: 'b' });
+  t('回覆第二步完成 s1 長談並累積心動值', c.bonds.scene.step === 'done' && B.recOf(c, target.id).stories.includes('s1') && B.recOf(c, target.id).heart > 0);
+  H.first('command', c, { a: 'bond_close' });
+  t('關閉互動劇場成功', c.bonds.scene === null);
+
+  c.wd.aff[target.id] = 65;
+  B.startStory(c, target.id, 's2'); B.replyScene(c, 'a'); B.replyScene(c, 'a'); B.closeScene(c);
+  t('完成第二段摯友長談 s2', B.recOf(c, target.id).stories.includes('s2'));
+
+  c.wd.aff[target.id] = 88;
+  B.startStory(c, target.id, 's3'); B.replyScene(c, 'a'); B.replyScene(c, 'a'); B.closeScene(c);
+  t('完成第三段過命之交長談 s3 並收到羈絆信物', B.recOf(c, target.id).stories.includes('s3') && !!B.recOf(c, target.id).keepsake);
+}
+
+// 4. 歐拉麗約會流程（花費、同日上限、合拍加分）
+{
+  const m0 = c.money, h0 = B.recOf(c, target.id).heart;
+  const errD = B.startDate(c, target.id, 'nightmarket');
+  t('開啟豐饒街夜攤約會並扣除法利', errD === null && c.money === m0 - 300 && c.bonds.scene.kind === 'date');
+  B.replyScene(c, 'b'); B.replyScene(c, 'a'); B.closeScene(c);
+  t('完成約會後紀錄次數、去過地標與提升心動值', B.recOf(c, target.id).dateCount === 1 && B.recOf(c, target.id).dates.includes('nightmarket') && B.recOf(c, target.id).heart > h0);
+  t('同一世界日不可重複約會', !B.canDate(c, target).ok);
+
+  // 模擬隔日進行第二次約會以達告白條件
+  B.recOf(c, target.id).lastDateDay = 0;
+  B.startDate(c, target.id, 'spar'); B.replyScene(c, 'b'); B.replyScene(c, 'a'); B.closeScene(c);
+  t('第二次約會完成且心動值達標', B.recOf(c, target.id).dateCount === 2 && B.recOf(c, target.id).heart >= 60);
+}
+
+// 5. 親手贈予汰換裝備並實質強化 NPC 隊友面板
+{
+  const baseS = P.allyStats(target, c);
+  const R = Math.random;
+  const badWep = I.makeItem(R, { slot: 'weapon', sub: target.wt === 'bow' ? 'sword' : 'bow', band: 18, q: 'named', f: 36 });
+  const goodWep = I.makeItem(R, { slot: 'weapon', sub: target.wt === 'mage' ? 'staff' : target.wt, band: 20, q: 'named', f: 40 });
+  goodWep.plus = 8;
+  const goodArm = I.makeItem(R, { slot: 'armor', band: 20, q: 'violet', f: 40 });
+  const lockedArm = I.makeItem(R, { slot: 'armor', band: 20, q: 'named', f: 40 }); lockedArm.locked = true;
+  c.inv = [badWep, goodWep, goodArm, lockedArm];
+
+  t('拒絕贈送不符合武器類型的武器', !!B.giftEquip(c, target.id, badWep.id));
+  t('拒絕贈送上鎖的裝備', !!B.giftEquip(c, target.id, lockedArm.id));
+  t('成功贈送合用武器與防具並移出背包', B.giftEquip(c, target.id, goodWep.id) === null && B.giftEquip(c, target.id, goodArm.id) === null && c.inv.length === 2);
+  const boostedS = P.allyStats(target, c);
+  t('贈裝後 NPC 隨行實戰攻防血量確實提升', boostedS.atk > baseS.atk && boostedS.def > baseS.def && boostedS.maxhp > baseS.maxhp, { base: [baseS.atk, baseS.maxhp], after: [boostedS.atk, boostedS.maxhp] });
+}
+
+// 6. 正式告白、戀人誓約、主神客廳反應、誓約之夜與歸來迎候
+{
+  t('達成所有條件後解鎖正式告白', B.canConfess(c, target).ok);
+  const logLen0 = c.log.length;
+  t('開啟告白劇場成功', B.startConfess(c, target.id) === null && c.bonds.scene.kind === 'confess');
+  B.replyScene(c, 'direct'); B.closeScene(c);
+  t('告白成功後正式結為誓約戀人', c.bonds.lover && c.bonds.lover.id === String(target.id));
+  const recentLogs = c.log.slice(logLen0).map((x) => x.s).join('\n');
+  t('結為戀人時觸發主神客廳驚喜祝福', recentLogs.includes('赫斯緹雅'));
+  t('成為戀人後解鎖第四段「誓約之夜」長談', B.nextStoryStage(c, target) === 's4');
+  B.startStory(c, target.id, 's4'); B.replyScene(c, 'a'); B.replyScene(c, 'a'); B.closeScene(c);
+  t('完成誓約之夜長談 s4', B.recOf(c, target.id).stories.includes('s4'));
+
+  // 模擬殘血返城觸發戀人迎候＋手箋
+  const p = E.stats(c);
+  c.hp = Math.round(p.maxhp * 0.3);
+  c.bonds.lover.lastHomeDay = 0;
+  c.bonds.lover.lastLetterDay = -5;
+  const potBefore = c.potions || 0;
+  const hpBefore = c.hp;
+  E.setRandom(() => 0.1);
+  B.onTownReturn(c, { hpRatio: 0.3, kills: 12 });
+  E.setRandom(Math.random);
+  t('殘血回地面觸發戀人迎候回血與手箋小禮', c.hp > hpBefore && (c.potions || 0) === potBefore + 1);
+}
+
+// 7. 共同記憶、雙人合體連攜技、誓約守護與隊友閒聊
+{
+  c.loc = { f: 25, zone: 'main' }; c.state = 'hunt';
+  const a1 = P.mkAlly(target, c);
+  const a2 = P.mkAlly(target2, c);
+  c.party = { ids: [String(target.id), String(target2.id)], mem: [a1, a2], gone: [], down: {} };
+  B.onPartyEnter(c);
+  t('出發下地城累計並肩次數', B.recOf(c, target.id).runs >= 1);
+
+  const mon = { id: 99, k: 'mino', n: '黑牛魔', elite: true, boss: true, atk: 500, def: 100, spd: 80, dex: 100, hp: 50000, maxhp: 50000, st: {}, ag: {} };
+  c.mons = [mon];
+  const p = E.stats(c);
+  c.bonds._comboCd = 0;
+  const hpMon0 = mon.hp;
+  B.onPlayerAttack(c, p, mon, true);
+  t('過命之交（85+）戰鬥觸發雙人合體連攜技', c.bonds._comboCd === 45 && (mon.hp < hpMon0 || c.log.some((x) => String(x.s).includes('羈絆連攜'))));
+
+  // 戀人誓約守護擋下致命一擊（每趟一次）
+  c.bonds._vowUsed = false;
+  c.hp = 100;
+  const survivedDmg = B.interceptPlayerDmg(c, p, mon, 999999);
+  t('戀人誓約守護擋下致命一擊並保留約 15% HP', c.bonds._vowUsed === true && c.hp - survivedDmg >= 1);
+  const secondDmg = B.interceptPlayerDmg(c, p, mon, 999999);
+  t('誓約守護每趟只觸發一次（第二次不再免死）', secondDmg === 999999);
+
+  // 共同討伐記憶＋酒館回憶台詞
+  B.onPartyKill(c, mon);
+  const lines = B.memoryChatLines(c, target);
+  t('共同討伐強敵寫入記憶並反映在酒館對話台詞中', B.recOf(c, target.id).lords.includes('黑牛魔') && lines.some((s) => s.includes('黑牛魔')));
+
+  // 小隊戀人調侃閒聊
+  c.bonds._banterCd = 0;
+  const l0 = c.log.length;
+  E.setRandom(() => 0.1);
+  B.tickCombat(c, 0.5);
+  E.setRandom(Math.random);
+  t('帶戀人與另一隊友下地城觸發雙人小隊閒聊', c.log.length >= l0 + 2);
+}
+
+// 8. 視圖資料＋體面道別
+{
+  c.loc = { town: true }; c.state = 'town';
+  const v = B.buildView(c);
+  t('buildView 回傳完整羈絆冊視圖與戀人資料', v.bond && v.bond.lover && v.bond.list.length >= 2 && v.bond.venues.length === 5);
+  t('好好道別可體面結束戀愛誓約且保留回憶', B.breakup(c, target.id) === null && c.bonds.lover === null && B.recOf(c, target.id).tags.length > 0);
+}
+
+fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
+console.log(`bond: ${pass} 通過，${fail} 失敗`);
+if (fail) process.exit(1);

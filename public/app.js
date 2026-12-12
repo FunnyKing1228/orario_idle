@@ -1635,7 +1635,7 @@ const TAB_GROUPS = {
   act: [['act', '現場'], ['dmap', '迷宮斷面圖'], ['sess', '本趟'], ['quest', '任務']],
   gear: [['gear', '裝備'], ['forge', '工坊'], ['arts', '戰技與流派']],
   shop: [['shop', '裝備訂做'], ['cshop', '街區店家'], ['bt', '二手攤'], ['mk', '寄賣所'], ['cmkt', '素材行情']],
-  world: [['world', '世界動態'], ['city', '城市導覽'], ['chron', '歐拉麗年代記'], ['mentor', '引路人契約']],
+  world: [['world', '世界動態'], ['city', '城市導覽'], ['bond', '羈絆冊'], ['chron', '歐拉麗年代記'], ['mentor', '引路人契約']],
   tactic: [['tactic', '戰鬥生存'], ['lootf', '掉落篩選'], ['book', '手冊圖鑑']],
 };
 const tabHead = (k) => Object.keys(TAB_GROUPS).find((g) => TAB_GROUPS[g].some(([x]) => x === k)) || k;
@@ -1695,6 +1695,7 @@ const QJ_DESTS = [
   { n: '眷族 › 各眷族聲望與改宗', k: '聲望 改宗 入團考驗 洛基 芙蕾雅 赫斯緹雅', go: () => OI.goWorld?.('fam', 'rep') },
   { n: '歐拉麗 › 世界動態（大亂戰／大討伐／外國／交流祭）', k: '世界 大亂戰 野外大討伐 外國 城外 切磋 學術交流祭', go: () => goTab('world') },
   { n: '歐拉麗 › 歐拉麗年代記（編年史／個人足跡）', k: '年代記 編年史 歷史 足跡 首殺 紀錄', go: () => goTab('chron') },
+  { n: '歐拉麗 › 羈絆冊（深度對話／約會／贈裝／戀人）', k: '羈絆 對話 長談 約會 告白 戀人 贈裝 信物 連攜 好感', go: () => goTab('bond') },
   { n: '歐拉麗 › 引路人契約（老手帶新朋友）', k: '引路人 師徒 新手 門徒 朋友 賀禮', go: () => goTab('mentor') },
   { n: '歐拉麗 › 城市日曆與緊張度', k: '日曆 時間 神會 怪物祭 緊張度', go: () => OI.goWorld?.('city', 'cal') },
   { n: '歐拉麗 › 新聞與信箱', k: '新聞 信箱 通知 公告', go: () => OI.goWorld?.('city', 'news') },

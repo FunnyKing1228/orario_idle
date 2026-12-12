@@ -402,6 +402,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
     H.run('dealt', c, m, d, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, weak: weakHit, el: el || null, p });
     if (o.basic) H.run('basicHit', c);
     if (crit) H.run('crit', c);
+    if (m.hp > 0) { try { require('./bond').onPlayerAttack(c, p, m, crit); } catch (_) { /* */ } }
   }
   if (held) log(c, 'me hit', `你${verb}，${m.n}硬是撐住了。`);
   else log(c, 'me hit' + (crit ? ' crit' : ''), `你${verb}，${m.n} 受到 ${fmt(d)} 點傷害${tag}${crit ? '（暴擊！）' : ''}。`);
@@ -1223,6 +1224,10 @@ function hitPlayer(c, m, p, rel, o) {
       const blkSq = sq.interceptHit ? sq.interceptHit(c, m, d, p) : 0;
       if (blkSq > 0) { d = Math.max(1, d - blkSq); note += `（先鋒擋下 ${fmt(blkSq)}）`; }
     } catch (_) { /* */ }
+  }
+  // 絆之物語：摯友危急救援＋誓約戀人每趟一次擋下致命一擊
+  if (d > 0) {
+    try { d = require('./bond').interceptPlayerDmg(c, p, m, d); } catch (_) { /* */ }
   }
   c.hp -= d; c.sess.taken += d; a.lastHit = m.n;
   H.run('taken', c, m, d, { blk, guard, crit, mag, rel: !!rel, p, raw: pre });

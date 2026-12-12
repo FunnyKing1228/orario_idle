@@ -1509,14 +1509,19 @@
     massT = setInterval(() => { massR++; draw(); if (massR >= M.rounds) clearInterval(massT); }, 700);
   });
   function npcCard(n, town, tav, inline, didChat) {
-    return `<div class="wncard ${n.dead ? 'dead' : ''} ${inline ? 'inline' : ''}"><div class="wch"><b>${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}${inline ? '<button class="x" data-wnpc-close="1" title="收起" aria-label="收起">×</button>' : ''}</div>
+    const bl = (OI.V && OI.V.bond && OI.V.bond.list) || [];
+    const br = bl.find((x) => x.id === String(n.id));
+    const hasSt = br && br.nextStory;
+    return `<div class="wncard ${n.dead ? 'dead' : ''} ${inline ? 'inline' : ''}"><div class="wch"><b>${br && br.isLover ? '💍 ' : ''}${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}${br && br.isLover ? '<span class="bpill pink">誓約戀人</span>' : br && br.tierLv >= 2 ? `<span class="bpill ${br.tierLv >= 3 ? 'gold' : 'ok'}">${esc(br.tierN)}</span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}${inline ? '<button class="x" data-wnpc-close="1" title="收起" aria-label="收起">×</button>' : ''}</div>
       <div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}${n.cmd != null ? `・指揮 ${n.cmdR}` : ''}</div>
       ${n.sig ? `<div class="small gold">個性技「${esc(n.sig)}」</div><div class="dim small">${esc(n.sigD || '')}</div>` : ''}
       <div class="small">${esc(n.style)}</div><div class="wq">「${esc(n.intro)}」</div>
       ${n.dead ? '' : `<div class="small">偉業 ${n.prog == null ? '<span class="dim">已到頂</span>' : `${pbar(n.prog, 'o')} <span class="dim">${n.prog}%（到 Lv.${n.lv + 1}）</span>${n.prog >= 90 ? ' <span class="gold small" title="酒館裡大概很快會有人提起這名字">快升級了</span>' : ''}`}${n.upNew != null ? ` <span class="gold">${n.upNew ? `${n.upNew} 天前` : '今天'}剛升上 Lv.${n.lv}</span>` : ''}</div>`}
       ${n.lvHist && n.lvHist.length ? `<div class="dim small">升級紀錄：${n.lvHist.map(([lv, d]) => `第 ${d} 天 Lv.${lv}`).join('・')}</div>` : ''}
-      <div class="small">好感度 ${bar(n.aff)} <b class="${n.aff < 0 ? 'red' : n.aff >= 60 ? 'green' : ''}">${n.aff}</b> ${affTxt(n.aff)}${n.mine ? ' <span class="green">家人</span>' : ''}</div>
+      <div class="small">好感度 ${bar(n.aff)} <b class="${n.aff < 0 ? 'red' : n.aff >= 60 ? 'green' : ''}">${n.aff}</b> ${affTxt(n.aff)}${n.mine ? ' <span class="green">家人</span>' : ''}${br && br.heart > 0 ? `・<span class="pink-t">心動 ${br.heart}</span>` : ''}</div>
       ${n.dead ? '' : `<div class="row">${tav ? `<button class="btn small" data-wa="w_chat" data-wid="${n.id}" ${dis(didChat, '今天已經聊過近況了')}>💬 聊兩句</button><button class="btn small" data-wa="w_treat" data-wid="${n.id}">請喝一杯（₣80）</button><button class="btn small" data-wa="w_treat" data-wid="${n.id}" data-wk="gift">送禮（₣600）</button><button class="btn small" data-wa="w_invite" data-wid="${n.id}" ${dis(n.aff < 60 || n.mine, n.mine ? '已經是家人了' : '好感度 60 以上才能邀請')}>邀請入團</button>` : ''}
+        ${hasSt ? `<button class="btn small primary b-glow" data-wa="bond_story" data-wid="${n.id}" data-wk="${hasSt}" ${dis(!town, '回地面再靜心長談')}>✨ 深度長談</button>` : ''}
+        ${br && n.aff >= 30 ? `<button class="btn small" data-wa="bond_open" data-wid="${n.id}">💞 羈絆</button>` : ''}
         <button class="btn small" data-wa="w_date" data-wid="${n.id}" ${dis(n.aff < 30 || n.stK === 'hurt' || n.stK === 'exp', n.aff < 30 ? '好感度 30 以上才約得到' : n.stK === 'hurt' ? '對方在養傷' : '對方在遠征')}>約一起下地城</button></div>`}</div>`;
   }
 
@@ -1614,6 +1619,8 @@
       case 'w_treat': return cmd('w_treat', { id: d.wid, gift: d.wk === 'gift' });
       case 'w_round': return cmd('w_round');
       case 'w_chat': return cmd('w_chat', { id: d.wid });
+      case 'bond_story': return OI.openBondStory && OI.openBondStory(d.wid, d.wk);
+      case 'bond_open': { const tb = document.querySelector('#tabs [data-tab=bond]'); if (tb) tb.click(); return; }
       case 'w_invite': case 'w_date': case 'w_report': return cmd(a, { id: d.wid });
       case 'w_bclaim': return cmd('w_bclaim', { id: d.wid });
       case 'w_esc': return cmd('w_esc', { id: d.wid });
