@@ -478,7 +478,12 @@ details.gsec:not([open]) { gap: 0; }
 .actbar .bufftip { margin-top: -4px; padding: 6px 10px; border-left: 2px solid var(--gold, #d4a640); color: var(--text, #ddd); background: rgba(255,255,255,.03); line-height: 1.6; }
 .actbar .buffs .bf small { opacity: .75; }
 .actbar .buffs .bf.wb { color: var(--gold, #d4a640); border-color: var(--gold, #d4a640); }
-.actbar .buffs .bf.meal { color: var(--green, #5c9); }
+.actbar .buffs .bf.meal { color: var(--green, #5c9); border-color: rgba(92, 204, 153, .5); }
+.actbar .buffs .bf.cbuff { color: #8af0d8; border-color: rgba(88, 214, 184, .7); background: rgba(88, 214, 184, .12); font-weight: 600; }
+.actbar .buffs .bf.mixb { color: #c79bff; border-color: rgba(185, 122, 255, .6); background: rgba(185, 122, 255, .1); }
+.actbar .buffs .bf.curio { color: #f0c24a; border-color: rgba(240, 194, 74, .6); background: rgba(240, 194, 74, .1); }
+.actbar .buffs .bf.blov { color: #f7a6c4; border-color: rgba(242, 142, 178, .7); background: rgba(242, 142, 178, .12); }
+.actbar .buffs .bf.bsw { color: var(--gold, #d4a640); border-color: rgba(240, 194, 74, .6); background: rgba(240, 194, 74, .1); }
 .actbar .buffs .bf.sqbuff { color: #7aafd4; border-color: rgba(110, 160, 200, .55); }
 .actbar .buffs .bf.sqfield { color: #6dca8a; border-color: rgba(90, 200, 130, .45); }
 .actbar.calm .atk, .actbar.calm #drinkBtn, .actbar.calm #townBtn, .actbar.calm #huntBtn, .actbar.calm #gearBtn { display: none; }

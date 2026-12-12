@@ -9,9 +9,10 @@
 .chantbar { position: relative; height: 16px; margin-top: 4px; border: 1px solid var(--purple); background: #1c1626; font-size: 11px; line-height: 14px; }
 .chantbar i { position: absolute; inset: 0 auto 0 0; background: rgba(176, 140, 232, .35); transition: width .45s linear; }
 .chantbar span { position: relative; padding-left: 6px; color: var(--purple); white-space: nowrap; }
-.pst { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; min-height: 0; }
-.pst span { font-size: 11px; border: 1px solid var(--line); padding: 0 5px; }
-.pst .bad { color: var(--red); border-color: #6a2c2c; } .pst .buff { color: var(--cyan); border-color: #2b5555; }
+.pst { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; min-height: 0; }
+.pst span { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; font-weight: 500; cursor: help; }
+.pst .bad { color: #ff8e8e; border-color: rgba(224, 90, 90, .65); background: rgba(224, 90, 90, .14); }
+.pst .buff { color: #8af0d8; border-color: rgba(88, 214, 184, .65); background: rgba(88, 214, 184, .14); }
 
 /* 怪物卡 */
 .mon .mch { font-size: 11px; color: var(--red); font-weight: 600; min-height: 0; }

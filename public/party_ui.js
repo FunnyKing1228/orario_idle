@@ -51,8 +51,9 @@
       } else {
         for (const a of mem) {
           h += `<div class="member ally${a.ko ? ' ko' : ''}" data-mid="${esc(a.id)}"><div class="line"><b>${esc(a.n)}</b>${a.stu ? '<span class="gold small">實習生</span>' : ''}<span class="sp"></span><span class="role r-${a.role}">${esc(a.rn)}</span></div>
-            <div class="line small dim"><span>Lv${a.lv} ・ ${esc(a.wt)}${a.kit ? ` ・ ${esc(a.kit)}` : ''}${a.sig ? ` ・ ${esc(a.sig)}` : ''}</span><span class="sp"></span><span class="doing"></span></div>
-            <div class="hpbar thin"><i class="ahp"></i></div><div class="atbbar thin"><i class="aatb"></i></div><div class="line small"><span class="afx"></span><span class="sp"></span><span class="ahpt"></span></div>
+            <div class="line small dim pmeta">Lv${a.lv} ・ ${esc(a.wt)}${a.kit ? ` ・ ${esc(a.kit)}` : ''}${a.sig ? ` ・ ${esc(a.sig)}` : ''}</div>
+            <div class="line small pact"><span class="doing"></span><span class="sp"></span><span class="afx"></span></div>
+            <div class="hpbar thin"><i class="ahp"></i></div><div class="atbbar thin"><i class="aatb"></i></div><div class="line small phpline"><span class="sp"></span><span class="ahpt"></span></div>
             ${a.stu || a.ko ? '' : `<div class="row small"><button class="btn small" data-pa="dismiss" data-id="${esc(a.id)}" title="非戰鬥時可先回地面">先回去</button></div>`}</div>`;
         }
         if (!hasAny) h += '<div class="dim small pempty">單人下潛中。</div>';

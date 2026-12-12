@@ -12,8 +12,11 @@
 #partyCard .ahp.low { background: var(--red); }
 #partyCard .atbbar.thin { height: 2px; background: var(--line2); margin-top: 2px; }
 #partyCard .atbbar.thin i { display: block; height: 100%; background: var(--dim); }
-#partyCard .doing { color: var(--cyan); }
-#partyCard .afx { color: var(--purple); }
+#partyCard .pmeta { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; height: 17px; line-height: 17px; }
+#partyCard .pact { display: flex; align-items: center; gap: 6px; height: 18px; line-height: 18px; overflow: hidden; }
+#partyCard .phpline { height: 17px; line-height: 17px; white-space: nowrap; }
+#partyCard .doing { color: var(--cyan); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 62%; }
+#partyCard .afx { color: var(--purple); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 38%; }
 #partyCard .pdown, #partyCard .pempty { margin-top: 6px; }
 
 /* 戰鬥紀錄：隊友 */

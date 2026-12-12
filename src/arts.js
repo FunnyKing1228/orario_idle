@@ -1696,7 +1696,13 @@ const CATALOG = {
   wtype: Object.fromEntries(Object.entries(D.WTYPE).map(([k, w]) => [k, w.n])),
 };
 const stList = (st) => Object.entries(st || {}).filter(([, s]) => s.t > 0)
-  .map(([k, s]) => ({ k, n: (STATUS[k] || { n: k }).n + (s.n > 1 && k === 'bleed' ? '×' + s.n : ''), t: Math.ceil(s.t), bad: !!(STATUS[k] || {}).bad }));
+  .map(([k, s]) => {
+    const S = STATUS[k] || { n: k };
+    let n = S.n + (s.n > 1 && (k === 'bleed' || k === 'shura') ? '×' + s.n : '');
+    let d = S.d || '';
+    if (k === 'shield' && s.v > 0) { n += `(${fmt(s.v)})`; d = `剩餘吸收傷害 ${fmt(s.v)} 點。`; }
+    return { k, n, t: Math.ceil(s.t), bad: !!S.bad, d };
+  });
 function monView(c, m) {
   const known = has(c, 'r_scout') || ((c.book && c.book[m.k]) || 0) >= 5;
   return {

@@ -356,7 +356,12 @@ function render(m) {
     $('mdTxt').textContent = ax.md ? `Mind Down ${ax.md} 秒` : '';
     $('chantWrap').hidden = !ax.chant;
     if (ax.chant) { $('chantBar').style.width = (ax.chant.pct * 100) + '%'; $('chantTxt').textContent = `詠唱「${ax.chant.n}」 ${ax.chant.left}s`; }
-    once('pst', ax.st, () => { $('pSt').innerHTML = ax.st.map((s) => `<span class="${s.bad ? 'bad' : 'buff'}">${esc(s.n)}${s.t != null ? ' ' + s.t : ''}</span>`).join(''); });
+    once('pst', ax.st, () => {
+      $('pSt').innerHTML = ax.st.map((s) => {
+        const ic = s.bad ? '☠' : (s.k === 'shield' || s.k === 'cover' || s.k === 'guard' || s.k === 'wall' || s.k === 'warden' || s.k === 'fortc') ? '🛡' : (s.k === 'regen' || s.k === 'holy') ? '💚' : '✨';
+        return `<span class="${s.bad ? 'bad' : 'buff'}" title="${esc(s.d || (s.bad ? '負面狀態' : '增益效果'))}">${ic} ${esc(s.n)}${s.t != null ? ' ' + s.t + 's' : ''}</span>`;
+      }).join('');
+    });
   }
   const st = v.stair;
   $('expBar').style.width = (st ? st.pct : 100) + '%';
@@ -491,15 +496,35 @@ function render(m) {
   $('huntBtn').hidden = town || !!trip;
   $('huntBtn').textContent = v.hunt ? '▶ 自動狩獵中' : '▷ 自動狩獵：關';
   $('huntBtn').classList.toggle('on', v.hunt);
-  // 身上的加成：世界的祝福、吃過的餐點、眷族的加成（滑過去看內容）
+  // 身上的加成：即時戰鬥增益、世界的祝福、吃過的餐點、秘藥、奇遇、眷族與羈絆光環（滑過或點擊看詳細效果）
   { const w = v.world || {}, B = [];
-    if (w.wb) B.push(['wb', `世界的祝福${w.wb.m > 1 ? '・強' : ''}`, w.wb.min >= 60 ? `${Math.floor(w.wb.min / 60)} 時 ${w.wb.min % 60} 分` : `${w.wb.min} 分`, w.wb.d]);
-    if (w.meal) B.push(['meal', w.meal, '', w.mealD]);
-    if (w.perk) B.push(['perk', w.perk.n, '', w.perk.d]);
-    if (w.sq && w.sq.buff) B.push(['sqbuff', w.sq.buff.n, w.sq.buff.t, w.sq.buff.d]);
-    if (w.sq && w.sq.fieldBuff) B.push(['sqfield', w.sq.fieldBuff.n, '', w.sq.fieldBuff.d]);
+    // 即時戰鬥 Buff（自己開的／隊友套的護盾、援護、戰意、再生…）醒目標示在行動列
+    for (const s of (v.ax && v.ax.st) || []) {
+      if (s.bad) continue;
+      const ic = (s.k === 'shield' || s.k === 'cover' || s.k === 'guard' || s.k === 'wall' || s.k === 'warden' || s.k === 'fortc') ? '🛡' : (s.k === 'regen' || s.k === 'holy') ? '💚' : '✨';
+      B.push(['cb_' + s.k, `${ic} ${s.n}`, s.t != null ? `${s.t}s` : '', s.d || '戰鬥增益中。']);
+    }
+    if (w.wb) B.push(['wb', `✦ 世界的祝福${w.wb.m > 1 ? '・強' : ''}`, w.wb.min >= 60 ? `${Math.floor(w.wb.min / 60)} 時 ${w.wb.min % 60} 分` : `${w.wb.min} 分`, w.wb.d]);
+    if (w.meal) B.push(['meal', `🍲 ${w.meal}`, '', w.mealD]);
+    for (const mx of v.mixOn || []) B.push(['mix_' + mx.k, `🧪 ${mx.n}`, `${mx.min} 分`, mx.d]);
+    if (v.curio && v.curio.buff) B.push(['curio', `🕯 ${v.curio.buff.n}`, `${v.curio.buff.left} 分`, '迷宮奇遇帶來的限時祝福效果。']);
+    if (w.perk) B.push(['perk', `🏛 ${w.perk.n}`, '', w.perk.d]);
+    if (w.sq && w.sq.buff) B.push(['sqbuff', `⚑ ${w.sq.buff.n}`, w.sq.buff.t, w.sq.buff.d]);
+    if (w.sq && w.sq.fieldBuff) B.push(['sqfield', `⚑ ${w.sq.fieldBuff.n}`, '', w.sq.fieldBuff.d]);
+    // 誓約戀人／過命隊友隨行中光環提示
+    if (!town && v.px && v.px.mem && v.px.mem.length && OI.bondOf) {
+      const lov = v.px.mem.find((a) => !a.ko && (OI.bondOf(a.id) || {}).isLover);
+      if (lov) B.push(['blov', `💍 ${lov.n} 同行`, '', '誓約戀人隨行中：攻防血量默契加成，且每趟觸發一次「誓約守護」擋下致命一擊！']);
+      else {
+        const sw = v.px.mem.find((a) => !a.ko && ((OI.bondOf(a.id) || {}).tierLv || 0) >= 3);
+        if (sw) B.push(['bsw', `✨ 過命連攜`, '', `${sw.n} 與你為過命之交，戰鬥中可自動觸發雙人合體連攜技！`]);
+      }
+    }
     once('buffs', B, () => {
-      $('buffs').innerHTML = B.map(([k, n, t, d]) => `<span class="bf ${k}${buffPin === k ? ' on' : ''}" data-bf="${k}" data-d="${esc(d || '')}" tabindex="0">${esc(n)}${t ? ` <small>${esc(t)}</small>` : ''}</span>`).join('');
+      $('buffs').innerHTML = B.map(([k, n, t, d]) => {
+        const cls = k.startsWith('cb_') ? 'cbuff' : k.startsWith('mix_') ? 'mixb' : k;
+        return `<span class="bf ${cls}${buffPin === k ? ' on' : ''}" data-bf="${k}" data-d="${esc(d || '')}" tabindex="0">${esc(n)}${t ? ` <small>${esc(t)}</small>` : ''}</span>`;
+      }).join('');
       if (buffPin && !B.some(([k]) => k === buffPin)) buffPin = null;
       buffShow(buffPin); });
     // 地面、移動中：沒有戰鬥按鈕，但身上有加成的話還是留著這一列給標籤

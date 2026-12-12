@@ -259,6 +259,10 @@ H.on('view', (c) => {
   const o = {};
   if (has(c, 'smith')) o.smith = { n: c.smithN || 0, picks: smithPicks(c), next: SMITH_STEP.find((n) => n > (c.smithN || 0)) || null };
   if (has(c, 'mix') || (c.mix && Object.keys(c.mix.st).length)) o.mixv = { on: has(c, 'mix'), n: c.mixN || 0, st: (c.mix && c.mix.st) || {}, titles: ((c.wd && c.wd.mixT) || []).slice(), list: Object.entries(MIX).map(([k, R]) => ({ k, n: R.n, d: R.d, need: R.need, cost: R.cost, out: mixOut(c, R) })) };
+  if (c.mix && c.mix.t) {
+    const active = Object.entries(c.mix.t).filter(([k, t]) => t > 0 && MIX[k]).map(([k, t]) => ({ k, n: MIX[k].n, d: MIX[k].d, min: Math.max(1, Math.ceil(t / 60)) }));
+    if (active.length) o.mixOn = active;
+  }
   o.od = odView(c);
   return o;
 });
