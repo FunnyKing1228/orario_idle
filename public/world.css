@@ -393,3 +393,32 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .al-card.lg-ottar .al-l.al-chant { color: #f0e0b0; text-shadow: 0 0 10px rgba(255, 200, 80, .45); }
 .al-card.lg-ottar .al-l.al-cast { color: #ffe9a8; text-shadow: 0 0 14px #fc6, 0 0 36px #c80, 0 0 70px #840; }
 .al-card.lg-ottar.al-dark { background: #120e06; box-shadow: 0 0 60px rgba(255, 200, 100, .2) inset; }
+
+/* 醉鹿亭活人酒館：光景、請全場乾杯、吧台閒聊 */
+.tav-scene { margin-top: 4px; color: #d8c69a; font-style: italic; }
+.tav-toast { margin: 8px 0; padding: 8px 10px; border: 1px solid rgba(240, 194, 74, .45); border-radius: 6px; background: linear-gradient(135deg, rgba(240, 194, 74, .09), rgba(232, 162, 74, .03)); }
+.tav-q { margin-top: 4px; line-height: 1.5; }
+.tav-chat { margin: 6px 0; padding: 7px 10px; border-left: 3px solid var(--cyan, #66d0d0); background: rgba(102, 208, 208, .06); border-radius: 0 5px 5px 0; line-height: 1.55; }
+
+/* 冒險者傳奇名片（公會登錄證） */
+.legend-btn { border-color: rgba(240, 194, 74, .45); color: var(--gold, #f0c24a); }
+.legend-btn:hover { border-color: var(--gold, #f0c24a); background: rgba(240, 194, 74, .08); }
+.lgcard { max-width: 520px; width: 92vw; border: 1px solid rgba(240, 194, 74, .55) !important; background: linear-gradient(160deg, #1b1710, #131318 65%, #171422) !important; box-shadow: 0 10px 36px rgba(0,0,0,.65), inset 0 0 28px rgba(240, 194, 74, .06); }
+.lg-top { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(240, 194, 74, .28); padding-bottom: 6px; margin-bottom: 10px; }
+.lg-seal { font-size: 11px; letter-spacing: 1.5px; color: var(--gold, #f0c24a); font-weight: 600; }
+.lg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.lg-name { font-size: 20px; font-weight: 700; color: #fff; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.lg-alias { font-size: 14px; color: var(--gold, #f0c24a); font-weight: 600; }
+.lg-lv { padding: 6px 12px; border: 1px solid rgba(240, 194, 74, .5); border-radius: 6px; background: rgba(240, 194, 74, .08); color: var(--gold, #f0c24a); font-size: 13px; white-space: nowrap; }
+.lg-lv b { font-size: 22px; margin-left: 2px; }
+.lg-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.lg-stat { padding: 7px 8px; border: 1px solid rgba(255,255,255,.08); border-radius: 5px; background: rgba(0,0,0,.28); display: flex; flex-direction: column; gap: 2px; }
+.lg-stat b { font-size: 14px; color: var(--text, #e4e4e4); }
+.lg-titles { margin-bottom: 10px; padding-top: 6px; border-top: 1px dashed rgba(255,255,255,.12); }
+.lg-tlist { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.lg-tag { font-size: 12px; padding: 2px 6px; border: 1px solid rgba(240, 194, 74, .32); border-radius: 4px; color: #f0d78c; background: rgba(240, 194, 74, .06); }
+.lg-acts { margin-top: 10px; align-items: center; }
+@media (max-width: 600px) {
+  .legend-btn { padding: 4px 8px; font-size: 12px; }
+  .lg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

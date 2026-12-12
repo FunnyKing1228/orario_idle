@@ -304,8 +304,26 @@ function paintAtb(v, town, trip, safe) {
   bar.style.transition = `width ${dur}s linear`;
   bar.style.width = '100%';
 }
+let lastAtm = '';
+function syncAtmosphere(v) {
+  if (!v || !v.loc) return;
+  const f = v.loc.f || 0;
+  const band = v.loc.town ? 'town' : f === 0 ? 'arena' : f === 18 ? 'rivira' : f === 50 ? 'camp'
+    : f <= 12 ? 'upper' : f <= 17 ? 'mid' : f <= 27 ? 'water' : f <= 37 ? 'palace'
+    : f <= 49 ? 'deep' : f <= 60 ? 'abyss' : 'starfall';
+  const mons = v.mons || [];
+  const boss = mons.some((m) => m.rival) ? 'rival'
+    : mons.some((m) => m.boss || m.ext) ? 'lord'
+    : (v.loc.zone === 'arena' && mons.length) ? 'arena' : '';
+  const key = band + '|' + boss;
+  if (key === lastAtm) return;
+  lastAtm = key;
+  document.body.dataset.band = band;
+  if (boss) document.body.dataset.boss = boss; else delete document.body.dataset.boss;
+}
 function render(m) {
   const v = V, town = !!v.loc.town, trip = v.trip;
+  syncAtmosphere(v);
   // 頂端
   once('w', m.w, () => { $('wstat').innerHTML = `在線 <b>${m.w.online}</b> ・ 狩獵中 <b>${m.w.hunting}</b> ・ 冒險者 <b>${m.w.total}</b><span class="front">最前線：B ${m.w.deepest}</span>`; });
 

@@ -4581,15 +4581,96 @@ function cmd(c, m) {
     }
     case 'w_treat': {
       const e = inTownOnly(c); if (e) return e;
-      if (!alive(n) || n.st !== 'tav') return '他不在酒館裡。';
+      if (!alive(n) || n.st !== 'tav') return '對方不在酒館裡。';
       const gift = !!m.gift, cost = gift ? 600 : 80, P = WD.PERS[n.pers], key = n.id + (gift ? 'g' : 'd');
-      if (d.treat[key] === clock().day) return gift ? '今天已經送過禮了。' : '今天已經請過他喝酒了。';
+      if (d.treat[key] === clock().day) return gift ? '今天已經送過禮了。' : '今天已經請過對方喝酒了。';
       if (c.money < cost) return '法利不夠。';
       c.money -= cost; d.treat[key] = clock().day;
       for (const k of Object.keys(d.treat)) if (d.treat[k] < clock().day - 3) delete d.treat[k];
       const likes = P.like === (gift ? 'gift' : 'drink');
       addAff(c, n, (gift ? 12 : 5) * P.k * (likes ? 1.5 : 1));
       A.log(c, 'sys npc', `${gift ? '你送了一份禮給' : '你請'} ${n.n}${gift ? '' : '喝了一杯'}。「${npcLine(n, gift ? 'gift' : 'drink')}」（好感度 ${Math.round(affOf(c, n))}）`);
+      return null;
+    }
+    case 'w_round': {
+      const e = inTownOnly(c); if (e) return e;
+      const guests = W.npcs.filter((x) => alive(x) && x.st === 'tav');
+      if (guests.length < 2) return '店裡現在人太少了，至少要兩位以上才喊得起全場。';
+      const day = clock().day;
+      if (d.roundDay === day) return '今天已經請過全場了，明天再來吧。';
+      const cost = Math.min(2000, guests.length * 80);
+      if (c.money < cost) return `請全場需要 ₣${fmt(cost)}，法利不夠。`;
+      c.money -= cost; d.roundDay = day;
+      const TOAST = {
+        hot: ['爽快！這杯算我記著，下回迷宮裡幫你擋刀！', '哈哈，就愛這種豪氣！敬今天還活著的每個人！'],
+        cold: ['……多謝。酒溫剛好。', '難得有人請客，這杯我領了。'],
+        serious: ['承蒙款待。祝彼此下趟凱旋。', '多謝這杯麥酒，明天進迷宮更有精神了。'],
+        greedy: ['免費的酒喝起來特別香！敬你的大錢包！', '喔喔，這可省了一頓酒錢！乾杯！'],
+        proud: ['哼，算你懂規矩。這杯我收下了。', '大手筆嘛，那我就不客氣了。'],
+        gentle: ['謝謝你的心意，今晚店裡暖和多了。', '大家笑得好開心，跟你一起舉杯真好。'],
+        friendly: ['乾杯！跟你待在同一間酒館就是開心！', '來來來，杯子舉高一點！今天你最帥氣！'],
+        lazy: ['呼啊……不用掏錢的麥酒最解乏了。', '謝啦，喝完這杯我就去睡覺。'],
+        timid: ['謝、謝謝！我酒量不太好，不過這杯一定喝完！', '哇，整間店都在歡呼……謝謝款待！'],
+        cunning: ['好眼光，請這輪可比砸錢買情報划算多了。', '敬歐拉麗的未來——還有你的好手腕！'],
+      };
+      for (const x of guests) {
+        const P = WD.PERS[x.pers] || WD.PERS.friendly;
+        addAff(c, x, (4 + (P.like === 'drink' ? 2 : 0)) * P.k);
+      }
+      const speakers = [...guests]
+        .sort((a, b) => ((b.fam === d.god ? 1 : 0) - (a.fam === d.god ? 1 : 0)) || ((b.lv || 1) - (a.lv || 1)))
+        .slice(0, 3)
+        .map((x) => {
+          const pool = TOAST[x.pers] || TOAST.friendly;
+          let text = pick(pool);
+          if (x.fam === d.god && rnd() < .5) text = `不愧是我們${famN(d.god)}的人！來，這杯我先乾為敬！`;
+          else if ((x.lv || 1) >= 5 && rnd() < .45) text = `好久沒喝這麼痛快了。下回深層碰面，我罩你一程。`;
+          return { n: x.n, lv: x.lv, fam: famN(x.fam), text };
+        });
+      d.tavToast = { day, n: guests.length, cost, lines: speakers };
+      d.ver++;
+      A.log(c, 'loot ev', `【${WD.TAVERN.n}】你拍桌喊了一聲「這輪我請全場！」（₣${fmt(cost)}），店裡 ${guests.length} 位冒險者齊聲舉杯。`);
+      if (speakers[0]) A.log(c, 'sys npc', `${speakers[0].n} 舉起木杯：「${speakers[0].text}」`);
+      if (guests.length >= 5) addNews(`【酒館】醉鹿亭今晚傳出震天歡呼——${c.name} 一口氣包下了全場 ${guests.length} 人的酒錢！`, 'city');
+      return null;
+    }
+    case 'w_chat': {
+      const e = inTownOnly(c); if (e) return e;
+      if (!alive(n) || n.st !== 'tav') return '對方現在不在酒館裡。';
+      if (!d.met[n.id]) return '還不熟，先請對方喝一杯認識一下吧。';
+      const day = clock().day;
+      d.chat = d.chat || {};
+      if (d.chat[n.id] === day) return '今天已經聊過近況了，明天再來吧。';
+      d.chat[n.id] = day;
+      for (const k of Object.keys(d.chat)) if (d.chat[k] < day - 3) delete d.chat[k];
+      const P = WD.PERS[n.pers] || WD.PERS.friendly;
+      addAff(c, n, 2 * P.k);
+      const aff = affOf(c, n);
+      const pool = [];
+      if (n.fam === d.god) pool.push(`最近本部氣氛真不錯，有你在大家下地城安心多了。`, `下回眷族出發記得叫上我，別一個人硬扛。`);
+      if ((c.maxFloor || 1) >= 50) pool.push(`聽說你已經踏進 B${c.maxFloor} 了？那裡的空氣光聽就讓人背脊發涼。`);
+      if (c.rival && (c.rival.w || 0) >= 5) pool.push(`酒館裡都在傳你跟那隻黑角交手好幾回都站著回來，真怪物啊你。`);
+      if (d.alias) pool.push(`『${d.alias}』這個稱號最近在公會裡很響亮呢，改天請我吃頓飯吧。`);
+      if (n.lvUpDay && day - n.lvUpDay <= 3) pool.push(`剛升上 Lv.${n.lv} 還在適應身體的力道，揮起武器輕得像拿木枝一樣！`);
+      if ((n.best || 1) >= 37) pool.push(`這幾天在 B${n.best} 附近巡了一圈，怪群比上週躁動，下層要多帶幾瓶藥。`);
+      if (aff >= 60) pool.push(`跟你聊完感覺肩膀都鬆了。在歐拉麗能有這種交情，比撿到名匠裝還難得。`);
+      const byPers = {
+        hot: '昨天差點被兩隻怪夾擊，好險硬劈出一條路！下次一起下去比誰清得快！',
+        cold: '迷宮裡的風向變了。你裝備的磨耗記得檢查，別大意。',
+        serious: '我把最近常去的樓層魔石行情整理好了，有空交流一下情報吧。',
+        greedy: '偷偷跟你說，最近深層素材喊價漲得兇，有存貨先別急著脫手。',
+        proud: '今天也把狀態磨到最好了。你可別太快被我甩在後頭。',
+        gentle: '看你眉頭還皺著，剛從地城回來吧？今晚什麼都別想，好好吃頓熱飯。',
+        friendly: '這家的燉肉今天特別香！你剛才在樓層裡有遇到什麼新鮮事嗎？',
+        lazy: '呼……每天光想到要爬回 B1 就腿軟，真希望有人能直接把我扛回地面。',
+        timid: '今天在通道轉角聽到怪叫差點逃回來……還好最後撐住了！',
+        cunning: '剛才吧台那桌在聊哪個眷族快起衝突了，多聽兩句總沒壞處。',
+      };
+      pool.push(byPers[n.pers] || byPers.friendly);
+      const text = pick(pool);
+      d.tavChat = { day, id: n.id, n: n.n, lv: n.lv, fam: famN(n.fam), text };
+      d.ver++;
+      A.log(c, 'sys npc', `【${WD.TAVERN.n}】你在吧台邊跟 ${n.n} 聊了幾句。「${text}」`);
       return null;
     }
     case 'w_invite': {
@@ -5917,6 +5998,21 @@ function heavyView(c) {
   o.nat = natView(); o.wh = whView(c); o.nw = nwView(c);
   o.tavern = W.npcs.filter((n) => n.st === 'tav').map((n) => npcView(c, n));
   o.rumor = d.rumor;
+  o.tavToast = d.tavToast && d.tavToast.day === day ? d.tavToast : null;
+  o.tavChat = d.tavChat && d.tavChat.day === day ? d.tavChat : null;
+  o.tavRoundDone = d.roundDay === day;
+  o.tavChatted = Object.keys(d.chat || {}).filter((k) => d.chat[k] === day);
+  {
+    const kills = Object.values(c.floorKills || {}).reduce((a2, b2) => a2 + (b2 || 0), 0);
+    o.legend = {
+      kills, maxF: c.maxFloor || 1, alias: d.alias || '', ruby: d.ruby || '',
+      godN: g ? godN(g) : '', famN: g ? famN(g) : '',
+      skillsN: (c.skills || []).length, skillsMax: Object.keys(require('./fun').SKILLS).length,
+      bosses: (d.cnt && d.cnt.boss) || 0, wars: (d.cnt && d.cnt.war) || 0,
+      nmN: d.nmN || 0, rivalW: (c.rival && c.rival.w) || 0, rivalL: (c.rival && c.rival.l) || 0,
+      exps: (d.cnt && d.cnt.exp) || 0, day,
+    };
+  }
   o.passed = d.passed.filter((p) => day - p.day <= 2).map((p) => { const n = npcById(p.id); return n ? { id: p.id, n: n.n, f: p.f } : null; }).filter(Boolean);
   o.date = d.date && npcById(d.date.id) ? npcById(d.date.id).n : null;
   o.wars = W.wars.map((w) => ({ id: w.id, a: w.a, b: w.b, aN: famN(w.a), bN: famN(w.b), pc: !!w.pc, phase: w.phase, rule: w.ruleN, ruleD: w.ruleD, cause: w.cause, odds: w.odds || null,

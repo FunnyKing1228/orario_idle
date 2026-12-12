@@ -3,7 +3,7 @@
 'use strict';
 (() => {
   const { $, esc, fmt, cmd } = OI;
-  let WH = null;                 // 重的資料（快取）
+  let WH = null, lastCharV = null; // 重的資料（快取）＋ 最新角色狀態（給傳奇名片用）
   // 新聞分類（城市 › 新聞的篩選）：沒列到的種類都算「大事」
   const NEWS_G = { adv: ['lvup', 'rookie', 'hurt', 'deep', 'fight', 'fam'], mkt: ['mkt', 'bounty'] };
   const newsG = (k) => (NEWS_G.adv.includes(k) ? 'adv' : NEWS_G.mkt.includes(k) ? 'mkt' : 'big');
@@ -361,6 +361,8 @@
     renderWarLive(v, w);
     renderIntern(v, w);
     setH(clk, w.day == null ? '' : `第 <b>${w.day}</b> 天・${esc(w.part)} ${String(w.h).padStart(2, '0')}時`);
+    { const tod = ({ '晨': 'dawn', '午': 'day', '暮': 'dusk', '夜': 'night' })[w.part] || 'day'; if (document.body.dataset.tod !== tod) document.body.dataset.tod = tod; }
+    lastCharV = v;
     { const N = w.now; nowEl.hidden = !N; if (N) { nowEl.dataset.tab = N.tab || ''; nowEl.dataset.sub = N.sub || ''; nowEl.dataset.fsub = N.fsub || (N.tab === 'fam' && /召集|遠征/.test(N.t) ? 'exp' : 'home'); setH(nowEl, `<span class="gold">現在</span> ${esc(N.t)}`); } }
     renderModal(w);
     renderBanner(v, w);
@@ -1198,16 +1200,35 @@
         return h + '<div class="dim small">點認識的人可直接原地展開詳細與邀請；在地下城碰面或酒館請喝一杯就能結識新朋友。</div>';
       }
       case 'tavern': {
-        const T = WH.tavN;
-        let h = `<div class="wtav"><b>☕ ${esc(T.n)}</b><div class="dim small">${esc(T.d)}</div></div>`;
+        const T = WH.tavN, guests = WH.tavern || [], part = (WH.cal && WH.cal.part) || '午';
+        const sceneByPart = {
+          '晨': guests.length ? '晨光斜照進木窗，烤麵包混著麥芽香，幾位早起的冒險者正邊吃早餐邊檢查腰包。' : '剛開門不久，吧台還飄著剛擦過的木香與熱湯味。',
+          '午': guests.length >= 4 ? '中午的酒館座無虛席，剛從上層回來的人把戰利品攤在木桌上互相炫耀。' : '午後陽光懶洋洋地灑在木地板上，零星幾桌低聲聊著樓層行情。',
+          '暮': guests.length >= 4 ? '黃昏一到，醉鹿亭最熱鬧的時刻來了——木杯相碰的聲音此起彼落，笑聲幾乎掀翻屋頂。' : '夕陽把窗櫺染成暖橘色，剛收工的冒險者陸陸續續推門進來。',
+          '夜': guests.length >= 3 ? '夜燈晃著暖黃火光，老手們聚在角落壓低聲音講著深層裡遇見的怪事。' : '深夜的酒館安靜下來，只剩油燈微響與木杯輕碰的聲音。',
+        };
+        const roundCost = Math.min(2000, guests.length * 80);
+        const chatted = new Set(WH.tavChatted || []);
+        let h = `<div class="wtav"><b>☕ ${esc(T.n)}</b><div class="dim small">${esc(T.d)}</div><div class="tav-scene small">${esc(sceneByPart[part] || sceneByPart['午'])}</div></div>`;
         if (!town) return h + '<div class="warn">要在地面才能去酒館。</div>';
-        h += `<div class="row"><button class="btn" data-wa="w_rumor" ${dis(v.money < 30, '法利不夠')}>點一杯麥酒、聽聽傳聞（₣30）</button></div>`;
+        h += `<div class="row">`
+          + `<button class="btn" data-wa="w_rumor" ${dis(v.money < 30, '法利不夠')}>點一杯麥酒、聽聽傳聞（₣30）</button>`
+          + `<button class="btn gold" data-wa="w_round" ${dis(guests.length < 2 || WH.tavRoundDone || v.money < roundCost, guests.length < 2 ? '至少要兩位客人在店裡' : WH.tavRoundDone ? '今天已經請過全場了' : `需要 ₣${fmt(roundCost)}`)}>🍻 這輪我請全場！${guests.length >= 2 ? `（₣${fmt(roundCost)}）` : ''}</button>`
+          + `</div>`;
         if (WH.rumor) h += `<div class="wq">「${esc(WH.rumor.s)}」</div>`;
+        if (WH.tavToast && WH.tavToast.lines && WH.tavToast.lines.length) {
+          h += `<div class="tav-toast"><div class="small"><b class="gold">🍻 今日乾杯時刻</b> <span class="dim">你包下了全場 ${WH.tavToast.n} 人的酒錢（₣${fmt(WH.tavToast.cost)}）</span></div>`
+            + WH.tavToast.lines.map((x) => `<div class="small tav-q"><b class="gold">${esc(x.n)}</b> <span class="dim">Lv.${x.lv}・${esc(x.fam)}</span>：「${esc(x.text)}」</div>`).join('')
+            + `</div>`;
+        }
+        if (WH.tavChat) {
+          h += `<div class="tav-chat small"><b class="cyan">💬 ${esc(WH.tavChat.n)}</b> <span class="dim">Lv.${WH.tavChat.lv}・${esc(WH.tavChat.fam)}</span>：「${esc(WH.tavChat.text)}」</div>`;
+        }
         if (WH.date) h += `<div class="small green">已經跟 ${esc(WH.date)} 約好——會編進隊伍一起出發；隊伍滿或暫時不能編隊時，下去後會在地城會合一起打一陣子。</div>`;
-        h += `<div class="cardh">現在在店裡的人 <span class="dim small">${WH.tavern.length}</span></div>`;
-        if (!WH.tavern.length) h += '<div class="dim small pempty">現在沒什麼人。傍晚（暮）之後比較熱鬧。</div>';
-        h += WH.tavern.map((n) => n.known ? npcCard(n, true, true) : `<div class="wnpc"><b class="dim">陌生的${esc(n.wt)}使</b> <span class="dim small">${esc(n.fam)}</span><div class="row"><button class="btn small" data-wa="w_treat" data-wid="${n.id}">請他喝一杯（₣80）</button></div></div>`).join('');
-        return h + '<div class="dim small">請一頓飯、送點小東西，交情就是這樣來的。</div>';
+        h += `<div class="cardh">現在在店裡的人 <span class="dim small">${guests.length}</span></div>`;
+        if (!guests.length) h += '<div class="dim small pempty">現在沒什麼人。傍晚（暮）之後比較熱鬧。</div>';
+        h += guests.map((n) => n.known ? npcCard(n, true, true, false, chatted.has(String(n.id))) : `<div class="wnpc"><b class="dim">陌生的${esc(n.wt)}使</b> <span class="dim small">${esc(n.fam)}</span><div class="row"><button class="btn small" data-wa="w_treat" data-wid="${n.id}">請對方喝一杯（₣80）</button></div></div>`).join('');
+        return h + '<div class="dim small">請喝一杯、坐下來聊兩句近況，或豪爽請全場乾杯——歐拉麗的交情就是這樣慢慢喝出來的。</div>';
       }
       case 'war': {
         let h = '<div class="dim small">眷族之間的火藥味濃到極點，就會打起戰爭遊戲。全城都在下注。</div>';
@@ -1422,7 +1443,7 @@
     massR = 0; draw();
     massT = setInterval(() => { massR++; draw(); if (massR >= M.rounds) clearInterval(massT); }, 700);
   });
-  function npcCard(n, town, tav, inline) {
+  function npcCard(n, town, tav, inline, didChat) {
     return `<div class="wncard ${n.dead ? 'dead' : ''} ${inline ? 'inline' : ''}"><div class="wch"><b>${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}${inline ? '<button class="x" data-wnpc-close="1" title="收起" aria-label="收起">×</button>' : ''}</div>
       <div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}${n.cmd != null ? `・指揮 ${n.cmdR}` : ''}</div>
       ${n.sig ? `<div class="small gold">個性技「${esc(n.sig)}」</div><div class="dim small">${esc(n.sigD || '')}</div>` : ''}
@@ -1430,8 +1451,8 @@
       ${n.dead ? '' : `<div class="small">偉業 ${n.prog == null ? '<span class="dim">已到頂</span>' : `${pbar(n.prog, 'o')} <span class="dim">${n.prog}%（到 Lv.${n.lv + 1}）</span>${n.prog >= 90 ? ' <span class="gold small" title="酒館裡大概很快會有人提起這名字">快升級了</span>' : ''}`}${n.upNew != null ? ` <span class="gold">${n.upNew ? `${n.upNew} 天前` : '今天'}剛升上 Lv.${n.lv}</span>` : ''}</div>`}
       ${n.lvHist && n.lvHist.length ? `<div class="dim small">升級紀錄：${n.lvHist.map(([lv, d]) => `第 ${d} 天 Lv.${lv}`).join('・')}</div>` : ''}
       <div class="small">好感度 ${bar(n.aff)} <b class="${n.aff < 0 ? 'red' : n.aff >= 60 ? 'green' : ''}">${n.aff}</b> ${affTxt(n.aff)}${n.mine ? ' <span class="green">家人</span>' : ''}</div>
-      ${n.dead ? '' : `<div class="row">${tav ? `<button class="btn small" data-wa="w_treat" data-wid="${n.id}">請喝一杯（₣80）</button><button class="btn small" data-wa="w_treat" data-wid="${n.id}" data-wk="gift">送禮（₣600）</button><button class="btn small" data-wa="w_invite" data-wid="${n.id}" ${dis(n.aff < 60 || n.mine, n.mine ? '已經是家人了' : '好感度 60 以上才能邀請')}>邀請入團</button>` : ''}
-        <button class="btn small" data-wa="w_date" data-wid="${n.id}" ${dis(n.aff < 30 || n.stK === 'hurt' || n.stK === 'exp', n.aff < 30 ? '好感度 30 以上才約得到' : n.stK === 'hurt' ? '他在養傷' : '他在遠征')}>約一起下地城</button></div>`}</div>`;
+      ${n.dead ? '' : `<div class="row">${tav ? `<button class="btn small" data-wa="w_chat" data-wid="${n.id}" ${dis(didChat, '今天已經聊過近況了')}>💬 聊兩句</button><button class="btn small" data-wa="w_treat" data-wid="${n.id}">請喝一杯（₣80）</button><button class="btn small" data-wa="w_treat" data-wid="${n.id}" data-wk="gift">送禮（₣600）</button><button class="btn small" data-wa="w_invite" data-wid="${n.id}" ${dis(n.aff < 60 || n.mine, n.mine ? '已經是家人了' : '好感度 60 以上才能邀請')}>邀請入團</button>` : ''}
+        <button class="btn small" data-wa="w_date" data-wid="${n.id}" ${dis(n.aff < 30 || n.stK === 'hurt' || n.stK === 'exp', n.aff < 30 ? '好感度 30 以上才約得到' : n.stK === 'hurt' ? '對方在養傷' : '對方在遠征')}>約一起下地城</button></div>`}</div>`;
   }
 
   // ---------------- 按鈕 ----------------
@@ -1522,6 +1543,8 @@
       case 'mw_buy': { const sub = mwSub, G = mwV; const cost = G ? G.g[d.wk].cost[sub] : 0; if (!confirm(`買一把${G ? G.el[d.wid] : ''}之${G ? G.g[d.wk].n : '魔劍'}（${sub && G ? G.subs.find((x) => x.k === sub).n : ''}）？₣${fmt(cost)}`)) return; return cmd(a, { g: d.wk, el: d.wid, sub }); }
       case 'w_forge': if (confirm(`訂做${d.wl || '一件裝備'}？`)) cmd('w_forge', { slot: d.wk, src: d.wid }); return;
       case 'w_treat': return cmd('w_treat', { id: d.wid, gift: d.wk === 'gift' });
+      case 'w_round': return cmd('w_round');
+      case 'w_chat': return cmd('w_chat', { id: d.wid });
       case 'w_invite': case 'w_date': case 'w_report': return cmd(a, { id: d.wid });
       case 'w_bclaim': return cmd('w_bclaim', { id: d.wid });
       case 'w_esc': return cmd('w_esc', { id: d.wid });
@@ -1533,4 +1556,77 @@
       default: return cmd(a);
     }
   });
+
+  // ---------------- 冒險者傳奇名片（公會登錄證＋一鍵複製戰績）----------------
+  function buildLegendText(v, L, allT) {
+    const alias = L.alias ? `『${L.alias}』` : '';
+    const fam = L.famN ? `${L.famN}${L.godN ? `（主神：${L.godN}）` : ''}` : '無所屬冒險者';
+    const wep = [v.wtype, v.raceN].filter(Boolean).join('・');
+    const lines = [
+      `═══ 歐拉麗公會登錄證 ═══`,
+      `${v.name} ${alias}｜Lv.${v.lv}（${wep}）`,
+      `所屬：${fam}`,
+      `最深紀錄：B${L.maxF}｜總擊殺：${fmt(L.kills)}`,
+      `宿敵黑角：${L.rivalW} 勝 ${L.rivalL} 敗｜覺醒技能：${L.skillsN}/${L.skillsMax}`,
+      `樓層主討伐：${L.bosses}｜傳聞特別種：${L.nmN}｜戰爭遊戲：${L.wars}`,
+    ];
+    if (allT.length) lines.push(`稱號：${allT.slice(0, 6).map((x) => `「${x.t}」`).join(' ')}`);
+    lines.push(`═══════════════════`);
+    return lines.join('\n');
+  }
+  function openLegendModal() {
+    const el = $('legendModal'), v = lastCharV || OI.V;
+    if (!el || !v) return;
+    const L = (WH && WH.legend) || {
+      kills: 0, maxF: v.maxFloor || 1, alias: (v.world && v.world.alias) || '', ruby: (v.world && v.world.ruby) || '',
+      godN: (v.world && v.world.godN) || '', famN: (v.world && v.world.famN) || '',
+      skillsN: (v.fun && v.fun.skills ? v.fun.skills.filter((s) => s.on).length : 0), skillsMax: 9,
+      bosses: 0, wars: 0, nmN: 0, rivalW: (v.rival && v.rival.w) || 0, rivalL: (v.rival && v.rival.l) || 0, exps: 0, day: (v.world && v.world.day) || 1,
+    };
+    const allT = (WH && WH.allT) || [];
+    const pos = WH && WH.rank && WH.rank.me ? `全城第 ${WH.rank.me.pos} 名（前 ${WH.rank.me.pct}%）` : '';
+    const stats = [
+      ['最深樓層', `B${L.maxF}`],
+      ['總擊殺數', fmt(L.kills)],
+      ['宿敵黑角', `${L.rivalW} 勝 ${L.rivalL} 敗`],
+      ['覺醒技能', `${L.skillsN} / ${L.skillsMax}`],
+      ['樓層主討伐', `${L.bosses} 次`],
+      ['傳聞特別種', `${L.nmN} 隻`],
+      ['戰爭遊戲', `${L.wars} 場`],
+      ['歐拉麗歷練', `第 ${L.day} 天`],
+    ];
+    el.innerHTML = `<div class="box lgcard">
+      <div class="lg-top"><span class="lg-seal">ORARIO GUILD・公會登錄證</span><button class="x" id="lgClose" aria-label="關閉">×</button></div>
+      <div class="lg-head">
+        <div>
+          <div class="lg-name">${esc(v.name)}${L.alias ? `<span class="lg-alias">『${esc(L.alias)}』</span>` : ''}</div>
+          <div class="dim small">${L.ruby ? esc(L.ruby) + '・' : ''}${esc(L.famN || '無所屬冒險者')}${L.godN ? `（${esc(L.godN)}）` : ''}・${esc(v.wtype || '')}${v.raceN ? `・${esc(v.raceN)}` : ''}</div>
+          ${pos ? `<div class="small gold">${esc(pos)}</div>` : ''}
+        </div>
+        <div class="lg-lv">Lv.<b>${v.lv}</b></div>
+      </div>
+      <div class="lg-grid">${stats.map(([k, val]) => `<div class="lg-stat"><span class="dim small">${esc(k)}</span><b>${esc(val)}</b></div>`).join('')}</div>
+      ${allT.length ? `<div class="lg-titles"><div class="dim small">刻下的稱號（${allT.length}）</div><div class="lg-tlist">${allT.slice(0, 12).map((x) => `<span class="lg-tag" title="${esc(x.n)}">「${esc(x.t)}」</span>`).join('')}</div></div>` : ''}
+      <div class="row lg-acts">
+        <button class="btn gold" id="lgCopy" type="button">📋 複製戰績名片</button>
+        <span class="dim small" id="lgMsg"></span>
+        <span class="sp"></span>
+        <button class="btn" id="lgOk" type="button">關閉</button>
+      </div>
+    </div>`;
+    el.hidden = false;
+    const close = () => { el.hidden = true; };
+    $('lgClose').onclick = close;
+    $('lgOk').onclick = close;
+    el.onclick = (ev) => { if (ev.target === el) close(); };
+    $('lgCopy').onclick = () => {
+      const txt = buildLegendText(v, L, allT);
+      const done = () => { const m = $('lgMsg'); if (m) m.textContent = '已複製，可直接貼到聊天群炫耀！'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(done).catch(() => { prompt('請手動複製以下戰績名片：', txt); });
+      } else { prompt('請手動複製以下戰績名片：', txt); }
+    };
+  }
+  const lgBtn = $('legendBtn');
+  if (lgBtn) lgBtn.addEventListener('click', openLegendModal);
 })();
