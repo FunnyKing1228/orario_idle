@@ -5,7 +5,7 @@
   let CAT = null, lastReq = 0;
   let sub = (() => { try { return localStorage.getItem('oi_axsub') || 'gam'; } catch (_) { return 'gam'; } })();
   let instinctSub = 'gam';
-  let styleSel = null;
+  let styleSel = null, branchSel = 0; // 0=本流, 1/2=分支, 'all'=全部展開
   const subFor = (ax) => ax?.instinct?.supported ? instinctSub : sub;
   // 一般入口先看目前主武器的戰術；指定入口可直達清單／流派，不必送切模式指令。
   OI.enterArts = (page) => {
@@ -24,12 +24,9 @@
     else if (!CAT && Date.now() - lastReq > 3000) { lastReq = Date.now(); OI.cmd('artscat'); }
   });
 
-  // 兩層：出招＝戰術；研究＝武技／魔法／流派（減少戰鬥時資訊噪音）
-  const TOP = [['gam', '出招'], ['study', '研究']];
-  const STUDY = [['art', '武技'], ['mag', '魔法'], ['sty', '流派']];
-  let studySub = (() => { try { const s = localStorage.getItem('oi_axstudy'); return STUDY.some(([k]) => k === s) ? s : 'art'; } catch (_) { return 'art'; } })();
-  const topOf = (cur) => cur === 'gam' ? 'gam' : 'study';
-  const el = OI.tab('arts', '戰技', render, 'forge'); // 獨立的分頁，放在「裝備」後面（原本是「設定」底下的子分頁）
+  // 單層四顆按鈕：出招／武技／魔法／流派（不再套兩層研究子選單）
+  const SUBS = [['gam', '出招'], ['art', '武技'], ['mag', '魔法'], ['sty', '流派']];
+  const el = OI.tab('arts', '戰技', render, 'forge'); // 歸入「角色」群組下的子分頁
   el.innerHTML = '<div class="dim">讀取中…</div>';
 
   // ---------------- 小工具 ----------------
@@ -132,18 +129,15 @@
     const town = !!v.loc.town;
     if (!OI.keys.x_ax_head) instinctSub = 'gam'; // 回到戰技先看出招
     let current = subFor(ax);
-    if (current !== 'gam' && !STUDY.some(([k]) => k === current)) current = studySub;
-    if (current !== 'gam') studySub = current;
-    const top = topOf(current), supported = !!ax.instinct?.supported;
-    OI.once('x_ax_head', [top, current, supported, ax.wt], () => {
-      const topBtns = TOP.map(([k, n]) => {
+    if (!SUBS.some(([k]) => k === current)) current = 'gam';
+    const supported = !!ax.instinct?.supported;
+    OI.once('x_ax_head', [current, supported, ax.wt, ax.pts], () => {
+      const btns = SUBS.map(([k, n]) => {
         const label = k === 'gam' && supported ? esc(CAT.wtype[ax.wt]) + '出招' : n;
-        return `<button class="btn small ${k === top ? 'on' : ''}" data-axtop="${k}">${label}</button>`;
+        const badge = k === 'sty' && ax.pts > 0 ? `<i class="gold">${ax.pts}</i>` : '';
+        return `<button class="chip ${k === current ? 'on' : ''}" data-axsub="${k}">${label}${badge}</button>`;
       }).join('');
-      const studyBtns = top === 'study'
-        ? `<div class="ax-subs ax-study">${STUDY.map(([k, n]) => `<button class="btn small ${k === current ? 'on' : ''}" data-axsub="${k}">${n}</button>`).join('')}</div>`
-        : '';
-      page.innerHTML = `<div class="ax-subs">${topBtns}</div>${studyBtns}<div class="ax-body"></div>`;
+      page.innerHTML = `<div class="chips ax-subs">${btns}</div><div class="ax-body"></div>`;
       for (const k in OI.keys) if (k.startsWith('x_ax_') && k !== 'x_ax_head') delete OI.keys[k];
     });
     const body = page.querySelector('.ax-body'); if (!body) return;
@@ -412,7 +406,7 @@
     const keys = [...Object.keys(CAT.styles), 'combo'], lv = v.lv || 1;
     if (!styleSel || !keys.includes(styleSel)) styleSel = keys.find((s) => ax.sn.some((n) => CAT.styles[s] && CAT.styles[s].nodes[n])) || keys[0];
     const cost = ax.used * CAT.reset, canReset = town && ax.used > 0 && v.money >= cost;
-    OI.once('x_ax_sty', [styleSel, nodeSel, ax.sn, ax.pts, lv, town, canReset, ax.shield, ax.spells, ax.res, ax.gam.map((g) => g.a + (g.off ? '0' : '1')).join(), ax.nr], () => {
+    OI.once('x_ax_sty', [styleSel, branchSel, nodeSel, ax.sn, ax.pts, lv, town, canReset, ax.shield, ax.spells, ax.res, ax.gam.map((g) => g.a + (g.off ? '0' : '1')).join(), ax.nr], () => {
       const scroll = (body.closest('.tabpage') || {}).scrollTop;
       const N = NODE(), total = ax.pts + ax.used;
       const pick = keys.map((s) => {
@@ -458,12 +452,14 @@
           return rows.join('');
         };
         const brs = S.brs || [];
-        // 本流和兩條分支各一種顏色（使用者 12-08：分支要分得出來）
+        // 本流與分支頁籤化：一次只看一條（高度少 2/3），也可點「全部」同時展開
         const nIn = (br) => ax.sn.filter((k) => S.nodes[k] && (S.nodes[k].br || 0) === br).length;
         const trunks = [{ k: 0, n: '本流', t: S.n, d: S.d }, ...brs.map((b) => ({ k: b.k, n: '分支', t: b.n, d: b.d }))];
+        if (branchSel !== 'all' && !trunks.some((b) => b.k === branchSel)) branchSel = 0;
+        const visTrunks = branchSel === 'all' ? trunks : trunks.filter((b) => b.k === branchSel);
         const legend = trunks.length > 1 ? `<div class="st-legend">${trunks.map((b) => { const n = nIn(b.k);
-          return `<button class="st-lg b${b.k}" data-axjump="${b.k}"><i></i>${esc(b.n)}・${esc(b.t)}${n ? `<span class="small">　${n}</span>` : ''}</button>`; }).join('')}</div>` : '';
-        const rowsAll = trunks.map((b) => { const n = nIn(b.k);
+          return `<button class="st-lg b${b.k}${branchSel === b.k ? ' on' : ''}" data-axjump="${b.k}"><i></i>${esc(b.n)}・${esc(b.t)}${n ? `<span class="small">　${n}</span>` : ''}</button>`; }).join('')}<button class="st-lg${branchSel === 'all' ? ' on' : ''}" data-axjump="all">全部展開</button></div>` : '';
+        const rowsAll = visTrunks.map((b) => { const n = nIn(b.k);
           return `<section class="st-trunk b${b.k}" data-trunk="${b.k}"><div class="st-br"><b>${esc(b.n)}・${esc(b.t)}</b>${b.k ? `<span class="dim small">　${esc(b.d)}</span>` : ''}${n ? `<span class="small st-n">　${n} 點</span>` : ''}</div>${treeOf(b.k)}</section>`; }).join('');
         const cbs = Object.entries(CAT.combos).filter(([, x]) => ssOf(x).includes(styleSel));
         tree = `<div class="sty-d"><b>${esc(S.n)}</b> <span class="dim">${esc(S.d)}</span><span class="sp"></span><span class="small">這個流派 <b>${inS}</b> 點</span></div>
@@ -498,18 +494,11 @@
   // ---------------- 操作 ----------------
   document.body.addEventListener('click', (e) => {
     const jp = e.target.closest('[data-axjump]');
-    if (jp) { const sec = document.querySelector(`[data-trunk="${jp.dataset.axjump}"]`); if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (jp) { branchSel = jp.dataset.axjump === 'all' ? 'all' : +jp.dataset.axjump; nodeSel = null; return OI.rerender(); }
     const b = e.target.closest('[data-axtop],[data-axsub],[data-axmode],[data-axg],[data-axgspell],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axunlearn],[data-axcb]');
     if (!b || b.disabled) return;
     const d = b.dataset;
-    if (d.axtop) {
-      const next = d.axtop === 'gam' ? 'gam' : studySub;
-      if (OI.V?.ax?.instinct?.supported) instinctSub = next;
-      else { sub = next; try { localStorage.setItem('oi_axsub', sub); } catch (_) {} }
-      return OI.rerender();
-    }
     if (d.axsub) {
-      studySub = d.axsub; try { localStorage.setItem('oi_axstudy', studySub); } catch (_) {}
       if (OI.V?.ax?.instinct?.supported) instinctSub = d.axsub;
       else { sub = d.axsub; try { localStorage.setItem('oi_axsub', sub); } catch (_) {} }
       return OI.rerender();
@@ -519,7 +508,7 @@
       if (ax?.instinct?.supported && d.axwt === ax.wt) OI.cmd('instinctMode', { on: d.axmode === 'auto', wt: ax.wt });
       return;
     }
-    if (d.axsty) { styleSel = d.axsty; nodeSel = null; return OI.rerender(); }
+    if (d.axsty) { styleSel = d.axsty; branchSel = 0; nodeSel = null; return OI.rerender(); }
     if (d.axcb) { styleSel = 'combo'; nodeSel = d.axcb; OI.rerender(); return showSel(); }
     if (d.axgspell) {
       const k = d.axgspell, S = CAT.spells[k]; if (!S) return;

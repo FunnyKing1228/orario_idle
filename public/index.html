@@ -31,6 +31,7 @@
   <header class="topbar">
     <b class="brand">歐拉麗・掛機</b>
     <div class="ticker" id="ticker" aria-live="polite"></div>
+    <button class="btn small qj-btn" id="qjBtn" type="button" title="快速跳轉功能、規則、名冊（Ctrl+K）">🔍 找功能</button>
     <div class="wstat" id="wstat"></div>
   </header>
 
@@ -78,14 +79,15 @@
     <!-- 中：分頁 -->
     <main class="col center card">
       <nav class="tabs" id="tabs">
-        <button data-tab="act" class="active">行動</button>
-        <button data-tab="gear">裝備</button>
-        <button data-tab="forge">工坊</button>
-        <button data-tab="shop">商店</button>
-        <button data-tab="quest">任務</button>
-        <button data-tab="tactic">設定</button>
-        <button data-tab="sess">本趟</button>
-        <button data-tab="book">手冊</button>
+        <button data-tab="act" class="active">冒險</button>
+        <button data-tab="gear">角色</button>
+        <button data-tab="forge" hidden>工坊</button>
+        <button data-tab="shop">商業</button>
+        <button data-tab="quest" hidden>任務</button>
+        <button data-tab="tactic">設定手冊</button>
+        <button data-tab="lootf" hidden>掉落篩選</button>
+        <button data-tab="sess" hidden>本趟</button>
+        <button data-tab="book" hidden>手冊</button>
       </nav>
       <div class="chips subtabs" id="subtabs" hidden></div>
 
@@ -128,6 +130,7 @@
       <div id="tab-forge" class="tabpage" hidden></div>
       <div id="tab-quest" class="tabpage" hidden></div>
       <div id="tab-tactic" class="tabpage" hidden></div>
+      <div id="tab-lootf" class="tabpage" hidden></div>
       <div id="tab-sess" class="tabpage" hidden></div>
       <div id="tab-book" class="tabpage" hidden></div>
     </main>
@@ -162,6 +165,7 @@
   </div>
   <div id="toast" class="toast" hidden></div>
   <div id="devModal" class="modal" hidden></div>
+  <div id="qjModal" class="modal" hidden></div>
 </div>
 <script src="app.js"></script>
 <script src="world_ui.js"></script>

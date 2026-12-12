@@ -150,4 +150,5 @@
 .st-lg i { width: 8px; height: 8px; background: var(--bc); display: inline-block; }
 .st-lg span { color: var(--bc); }
 .st-lg:hover { background: var(--hover); }
+.st-lg.on { background: var(--sel-bg); border-color: var(--bc); font-weight: 700; }
 .sty-n { margin: 0 0 var(--s2); }

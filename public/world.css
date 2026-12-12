@@ -2,9 +2,13 @@
 .red { color: var(--red); }
 .wclock { color: var(--dim); font-size: 13px; white-space: nowrap; }
 .wclock b { color: var(--text); font-weight: 400; }
-.wnow { display: block; width: 100%; text-align: left; border: 1px solid rgba(201,162,39,.4); background: rgba(36,30,16,.55); color: var(--text); padding: 5px 10px; margin: 4px 0 6px; font-size: 12px; cursor: pointer; border-radius: 3px; }
-.wnow:hover { background: rgba(50,42,20,.7); }
+.wnow { display: block; width: calc(100% - 20px); text-align: left; border: 1px solid rgba(201,162,39,.45); background: rgba(36,30,16,.65); color: var(--text); padding: 6px 10px; margin: 8px 10px 0; font-size: 12px; cursor: pointer; border-radius: 3px; flex: none; }
+.wnow:hover { background: rgba(50,42,20,.8); }
 .wnow .gold { margin-right: 6px; }
+/* 回城一條龍快捷列 */
+.qstrip { border: 1px solid rgba(201,162,39,.45); background: var(--panel2); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.qstrip-h { display: flex; align-items: baseline; gap: 8px; }
+.qstrip-b { display: flex; flex-wrap: wrap; gap: 6px; }
 .walias { color: var(--gold); }
 .wbar { display: inline-block; position: relative; width: 70px; height: 5px; background: #262626; vertical-align: middle; margin-right: 6px; }
 .wbar::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; border-left: 1px solid var(--line); }
@@ -82,6 +86,11 @@ button.wtile { cursor: pointer; } button.wtile:hover { border-color: var(--text)
 .wnpc.sel { border-color: var(--frame); background: #1d1a2a; }
 .wnpc.dead { opacity: .5; border-style: dashed; }
 .wncard { border: 1px solid var(--frame); padding: 8px 10px; margin: 6px 0; }
+.wncard.inline { grid-column: 1 / -1; background: var(--panel2); margin: 2px 0 4px; }
+.wncard .x { background: none; border: 1px solid var(--line); color: var(--dim); cursor: pointer; padding: 0 6px; font: inherit; line-height: 1.4; }
+.wncard .x:hover { color: var(--text); border-color: var(--text); }
+.roster-bar { gap: 6px; }
+.roster-bar select.winp { width: auto; max-width: 12em; }
 .wncard.dead { opacity: .6; }
 .wncard .row { flex-wrap: wrap; }
 .wtav { border-bottom: 1px dashed var(--line); padding-bottom: 6px; }

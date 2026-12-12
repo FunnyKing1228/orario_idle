@@ -502,3 +502,23 @@ details.gsec:not([open]) { gap: 0; }
 .chit:hover { text-decoration: underline; }
 .chitbox { width: min(360px, 92vw); max-height: 85vh; overflow: auto; }
 .chitbox .icard { margin-bottom: 8px; }
+/* 包 1 介面止痛：固定戰鬥列、左欄瘦身、工坊快買、手冊切換 */
+.actbar:not(.calm) { position: sticky; bottom: 0; z-index: 6; background: var(--panel); border-top: 1px solid var(--line); padding: 8px 0 4px; }
+.card.compact { padding: 8px 12px; }
+.card.compact .cardh { margin-bottom: 0; }
+.sk-locked { margin-top: 6px; }
+.sk-locked > summary { cursor: pointer; list-style: none; padding: 3px 0; }
+.sk-locked > summary::-webkit-details-marker { display: none; }
+.forge-top { padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+.forge-top details { margin-top: 4px; }
+.forge-top details > summary { cursor: pointer; padding: 2px 0; }
+.book-bar { margin-bottom: 4px; }
+#shopQ, #bookQ, #wRosterQ { width: min(14em, 100%); flex: 1 1 120px; }
+/* 包 2 介面大整理：全域快速搜尋（Ctrl+K） */
+.qj-btn { flex: none; margin-right: 4px; white-space: nowrap; }
+.qjbox { width: min(520px, 94vw); text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.qjbox #qjIn { flex: 1; width: 100%; font-size: var(--fs-m); padding: 6px 10px; }
+.qjlist { display: flex; flex-direction: column; gap: 3px; max-height: 55vh; overflow-y: auto; }
+.qjrow { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: transparent; border: 1px solid transparent; color: var(--text); padding: 7px 10px; font: inherit; font-size: 13px; cursor: pointer; min-height: 34px; }
+.qjrow:hover, .qjrow.on { background: var(--sel-bg); border-color: var(--frame); }
+@media (max-width: 600px) { .qj-btn { padding: 4px 8px; font-size: 12px; } }

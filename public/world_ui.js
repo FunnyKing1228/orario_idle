@@ -8,7 +8,8 @@
   const NEWS_G = { adv: ['lvup', 'rookie', 'hurt', 'deep', 'fight', 'fam'], mkt: ['mkt', 'bounty'] };
   const newsG = (k) => (NEWS_G.adv.includes(k) ? 'adv' : NEWS_G.mkt.includes(k) ? 'mkt' : 'big');
   let newsF = (() => { try { return localStorage.getItem('oi_newsf') || 'all'; } catch (_) { return 'all'; } })();
-  let citySub = (() => { try { return localStorage.getItem('oi_citysub') || 'cal'; } catch (_) { return 'cal'; } })(), rosterF = 'all', selNpc = null;
+  let citySub = (() => { try { const s = localStorage.getItem('oi_citysub') || 'cal'; return s === 'shop' || s === 'market' ? 'cal' : s; } catch (_) { return 'cal'; } })(), rosterF = 'known', rosterQ = '', rosterFam = 'all', rosterPage = 0, selNpc = null, mktHave = false;
+  let lastMeal = (() => { try { return localStorage.getItem('oi_lastmeal') || ''; } catch (_) { return ''; } })();
   const mine = {};               // 這個模組自己的 once（彈窗、橫幅不受換分頁影響）
   const own = (k, val, fn) => { const s = JSON.stringify(val); if (mine[k] === s) return; mine[k] = s; fn(); };
   const bar = (x, lo = -100, hi = 100) => { // lo < 0：從中間往兩邊長（好感）；lo ≥ 0：從左邊長（緊張度）
@@ -33,19 +34,25 @@
   let mwSub = 'sword', mwV = null;
   const mwLine = (G) => `₣${fmt(G.cost[mwSub] || 0)}・${esc((G.st || {})[mwSub] || '')}`;
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'wRosterFam') { rosterFam = e.target.value; rosterPage = 0; OI.rerender(); return; }
     if (e.target.id !== 'wMwSub') return; mwSub = e.target.value;
     const M = mwV; if (!M) return;
     for (const el of document.querySelectorAll('[data-mwg]')) el.innerHTML = mwLine(M.g[el.dataset.mwg]);
+  });
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'wRosterQ') { rosterQ = e.target.value; rosterPage = 0; OI.rerender(); }
   });
 
   // ---------------- 頂端的世界時鐘＋「現在該做什麼」----------------
   const clk = document.createElement('span'); clk.className = 'wclock';
   const tb = document.querySelector('.topbar'); if (tb) tb.insertBefore(clk, $('ticker'));
   const nowEl = document.createElement('button'); nowEl.className = 'wnow'; nowEl.type = 'button'; nowEl.hidden = true;
-  { const act = $('act') || $('evBox'); if (act && act.parentNode) act.parentNode.insertBefore(nowEl, act); else if (tb) tb.appendChild(nowEl); }
+  { const tabs = $('tabs'); if (tabs && tabs.parentNode) tabs.parentNode.insertBefore(nowEl, tabs); else if (tb) tb.appendChild(nowEl); }
   nowEl.addEventListener('click', () => {
     const tab = nowEl.dataset.tab; if (!tab) return;
     if (tab === 'act') { const b = document.querySelector('#tabs [data-tab="act"], [data-subtab="act"]'); if (b) b.click(); return; }
+    if (tab === 'city' && nowEl.dataset.sub === 'shop') { const b = document.querySelector('#tabs [data-tab="cshop"]'); if (b) b.click(); return; }
+    if (tab === 'city' && nowEl.dataset.sub === 'market') { const b = document.querySelector('#tabs [data-tab="cmkt"]'); if (b) b.click(); return; }
     if (tab === 'city' && nowEl.dataset.sub) { citySub = nowEl.dataset.sub; try { localStorage.setItem('oi_citysub', citySub); } catch (_) {} }
     const b = document.querySelector(`#tabs [data-tab="${tab}"], [data-subtab="${tab}"]`); if (b) b.click();
     if (tab === 'fam') { try { localStorage.setItem('oi_famsub', nowEl.dataset.fsub || 'home'); } catch (_) {} }
@@ -56,7 +63,8 @@
   const ban = document.createElement('section'); ban.className = 'wban'; ban.hidden = true;
   const twn = document.createElement('section'); twn.className = 'wtown'; twn.hidden = true;
   const twnHot = document.createElement('section'); twnHot.className = 'wtown whot'; twnHot.hidden = true; // 正在發生的事（遇襲、大亂戰、戰爭遊戲…）放在設施上面，不用往下捲（使用者 12-08）
-  { const ev = $('evBox'); if (ev) { ev.after(ban); const t = $('town'); (t || ev).after(twn); if (t) t.before(twnHot); else twn.before(twnHot); } }
+  const qStrip = document.createElement('section'); qStrip.className = 'qstrip'; qStrip.hidden = true; // 回城一條龍快捷列
+  { const ev = $('evBox'); if (ev) { ev.after(ban); const t = $('town'); (t || ev).after(twn); if (t) { t.before(twnHot); t.before(qStrip); } else { twn.before(twnHot); twn.before(qStrip); } } }
   // W5 遠征小隊：所有小隊一次看到（地下城裡、有後援隊的時候）
   const sqp = document.createElement('div'); sqp.className = 'wsq'; sqp.hidden = true; ban.after(sqp);
   const inp = document.createElement('div'); inp.className = 'wint small'; inp.hidden = true; sqp.after(inp); // 學區實習（行動頁）
@@ -311,7 +319,11 @@
       if (N && !N.went && !N.signed) al.world.push(N.kind === 'war' ? `城外戰場：${N.n}軍來了，還沒出陣` : `切磋大會：${N.n}，還沒出陣`);
       if (PX && PX.cx && PX.cx.call && !PX.on) al.fam.push(`遠征：${PX.cx.cm ? PX.cx.cm.replace(/（.*$/, '') : '指揮官'}在問要不要去遠征，回到地面找他`);
       if (Wr && !Wr.went && !Wr.signed && (Wr.phase === 'fight' || Wr.phase === 'prep')) al.city.push(`戰爭遊戲：對 ${Wr.aN}，還沒報名`);
-      for (const [k, L] of Object.entries(al)) for (const b of document.querySelectorAll(`#tabs [data-tab=${k}], [data-subtab=${k}]`)) { b.classList.toggle('tab-alert', L.length > 0); b.title = L.join('\n'); } }
+      for (const [k, L] of Object.entries(al)) for (const b of document.querySelectorAll(`#tabs [data-tab=${k}], [data-subtab=${k}]`)) { b.classList.toggle('tab-alert', L.length > 0); b.title = L.join('\n'); }
+      // 子頁有紅點時，同步讓頂部群組主分頁亮起來
+      const worldAll = [...al.world, ...al.city];
+      const wb = document.querySelector('#tabs [data-tab=world]');
+      if (wb) { wb.classList.toggle('tab-alert', worldAll.length > 0); wb.title = worldAll.join('\n'); } }
     renderPexpRes(w);
     renderAlfia(w);
     renderGateShow(v);
@@ -426,8 +438,42 @@
     const wi = ban.querySelector('.wi'); if (wi) wi.textContent = w.intel >= 60 ? `${Math.round(w.intel / 60)} 分鐘` : `${w.intel} 秒`;
   }
 
+  // 回城一條龍：只列現在有事可做的動作，留在行動頁幾下搞定日常
+  function renderQuickStrip(v, w) {
+    if (!v.loc || !v.loc.town) { qStrip.hidden = true; mine.qstrip = ''; return; }
+    const pendN = Object.values(v.pend || {}).reduce((a, b) => a + b, 0);
+    const junk = OI.junkInfo ? OI.junkInfo(['plain']) : { n: 0, v: 0 };
+    const my = WH && WH.my;
+    const storeN = my && my.store ? my.store.reduce((a, x) => a + x.q, 0) : 0;
+    const hurt = my && my.expn && my.expn.hurt ? my.expn.hurt : [];
+    const hurtV = hurt.reduce((a, n) => a + n.v, 0);
+    const bReady = (WH && WH.bounties ? WH.bounties : []).filter((b) => !b.done && b.kind === 'mat' && b.have >= b.n);
+    const potNeed = Math.max(0, Math.min((v.potCap || 30) - (v.potions || 0), Math.floor((v.money || 0) / Math.max(1, v.potCost || 100))));
+    const meal = !w.meal && lastMeal && WH && WH.meals ? WH.meals.find((m) => m.k === lastMeal && m.ok && v.money >= m.cost) : null;
+    const hiMats = (WH && WH.market ? WH.market : []).filter((r) => r.f && r.k >= 1.15 && r.have > 0);
+    const hiVal = hiMats.reduce((a, r) => a + r.p * r.have, 0);
+    const sig = [pendN, !!v.canLv, !!(v.tactic && v.tactic.lvHold), v.stoneN, v.bagV, !!(v.quest && v.quest.done), junk.n, junk.v, storeN, hurt.length, hurtV, bReady.map((b) => b.id), potNeed, meal && meal.k, hiMats.length, hiVal];
+    own('qstrip', sig, () => {
+      const btns = [];
+      if (v.canLv && v.tactic && v.tactic.lvHold) btns.push(`<button class="btn small gold" data-a="lvup">★ 升級 Lv.${v.lv + 1}</button>`);
+      else if (pendN > 0 || v.canLv) btns.push(`<button class="btn small gold" data-a="update">✦ 更新恩惠${pendN ? ` +${pendN}` : ''}</button>`);
+      if (v.stoneN > 0) btns.push(`<button class="btn small" data-sell="stones">⚖ 換魔石 ₣${fmt(v.bagV)}</button>`);
+      if (v.quest && v.quest.done) btns.push(`<button class="btn small gold" data-act="quest">🎁 領任務獎勵</button>`);
+      for (const b of bReady.slice(0, 2)) btns.push(`<button class="btn small gold" data-wa="w_bclaim" data-wid="${b.id}">📜 交懸賞「${esc(b.goal)}」</button>`);
+      if (storeN > 0) btns.push(`<button class="btn small" data-wa="w_store">📦 搬眷族倉庫（${storeN}）</button>`);
+      if (hurt.length > 0) btns.push(`<button class="btn small" data-wa="w_heal">🩹 治傷兵 ${hurt.length}人 ₣${fmt(hurtV)}</button>`);
+      if (junk.n > 0) btns.push(`<button class="btn small" data-act="junk" data-qs="plain">🗑 賣正品雜裝 ${junk.n}件 ₣${fmt(junk.v)}</button>`);
+      if (potNeed > 0) btns.push(`<button class="btn small" data-buy="${potNeed}">⚗ 補藥 +${potNeed}（₣${fmt(potNeed * v.potCost)}）</button>`);
+      if (meal) btns.push(`<button class="btn small" data-wa="w_meal" data-wk="${esc(meal.k)}">🍖 ${esc(meal.n)} ₣${fmt(meal.cost)}</button>`);
+      if (hiMats.length > 0) btns.push(`<button class="btn small" data-tabgo="cmkt">📈 漲價素材 ${hiMats.length}種（₣${fmt(hiVal)}）›</button>`);
+      qStrip.hidden = !btns.length;
+      qStrip.innerHTML = btns.length ? `<div class="qstrip-h"><b class="small">回城快辦</b><span class="dim small">現在可做 ${btns.length} 項</span></div><div class="qstrip-b">${btns.join('')}</div>` : '';
+    });
+  }
+
   // 地面：城市的捷徑（怪物祭參戰、戰爭遊戲出陣、眷族、城市）
   function renderTownPanel(v, w) {
+    renderQuickStrip(v, w);
     twn.hidden = !v.loc.town;
     if (twn.hidden) { twnHot.hidden = true; mine.town = ''; return; }
     const war = w.war && w.war.phase === 'fight', prep = w.war && w.war.phase === 'prep';
@@ -454,7 +500,7 @@
       h += `<button class="wtile" data-tabgo="fam"><b>⚑ ${w.godN ? esc(w.godN) + '的眷族' : '眷族'}</b><span class="dim small">本部・聲望・改宗</span></button>`;
       h += `<button class="wtile" data-tabgo="city" data-wsub="tavern"><b>☕ 醉鹿亭</b><span class="dim small">傳聞・請客・招募</span></button>`;
       h += `<button class="wtile" data-tabgo="city" data-wsub="bounty"><b>✎ 懸賞板</b><span class="dim small">公會的委託</span></button>`;
-      h += `<button class="wtile" data-tabgo="city" data-wsub="shop"><b>⚕ 店家</b><span class="dim small">${w.meal ? '已吃：' + esc(w.meal) : '料理・藥・訂做'}${w.hipot ? `・高等藥 ${w.hipot}` : ''}</span></button>`;
+      h += `<button class="wtile" data-tabgo="cshop"><b>⚕ 街區店家</b><span class="dim small">${w.meal ? '已吃：' + esc(w.meal) : '料理・高等藥・魔劍'}${w.hipot ? `・高等藥 ${w.hipot}` : ''}</span></button>`;
       twn.innerHTML = h;
     });
     const l = twnHot.querySelector('.wl') || twn.querySelector('.wl'); if (l && w.war) l.textContent = mins(Math.ceil(w.war.left / 60));
@@ -467,7 +513,7 @@
       // 畫不出來時不要整頁空白：留下錯誤（也回報伺服器），其他分頁照常
       let h; try { h = famHtml(v); } catch (e) { OI.uiErr('fam:' + famSub, e); h = `<div class="wtile"><b class="red">這一頁畫不出來</b><div class="dim small">${esc(String(e && e.message || e))}（${esc(((e && e.stack) || '').split('\n')[1] || '').trim().slice(0, 120)}）</div></div>`; }
       el.innerHTML = h; }));
-  }, 'gear');
+  }, 'tactic');
 
   const JOB_ORDER = ['dun', 'gather', 'work', 'guard', 'train'];
   const JOB_ICON = { dun: '⚔', gather: '✿', work: '☕', guard: '⛨', train: '◎' };
@@ -768,20 +814,48 @@
     return h;
   }
 
-  // ---------------- 「城市」分頁 ----------------
-  const SUBS = [['cal', '日曆'], ['news', '新聞'], ['bounty', '懸賞'], ['market', '市場'], ['roster', '名冊'], ['tavern', '酒館'], ['war', '戰爭遊戲'], ['shop', '店家'], ['rv', '里維拉'], ['b50', '深層營地'], ['school', '學區']];
+  // ---------------- 「歐拉麗：世界動態／城市導覽」與「商業：街區店家／素材行情」----------------
+  const SUBS = [['cal', '日曆'], ['news', '新聞'], ['bounty', '懸賞'], ['roster', '名冊'], ['tavern', '酒館'], ['war', '戰爭遊戲'], ['rv', '里維拉'], ['b50', '深層營地'], ['school', '學區']];
+  OI.tab('world', '歐拉麗', (v, el) => {
+    if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
+    OI.once('x_world', [WH.ver, !!v.loc.town], () => keepInputs(el, () => { el.innerHTML = cityHtml(v, 'world'); }));
+  }, 'tactic');
   OI.tab('city', '城市', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
-    const extra = citySub === 'rv' || citySub === 'b50' ? [v.money, v.loc.f, v.mats] : citySub === 'shop' || citySub === 'tavern' ? [v.money, v.potions] : citySub === 'market' ? [v.mats] : citySub === 'bounty' ? [v.mats] : [];
+    if (citySub === 'shop' || citySub === 'market') citySub = 'cal';
+    const extra = citySub === 'rv' || citySub === 'b50' ? [v.money, v.loc.f, v.mats] : citySub === 'tavern' ? [v.money, v.potions] : citySub === 'bounty' ? [v.mats] : citySub === 'roster' ? [rosterQ, rosterFam, rosterPage] : [];
     OI.once('x_city', [WH.ver, citySub, rosterF, newsF, selNpc, !!v.loc.town, extra], () => keepInputs(el, () => {
       el.innerHTML = `<div class="chips wsubs">${SUBS.map(([k, n]) => `<button class="chip ${citySub === k ? 'on' : ''}" data-wsub="${k}">${n}${k === 'news' && WH.inbox.length ? `<sup class="gold">${WH.inbox.length}</sup>` : ''}${k === 'war' && WH.wars.some((w) => w.phase !== 'done') ? '<sup class="red">●</sup>' : ''}</button>`).join('')}</div>` + cityHtml(v);
     }));
-  }, 'gear');
-  // 「世界」：其他國家、野外大討伐、外國的戰爭（從城市的子頁升上來）
-  OI.tab('world', '世界', (v, el) => {
+  }, 'tactic');
+  OI.tab('cshop', '街區店家', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
-    OI.once('x_world', [WH.ver, !!v.loc.town], () => keepInputs(el, () => { el.innerHTML = cityHtml(v, 'world'); }));
-  }, 'gear');
+    OI.once('x_cshop', [WH.ver, !!v.loc.town, v.money, v.potions], () => keepInputs(el, () => { el.innerHTML = cityHtml(v, 'shop'); }));
+  }, 'tactic');
+  OI.tab('cmkt', '素材行情', (v, el) => {
+    if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
+    OI.once('x_cmkt', [WH.ver, !!v.loc.town, v.mats, mktHave], () => keepInputs(el, () => { el.innerHTML = cityHtml(v, 'market'); }));
+  }, 'tactic');
+  OI.getRoster = () => (WH && WH.roster) || [];
+  OI.goWorld = (kind, target) => {
+    if (kind === 'fam') {
+      if (target) { famSub = target; try { localStorage.setItem('oi_famsub', famSub); } catch (_) {} }
+      const b = document.querySelector('#tabs [data-tab=fam]'); if (b) b.click();
+      return;
+    }
+    if (kind === 'city') {
+      if (target === 'shop') { const b = document.querySelector('#tabs [data-tab=cshop]'); if (b) b.click(); return; }
+      if (target === 'market') { const b = document.querySelector('#tabs [data-tab=cmkt]'); if (b) b.click(); return; }
+      if (target) { citySub = target; try { localStorage.setItem('oi_citysub', citySub); } catch (_) {} }
+      const b = document.querySelector('#tabs [data-tab=city]'); if (b) b.click();
+      return;
+    }
+    if (kind === 'npc' && target) {
+      citySub = 'roster'; rosterF = 'known'; rosterQ = ''; rosterFam = 'all'; rosterPage = 0; selNpc = target;
+      try { localStorage.setItem('oi_citysub', 'roster'); } catch (_) {}
+      const b = document.querySelector('#tabs [data-tab=city]'); if (b) b.click();
+    }
+  };
 
   // U4 學術交流祭（academy.js）
   // Y5 大亂戰
@@ -1017,17 +1091,28 @@
         return h;
       }
       case 'market': {
-        let h = '<div class="dim small">收購價每天都在變。</div><div class="fwrap"><table class="book wmk"><tr><th>素材</th><th>層</th><th class="n">行情</th><th class="n">收購價</th><th class="n">倉庫</th></tr>';
-        for (const r of WH.market) {
+        const hi = WH.market.filter((r) => r.f && r.k >= 1.15 && r.have > 0);
+        const hiVal = hi.reduce((a, r) => a + r.p * r.have, 0);
+        const rows = mktHave ? WH.market.filter((r) => r.have > 0) : WH.market;
+        let h = `<div class="row small"><span class="dim">收購價每天都在變，可直接這裡賣出。</span><span class="sp"></span>` +
+          `<button class="chip ${mktHave ? 'on' : ''}" data-mkhave="1">只看倉庫有的</button>` +
+          (hi.length ? `<button class="btn small gold" data-wa="w_sellhi" ${town ? '' : NT}>賣漲價素材 ${hi.length}種（₣${fmt(hiVal)}）</button>` : '') +
+          `</div><div class="fwrap"><table class="book wmk"><tr><th>素材</th><th>層</th><th class="n">行情</th><th class="n">收購價</th><th class="n">倉庫</th><th></th></tr>`;
+        for (const r of rows) {
           const pct = Math.round((r.k - 1) * 100);
-          h += `<tr><td>${esc(r.m)}</td><td class="dim">${r.f ? 'B' + r.f : '稀有'}</td><td class="n ${pct > 4 ? 'green' : pct < -4 ? 'red' : 'dim'}">${pct > 0 ? '▲' : pct < 0 ? '▼' : '－'}${Math.abs(pct)}%</td><td class="n">₣${fmt(r.p)} <span class="dim small">原 ₣${fmt(r.base)}</span></td><td class="n">${r.have ? fmt(r.have) : '<span class="same">—</span>'}</td></tr>`;
+          const sellBtn = r.have ? `<button class="btn small${pct >= 15 ? ' gold' : ''}" data-sellmat="${esc(r.m)}" ${town ? '' : NT}>賣 ₣${fmt(r.p * r.have)}</button>` : '';
+          h += `<tr><td>${esc(r.m)}</td><td class="dim">${r.f ? 'B' + r.f : '稀有'}</td><td class="n ${pct > 4 ? 'green' : pct < -4 ? 'red' : 'dim'}">${pct > 0 ? '▲' : pct < 0 ? '▼' : '－'}${Math.abs(pct)}%</td><td class="n">₣${fmt(r.p)} <span class="dim small">原 ₣${fmt(r.base)}</span></td><td class="n">${r.have ? fmt(r.have) : '<span class="same">—</span>'}</td><td class="n">${sellBtn}</td></tr>`;
         }
+        if (!rows.length) h += '<tr><td colspan="6" class="dim small">倉庫裡目前沒有素材。</td></tr>';
         return h + '</table></div>';
       }
       case 'roster': {
-        const L = WH.roster.filter((n) => rosterF === 'all' ? true : rosterF === 'known' ? n.known && !n.dead : rosterF === 'dead' ? n.dead : n.known && n.famK === (WH.my || {}).k);
-        const known = WH.roster.filter((n) => n.known).length;
-        let h = `<div class="row small"><span>冒險者名冊 <b>${known}</b>/${WH.roster.length} 認識</span><span class="sp"></span>${[['rank', '排行'], ['all', '全部'], ['known', '認識的'], ['dead', '殉職'], ['fam', '家人']].map(([k, n]) => `<button class="chip ${rosterF === k ? 'on' : ''}" data-wrf="${k}">${n}</button>`).join('')}</div>`;
+        const myK = (WH.my || {}).k;
+        const cntKnown = WH.roster.filter((n) => n.known && !n.dead).length;
+        const cntFam = WH.roster.filter((n) => n.known && n.famK === myK).length;
+        const cntPc = WH.roster.filter((n) => n.pc).length;
+        const cntDead = WH.roster.filter((n) => n.dead).length;
+        let h = `<div class="row small"><span>冒險者名冊 <b>${cntKnown}</b>/${WH.roster.length} 認識</span><span class="sp"></span>${[['known', '認識的', cntKnown], ['fam', '家人', cntFam], ['pc', '冒險者', cntPc], ['rank', '排行', null], ['all', '全部', WH.roster.length], ['dead', '殉職', cntDead]].map(([k, n, c]) => `<button class="chip ${rosterF === k ? 'on' : ''}" data-wrf="${k}">${n}${c != null ? `<i>${c}</i>` : ''}</button>`).join('')}</div>`;
         if (rosterF === 'rank' && WH.rank) {
           const K = WH.rank, me = K.me;
           h += '<div class="cardh">歐拉麗冒險者排行</div>';
@@ -1044,22 +1129,43 @@
           h += `<div class="wranks">${K.top.map((e) => `<div class="wrk ${e.me ? 'me' : ''}"><span class="wrkp">${e.pos}</span><span><b>${esc(e.n)}</b>${e.alias ? ` <span class="walias small">『${esc(e.alias)}』</span>` : ''}${e.pc ? ' <span class="green small">冒險者</span>' : ''}</span><span class="sp"></span><span class="dim small">${esc(e.fam)}</span><b>Lv.${e.lv}</b></div>`).join('')}</div>`;
           return h;
         }
-        const sel = selNpc && WH.roster.find((n) => n.id === selNpc && n.known);
-        if (sel) h += npcCard(sel, town);
+        const fams = [...new Map(WH.roster.filter((n) => n.fam).map((n) => [n.famK || n.fam, n.fam])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'zh-Hant'));
+        h += `<div class="row small roster-bar"><input id="wRosterQ" type="search" class="winp" placeholder="找名字／稱號／眷族…" value="${esc(rosterQ)}" aria-label="搜尋冒險者名冊"><select id="wRosterFam" class="winp" aria-label="篩選眷族"><option value="all">所有眷族</option>${fams.map(([k, n]) => `<option value="${esc(k)}" ${rosterFam === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`;
+        const q = rosterQ.trim().toLowerCase();
+        const L = WH.roster.filter((n) => {
+          if (rosterF === 'known' && !(n.known && !n.dead)) return false;
+          if (rosterF === 'dead' && !n.dead) return false;
+          if (rosterF === 'fam' && !(n.known && n.famK === myK)) return false;
+          if (rosterF === 'pc' && !n.pc) return false;
+          if (rosterFam !== 'all' && (n.famK || n.fam) !== rosterFam) return false;
+          if (q) {
+            const hay = `${n.known || n.pc ? n.n : ''} ${n.alias || ''} ${n.fam || ''} ${n.wt || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+        const PER = 36, pages = Math.max(1, Math.ceil(L.length / PER));
+        if (rosterPage >= pages) rosterPage = pages - 1;
+        const slice = L.slice(rosterPage * PER, (rosterPage + 1) * PER);
         if (L.length) {
-          h += `<div class="wroster">${L.map((n) => n.pc
-            ? `<div class="wnpc known wpc ${n.me ? 'me' : ''}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, 0)} <span class="green small">${n.me ? '你' : '冒險者'}</span></div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="dim small">最深 B${n.best}</div></div>`
-            : n.known
-            ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}${n.upNew != null && !n.dead ? ` <span class="gold small" title="${n.upNew ? `${n.upNew} 天前` : '今天'}升上 Lv.${n.lv}">↑升級</span>` : ''}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
-            : `<div class="wnpc ${n.dead ? 'dead' : ''}"><div><b class="dim">？？？</b></div><div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.dead ? '・' + esc(n.st) : ''}</div></div>`).join('')}</div>`;
+          h += `<div class="wroster">${slice.map((n) => {
+            const card = n.pc
+              ? `<div class="wnpc known wpc ${n.me ? 'me' : ''}"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, 0)} <span class="green small">${n.me ? '你' : '冒險者'}</span></div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${esc(n.wt)}・${esc(n.st)}</div><div class="dim small">最深 B${n.best}</div></div>`
+              : n.known
+              ? `<div class="wnpc known ${n.dead ? 'dead' : ''} ${selNpc === n.id ? 'sel' : ''}" data-wnpc="${n.id}" tabindex="0"><div><b>${esc(n.n)}</b> ${OI.lvb(n.lv, n.tier || 0)}${n.upNew != null && !n.dead ? ` <span class="gold small" title="${n.upNew ? `${n.upNew} 天前` : '今天'}升上 Lv.${n.lv}">↑升級</span>` : ''}</div>${n.alias ? `<div class="walias small">『${esc(n.alias)}』</div>` : ''}<div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}・${esc(n.st)}</div><div class="small">${bar(n.aff)} <span class="${n.aff < 0 ? 'red' : 'dim'}">${affTxt(n.aff)}</span></div></div>`
+              : `<div class="wnpc ${n.dead ? 'dead' : ''}"><div><b class="dim">？？？</b></div><div class="dim small">${esc(n.fam)}・${esc(n.wt)}${n.dead ? '・' + esc(n.st) : ''}</div></div>`;
+            return card + (!n.pc && n.known && selNpc === n.id ? npcCard(n, town, false, true) : '');
+          }).join('')}</div>`;
+          if (pages > 1) h += `<div class="row small"><button class="btn small" data-wrp="-1" ${dis(rosterPage <= 0, '已經是第一頁')}>上一頁</button><span class="dim">第 ${rosterPage + 1} / ${pages} 頁（共 ${L.length} 人）</span><button class="btn small" data-wrp="1" ${dis(rosterPage >= pages - 1, '已經是最後一頁')}>下一頁</button></div>`;
         } else {
-          const tip = rosterF === 'known' ? '還沒認識誰。地下城碰面、酒館聊幾句，名字就會出現在這裡。'
+          const tip = q || rosterFam !== 'all' ? '找不到符合條件的人。換個關鍵字或切換分頁試試。'
+            : rosterF === 'known' ? '還沒認識誰。地下城碰面、酒館聊幾句，名字就會出現在這裡（或點「全部」看全城名冊）。'
             : rosterF === 'dead' ? '名冊上還沒有殉職的紀錄。'
             : rosterF === 'fam' ? '這個分類目前沒有家人。先招募或邀請，再回來看看。'
             : '這個分類目前沒有人。換一個標籤試試看。';
           h += `<div class="dim small pempty">${tip}</div>`;
         }
-        return h + '<div class="dim small">在地下城碰面、在酒館聊上幾句，認識的人就多了。</div>';
+        return h + '<div class="dim small">點認識的人可直接原地展開詳細與邀請；在地下城碰面或酒館請喝一杯就能結識新朋友。</div>';
       }
       case 'tavern': {
         const T = WH.tavN;
@@ -1075,7 +1181,10 @@
       }
       case 'war': {
         let h = '<div class="dim small">眷族之間的火藥味濃到極點，就會打起戰爭遊戲。全城都在下注。</div>';
-        if (WH.melee && WH.melee.cur) h += meleeHtml(WH.melee, town); // 大亂戰：也放在這裡（使用者 12-08：到處都找不到怎麼參戰）
+        if (WH.melee && WH.melee.cur) {
+          const C = WH.melee.cur;
+          h += `<div class="wtile hot"><b class="red">【大亂戰】進行中（${C.st === 'ann' ? '預告中' : C.st === 'gather' ? '集合中' : '開打中'}・剩 ${mins(C.left)}）</b><span class="sp"></span><button class="btn small" data-tabgo="world">前往世界動態參戰 ›</button></div>`;
+        }
         if (!WH.wars.length) h += '<div class="dim small pempty">現在沒有戰爭遊戲。眷族之間的緊張拉高後，全城會吵著下注。</div>';
         if (WH.pvp && WH.pvp.length) {
           const cd = WH.pvpCd > 0;
@@ -1283,8 +1392,8 @@
     massR = 0; draw();
     massT = setInterval(() => { massR++; draw(); if (massR >= M.rounds) clearInterval(massT); }, 700);
   });
-  function npcCard(n, town, tav) {
-    return `<div class="wncard ${n.dead ? 'dead' : ''}"><div class="wch"><b>${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}</div>
+  function npcCard(n, town, tav, inline) {
+    return `<div class="wncard ${n.dead ? 'dead' : ''} ${inline ? 'inline' : ''}"><div class="wch"><b>${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}${inline ? '<button class="x" data-wnpc-close="1" title="收起" aria-label="收起">×</button>' : ''}</div>
       <div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}${n.cmd != null ? `・指揮 ${n.cmdR}` : ''}</div>
       ${n.sig ? `<div class="small gold">個性技「${esc(n.sig)}」</div><div class="dim small">${esc(n.sigD || '')}</div>` : ''}
       <div class="small">${esc(n.style)}</div><div class="wq">「${esc(n.intro)}」</div>
@@ -1305,14 +1414,22 @@
     }
     const nf = e.target.closest('[data-nf]'); if (nf) { newsF = nf.dataset.nf; try { localStorage.setItem('oi_newsf', newsF); } catch (_) { /* */ } OI.rerender(); return; }
     const sub = e.target.closest('[data-wsub]');
-    if (sub) { citySub = sub.dataset.wsub; try { localStorage.setItem('oi_citysub', citySub); } catch (_) {} OI.rerender(); return; }
+    if (sub) {
+      if (sub.dataset.wsub === 'shop') { const b = document.querySelector('#tabs [data-tab=cshop]'); if (b) b.click(); return; }
+      if (sub.dataset.wsub === 'market') { const b = document.querySelector('#tabs [data-tab=cmkt]'); if (b) b.click(); return; }
+      citySub = sub.dataset.wsub; try { localStorage.setItem('oi_citysub', citySub); } catch (_) {} OI.rerender(); return;
+    }
     const fs_ = e.target.closest('[data-fsub]');
     if (fs_) { famSub = fs_.dataset.fsub; try { localStorage.setItem('oi_famsub', famSub); } catch (_) { /* */ } OI.rerender(); return; }
-    const rf = e.target.closest('[data-wrf]'); if (rf) { rosterF = rf.dataset.wrf; OI.rerender(); return; }
+    const rf = e.target.closest('[data-wrf]'); if (rf) { rosterF = rf.dataset.wrf; rosterPage = 0; OI.rerender(); return; }
+    const rp = e.target.closest('[data-wrp]'); if (rp && !rp.disabled) { rosterPage = Math.max(0, rosterPage + +rp.dataset.wrp); OI.rerender(); return; }
+    const mh = e.target.closest('[data-mkhave]'); if (mh) { mktHave = !mktHave; OI.rerender(); return; }
+    if (e.target.closest('[data-wnpc-close]')) { selNpc = null; OI.rerender(); return; }
     const np = e.target.closest('[data-wnpc]');
     if (np && !e.target.closest('button')) {
       selNpc = selNpc === np.dataset.wnpc && citySub === 'roster' ? null : np.dataset.wnpc;
       citySub = 'roster';
+      if (rosterF === 'rank') rosterF = 'known';
       if (curTab() !== 'city') { const tb2 = document.querySelector('#tabs [data-tab=city]'); if (tb2) tb2.click(); }
       OI.rerender(); return;
     }
@@ -1353,7 +1470,16 @@
       case 'w_wargo': if (confirm('出陣？\n在鬥技場連打 5 場（最後一場是團長），倒下或離開就算輸。')) cmd('w_wargo'); return;
       case 'w_offer': return cmd('w_offer', { yes: d.wk === '1', ch: d.wch });
       case 'w_seen': return cmd('w_seen', { k: d.wk });
-      case 'w_meal': case 'w_hipot': case 'w_carry': return cmd(a, { k: d.wk, n: +d.wk || 1 });
+      case 'w_meal': lastMeal = d.wk || ''; try { localStorage.setItem('oi_lastmeal', lastMeal); } catch (_) {} return cmd(a, { k: d.wk, n: +d.wk || 1 });
+      case 'w_sellhi': {
+        const hi = (WH && WH.market ? WH.market : []).filter((r) => r.f && r.k >= 1.15 && r.have > 0);
+        if (!hi.length) return;
+        const tot = hi.reduce((s, r) => s + r.p * r.have, 0);
+        if (!confirm(`賣掉目前漲價（≥+15%）的 ${hi.length} 種一般素材，共拿到 ₣${fmt(tot)}？\n（稀有素材不會動）`)) return;
+        for (const r of hi) cmd('sellmat', { n: r.m });
+        return;
+      }
+      case 'w_hipot': case 'w_carry': return cmd(a, { k: d.wk, n: +d.wk || 1 });
       case 'msw_buy': return cmd(a, { g: d.wk, el: d.wid });
       case 'sch_host': return cmd(a, { id: d.wid, k: d.wk });
       case 'sch_intern': if (d.wid === 'all') { if (confirm('帶今天來你家參訪的學生一起去實習？\n樓層照隊裡最低的上限；走得更深學生會折返，你倒下的話學生都會受傷。回到地面時結算。')) cmd('sch_intern', { id: 'all' }); return; } if ((OI.V && OI.V.world && OI.V.world.intern) || confirm('帶這個學生去實習？\n學生只能到指定的樓層；走得更深學生會折返，你倒下的話學生也會受傷。回到地面時結算。')) cmd(a, { id: d.wid }); return;

@@ -35,11 +35,10 @@
     const sig = [ids, mem.map((a) => [a.id, a.ko]), (px.down || []).map((d) => d.id), town, v.name, E_ && E_.who, E_ && E_.away];
     if (changed('card', sig)) {
       const frontN = town ? ids.length : mem.filter((a) => !a.stu && !a.ko).length;
+      const hasAny = town ? ids.length > 0 : (mem.length > 0 || !!E_);
       let h = `<div class="cardh">隊伍 <span class="dim">${1 + frontN}/${(px.max || 3) + 1}</span>${!town && mem.some((a) => a.stu) ? `<span class="gold small">＋實習生 ${mem.filter((a) => a.stu).length}</span>` : ''}<span class="sp"></span>${town ? '<button class="btn small" data-pa="form">編組</button>' : ''}</div>`;
-      h += `<div class="member me"><div class="line"><b>${esc(v.name)}</b><span class="sp"></span><span class="role">你</span></div>
-        <div class="line small dim"><span class="msub"></span></div><div class="hpbar thin"><i class="mhp"></i></div><div class="line small"><span class="sp"></span><span class="mhpt"></span></div></div>`;
       if (town) {
-        // 地面：顯示編好的隊（出發時才會跟上）
+        // 地面：顯示編好的隊（出發時才會跟上）；自己的血條已在上方角色卡，不再重複畫佔位
         const R = px.roster || [];
         for (const id of ids) {
           const n = R.find((r) => String(r.id) === String(id));
@@ -48,7 +47,7 @@
             <div class="line small dim"><span>${n ? `${OI.lvb(n.lv, n.tier || 0)} ・ ${esc(n.wtN)}${n.kit ? ` ・ ${esc(n.kit)}` : ''}${n.sig ? ` ・ ${esc(n.sig)}` : ''}` : '待命'}</span><span class="sp"></span><span title="下地下城時會一起出發">待命中</span></div>
             <div class="row small"><button class="btn small" data-pa="out" data-id="${esc(String(id))}" title="下次出發不會一起下去">移出</button></div></div>`;
         }
-        if (!ids.length) h += '<div class="dim small pempty">現在一個人。點「編組」選家人一起下去；地面編好，出發才會跟上。要請人離開就按「移出」，或編組裡取消勾選／單獨行動。</div>';
+        if (!ids.length) h += '<div class="dim small pempty">現在一個人。點「編組」選家人一起下去；出發後就會跟上。</div>';
       } else {
         for (const a of mem) {
           h += `<div class="member ally${a.ko ? ' ko' : ''}" data-mid="${esc(a.id)}"><div class="line"><b>${esc(a.n)}</b>${a.stu ? '<span class="gold small">實習生</span>' : ''}<span class="sp"></span><span class="role r-${a.role}">${esc(a.rn)}</span></div>
@@ -56,12 +55,14 @@
             <div class="hpbar thin"><i class="ahp"></i></div><div class="atbbar thin"><i class="aatb"></i></div><div class="line small"><span class="afx"></span><span class="sp"></span><span class="ahpt"></span></div>
             ${a.stu || a.ko ? '' : `<div class="row small"><button class="btn small" data-pa="dismiss" data-id="${esc(a.id)}" title="非戰鬥時可先回地面">先回去</button></div>`}</div>`;
         }
+        if (!hasAny) h += '<div class="dim small pempty">單人下潛中。</div>';
       }
       if (E_) {
         const fs = (E_.friends || []).map((f) => `<button class="btn small" data-wa="w_eschand" data-wid="${esc(f.id)}" data-wn="${esc(f.n)}">交給${esc(f.n)}</button>`).join('');
         h += `<div class="member ally escm"><div class="line"><b>${esc(E_.who)}</b><span class="sp"></span><span class="role gold">委託人</span></div><div class="line small dim"><span class="edo"></span></div><div class="hpbar thin"><i class="ehp"></i></div><div class="line small"><span class="sp"></span><span class="ehpt"></span></div>${fs ? `<div class="row small">${fs}</div>` : ''}</div>`;
       }
       if ((px.down || []).length) h += `<div class="pdown small dim"></div>`;
+      card.classList.toggle('compact', !hasAny && !(px.down || []).length);
       card.innerHTML = h;
     }
     // 會動的數字
@@ -292,7 +293,7 @@ OI.openPartyForm = () => openForm();
       if (co) h += ' <button class="btn small" data-co="c_leave">離開</button>';
       h += '</div>';
       for (const x of inv) h += `<div class="coinv"><span><b>${esc(x.from)}</b> 邀請你加入隊伍（${x.n} 人）</span><span class="sp"></span><button class="btn small gold" data-co="c_acc" data-g="${x.g}">接受</button><button class="btn small" data-co="c_dec" data-g="${x.g}">拒絕</button></div>`;
-      if (!co) h += `<div class="dim small pempty">${inv.length ? '上面有邀請等你回覆。點「邀請」也可再約別人。' : '還沒有同行的冒險者。點「邀請」約在線上的人。'}</div>`;
+      if (!co) h += inv.length ? '<div class="dim small pempty">上面有邀請等你回覆。點「邀請」也可再約別人。</div>' : '';
       else {
         for (const x of co.mem) {
           h += `<div class="member human${x.with ? '' : ' away'}" data-cid="${esc(x.id)}"><div class="line"><b>${x.lead ? '<span class="lead" title="隊長">★</span>' : ''}${esc(x.n)}${x.me ? ' <span class="dim small">（你）</span>' : ''}</b>
@@ -304,6 +305,7 @@ OI.openPartyForm = () => openForm();
         if (!co.me) h += `<div class="dim small conote">隊長（${esc(co.lead)}）決定去哪裡、要不要狩獵。${co.with ? '' : ' <button class="btn small gold" data-co="c_follow">歸隊</button>'}</div>`;
       }
       if (rec) h += `<div class="dim small corec" title="${rec.top.map((t) => `${esc(t.n)}：${t.runs} 次、${t.min} 分鐘`).join('\n')}">合作紀錄：${rec.runs} 次・${rec.min} 分鐘・打倒 ${fmt(rec.kills)} 隻${rec.big ? `（強敵 ${rec.big}）` : ''}${rec.top.length ? `・最常一起：${rec.top.map((t) => esc(t.n)).join('、')}` : ''}</div>`;
+      coBox.classList.toggle('compact', !co && !inv.length && !rec);
       coBox.innerHTML = h;
     }
     if (co) for (const x of co.mem) {

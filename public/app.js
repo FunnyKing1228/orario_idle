@@ -424,7 +424,12 @@ function render(m) {
     const on = v.skills.filter((s) => s.on), off = v.skills.filter((s) => !s.on);
     h += `<div class="cardh small">技能 <span class="dim">${on.length}/${v.skills.length}</span></div>`;
     h += on.map((s) => `<div class="skill on"><b>【${esc(s.n)}】</b> <span class="dim small">${esc(s.d)}</span></div>`).join('');
-    h += off.map((s) => `<div class="skill off" ><span>？？？</span> <span class="dim small">${esc(s.hint)}</span>${s.ready ? '<span class="gold small"> 更新恩惠看看</span>' : s.pct >= 50 ? `<span class="dim small"> ${s.pct}%</span>` : ''}</div>`).join('');
+    if (off.length) {
+      const hasReady = off.some((s) => s.ready), skOpen = store('oi_sklock', '0') === '1';
+      h += `<details class="sk-locked" data-keep="oi_sklock" ${skOpen ? 'open' : ''}><summary class="dim small">未解鎖技能（${off.length}）${hasReady ? ' <span class="gold">★ 可更新看看</span>' : ''} <span class="chev"></span></summary>` +
+        off.map((s) => `<div class="skill off"><span>？？？</span> <span class="dim small">${esc(s.hint)}</span>${s.ready ? '<span class="gold small"> 更新恩惠看看</span>' : s.pct >= 50 ? `<span class="dim small"> ${s.pct}%</span>` : ''}</div>`).join('') +
+        '</details>';
+    }
     $('skills').innerHTML = h;
   });
   renderEv(v);
@@ -541,7 +546,7 @@ function renderTown(v) {
 
 // 路線：照 SAO 的文字路線，一層一層列出區域、等級範圍、特性
 // 樓層按段落收合：目前位置和最前線所在的段落預設打開，其他收起來；自己開關過的就照你的
-const SEGS = [[1, 12, '上層'], [13, 18, '中層'], [19, 24, '大樹迷宮'], [25, 27, '巨蒼瀑布'], [28, 36, '下層'], [37, 37, '白宮'], [38, 48, '深層'], [49, 50, '摩伊特拉・深層營地'], [51, 55, '無圖・回聲迷宮'], [56, 60, '無圖・紫晶裂縫']];
+const SEGS = [[1, 12, '上層'], [13, 18, '中層'], [19, 24, '大樹迷宮'], [25, 27, '巨蒼瀑布'], [28, 36, '下層'], [37, 37, '白宮'], [38, 48, '深層'], [49, 50, '摩伊特拉・深層營地'], [51, 55, '無圖・回聲迷宮'], [56, 60, '無圖・紫晶裂縫'], [61, 65, '無圖・沉鐘古城'], [66, 70, '無圖・墜星之淵']];
 const segOpen = {}; let routeH = '';
 function renderRoute(v) {
   let h = '';
@@ -714,16 +719,16 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
     + '其他：怪物宴會生還 1；幼龍 2；瀕死獲勝 1（十分鐘一次）；打倒會說話的怪物 1（兩個世界日一次）；黑角 Lv.1 初勝 6、再勝 4（之後約一級 4%，強度最多再 ×1.25）；傳聞個體 3 或 6，整座城第一個打倒才算；戰爭遊戲越級 3 或 6，亂戰每位高等級對手 1、一場最多 3。Lv.3 起舊樓層的偉業只算四分之一。'],
   ['恩惠與升級', '打怪累積的能力要回地面找主神更新恩惠才會加上去。升級要偉業夠多，且至少一項能力到 D（500）。偉業在過關前會卡在差一截的軟上限（例如 Lv.4 的 1100／1200）；能力也到了，才會聽到 B28／B34／B42 有人在等，一個人去才碰得到。交手期間裝備被動與紫套加成暫時失效；打輸或逃跑會扣一截偉業，對方一陣子不會再出現。過關後偉業才能堆滿再升級。最高等級到 Lv.7。城裡的家人升到 Lv.6／Lv.7 前也一樣會卡最後 100 點偉業，過幾天後才突破。'],
   ['戰術清單', '條件由上往下檢查，第一個成立的就執行。「目標正在蓄力／詠唱」可以接能打斷的武技或「防禦姿態」；「敵人數 ≥ 2」適合範圍武技；「自己 HP &lt; 45%」適合喝藥。目標類的條件會讓行動打向符合條件的那隻怪。「手動使用」會插隊成為下一次出手。「撤退」被怪物擋住時，下一次出手會先照清單打回去（撤退那條暫時跳過），之後才再找退路。'],
-  ['自動出招', '七種主武器（短刀、劍、大劍、長槍、弓、拳套、法杖）都能在「戰技 › ○○出招」讓角色憑已學武技出招。例如短刀學會影縫後，遇到能打斷的蓄力就有機會釘住敵人；弓會優先瞄準打斷，法杖則看魔法欄和精神力。「我的拿手技」可以不指定，也可以從已學會的主手招式挑一招，在合適的時機優先用。每種武器各自記住自動／進階和手排清單；換武器不會洗掉另一把的設定。「行動 › 本趟」會記下這趟發生的戰況，也能展開看各招用了幾次。'],
+  ['自動出招', '七種主武器（短刀、劍、大劍、長槍、弓、拳套、法杖）都能在「角色 › 戰技與流派 › ○○出招」讓角色憑已學武技出招。例如短刀學會影縫後，遇到能打斷的蓄力就有機會釘住敵人；弓會優先瞄準打斷，法杖則看魔法欄和精神力。「我的拿手技」可以不指定，也可以從已學會的主手招式挑一招，在合適的時機優先用。每種武器各自記住自動／進階和手排清單；換武器不會洗掉另一把的設定。「冒險 › 本趟」會記下這趟發生的戰況，也能展開看各招用了幾次。'],
   ['指揮', '每個冒險者都有「指揮」：會不會帶人。等級越高、性格越冷靜認真（狡猾的人也很會）越會帶；膽小、懶散的人不太會。小人族天生就會帶人。眷族裡指揮最高的家人就是指揮官（你自己不會是——你是在前面打的人）。指揮官每帶一次隊（戰爭遊戲、遠征），不論輸贏都會多懂一點，越往後長得越慢；眷族總覽可以看到指揮官和他最近帶過的隊。'],
-  ['種族', '冒險者生下來就有種族，登錄時選，之後不能換（以前登錄、還沒選的，到「設定 › 恩惠」選一次）。種族決定身體往哪裡長：五項能力的成長倍率加起來一樣，只是偏重不同（最多 ±15%），不會讓誰練得比較快。另外每個種族有一點天生的長處。人類：五項平均，HP +3%。精靈：魔力 ↑、耐久 ↓，精神力 +10%。半精靈：偏魔力，精神力 +5%、HP +1%。矮人：耐久、力量 ↑，敏捷 ↓，HP +6%、防禦 +2。獸人：敏捷 ↑、魔力 ↓，速度 +2%。小人族：靈巧、敏捷 ↑，力量 ↓，迴避 +2%。亞馬遜：力量、敏捷 ↑，耐久、魔力 ↓，攻擊 +2%。其他冒險者也各有種族，名冊上看得到。'],
+  ['種族', '冒險者生下來就有種族，登錄時選，之後不能換（尚未選擇的冒險者，可在「設定手冊 › 戰鬥生存」的恩惠區塊補選一次）。種族決定身體往哪裡長：五項能力的成長倍率加起來一樣，只是偏重不同（最多 ±15%），不會讓誰練得比較快。另外每個種族有一點天生的長處。人類：五項平均，HP +3%。精靈：魔力 ↑、耐久 ↓，精神力 +10%。半精靈：偏魔力，精神力 +5%、HP +1%。矮人：耐久、力量 ↑，敏捷 ↓，HP +6%、防禦 +2。獸人：敏捷 ↑、魔力 ↓，速度 +2%。小人族：靈巧、敏捷 ↑，力量 ↓，迴避 +2%。亞馬遜：力量、敏捷 ↑，耐久、魔力 ↓，攻擊 +2%。其他冒險者也各有種族，名冊上看得到。'],
   ['探索與樓梯', '在你到過最深的那層狩獵、打倒怪物，探索度會累積（側欄的「探索 %」），滿了就找到往下的樓梯。遠征畫過地圖的樓層，自己找起來快一倍（側欄會寫「照著遠征的地圖」）；遠征時，後援的小隊在 B19 以後也會分頭幫忙找。有些樓梯公會規定要到某個等級才准下去，找到了也要等升級。B18 的安全樓層是冒險者自己的城市，往下的路大家都知道：一到里維拉就算找到了。有樓層主的樓層（B17、B27、B37、B49、B60）找的不是普通樓梯，是樓層主的房間：牠擋在往下的路上，打倒牠才能下去。樓層主全城共用，誰打倒都算；大眷族的遠征隊路過時也會順手打。王還活著（含重生後）時，往下過不去，從更深的地方回家也過不去——會被擋在牠那層，不能再溜過去。若別人已經把王打倒了、你還沒摸清這一層，側欄會寫「已被打倒（現在不在）；還得摸清往下的路」——不是王還卡著，是你自己的探索還沒滿。越深的王越久才重生（歌利亞約 14 天、雙頭 21 天、烏戴歐斯 30 天、巴洛爾 50 天、深淵之瞳約 70 天）。B17 的歌利亞是大家一起打的（約冒險者 Lv.4），被誰打倒都行，牠重生之前都過得去。樓層主的血／攻跟同層小怪曲線走、明顯比小怪兇，並會連擊；更深的也是全城共用戰、越深越兇：B27 雙頭水蛇（約 Lv.5～6；紅霧削弱魔法）、B37 黑骸骨巨人（約 Lv.6，會喚斯巴達骷髏兵）、B49 獨眼巨魔（約 Lv.7～8，會喚弗摩爾）、B60 深淵之瞳（無圖地帶盡頭，會喚紫晶巨像）。誰打倒都行，重生前大家都過得去；打倒後過一段世界日會再來。'],
   ['無圖地帶', '公會的正式地圖畫到 B50 深層營地為止。B50 仍是前線營地（補給、捐建、遠征終點之一）；再往下沒有第二個安全點。B51–55 是回聲迷宮：走廊會重複剛才的戰鬥，打倒後有時留下較弱的殘響。B56–60 是紫晶裂縫：打起來精神力會被縫吸走，偶爾又從縫裡湧出怪物。B60 有樓層主「深淵之瞳」。B61–65 是沉鐘古城：沉進地底的城，倒下的亡者會再站起來，除非用火或光燒乾淨。B66–70 是墜星之淵：地面還在燒，打越久越燙。B70 有樓層主「墜星龍」。這一段仍要 Lv.5（過 B49 的門檻），難度靠機制與怪物強度，不是再開新等級。'],
   ['身上的加成', '行動列「⚙」旁邊會列出現在身上的加成：世界的祝福（還剩多久）、吃過的餐點、眷族的加成。滑鼠移上去可以看到內容。戰鬥中的狀態（戰意、中毒…）在左邊的角色卡上。'],
   ['速度與出手', '戰鬥每 0.5 秒最多出手一次，所以速度堆到「武器節奏軟頂」（約 200×武器間隔）後，再快也不會更頻繁出手。多出來的速度會轉成薄攻擊／魔攻（遞減，大約最多 +25%），面板速度旁會標補償％。迴避、逃跑仍看完整速度。'],
   ['武技熟練度', '用某種武器出手一次，那種武器的熟練度 +1，到了門檻就學會新招。換武器類型，招式和流派都要重練。短刀／拳／弓偏多段：普攻會拆成好幾下，連刺、亂舞、連擊、三連射之類也是一段一段結算——神匠「硬殼」是「每一下」封頂，拆得越細越磨得動。'],
-  ['魔法', '咒文的威力＝（固定的基礎威力＋魔法攻擊）× 咒文的倍率 × 熟練 × 詠唱補償（詠唱越長單發越痛，最多約 ×2.4；瞬發不變）。基礎威力（白值）跟著等級長（Lv1 約 8、Lv2 約 20、Lv3 約 33），所以剛學會魔法、魔力還沒練起來時，咒文也打得痛；越往後越靠魔力。公平對測（雙方戰技／流派點滿、熟練 V）時，法杖咒文的持續輸出已達或超過滿配短刀——短刀吃戰歌／修羅，咒文要點「詠唱者」（超載、傾注、縮詠…）才對等；沒點流派的咒文大約只有短刀一成多，那不算公平。近戰帶魔法主菜仍是戰歌／疾風；要靠咒文輸出請練魔力、拿法杖並點詠唱者。戰技 › 研究 › 魔法會寫出每個咒文的算式；戰技 › 出招會列出你帶著的魔法、精神力保留，進階戰術還能一鍵把咒文排進清單。拿法杖起家的冒險者一開始就會「火花」。精神力上限跟「魔力」掛鉤（係數收斂過，後期不再像無限），戰鬥中回魔也較慢；施法會讓魔力成長。每招精神力消耗會隨咒文倍率、詠唱、稀有度與冒險者等級成長，強咒不再沿用初期底價；熟練仍略減耗。施放後該咒有冷卻，另有約 1 秒的共用軟冷卻，不能瞬發連射。詠唱中被打中可能斷掉（損失一半精神力）。施放後精神力剩不到 10% 會 Mind Down：昏倒幾秒，什麼都不能做。「保留」設 0% 就是全力施放；留得夠多就不會因為自己施法倒下。會的魔法收在書架上，不限數量；帶在身上的有格數（Lv1–2：3 格、Lv3：4 格、Lv4 以上：5 格），只有帶著的能放、能排進戰術清單；換帶哪些要在地面按「收回書架／帶上」（地下城裡按鈕會鎖住並提示）。魔導書店的書分元素、光、闇、輔助、召喚和雜學全書（便宜兩成，什麼都有）；咒文種類已加厚（攻擊屬性分化、強化、輔助、傳說大咒），不容易幾抽就集滿。超短文詠唱的魔法瞬間發動；強化魔法加在自己身上；詛咒讓目標虛弱（攻擊 −30%）或受到的傷害 +25%；召喚出來的東西同時只能有一隻，時間到就消失。裝幀越貴越容易翻到稀有和傳說，古代魔導書十本之內必定有一本傳說。每個魔法有自己的熟練（I–V）：施放一次 +1（詠唱越長加越多），翻到已經會的魔法書也會加；每升一級威力 +5%、詠唱 −5%、精神力 −5%。強化種和稀有怪偶爾也會掉魔導書。有些魔法要靠經歷覺醒：條件達成後，下次更新恩惠時出現。'],
-  ['流派樹', '點數從公會任務拿，每升一級再 +2；殊勳銘刻（眷族頁）最多再額外 +5。每個節點 1 點；越下面的層要在那個流派投入越多點：第 1、2 層 Lv.1 就能學，第 3 層要 Lv.2，第 4 層「關鍵」（改規則、二選一）要 Lv.3，第 5 層「頂點」要 Lv.4。學會的節點從熟練度 I（效果 40%）開始，用得越多越強，到 V 是 100%；重置流派不會清掉熟練度。只想換掉一個節點：點開它按「退這一點」，花一點份的重置費（要在地面；有別的節點靠它撐著，要先退那個）。Lv.2 起，兩個流派各投入足夠點數可以學它們之間的組合技；Lv.3 起有三流派組合技（組合不算進任何流派的點數）。祈禱師以外，每個流派在本流下面還有兩條分支（各 13 個節點，門檻比本流深，點數算進同一個流派）。兩條不同流派的分支各投入 4 點，Lv.3 起可以學它們之間的「分支組合」（祈禱師算本流）；三條分支各 4 點、Lv.4 起有三分支組合。「戰技 › 研究 › 流派」的流派樹用顏色分開本流（金）、第一條分支（青）、第二條分支（紫）。'],
+  ['魔法', '咒文威力＝（基礎威力＋魔法攻擊）× 咒文倍率 × 熟練 × 詠唱補償（詠唱越長單發越痛，最多約 ×2.4；瞬發不變）。基礎威力隨等級成長（Lv.1 約 8、Lv.2 約 20、Lv.3 約 33），剛入門也打得動，後期主要看魔力、法杖與「詠唱者」流派（超載、傾注、縮詠等）。「角色 › 戰技與流派 › 魔法」看得到每發咒文的估計傷害；「出招」頁可設精神力保留線並把咒文排進戰術。法杖起家一開始就會「火花」。精神力上限跟魔力掛鉤，施法能鍛鍊魔力；耗魔隨咒文倍率、詠唱、稀有度與等級提高，熟練會略減消耗。施放後有個別冷卻與約 1 秒共用間隔；詠唱中挨打可能斷詠並損失一半精神力；施法後精神力跌破 10% 會 Mind Down 昏倒幾秒。學會的魔法都收在書架，隨身攜帶格數為 Lv.1–2 三格、Lv.3 四格、Lv.4 以上五格，須在地面更換。魔導書店分元素、光、闇、輔助、召喚與雜學全書，裝幀越貴越容易翻出稀有與傳說大咒（古代魔導書十本內必出傳說）；強敵偶爾也會掉落魔導書，另有少數魔法會隨經歷在更新恩惠時覺醒。每個魔法有獨立熟練（I–V），施放或重複翻書都會累積，每升一階威力 +5%、詠唱 −5%、耗魔 −5%。'],
+  ['流派樹', '點數從公會任務拿，每升一級再 +2；殊勳銘刻（眷族頁）最多再額外 +5。每個節點 1 點；越下面的層要在那個流派投入越多點：第 1、2 層 Lv.1 就能學，第 3 層要 Lv.2，第 4 層「關鍵」（改規則、二選一）要 Lv.3，第 5 層「頂點」要 Lv.4。學會的節點從熟練度 I（效果 40%）開始，用得越多越強，到 V 是 100%；重置流派不會清掉熟練度。只想換掉一個節點：點開它按「退這一點」，花一點份的重置費（要在地面；有別的節點靠它撐著，要先退那個）。Lv.2 起，兩個流派各投入足夠點數可以學它們之間的組合技；Lv.3 起有三流派組合技（組合不算進任何流派的點數）。祈禱師以外，每個流派在本流下面還有兩條分支（各 13 個節點，門檻比本流深，點數算進同一個流派）。兩條不同流派的分支各投入 4 點，Lv.3 起可以學它們之間的「分支組合」（祈禱師算本流）；三條分支各 4 點、Lv.4 起有三分支組合。「角色 › 戰技與流派 › 流派」用顏色分開本流（金）、第一條分支（青）、第二條分支（紫），點上方標籤就能快速切換。'],
   ['地下城裡的冒險者', '城裡的冒險者也會自己下地城。上層多半一個人逛，越往下越常結伴：同眷族的人最常一起走，常一起下去的人會越來越有默契、下次也比較會找彼此。結伴的人比較不容易受傷。高傲的人很少找伴，少數獨來獨往的人從不結伴——在深層看到一個人單挑的，多半是他們。在地城碰到結伴的人，同伴也會一起出手。名冊上會寫他跟誰結伴。'],
   ['隊友', '前衛會吸引怪物的注意，後排專心打，治療會補血、解毒。治療 Lv.2 起，兩人以上傷得重時放「群體治癒」，全隊一起回血。拿法杖的後排 Lv.2 起替隊友「援護」（15 秒內受傷 −20%），Lv.3 起在誰快撐不住時張「結界」：給你的是一層護盾，給隊友的是 10 秒內受傷 −40%。這些都只管防守，不會讓你變強。隊友打倒的怪不會讓你的能力成長，成長只來自你自己的戰鬥。'],
   ['個性技', '家人升到 Lv.5 時，恩惠會亮起一招個性技：依性格、職責、武器、種族、到過最深、指揮等現有痕跡從效果池裡固定抽一招（具名角色有專屬覆寫）。名冊與人物卡看得到招名與一句來歷；身邊隊員真打、遠征小隊抽象戰會帶薄加成，主力仍是等級／職責／人數。'],
@@ -735,14 +740,14 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['眷族的開銷', '眷族資金除了蓋設施，還要付兩種錢（都寫在眷族頁的「資金」）：① 設施維護費：每個世界日，每項設施收「蓋到現在總共花的錢」的 1%，所以越高級越貴（本部蓋滿約 ₣30 萬／天）；資金不夠就先欠著，欠款期間藥房、鍛冶場的每日配給會停，設施不會降級，資金夠了下一個世界日先補上。② 公會週稅：每 7 個世界日收一次眷族資金的 3–8%（看眷族等級，G 以下免稅；設施總等級 20 的「歐拉麗的名門」減半）。大眷族的帳由團長管，不用你付。另外有兩種自己決定要不要花的：宴會（每 7 天一次，在醉鹿亭包場，全家對你的好感 +6，₣3,000×人數、至少 ₣1 萬）、治療院（受傷的家人馬上康復，₣400×等級×還要躺幾小時）。都先從眷族資金付，不夠再從你身上。'],
   ['戰爭遊戲', '眷族之間的緊張升高到極限時就會開打。全城開放下注（最多 ₣10,000），結果由雙方實力加運氣決定。冒險者之間也能打：Lv.2 以後，在城鎮的「戰爭遊戲」頁向有冒險者的眷族宣戰（同一個眷族 7 天一次）。對方一天內決定接受或拒絕，拒絕要付一半賭注；接受的話半天後開戰。開戰時會留下雙方最強的 5 個人（冒險者照到過最深的樓層算強度，家人照等級），一個世界日內，每個人可以在地面點「出陣」一次，在鬥技場連打對方的 5 個人。雙方各取最好的一次，打倒越多人的贏，同分看誰先打完。輸的一方從眷族資金付賭注，不夠的由成員補。開戰前全城都能下注；開戰後，鬥技場裡的每一場都會出現在戰爭遊戲頁的直播上。自己眷族的戰爭遊戲，準備中或開戰時可以先「報名」（人在地下城也行）：開戰後一回到地面就會走進鬥技場。出陣 1／5 次（含外國戰爭、大亂戰）分別拿到稱號「走過鬥技場的人」「戰爭遊戲的常客」。被神宣戰時，眷族的家人也會出戰：最強的三個人先上，替出陣的冒險者打掉團長以外的對手；也可以直接「派家人出戰」，交給眷族最強的家人帶頭、連團長一起打；一整天都沒有冒險者出陣的話，家人也會代為出戰。上場的家人要夠格：Lv.2 以上（對方最強的也只有 Lv.1 時不在此限），受傷躺著的不算；家人都不夠格才算棄權。是誰去打的，新聞和信裡都會寫。攻城戰和殲滅戰是全員參戰：雙方所有能上場的家人都會出來，分成左翼、中央、右翼三路，前衛擋在前面、後衛從後面打、治療補同一路的人。陣怎麼排、打什麼策略（集中突破、兩翼包圍、死守、誘敵、斬首），由眷族的指揮官決定；指揮越高，越容易看穿對方的布陣、選到克制的打法。某一路的人倒光了，就會從側面殺進別路；攻城戰裡打通的一路會直衝城上的旗子。戰場上的人都比平常耐打得多，常常是拉鋸戰。你出陣的話，會被排在某一路，衝著你來的人（通常是那一路最強的）要在鬥技場裡親手打倒，打完以後整場再接著打。打倒比自己高等級的人是偉業（高一級 3、高兩級以上 6）。出陣時畫面上會出現現場戰場：三路都能看到敵我血條與站位（前衛／後衛／治療）、補師光罩範圍、有人從側面殺過去的移動，以及誰攻了誰；你自己的位置會標出來。打完自己那一路後還會留在陣裡看整場收束。上一場的戰報也可以在眷族總覽裡一回合一回合重播。家人上場的代表戰也一樣：眷族總覽的「上一場代表戰」看得到誰在場上、交手了幾下、誰打中了誰。'],
   ['分享裝備', '裝備頁點一件裝備，按「分享」就會貼到聊天室（輸入框裡打的字會一起送出）。別人點聊天室裡的［裝備名］，就看得到它的品質、屬性、詞條和強化。'],
-  ['寄賣所、二手攤', '都在「商店」分頁上方切換。寄賣所：自己定價，別人用法利買，成交收一點手續費，錢在你回到地面時入帳（離線也能成交）。掛太久沒賣掉會退回；定價不能低於賣給商店的價格。二手攤照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品，定時換一批。'],
+  ['寄賣所、二手攤', '都在「商業」分頁上方切換（街區店家、素材行情也在這一排）。寄賣所：自己定價，別人用法利買，成交收一點手續費，錢在你回到地面時入帳（離線也能成交）。掛太久沒賣掉會退回；定價不能低於賣給商店的價格。二手攤照你到過最深的樓層擺貨：一把你現在用的武器、一件防具、一件飾品，外加一件極品，定時換一批。'],
   ['異端兒', 'B19 以下，偶爾會遇到不攻擊你、甚至開口說話的怪物。你可以放過牠、帶牠離開（擋住追來的怪一分鐘），或者打倒牠。牠們記得對牠們好的人：信任夠了，會送你東西、告訴你樓梯在哪，偶爾還會湊到耳邊說某個地方「後面有縫」；也可以在店家買乾糧／花／圖畫書帶下去交換（蒼晶、祝福石、金核），換到第 3 次牠們會認出你，第 8 次拿到稱號「帶禮物下來的人」。樓層主戰時也會從暗處幫忙。個人信任曾達 5／10 會拿到稱號「地下的朋友」「縫隙那邊的人」（看過的最高信任算）。地面上有人在收購牠們的情報——賣了錢很好，但你提過的那些樓層會安靜兩天（幾乎遇不到牠們）。信任或出賣跨過門檻時，歐拉麗會傳出新聞；見過牠們的人回到地面，偶爾會被找上（包庇會面／協助轉移／拒絕）。當信任或出賣衝到很高時，牠們可能被逼上東區——你要幫忙藏匿、協助圍捕，或袖手旁觀；結局看全城選邊的人數，只動信任／出賣與敘事，不會變成成長捷徑。'],
-  ['遠征', '遠征交給眷族的指揮官安排：每現實約 24 小時，他會主動來問一次要不要去（寄信來，兩天內回地面找他；可以說「這次不去」，他會過兩個世界日再問）；另外每現實約 24 小時，你也可以自己去請他安排一次。除此之外不能自己組團，加入朋友的遠征也算這次的額度（有召集就算召集那次，沒有就算自己請的那次）。眷族裡沒有能帶隊的人時，才由你自己組（算自己請的那次）。冷卻是連續 24 小時，不是遊戲世界日、也不是到午夜就重置。Lv.3 以後可以在眷族頁帶隊遠征：有指揮官時由他依隊伍戰力訂目標——會往戰力估得到的深度推，且每次至少再深數層（不會每次只多一層；單次最多再深 5 層）。遠征不吃個人公會等級門檻（可往更深練手，風險自負；指揮官最多口頭提醒），自己一個人走樓梯時門檻照舊。出發不會電梯直達最深：從上次最深回退約 5 層起清熟路（已知層停留較短），再一層層推到新目標。沒有指揮官、改自己組時，目標仍是比你（或你的遠征）到過最深再深 1–5 層。帶上補給（每份 ₣120，10–200 份）。遠征中藥水用完會從補給拿；補給每個世界小時照隊伍人數吃掉一點（離開太久坐在角落時不吃）。自己回到地面，會在最後到的樓層留下營地（B18、B50 免費，其他地方花 5 份搭臨時營地），下次可以花補給直接回營地。找到目標樓層的樓梯就算抵達：拿到報酬、眷族聲望和兩件裝備（滿包由公會代保管，回地面有空格就會領回），第一個抵達的人名字會留在到達紀錄上。成功抵達 1／5 次分別拿到稱號「遠征的腳印」「遠征課認得的人」。'
+  ['遠征', '遠征交給眷族的指揮官安排：每現實約 24 小時，他會主動來問一次要不要去（寄信來，兩天內回地面找他；可以說「這次不去」，他會過兩個世界日再問）；另外每現實約 24 小時，你也可以自己去請他安排一次。除此之外不能自己組團，加入朋友的遠征也算這次的額度（有召集就算召集那次，沒有就算自己請的那次）。眷族裡沒有能帶隊的人時，才由你自己組（算自己請的那次）。冷卻是連續 24 小時，不是遊戲世界日、也不是到午夜就重置。Lv.3 以後可以在眷族頁帶隊遠征：有指揮官時由他依隊伍戰力訂目標——會往戰力估得到的深度推，且每次至少再深數層（不會每次只多一層；單次最多再深 5 層）。遠征不吃個人公會等級門檻（可往更深練手，風險自負；指揮官最多口頭提醒），自己一個人走樓梯時門檻照舊。出發不會一步直跳最深：從上次最深回退約 5 層起清熟路（已知層停留較短），再一層層推到新目標。沒有指揮官、改自己組時，目標仍是比你（或你的遠征）到過最深再深 1–5 層。帶上補給（每份 ₣120，10–200 份）。遠征中藥水用完會從補給拿；補給每個世界小時照隊伍人數吃掉一點（離開太久坐在角落時不吃）。自己回到地面，會在最後到的樓層留下營地（B18、B50 免費，其他地方花 5 份搭臨時營地），下次可以花補給直接回營地。找到目標樓層的樓梯就算抵達：拿到報酬、眷族聲望和兩件裝備（滿包由公會代保管，回地面有空格就會領回），第一個抵達的人名字會留在到達紀錄上。成功抵達 1／5 次分別拿到稱號「遠征的腳印」「遠征課認得的人」。'
     + '期限是 3 個世界日，約現實 90 分鐘；有延長許可則是 120 分鐘。離線退到安全處後不吃補給，但期限繼續倒數。倒下或逾期，遠征就失敗，剩下的補給拿不回來。遠征的進度跟你自己的進度分開算：遠征時可以直接下到以前遠征到過的最深處，目標也從那裡往下算；遠征結束後，你自己的最深層和探索度照舊，但遠征找到樓梯的那幾層會成為你的地圖，自己一個人走的時候那幾層的樓梯好找一倍。沒到目標但比出發時往下推進過的話，逾期或自己回地面解散時，公會會照推進的層數付一半的報酬（倒下被抬回來的沒有）。'
     + '朋友可以在眷族頁加入你的遠征（最多 4 個人，要到過目標起點往上兩層以內）：補給和營地共用，誰先找到目標的樓梯，全隊一起成功，每個人都拿一份報酬。隊員倒下只有自己離隊；隊長倒下，整支遠征就結束了。前線最多 3 位家人跟你一起打；另外可以帶一支後援隊（人數上限＝4＋眷族家人數的一半，最多 100；出發預設帶滿，名單依等級把高手排前面）：每人補給上限 +10、每小時只吃前線的一半；4 人以上會替你紮營（不花補給）；身邊隊員倒下，等級不比你高超過 1 的後援馬上補上。帶多少人、有多高等級／治療，會直接寫成「戰力約撐到 Bx」並影響小隊數、擋傷與 B19 以後分頭找路。遠征期間他們不在城裡；成功時每人好感 +5，失敗時有人會帶傷回來。出發前還可以選配：乾糧（補給消耗 −25%）、搬運工（補給上限 +50）、帳篷（紮營不花補給）、公會的測繪圖（回營地的補給減半）、信號彈（第一次倒下不算失敗）、延長許可（期限 +1 個世界日）；價錢照目標樓層變貴（約 ×(1＋樓層/15)）。補給和選配的錢先從眷族資金出，不夠再從你身上。帶了後援隊的話，第一次在地下城戰鬥時，後援隊裡指揮最高的人會當指揮官，把大家分成四人一組的小隊，並把你編進其中一隊（優先主攻）。畫面上會標「★你在這」；先鋒小隊擋在前面（約少一半；身邊有前衛時怪也比較少點你），你依所在小隊職責分攤壓力——身邊沒前衛時先鋒會再多擋一截。主攻清周圍的怪（戰果加總；遠征時場上怪也會比較多）、支援邊打邊補所有小隊的血、後備待命換班。指揮夠高、治療有餘韻時，指揮官會讓後備裡的後輩也上去「遊擊」清怪（前線一緊就收回）；編隊時也會依指揮與治療人數多派幾隊主攻，少留乾等的後備。血掉到撤退線時先靠支援撐著回；掉得更深（或沒治療）才叫後備上去喘口氣（指揮越高，抓得越準）；沒人能換就只能硬撐。每個治療都會出手：支援隊的照看全體，其他隊的先補自己隊、自己隊沒事就去幫最危險的那隊。治療的招看等級：急救；Lv.2 起兩隊以上受傷時放群體治癒；支援隊有 Lv.3 以上的治療會展開領域，你也一直回血；Lv.4 起能把倒下的小隊拉起來（復甦）。法師：全體攻擊和防禦提高（看等級最高的那位和指揮，不疊加）；Lv.3 起先鋒快撐不住時張開結界替他擋幾輪。先鋒倒下時，指揮官會叫後備頂上。小隊卡上會寫誰放了什麼招。打樓層主時，先鋒會擋在王前面、主攻從側面砍。所有小隊的狀況在地下城的畫面上一次看得到。第 19 層以後，還站得住的小隊會分頭去找往下的樓梯：每一隊算一個你，小隊越多，找到樓梯越快（第 18 層以前照舊）。第 25 層以後的怪物更兇：出手更快、更常衝著你來、打得更痛——那裡要靠家人的治療把血拉回來。也可以「交給指揮官」：眷族的指揮官看名單（後援的家人、他們的等級、治療有幾個，加上你），判斷這個隊伍大概走得到哪，定好目標、補給和選配，告訴你他的理由；你點頭就出發。他會帶上眷族能下去的人，但人數上限還看他的指揮（越強能帶越多，再被眷族後援上限卡住）；全隊從上次最深回退幾層起清，再推到目標。之後什麼時候往下（每一層先磨練一陣子）、什麼時候圍攻擋路的樓層主、什麼時候撤退，都聽他的；抵達目標後他會帶大家回地面。指揮越高，能帶的人越多、判斷越準；指揮低的人有的太保守、有的太冒進。公會的等級門檻照樣算。指揮官來問的那兩天，上方的「眷族」分頁會亮紅點。Lv.3 以前不能自己帶隊、也不能請指揮官帶頭，但他召集時可以報名跟著走——去哪一層照樣由他判斷，公會的等級門檻也照樣算。'],
   ['神意', '主神每週（7 天）會給你一個任性的要求，在眷族頁看得到：不准倒下、強化種、一趟打很多隻、換不熟的武器、不靠藥水、帶素材回來、幫助受傷的冒險者……每個主神的口味不一樣。失敗了從頭來過，不會被罰；做不完也沒關係，下週換新的。「一趟」和「帶回來」的要回到地面才算數。幫助受傷者：你自己分藥／賣藥都算，家人在地城狩獵時也會幫忙湊；眷族人越多，要幫的人數也越高（約 3～12）。完成拿神意點；同眷族的人在同一層或同遠征一起時，完成多 1 點。累積完成 3 次拿到稱號「聽懂神意的人」，10 次「神意的常客」。點數可換眷族資金、主神給的稱號、刻著主神名字的飾品，或重選最近一個發展能力（鍛冶／調合已做的成品不回收）。'],
   ['地城的生態', '地城會記得你在哪裡獵了多少（所有人一起算）。同一個區域（B3 以下）被獵得越兇，地上的魔石越容易被吃掉：稀有怪物最多變成兩倍，異常事態裡的強化種也變多（其他事態跟著變少）。獵到頂，會出現吃太多魔石的「區域之主」——比強化種強很多，打倒會掉兩件裝備，這一帶也會恢復平靜。區域之主出現時，公會會貼討伐懸賞（只算打倒牠的人；別的眷族也可能搶先）。打倒 1／5 隻分別拿到稱號「趕走過區域之主的人」「壓力的剋星」。酒館裡偶爾會聽到哪裡被獵得太兇；赫爾墨斯眷族每天會收到最熱的幾個區域。不去獵，大約每小時退三分之一。強化種的完整偉業每小時最多 2 次；之後打贏前線的強化種仍能累積少量歷練（見「偉業」）。'],
-  ['護衛委託', '城市頁的懸賞板偶爾會有護衛委託：學者要到某一層記錄 10 分鐘再帶回地面；商人要到指定層守攤趕怪約 6 分鐘（當場完成，不是把貨搭電梯送到里維拉）；救援是到那層找到受傷的冒險者再帶回地面。委託人跟在你身邊，不會打架，怪物有時候會衝向他（膽小的人更容易被盯上）。守攤／記錄／救援回程時怪更常盯他，他也更容易緊張亂跑——亂跑時進度變慢、風險更高。戰術清單可設「委託人 HP <」「有怪在打委託人」；挑釁的怪不會去打他，血低時本能也會優先挑釁（單人護衛也能挑釁）。防禦姿態也能替他擋一部分。正在跟你纏鬥的怪很少轉頭去找他，有隊友一起看著又更少；他挨了一下之後，你會擋到他前面一陣子。要是哪一下會要了他的命，而你還站得穩，你會撲過去替他挨（每趟一次）。他的血少了，你會把身上的藥水分給他。同層的組隊／同遠征朋友可以把護衛交接過去（隊伍卡與橫幅都有按鈕）。他倒下或你倒下就算失敗，公會的評價會掉；平安完成除了錢與評價，學者會給一頁怪物筆記（解鎖弱點）、商人給里維拉熟客木牌（三天九折）、被救的人會塞一瓶高等藥。累積完成 5 趟拿到稱號「可靠的護衛」，15 趟「公會指名的護衛」。一次只能接一個。護衛日委託最多 3 張。'],
+  ['護衛委託', '歐拉麗 › 城市導覽 › 懸賞板偶爾會有護衛委託：學者要到某一層記錄 10 分鐘再帶回地面；商人要到指定層守攤趕怪約 6 分鐘（就地完成，不必押貨送到里維拉）；救援是到那層找到受傷的冒險者再帶回地面。委託人跟在你身邊，不會打架，怪物有時候會衝向對方（膽小的人更容易被盯上）。守攤／記錄／救援回程時怪更常盯上委託人，對方也更容易緊張亂跑——亂跑時進度變慢、風險更高。戰術清單可設「委託人 HP <」「有怪在打委託人」；挑釁的怪不會去打委託人，血低時本能也會優先挑釁（單人護衛也能挑釁）。防禦姿態也能替對方擋一部分。正在跟你纏鬥的怪很少轉頭，有隊友一起看著又更少；委託人挨了一下之後，你會擋到前面一陣子。要是哪一下會致命，而你還站得穩，你會撲過去替對方挨（每趟一次）。委託人血少了，你會分藥水過去。同層的組隊／同遠征朋友可以把護衛交接過去（隊伍卡與橫幅都有按鈕）。委託人倒下或你倒下就算失敗，公會的評價會掉；平安完成除了錢與評價，學者會給一頁怪物筆記（解鎖弱點）、商人給里維拉熟客木牌（三天九折）、被救的人會塞一瓶高等藥。累積完成 5 趟拿到稱號「可靠的護衛」，15 趟「公會指名的護衛」。一次只能接一個。護衛日委託最多 3 張。'],
   ['一週節奏', '世界日曆每七天輪一圈軟主題，頂部「現在」與日曆會寫「今天偏××」與具體好處：護衛日委託最多 3 張；鍛冶委託日公會委託較勤；傳聞日特別種較常出現；里維拉日捐款進度多算一成；神意日完成多 1 點；遠征日補給單價九折；休養日治療院八五折、宴會冷卻少一天。不鎖死玩法，只是今天比較划算做什麼。'],
   ['鍛冶與調合', '升級時的發展能力裡有兩個生產用的：「鍛冶」和「調合」。選了不會變強，但能做別人做不到的事。鍛冶：在商店訂做時改成自己打，工錢只要一半；精品以上能指定屬性（一開始一條，越打越熟能指定更多條），成品刻上你的名字。沒有鍛冶的人也能在訂做時「貼委託」：素材和工錢先交給公會，有鍛冶的人接單打好，東西會轉交給你（兩天沒人接就退回）。接完委託 3／10 張分別拿到稱號「接過委託的鍛冶」「公會指名的鍛冶」。調合：用倉庫裡的素材調藥（抗火藥、抗寒藥、解毒藥、精神藥），帶在身上，到了熔岩層、冰原，或中毒、精神力見底時會自己喝。調過 5／20 次分別拿到稱號「調過藥的人」「迪安凱特認得的藥師」。'],
   ['里維拉的建設', '安全樓層的里維拉是冒險者自己蓋的城鎮。城市頁的「里維拉」可以捐錢、捐素材蓋設施（在地面由公會代收，或人在里維拉）：藥草屋、旅店的新棟、收購站的新秤、倉庫、瞭望塔、懸賞板，蓋好大家都用得到。蓋好的設施在城市頁有營業氣氛；人走進里維拉時也會看到一句現況。每隔幾天，怪物會從嘆息之壁湧上來：這段時間在 B16–18 打倒的怪都算守城；附近的 NPC 冒險者和里維拉的老闆們也會一起擋，中層人多的時候常常守得住，人少時就靠你。守住了有謝禮；沒守住，設施會被毀掉一部分，要再蓋一次。有參與且守住 1／5 次分別拿到稱號「守過里維拉的人」「里維拉信得過的人」。'],
@@ -754,11 +759,11 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['強化與鍛造的境界', '強化到 +3、+6、+9 時，整件裝備會「磨合」「共鳴」「鍛透」：固定數值各 +8%，另外依部位多一條特別加成（裝備詳細裡看得到）。'],
   ['訂做與品階', '商店的「訂做」拿素材和法利請鐵匠打，打出來的可以強化。品階只差附加的屬性，基本數值都一樣：正品沒有、上品 1–2 條、極品 3–4 條、名匠 4 條並刻上名號；品階越高素材越多，極品、名匠還要蒼晶、金核。附加的屬性和數值隨機（鍛冶能指定幾條），越深的配方能出的數值越高。B19 以後的怪物素材能訂做更強的武器、鎧甲、盾和飾品，大約每 8 層一批。'],
   ['蒼晶與金核', '稀有怪、強化種、凶地的怪會留下蒼晶，強化種和牛頭人偶爾留下金核。越深的層一次掉越多顆；訂做極品、名匠品要用，越深的配方要越多顆。'],
-  ['神匠裝備', '紅色的傳說裝備。B1–12 每層一件；深層 B19–50 幾乎每層也各藏一件（對應該層的怪和風景）。每件都有改變打法的被動，外加 4 條依被動流派配好的詞條（約 T1–T2 強度），不能用魔石重洗——舊的神匠進遊戲時會自動補上詞條。同一件已經有了，再撿到會碎成金核。一般怪約 0.04%、稀有怪約 0.2%；掛哪層就刷哪層的神匠。全部紅裝都能進化（見「神匠進化」）。B19 起詞條池也多了魔法威力、精神力、熟練、休息回復，以及暴擊傷害／無視防禦／攻速／減傷能出現的部位。「硬殼」是每一下最多打掉你 12% 最大 HP（進化 10%；競技場較寬）——大招單下會被削，短刀／拳／弓的多段普攻與連擊武技則一段一段過上限，是敏系的對策。樓層主也吃硬殼，但會連擊磨穿（跟黑角同一套 hitCap）。'],
+  ['神匠裝備', '紅色的傳說裝備。B1–12 每層一件；深層 B19–50 幾乎每層也各藏一件（對應該層的怪和風景）。每件都有改變打法的獨特被動，外加 4 條依流派搭配好的詞條，不能用魔石重洗。同一件已經有了，再撿到會碎成金核。一般怪約 0.04%、稀有怪約 0.2%；掛哪層就刷哪層的神匠。全部紅裝都能進化（見「神匠進化」）。B19 起詞條池也多了魔法威力、精神力、熟練、休息回復，以及暴擊傷害／無視防禦／攻速／減傷能出現的部位。「硬殼」效果限制單擊最多削掉 12% 最大 HP（進化後 10%；競技場較寬），能有效防住單發重擊，但短刀／拳／弓的多段普攻與連擊武技會一段一段磨穿；樓層主也吃這套硬殼規則，同樣會靠連擊削血。'],
   ['神匠進化', '到過 B40 後，工房才開放神匠（紅裝）的深層重鍛：用金核／蒼晶／深層素材進化，工錢從千萬起跳（更深來源更貴；鍛冶發展能力半價）。進化後被動改名並解鎖深層效果：暗殺在闇之森仍能半機率觸發、踏光不怕冰原、誘蝶改成選蝶（不塞普通怪、熔岩不多燙）、硬殼在競技場較穩、不退之王疊得更深、斷尾回血更多等。深層區域也會壓未進化的萬用被動——熔岩多烤引怪的人、冰原凍住踏光、闇之森的怪一出現就醒著、競技場潮湧硬殼較難擋完——所以換裝／進化才有動力。'],
   ['換裝方案', '裝備頁可「記住這套」：把現在身上穿的存成方案（最多 6 套）。同一件裝可以掛在多套裡；在地面一鍵「換上」會先卸光再穿回方案裡還在身上或背包的件。戰鬥中不能換。'],
   ['紫裝套裝', 'B40 起會掉「紫裝」（熔灰／霜紋／暮影）：對應熔岩、冰原、闇之森。湊齊二件／四件才有區域答案（減烤、減凍、闇之森怪較不預醒等）。B40+ 也有較穩的灰道／雪蔭／林緣可掛，魔石較薄。'],
-  ['殊勳銘刻', '偏後期的一次性故事成就，全部列在眷族頁總覽。拿齊最多額外 +5 流派點（一般稱號仍不加點）。五條：① 歌利亞討伐傷害貢獻最高；② 第一次走到 B50；③ 一對一贏黑角 5 次；④ 單挑打倒任一深層樓層主（B27／37／49／60：這場只有你進巢、沒有組隊家人、不在遠征）；⑤ 單挑打倒 B60 深淵之瞳（可與④疊加）。舊存檔能確認的（B50、黑角 5 勝）回地面會補發；歌利亞第一／單挑無法回溯。'],
+  ['殊勳銘刻', '偏後期的一次性故事成就，全部列在眷族頁總覽。拿齊最多額外 +5 流派點（一般稱號仍不加點）。五條：① 歌利亞討伐傷害貢獻最高；② 第一次走到 B50；③ 一對一贏黑角 5 次；④ 單挑打倒任一深層樓層主（B27／37／49／60：這場只有你進巢、沒有組隊家人、不在遠征）；⑤ 單挑打倒 B60 深淵之瞳（可與④疊加）。已達成 B50 或黑角 5 勝的冒險者，回地面即會自動刻上。'],
   ['稱號', '稱號是別人記住你的方式，不加能力、不加成長，只是一個名字（殊勳銘刻那幾條例外：各給 1 點流派點，見「殊勳銘刻」）。全部列在眷族頁的總覽。拿法：第一次走到 B50；平安送完 5／15 趟護衛；異端兒對你的信任夠高、或常帶東西下去給牠們；在一對一裡贏黑角 1／5／10 次；神意完成 3／10 次，或用神意點跟主神換一個只有祂會給的稱號；學術交流祭拿第一、參加 3 次；學區的實戰指導打贏老兵、學區祭當 3 次主人、聽過一次發表、平安帶完實習 3／10 趟；里維拉遇襲時有參與且守住 1／5 次；遠征抵達目標 1／5 次；打倒傳聞中的特別種 1／5 隻；把遺落的背包送回地面 1／5 次；鍛冶接完委託 3／10 張；打倒區域之主 1／5 隻；調合 5／20 次；戰爭遊戲／外國戰爭／大亂戰出陣 1／5 次。Lv 升級時神會給的『二つ名』另外列。'],
   ['二つ名與神會', '每 7 個世界日的中午，眾神在巴別塔頂樓開神會，替這段時間升上 Lv.2 以上的冒險者取二つ名（城市的日曆看得到下一次）。從外面來的老手早就有名字；你的眷族裡要是有 Lv.2 以上卻沒名字的人，下一次神會會補上。'],
   ['歐拉麗的冒險者', '城市的日曆看得到全城冒險者的人數和平均等級；名冊的「排行」把冒險者和所有家人一起排（同一級看這一級的偉業進度；剛升級、偉業還很少的人不會靠舊樓層擠到前面），也看得到你前面的人是誰。等級越高，城裡的人看你的眼神也會不一樣。城裡的冒險者也一直在長：點開認識的人看得到他這一級的偉業進度和升級紀錄，三天內升過級的名字旁有「↑升級」；你熟的人（好感 30 以上）快升級時，酒館會先傳出風聲。'],
@@ -780,7 +785,10 @@ const RULES = '<section class="gsec rules"><div class="sech"><b>冒險者須知<
   ['料理、時間', '料理吃了之後，下一趟下地城有效，回到地面就消化掉。世界的一天比現實快得多；伺服器關著的時候，世界的時間也停著。'],
 ].map(([t, d]) => `<details><summary>${t}</summary><div class="small">${d}</div></details>`).join('') + '</section>';
 // 搜尋：標題或內容有關鍵字的才留下，並展開；清空就全部收回
+let bookSub = store('oi_booksub', 'rules'), bookBand = 'all', bookQ = '';
 document.addEventListener('input', (e) => {
+  if (e.target.id === 'shopQ') { shopQ = e.target.value; if (V) renderTab(V); return; }
+  if (e.target.id === 'bookQ') { bookQ = e.target.value; if (V) renderTab(V); return; }
   if (e.target.id !== 'rulesQ') return;
   const q = e.target.value.trim().toLowerCase(), box = e.target.closest('.rules'); let n = 0;
   for (const d of box.querySelectorAll('details')) {
@@ -1037,11 +1045,35 @@ function enhRateC(it, n, b = 0) {
 }
 // 放到 100% 要幾顆祝福石（多放的只是浪費）
 function needB(it, n) { let b = 0; while (b < 40 && enhRateC(it, n, b) < 1 - 1e-9) b++; return b; }
+let forgeFilter = store('oi_fslot', 'all');
+const FORGE_CATS = [['all', '全部'], ['worn', '裝備中'], ['weapon', '武器'], ['armor', '防具'], ['acc', '飾品']];
+const forgeMatch = (x, f) => f === 'all' ? true : f === 'worn' ? !!x.worn : f === 'weapon' ? (x.slot === 'weapon' || x.slot === 'shield') : f === 'acc' ? ['neck', 'ear', 'ring'].includes(x.slot) : !['weapon', 'shield', 'neck', 'ear', 'ring'].includes(x.slot);
 function renderForge(v) {
-  once('forge', [v.invVer, sel, enhN, enhB, v.money, !!v.loc.town, !!CAT, !!(v.mythevo && v.mythevo.open), JSON.stringify(v.mythevo && v.mythevo.list)], () => {
+  once('forge', [v.invVer, sel, enhN, enhB, forgeFilter, v.money, !!v.loc.town, !!CAT, !!(v.mythevo && v.mythevo.open), JSON.stringify(v.mythevo && v.mythevo.list)], () => {
     if (!G || !CAT) { $('tab-forge').innerHTML = '<div class="empty-s">讀取裝備中…</div>'; return; }
     const town = !!v.loc.town, ws = G.ws || {};
     let h = town ? '' : '<div class="note warn">鐵匠的爐火在地面上。</div>';
+    // 強化石快買列：直接放頂端，不再強化到一半捲到底
+    const enhS = CAT.stones && CAT.stones.enh;
+    const stoneOpen = store('oi_fstones', '0') === '1';
+    h += `<section class="gsec forge-top"><div class="row small"><b>強化石</b> <b class="gold">${ws.enh || 0}</b>` +
+      (enhS ? [1, 5, 10].map((n) => `<button class="btn small" data-act="buystone" data-k="enh" data-n="${n}" ${dis(!town || v.money < enhS.cost * n, !town ? '要回到地面才能買' : '法利不夠')}>+${n}（₣${fmt(enhS.cost * n)}）</button>`).join('') : '') +
+      `<span class="dim">祝福石 <b>${ws.bless || 0}</b></span><span class="sp"></span><span class="dim">₣${fmt(v.money)}</span></div>` +
+      `<details data-keep="oi_fstones" ${stoneOpen ? 'open' : ''}><summary class="dim small">買其他石頭（屬性石／洗石／祝福石一覽） <span class="chev"></span></summary>` +
+      Object.entries(CAT.stones).filter(([, s]) => s.cost != null).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div></div><div class="gact">` +
+        [1, 5].map((n) => `<button class="btn small" data-act="buystone" data-k="${k}" data-n="${n}" ${dis(!town || v.money < s.cost * n, !town ? '要回到地面才能買' : '法利不夠')}>${n} 顆 ₣${fmt(s.cost * n)}</button>`).join('') + `</div></div>`).join('') +
+      `</details></section>`;
+    // 魔劍武器修復：有魔劍就直接在工坊就能保養，不必回裝備頁找手風琴
+    const mws = allItems().filter((x) => x.mw);
+    if (mws.length) {
+      h += `<section class="gsec"><div class="sech"><b>魔劍保養</b><span class="dim small">${mws.length} 把</span></div><div class="ilist">` +
+        mws.map((x) => {
+          const m = x.mw, full = m.dur >= m.max;
+          const why = !town ? '要回到地面才能修' : full ? '耐久還是滿的' : v.money < m.fix ? `法利不夠（要 ₣${fmt(m.fix)}）` : '';
+          return `<div class="srow2 irow"><div class="in2"><b class="q-${x.q} qn">${iname(x)}</b> <span class="dim small">${x.worn ? '裝備中・' : ''}耐久 ${m.dur}/${m.max}${m.dur <= 0 ? '（已裂）' : ''}</span></div>` +
+            `<span class="gact">${full ? '<span class="dim small">完好</span>' : `<button class="btn small gold" data-act="mwfix" data-id="${x.id}" ${why ? `disabled title="${esc(why)}"` : ''}>修理 ₣${fmt(m.fix)}</button>`}</span></div>`;
+        }).join('') + '</div></section>';
+    }
     const MEo = v.mythevo || {};
     const ME = MEo.list || [];
     const gate = MEo.gate || 40;
@@ -1072,14 +1104,14 @@ function renderForge(v) {
       }).join('');
       h += '</div></details>';
     }
-    const cand = allItems().filter((x) => x.lim > x.tries || !x.stone);
-    const it = sel && cand.find((x) => x.id === sel);
-    h += `<section class="gsec"><div class="sech"><b>可以處理的裝備</b><span class="dim small">${cand.length}</span><span class="sp"></span><span class="dim small">強化石 ${ws.enh || 0}・₣${fmt(v.money)}</span></div><div class="ilist">`;
-    h += cand.length ? cand.map((x) => irow(x) + (it && it.id === x.id ? forgeDetail(x, v, town, ws) : '')).join('') : '<div class="dim small pempty">現在沒有能強化的裝備。商店貨不能強化；訂做和打怪掉的才行。</div>';
-    h += `</div></section><section class="gsec"><div class="sech"><b>買石頭</b></div>`;
-    h += Object.entries(CAT.stones).filter(([, s]) => s.cost != null).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div></div><div class="gact">` +
-      [1, 5].map((n) => `<button class="btn small" data-act="buystone" data-k="${k}" data-n="${n}" ${dis(!town || v.money < s.cost * n, !town ? '要回到地面才能買' : '法利不夠')}>${n} 顆 ₣${fmt(s.cost * n)}</button>`).join('') + `</div></div>`).join('');
-    h += '</section>';
+    const candAll = allItems().filter((x) => x.lim > x.tries || !x.stone);
+    const cand = candAll.filter((x) => forgeMatch(x, forgeFilter));
+    const it = sel && candAll.find((x) => x.id === sel);
+    h += `<section class="gsec"><div class="sech"><b>可以處理的裝備</b><span class="dim small">${cand.length}/${candAll.length}</span></div>`;
+    h += `<div class="chips">${FORGE_CATS.map(([k, n]) => { const c = candAll.filter((x) => forgeMatch(x, k)).length; return `<button class="chip ${forgeFilter === k ? 'on' : ''}" data-fslot="${k}" ${!c && k !== 'all' ? 'disabled' : ''}>${n}<i>${c}</i></button>`; }).join('')}</div>`;
+    h += `<div class="ilist">`;
+    h += cand.length ? cand.map((x) => irow(x) + (it && it.id === x.id ? forgeDetail(x, v, town, ws) : '')).join('') : `<div class="dim small pempty">${candAll.length ? '這個分類沒有可強化的裝備。' : '現在沒有能強化的裝備。商店貨不能強化；訂做和打怪掉的才行。'}</div>`;
+    h += `</div></section>`;
     const page = $('tab-forge'), top = page.scrollTop;
     page.innerHTML = h; page.scrollTop = top;
   });
@@ -1089,15 +1121,16 @@ function forgeDetail(it, v, town, ws) {
     <div class="dim small">${esc(subN(it))}・${srcN(it)}${it.worn ? '・裝備中' : ''}</div>${attrBlock(it)}`;
   if (it.lim > it.tries) {
     const hb = ws.bless || 0, nb = needB(it, enhN); if (enhB > hb) enhB = hb; if (enhB > nb) enhB = nb; const r = Math.round(enhRateC(it, enhN, enhB) * 100), okN = (ws.enh || 0) >= enhN, okM = v.money >= it.cost;
+    const shortN = Math.max(0, enhN - (ws.enh || 0)), enhCost = (CAT.stones && CAT.stones.enh && CAT.stones.enh.cost) || 0;
     h += `<div class="cmph">強化 <span class="dim">第 ${it.tries + 1}/${it.lim} 次・工錢 ₣${fmt(it.cost)}</span></div>
       <div class="row"><span class="small">放幾顆強化石</span><button class="btn small" data-enhn="-1" ${dis(enhN <= 1, '最少 1 顆')}>−</button><b>${enhN}</b><button class="btn small" data-enhn="1" ${dis(enhN >= 10, '最多 10 顆')}>＋</button><span class="dim small">有 ${ws.enh || 0}</span><span class="sp"></span><span>成功率 <b class="${r >= 80 ? 'up' : r < 50 ? 'down' : ''}">${r}%</b></span></div>
       ${hb ? `<div class="row"><span class="small">放幾顆祝福石</span><button class="btn small" data-enhb="-1" ${dis(enhB <= 0, '已經是 0 顆')}>−</button><b>${enhB}</b><button class="btn small" data-enhb="1" ${dis(enhB >= hb || enhB >= nb, enhB >= nb ? '已經 100% 了' : '祝福石不夠')}>＋</button><button class="btn small" data-enhb="all" ${dis(enhB >= Math.min(hb, nb), enhB >= nb ? '已經 100% 了' : '祝福石不夠')}>${hb >= nb ? '放到 100%' : '全放'}</button><span class="dim small">有 ${hb}・每顆 +5%</span></div>` : ''}
-      ${!okN ? '<div class="note warn">強化石不夠（下面可以買）。</div>' : !okM ? '<div class="note warn">工錢不夠。</div>' : ''}
+      ${!okN ? `<div class="note warn row"><span>強化石還差 ${shortN} 顆。</span>${enhCost ? `<button class="btn small" data-act="buystone" data-k="enh" data-n="${shortN}" ${dis(!town || v.money < enhCost * shortN, !town ? '要回到地面才能買' : '法利不夠')}>立刻補買 ${shortN} 顆（₣${fmt(enhCost * shortN)}）</button>` : ''}</div>` : !okM ? '<div class="note warn">工錢不夠。</div>' : ''}
       <div class="dirs">${it.dirs.map((d) => `<button class="btn" data-act="enhance" data-id="${it.id}" data-dir="${d}" ${dis(!town || !okN || !okM, !town ? '要回到地面才能強化' : !okN ? '強化石不夠' : '工錢不夠')}><b>${esc(CAT.dirs[d].n)}</b><small>${esc(CAT.dirs[d].t)}</small></button>`).join('')}</div>`;
   } else h += '<div class="dim small">強化次數用完了。</div>';
   h += '<div class="cmph">魔石</div>';
   if (it.stone) h += `<div class="dim small">${esc(it.stone)}</div>`;
-  else h += Object.entries(CAT.stones).filter(([k, s]) => k !== 'enh' && k !== 'bless' && (s.cost != null || ws[k] > 0)).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div>${s.pick && it.lines.length ? `<select class="small" data-stoneli="${k}" data-sid="${it.id}">${it.lines.map((l, i) => `<option value="${i}" ${stoneLi[it.id + ':' + k] === i ? 'selected' : ''}>${esc(l.t)}</option>`).join('')}</select>` : ''}</div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${dis(!town || !(ws[k] > 0) || (s.pick && !it.lines.length), !town ? '要回到地面才能用' : !(ws[k] > 0) ? `沒有${s.n}${s.cost != null ? '（下面可以買）' : ''}` : '沒有額外屬性')}>用</button></div></div>`).join('');
+  else h += Object.entries(CAT.stones).filter(([k, s]) => k !== 'enh' && k !== 'bless' && (s.cost != null || ws[k] > 0)).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div>${s.pick && it.lines.length ? `<select class="small" data-stoneli="${k}" data-sid="${it.id}">${it.lines.map((l, i) => `<option value="${i}" ${stoneLi[it.id + ':' + k] === i ? 'selected' : ''}>${esc(l.t)}</option>`).join('')}</select>` : ''}</div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${dis(!town || !(ws[k] > 0) || (s.pick && !it.lines.length), !town ? '要回到地面才能用' : !(ws[k] > 0) ? `沒有${s.n}${s.cost != null ? '（上方可展開買石頭）' : ''}` : '沒有額外屬性')}>用</button></div></div>`).join('');
   return h + '</div>';
 }
 function filterHtml() {
@@ -1113,7 +1146,7 @@ function gearRow(g, right) {
   return `<div class="grow"><div><b>${esc(g.n)}</b><div class="dim small">${esc(g.line || '')}</div></div><div class="gact">${right}</div></div>`;
 }
 // ---------------- 商店：跟身上的比較（跟裝備頁同一套比較表；戰鬥數值由 previewAll 的 shop 一起算）----------------
-let shopSel = null, shopSlot = store('oi_sslot', 'all'), shopSub = store('oi_ssub', 'all'), shopForm = store('oi_sform', 'all'); // shopSub：武器再按種類分；shopForm：再按型（R2）
+let shopSel = null, shopSlot = store('oi_sslot', 'weapon'), shopSub = store('oi_ssub', 'all'), shopForm = store('oi_sform', 'all'), shopQ = '', shopReady = store('oi_sready', '0') === '1'; // 預設只列武器，不再一次吐 156 行
 const craftQ = {}; // 每件配方選的品質
 const craftP = {}; // 鍛冶：每件配方指定的屬性
 document.addEventListener('change', (e) => { const s = e.target.closest && e.target.closest('[data-spk]'); if (!s) return; const a = craftP[s.dataset.spk] || (craftP[s.dataset.spk] = []); a[+s.dataset.spi] = s.value; if (V) renderTab(V); });
@@ -1167,11 +1200,20 @@ function shopRow(g, v, town) {
   }
   return h;
 }
+function shopCanMake(g, v) {
+  if (g.src === 'shop') return v.money >= g.cost;
+  const cq = craftQ[g.k] || 'plain', CN = (CAT.craftNeed && CAT.craftNeed[g.k] && CAT.craftNeed[g.k][cq]) || { need: g.need, cost: g.cost };
+  const cost = v.smith ? Math.round(CN.cost * .5) : CN.cost;
+  return v.money >= cost && Object.entries(CN.need).every(([n, q]) => (v.mats[n] || 0) >= q);
+}
 function renderShop(v) {
   const town = !!v.loc.town;
-  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, shopSub, shopForm, !!CAT, !!G, JSON.stringify(craftQ), JSON.stringify(craftP), v.smith, v.mixv, v.od], () => {
+  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, shopSub, shopForm, shopQ, shopReady, !!CAT, !!G, JSON.stringify(craftQ), JSON.stringify(craftP), v.smith, v.mixv, v.od], () => {
     if (!CAT || !G) { $('tab-shop').innerHTML = '<div class="empty-s">讀取商品中…</div>'; return; }
-    const L = CAT.gear.filter((x) => x.src === 'shop' || x.src === 'craft');
+    const qLow = shopQ.trim().toLowerCase();
+    const L = CAT.gear.filter((x) => (x.src === 'shop' || x.src === 'craft')
+      && (!shopReady || shopCanMake(x, v))
+      && (!qLow || x.n.toLowerCase().includes(qLow) || (x.line || '').toLowerCase().includes(qLow) || Object.keys(x.need || {}).some((m) => m.toLowerCase().includes(qLow))));
     const cnt = (s) => L.filter((x) => s === 'all' || x.slot === s).length;
     let h = town ? '' : '<div class="note warn">店都在地面上。</div>';
     if (v.smith) h += `<div class="small dim">鍛冶：打過 ${v.smith.n} 件・能指定 ${v.smith.picks} 條${v.smith.next ? `（打到 ${v.smith.next} 件能多一條）` : ''}。工錢只要一半。</div>`;
@@ -1191,22 +1233,27 @@ function renderShop(v) {
           <span class="gact"><button class="btn small" data-mix="${R.k}" ${why ? `disabled title="${why}"` : ''}>調 ${R.out} 瓶 ₣${fmt(R.cost)}</button></span></div>`;
       }).join('') + '</div></section>';
     }
-    h += `<div class="chips">${['all', ...CAT.slots].map((s) => `<button class="chip ${shopSlot === s ? 'on' : ''}" data-sslot="${s}">${s === 'all' ? '全部' : esc(SN(s))}<i>${cnt(s)}</i></button>`).join('')}</div>`;
+    h += `<div class="row small"><input id="shopQ" type="search" class="winp" placeholder="找裝備名／素材…" value="${esc(shopQ)}" aria-label="搜尋商店裝備"><button class="chip ${shopReady ? 'on' : ''}" data-sready="1">只看買得起／做得出來</button></div>`;
+    h += `<div class="chips">${['weapon', ...CAT.slots.filter((s) => s !== 'weapon'), 'all'].map((s) => `<button class="chip ${shopSlot === s ? 'on' : ''}" data-sslot="${s}">${s === 'all' ? '全部' : esc(SN(s))}<i>${cnt(s)}</i></button>`).join('')}</div>`;
     // 武器：再按種類分（短刀、短劍、大劍、長槍）
     const WO = Object.keys(CAT.wtype || {}), subs = [...new Set(L.filter((x) => x.slot === 'weapon').map((x) => x.sub))].filter(Boolean).sort((a, b) => WO.indexOf(a) - WO.indexOf(b)); // 照武器種類的順序（法杖最後）
     if (shopSlot === 'weapon' && subs.length > 1) h += `<div class="chips subchips">${['all', ...subs].map((s) => `<button class="chip ${shopSub === s ? 'on' : ''}" data-ssub="${s}">${s === 'all' ? '全部武器' : esc(CAT.wtype[s] || s)}<i>${L.filter((x) => x.slot === 'weapon' && (s === 'all' || x.sub === s)).length}</i></button>`).join('')}</div>`;
     // 型（R2）：選了某種武器才出現；只列有東西的型
     const FL = shopSlot === 'weapon' && shopSub !== 'all' ? ((CAT.wform || {})[shopSub] || []).filter(([k]) => L.some((x) => x.slot === 'weapon' && x.sub === shopSub && x.form === k)) : [];
     if (FL.length > 1) h += `<div class="chips subchips formchips">${[['all', '全部'], ...FL].map(([k, n]) => `<button class="chip ${shopForm === k ? 'on' : ''}" data-sform="${k}">${esc(n)}<i>${L.filter((x) => x.slot === 'weapon' && x.sub === shopSub && (k === 'all' || x.form === k)).length}</i></button>`).join('')}</div>`;
+    let shown = 0;
     for (const slot of CAT.slots) {
       if (shopSlot !== 'all' && shopSlot !== slot) continue;
       const S = L.filter((x) => x.slot === slot && (slot !== 'weapon' || shopSlot !== 'weapon' || shopSub === 'all' || (x.sub === shopSub && (shopForm === 'all' || x.form === shopForm)))); if (!S.length) continue;
+      shown += S.length;
       const cur = G.eq[slot];
       h += `<section class="gsec"><div class="sech"><b>${esc(SN(slot))}</b><span class="dim small">身上：${cur ? `<span class="q-${cur.q} qn">${iname(cur)}</span>` : '（空）'}</span></div><div class="ilist">`;
       h += S.map((g, i) => [g, i]).sort((a, b) => gearFl(a[0]) - gearFl(b[0]) || a[1] - b[1]).map(([g]) => shopRow(g, v, town)).join('') + '</div></section>';
     }
-    const page = $('tab-shop'), top = page.scrollTop;
+    if (!shown) h += `<div class="empty-s">這個條件下沒有商品。${shopReady || shopQ ? '<button class="btn small" data-sreset="1">清除篩選</button>' : ''}</div>`;
+    const page = $('tab-shop'), top = page.scrollTop, foc = document.activeElement && document.activeElement.id === 'shopQ';
     page.innerHTML = h; page.scrollTop = top;
+    if (foc && $('shopQ')) { const q = $('shopQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
     shopLive(true);
   });
 }
@@ -1242,7 +1289,7 @@ function renderTab0(v) {
   if (tab === 'gear') { renderGearTab(v); pvSync(v); }
   else if (tab === 'forge') renderForge(v);
   else if (tab === 'shop') { renderShop(v); pvSync(v); }
-  if (tab === 'tactic') once('tactic', [v.tactic, v.potCost, G && G.filter, v.race], () => {
+  if (tab === 'tactic') once('tactic', [v.tactic, v.potCost, v.race], () => {
     const t = v.tactic, page = $('tab-tactic'), top = page.scrollTop;
     const mc = t.monCap | 0;
     page.innerHTML = `<section class="gsec"><div class="sech"><b>生存設定</b></div>
@@ -1258,12 +1305,10 @@ function renderTab0(v) {
       <div class="dim small">更新恩惠時只加能力、不升級。想升的時候再到主神那裡說一聲。</div>${v.races ? `
       <div class="slider"><label for="tRace">種族</label><select id="tRace">${v.races.map((r) => `<option value="${r.k}">${esc(r.n)}（${esc(raceGrow(r.g))}）</option>`).join('')}</select> <button class="btn" id="tRaceGo">就是這個</button></div>
       <div class="dim small" id="tRaceD">${esc(v.races[0].d)}</div>` : `<div class="dim small">種族：${esc(v.raceN || '')}</div>`}</section>
-      <section class="gsec"><div class="sech"><b>戰術清單</b></div>
-      <div class="small">每次輪到你出手要做什麼（撤退、武技、魔法…）在「戰術清單」裡排：從上往下檢查，第一條成立的就做。</div>
-      <div><button class="btn" data-tabgo="arts" data-axgo="gam">編輯戰術清單 ›</button></div></section>` + filterHtml();
+      <section class="gsec"><div class="sech"><b>戰術與篩選</b></div>
+      <div class="small">每次輪到你出手要做什麼（撤退、武技、魔法…）在「戰術清單」裡排；裝備自動拾取規則在「掉落篩選」。</div>
+      <div class="row"><button class="btn" data-tabgo="arts" data-axgo="gam">編輯戰術清單 ›</button><button class="btn" data-tabgo="lootf">掉落篩選 ›</button></div></section>`;
     page.scrollTop = top;
-    for (const x of page.querySelectorAll('[data-fs]')) x.onchange = () => cmd('filter', { grid: { [x.dataset.fs]: { [x.dataset.fq]: x.checked } } });
-    if ($('fMin')) $('fMin').onchange = () => cmd('filter', { minF: Math.max(0, Math.min(CAT.maxFloor, Math.floor(+$('fMin').value || 0))) });
     const upd = () => { $('tEngV').textContent = $('tEng').value + '%'; const n = +$('tMon').value; $('tMonV').textContent = n ? n + ' 隻' : '不限'; };
     const commit = () => cmd('tactic', { potAt: +$('tPot').value, engageAt: +$('tEng').value, monCap: +$('tMon').value, stopNoPot: $('tStop').checked, mino: $('tMino').value });
     $('tMino').onchange = commit;
@@ -1273,6 +1318,13 @@ function renderTab0(v) {
     $('tMon').oninput = upd; $('tMon').onchange = commit;
     $('tPot').oninput = () => { $('tPotV').textContent = $('tPot').value + '%'; }; $('tPot').onchange = commit;
     $('tStop').onchange = commit;
+  });
+  else if (tab === 'lootf') once('lootf', [G && G.filter, !!CAT], () => {
+    const page = $('tab-lootf'), top = page.scrollTop;
+    page.innerHTML = filterHtml() || '<div class="empty-s">讀取篩選設定中…</div>';
+    page.scrollTop = top;
+    for (const x of page.querySelectorAll('[data-fs]')) x.onchange = () => cmd('filter', { grid: { [x.dataset.fs]: { [x.dataset.fq]: x.checked } } });
+    if ($('fMin')) $('fMin').onchange = () => cmd('filter', { minF: Math.max(0, Math.min(CAT.maxFloor, Math.floor(+$('fMin').value || 0))) });
   });
   else if (tab === 'quest' && CAT) once('quest', [v.quest, v.tp, v.tpUsed, !!v.loc.town], () => {
     const q = v.quest, town = !!v.loc.town;
@@ -1285,7 +1337,7 @@ function renderTab0(v) {
       : '<div class="dim small pempty">公會的任務都做完了。城市分頁的懸賞板每天都有新的委託；也可以去做護衛或神意。</div>';
     h += `</section><section class="gsec"><div class="sech"><b>流派點數</b><span class="dim small">剩 <b class="${v.tp > 0 ? 'gold' : ''}">${v.tp}</b> 點・已用 ${v.tpUsed} 點</span></div>
       <div class="small">任務給的點數、每次升級的 2 點，以及殊勳銘刻（最多 +5），拿去點「流派樹」：盾衛、刺客、狂戰士、魔法劍士、詠唱者、遊俠、祈禱師（回血、加速、聖域，組隊時最有用）。節點會改變打法，不只是加數字。</div>
-      <div><button class="btn ${v.tp > 0 ? 'gold' : ''}" data-tabgo="arts" data-axgo="sty">點流派 ›</button></div></section>`;
+      <div class="row"><button class="btn ${v.tp > 0 ? 'gold' : ''}" data-tabgo="arts" data-axgo="sty">點流派 ›</button><button class="btn" data-tabgo="city" data-wsub="bounty">公會懸賞・護衛・求救 ›</button></div></section>`;
     $('tab-quest').innerHTML = h;
   });
   else if (tab === 'sess') once('sess', [Math.floor(Date.now() / 2000), !!v.sess, v.sess?.artsMoment, v.sess?.artUses], () => {
@@ -1300,19 +1352,41 @@ function renderTab0(v) {
       <span>受到傷害</span><span>${fmt(s.taken)}<i>每秒 ${(s.taken / Math.max(1, s.secs)).toFixed(1)}</i></span>
       <span>倒下</span><span class="${s.faints ? 'down' : ''}">${s.faints} 次</span></div></section>` + sessionArts(s);
   });
-  else if (tab === 'book') once('book', v.book, () => {
+  else if (tab === 'book') once('book', [v.book, bookSub, bookBand, bookQ], () => {
     // 特性和弱點：打倒 5 隻以上才寫得出來（樣式和戰鬥卡一樣）
     const bookTr = (b) => !b.tags ? (b.kills ? '<span class="dim">？</span>' : '') : (b.tags.length + b.weak.length + b.res.length ? '' : '<span class="dim">—</span>') + '<span class="btr">' + [...b.tags.map((t) => `<span>${esc(t)}</span>`),
       b.weak.length ? `<span class="mw">弱${esc(b.weak.join(''))}</span>` : '', b.res.length ? `<span class="mr">抗${esc(b.res.join(''))}</span>` : ''].join('') + '</span>';
     const seen = v.book.filter((b) => b.kills).length, fl = (b) => !b.fl.length ? '不定' : `B${b.fl[0]}${b.fl.length > 1 ? '–' + b.fl.at(-1) : ''}`;
-    // 怪物表常常重畫（打倒一隻就變）；冒險者須知只畫一次，展開的條目和搜尋字才不會被收掉
-    if (!$('bookMon')) $('tab-book').innerHTML = `<div id="bookMon"></div>${RULES}`;
-    $('bookMon').innerHTML = `<section class="gsec"><div class="sech"><b>怪物手冊</b><span class="dim small">見過 ${seen}/${v.book.length} 種</span></div>
-      <div class="dim small">沒打倒過的怪，冊子上只有一團影子；打倒五隻以上，才記得清牠的習性和弱點。</div>
-      <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">危險度</th><th>出沒</th><th class="n">擊倒</th><th>特性</th><th>素材</th></tr></thead><tbody>` +
-      v.book.map((b) => b.kills
-        ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">${fmt(b.kills)}</td><td>${bookTr(b)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
-        : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td></td><td>？？？</td></tr>`).join('') + `</tbody></table></div></section>`;
+    if (!$('bookNav')) $('tab-book').innerHTML = `<div id="bookNav" class="chips book-bar"></div><div id="bookRules">${RULES}</div><div id="bookMon" hidden></div>`;
+    $('bookNav').innerHTML = `<button class="chip ${bookSub === 'rules' ? 'on' : ''}" data-bsub="rules">冒險者須知</button><button class="chip ${bookSub === 'mon' ? 'on' : ''}" data-bsub="mon">怪物手冊<i>${seen}/${v.book.length}</i></button>`;
+    $('bookRules').hidden = bookSub !== 'rules';
+    $('bookMon').hidden = bookSub !== 'mon';
+    if (bookSub === 'mon') {
+      const BANDS = [['all', '全部'], ['up', '上層 B1–12'], ['mid', '中層 B13–24'], ['low', '下層 B25–36'], ['deep', '深層 B37–50'], ['unmap', '無圖 B51–70'], ['rare', '稀有・樓層主'], ['seen', '已見過']];
+      const inBand = (b, k) => {
+        if (k === 'all') return true;
+        if (k === 'seen') return b.kills > 0;
+        if (k === 'rare') return !!b.rare || !b.fl.length;
+        const f0 = b.fl[0] || 0;
+        if (k === 'up') return f0 >= 1 && f0 <= 12;
+        if (k === 'mid') return f0 >= 13 && f0 <= 24;
+        if (k === 'low') return f0 >= 25 && f0 <= 36;
+        if (k === 'deep') return f0 >= 37 && f0 <= 50;
+        if (k === 'unmap') return f0 >= 51;
+        return true;
+      };
+      const q = bookQ.trim().toLowerCase();
+      const rows = v.book.filter((b) => inBand(b, bookBand) && (!q || (b.kills && (b.n.toLowerCase().includes(q) || b.drops.some((d) => d.toLowerCase().includes(q)))) || fl(b).toLowerCase().includes(q)));
+      const foc = document.activeElement && document.activeElement.id === 'bookQ';
+      $('bookMon').innerHTML = `<section class="gsec"><div class="sech"><b>怪物手冊</b><span class="dim small">見過 ${seen}/${v.book.length} 種・顯示 ${rows.length}</span><span class="sp"></span><input id="bookQ" type="search" class="winp" placeholder="找怪名／素材／層…" value="${esc(bookQ)}" aria-label="搜尋怪物手冊"></div>
+        <div class="chips">${BANDS.map(([k, n]) => `<button class="chip ${bookBand === k ? 'on' : ''}" data-bband="${k}">${n}</button>`).join('')}</div>
+        <div class="dim small">沒打倒過的怪，冊子上只有一團影子；打倒五隻以上，才記得清牠的習性和弱點。</div>
+        <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">危險度</th><th>出沒</th><th class="n">擊倒</th><th>特性</th><th>素材</th></tr></thead><tbody>` +
+        (rows.length ? rows.map((b) => b.kills
+          ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">${fmt(b.kills)}</td><td>${bookTr(b)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
+          : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td></td><td>？？？</td></tr>`).join('') : '<tr><td colspan="6" class="dim small">這個條件下沒有符合的怪物。</td></tr>') + `</tbody></table></div></section>`;
+      if (foc && $('bookQ')) { const inp = $('bookQ'); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    }
   });
 }
 
@@ -1327,7 +1401,7 @@ $('tabs').onclick = (e) => {
   subtabs();
   { const n = $('tabs'), l = b.offsetLeft - n.offsetLeft; if (l < n.scrollLeft || l + b.offsetWidth > n.scrollLeft + n.clientWidth) n.scrollTo({ left: l - 24, behavior: 'smooth' }); }
   for (const p of document.querySelectorAll('.tabpage')) p.hidden = p.id !== 'tab-' + tab;
-  for (const k of ['tactic', 'sess', 'book', 'gear', 'shop', 'forge', 'quest']) delete keys[k];
+  for (const k of ['tactic', 'lootf', 'sess', 'book', 'gear', 'shop', 'forge', 'quest']) delete keys[k];
   for (const k in keys) if (k.startsWith('x_')) delete keys[k];
   if (V) renderTab(V);
 };
@@ -1340,6 +1414,11 @@ document.body.addEventListener('click', (e) => {
   const ii = e.target.closest('[data-item]'); if (ii && !e.target.closest('button')) { pickItem(ii.dataset.item); return; }
   const sb = e.target.closest('[data-ssub]'); if (sb) { shopSub = sb.dataset.ssub; keep('oi_ssub', shopSub); shopForm = 'all'; keep('oi_sform', 'all'); shopSel = null; if (V) renderTab(V); return; }
   const sf = e.target.closest('[data-sform]'); if (sf) { shopForm = sf.dataset.sform; keep('oi_sform', shopForm); shopSel = null; if (V) renderTab(V); return; }
+  const fs_ = e.target.closest('[data-fslot]'); if (fs_) { forgeFilter = fs_.dataset.fslot; keep('oi_fslot', forgeFilter); if (V) renderTab(V); return; }
+  const bs_ = e.target.closest('[data-bsub]'); if (bs_) { bookSub = bs_.dataset.bsub; keep('oi_booksub', bookSub); if (V) renderTab(V); return; }
+  const bb_ = e.target.closest('[data-bband]'); if (bb_) { bookBand = bb_.dataset.bband; if (V) renderTab(V); return; }
+  const sr_ = e.target.closest('[data-sready]'); if (sr_) { shopReady = !shopReady; keep('oi_sready', shopReady ? '1' : '0'); if (V) renderTab(V); return; }
+  const srs = e.target.closest('[data-sreset]'); if (srs) { shopReady = false; keep('oi_sready', '0'); shopQ = ''; shopSlot = 'all'; keep('oi_sslot', 'all'); if (V) renderTab(V); return; }
   const ss = e.target.closest('[data-sslot]'); if (ss) { shopSlot = ss.dataset.sslot; keep('oi_sslot', shopSlot); shopSel = null; if (V) renderTab(V); return; }
   const sg = e.target.closest('[data-sg]'); if (sg && (!e.target.closest('button') || e.target.closest('.x'))) { shopSel = shopSel === sg.dataset.sg ? null : sg.dataset.sg; if (V) renderTab(V); return; }
   const ch = e.target.closest('[data-islot]'); if (ch) { invSlot = ch.dataset.islot; if (V) renderTab(V); return; }
@@ -1420,6 +1499,8 @@ document.addEventListener('change', (e) => {
 // <details data-keep="…">：記住展開或收合
 document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.keep; if (k) keep(k, e.target.open ? '1' : '0'); }, true);
 document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openQJ(); return; }
+  if (e.key === 'Escape' && $('qjModal') && !$('qjModal').hidden) { closeQJ(); return; }
   if (e.key === 'Escape' && sel && (tab === 'gear' || tab === 'forge')) { sel = null; if (V) renderTab(V); return; }
   if (e.key === 'Escape' && shopSel && tab === 'shop') { shopSel = null; if (V) renderTab(V); return; }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-item],[data-eqslot],[data-sg],.rt[data-go]')) { e.preventDefault(); e.target.click(); return; }
@@ -1432,8 +1513,14 @@ $('huntBtn').onclick = () => V && cmd('hunt', { on: !V.hunt });
 // OI.tab(k, 名稱, fn(v, el))：加一個分頁；OI.always(fn(v, m))：每次更新都呼叫（橫幅、彈窗）
 // once 的 key 請用 'x_' 開頭，換分頁時會清掉
 const EXT = { tabs: {}, always: [] };
-// 分頁群組：子頁的按鈕不放在上面那排，改在群組頁的上方切換（例：商店底下有二手攤、寄賣所）
-const TAB_GROUPS = { act: [['act', '行動'], ['sess', '本趟'], ['quest', '任務']], shop: [['shop', '商店'], ['bt', '二手攤'], ['mk', '寄賣所']] };
+// 6 個精簡主分頁：冒險｜角色｜商業｜眷族｜歐拉麗｜設定手冊
+const TAB_GROUPS = {
+  act: [['act', '現場'], ['sess', '本趟'], ['quest', '任務']],
+  gear: [['gear', '裝備'], ['forge', '工坊'], ['arts', '戰技與流派']],
+  shop: [['shop', '裝備訂做'], ['cshop', '街區店家'], ['bt', '二手攤'], ['mk', '寄賣所'], ['cmkt', '素材行情']],
+  world: [['world', '世界動態'], ['city', '城市導覽']],
+  tactic: [['tactic', '戰鬥生存'], ['lootf', '掉落篩選'], ['book', '手冊圖鑑']],
+};
 const tabHead = (k) => Object.keys(TAB_GROUPS).find((g) => TAB_GROUPS[g].some(([x]) => x === k)) || k;
 function subtabs() {
   const el = $('subtabs'), g = TAB_GROUPS[tabHead(tab)];
@@ -1443,7 +1530,7 @@ function subtabs() {
 }
 document.addEventListener('click', (e) => { const s = e.target.closest('[data-subtab]'); if (!s) return; const b = $('tabs').querySelector(`[data-tab=${s.dataset.subtab}]`); if (b) b.click(); });
 window.OI = {
-  uiErr: (w, e) => uiErr(w, e), lvb, $, esc, fmt, dis, cmd, once, keys, RANKS, STATN, STATE, toast: (s) => toast(s), float,
+  uiErr: (w, e) => uiErr(w, e), lvb, $, esc, fmt, dis, cmd, once, keys, RANKS, STATN, STATE, junkInfo, tabHead, toast: (s) => toast(s), float,
   // 給其他分頁用：一件裝備（itemView 的格式）跟身上同欄位的比較表
   cmpBox(it) { if (!G || !CAT) return ''; const t = cmpTarget(it, false); return `<div class="gcmp"><div class="cmpsec"><div class="cmph">${t.cur ? `屬性 <span class="dim">vs 身上的${esc(SN(t.slot))}「${esc(t.cur.n)}」</span>` : `屬性 <span class="dim">（${esc(SN(t.slot))}目前是空的）</span>`}</div>${attrCmp(it, t)}</div></div>` + equipNotes(it, false).map(([k, s2]) => `<div class="note ${k}">${esc(s2)}</div>`).join(''); },
   get V() { return V; }, get CAT() { return CAT; }, get G() { return G; }, get curTab() { return tab; },
@@ -1464,15 +1551,103 @@ window.OI = {
 let toastT = 0;
 function toast(s) { const t = $('toast'); t.textContent = s; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 2500); }
 
+// ---------------- 全域快速搜尋跳轉（Ctrl+K / 🔍）----------------
+const QJ_DESTS = [
+  { n: '冒險 › 現場', k: '戰鬥 行動 回城 路線 藥水 魔石 主神 下地城', go: () => goTab('act') },
+  { n: '冒險 › 本趟統計', k: '本趟 傷害 收益 每小時 倒下 戰技統計', go: () => goTab('sess') },
+  { n: '冒險 › 公會任務', k: '任務 主線 流派點數', go: () => goTab('quest') },
+  { n: '角色 › 裝備與倉庫', k: '裝備 背包 換裝 方案 素材 倉庫 能力 數值', go: () => goTab('gear') },
+  { n: '角色 › 鍛造工坊', k: '工坊 強化 祝福石 屬性石 神匠 進化 魔劍 修理 保養', go: () => goTab('forge') },
+  { n: '角色 › 戰技：出招戰術', k: '戰術 出招 清單 保留 精神力 自動施法', go: () => { goTab('arts'); axGo('gam'); } },
+  { n: '角色 › 戰技：武技', k: '武技 熟練 招式', go: () => { goTab('arts'); axGo('art'); } },
+  { n: '角色 › 戰技：魔法與魔導書店', k: '魔法 魔導書 書架 咒文 抽書 詠唱', go: () => { goTab('arts'); axGo('mag'); } },
+  { n: '角色 › 戰技：流派樹與組合', k: '流派 天賦 分支 組合技 重置 盾衛 刺客 狂戰士 魔劍士 詠唱 遊俠 祈禱師', go: () => { goTab('arts'); axGo('sty'); } },
+  { n: '商業 › 裝備訂做與調合', k: '商店 裝備 買 武器 防具 飾品 訂做 鍛冶 委託 調合', go: () => goTab('shop') },
+  { n: '商業 › 街區店家（料理／高等藥／魔劍／鍛冶神）', k: '店家 料理 吃飯 豐饒的女主人 迪安凱特 高等回復藥 赫菲斯托斯 魔劍 鍛冶', go: () => goTab('cshop') },
+  { n: '商業 › 二手攤', k: '二手攤 撿漏 裝備', go: () => goTab('bt') },
+  { n: '商業 › 寄賣所', k: '寄賣 拍賣 玩家交易 掛單', go: () => goTab('mk') },
+  { n: '商業 › 素材行情（直接賣出）', k: '市場 行情 素材 漲價 賣素材 收購價', go: () => goTab('cmkt') },
+  { n: '眷族 › 總覽與神意', k: '眷族 主神 神意 捐款 稱號 二つ名 殊勳銘刻 指揮官', go: () => OI.goWorld?.('fam', 'home') },
+  { n: '眷族 › 家人與招募', k: '家人 成員 招募 找人 應徵 分配工作 編組', go: () => OI.goWorld?.('fam', 'mem') },
+  { n: '眷族 › 本部設施', k: '本部 擴建 訓練場 藥房 鍛冶場 倉庫', go: () => OI.goWorld?.('fam', 'base') },
+  { n: '眷族 › 資金、家計簿、治療院與倉庫', k: '資金 稅 維護 治療院 傷兵 宴會 眷族倉庫 搬回', go: () => OI.goWorld?.('fam', 'fund') },
+  { n: '眷族 › 遠征', k: '遠征 補給 後援 帶隊', go: () => OI.goWorld?.('fam', 'exp') },
+  { n: '眷族 › 各眷族聲望與改宗', k: '聲望 改宗 入團考驗 洛基 芙蕾雅 赫斯緹雅', go: () => OI.goWorld?.('fam', 'rep') },
+  { n: '歐拉麗 › 世界動態（大亂戰／大討伐／外國／交流祭）', k: '世界 大亂戰 野外大討伐 外國 城外 切磋 學術交流祭', go: () => goTab('world') },
+  { n: '歐拉麗 › 城市日曆與緊張度', k: '日曆 時間 神會 怪物祭 緊張度', go: () => OI.goWorld?.('city', 'cal') },
+  { n: '歐拉麗 › 新聞與信箱', k: '新聞 信箱 通知 公告', go: () => OI.goWorld?.('city', 'news') },
+  { n: '歐拉麗 › 公會懸賞、護衛與求救', k: '懸賞 護衛 委託 求救 特別種 檢舉 怪轉嫁', go: () => OI.goWorld?.('city', 'bounty') },
+  { n: '歐拉麗 › 冒險者名冊與排行', k: '名冊 排行 好感 NPC 認識 殉職 冒險者', go: () => OI.goWorld?.('city', 'roster') },
+  { n: '歐拉麗 › 醉鹿亭酒館', k: '酒館 醉鹿亭 傳聞 請客 送禮 邀請 約下地城', go: () => OI.goWorld?.('city', 'tavern') },
+  { n: '歐拉麗 › 戰爭遊戲', k: '戰爭遊戲 宣戰 下注 賠率 鬥技場', go: () => OI.goWorld?.('city', 'war') },
+  { n: '歐拉麗 › 里維拉（B18 建設）', k: '里維拉 B18 建設 安全樓層 歌利亞', go: () => OI.goWorld?.('city', 'rv') },
+  { n: '歐拉麗 › 深層營地（B50 建設）', k: '深層營地 B50 摩伊特拉 建設', go: () => OI.goWorld?.('city', 'b50') },
+  { n: '歐拉麗 › 學區', k: '學區 實習 學生 船 停靠 胸針 上課', go: () => OI.goWorld?.('city', 'school') },
+  { n: '設定手冊 › 戰鬥生存與恩惠設定', k: '設定 喝藥 自動狩獵 暫緩升級 牛頭人 怪數 種族', go: () => goTab('tactic') },
+  { n: '設定手冊 › 掉落篩選', k: '掉落 篩選 撿裝備 自動撿 過濾', go: () => goTab('lootf') },
+  { n: '設定手冊 › 冒險者須知（遊戲規則）', k: '手冊 規則 須知 說明 偉業 稱號 成長', go: () => { bookSub = 'rules'; keep('oi_booksub', 'rules'); goTab('book'); } },
+  { n: '設定手冊 › 怪物手冊（圖鑑／弱點）', k: '怪物 圖鑑 弱點 抗性 樓層主 掉落素材', go: () => { bookSub = 'mon'; keep('oi_booksub', 'mon'); goTab('book'); } },
+];
+const QJ_RULES = [...RULES.matchAll(/<summary>([^<]+)<\/summary>/g)].map((m) => m[1]);
+function goTab(k) { const b = $('tabs').querySelector(`[data-tab=${k}]`); if (b) b.click(); }
+let qjHits = [], qjIdx = 0;
+function openQJ() {
+  const m = $('qjModal'); if (!m) return;
+  m.hidden = false; qjIdx = 0;
+  m.innerHTML = `<div class="mbox qjbox" role="dialog" aria-label="快速跳轉"><div class="row"><input id="qjIn" type="search" class="winp" placeholder="找功能、規則、認識的 NPC…（例：魔劍、大亂戰、強化、名冊）" autocomplete="off"><button class="btn small" id="qjClose" type="button">Esc</button></div><div id="qjList" class="qjlist"></div></div>`;
+  renderQJ('');
+  setTimeout(() => { const i = $('qjIn'); if (i) i.focus(); });
+}
+function closeQJ() { const m = $('qjModal'); if (m) m.hidden = true; }
+function renderQJ(qRaw) {
+  const q = (qRaw || '').trim().toLowerCase(), list = $('qjList'); if (!list) return;
+  const out = [];
+  for (const d of QJ_DESTS) {
+    if (!q || d.n.toLowerCase().includes(q) || d.k.toLowerCase().includes(q)) out.push({ tag: '功能', label: d.n, go: d.go });
+  }
+  if (q) {
+    for (const rt of QJ_RULES) {
+      if (rt.toLowerCase().includes(q)) out.push({
+        tag: '規則', label: `冒險者須知：${rt}`,
+        go: () => { bookSub = 'rules'; keep('oi_booksub', 'rules'); goTab('book'); setTimeout(() => { const r = $('rulesQ'); if (r) { r.value = rt; r.dispatchEvent(new Event('input', { bubbles: true })); r.focus(); } }); },
+      });
+    }
+    const roster = OI.getRoster ? OI.getRoster() : [];
+    for (const n of roster) {
+      if (!n.known && !n.pc) continue;
+      if ((n.n && n.n.toLowerCase().includes(q)) || (n.alias && n.alias.toLowerCase().includes(q))) {
+        out.push({ tag: n.pc ? '冒險者' : '名冊', label: `${n.n}${n.alias ? `『${n.alias}』` : ''}（${n.fam || ''} Lv.${n.lv}）`, go: () => OI.goWorld?.('npc', n.id) });
+        if (out.length >= 24) break;
+      }
+    }
+  }
+  qjHits = out.slice(0, 18);
+  if (qjIdx >= qjHits.length) qjIdx = 0;
+  list.innerHTML = qjHits.length ? qjHits.map((x, i) => `<button type="button" class="qjrow${i === qjIdx ? ' on' : ''}" data-qji="${i}"><span class="qtag">${esc(x.tag)}</span><span>${esc(x.label)}</span></button>`).join('')
+    : '<div class="dim small pempty">找不到符合的功能、規則或名冊對象。</div>';
+}
+if ($('qjBtn')) $('qjBtn').onclick = openQJ;
+if ($('qjModal')) {
+  $('qjModal').addEventListener('click', (e) => {
+    if (e.target === $('qjModal') || e.target.id === 'qjClose') { closeQJ(); return; }
+    const r = e.target.closest('[data-qji]'); if (!r) return;
+    const hit = qjHits[+r.dataset.qji]; closeQJ(); if (hit) hit.go();
+  });
+  $('qjModal').addEventListener('input', (e) => { if (e.target.id === 'qjIn') { qjIdx = 0; renderQJ(e.target.value); } });
+  $('qjModal').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (qjHits.length) { qjIdx = (qjIdx + 1) % qjHits.length; renderQJ($('qjIn')?.value || ''); } }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (qjHits.length) { qjIdx = (qjIdx - 1 + qjHits.length) % qjHits.length; renderQJ($('qjIn')?.value || ''); } }
+    else if (e.key === 'Enter' && qjHits[qjIdx]) { e.preventDefault(); const hit = qjHits[qjIdx]; closeQJ(); hit.go(); }
+  });
+}
+
 // 外掛腳本載入完才連線
 window.addEventListener('load', () => { subtabs(); tabFade(); connect(); });
 // Y1：點側欄的恩惠文字，展開／收起最近的偉業
 document.getElementById('excTxt').addEventListener('click', (ev) => { if (ev.target.closest('button')) return; const e = document.getElementById('excLog'); e.hidden = !e.hidden; });
 document.addEventListener('change', (e) => { const ls = e.target.closest && e.target.closest('select[data-stoneli]'); if (ls) stoneLi[ls.dataset.sid + ':' + ls.dataset.stoneli] = +ls.value; });
-// 跳到戰技的某一頁：gam＝出招；art／mag／sty＝研究底下的武技／魔法／流派
+// 跳到戰技的某一頁：gam＝出招；art／mag／sty＝武技／魔法／流派
 function axGo(k) {
-  const q = (sel) => document.querySelector(sel);
-  if (k === 'gam') { const b = q('[data-axtop=gam]'); if (b && !b.classList.contains('on')) b.click(); return; }
-  const top = q('[data-axtop=study]'); if (top && !top.classList.contains('on')) top.click();
-  const sub = q(`[data-axsub=${k}]`); if (sub && !sub.classList.contains('on')) sub.click();
+  const b = document.querySelector(`[data-axsub=${k}]`) || document.querySelector(`[data-axtop=${k}]`);
+  if (b && !b.classList.contains('on')) b.click();
 }
