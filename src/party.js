@@ -261,7 +261,7 @@ function taunt(c, who) {
 // 所以「自己被打／閃開」那一下的耐久、敏捷成長照人數補回來，讓每小時的成長跟單人差不多（不會更快：sim 校準）。
 const SHARE_K = Number(process.env.SHARE_K || .35);
 const HSHARE = Number(process.env.HSHARE || 2);
-const HP_N = Number(process.env.HP_N || .35);   // 每多一位隊友，新出現的怪 HP +35%
+const HP_N = Number(process.env.HP_N || .55);   // 每多一位 NPC 隊友，新出現的怪 HP +55%（確保組隊時每隻怪都夠你出手交鋒）
 // 同一場戰鬥裡除了自己的人數（真人組隊時算整場；不然就是自己的 NPC 隊友）
 const nOth = (c) => { const n = CO().others(c); return n == null ? Math.min(PD.PARTY_MAX, alive(c).length) : n; }; // 學區實習可能帶很多學生：出怪和成長補償最多照一般隊伍（3 人）算
 // 加權：NPC 隊友（比較弱）和真人隊友各算各的（真人的權重用 sim --humans 校準，讓每個人分到的怪和單人差不多）
@@ -269,22 +269,25 @@ const nOth = (c) => { const n = CO().others(c); return n == null ? Math.min(PD.P
 const HP_H = Number(process.env.HP_H || 0), CAP_H = Number(process.env.CAP_H || 1), RATE_H = Number(process.env.RATE_H || 1);
 const wOth = (c, kn, kh) => { const n = nOth(c); if (!n) return 0; const h = CO().humans(c); return (n - (h - 1)) * kn + (h - 1) * kh; };
 const hpK = (c) => 1 + wOth(c, HP_N, HP_H);
-// 真人組隊：怪死得快、每個人分到的出手和挨打變少，全部能力再補一點（sim --humans 校準，不超過單人）
+// 組隊全能力補償：隊友分掉部分出手與清怪節奏時，把玩家自己每次出手／施法的成長補齊到與單刷平級（單刷 n=0 恆為 1）
 const HALL = Number(process.env.HALL || .25);
+const NPC_ALL = Number(process.env.NPC_ALL || .42);
 function gainK(c, k) {
   const h = CO().humans(c); // 戰力差很多的隊伍靠壓等（coop.syncK）拉平，補償照一般隊伍給
-  const all = h > 1 ? 1 + HALL * Math.pow(h - 1, .6) : 1;
+  const n = c.party || h > 1 ? nOth(c) : 0;
+  if (!n) return 1;
+  const nNpc = Math.max(0, n - (h - 1));
+  const all = (h > 1 ? 1 + HALL * Math.pow(h - 1, .6) : 1) * (nNpc > 0 ? 1 + NPC_ALL * Math.pow(nNpc, .55) : 1);
   if (k !== 'end' && k !== 'agi') return all;
-  const n = c.party || h > 1 ? nOth(c) : 0; if (!n) return all;
   // 真人隊友搶的是同一份仇恨（平分），補得比 NPC 多
-  return all * (1 + SHARE_K * (n - (h - 1)) + (h > 1 ? HSHARE * Math.pow(h - 1, .45) : 0));
+  return all * (1 + SHARE_K * nNpc + (h > 1 ? HSHARE * Math.pow(h - 1, .45) : 0));
 }
 
 // ---------------- 出怪：人多怪多，但每個人分到的不會變多（引擎呼叫）----------------
-const CAP_N = Number(process.env.CAP_N || .5);
-// NPC 隊友：1–2 位 +1、3 位 +2（範圍、貫穿武器不會因為怪擠在一起長太快）；真人隊友：每多一位，多一整份區域上限
+const CAP_N = Number(process.env.CAP_N || .65);
+// NPC 隊友：1 位 +1、2–3 位 +2（讓雙人／三人隊有足夠目標出手）；真人隊友：每多一位，多一整份區域上限
 const capAdd = (c, z) => { const n = nOth(c); if (!n) return 0; const h = CO().humans(c); return Math.round((n - (h - 1)) * CAP_N + .01) + Math.round((h - 1) * CAP_H * ((z && z.cap) || 1)); };
-const rateK = (c) => 1 / (1 + wOth(c, .5, RATE_H));
+const rateK = (c) => 1 / (1 + wOth(c, .85, RATE_H));
 // 自動挑戰：隊友的 HP 也要到門檻（倒下的不算）
 const ready = (c, pct) => alive(c).every((a) => a.hp / a.s.maxhp * 100 >= pct - 1e-9) && CO().ready(c, pct);
 const restDone = (c) => alive(c).every((a) => a.hp >= a.s.maxhp);
@@ -513,6 +516,7 @@ function strike(c, a, m, mul, verb, o = {}) {
     if (m.ext) BO().defeat(c, a);
     else {
       log(c, 'ally', `${a.n} 給了 ${m.n} 最後一擊。`);
+      if (m.eng && c.state === 'hunt' && c.hp > 0) shareCoKillGain(c, m); // 玩家親自交手過的怪被隊友收尾：補回協戰成長（未出手的怪不給，防掛機白嫖）
       E.kill(c, m);
       if (m.elite || m.rare || m.k === 'mino') event(c, a.id, 'assist', { k: m.k, n: m.n, strong: 1 });
       else if (rnd() < .2) event(c, a.id, 'assist', { k: m.k, n: m.n });
@@ -593,6 +597,42 @@ function saved(c, a) {
   try { require('./bond').onAllySavedMe(c, a); } catch (_) { /* */ }
 }
 
+// 玩家與隊友合力擊倒怪物（m.eng 成立）時，補回隊友分攤掉的那一段出手與警戒成長（不超過單刷）
+function shareCoKillGain(c, m) {
+  if (!c || !m || m.ext) return;
+  const p = E.stats(c), wt = (E.gw(c) && E.gw(c).t) || 'sword';
+  const mPow = E.pow({ atk: m.atk / (m.gak || 1), def: m.def, maxhp: m.maxhp / (m.pk || 1) / (m.ghk || 1), spd: m.spd });
+  const r = m.gr != null ? m.gr : (mPow / Math.max(1, E.pow(p)));
+  const gk2 = 40 / (40 + (c.st.agi || 0) * .09);
+  const offBase = p.gap * gk2 * 1.05;
+  if (wt === 'staff') {
+    E.gain(c, 'mag', offBase / Math.max(1, gainK(c, 'mag')), r);
+    E.gain(c, 'dex', offBase * .35 / Math.max(1, gainK(c, 'dex')), r);
+  } else {
+    const ag = ({ dagger: .35, spear: .08, bow: .2, fist: .18 })[wt] || 0;
+    E.gain(c, 'str', offBase * (1 - ag) / Math.max(1, gainK(c, 'str')), r);
+    if (ag) E.gain(c, 'agi', offBase * ag / Math.max(1, gainK(c, 'agi')), r);
+    E.gain(c, 'dex', offBase * .35 / Math.max(1, gainK(c, 'dex')), r);
+  }
+  const myEv = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + (p.ev || 0), .05, .6);
+  E.gain(c, 'end', (1 - myEv) * .65 / Math.max(1, gainK(c, 'end')), r);
+  E.gain(c, 'agi', myEv * 1.45 * .65 / Math.max(1, gainK(c, 'agi')), r);
+}
+
+// 隊友替玩家接下怪物攻勢時，玩家透過協防觀察補回對應的耐久／敏捷成長（避免帶前衛坦導致耐敏歸零）
+function shareDefGain(c, m) {
+  if (!c || !m || c.state !== 'hunt' || !(c.hp > 0) || m.ext) return;
+  const p = E.stats(c);
+  const mPow = E.pow({ atk: m.atk / (m.gak || 1), def: m.def, maxhp: m.maxhp / (m.pk || 1) / (m.ghk || 1), spd: m.spd });
+  const r = m.gr != null ? m.gr : (mPow / Math.max(1, E.pow(p)));
+  const nAlive = Math.max(1, alive(c).length);
+  const myEv = clamp(.05 + (p.spd - m.spd) / 400 + (p.dex - m.dex) / 2000 + (p.ev || 0), .05, .6);
+  const share = .55 / nAlive;
+  // 除以 gainK 避免重複疊乘，穩定把組隊耐敏拉回接近單刷水準
+  E.gain(c, 'end', (1 - myEv) * share / Math.max(1, gainK(c, 'end')), r);
+  E.gain(c, 'agi', myEv * 1.45 * share / Math.max(1, gainK(c, 'agi')), r);
+}
+
 // ---------------- 怪物打隊友（arts.monAct 呼叫）----------------
 // rel：蓄力的那一下（k 倍率、verb、st、mag），沒有就是普通攻擊
 function hitAlly(c, m, a, rel) {
@@ -602,6 +642,7 @@ function hitAlly(c, m, a, rel) {
   if (mag) ev *= .5;
   if (on(a.fx, 'stun')) ev = 0;
   const what = rel ? `「${rel.n}」` : '攻擊';
+  shareDefGain(c, m);
   if (rnd() < ev) { log(c, 'ally ah', `${a.n} 閃開了 ${m.n} 的${what}。`); return; }
   const rawIn = (m.atk * (rel ? rel.k : 1) * AR().monAtkK(m)) * (.85 + rnd() * .3);
   let d = mag ? Math.max(1, rawIn) : E.applyDef(rawIn, s.def, m.pen || 0, rel ? 1.15 : .5); // 戰鬥 2.0：隊友承傷同步走平滑減傷防禦
