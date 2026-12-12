@@ -192,20 +192,61 @@ target2.st = 'tav';
   const lines = B.memoryChatLines(c, target);
   t('共同討伐強敵寫入記憶並反映在酒館對話台詞中', B.recOf(c, target.id).lords.includes('黑牛魔') && lines.some((s) => s.includes('黑牛魔')));
 
-  // 小隊戀人調侃閒聊
+  // 1 對 1 帶戀人打怪：觸發戰場打情罵俏（柔粉高光）
+  c.party.mem = [a1];
   c.bonds._banterCd = 0;
-  const l0 = c.log.length;
+  const lFlirt = c.log.length;
   E.setRandom(() => 0.1);
   B.tickCombat(c, 0.5);
   E.setRandom(Math.random);
-  t('帶戀人與另一隊友下地城觸發雙人小隊閒聊', c.log.length >= l0 + 2);
+  t('只帶戀人下地城也會觸發戰場打情罵俏（含 💕 柔粉高光）', c.log.slice(lFlirt).some((x) => String(x.s).includes('💕') && String(x.c).includes('love')));
+
+  // 1 對 1 帶熟識隊友打怪：觸發自動鬥嘴
+  c.wd.aff[target2.id] = 45;
+  c.party.mem = [a2];
+  c.bonds._banterCd = 0;
+  const lBanter = c.log.length;
+  E.setRandom(() => 0.1);
+  B.tickCombat(c, 0.5);
+  E.setRandom(Math.random);
+  t('只帶 1 位熟識隊友下地城觸發自動鬥嘴', c.log.slice(lBanter).some((x) => String(x.s).includes('💬')));
 }
 
-// 8. 視圖資料＋體面道別
+// 8. 歐拉麗下一代系統：迎接新生命 → 親子陪伴成長 → 成年禮誕生為真實可編隊 NPC → 一家三口戰場彩蛋
+{
+  c.loc = { town: true }; c.state = 'town';
+  t('完成誓約之夜後可迎接新生命', B.canHaveChild(c).ok);
+  const errBirth = H.first('command', c, { a: 'bond_child_new', name: '小星', wt: 'sword' });
+  t('替孩子取名並誕生成功且觸發主神祝福', errBirth === null && c.bonds.children.length === 1 && c.bonds.children[0].n === '小星');
+  const ch = c.bonds.children[0];
+  t('親子互動提升成長進度與留下日記', H.first('command', c, { a: 'bond_child_care', childId: ch.id, act: 'train' }) === null && ch.pts === 1 && ch.diary.length >= 2);
+  t('同一世界日不可重複親子互動', !!B.careChild(c, ch.id, 'story'));
+
+  // 陪孩子一路成長至 9/9 成年禮！
+  for (let i = 0; i < 8; i++) {
+    ch.lastCareDay = 0;
+    B.careChild(c, ch.id, i % 3 === 0 ? 'story' : i % 3 === 1 ? 'train' : 'stroll');
+  }
+  const childNpc = W.W.npcs.find((x) => String(x.id) === String(ch.npcId));
+  t('成長滿 9/9 觸發成年禮並正式成為活在世界的真實 NPC（天生好感 100）', ch.grown === true && !!childNpc && c.wd.aff[childNpc.id] === 100 && childNpc.n === '小星');
+
+  // 一家三口同隊下地城觸發專屬溫馨彩蛋！
+  c.loc = { f: 20, zone: 'main' }; c.state = 'hunt';
+  const aLov = P.mkAlly(target, c), aKid = P.mkAlly(childNpc, c);
+  c.party = { ids: [String(target.id), String(childNpc.id)], mem: [aLov, aKid], gone: [], down: {} };
+  c.bonds._banterCd = 0;
+  const lFam = c.log.length;
+  E.setRandom(() => 0.1);
+  B.tickCombat(c, 0.5);
+  E.setRandom(Math.random);
+  t('一家三口（你＋戀人＋成年孩子）同隊下地城觸發專屬溫馨彩蛋', c.log.slice(lFam).some((x) => String(x.s).includes('🏡') && String(x.s).includes('小星')));
+}
+
+// 9. 視圖資料＋體面道別
 {
   c.loc = { town: true }; c.state = 'town';
   const v = B.buildView(c);
-  t('buildView 回傳完整羈絆冊視圖與戀人資料', v.bond && v.bond.lover && v.bond.list.length >= 2 && v.bond.venues.length === 5);
+  t('buildView 回傳完整羈絆冊視圖、戀人與孩子資料', v.bond && v.bond.lover && v.bond.children.length === 1 && v.bond.list.length >= 2 && v.bond.venues.length === 5);
   t('好好道別可體面結束戀愛誓約且保留回憶', B.breakup(c, target.id) === null && c.bonds.lover === null && B.recOf(c, target.id).tags.length > 0);
 }
 

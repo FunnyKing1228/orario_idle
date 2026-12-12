@@ -10,9 +10,11 @@
   let page = 0;
   let pickDateFor = null; // npc id
   let pickGiftFor = null; // npc id
+  let pickChildNew = false;
   let lastSceneSig = '';
   let lastTabSig = '';
   let lastUnread = -1;
+  let lastCoupleSig = '';
 
   // 快取伺服器最後一次送來的完整 bond 視圖，平常 0.5 秒只吃輕量 bondLite，零卡頓
   let BFULL = null;
@@ -33,12 +35,29 @@
       BFULL.inTown = v.bondLite.inTown;
       BFULL.scene = v.bondLite.scene;
       BFULL.lover = v.bondLite.lover;
+      if (v.bondLite.children) BFULL.children = v.bondLite.children;
       BFULL.ver = v.bondLite.ver;
     }
     return BFULL;
   }
 
   OI.bondOf = (id) => BMAP.get(String(id)) || null;
+  OI.bondFull = () => BFULL;
+
+  // 左上角角色卡的粉色情侶／家庭標記（告白成功後自動出現，點擊直達羈絆冊）
+  const coupleBadge = document.createElement('div');
+  coupleBadge.id = 'coupleBadge';
+  coupleBadge.className = 'couple-badge';
+  coupleBadge.hidden = true;
+  coupleBadge.addEventListener('click', () => {
+    const tb = document.querySelector('#tabs [data-tab=bond]');
+    if (tb) tb.click();
+  });
+  {
+    const meCard = document.querySelector('section.card.me');
+    const hpWrap = $('hpWrap');
+    if (meCard && hpWrap) meCard.insertBefore(coupleBadge, hpWrap);
+  }
 
   // 建立劇場彈窗與挑選器彈窗
   const modal = document.createElement('div');
@@ -47,7 +66,7 @@
   modal.hidden = true;
   document.body.appendChild(modal);
 
-  function closePickers() { pickDateFor = null; pickGiftFor = null; }
+  function closePickers() { pickDateFor = null; pickGiftFor = null; pickChildNew = false; }
 
   function renderModal(v) {
     const B = syncBondCache(v);
@@ -144,6 +163,36 @@
       return;
     }
 
+    // 4) 迎接新生命取名彈窗
+    if (pickChildNew && B.lover) {
+      const sig = `chnew:${B.lover.id}:${B.inTown}`;
+      if (sig === lastSceneSig && !modal.hidden) return;
+      lastSceneSig = sig;
+      modal.hidden = false;
+      const wopts = [['sword', '單手劍'], ['dagger', '短刀'], ['spear', '長槍'], ['heavy', '重武器'], ['bow', '弓'], ['staff', '法杖'], ['fist', '拳套']]
+        .map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+      modal.innerHTML = `<div class="mbox bond-picker rom">
+        <div class="bt-head">
+          <div><div class="bt-title">🏡 與 ${esc(B.lover.n)} 迎接新生命</div><div class="dim small">陪伴孩子經歷搖籃、童年與見習，成年後將正式加入歐拉麗成為可編隊同行的冒險者！</div></div>
+          <button class="x" data-ba="picker_close">×</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;padding:6px 0">
+          <label class="small">幫孩子取一個名字（1～10 字，不可含空白）
+            <input id="chNameInp" maxlength="10" placeholder="例如：小星、艾莉、雷歐" style="width:100%;margin-top:4px;padding:7px 9px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:5px">
+          </label>
+          <label class="small">預期傳承的武器路線
+            <select id="chWtSel" style="width:100%;margin-top:4px;padding:7px 9px">${wopts}</select>
+          </label>
+          <div class="row" style="margin-top:4px">
+            <button class="btn primary b-rom" data-ba="child_create" ${dis(!B.inTown, '回地面再決定')}>💕 迎接這個小生命</button>
+            <button class="btn" data-ba="picker_close">先再想想</button>
+          </div>
+        </div>
+      </div>`;
+      setTimeout(() => { const inp = document.getElementById('chNameInp'); if (inp) inp.focus(); }, 20);
+      return;
+    }
+
     if (lastSceneSig) { lastSceneSig = ''; modal.hidden = true; }
   }
 
@@ -165,6 +214,14 @@
       if (!ok) return;
       closePickers(); lastSceneSig = '';
       cmd('bond_gift_eq', { id: b.dataset.id, itemId: b.dataset.item });
+      return;
+    }
+    if (a === 'child_create') {
+      const inp = document.getElementById('chNameInp'), sel = document.getElementById('chWtSel');
+      const nm = (inp && inp.value || '').trim();
+      if (!nm) { OI.toast('請先幫孩子取一個名字！'); return; }
+      closePickers(); lastSceneSig = ''; modal.hidden = true;
+      cmd('bond_child_new', { name: nm, wt: sel ? sel.value : 'sword' });
     }
   });
 
@@ -172,7 +229,7 @@
   OI.openBondDate = (id) => { pickDateFor = String(id); pickGiftFor = null; lastSceneSig = ''; if (OI.V) renderModal(OI.V); };
   OI.openBondGift = (id) => { pickGiftFor = String(id); pickDateFor = null; lastSceneSig = ''; if (OI.V) renderModal(OI.V); };
 
-  // 每次推送更新：極輕量維護彈窗與未讀徽章（只在未讀數變動時動 DOM）
+  // 每次推送更新：極輕量維護彈窗、左上粉色情侶徽章與未讀徽章（只在變動時動 DOM）
   OI.always((v) => {
     const B = syncBondCache(v);
     renderModal(v);
@@ -182,6 +239,20 @@
       for (const btn of document.querySelectorAll('#tabs [data-tab=bond], [data-subtab=bond]')) {
         btn.classList.toggle('tab-alert', n > 0);
         btn.title = n > 0 ? `有 ${n} 位夥伴可以觸發新的深度長談！` : '羈絆冊與戀愛系統';
+      }
+    }
+    const lov = B && B.lover;
+    const kids = (B && B.children) || [];
+    const csig = lov ? `${lov.id}:${lov.days}:${kids.map((k) => k.n + k.stageLv).join(',')}` : '';
+    if (csig !== lastCoupleSig) {
+      lastCoupleSig = csig;
+      if (lov) {
+        coupleBadge.hidden = false;
+        const tip = lov.keepsake ? `定情信物「${lov.keepsake.n}」——點擊開啟羈絆冊` : '點擊開啟羈絆冊';
+        coupleBadge.title = tip;
+        coupleBadge.innerHTML = `<span class="cp-heart">♥</span> <b>${esc(lov.n)}</b> <span class="cp-days">相戀第 ${lov.days} 天</span>${kids.length ? `<span class="cp-kid">🏡 ${kids.map((k) => esc(k.n)).join('・')}</span>` : ''}`;
+      } else {
+        coupleBadge.hidden = true;
       }
     }
   });
@@ -270,10 +341,31 @@
 
     if (B.lover && lovRec) {
       h += `<div class="blover-hero">
-        <div class="row"><b class="pink-t" style="font-size:16px">💍 誓約戀人・${esc(lovRec.n)}</b>${lovRec.alias ? `<span class="dim small">『${esc(lovRec.alias)}』</span>` : ''}<span class="sp"></span><span class="bpill pink">相伴第 ${B.lover.days} 天</span></div>
+        <div class="row"><b class="pink-t" style="font-size:16px">💕 誓約戀人・${esc(lovRec.n)}</b>${lovRec.alias ? `<span class="dim small">『${esc(lovRec.alias)}』</span>` : ''}<span class="sp"></span><span class="bpill pink">相伴第 ${B.lover.days} 天</span></div>
         <div class="small" style="margin:5px 0">${B.lover.keepsake ? `🗝 定情信物「<b class="gold">${esc(B.lover.keepsake.n)}</b>」——<span class="dim">${esc(B.lover.keepsake.d)}</span>` : ''}</div>
-        <div class="small dim">戀人專屬：回城歸來迎候與偶發手箋、戰場隨行每趟一次「誓約守護」擋下致命一擊、以及專屬「誓約之夜」長談。</div>
+        <div class="small dim">戀人專屬：左上角與隊伍卡粉色情侶標記、地城戰場甜蜜打情罵俏、回城迎候與手箋、每趟一次「誓約守護」擋下致命一擊，以及共築小家庭養育下一代！</div>
+        <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">
+          <button class="btn small ${B.canChild ? 'primary b-rom' : ''}" data-bo="child_new" ${dis(!B.inTown || !B.canChild, !B.inTown ? '回地面再與戀人商量' : B.childWhy)}>🏡 迎接新生命（養育下一代）</button>
+        </div>
       </div>`;
+    }
+
+    const kids = B.children || [];
+    if (kids.length) {
+      h += `<div class="bfam-sec"><div class="cardh" style="margin-bottom:6px">🏡 我們的小家庭・下一代 <span class="dim small">成年後會成為活體冒險者，一家三口並肩下地城！</span></div>`;
+      h += kids.map((ch) => {
+        const pct = Math.min(100, Math.round((ch.pts / 9) * 100));
+        const acts = ch.grown
+          ? `<button class="btn small primary" data-bo="open_party">⚔️ 前往隊伍編組（一家三口出擊）</button>`
+          : (B.careActs || []).map((a) => `<button class="btn small" data-bo="child_care" data-cid="${esc(ch.id)}" data-act="${esc(a.k)}" title="${esc(a.d)}" ${dis(!B.inTown || ch.caredToday, !B.inTown ? '回地面才能陪伴孩子' : '今天已經陪過孩子了，明天再來')}>${esc(a.n)}</button>`).join('');
+        return `<div class="bchild-card ${ch.grown ? 'grown' : ''}">
+          <div class="row"><b>${ch.grown ? '🌟 ' : '🍼 '}${esc(ch.n)}</b><span class="bpill ${ch.grown ? 'gold' : 'pink'}">${esc(ch.stageN)}</span><span class="dim small">雙親：你 × ${esc(ch.parentN)}・${esc(ch.wt)}・${esc(ch.pers)}</span><span class="sp"></span><span class="small gold">${ch.grown ? '已成年登錄' : `成長 ${ch.pts}/9`}</span></div>
+          ${ch.grown ? '' : `<div class="small dim" style="margin:4px 0">${bbar(pct, 'heart')} ${esc(ch.stageD)}</div>`}
+          ${ch.diary && ch.diary.length ? `<div class="bdiary small dim">${ch.diary.map((d) => `<div>・${esc(d)}</div>`).join('')}</div>` : ''}
+          <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">${acts}</div>
+        </div>`;
+      }).join('');
+      h += `</div>`;
     }
 
     h += `<div class="row" style="margin:8px 0;flex-wrap:wrap;gap:6px">
@@ -334,6 +426,19 @@
     }
     if (act === 'breakup') {
       if (confirm('真的要與戀人好好道別、結束這段戀愛誓約嗎？（之後仍會保留回憶並維持戰友關係）')) cmd('bond_breakup', { id });
+      return;
+    }
+    if (act === 'child_new') {
+      pickChildNew = true; pickDateFor = null; pickGiftFor = null; lastSceneSig = '';
+      if (OI.V) renderModal(OI.V);
+      return;
+    }
+    if (act === 'child_care') {
+      cmd('bond_child_care', { childId: b.dataset.cid, act: b.dataset.act });
+      return;
+    }
+    if (act === 'open_party') {
+      if (OI.openPartyForm) OI.openPartyForm();
     }
   });
 })();

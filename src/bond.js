@@ -23,10 +23,11 @@ const log = (c, cls, s) => H.api.log(c, cls, s);
 
 function ensure(c) {
   if (!c) return null;
-  if (!c.bonds || typeof c.bonds !== 'object') c.bonds = { map: {}, lover: null, scene: null };
+  if (!c.bonds || typeof c.bonds !== 'object') c.bonds = { map: {}, lover: null, scene: null, children: [] };
   if (!c.bonds.map || typeof c.bonds.map !== 'object') c.bonds.map = {};
   if (c.bonds.lover === undefined) c.bonds.lover = null;
   if (c.bonds.scene === undefined) c.bonds.scene = null;
+  if (!Array.isArray(c.bonds.children)) c.bonds.children = [];
   return c.bonds;
 }
 function bump(c) {
@@ -510,6 +511,167 @@ function onTownReturn(c, statsBefore) {
     c.potions = (c.potions || 0) + 1;
     log(c, 'loot ev', `【戀人手箋】${fillTxt(cf.letter, c, n, rec)}（獲得回復藥 ×1）`);
   }
+  // 孩子自然成長推進＋溫馨回家互動
+  syncChildGrowth(c);
+  const young = (c.bonds.children || []).find((ch) => !ch.grown);
+  if (young && rnd() < 0.45) {
+    const line = pick(BD.CHILD_HOME).replace(/\{child\}/g, young.n).replace(/\{lov\}/g, n.n).replace(/\{me\}/g, c.name);
+    log(c, 'sys love', `【小家庭】${line}`);
+  }
+}
+
+// ---------------- 5B. 歐拉麗下一代養育系統（迎來新生命 → 親子陪伴成長 → 成年禮成為可組隊活體 NPC！） ----------------
+const CHILD_WTS = ['sword', 'dagger', 'spear', 'heavy', 'bow', 'staff', 'fist'];
+
+function childStageOf(pts) {
+  let st = BD.CHILD_STAGES[0];
+  for (const s of BD.CHILD_STAGES) if ((pts || 0) >= s.need) st = s;
+  return st;
+}
+
+function canHaveChild(c) {
+  const b = ensure(c);
+  if (!b.lover) return { ok: false, why: '需要先與心愛之人結為誓約戀人。' };
+  const n = npcById(b.lover.id);
+  if (!isAliveNpc(n)) return { ok: false, why: '戀人目前不在。' };
+  if (b.children.length >= 2) return { ok: false, why: '家裡已經有兩位孩子了，先把心思留給現在的家人吧。' };
+  const days = Math.max(1, curDay() - (b.lover.sinceDay || curDay()) + 1);
+  const rec = recOf(c, b.lover.id);
+  const hasVow = !!(rec && rec.stories && rec.stories.includes('s4'));
+  if (days < 3 && !hasVow) return { ok: false, why: `需與戀人相伴滿 3 天或完成「誓約之夜」（目前第 ${days} 天）。` };
+  if (b.children.some((x) => !x.grown)) return { ok: false, why: '等現在的小寶貝長大成人、獨當一面後，再考慮迎接第二胎吧。' };
+  return { ok: true };
+}
+
+function graduateChild(c, ch) {
+  if (!c || !ch || ch.grown) return null;
+  const api = WA(), Wobj = W().W;
+  const day = curDay();
+  const lovNpc = npcById(ch.parentId);
+  const famKey = (c.wd && c.wd.god) || (lovNpc && lovNpc.fam) || 'hestia';
+  const nid = `pcch_${c.id}_${ch.seq || Date.now().toString(36)}`;
+  const startLv = clamp(Math.floor(((c.lv || 1) + ((lovNpc && lovNpc.lv) || 1)) / 4), 1, 3);
+  const alias = `${c.name}與${ch.parentN}之子`;
+  const style = `在歐拉麗長大、繼承了 ${c.name} 與 ${ch.parentN} 意志的新世代冒險者`;
+  const intro = `終於能和你們並肩踏進地下城了！看我這身本事！`;
+  let npc = null;
+  try {
+    npc = api.mkNpc([nid, ch.n, famKey, startLv, ch.wt || 'sword', ch.pers || 'friendly', style, intro, alias, 'Next Generation']);
+    npc.gq = Math.round((1.18 + Math.min(0.45, (ch.trainN || 0) * 0.08)) * 100) / 100;
+    npc.isChildOf = String(c.id);
+    npc.parentId = String(ch.parentId);
+    npc.childParents = `${c.name} × ${ch.parentN}`;
+    if (Wobj && Array.isArray(Wobj.npcs)) {
+      if (!Wobj.npcs.some((x) => String(x.id) === nid)) Wobj.npcs.push(npc);
+      Wobj.ver = (Wobj.ver || 0) + 1;
+    }
+    if (c.wd) {
+      c.wd.met = c.wd.met || {}; c.wd.aff = c.wd.aff || {};
+      c.wd.met[nid] = 1; c.wd.aff[nid] = 100;
+      c.wd.ver = (c.wd.ver || 0) + 1;
+    }
+    if (api.addNews) api.addNews(`【新世代】${c.name} 與 ${ch.parentN} 撫養長大的孩子「${ch.n}」今日在公會登錄成為正式冒險者（${famN(famKey)}・Lv.${startLv}）！`, 'fam', true);
+  } catch (_) { /* */ }
+
+  ch.grown = true;
+  ch.pts = 9;
+  ch.npcId = nid;
+  ch.gradDay = day;
+  ch.diary.push(`第 ${day} 天：通過公會登錄成為正式冒險者（Lv.${startLv}），終於能跟雙親並肩下地城！`);
+  if (ch.diary.length > 8) ch.diary.shift();
+  const chr = CHR();
+  if (chr) chr.recordPersonal(c, 'child_grad_' + ch.id, `孩子「${ch.n}」正式在歐拉麗成年登錄成為冒險者，繼承了雙親的意志！`, 'bond');
+  log(c, 'loot ev', `【新世代成年禮】你的孩子「${ch.n}」正式領受恩惠、在公會登錄成為 ${famN(famKey)} 的正式冒險者（Lv.${startLv}・${WD.WEAPN[ch.wt] || ch.wt}）！現在已可在「隊伍 › 編組」邀孩子一家三口同闖迷宮！`);
+  bump(c);
+  return npc;
+}
+
+function syncChildGrowth(c) {
+  const b = ensure(c);
+  if (!b || !b.children.length) return;
+  const day = curDay();
+  let changed = false;
+  for (const ch of b.children) {
+    if (ch.grown) continue;
+    const gap = Math.floor((day - (ch.lastAutoDay || ch.bornDay || day)) / 2);
+    if (gap > 0) {
+      ch.lastAutoDay = (ch.lastAutoDay || ch.bornDay || day) + gap * 2;
+      ch.pts = Math.min(9, (ch.pts || 0) + gap);
+      changed = true;
+      if (ch.pts >= 9) graduateChild(c, ch);
+    }
+  }
+  if (changed) bump(c);
+}
+
+function startChild(c, rawName, reqWt) {
+  if (!c.loc || !c.loc.town) return '回到歐拉麗地面再與戀人商量新生命的事吧。';
+  const chk = canHaveChild(c); if (!chk.ok) return chk.why;
+  const name = String(rawName || '').trim().replace(/\s+/g, '');
+  if (!name || name.length > 10) return '幫孩子取個 1～10 字的好名字吧（不可含空白）。';
+  const b = ensure(c);
+  const lov = b.lover, lovNpc = npcById(lov.id);
+  const myWt = (E().gw(c) && E().gw(c).t) || 'sword';
+  const lovWt = lovNpc ? (lovNpc.wt === 'mage' ? 'staff' : lovNpc.wt) : myWt;
+  const wt = CHILD_WTS.includes(reqWt) ? reqWt : pick([myWt, lovWt]);
+  const day = curDay();
+  const seq = b.children.length + 1;
+  const ch = {
+    id: `ch_${c.id}_${seq}_${day}`,
+    seq,
+    n: name,
+    parentId: String(lov.id),
+    parentN: lov.n,
+    wt,
+    pers: (lovNpc && lovNpc.pers) || 'friendly',
+    persScore: {},
+    bornDay: day,
+    pts: 0,
+    trainN: 0,
+    lastCareDay: 0,
+    lastAutoDay: day,
+    diary: [`第 ${day} 天：${c.name} 與 ${lov.n} 在歐拉麗迎來了新生命「${name}」！`],
+    grown: false,
+    npcId: null,
+  };
+  b.children.push(ch);
+  const chr = CHR();
+  if (chr) chr.recordPersonal(c, 'child_born_' + ch.id, `與 ${lov.n} 在歐拉麗迎來了孩子「${name}」。`, 'bond');
+  log(c, 'loot love', `【新生命誕生】你與 ${lov.n} 在歐拉麗迎來了孩子「${name}」（預期武器：${WD.WEAPN[wt] || wt}）！快去「歐拉麗 › 💞 羈絆冊」陪伴孩子成長吧！`);
+  const godKey = (c.wd && c.wd.god) || '';
+  if (godKey && WD.FAMS[godKey]) {
+    const gLine = (BD.GOD_CHILD_REACT[godKey] || BD.GOD_CHILD_REACT._def).replace(/\{child\}/g, name).replace(/\{lov\}/g, lov.n);
+    log(c, 'sys npc', `【${WD.FAMS[godKey].god}】${gLine}`);
+  }
+  bump(c);
+  return null;
+}
+
+function careChild(c, childId, act) {
+  if (!c.loc || !c.loc.town) return '回地面才能陪伴孩子喔。';
+  const b = ensure(c);
+  const ch = b.children.find((x) => x.id === String(childId));
+  if (!ch) return '找不到這位孩子。';
+  if (ch.grown) return `${ch.n} 已經長大成人成為正式冒險者了，可以直接編進隊伍一起下地城！`;
+  const day = curDay();
+  if (ch.lastCareDay === day) return `今天已經陪過 ${ch.n} 了，明天再繼續吧。`;
+  const cfg = BD.CHILD_CARE[act];
+  if (!cfg) return '沒有這種親子互動。';
+  ch.lastCareDay = day;
+  ch.pts = Math.min(9, (ch.pts || 0) + 1);
+  if (act === 'train') ch.trainN = (ch.trainN || 0) + 1;
+  ch.persScore = ch.persScore || {};
+  ch.persScore[act] = (ch.persScore[act] || 0) + 1;
+  const topAct = Object.entries(ch.persScore).sort((a, z) => z[1] - a[1])[0][0];
+  const pool = (BD.CHILD_CARE[topAct] && BD.CHILD_CARE[topAct].persPool) || ['friendly'];
+  ch.pers = pool[(ch.pts + ch.seq) % pool.length];
+  const line = pick(cfg.lines).replace(/\{child\}/g, ch.n).replace(/\{lov\}/g, ch.parentN).replace(/\{me\}/g, c.name);
+  ch.diary.push(`第 ${day} 天：${line}`);
+  if (ch.diary.length > 8) ch.diary.shift();
+  log(c, 'sys love', `【親子時光】${line}（成長進度 ${ch.pts}/9）`);
+  if (ch.pts >= 9) graduateChild(c, ch);
+  bump(c);
+  return null;
 }
 
 function memoryChatLines(c, n) {
@@ -535,26 +697,60 @@ function memoryChatLines(c, n) {
   return out;
 }
 
-// ---------------- 6. 高羈絆戰場質變：小隊閒聊、默契追擊、危急救援、雙人合體連攜技、誓約守護 ----------------
+// ---------------- 6. 高羈絆戰場質變：一家三口閒聊、戀人打情罵俏、熟識鬥嘴、默契追擊、危急救援、雙人合體連攜技、誓約守護 ----------------
 function banterTick(c, dt) {
   if (!c || !c.party || !c.party.mem) return;
   const mem = c.party.mem.filter((a) => !a.ko);
-  if (mem.length < 2) return;
+  if (!mem.length) return;
   const b = ensure(c);
-  if (b._banterCd == null) b._banterCd = 70;
+  if (b._banterCd == null) b._banterCd = 45;
   b._banterCd -= dt;
   if (b._banterCd > 0) return;
-  b._banterCd = 85 + Math.floor(rnd() * 55);
-  // 若隊伍裡剛好有戀人與另一位隊友，優先有 40% 機率觸發趣味調侃！
+  b._banterCd = 55 + Math.floor(rnd() * 40);
+
   const lovId = b.lover ? String(b.lover.id) : null;
   const lovA = lovId ? mem.find((a) => String(a.id) === lovId) : null;
-  const otherA = lovA ? mem.find((a) => a !== lovA) : null;
-  if (lovA && otherA && rnd() < 0.45) {
-    const lb = pick(BD.LOVER_BANTER);
-    log(c, 'ally', `${otherA.n}：${lb.a.replace(/\{lov\}/g, lovA.n).replace(/\{me\}/g, c.name)}`);
-    log(c, 'ally', `${lovA.n}：${lb.b.replace(/\{lov\}/g, lovA.n).replace(/\{me\}/g, c.name)}`);
+  const childIds = new Set((b.children || []).filter((x) => x.grown && x.npcId).map((x) => String(x.npcId)));
+  const childA = mem.find((a) => childIds.has(String(a.id)));
+
+  // 1) 一家三口（你＋戀人＋成年孩子）同隊專屬溫馨彩蛋！
+  if (lovA && childA && rnd() < 0.5) {
+    const fb = pick(BD.FAMILY_BANTER);
+    const rep = (s) => s.replace(/\{child\}/g, childA.n).replace(/\{lov\}/g, lovA.n).replace(/\{me\}/g, c.name);
+    log(c, 'ally love', `🏡 ${rep(fb[0])}`);
+    log(c, 'ally love', `🏡 ${rep(fb[1])}`);
     return;
   }
+
+  // 2) 戀人在隊中：優先觸發「你 × 戀人打情罵俏」或「其他隊友吐槽放閃」
+  if (lovA && rnd() < (mem.length === 1 ? 0.72 : 0.48)) {
+    const otherA = mem.find((a) => a !== lovA);
+    if (otherA && rnd() < 0.35) {
+      const lb = pick(BD.LOVER_BANTER);
+      log(c, 'ally', `${otherA.n}：${lb.a.replace(/\{lov\}/g, lovA.n).replace(/\{me\}/g, c.name)}`);
+      log(c, 'ally love', `${lovA.n}：${lb.b.replace(/\{lov\}/g, lovA.n).replace(/\{me\}/g, c.name)}`);
+      return;
+    }
+    const flPool = BD.PC_FLIRT[lovA.pers] || BD.PC_FLIRT.friendly;
+    const fl = pick(flPool);
+    log(c, 'ally love', `💕 ${lovA.n}：${fl[0].replace(/\{me\}/g, c.name)}`);
+    log(c, 'ally love', `💕 ${fl[1].replace(/\{me\}/g, c.name)}`);
+    return;
+  }
+
+  // 3) 你 × 熟識以上隊友（好感 ≥ 30）自動鬥嘴互動（只帶 1 位隊友也能觸發！）
+  const familiar = mem.filter((a) => affOf(c, a) >= 30);
+  if (familiar.length && (mem.length === 1 || rnd() < 0.55)) {
+    const a = pick(familiar);
+    const pbPool = BD.PC_BANTER[a.pers] || BD.PC_BANTER.friendly;
+    const pb = pick(pbPool);
+    log(c, 'ally', `💬 ${a.n}：${pb[0].replace(/\{me\}/g, c.name)}`);
+    log(c, 'ally', `💬 ${pb[1].replace(/\{me\}/g, c.name)}`);
+    return;
+  }
+
+  // 4) 兩名以上隊友互嗆／照應
+  if (mem.length < 2) return;
   const a1 = mem[Math.floor(rnd() * mem.length)];
   const rest = mem.filter((x) => x !== a1);
   const a2 = rest[Math.floor(rnd() * rest.length)];
@@ -748,8 +944,9 @@ function buildView(c) {
         stK: n.st,
         aff: ti.aff,
         tierLv: ti.lv,
-        tierN: ti.label,
+        tierN: n.isChildOf === String(c.id) ? '你的孩子' : ti.label,
         isLover: ti.isLover,
+        isChild: n.isChildOf === String(c.id),
         heart: rec.heart || 0,
         runs: rec.runs || 0,
         kills: rec.kills || 0,
@@ -778,6 +975,18 @@ function buildView(c) {
     days: Math.max(1, day - (b.lover.sinceDay || day) + 1),
   } : null;
 
+  const chChk = canHaveChild(c);
+  const children = (b.children || []).map((ch) => {
+    const st = childStageOf(ch.pts);
+    return {
+      id: ch.id, n: ch.n, parentN: ch.parentN, wt: WD.WEAPN[ch.wt] || ch.wt, wtK: ch.wt,
+      pers: (WD.PERS[ch.pers] && WD.PERS[ch.pers].n) || '',
+      pts: ch.pts || 0, stageLv: st.lv, stageN: st.n, stageD: st.d,
+      caredToday: ch.lastCareDay === day, diary: (ch.diary || []).slice(-4),
+      grown: !!ch.grown, npcId: ch.npcId || null,
+    };
+  });
+
   let unread = 0;
   for (let i = 0; i < npcs.length; i++) if (npcs[i].nextStory) unread++;
 
@@ -785,6 +994,10 @@ function buildView(c) {
     bond: {
       ver,
       lover: lov,
+      children,
+      canChild: chChk.ok,
+      childWhy: chChk.why || '',
+      careActs: Object.entries(BD.CHILD_CARE).map(([k, v]) => ({ k, n: v.n, d: v.d })),
       scene: b.scene || null,
       list: npcs,
       venues: VENUES_VIEW,
@@ -816,7 +1029,7 @@ H.on('view', (c) => {
     if (ps.left > 0) ps.left--;
     return { bond: full };
   }
-  return { bondLite: { ver: full.ver, unread: full.unread, inTown: full.inTown, scene: full.scene, lover: full.lover } };
+  return { bondLite: { ver: full.ver, unread: full.unread, inTown: full.inTown, scene: full.scene, lover: full.lover, children: full.children } };
 });
 H.on('command', (c, m) => {
   if (!m || !m.a) return undefined;
@@ -829,6 +1042,8 @@ H.on('command', (c, m) => {
     case 'bond_close': res = closeScene(c); break;
     case 'bond_gift_eq': res = giftEquip(c, m.id, m.itemId); break;
     case 'bond_breakup': res = breakup(c, m.id); break;
+    case 'bond_child_new': res = startChild(c, m.name, m.wt); break;
+    case 'bond_child_care': res = careChild(c, m.childId, m.act); break;
     default: return undefined;
   }
   if (res === null) bump(c);
@@ -836,8 +1051,9 @@ H.on('command', (c, m) => {
 });
 
 module.exports = {
-  ensure, recOf, tierOf, nextStoryStage, canDate, canConfess,
+  ensure, recOf, tierOf, nextStoryStage, canDate, canConfess, canHaveChild,
   startStory, startDate, startConfess, replyScene, closeScene, breakup, giftEquip,
+  startChild, careChild, graduateChild, syncChildGrowth,
   allyBondBonus, onPartyEnter, onPartyKill, onAllySavedMe, onTownReturn,
   memoryChatLines, tickCombat, onPlayerAttack, interceptPlayerDmg, buildView,
 };

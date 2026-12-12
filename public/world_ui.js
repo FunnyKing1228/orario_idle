@@ -1645,6 +1645,9 @@
       `宿敵黑角：${L.rivalW} 勝 ${L.rivalL} 敗｜覺醒技能：${L.skillsN}/${L.skillsMax}`,
       `樓層主討伐：${L.bosses}｜傳聞特別種：${L.nmN}｜戰爭遊戲：${L.wars}`,
     ];
+    const bf = OI.bondFull && OI.bondFull();
+    if (bf && bf.lover) lines.push(`💕 誓約戀人：${bf.lover.n}（相伴第 ${bf.lover.days} 天）`);
+    if (bf && bf.children && bf.children.length) lines.push(`🏡 下一代：${bf.children.map((x) => `${x.n}（${x.stageN}）`).join('、')}`);
     if (allT.length) lines.push(`稱號：${allT.slice(0, 6).map((x) => `「${x.t}」`).join(' ')}`);
     lines.push(`═══════════════════`);
     return lines.join('\n');
@@ -1677,6 +1680,7 @@
           <div class="lg-name">${esc(v.name)}${L.alias ? `<span class="lg-alias">『${esc(L.alias)}』</span>` : ''}</div>
           <div class="dim small">${L.ruby ? esc(L.ruby) + '・' : ''}${esc(L.famN || '無所屬冒險者')}${L.godN ? `（${esc(L.godN)}）` : ''}・${esc(v.wtype || '')}${v.raceN ? `・${esc(v.raceN)}` : ''}</div>
           ${pos ? `<div class="small gold">${esc(pos)}</div>` : ''}
+          ${(() => { const bf = OI.bondFull && OI.bondFull(); return bf && bf.lover ? `<div class="small pink-t" style="margin-top:2px">💕 誓約戀人：${esc(bf.lover.n)}（相伴第 ${bf.lover.days} 天）${bf.children && bf.children.length ? `・🏡 ${bf.children.map((x) => esc(x.n)).join('、')}` : ''}</div>` : ''; })()}
         </div>
         <div class="lg-lv">Lv.<b>${v.lv}</b></div>
       </div>
