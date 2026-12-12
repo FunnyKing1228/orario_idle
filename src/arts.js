@@ -1040,7 +1040,8 @@ function hitPlayer(c, m, p, rel, o) {
   const crit = swing ? !!swing.crit : (!rel && rnd() < .05);
   const roll = swing ? swing.roll : (.85 + rnd() * .3);
   // 蓄力吃防較重（以前一律 def×0.5，深層 atk×k 破萬時防禦等於沒作用 → 逼人綁硬殼）
-  const defMul = mag ? 0 : (rel ? 1.25 : .5);
+  // 對手為高階冒險者時會附帶破甲 m.pen（對齊真實玩家實戰裝備破甲，避免高階團長只打 1 滴）
+  const defMul = (mag ? 0 : (rel ? 1.25 : .5)) * (1 - Math.min(.75, m.pen || 0));
   let d = Math.max(1, m.atk * (rel ? rel.k : 1) * monAtkK(m) * roll - p.def * defMul);
   if (rel && !mag) {
     const f = (c.loc && c.loc.f) || 1;

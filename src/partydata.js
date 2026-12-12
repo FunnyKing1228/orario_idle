@@ -37,27 +37,61 @@ const ALLY_SHELL_LV = 4;
 const ALLY_SHELL = { front: .16, back: .18 };
 // 無治療時，前衛／後衛自己清 DoT（不當主回復）
 const ALLY_BANDAGE = { cd: 14, p: .55, lv: 4 };
-// 戰鬥輸出／治療倍率：簡化「有流派／被動」的實戰手感（不掛完整樹）
-const ALLY_POWER = { 1: 1, 2: 1.05, 3: 1.12, 4: 1.22, 5: 1.35, 6: 1.48, 7: 1.6 };
+// 戰鬥輸出／治療倍率：反映同級真實玩家流派樹＋熟練度的實戰強度（Lv5/6 第一級冒險者不再像雜魚）
+const ALLY_POWER = { 1: 1, 2: 1.08, 3: 1.22, 4: 1.42, 5: 1.72, 6: 2.08, 7: 2.38 };
 const allyPowerK = (a) => ALLY_POWER[Math.min(7, Math.max(1, (a && a.lv) | 0))] || 1;
-/** 合成該級實戰旅裝（plain、無神匠被動）——給 allyStats／對照模擬共用 */
-function synthGear(lv, q, wt) {
-  lv = Math.max(1, lv | 0); q = q > 0 ? q : 1;
+// 各級實戰詞條池（對齊真實玩家的上品／極品／名匠／神匠詞條，放進 lines 避免被 fixedOf 品質倍率重複放大）
+const GEAR_TIER = {
+  1: { q: 'plain', plus: 0, hpPct: 0,   atkPct: 0,   defPct: 0,   spd: 0,   crit: 0,   cdmg: 0,   pen: 0,   dr: 0,   blk: .08, leech: 0,   reg: 0 },
+  2: { q: 'fine',  plus: 0, hpPct: .08, atkPct: .10, defPct: .08, spd: .06, crit: .04, cdmg: .08, pen: .05, dr: .03, blk: .12, leech: 0,   reg: 0 },
+  3: { q: 'rare',  plus: 3, hpPct: .18, atkPct: .22, defPct: .16, spd: .14, crit: .08, cdmg: .18, pen: .12, dr: .06, blk: .16, leech: .01, reg: .001 },
+  4: { q: 'rare',  plus: 3, hpPct: .32, atkPct: .38, defPct: .28, spd: .24, crit: .14, cdmg: .34, pen: .20, dr: .11, blk: .20, leech: .03, reg: .002 },
+  5: { q: 'named', plus: 6, hpPct: .50, atkPct: .62, defPct: .42, spd: .36, crit: .20, cdmg: .58, pen: .30, dr: .16, blk: .24, leech: .05, reg: .004 },
+  6: { q: 'named', plus: 6, hpPct: .72, atkPct: .88, defPct: .58, spd: .50, crit: .26, cdmg: .88, pen: .40, dr: .22, blk: .28, leech: .06, reg: .006 },
+  7: { q: 'myth',  plus: 9, hpPct: .92, atkPct: 1.12,defPct: .74, spd: .62, crit: .32, cdmg: 1.15,pen: .48, dr: .26, blk: .32, leech: .08, reg: .008 },
+};
+/** 合成該級實戰裝備（基底在 fixed、詞條在 lines，跟真實玩家裝備同結構）——給 allyStats／對照模擬共用 */
+function synthGear(lv, q, wt, role) {
+  lv = Math.max(1, Math.min(7, lv | 0)); q = q > 0 ? q : 1;
+  const T = GEAR_TIER[lv] || GEAR_TIER[1];
   const atk = GEAR_ATK(lv, q), def = GEAR_DEF(lv, q), hp = GEAR_HP(lv, q);
   const sub = wt === 'mage' || wt === 'staff' ? 'staff' : (wt || 'sword');
-  const blank = () => ({ lines: [], enh: {}, plus: 0, q: 'plain' });
+  const isFront = role === 'front', isMag = sub === 'staff' || role === 'heal';
+  const atkKey = isMag ? 'magPct' : 'atkPct';
+  const mk = (id, slot, n, fixed, lines, extra) => ({
+    id, slot, n, fixed, lines: lines.filter((l) => l.v > 0), enh: {}, plus: T.plus, q: T.q, ...(extra || {}),
+  });
+  const blk = Math.min(.32, T.blk + (isFront ? .06 : 0));
   const g = {
-    weapon: { id: '_aw', slot: 'weapon', sub, n: '旅裝武器', ...blank(), fixed: { atk } },
-    armor: { id: '_aa', slot: 'armor', n: '旅裝鎧', ...blank(), fixed: { def: Math.round(def * .55), hp: Math.round(hp * .4) } },
-    shield: { id: '_as', slot: 'shield', n: '旅裝盾', ...blank(), fixed: { def: Math.round(def * .22), block: .1 } },
-    head: { id: '_ah', slot: 'head', n: '旅裝盔', ...blank(), fixed: { hp: Math.round(hp * .18), def: Math.round(def * .08), hpPct: .05 } },
-    hands: { id: '_agd', slot: 'hands', n: '旅裝手套', ...blank(), fixed: { atk: Math.round(atk * .12), def: Math.round(def * .06) } },
-    feet: { id: '_aft', slot: 'feet', n: '旅裝靴', ...blank(), fixed: { hp: Math.round(hp * .12), speedPct: .04 } },
-    neck: { id: '_an', slot: 'neck', n: '旅裝墜', ...blank(), fixed: { hp: Math.round(hp * .14), atk: Math.round(atk * .06) } },
+    weapon: mk('_aw', 'weapon', '實戰武器', { atk }, [
+      { s: atkKey, v: T.atkPct * .55 }, { s: 'crit', v: T.crit * .5 }, { s: 'armorPen', v: T.pen },
+    ], { sub }),
+    armor: mk('_aa', 'armor', '實戰鎧甲', { def: Math.round(def * .55), hp: Math.round(hp * .45) }, [
+      { s: 'hpPct', v: T.hpPct * .55 }, { s: 'defPct', v: T.defPct * .55 }, { s: 'dmgTaken', v: T.dr * (isFront ? 1.15 : .9) },
+    ]),
+    shield: mk('_as', 'shield', '實戰盾具', { def: Math.round(def * .24), block: blk }, [
+      { s: 'defPct', v: T.defPct * .35 },
+    ]),
+    head: mk('_ah', 'head', '實戰頭盔', { hp: Math.round(hp * .20), def: Math.round(def * .10) }, [
+      { s: 'hpPct', v: T.hpPct * .25 }, { s: 'crit', v: T.crit * .25 },
+    ]),
+    hands: mk('_agd', 'hands', '實戰護手', { atk: Math.round(atk * .14), def: Math.round(def * .07) }, [
+      { s: atkKey, v: T.atkPct * .25 }, { s: 'critDmg', v: T.cdmg * .55 },
+    ]),
+    feet: mk('_aft', 'feet', '實戰長靴', { hp: Math.round(hp * .14) }, [
+      { s: 'speedPct', v: T.spd }, { s: 'evade', v: lv >= 3 ? .02 * (lv - 2) : 0 },
+    ]),
+    neck: mk('_an', 'neck', '實戰護符', { hp: Math.round(hp * .16), atk: Math.round(atk * .08) }, [
+      { s: 'regenPct', v: T.reg },
+    ]),
   };
-  if (lv >= 4) {
-    g.ear = { id: '_ae', slot: 'ear', n: '旅裝耳飾', ...blank(), fixed: { crit: .03, atk: Math.round(atk * .05) } };
-    g.ring = { id: '_ar', slot: 'ring', n: '旅裝戒指', ...blank(), fixed: { atkPct: .04, defPct: .03 } };
+  if (lv >= 3) {
+    g.ear = mk('_ae', 'ear', '實戰耳飾', { atk: Math.round(atk * .07) }, [
+      { s: 'crit', v: T.crit * .25 }, { s: 'critDmg', v: T.cdmg * .45 },
+    ]);
+    g.ring = mk('_ar', 'ring', '實戰指環', {}, [
+      { s: 'hpPct', v: T.hpPct * .20 }, { s: 'defPct', v: T.defPct * .10 }, { s: atkKey, v: T.atkPct * .20 },
+    ]);
   }
   return g;
 }
@@ -84,8 +118,9 @@ const ASK = {
     { k: 'sweep', n: '橫掃', cd: 12, mul: .85, aoe: 1, st: { slow: [1, 5] } },
   ],
   mage: [
-    { k: 'bolt',  n: '雷矢', cd: 8,  mul: 1.1, mag: 1, el: 'thunder', int: 1, st: { stun: [1, 1] } },
-    { k: 'lance', n: '焰槍', cd: 11, mul: 2.8, mag: 1, el: 'fire', st: { burn: [1, 6] } },
+    { k: 'bolt',  n: '雷矢', cd: 8,  mul: 1.15, mag: 1, el: 'thunder', int: 1, st: { stun: [1, 1] } },
+    { k: 'lance', n: '焰槍', cd: 10, mul: 2.9, mag: 1, el: 'fire', st: { burn: [1, 6] } },
+    { k: 'starfall', n: '星落炎雨', cd: 14, mul: 1.65, mag: 1, el: 'fire', aoe: 1, minLv: 4 },
   ],
 };
 const TAUNT = { n: '挑釁', cd: 14 };            // 前衛（和玩家）用：把怪物的注意力全部拉過來
@@ -158,9 +193,10 @@ function kitOf(n) {
 }
 function skillsOf(a) {
   const wt = (a && WT[a.wt]) ? a.wt : (WT_ALIAS[a && a.wt] || 'sword');
-  const base = [...(ASK[wt] || ASK.sword)];
+  const lv = (a && a.lv) || 1;
+  const base = (ASK[wt] || ASK.sword).filter((s) => !s.minLv || lv >= s.minLv);
   const kit = (a && a.kit) || kitOf(a || {});
-  const tier = kitTier(a && a.lv);
+  const tier = kitTier(lv);
   for (const s of kit.extras || []) if ((s.tier || 2) <= tier) base.push(s);
   return base;
 }
@@ -170,13 +206,53 @@ function allyShellPct(a) {
   return ALLY_SHELL[a.role] || 0;
 }
 
-// 隊友的台詞（W 沒給 line 時的備用）；{n} 是名字
+// 隊友的台詞（W 沒給 line 時的備用）；{n} 是名字，嚴守無「他／她」、零 AI 雞湯
 const LINES = {
   join:  ['「走吧，我會跟緊你。」', '「今天也拜託了。」', '「別逞強喔。」', '「後面交給我。」'],
-  down:  ['「抱歉……先撤了……」', '「可惡……腳不聽使喚……」', '「我、我還能……不行了。」'],
+  down:  ['「抱歉，先撤了……」', '「可惡，腳不聽使喚了。」', '「先退半步，別管我！」'],
   save:  ['「危險！」', '「我來擋！」', '「撐住，換我上！」'],
   heal:  ['「別動，馬上好。」', '「傷口給我看。」', '「呼吸，慢慢來。」'],
-  win:   ['「……贏了。我們贏了！」', '「這下可以吹一整年了。」', '「手還在發抖。」'],
+  win:   ['「贏了！這下能吹一整年！」', '「總算放倒這傢伙了。」', '「手還在發麻，真硬的仗。」'],
+};
+// 單機也有人味：隊友喝自備藥、神扛格擋、見你殘血、戰間喘息的個性台詞（節流觸發，不洗版）
+const BANTER = {
+  pot: {
+    _: ['「先灌一瓶藥水，還能再戰！」', '「還撐得住，再喝一口。」'],
+    hot: ['「哈啊！藥灌下去了，放馬過來！」', '「苦得要命，但力氣回來了！」'],
+    cold: ['「喝了一瓶，血線穩住了。」', '「別分心，我補過藥了。」'],
+    serious: ['「回復藥已飲用，戰線維持。」', '「腰包還夠，繼續推進。」'],
+    greedy: ['「嘖，又燒掉一瓶藥錢，回城得多撿幾顆魔石。」', '「這瓶算公費吧？先喝再說！」'],
+    proud: ['「只是稍作補給，別大驚小怪。」', '「這種傷灌一瓶就夠了。」'],
+    gentle: ['「我先補一口氣，不用替我擔心。」', '「喝過藥好多了，你那邊沒事吧？」'],
+    friendly: ['「呼，好險有先塞藥水在腰包裡！」', '「喝完這瓶又是一條好漢！」'],
+    lazy: ['「好痛好痛……還好出門有帶藥。」', '「先喝一口，別打那麼猛啦……」'],
+    timid: ['「嗚、手都在抖，先喝瓶藥壓壓驚……」', '「差點以為要倒了，好險還有藥！」'],
+    cunning: ['「留得青山在，先灌一瓶保本。」', '「藥水省不得，活著才有錢分。」'],
+  },
+  block: [
+    '「這點力道可掀不翻我！」',
+    '「盾架穩了，儘管往後打！」',
+    '「哼，刮漆都算不上！」',
+    '「正面交給我扛著，別管那隻！」',
+  ],
+  worry: [
+    '「喂，你臉色都發白了，快喝藥！」',
+    '「別硬撐啊，退半步我先頂著！」',
+    '「血線太低了，先顧好自己！」',
+  ],
+  rest: {
+    _: ['「前面通道的魔石味變濃了，補給還夠吧？」', '「剛才那波配合得挺順，回醉鹿亭喝一杯吧。」', '「靴子沾滿泥了，回地面肯定得刷半天。」'],
+    hot: ['「熱身完畢！下一波來多少都不怕！」', '「哈哈，跟你並肩打起來就是痛快！」'],
+    cold: ['「呼吸調勻，下一個轉角怪會更密。」', '「刀口沒捲，可以繼續走。」'],
+    serious: ['「目前消耗在預期內，保持隊形。」', '「藥水與裝備都確認過了，隨時出發。」'],
+    greedy: ['「剛剛掉的魔石成色不錯，這趟穩賺。」', '「等會回城先去瞄一眼素材行情吧。」'],
+    friendly: ['「跟你一起下地城安心多了，下次也約我喔！」', '「剛才那一刀超帥的，教教我嘛！」'],
+    gentle: ['「趁現在喘口氣吧，別把自己逼太緊。」', '「有哪裡擦傷嗎？趁空檔讓我看看。」'],
+    lazy: ['「呼……可以就地坐五分鐘嗎？」', '「這層的怪怎麼打不完啊，好想回去吃熱湯。」'],
+    proud: ['「還算跟得上我的節奏，不錯。」', '「雜魚清乾淨了，往更深處走吧。」'],
+    timid: ['「剛、剛才沒拖你後腿吧？」', '「呼……還好大家都在，一個人來我早腿軟了。」'],
+    cunning: ['「這帶剛清過，說不定轉角會撞見好貨。」', '「剛剛那波省了不少藥，划算。」'],
+  },
 };
 
 // ---------------- 深層樓層主（全城 raid，同歌利亞）----------------
@@ -444,9 +520,9 @@ const SIM_ALLIES = [
 })();
 
 module.exports = {
-  PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, GEAR_LVK, synthGear,
+  PARTY_MAX, ROLE, ME_START, WT, WT_ALIAS, GEAR_ATK, GEAR_DEF, GEAR_HP, GEAR_LVK, GEAR_TIER, synthGear,
   ALLY_K, ALLY_HIT_CAP, ALLY_AOE_K, ALLY_SHELL_LV, ALLY_SHELL, ALLY_BANDAGE, ALLY_POWER, ALLY_KITS,
   kitOf, kitTier, kitHash, skillsOf, allyShellPct, allyPowerK,
-  DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES,
+  DOWN_SECS, ASK, TAUNT, HEAL, CURE, MASS, WARD, GUARD, LINES, BANTER,
   GOLIATH, AMPHIS_RAID, UDAEUS_RAID, BALOR_RAID, VOIDGAZE_RAID, FALLSTAR_RAID, SHARED_LORDS, RIVIRA, DEEPCAMP, SIM_ALLIES,
 };

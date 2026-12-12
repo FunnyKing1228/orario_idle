@@ -3227,10 +3227,12 @@ function duelTick(c, p) {
 }
 // 戰爭遊戲的對手照「世界的強度」算（2026-12-07 使用者：照你的強度調的話變強就沒意義）：
 // 對手是那個眷族真正的成員，強度看他自己的等級和星級（NPC 會隨世界時間升級），換算成他平常狩獵的樓層的怪物強度
+const advPen = (lv) => (lv >= 7 ? .58 : lv >= 6 ? .50 : lv >= 5 ? .38 : lv >= 4 ? .25 : lv >= 3 ? .15 : 0);
 function warFloor(e) {
   if (e.f) return e.f; // 真人的快照／切磋依玩家最深：照指定樓層
-  const [lo, hi] = NPC_RANGE[clamp(e.lv || 1, 1, 7)] || [1, 7];
-  return clamp(Math.round(lo + (hi - lo) * (.35 + .15 * (e.tier || 0))), 1, D.MAX_FLOOR);
+  const lv = clamp(e.lv || 1, 1, 7), [lo, hi] = NPC_RANGE[lv] || [1, 7];
+  const base = lv >= 5 ? .50 : .35, step = lv >= 5 ? .12 : .15;
+  return clamp(Math.round(lo + (hi - lo) * (base + step * (e.tier || 0))), 1, D.MAX_FLOOR);
 }
 // 切磋：對手強度跟「來打的人」最深層走，五連遞增；不能卡在國家平均對應的淺層（否則深層玩家秒光五場）
 function cupFloor(c, i, n, e) {
@@ -3240,13 +3242,15 @@ function cupFloor(c, i, n, e) {
   return clamp(t, 1, D.MAX_FLOOR);
 }
 function warToughen(c, m, i, n, e) {
-  const t = warFloor(e), cap = !!e.cap, b = D.MON[m.k];
+  const t = warFloor(e), cap = !!e.cap, b = D.MON[m.k], lv = clamp(e.lv || 1, 1, 7);
+  const vetAt = e.cup ? 1 : (lv >= 7 ? 2.05 : lv >= 6 ? 1.75 : lv >= 5 ? 1.45 : lv >= 4 ? 1.2 : 1);
   const hpM = (e.cup ? 2.0 : 1.6) * (cap ? (e.cup ? 2.2 : 1.8) : (e.cup ? 1.35 : 1));
-  const atM = (e.cup ? 1.25 : 1.1) * (cap ? (e.cup ? 1.45 : 1.2) : (e.cup ? 1.2 : 1));
+  const atM = (e.cup ? 1.25 : 1.1) * (cap ? (e.cup ? 1.45 : 1.2) : (e.cup ? 1.2 : 1)) * vetAt;
   const hp = Math.round(D.MON_HP(t) * hpM * (e.mult || 1)), atk = D.MON_ATK(t) * atM * (e.mult || 1);
   const kh = hp / m.maxhp, ka = atk / m.atk; // 成長照原本的算（ghk、gak 一起調，打一樣久、長一樣多）
   m.hp = m.maxhp = hp; m.atk = atk; m.ghk *= kh; m.gak *= ka;
   m.def = b.def * D.floorK(t) * (e.cup ? 1.15 : 1); m.dex = b.dex * D.floorK(t) * (cap ? 1.2 : 1) * (e.cup ? 1.1 : 1);
+  m.pen = advPen(lv);
   m.lv = t + (cap ? 2 : 0);
 }
 // 跟冒險者打（決鬥、鬥技場、戰爭遊戲、切磋）：雙方都比較耐打，打得久一點才好看（使用者 12-08：不要一刀就秒）；
@@ -3268,6 +3272,7 @@ function scaleFoe(c, m, e) {
   const oh = b.hp * fk * LK * lvM * hpM, oa = b.atk * fk * LK * lvMa * atM;
   m.hp = m.maxhp = Math.round(D.MON_HP(t) * 1.6 * LK * lvM * hpM);
   m.atk = D.MON_ATK(t) * 1.1 * LK * lvMa * atM; m.def = b.def * fk * LK; m.dex = b.dex * fk * (e.cap ? 1.2 : 1);
+  if (e.adv) m.pen = advPen(e.lv || 1);
   m.ghk = m.maxhp / oh; m.gak = m.atk / oa;
   m.lv = Math.max(1, t + (e.lv || 1) - 1 + (e.cap ? 2 : 0));
   m.n = e.n + (e.cap && !/將領|冠軍/.test(e.n) ? '（團長）' : '');

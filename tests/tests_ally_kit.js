@@ -61,10 +61,10 @@ const st5h = { str: 800, end: 2000, dex: 1800, agi: 700, mag: 4500 };
   // 強制包紮成功（rnd 要 < p）
   E.setRandom(() => 0.1);
   t('無奶可包紮清流血', P.tryBandage(c, a) && !a.fx.bleed, a.fx);
-  // 若不包紮，薄硬殼後的殘血扛不住滿額流血——對照舊問題
+  // 若不包紮，滿額流血仍會啃掉超過兩成殘血（需包紮／奶）
   a.fx.bleed = { t: 7, d: m.atk * 0.08 };
   const bleedTot = m.atk * 0.08 * 7;
-  t('滿額流血仍高於薄硬殼後殘血（需包紮／奶）', bleedTot > a.hp * 0.5, { bleedTot: bleedTot | 0, hp: a.hp | 0 });
+  t('滿額流血仍具顯著威脅（需包紮／奶）', bleedTot > a.hp * 0.2, { bleedTot: bleedTot | 0, hp: a.hp | 0 });
 }
 
 // 有奶：碎鏡後治癒應回得來
