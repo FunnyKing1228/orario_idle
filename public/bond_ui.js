@@ -190,10 +190,16 @@
 
   function partnerCard(n, B) {
     const gifts = Object.values(n.gifts || {}).filter(Boolean);
+    const STAGE_HINT = {
+      s1: '好感度 30 解鎖',
+      s2: '好感度 60、完成第一段長談且並肩下地城 3 趟解鎖',
+      s3: '好感度 85、完成第二段長談且並肩下地城 8 趟解鎖',
+      s4: '成為誓約戀人後解鎖',
+    };
     const stageBtns = ['s1', 's2', 's3', ...(n.isLover ? ['s4'] : [])].map((st) => {
       const done = (n.stories || []).includes(st);
       const isNext = n.nextStory === st;
-      if (!done && !isNext) return `<span class="bpill dim">${STAGE_LABEL[st]}</span>`;
+      if (!done && !isNext) return `<span class="bpill dim" title="${STAGE_HINT[st]}">${STAGE_LABEL[st]}</span>`;
       return `<button class="btn small ${isNext ? 'primary b-glow' : ''}" data-bo="story" data-id="${esc(n.id)}" data-stage="${st}" ${dis(!B.inTown, '回地面再靜心長談')}>${isNext ? '✨ ' : '✓ '}${STAGE_LABEL[st]}</button>`;
     }).join('');
     return `<div class="bcard ${n.isLover ? 'lover' : n.tierLv >= 3 ? 'sworn' : ''}">
@@ -260,7 +266,7 @@
     const slice = shown.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
     let h = `<div class="cardh">💞 歐拉麗羈絆冊 <span class="dim small">深度長談・歐拉麗約會・汰換贈裝・雙人合體連攜・戀愛誓約</span></div>`;
-    h += `<div class="small dim" style="margin-bottom:8px">熟識（30）可長談並贈送汰換裝備強化隊友；摯友（60）解鎖歐拉麗約會與戰場默契追擊／救援；過命之交（85）解鎖雙人合體連攜技，且約會滿 2 次、心動達 60 即可正式告白。</div>`;
+    h += `<div class="small dim" style="margin-bottom:8px">熟識（好感 30）解鎖首段長談與贈裝；摯友（好感 60＋並肩 3 趟）解鎖約會與戰場救援；過命之交（好感 85＋並肩 8 趟）解鎖雙人合體連攜技；告白需好感 90、心動 80、並肩 10 趟與約會 4 次（至少 3 個不同地標）。帶隊友一起下地城也會讓對方累積偉業、刷新深層紀錄並自我換裝成長！</div>`;
 
     if (B.lover && lovRec) {
       h += `<div class="blover-hero">

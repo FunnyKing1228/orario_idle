@@ -109,10 +109,11 @@ function pushTag(rec, tag) {
 function nextStoryStage(c, n) {
   const rec = recOf(c, n.id);
   const a = affOf(c, n);
+  const runs = rec.runs || 0;
   const isLover = !!(c.bonds && c.bonds.lover && String(c.bonds.lover.id) === String(n.id));
   if (a >= 30 && !rec.stories.includes('s1')) return 's1';
-  if (a >= 60 && rec.stories.includes('s1') && !rec.stories.includes('s2')) return 's2';
-  if (a >= 85 && rec.stories.includes('s2') && !rec.stories.includes('s3')) return 's3';
+  if (a >= 60 && runs >= 3 && rec.stories.includes('s1') && !rec.stories.includes('s2')) return 's2';
+  if (a >= 85 && runs >= 8 && rec.stories.includes('s2') && !rec.stories.includes('s3')) return 's3';
   if (isLover && rec.stories.includes('s3') && !rec.stories.includes('s4')) return 's4';
   return null;
 }
@@ -124,6 +125,7 @@ function canDate(c, n) {
   if (a < 60) return { ok: false, why: '好感度達 60（摯友）才能邀約約會。' };
   const rec = recOf(c, n.id);
   if (!rec.stories.includes('s1')) return { ok: false, why: '先完成第一段深度長談，彼此更熟絡後再邀約吧。' };
+  if ((rec.runs || 0) < 3) return { ok: false, why: `先一起並肩下地城至少 3 趟（目前 ${rec.runs || 0}/3）。` };
   if (rec.lastDateDay === curDay()) return { ok: false, why: '今天已經一起約會過了，留點期待給明天吧。' };
   return { ok: true };
 }
@@ -133,11 +135,13 @@ function canConfess(c, n) {
   if (!n || !isAliveNpc(n)) return { ok: false, why: '對象不存在。' };
   if (b.lover) return { ok: false, why: String(b.lover.id) === String(n.id) ? '你們已經是誓約戀人了。' : '你身邊已經有誓約戀人了。' };
   const a = affOf(c, n);
-  if (a < 85) return { ok: false, why: `需要好感度 85 以上（目前 ${a}）。` };
+  if (a < 90) return { ok: false, why: `需要好感度 90 以上（目前 ${a}）。` };
   const rec = recOf(c, n.id);
   if (!rec.stories.includes('s2')) return { ok: false, why: '先完成前兩段深度長談，好好聽聽對方的心聲。' };
-  if ((rec.dateCount || 0) < 2) return { ok: false, why: `至少先一起約會 2 次（目前 ${rec.dateCount || 0}/2）。` };
-  if ((rec.heart || 0) < 60) return { ok: false, why: `心動值需達 60（目前 ${rec.heart || 0}/60，多透過深度長談與約會累積）。` };
+  if ((rec.runs || 0) < 10) return { ok: false, why: `至少並肩下地城 10 趟（目前 ${rec.runs || 0}/10）。` };
+  if ((rec.dateCount || 0) < 4) return { ok: false, why: `至少一起約會 4 次（目前 ${rec.dateCount || 0}/4）。` };
+  if ((rec.dates || []).length < 3) return { ok: false, why: `需去過至少 3 個不同約會地標（目前 ${(rec.dates || []).length}/3）。` };
+  if ((rec.heart || 0) < 80) return { ok: false, why: `心動值需達 80（目前 ${rec.heart || 0}/80，透過長談與約會慢慢累積）。` };
   return { ok: true };
 }
 
@@ -149,12 +153,12 @@ function startStory(c, nid, reqStage) {
   const rec = recOf(c, n.id);
   const avail = nextStoryStage(c, n);
   const stage = reqStage || avail;
-  if (!stage) return '目前沒有新的深度長談可觸發，提升好感度或推進關係試試。';
-  const a = affOf(c, n);
+  if (!stage) return '目前沒有新的深度長談可觸發，多一起下地城並提升好感度試試。';
+  const a = affOf(c, n), runs = rec.runs || 0;
   const isLover = !!(c.bonds.lover && String(c.bonds.lover.id) === String(n.id));
   if (stage === 's1' && a < 30) return '好感度 30（熟識）解鎖第一段深度長談。';
-  if (stage === 's2' && (a < 60 || !rec.stories.includes('s1'))) return '需好感度 60 並先完成第一段長談。';
-  if (stage === 's3' && (a < 85 || !rec.stories.includes('s2'))) return '需好感度 85 並先完成第二段長談。';
+  if (stage === 's2' && (a < 60 || runs < 3 || !rec.stories.includes('s1'))) return `需好感度 60、完成第一段長談，並一起下地城 3 趟（目前 ${runs}/3）。`;
+  if (stage === 's3' && (a < 85 || runs < 8 || !rec.stories.includes('s2'))) return `需好感度 85、完成第二段長談，並一起下地城 8 趟（目前 ${runs}/8）。`;
   if (stage === 's4' && !isLover) return '成為誓約戀人後才可開啟「誓約之夜」。';
   const pack = BD.STORIES[n.pers] || BD.STORIES.friendly;
   const sc = pack[stage]; if (!sc) return '找不到對應劇本。';
@@ -227,8 +231,8 @@ function replyScene(c, ch) {
       s.lines.push({ who: 'npc', text: fillTxt(opt.reply, c, n, rec) });
       s.lines.push({ who: 'scene', text: fillTxt(sc.mid, c, n, rec) });
       if (!s.replay) {
-        addAff(c, n, opt.aff || 5);
-        rec.heart = clamp((rec.heart || 0) + (opt.heart || 5), 0, 100);
+        addAff(c, n, Math.max(2, Math.round((opt.aff || 5) * 0.45)));
+        rec.heart = clamp((rec.heart || 0) + Math.max(2, Math.round((opt.heart || 5) * 0.45)), 0, 100);
         pushTag(rec, opt.tag);
       }
       s.step = 2;
@@ -240,8 +244,8 @@ function replyScene(c, ch) {
       s.lines.push({ who: 'me', text: opt.label });
       s.lines.push({ who: 'npc', text: fillTxt(opt.reply, c, n, rec) });
       if (!s.replay) {
-        addAff(c, n, opt.aff || 5);
-        rec.heart = clamp((rec.heart || 0) + (opt.heart || 6), 0, 100);
+        addAff(c, n, Math.max(2, Math.round((opt.aff || 5) * 0.45)));
+        rec.heart = clamp((rec.heart || 0) + Math.max(3, Math.round((opt.heart || 6) * 0.45)), 0, 100);
         pushTag(rec, opt.tag);
         if (!rec.stories.includes(s.stage)) rec.stories.push(s.stage);
         let rewardMsg = `與 ${n.n} 完成了深度長談〈${sc.title}〉（好感 ${affOf(c, n)}・心動 ${rec.heart}）`;
@@ -270,9 +274,9 @@ function replyScene(c, ch) {
       const opt = venue.s1.find((o) => o.k === ch) || venue.s1[0];
       s.lines.push({ who: 'me', text: opt.label });
       s.lines.push({ who: 'npc', text: fillTxt(opt.ok, c, n, rec) });
-      const bonus = s.matched ? 3 : 0;
-      addAff(c, n, opt.aff || 4);
-      rec.heart = clamp((rec.heart || 0) + (opt.heart || 8) + bonus, 0, 100);
+      const bonus = s.matched ? 2 : 0;
+      addAff(c, n, Math.max(1, Math.round((opt.aff || 4) * 0.4)));
+      rec.heart = clamp((rec.heart || 0) + Math.max(3, Math.round((opt.heart || 8) * 0.5)) + bonus, 0, 100);
       s.step = 2;
       s.opts = venue.s2.map((o) => ({ k: o.k, label: o.label }));
       return null;
@@ -281,9 +285,9 @@ function replyScene(c, ch) {
       const opt = venue.s2.find((o) => o.k === ch) || venue.s2[0];
       s.lines.push({ who: 'me', text: opt.label });
       s.lines.push({ who: 'npc', text: fillTxt(opt.ok, c, n, rec) });
-      const bonus = s.matched ? 4 : 0;
-      addAff(c, n, opt.aff || 4);
-      rec.heart = clamp((rec.heart || 0) + (opt.heart || 9) + bonus, 0, 100);
+      const bonus = s.matched ? 2 : 0;
+      addAff(c, n, Math.max(1, Math.round((opt.aff || 4) * 0.4)));
+      rec.heart = clamp((rec.heart || 0) + Math.max(4, Math.round((opt.heart || 9) * 0.5)) + bonus, 0, 100);
       rec.dateCount = (rec.dateCount || 0) + 1;
       if (!rec.dates.includes(venue.k)) rec.dates.push(venue.k);
       const mood = s.matched ? '對方似乎非常喜歡這個地點！' : '兩人度過了難忘的一段時光。';
@@ -397,8 +401,8 @@ function giftEquip(c, nid, itemId) {
     };
   }
   const isHigh = it.q === 'myth' || it.q === 'violet' || it.q === 'named';
-  const affGain = isHigh ? 10 : it.q === 'fine' || it.q === 'rare' ? 6 : 4;
-  const heartGain = isHigh ? 8 : 4;
+  const affGain = isHigh ? 5 : it.q === 'fine' || it.q === 'rare' ? 3 : 2;
+  const heartGain = isHigh ? 4 : it.q === 'fine' || it.q === 'rare' ? 2 : 1;
   addAff(c, n, affGain);
   rec.heart = clamp((rec.heart || 0) + heartGain, 0, 100);
   const react = isHigh
