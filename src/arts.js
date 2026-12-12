@@ -325,6 +325,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   }
   if (E.SOUL(c, 'udaeus') && m.maxhp > 0 && m.hp / m.maxhp < .35) mult *= 1.12; // 靈魂銘刻：黑王殘鋒
   if (E.SOUL(c, 'balor') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) mult *= 1.12; // 靈魂銘刻：獨眼灼瞳
+  if (!(c.lvGate && c.lvGate.fight) && E.bookResearch) { const br = E.bookResearch(c); if (br.dmg > 0 && ((c.book && c.book[m.k]) || 0) >= 500) mult *= 1 + br.dmg; } // 公會魔物研究圖鑑：對 ★★ 以上魔物增傷
   let critP = mag ? p.crit * M(c, 'c_crit') : p.crit + (o.crit || 0);
   if (!mag && on(S, 'marked')) critP += .25; // 弓「標記」
   if (o.autoCrit) critP = 1;
@@ -359,8 +360,9 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (weakHit) m.wk = 1;
   if (o.basic && !aoe && a.rev > 0 && E.gw(c).t === 'spear' && E.PAS(c, 'scale')) { const sk2 = E.PASe(c, 'scale2') ? 2.5 : 2; d += a.rev * sk2; tag += `（逆鱗 +${fmt(a.rev * sk2)}）`; a.rev = 0; } // 神匠：逆鱗／深層
   if (o.art && a.vgo) { X(c, 'g_ks_venge'); d += a.vgo; tag += `（復仇 +${fmt(a.vgo)}）`; a.vgo = 0; } // 復仇：累積的傷害一口氣打出去
-  const cz = mag ? E.areaHere(c).crystal : 0; // 晶石區：魔法被削弱，一部分彈回自己
-  if (cz) d *= .7;
+  const VS = (() => { try { return require('./vsets'); } catch (_) { return null; } })();
+  const cz = mag ? (E.areaHere(c).crystal || 0) * (VS ? VS.crystalK(c) : 1) : 0; // 晶石區：魔法被削弱，一部分彈回自己（紫晶秘紋套減半／免疫）
+  if (cz > 0) d *= 1 - .3 * (VS ? VS.crystalK(c) : 1);
   const sk = m.co ? PA().CO().syncK(c) : 1; // 壓等：跟比自己弱很多的人組隊時
   d *= H.mul('dealK', c, m, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, noAct: !!o.noAct, weak: weakHit, el: el || null }); // 流派分支（branches.js）
   // 流血、再生會留下小數 HP。取整的是出手威力，不是目標餘血；最後 0.3 HP 也能被打掉。

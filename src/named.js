@@ -100,7 +100,8 @@ function nmTitle(c, t) {
 H.on('kill', (c, m) => {
   if (!m || !m.named) return;
   const A = X(), N = S().list.find((x) => x.id === m.named); if (!N) return;
-  H.api.addExc(c, NM.exc[N.up], `打倒了傳聞中的${N.n}`);
+  const sc = require('./fun').excScale(c);
+  H.api.addExc(c, NM.exc[N.up] * sc, `打倒了傳聞中的${N.n}`);
   const it = require('./items').rollDrop(H.api.R, N.f, true, 1); if (it) H.api.pickUp(c, it);
   A.addNews(`【傳聞】B${N.f} 的${N.n}被${c.name}${A.wdOf(c).god ? `（${A.famN(A.wdOf(c).god)}）` : ''}打倒了。`, 'bounty', true);
   gone(N, c);

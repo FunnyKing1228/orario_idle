@@ -238,7 +238,7 @@ wss.on('connection', (ws, req) => {
       const now = Date.now();
       // 分享裝備：伺服器自己照背包／身上的那件做一份快照（數值不能從網頁端偽造）
       const f = m.item ? E.findItem(c, String(m.item)) : null;
-      const it = f ? (({ n, q, slot, sub, form, plus, tries, lim, d, fixed, pas, mile, lines, enh, price, shop, f: fl, twoHand }) => ({ n, q, slot, sub, form, plus, tries, lim, d, fixed, pas, mile, lines, enh, price, shop, f: fl, twoHand }))(E.itemView(f.it, !!f.slot, f.slot)) : null;
+      const it = f ? (({ n, q, slot, sub, form, plus, tries, lim, d, fixed, pas, soul, vset, offhand, mile, lines, enh, price, shop, f: fl, twoHand }) => ({ n, q, slot, sub, form, plus, tries, lim, d, fixed, pas, soul, vset, offhand, mile, lines, enh, price, shop, f: fl, twoHand }))(E.itemView(f.it, !!f.slot, f.slot)) : null;
       if ((!txt && !it) || now - (ws.lastSay || 0) < 800) return;
       ws.lastSay = now;
       return say('chat', c.name, txt, undefined, it);

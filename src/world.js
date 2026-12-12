@@ -2124,9 +2124,58 @@ function b50Donate(c, m) {
 function b50View(c) {
   const w = b50W(), R = B50F(), d = wdOf(c), have = (n) => (c.bag[n] || 0) + ((c.mats || {})[n] || 0);
   const open = R.fac.filter((F) => w.fac[F.k] && w.fac[F.k].done);
+  const inCamp = !!(c.loc && c.loc.f === 50 && A.area(c).safe && !c.trip);
+  const bagN = (c.stoneN || 0) + Object.values(c.bag || {}).reduce((a, b) => a + b, 0);
+  const mwHurt = [...Object.values(c.eq || {}), ...(c.inv || [])].filter((it) => it && it.mw && it.mw.dur < it.mw.max).length;
   return { fac: R.fac.map((F) => { const f = w.fac[F.k]; return { k: F.k, n: F.n, d: F.d, mood: F.mood || '', done: f.done, m: f.m, need: F.m, mats: Object.entries(F.mats).map(([n, q]) => ({ n, q, got: f.mats[n] || 0, have: have(n) })), by: rvPlate(f) }; }),
     first: w.first ? { n: w.first.n, day: w.first.day, me: w.first.id === c.id } : null, titles: (d.b50T || []).slice(), arrived: !!c.b50Arr,
-    vibe: open.length === R.fac.length ? '帳篷連成一小排，營火邊有人在低聲說話——這裡已經像個真正的營地了。' : open.length ? `已經立起來的：${open.map((F) => F.n).join('、')}。` : '' };
+    inCamp, svc: { ship: b50Built('ship'), kettle: b50Built('kettle'), anvil: b50Built('anvil'), bagN, mwHurt, mealCost: 6000 },
+    vibe: open.length === R.fac.length ? '帳篷連成一整排，鐵砧與湯鍋的熱氣在營火邊交織——這裡已經是真正的深層前線基地了。'
+      : open.length >= 2 ? `帳篷連成一排，營火旁開始有人聲了——這裡正一步步變成真正的營地（已啟用：${open.map((F) => F.n).join('、')}）。`
+      : open.length ? `已經立起來的：${open.map((F) => F.n).join('、')}。` : '' };
+}
+function b50Service(c, act) {
+  if (!(c.loc && c.loc.f === 50 && A.area(c).safe && !c.trip)) return '要在 B50 深層營地才能使用營地設施。';
+  if (act === 'w_b50ship') {
+    if (!b50Built('ship')) return '深層託運站還沒蓋好。';
+    const nb = Object.values(c.bag || {}).reduce((a, b) => a + b, 0), sn = c.stoneN || 0;
+    if (!sn && !nb) return '背包是空的。';
+    const p = A.stats(c), stV = Math.round((c.stones || 0) * (1 + (p.val || 0))), feeSt = Math.round(stV * .12);
+    let feeMat = 0;
+    c.mats = c.mats || {};
+    for (const [name, q] of Object.entries(c.bag || {})) { c.mats[name] = (c.mats[name] || 0) + q; feeMat += Math.round(A.priceOf(name) * q * .12); }
+    c.money = Math.max(0, c.money + stV - feeSt - feeMat);
+    c.stones = 0; c.stoneN = 0; c.bag = {}; c.invVer = (c.invVer || 0) + 1; wdOf(c).ver++;
+    A.log(c, 'loot', `【深層營地】魔石滑索將背包封箱送回地面：${sn} 顆魔石換成 ₣${fmt(stV)}，${nb} 件深層素材入倉（運費 ₣${fmt(feeSt + feeMat)}）。`);
+    return null;
+  }
+  if (act === 'w_b50meal') {
+    if (!b50Built('kettle')) return '營火燉肉鍋還沒蓋好。';
+    const cost = 6000;
+    if (c.money < cost) return `喝一碗深層熱湯要 ₣${fmt(cost)}，法利不夠。`;
+    const p = A.stats(c);
+    c.money -= cost; c.hp = p.maxhp;
+    if (c.arts) { c.arts.mp = p.maxmp; c.arts.md = 0; c.arts.st = { might: { t: 180 } }; }
+    for (const a of (c.party && c.party.mem) || []) if (!a.ko && a.s) { a.hp = a.s.maxhp; a.fx = {}; }
+    A.log(c, 'loot', `【深層營地】在營火邊喝下一碗滾燙燉湯（₣${fmt(cost)}），全隊體力與精神力回滿，戰意高昂（3 分鐘）！`);
+    return null;
+  }
+  if (act === 'w_b50fix') {
+    if (!b50Built('anvil')) return '野戰打鐵棚還沒蓋好。';
+    const MW = require('./mwep');
+    const items = [...Object.values(c.eq || {}), ...(c.inv || [])].filter((it) => it && it.mw && it.mw.dur < it.mw.max);
+    if (!items.length) return '身上沒有需要修理的魔劍。';
+    let fixed = 0, total = 0;
+    for (const it of items) {
+      const v = MW.view(it); if (!v || c.money < v.fix) continue;
+      c.money -= v.fix; total += v.fix; it.mw.dur = it.mw.max; fixed++;
+    }
+    if (!fixed) return '法利不夠修魔劍。';
+    c.invVer = (c.invVer || 0) + 1; wdOf(c).ver++;
+    A.log(c, 'loot', `【深層營地】野戰鐵匠替你修好了 ${fixed} 把魔劍（₣${fmt(total)}），刃面重新亮起微光。`);
+    return null;
+  }
+  return undefined;
 }
 H.api.b50PotK = () => (W && b50Built('apot') ? 2 : 4);
 H.api.b50CampRegen = () => (W && b50Built('rest') ? 2 : 1);
@@ -2168,8 +2217,10 @@ function b50CampMood(c) {
   if (!open.length) return;
   c.b50Mood = 1;
   const line = open.length === R.fac.length
-    ? '藥商帳篷的燈和休息帳的煙，並排飄在營火上方。這裡已經不是臨時據點了。'
-    : pick(open.map((F) => F.mood).filter(Boolean));
+    ? '藥商帳篷的燈、休息帳的炊煙、鐵砧敲擊聲和滑索絞盤聲在營火旁交織——這裡已是真正的深層前線基地。'
+    : open.length >= 2
+      ? '藥商帳篷的燈和休息帳的煙，並排飄在營火上方。這裡已經不是臨時據點了。'
+      : pick(open.map((F) => F.mood).filter(Boolean));
   if (line) A.log(c, 'sys', `【深層營地】${line}`);
 }
 H.on('enterFloor', (c, f, zone) => {
@@ -3973,7 +4024,7 @@ H.on('kill', (c, m) => {
     if (c.loc.zone === 'philia') { d.phK++; if (W.philia) { W.philia.kills[c.id] = (W.philia.kills[c.id] || 0) + 1; W.philia.names[c.id] = c.name; } }
     if (x.arena && m.k === 'w_foe') {
       // W4d：戰爭遊戲裡打倒比自己高等級的人＝偉業（高一級 3、高兩級以上 6；同等級的團長 1）
-      { const e = x.arena.list[x.arena.i]; if (x.arena.mode === 'war' && e) { const gap = (e.lv || 1) - (c.lv || 1); if (gap > 0) A.addExc(c, gap >= 2 ? 6 : 3, `在戰爭遊戲打倒了 Lv.${e.lv} 的${e.n}`); else if (gap === 0 && e.cap) A.addExc(c, 1, `在戰爭遊戲打倒了${famN(x.arena.fam)}的團長`); } }
+      { const e = x.arena.list[x.arena.i]; if (x.arena.mode === 'war' && e) { const sc = require('./fun').excScale(c), gap = (e.lv || 1) - (c.lv || 1); if (gap > 0) A.addExc(c, (gap >= 2 ? 6 : 3) * sc, `在戰爭遊戲打倒了 Lv.${e.lv} 的${e.n}`); else if (gap === 0 && e.cap) A.addExc(c, 1 * sc, `在戰爭遊戲打倒了${famN(x.arena.fam)}的團長`); } }
       { const pw = x.arena.mode === 'war' && W.wars.find((y) => y.id === x.arena.wid && y.pvp); const e = x.arena.list[x.arena.i]; if (pw && e) pvpLive(pw, `${c.name} 打倒了 ${e.n}${e.cap ? '（團長）' : ''}。`); }
       { const e = x.arena.list[x.arena.i]; const ww = x.arena.mode === 'war' && W.wars.find((y) => y.id === x.arena.wid); if (ww && ww.live && ww.live.B && e && e.id) SQ().dropUnit(ww.live.B, e.id, c.name); }
       { const e = x.arena.list[x.arena.i]; const ml = require('./melee').S().cur; if (x.arena.ml && ml && ml.live && ml.live.R && e && e.id) SQ().dropUnit(ml.live.R, e.id, c.name); }
@@ -4456,6 +4507,7 @@ function cmd(c, m) {
     }
     case 'w_build': return rvDonate(c, m);
     case 'w_b50': return b50Donate(c, m);
+    case 'w_b50ship': case 'w_b50meal': case 'w_b50fix': return b50Service(c, a);
     case 'w_esc': return escTake(c, String(m.id));
     case 'w_escq': { if (!d.esc) return null; if (!c.loc.town) return '要回到地面才能放棄。'; escQuit(c); return null; }
     case 'w_eschand': return escHand(c, String(m.id));

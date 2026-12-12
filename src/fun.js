@@ -17,6 +17,9 @@ const LV_NEED = { 1: 50, 2: 120, 3: 400, 4: 1200, 5: 3600, 6: 10000 }; // Lv5／
 const WEAK_EXC = .25, WEAK_FROM = 3;
 // 未過 lvgate 時偉業 soft-cap＝need−此值（與 lvgate LOSE_EXC 對齊）；過關後才能堆到 need 升級
 const EXC_SOFT_GAP = 100;
+// 高階偉業縮放（Lv3 起門檻大幅拉開，適正層的強化種／宴會／傳聞／戰爭遊戲適度放大；Lv1–2 維持 1 倍不碰新手節奏）
+const EXC_SCALE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 14, 7: 16 };
+const excScale = (c) => EXC_SCALE[Math.min(7, Math.max(1, (c && c.lv) | 0))] || 1;
 const LV_STAT = 500;
 const LV_K = .2;          // 每多一級，攻擊、防禦、HP 再 ×1.2
 const MAX_LV = 7;
@@ -31,23 +34,43 @@ const DEV = {
   heal:   { n: '治力', d: '藥水回復量 +30%、戰鬥中每秒回 0.2% HP', s: { potionHeal: .3, regenPct: .002 } },
   swift:  { n: '神速', d: '攻速 +6%、迴避 +2%', s: { speedPct: .06, evade: .02 } },
   // 生產職（DEEP_PLAN K4）：不加戰鬥屬性，換來自己打裝、調藥（smith.js）
-  smith:  { n: '鍛冶', d: '自己打裝備：訂做工錢半價、能指定屬性（越打越多條）、刻上自己的名字。不加戰鬥屬性', s: {} },
-  mix:    { n: '調合', d: '用素材調出地面沒賣的藥：抗火、抗寒、解毒、精神藥，在地城裡需要時自動喝。不加戰鬥屬性', s: {} },
+  smith:    { n: '鍛冶', d: '自己打裝備：訂做工錢半價、能指定屬性（越打越多條）、刻上自己的名字。不加戰鬥屬性', s: {} },
+  mix:      { n: '調合', d: '用素材調出地面沒賣的藥：抗火、抗寒、解毒、精神與戰術秘藥，在地城裡自動喝。不加戰鬥屬性', s: {} },
+  // 高階擴充發展能力（Lv5–7 升級仍有多元選擇）
+  mage:     { n: '魔導', d: '魔法威力 +12%、精神力上限 +15%', s: { magPct: .12, mpPct: .15 } },
+  mystery:  { n: '神秘', d: '裝備掉落率 +20%、暴擊傷害 +18%、魔力回復 +0.3%', s: { dropK: .2, critDmg: .18, mpRegen: .003 } },
+  fortress: { n: '堅壁', d: '防禦 +12%、格擋率 +5%、減傷 +4%', s: { defPct: .12, block: .05, dmgTaken: .04 } },
 };
 
 // ================= 技能覺醒：條件達成後，下次更新恩惠時才會出現 =================
 // c：看哪個計數；need：要多少；s：加的屬性（underdog 是特別處理）
 const SKILLS = {
-  underdog: { n: '逆境之心', d: 'HP 30% 以下時攻擊 +25%', hint: '在瀕死之中獲勝……', c: 'near', need: 3 },
-  gale:     { n: '疾風步', d: '迴避 +3%、攻速 +4%', hint: '閃過無數次攻擊……', c: 'ev', need: 1000, s: { evade: .03, speedPct: .04 } },
-  iron:     { n: '鋼鐵之軀', d: '受到的傷害 −5%', hint: '承受無數次攻擊……', c: 'hit', need: 5000, s: { dmgTaken: .05 } },
-  instinct: { n: '獵殺本能', d: '暴擊率 +3%、暴擊傷害 +10%', hint: '打倒成千上萬的怪物……', c: 'kill', need: 8000, s: { crit: .03, critDmg: .1 } },
-  party:    { n: '宴會生還者', d: '範圍傷害 +20%、防禦 +5%', hint: '從怪物宴會裡活下來……', c: 'party', need: 10, s: { aoeDmg: .2, defPct: .05 } },
-  seeker:   { n: '尋寶者', d: '裝備掉落率 +25%', hint: '撿起別人遺落的東西……', c: 'bag', need: 15, s: { dropK: .25 } },
-  mercy:    { n: '慈悲之手', d: '藥水回復量 +20%', hint: '把藥水分給需要的人……', c: 'help', need: 8, s: { potionHeal: .2 } },
-  slayer:   { n: '強化種殺手', d: '無視防禦 +10%、攻擊 +4%', hint: '打倒強化種……', c: 'elite', need: 25, s: { armorPen: .1, atkPct: .04 } },
-  hero:     { n: '英雄願望', d: '攻擊 +8%、HP +6%', hint: '打倒不該出現在這裡的怪物……', c: 'mino', need: 1, s: { atkPct: .08, hpPct: .06 } },
+  underdog:   { n: '逆境之心', d: 'HP 30% 以下時攻擊 +25%', hint: '在瀕死之中獲勝……', c: 'near', need: 3 },
+  gale:       { n: '疾風步', d: '迴避 +3%、攻速 +4%', hint: '閃過無數次攻擊……', c: 'ev', need: 1000, s: { evade: .03, speedPct: .04 } },
+  iron:       { n: '鋼鐵之軀', d: '受到的傷害 −5%', hint: '承受無數次攻擊……', c: 'hit', need: 5000, s: { dmgTaken: .05 } },
+  instinct:   { n: '獵殺本能', d: '暴擊率 +3%、暴擊傷害 +10%', hint: '打倒成千上萬的怪物……', c: 'kill', need: 8000, s: { crit: .03, critDmg: .1 } },
+  party:      { n: '宴會生還者', d: '範圍傷害 +20%、防禦 +5%', hint: '從怪物宴會裡活下來……', c: 'party', need: 10, s: { aoeDmg: .2, defPct: .05 } },
+  seeker:     { n: '尋寶者', d: '裝備掉落率 +25%', hint: '撿起別人遺落的東西……', c: 'bag', need: 15, s: { dropK: .25 } },
+  mercy:      { n: '慈悲之手', d: '藥水回復量 +20%', hint: '把藥水分給需要的人……', c: 'help', need: 8, s: { potionHeal: .2 } },
+  slayer:     { n: '強化種殺手', d: '無視防禦 +10%、攻擊 +4%', hint: '打倒強化種……', c: 'elite', need: 25, s: { armorPen: .1, atkPct: .04 } },
+  hero:       { n: '英雄願望', d: '攻擊 +8%、HP +6%', hint: '打倒不該出現在這裡的怪物……', c: 'mino', need: 1, s: { atkPct: .08, hpPct: .06 } },
+  // 後期高階覺醒技能（Lv4–7 仍有新目標與驚喜）
+  lordslayer: { n: '討伐王者', d: '強敵傷害 +10%、減傷 +6%', hint: '親手參與討伐複數樓層主……', c: '_lords', need: 3, s: { vsStrong: .1, dmgTaken: .06 } },
+  abysswalk:  { n: '深淵行者', d: 'HP +8%、狀態抗性 +15%', hint: '踏進深層營地與無圖地帶……', c: '_maxF', need: 50, s: { hpPct: .08, stRes: .15 } },
+  spellweave: { n: '魔導編織', d: '魔法威力 +10%、精神力上限 +12%', hint: '詠唱過上萬次咒文……', c: 'cast', need: 15000, s: { magPct: .1, mpPct: .12 } },
+  duelist:    { n: '孤高決鬥者', d: '暴擊率 +4%、暴擊傷害 +18%', hint: '在無數次一對一中戰勝宿敵……', c: '_rivalW', need: 10, s: { crit: .04, critDmg: .18 } },
 };
+function skillProg(c, s) {
+  if (!c || !s) return 0;
+  if (s.c === '_lords') {
+    const k = c.cnt || {};
+    const sum = (k.goliath || 0) + (k.amphis || 0) + (k.udaeus || 0) + (k.balor || 0) + (k.voidgaze || 0) + (k.fallstar || 0);
+    return Math.max(sum, (c.wd && c.wd.cnt && c.wd.cnt.boss) || 0);
+  }
+  if (s.c === '_maxF') return c.maxFloor || 1;
+  if (s.c === '_rivalW') return (c.rival && c.rival.w) || 0;
+  return (c.cnt && c.cnt[s.c]) || 0;
+}
 
 // ================= 異常事態：狩獵時平均每 6 分鐘一次 =================
 const EV_GAP = [240, 480];
@@ -364,7 +387,7 @@ function endParty(c) {
     if (x.hp <= 0) continue;
     cnt(x, 'party');
     X.log(x, 'loot ev', team ? `怪物宴會結束了。隊伍在宴會中打倒了 ${k} 隻怪物。` : `怪物宴會結束了。你在宴會中打倒了 ${k} 隻怪物。`);
-    if (kk >= 6) addExc(x, 1, '從怪物宴會中生還');
+    if (kk >= 6) addExc(x, 1 * excScale(x), '從怪物宴會中生還');
     const v = Math.round(f * 30 * D.floorK(f) * (1 + kk / 6));
     x.money += v;
     X.log(x, 'loot ev', `在怪物留下的殘骸裡找到 ₣${fmt(v)}。`);
@@ -400,7 +423,7 @@ function onKill(c, m) {
   if (e.cur && e.cur.k === 'party' && !m._cok) e.cur.kills++; // 組隊的怪由 coop.kill 算在隊長身上（一隻只算一次）
   if (m.elite) {
     cnt(c, 'elite');
-    if (eliteExcOk(c)) addExc(c, 1, `打倒強化種（${m.n.replace('強化種・', '')}）`);
+    if (eliteExcOk(c)) addExc(c, 1 * excScale(c), `打倒強化種（${m.n.replace('強化種・', '')}）`);
     const it = I.rollDrop(X.R, f, true, 1); if (it) X.pickUp(c, it);
   }
   if (m.k === 'mino') {
@@ -455,7 +478,7 @@ function onTown(c) {
 function onUpdate(c) {
   const out = [];
   for (const [k, s] of Object.entries(SKILLS)) {
-    if (c.skills.includes(k) || (c.cnt[s.c] || 0) < s.need) continue;
+    if (c.skills.includes(k) || skillProg(c, s) < s.need) continue;
     c.skills.push(k);
     X.log(c, 'feat', `✦ 主神盯著你的背看了很久：「……出現了新的技能。」【${s.n}】${s.d}`);
     X.emit(`${c.name} 覺醒了技能「${s.n}」。`);
@@ -502,7 +525,7 @@ function view(c) {
     base: Object.fromEntries(Object.entries(c.base).map(([k, v]) => [k, Math.floor(v)])),
     skills: Object.entries(SKILLS).map(([k, s]) => c.skills.includes(k)
       ? { n: s.n, d: s.d, on: true }
-      : { hint: s.hint, pct: Math.min(99, Math.floor((c.cnt[s.c] || 0) / s.need * 100)), ready: (c.cnt[s.c] || 0) >= s.need }),
+      : { hint: s.hint, pct: Math.min(99, Math.floor(skillProg(c, s) / s.need * 100)), ready: skillProg(c, s) >= s.need }),
     dev: c.dev.map((k) => ({ n: DEV[k].n, d: DEV[k].d })),
     devPick: c.devPick ? Object.entries(DEV).filter(([k]) => !c.dev.includes(k)).map(([k, d]) => ({ k, n: d.n, d: d.d })) : null,
     ev: e.ask ? { ask: true, n: EV[e.ask.k].n, d: EV[e.ask.k].d, t: Math.ceil(e.ask.t), def: c.tactic.mino }
@@ -512,4 +535,4 @@ function view(c) {
 }
 
 module.exports = { WB, wbuff, wbExplore, _room: (c, f) => room(c, f, D.floorK(f)), EV, bind, init, bonus, lowHpK, stOf, lvK, tick, decorate, onKill, onEvade, onHit, clear, capAdd, rateK, paused,
-  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, lvGateOk, firstVictory, migrateVictory, addExc, excCap, clampExc, allStatsReady, statsReady, tier, tierOf, SKILLS, DEV, LV_NEED, EXC_SOFT_GAP, LV_STAT, MID_LV, MAX_LV, LV_GATE_FROM };
+  onTown, onUpdate, pickDev, spillOld, levelUp, answer, view, stairLocked, needLv, canLevel, lvGateOk, firstVictory, migrateVictory, addExc, excCap, clampExc, excScale, skillProg, allStatsReady, statsReady, tier, tierOf, SKILLS, DEV, LV_NEED, EXC_SOFT_GAP, LV_STAT, MID_LV, MAX_LV, LV_GATE_FROM };

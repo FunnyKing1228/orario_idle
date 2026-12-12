@@ -849,12 +849,33 @@ function itemCard(it, acts) {
 }
 // 魔劍武器（R4）：屬性、自己放的魔法、耐久
 const mwBox = (it) => (it.mw ? `<div class="ist mwb"><div class="isth">魔劍<span class="dim">${it.mw.dur > 0 ? `還能放 ${it.mw.dur}/${it.mw.max} 發` : '劍身裂了'}</span></div><div>普攻帶${esc(it.mw.el)}屬性</div><div>戰鬥中約每 ${it.mw.cd} 秒自己放出攻擊力 ×${it.mw.k} 的整片${esc(it.mw.el)}魔法</div>${it.mw.dur > 0 ? '' : '<div class="down">裂了：屬性和魔法都沒了，要回工房送修。</div>'}</div>` : '');
-// 神匠被動、被動共鳴、樓層主靈魂銘刻、職業副手特色：卡片和詳細頁共用
+// 紫裝套裝詳細卡片（裝備詳情與裝備頁總覽共用）
+function vsetCard(k, compact) {
+  const VS = V && V.vsets; if (!VS || !VS.sets || !VS.sets[k]) return '';
+  const S = VS.sets[k], worn = (VS.worn && VS.worn[k]) || 0;
+  const flTxt = S.floors && S.floors.length ? `B${S.floors[0]}–${S.floors[S.floors.length - 1]}` : '';
+  const slotsHtml = (S.slots || []).map((sl) => {
+    const has = G && G.eq && G.eq[sl] && G.eq[sl].vset === k;
+    const nm = (S.names && S.names[sl]) || SN(sl);
+    return `<span class="vset-sl${has ? ' on' : ''}">${has ? '✓ ' : ''}${esc(SN(sl))}・${esc(nm)}</span>`;
+  }).join('');
+  const bLine = (need) => {
+    const b = S.bonus && S.bonus[need]; if (!b) return '';
+    const on = worn >= need;
+    return `<div class="vset-line${on ? ' on' : ' dim'}"><span class="vset-badge${on ? ' on' : ''}">${need} 件${on ? '・已啟動' : ''}</span> ${esc(b.d)}</div>`;
+  };
+  return `<div class="ist vsetb"><div class="q-violet qn"><b>🟣 紫套【${esc(S.n)}】</b> <span class="vset-cnt">目前 ${worn}/4 件</span>${flTxt ? ` <span class="dim small">${flTxt}</span>` : ''}</div>`
+    + (compact ? '' : `<div class="dim small">${esc(S.d)}</div>`)
+    + bLine(2) + bLine(4)
+    + (slotsHtml ? `<div class="vset-slots">${slotsHtml}</div>` : '')
+    + '</div>';
+}
+// 神匠被動、被動共鳴、樓層主靈魂銘刻、職業副手、紫裝套裝：卡片和詳細頁共用
 const pasBox = (it) =>
   (it.pas ? `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b>${it.evo ? ' <span class="dim small">已進化</span>' : ''}${it.pasRes >= 2 ? ` <span class="res-tag">✦ 共鳴 ×${it.pasRes}（升格進階＋全屬性）</span>` : it.willRes >= 2 ? ' <span class="res-tag dim">✦ 換上後觸發被動共鳴</span>' : ''}</div><div>${esc(it.pas.d)}</div></div>` : '')
   + (it.soul ? `<div class="ist soul"><div class="gold qn"><b>✨ 靈魂銘刻【${esc(it.soul.n)}】</b> <span class="dim small">${esc(it.soul.lord)}</span></div><div class="small">${esc(it.soul.d)}</div></div>` : '')
   + (it.offhand ? `<div class="ist offh"><div class="cyan qn"><b>職業副手【${esc(it.offhand.noun)}】</b></div><div class="small">${esc(it.offhand.d)}</div></div>` : '')
-  + (it.vset && V && V.vsets && V.vsets.sets && V.vsets.sets[it.vset] ? `<div class="ist"><div class="q-violet qn"><b>紫套【${esc(V.vsets.sets[it.vset].n)}】</b></div><div class="dim small">${esc(V.vsets.sets[it.vset].d)}</div></div>` : '');
+  + (it.vset ? vsetCard(it.vset, false) : '');
 function attrBlock(it) {
   const hd = (t, n) => `<div class="isth">${t}${n ? `<span class="dim">${n}</span>` : ''}</div>`;
   let h = it.fixed.length ? `<div class="ist">${hd(it.q === 'myth' ? '神匠固定屬性' : `基本屬性${CAT && CAT.qbase && CAT.qbase[it.q] > 1 ? `（${esc(CAT.quality[it.q].n)} ×${CAT.qbase[it.q]}）` : ''}`, '')}${it.fixed.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
@@ -961,7 +982,7 @@ const SELL_HI = ['rare', 'violet', 'named', 'myth'];
 function junkInfo(qs) { const L = G.inv.filter((x) => !x.lock && qs.includes(x.q) && !(SELL_HI.includes(x.q) && x.plus > 0)); return { n: L.length, v: L.reduce((a, x) => a + x.price, 0), L }; }
 function renderGearTab(v) {
   const town = !!v.loc.town;
-  once('gear', [v.invVer, sel, invSlot, invSort, cmpOff, town, !!CAT, !!G, JSON.stringify(v.loadouts && v.loadouts.list), JSON.stringify(v.vsets && v.vsets.active)], () => {
+  once('gear', [v.invVer, sel, invSlot, invSort, cmpOff, town, !!CAT, !!G, JSON.stringify(v.loadouts && v.loadouts.list), JSON.stringify(v.vsets && v.vsets.worn), JSON.stringify(v.vsets && v.vsets.active)], () => {
     if (!G || !CAT) { $('tab-gear').innerHTML = '<div class="empty-s">讀取裝備中…</div>'; return; }
     const cur = sel && findIt(sel);
     if (sel && !cur) sel = null;
@@ -982,8 +1003,11 @@ function renderGearTab(v) {
     } else {
       h += '<div class="dim small pempty">還沒有換裝方案。地面穿好一套後點「記住這套」，之後可一鍵換上。</div>';
     }
-    if (v.vsets && v.vsets.active && v.vsets.active.length) {
-      h += `<div class="small" style="margin-top:6px">${v.vsets.active.map((b) => `<span class="q-violet qn">${esc(b.n)}</span> <span class="dim">${esc(b.d)}</span>`).join('・')}</div>`;
+    if (v.vsets && v.vsets.worn) {
+      const wk = Object.keys(v.vsets.worn).filter((k) => v.vsets.worn[k] > 0);
+      if (wk.length) {
+        h += `<div class="vset-panel"><div class="sech"><b class="q-violet">🟣 紫裝套裝效果</b><span class="dim small">${v.vsets.active && v.vsets.active.length ? `已啟動 ${v.vsets.active.length} 項` : '湊滿 2 件或 4 件啟動效果'}</span></div>${wk.map((k) => vsetCard(k, true)).join('')}</div>`;
+      }
     }
     h += `</section>`;
     // 角色數值（內容由 gearLive 填，這裡只放外框；收合狀態記在 localStorage）
@@ -1404,10 +1428,11 @@ function renderTab0(v) {
       <span>受到傷害</span><span>${fmt(s.taken)}<i>每秒 ${(s.taken / Math.max(1, s.secs)).toFixed(1)}</i></span>
       <span>倒下</span><span class="${s.faints ? 'down' : ''}">${s.faints} 次</span></div></section>` + sessionArts(s);
   });
-  else if (tab === 'book') once('book', [v.book, bookSub, bookBand, bookQ], () => {
+  else if (tab === 'book') once('book', [v.book, v.bookRes, bookSub, bookBand, bookQ], () => {
     // 特性和弱點：打倒 5 隻以上才寫得出來（樣式和戰鬥卡一樣）
     const bookTr = (b) => !b.tags ? (b.kills ? '<span class="dim">？</span>' : '') : (b.tags.length + b.weak.length + b.res.length ? '' : '<span class="dim">—</span>') + '<span class="btr">' + [...b.tags.map((t) => `<span>${esc(t)}</span>`),
       b.weak.length ? `<span class="mw">弱${esc(b.weak.join(''))}</span>` : '', b.res.length ? `<span class="mr">抗${esc(b.res.join(''))}</span>` : ''].join('') + '</span>';
+    const starHtml = (s) => s >= 3 ? '<span class="mstar s3" title="金星研究（2,000+ 擊殺・享生態增傷）">★★★</span>' : s === 2 ? '<span class="mstar s2" title="銀星研究（500+ 擊殺・享生態增傷）">★★</span>' : s === 1 ? '<span class="mstar s1" title="銅星研究（50+ 擊殺）">★</span>' : '';
     const seen = v.book.filter((b) => b.kills).length, fl = (b) => !b.fl.length ? '不定' : `B${b.fl[0]}${b.fl.length > 1 ? '–' + b.fl.at(-1) : ''}`;
     if (!$('bookNav')) $('tab-book').innerHTML = `<div id="bookNav" class="chips book-bar"></div><div id="bookRules">${RULES}</div><div id="bookMon" hidden></div>`;
     $('bookNav').innerHTML = `<button class="chip ${bookSub === 'rules' ? 'on' : ''}" data-bsub="rules">冒險者須知</button><button class="chip ${bookSub === 'mon' ? 'on' : ''}" data-bsub="mon">怪物手冊<i>${seen}/${v.book.length}</i></button>`;
@@ -1430,12 +1455,20 @@ function renderTab0(v) {
       const q = bookQ.trim().toLowerCase();
       const rows = v.book.filter((b) => inBand(b, bookBand) && (!q || (b.kills && (b.n.toLowerCase().includes(q) || b.drops.some((d) => d.toLowerCase().includes(q)))) || fl(b).toLowerCase().includes(q)));
       const foc = document.activeElement && document.activeElement.id === 'bookQ';
+      const br = v.bookRes;
+      const brFx = br && (br.dmg || br.drop || br.val)
+        ? `對 ★★+ 魔物增傷 <b>+${Math.round(br.dmg * 100)}%</b>・掉落率 <b>+${Math.round(br.drop * 100)}%</b>・魔石賣價 <b>+${Math.round(br.val * 100)}%</b>`
+        : '尚未啟用研究加成（累積滿 15 ★ 啟動第一階）';
+      const brBox = br ? `<div class="book-res"><div class="row"><b class="gold">📖 公會魔物生態研究：${esc(br.n)}</b><span class="sp"></span><span class="mstar s3">★ ${br.stars}</span></div>
+        <div class="small">${brFx}</div>
+        <div class="dim small">${br.next ? `下一階【${esc(br.next.n)}】需 ${br.next.at} ★（還差 ${Math.max(0, br.next.at - br.stars)} ★）` : '已達公會最高生態研究階級！'}・評星門檻：★ 50 / ★★ 500 / ★★★ 2,000 隻</div></div>` : '';
       $('bookMon').innerHTML = `<section class="gsec"><div class="sech"><b>怪物手冊</b><span class="dim small">見過 ${seen}/${v.book.length} 種・顯示 ${rows.length}</span><span class="sp"></span><input id="bookQ" type="search" class="winp" placeholder="找怪名／素材／層…" value="${esc(bookQ)}" aria-label="搜尋怪物手冊"></div>
+        ${brBox}
         <div class="chips">${BANDS.map(([k, n]) => `<button class="chip ${bookBand === k ? 'on' : ''}" data-bband="${k}">${n}</button>`).join('')}</div>
-        <div class="dim small">沒打倒過的怪，冊子上只有一團影子；打倒五隻以上，才記得清牠的習性和弱點。</div>
-        <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">危險度</th><th>出沒</th><th class="n">擊倒</th><th>特性</th><th>素材</th></tr></thead><tbody>` +
+        <div class="dim small">沒打倒過的怪，冊子上只有一團影子；打倒五隻以上記清弱點，累積 50／500／2,000 隻可獲公會研究評星。</div>
+        <div class="fwrap"><table class="book"><thead><tr><th>怪物</th><th class="n">危險度</th><th>出沒</th><th class="n">擊倒／研究</th><th>特性</th><th>素材</th></tr></thead><tbody>` +
         (rows.length ? rows.map((b) => b.kills
-          ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">${fmt(b.kills)}</td><td>${bookTr(b)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
+          ? `<tr><td class="${b.rare ? 'rare' : ''}">${b.rare ? '✧ ' : ''}${esc(b.n)}</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">${fmt(b.kills)} ${starHtml(b.star)}</td><td>${bookTr(b)}</td><td class="dim">${esc(b.drops.join('、'))}</td></tr>`
           : `<tr class="unk"><td>？？？</td><td class="n">${b.lv}</td><td>${fl(b)}</td><td class="n">0</td><td></td><td>？？？</td></tr>`).join('') : '<tr><td colspan="6" class="dim small">這個條件下沒有符合的怪物。</td></tr>') + `</tbody></table></div></section>`;
       if (foc && $('bookQ')) { const inp = $('bookQ'); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     }

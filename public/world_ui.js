@@ -855,7 +855,7 @@
   OI.tab('city', '城市', (v, el) => {
     if (!WH) { el.innerHTML = '<div class="dim">讀取中…</div>'; return; }
     if (citySub === 'shop' || citySub === 'market') citySub = 'cal';
-    const extra = citySub === 'rv' || citySub === 'b50' ? [v.money, v.loc.f, v.mats] : citySub === 'tavern' ? [v.money, v.potions] : citySub === 'bounty' ? [v.mats] : citySub === 'roster' ? [rosterQ, rosterFam, rosterPage] : [];
+    const extra = citySub === 'rv' || citySub === 'b50' ? [v.money, v.loc.f, v.loc.zone, v.stoneN, v.bagV, v.mats] : citySub === 'tavern' ? [v.money, v.potions] : citySub === 'bounty' ? [v.mats] : citySub === 'roster' ? [rosterQ, rosterFam, rosterPage] : [];
     OI.once('x_city', [WH.ver, citySub, rosterF, newsF, selNpc, !!v.loc.town, extra], () => keepInputs(el, () => {
       el.innerHTML = `<div class="chips wsubs">${SUBS.map(([k, n]) => `<button class="chip ${citySub === k ? 'on' : ''}" data-wsub="${k}">${n}${k === 'news' && WH.inbox.length ? `<sup class="gold">${WH.inbox.length}</sup>` : ''}${k === 'war' && WH.wars.some((w) => w.phase !== 'done') ? '<sup class="red">●</sup>' : ''}</button>`).join('')}</div>` + cityHtml(v);
     }));
@@ -995,11 +995,19 @@
       case 'b50': {
         const R = WH.b50; if (!R) return '<div class="dim">讀取中…</div>';
         const can = town || v.loc.f === 50;
-        let h = `<div class="dim small">B50 遠征隊留下來的帳篷。大家一起捐錢、捐深層素材蓋設施：藥商帳篷讓藥水變便宜，休息帳讓在營地回血更快。${can ? '' : '<br>捐獻要在地面（公會代收）或人在 B50 營地。'}</div>`;
+        let h = `<div class="dim small">B50 遠征隊留下來的帳篷。大家一起捐錢、捐深層素材擴建前線基地：藥商帳篷讓藥水變便宜，休息帳加速回血，另有深層託運站、營火燉肉鍋與野戰打鐵棚可就地補給。${can ? '' : '<br>捐獻要在地面（公會代收）或人在 B50 營地。'}</div>`;
         if (R.vibe) h += `<div class="small">${esc(R.vibe)}</div>`;
-        else h += '<div class="dim small pempty">帳篷還是空的。下面可捐錢或深層素材蓋藥商／休息帳；蓋好會有氣氛。</div>';
+        else h += '<div class="dim small pempty">帳篷還是空的。下面可捐錢或深層素材蓋藥商／休息帳與前線設施；蓋好會有氣氛。</div>';
         if (R.first) h += `<div class="small">第一個抵達的人：<b class="gold">${esc(R.first.n)}</b><span class="dim">（第 ${R.first.day} 天）</span></div>`;
         if (R.titles && R.titles.length) h += `<div class="dim small">你的稱號：${R.titles.map((t) => `<b class="gold">${esc(t)}</b>`).join('、')}</div>`;
+        if (R.svc && (R.svc.ship || R.svc.kettle || R.svc.anvil)) {
+          const S = R.svc, here = !!R.inCamp;
+          h += `<div class="card b50-svc"><div class="row"><b class="gold">⛺ 深層營地現場服務</b><span class="sp"></span><span class="dim small">${here ? '你正在 B50 安全營地' : '抵達 B50 安全營地後可使用'}</span></div><div class="row mt">`;
+          if (S.ship) h += `<button class="btn small primary" data-wa="w_b50ship" ${dis(!here || !S.bagN, !here ? '人要在 B50 深層營地才能託運' : '背包是空的')}>📦 深層託運（${S.bagN} 件・運費 12%）</button>`;
+          if (S.kettle) h += `<button class="btn small gold" data-wa="w_b50meal" ${dis(!here || v.money < S.mealCost, !here ? '人要在 B50 深層營地才能喝湯' : `法利不夠（要 ₣${fmt(S.mealCost)}）`)}>🍲 營火燉肉湯 ₣${fmt(S.mealCost)}</button>`;
+          if (S.anvil) h += `<button class="btn small" data-wa="w_b50fix" ${dis(!here || !S.mwHurt, !here ? '人要在 B50 深層營地才能檢修' : '身上沒有待修魔劍')}>⚒ 野戰修魔劍（${S.mwHurt} 把）</button>`;
+          h += '</div></div>';
+        }
         for (const f of R.fac) {
           const ok = f.done, mOk = f.m >= f.need, matOk = f.mats.every((x) => x.got >= x.q), give = f.mats.some((x) => x.got < x.q && x.have > 0);
           h += `<div class="card rvfac"><div class="row"><b>${esc(f.n)}</b>${ok ? ' <span class="green small">營業中</span>' : ''}<span class="sp"></span>${f.by.length ? `<span class="dim small">由 ${f.by.map(esc).join('、')} 捐建</span>` : ''}</div>

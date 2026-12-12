@@ -142,6 +142,21 @@ function gw(c) { const w = c.eq && c.eq.weapon; return w ? { t: w.sub, n: w.n } 
 const OFF_OK = ['dagger', 'sword'], OFF_K = .5, OFF_HIT = { dagger: .5, sword: .35 }, OFF_MUL = .6;
 const offWeapon = (c) => { const x = c.eq && c.eq.shield; return x && x.slot === 'weapon' ? x : null; };
 const offSub = (c) => { const x = c.eq && c.eq.shield; return x && x.slot === 'shield' ? (x.sub || '') : ''; };
+// 公會魔物生態研究圖鑑（從 15★ 起生效，不影響前 8 小時成長紅線）：每種怪 50/500/2000 隻解鎖 1/2/3 星
+const BOOK_TIERS = [
+  { at: 100, n: '歐拉麗活字典', dmg: .10, drop: .10, val: .10 },
+  { at: 65,  n: '迷宮博物學者', dmg: .07, drop: .07, val: .07 },
+  { at: 35,  n: '地下城紀錄員', dmg: .05, drop: .04, val: .05 },
+  { at: 15,  n: '魔物觀察者',   dmg: .03, drop: 0,   val: .03 },
+];
+const bookStar = (k) => (k >= 2000 ? 3 : k >= 500 ? 2 : k >= 50 ? 1 : 0);
+function bookResearch(c) {
+  let stars = 0, studied = 0;
+  for (const v of Object.values((c && c.book) || {})) { const s = bookStar(v || 0); if (s > 0) { stars += s; studied++; } }
+  const cur = BOOK_TIERS.find((x) => stars >= x.at) || { at: 0, n: '見習紀錄', dmg: 0, drop: 0, val: 0 };
+  const next = [...BOOK_TIERS].reverse().find((x) => x.at > stars) || null;
+  return { stars, studied, n: cur.n, dmg: cur.dmg, drop: cur.drop, val: cur.val, next: next ? { at: next.at, n: next.n } : null };
+}
 function gearSum(c) {
   const o = {};
   for (const sl of I.SLOTS) {
@@ -153,6 +168,9 @@ function gearSum(c) {
   if (!(c && c.lvGate && c.lvGate.fight)) {
     const pairs = Math.min(3, Object.values(pasCounts(c)).filter((n) => n >= 2).length);
     if (pairs > 0) { const b = pairs * .04; o.atkPct = (o.atkPct || 0) + b; o.magPct = (o.magPct || 0) + b; o.hpPct = (o.hpPct || 0) + b; o.defPct = (o.defPct || 0) + b; }
+    const br = bookResearch(c);
+    if (br.val > 0) o.val = (o.val || 0) + br.val;
+    if (br.drop > 0) o.dropK = (o.dropK || 0) + br.drop;
   }
   const r = F.bonus(c, Q.talentStats(c, o));
   H.run('stats', c, r); // 外掛模組加屬性（直接改 r）
@@ -1438,12 +1456,13 @@ function view(c) {
         return { k: a.k, n: a.n, s: D.TRAITS[a.t || ''].s, d: D.TRAITS[a.t || ''].d, lo: Math.min(...lvs), hi: Math.max(...lvs), rare: !!a.rare, safe: !!z.safe, boss: a.t === 'boss' };
       }) };
     }),
-    book: Object.entries(D.MON).filter(([k, m]) => !k.startsWith('w_') && !m.hidden).map(([k, m]) => ({ n: m.n, lv: m.lv, rare: !!m.rare, kills: (c.book && c.book[k]) || 0,
+    bookRes: bookResearch(c),
+    book: Object.entries(D.MON).filter(([k, m]) => !k.startsWith('w_') && !m.hidden).map(([k, m]) => { const kills = (c.book && c.book[k]) || 0; return { n: m.n, lv: m.lv, rare: !!m.rare, kills, star: bookStar(kills),
       fl: (() => { const a = Object.keys(D.FLOORS).filter((f) => D.FLOORS[f].areas.some((a) => (a.mons || []).includes(k) || (a.rare && a.rare[0] === k))).map(Number);
         return a.length ? a : Object.keys(D.LORDS).filter((f) => D.LORDS[f].k === k).map(Number); })(), // 樓層主寫牠那一層；牛頭人（上層亂入）、異端兒沒有固定樓層
       drops: (D.DROPS[k] || []).map(([n]) => n),
       // 和戰鬥卡同一個條件：打倒 5 隻以上，或學了偵查，冊子上才記得牠的特性和弱點
-      ...(((c.book && c.book[k]) || 0) >= 5 || AR().has(c, 'r_scout') ? { tags: (m.tags || []).map((t) => AD_().TAGS[t].n), weak: (m.weak || []).map((e) => AD_().ELEM[e]), res: (m.resist || []).map((e) => AD_().ELEM[e]) } : {}) })),
+      ...((kills >= 5 || AR().has(c, 'r_scout')) ? { tags: (m.tags || []).map((t) => AD_().TAGS[t].n), weak: (m.weak || []).map((e) => AD_().ELEM[e]), res: (m.resist || []).map((e) => AD_().ELEM[e]) } : {}) }; }),
     // 每小時收入：狩獵滿 5 分鐘才估（太早估會跳來跳去）
     incH: c.sess && c.sess.secs >= 300 ? Math.round(c.sess.val / c.sess.secs * 3600) : 0,
     potCost: D.POTION.cost, matKeep: craftKeep(c),
@@ -1474,7 +1493,7 @@ module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, pubId, lvGK, 
   levelNow,
   buildCraft, gearFx, gearView, itemView, explore, pickUp, bagSwap, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, engrave, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
-  PAS, PASe, PASn, SOUL, offSub, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, openSpawn, MON_GAP,
+  PAS, PASe, PASn, SOUL, offSub, bookResearch, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, openSpawn, MON_GAP,
 };
 
 // 外部模組（世界事件、求救、里維拉遇襲…）叫怪：黑角一對一時不准別的怪加進來（rival 自己除外）
