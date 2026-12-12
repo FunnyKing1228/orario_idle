@@ -9,10 +9,11 @@ const I = require('./items');
 const Instant = require('./instant');
 
 const MW_EL = { fire: '炎', thunder: '雷', ice: '冰' };
-// lo：中層級（照 B13 以內最強的訂做品）；hi：深層級（照 B24 以內最強的）
+// lo：中層級（B13）；hi：深層級（B24）；abyss：無圖～星墜深淵級（B35，自帶 2 條詞條且可強化與洗石）
 const MW_G = {
-  lo: { n: '魔劍', maxB: 13, maxC: 800000, k: 4, dur: 300, cd: 15, fix: 300000 },
-  hi: { n: '上等魔劍', maxB: 24, maxC: 12000000, k: 6, dur: 600, cd: 15, fix: 3000000 },
+  lo:    { n: '魔劍',     maxB: 13, maxC: 800000,   k: 4, dur: 300, cd: 15, fix: 300000 },
+  hi:    { n: '上等魔劍', maxB: 24, maxC: 12000000, k: 6, dur: 600, cd: 15, fix: 3000000 },
+  abyss: { n: '深淵魔劍', maxB: 35, maxC: 99999999, k: 8, dur: 900, cd: 12, fix: 1500000, lines: 2 },
 };
 // 送修價：整把修好的價錢（使用者 12-08 定魔劍 ₣300,000），只用掉一部分就照比例
 const MW = { statK: .85, costK: 1.5, strongCap: .15 };
@@ -40,11 +41,12 @@ const resist = (m) => m.resist || (D.MON[m.k] || {}).resist || [];
 
 function make(el, g, sub) {
   const S = spec(sub, g); if (!S) return null;
-  const F = I.formsOf(sub)[0];
-  return { id: I.newId(), slot: 'weapon', sub, band: S.b, q: 'plain', f: 0, n: nameOf(el, g, sub), fixed: S.fixed, lines: [], tries: 0, plus: 0, enh: {},
+  const F = I.formsOf(sub)[0], G = MW_G[g];
+  const lines = G.lines ? I.rollLines(H.api.rnd || Math.random, 'weapon', S.b, G.lines) : [];
+  return { id: I.newId(), slot: 'weapon', sub, band: S.b, q: G.lines ? 'rare' : 'plain', f: 0, n: nameOf(el, g, sub), fixed: S.fixed, lines, tries: 0, plus: 0, enh: {},
     cost: S.cost, shop: true, isNew: true, ...(F ? { form: F.k } : {}),
-    mw: { el, g, dur: MW_G[g].dur, max: MW_G[g].dur },
-    d: `赫菲斯托斯眷族打的魔劍。普攻帶${MW_EL[el]}屬性；戰鬥中會自己放出整片的${MW_EL[el]}魔法（${MW_G[g].dur} 發後劍身會裂，要送修）。` };
+    mw: { el, g, dur: G.dur, max: G.dur },
+    d: `赫菲斯托斯眷族打的魔劍（可強化與打磨）。普攻帶${MW_EL[el]}屬性；戰鬥中會自己放出整片的${MW_EL[el]}魔法（${G.dur} 發後劍身會裂，要送修）。` };
 }
 
 // 普攻的屬性（engine.basicAttack 問）
@@ -52,12 +54,12 @@ H.on('weaponEl', (c) => { const m = live(c); return m ? m.el : undefined; });
 
 // 戰鬥中冷卻好了就自動放一發
 function release(c, m) {
-  const G = MW_G[m.g], A = H.api, PA = require('./party'), p = require('./engine').stats(c), base = Math.max(p.atk, p.matk) * G.k;
+  const G = MW_G[m.g], A = H.api, PA = require('./party'), p = require('./engine').stats(c), base = Math.max(p.atk, p.matk) * G.k * (1 + (p.skillDmg || 0));
   let hit = 0, total = 0, wk = 0;
   for (const x of [...c.mons]) {
     if (!(x.hp > 0)) continue;
     const k = weak(x).includes(m.el) ? 1.5 : resist(x).includes(m.el) ? .5 : 1; if (k > 1) wk++;
-    let d = Math.round(base * k * (.9 + A.rnd() * .2));
+    let d = Math.round(base * k * (.9 + A.rnd() * .2) * (A.rnd() < p.crit ? 1.65 + p.critDmg * .75 : 1));
     if (strong(x)) d = Math.min(d, Math.round(x.maxhp * MW.strongCap));
     d = Math.min(Instant.single(x.maxhp, d), x.hp); x.hp -= d; x.lastEl = m.el; hit++; total += d;
     c.sess && (c.sess.dealt += d);

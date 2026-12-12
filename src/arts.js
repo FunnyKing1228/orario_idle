@@ -62,13 +62,16 @@ const mst = (m) => m.st || (m.st = {});
 const powOf = (m) => E.pow({ atk: m.atk / (m.gak || 1), def: m.def, maxhp: m.maxhp / (m.pk || 1) / (m.ghk || 1), spd: m.spd }); // pk：組隊加的 HP；ghk/gak：凶地／monK 脫鉤（B30+ 見 data.growStripK 略回饋）
 // 成長用的強度比：黑角這類 m.gr 固定（血量是為了決鬥長度灌的，不該把每一下都算成 2.5 倍成長；12-10 使用者）
 const gRatio = (m, p) => (m && m.gr != null ? m.gr : powOf(m) / E.pow(p));
-const slots = (c) => clamp(AD.GAM_MIN + (c.lv || 1) - 1, AD.GAM_MIN, AD.GAM_MAX);
+const slots = (c) => clamp(AD.GAM_MIN + ((c.lv || 1) - 1) * 2, AD.GAM_MIN, AD.GAM_MAX);
 const cnt = (c, k, n = 1) => { c.cnt = c.cnt || {}; c.cnt[k] = (c.cnt[k] || 0) + n; };
 const weaponTypes = Object.keys(AD.ART_ORDER);
 const knowsArt = (a, t, k) => AD.ART_ORDER[t]?.includes(k) && a.mastery[t] >= ARTS[k].m;
 const profile = (c, t = E.gw(c).t) => c.arts.byWeapon[t];
 const instinctOn = (c, t = E.gw(c).t) => {
   const b = profile(c, t); return !!b && (b.auto ?? !b.rules);
+};
+const hybridOn = (c, t = E.gw(c).t) => {
+  const b = profile(c, t); return !!b && !instinctOn(c, t) && !!b.hybrid;
 };
 // 舊版只有一份全武器共用的手排。每種武器繼承獨立副本，包含空清單、順序與暫停的格子。
 function initProfiles(a) {
@@ -82,6 +85,7 @@ function initProfiles(a) {
       b.auto = a.daggerMode; b.favorite = a.daggerFavorite;
     }
     if (typeof b.auto !== 'boolean') delete b.auto;
+    if (typeof b.hybrid !== 'boolean') delete b.hybrid;
     if (!Array.isArray(b.rules)) delete b.rules;
     if (!knowsArt(a, t, b.favorite)) delete b.favorite;
   }
@@ -202,10 +206,17 @@ function applyM(c, p, m, k, secs, src, quiet) {
     const mt = src ? 0 : M(c, 'a_ks_toxin'), mv = src ? 0 : Math.max(M(c, 'a_venom'), mt), max = mt ? 5 : mv ? 3 : 1, cur = S.bleed;
     const n = cur && cur.t > 0 ? Math.min(max, cur.n + 1) : 1;
     if (cur && cur.t > 0 && n > cur.n) X(c, n > 3 ? 'a_ks_toxin' : 'a_venom');
-    S.bleed = { t: secs, n, w: 1 + Math.max(0, Math.min(n, 3) - 1) * mv + Math.max(0, n - 3) * mt, d: p.atk * .22 };
-  } else if (k === 'burn') S.burn = { t: secs, d: Math.max(p.matk, p.atk * .6) * .3 };
+    const dk = (1 + ((p && p.dotDmg) || 0)) * ((c.lv || 1) >= 2 || ((c.loc && c.loc.f) || 0) >= 19 ? 1.4 : 1);
+    S.bleed = { t: secs, n, w: 1 + Math.max(0, Math.min(n, 3) - 1) * mv + Math.max(0, n - 3) * mt, d: p.atk * .2 * dk };
+  } else if (k === 'burn') {
+    const dk = (1 + ((p && p.dotDmg) || 0)) * ((c.lv || 1) >= 2 || ((c.loc && c.loc.f) || 0) >= 19 ? 1.4 : 1);
+    S.burn = { t: secs, d: Math.max(p.matk, p.atk * .6) * .28 * dk };
+  } else if (k === 'poison') {
+    const dk = (1 + ((p && p.dotDmg) || 0)) * ((c.lv || 1) >= 2 || ((c.loc && c.loc.f) || 0) >= 19 ? 1.4 : 1), d = Math.max(1, p.atk * .22 * dk), cur = S.poison;
+    S.poison = { t: Math.max(secs, cur && cur.t > 0 ? cur.t : 0), d: Math.max(d, (cur && cur.d) || 0) };
+  }
   else S[k] = { t: secs };
-  if (m.ext && S[k]) S[k].by = src ? src.key : 'p:' + c.id; // 樓層主：流血、燃燒的傷害算給上狀態的人
+  if (m.ext && S[k]) S[k].by = src ? src.key : 'p:' + c.id; // 樓層主：流血、燃燒、中毒的傷害算給上狀態的人
   return true;
 }
 // 給玩家上狀態
@@ -312,6 +323,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (tags.includes('armored') && !on(S, 'sunder') && !mag) { mult *= .65; if (!tag) tag = '（硬甲）'; }
   { const g = guardK(c, m); if (g < 1) { mult *= g; if (!tag) tag = '（被守護）'; } }
   mult *= styleK(c, p, m, o);
+  if ((o.art || o.spell) && p.skillDmg > 0) mult *= 1 + p.skillDmg; // 裝備詞條：戰技威力
   if (E.PAS(c, 'swarm')) { const n = (c.mons || []).filter((x) => x.hp > 0).length; if (n > 1) mult *= 1 + (E.PASe(c, 'swarm2') ? .1 : .08) * Math.min(5, n - 1); } // 神匠：蟲群／深層
   if (a.tide > 0 && !o.noAct && E.PAS(c, 'tide')) { mult *= 1 + (E.PASe(c, 'tide2') ? .3 : .25) * a.tide; tag += `（潮汐 ×${a.tide}）`; a.tide = 0; } // 神匠：潮汐／深層
   if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) mult *= E.PASe(c, 'giant2') ? 1.55 : 1.4; // 神匠：巨眼／深層
@@ -350,7 +362,7 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   const pCdmg = crit && !mag && E.PAS(c, 'pierce') ? (E.PASe(c, 'pierce2') ? .35 : .2) : 0;
   const def = m.def * (on(S, 'sunder') ? .3 : 1), pen = mag ? .75 : Math.min(.92, p.pen + (o.pen || 0) + pPen);
   let d = Math.max(1, (mag ? p.matk + (o.spell ? spBase(c) : 0) : p.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen)); // U3：魔法有固定白值
-  if (crit) d *= mag ? (o.silent ? 1 + M(c, 'x_ac') : 2) : 1 + p.critDmg + pCdmg;
+  if (crit) d *= mag ? (o.silent ? 1 + M(c, 'x_ac') : 1.65 + p.critDmg * .75) : 1 + p.critDmg + pCdmg;
   if (crit && E.SOUL(c, 'fallstar')) { d *= 1.15; tag += '（墜星餘輝）'; }
   // 三重奏：同一隻怪踩過陷阱、被打中弱點、被暴擊
   if (has(c, 't_arb') && m.trapped && (weakHit || m.wk) && crit && !o.trio) {
@@ -361,8 +373,10 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (o.basic && !aoe && a.rev > 0 && E.gw(c).t === 'spear' && E.PAS(c, 'scale')) { const sk2 = E.PASe(c, 'scale2') ? 2.5 : 2; d += a.rev * sk2; tag += `（逆鱗 +${fmt(a.rev * sk2)}）`; a.rev = 0; } // 神匠：逆鱗／深層
   if (o.art && a.vgo) { X(c, 'g_ks_venge'); d += a.vgo; tag += `（復仇 +${fmt(a.vgo)}）`; a.vgo = 0; } // 復仇：累積的傷害一口氣打出去
   const VS = (() => { try { return require('./vsets'); } catch (_) { return null; } })();
-  const cz = mag ? (E.areaHere(c).crystal || 0) * (VS ? VS.crystalK(c) : 1) : 0; // 晶石區：魔法被削弱，一部分彈回自己（紫晶秘紋套減半／免疫）
-  if (cz > 0) d *= 1 - .3 * (VS ? VS.crystalK(c) : 1);
+  const SM = (() => { try { return require('./smith'); } catch (_) { return null; } })();
+  const ckMul = (VS ? VS.crystalK(c) : 1) * (SM && SM.mixOn(c, 'crystal_ward') ? .5 : 1);
+  const cz = mag ? (E.areaHere(c).crystal || 0) * ckMul : 0; // 晶石區：魔法被削弱，一部分彈回自己（紫晶套／晶壁抗反秘藥減半或免疫）
+  if (cz > 0) d *= 1 - .3 * ckMul;
   const sk = m.co ? PA().CO().syncK(c) : 1; // 壓等：跟比自己弱很多的人組隊時
   d *= H.mul('dealK', c, m, { crit, basic: !!o.basic, art: !!o.art, mag, aoe: !!aoe, noAct: !!o.noAct, weak: weakHit, el: el || null }); // 流派分支（branches.js）
   // 流血、再生會留下小數 HP。取整的是出手威力，不是目標餘血；最後 0.3 HP 也能被打掉。
@@ -430,7 +444,7 @@ function styleK(c, p, m, o) {
   const act = !o.noAct && !o.noGain; // 自己出手的那一下才算熟練度
   if (has(c, 'b_rage')) { const n = Math.floor(clamp(1 - c.hp / p.maxhp, 0, 1) * 10); if (n) { k *= 1 + .07 * n * M(c, 'b_rage'); if (act) X(c, 'b_rage'); } }
   if (has(c, 'a_exec') && m.hp / m.maxhp < .25) { k *= 1 + .5 * M(c, 'a_exec'); if (act) X(c, 'a_exec'); }
-  if (o.art && has(c, 's_edge')) { k *= 1 + F.stOf(c, 'mag') / 100 * .12 * M(c, 's_edge'); X(c, 's_edge'); }
+  if (o.art && has(c, 's_edge')) { k *= 1 + Math.min(1.2, F.stOf(c, 'mag') / 100 * .12 * M(c, 's_edge')); X(c, 's_edge'); }
   if (o.mag && has(c, 'c_over') && a.mp >= p.maxmp * .7) { k *= 1 + .4 * M(c, 'c_over'); if (o.spell) X(c, 'c_over'); }
   if (has(c, 'r_eye') && tagsOf(m).includes('swarm')) { k *= 1 + .2 * M(c, 'r_eye'); if (act) X(c, 'r_eye'); }
   if (has(c, 'r_prey') && (o.basic || o.single)) { k *= 1 + .15 * M(c, 'r_prey'); if (act) X(c, 'r_prey'); }
@@ -478,14 +492,19 @@ function condTarget(c, p, g) {
     case 'tgHpGt': return find((m) => m.hp / m.maxhp * 100 >= x);
     case 'tgCharge': return find((m) => !!m.ch);
     case 'tgInterrupt': return find((m) => m.ch && !m.ch.noInt);
+    case 'tgNoInt': return find((m) => !!(m.ch && m.ch.noInt));
     case 'tgStrong': return find(isStrong);
+    case 'tgNotTrash': return find((m) => isStrong(m) || m.ext || m.maxhp >= p.maxhp * .65);
     case 'tgWeak': { const el = g.x === 'act' ? elOfAct(g.a) : g.x; return el ? find((m) => weakOf(m).includes(el)) : false; }
     case 'tgStun': return find((m) => on(m.st, 'stun'));
+    case 'tgDebuff': return find((m) => Object.entries(m.st || {}).some(([k, s]) => s && s.t > 0 && (STATUS[k]?.bad || k === 'marked')));
     case 'tgTag': return find((m) => tagsOf(m).includes(g.x));
+    case 'afterArt': return a.la && a.la.t > 0 ? null : false;
+    case 'afterCrit': return (a.lc || 0) > 0 ? null : false;
     case 'ready': return ready(c, p, g.x) ? null : false;
     case 'noBuff': return on(a.st, g.x) ? false : null;
-    // 組隊：隊友 HP 低、怪物正在打隊友（回傳那隻怪）
-    case 'allyHpLt': return PA().alive(c).some((y) => y.hp / y.s.maxhp * 100 < x) ? null : false;
+    // 組隊：隊友（含同場真人）HP 低、怪物正在打隊友（回傳那隻怪）
+    case 'allyHpLt': return (PA().alive(c).some((y) => y.hp / y.s.maxhp * 100 < x) || PA().CO().peers(c).some((y) => y.hp / E.stats(y).maxhp * 100 < x)) ? null : false;
     case 'allyHit': { const al = PA().alive(c); if (!al.length) return false; return find((m) => !m.ext && !!PA().topOf(c, m)); }
     // 護衛：委託人血低／怪正在衝他（escHit 後 cd 表示剛被打）
     case 'escHpLt': { const e = c.wd && c.wd.esc; return e && e.on && e.hp / e.max * 100 < x ? null : false; }
@@ -523,7 +542,7 @@ function usable(c, p, act, tg) {
   if (t === 'spell') {
     if (!spellReady(c, p, k)) return false;
     const S = SPELLS[k];
-    if (S.t === 'heal') return c.hp < p.maxhp;
+    if (S.t === 'heal') return c.hp < p.maxhp || PA().CO().peers(c).some((y) => y.hp < E.stats(y).maxhp * .85);
     if (S.t === 'buff') return !on(c.arts.st, S.buff[0]);
     if (S.t === 'shield') return !on(c.arts.st, 'shield');
     if (S.t === 'regen') return !on(c.arts.st, 'regen') && c.hp < p.maxhp;
@@ -564,13 +583,14 @@ function playerAct(c, p) {
     }
     // 生存設定：緊急灌藥多半已在挨打時喝掉；輪到你時再補一次（不佔戰術清單）
     if (tryAutoPot(c, p)) return;
-    if (instinctOn(c)) {
+    const runInstinct = () => {
       // Z7：護衛委託人血低時優先挑釁，把怪拉回自己身上
       const esc = c.wd && c.wd.esc;
       if (esc && esc.on && esc.hp < esc.max * .4 && usable(c, p, 'taunt', null)) {
-        doAct(c, p, 'taunt', defTarget(c), pin); return;
+        doAct(c, p, 'taunt', defTarget(c), pin); return true;
       }
       const wt = E.gw(c).t, b = profile(c, wt), target = defTarget(c);
+      if (!b) return false;
       const options = { wt, favorite: b.favorite, breaths: b.breaths || 0,
         tags: tagsOf, weak: weakOf,
         sweepOK: (b.beats ?? 16) >= 8 * Math.max(1, c.mons.length - 1),
@@ -578,9 +598,10 @@ function playerAct(c, p) {
       };
       const choice = wt === 'dagger' ? daggerInstinct.choose(c, p, target, pin, options)
         : weaponInstinct.choose(c, p, target, options);
-      if (choice) doAct(c, p, choice.a, choice.tg, pin);
-      return;
-    }
+      if (choice) { doAct(c, p, choice.a, choice.tg, pin); return true; }
+      return false;
+    };
+    if (instinctOn(c)) { runInstinct(); return; }
     const n = Math.min(slots(c), a.gam.length);
     for (let i = 0; i < n; i++) {
       const g = a.gam[i]; if (!g || g.off) continue;
@@ -589,6 +610,7 @@ function playerAct(c, p) {
       doAct(c, p, g.a, tg || defTarget(c), pin);
       return;
     }
+    if (hybridOn(c) && runInstinct()) return;
     const tg = defTarget(c);
     if (tg) doAct(c, p, 'attack', tg);
   } finally { a.actK = 1; shura(c, p); }
@@ -628,7 +650,7 @@ function doAct(c, p, act, tg, pin = null) {
 }
 function basicBeat(c, wt) {
   const b = profile(c, wt);
-  if (!b || wt === 'dagger' || !instinctOn(c, wt)) return;
+  if (!b || wt === 'dagger' || (!instinctOn(c, wt) && !hybridOn(c, wt))) return;
   if (b.breaths > 0) b.breaths--;
   b.beats = Math.min(256, (b.beats ?? 16) + 1);
 }
@@ -636,7 +658,7 @@ function attack(c, p, tg) {
   const a = c.arts, wt = E.gw(c).t;
   if (wt === 'dagger') {
     if (a.daggerBreaths > 0) a.daggerBreaths--;
-    if (a.mastery.dagger >= ARTS.d_storm.m && instinctOn(c, wt)) a.daggerSweepBeats = daggerInstinct.sweepBeats(a) + 1;
+    if (a.mastery.dagger >= ARTS.d_storm.m && (instinctOn(c, wt) || hybridOn(c, wt))) a.daggerSweepBeats = daggerInstinct.sweepBeats(a) + 1;
   } else basicBeat(c, wt);
   a.bc = (a.bc || 0) + 1;
   if (has(c, 'b_storm') && a.bc % 4 === 0 && c.mons.length > 1) {
@@ -713,7 +735,7 @@ function unlockArt(c, k) {
 }
 function runArt(c, p, k, tg, pin = takePin(c)) {
   const A = ARTS[k], session = c.sess;
-  c.arts.cd[k] = A.cd;
+  c.arts.cd[k] = Math.max(1, A.cd * (1 - (p.cdr || 0)));
   if (c.arts.venge > 0) { c.arts.vgo = Math.round(c.arts.venge); c.arts.venge = 0; } // 復仇：這招的第一下帶上累積的傷害
   log(c, 'me art', `【${A.n}】！`);
   if (A.node) X(c, A.node);
@@ -722,10 +744,10 @@ function runArt(c, p, k, tg, pin = takePin(c)) {
     const uses = session.artUses || (session.artUses = {});
     uses[k] = (uses[k] || 0) + 1; // 消耗行動、實際施展才算；多段只算一次，並非命中數
   }
-  if (A.w === 'dagger' && instinctOn(c)) {
+  if (A.w === 'dagger' && (instinctOn(c) || hybridOn(c))) {
     c.arts.daggerBreaths = 2;
     if (k === 'd_storm') c.arts.daggerSweepBeats = 0;
-  } else if (A.w !== 'any' && instinctOn(c)) {
+  } else if (A.w !== 'any' && (instinctOn(c) || hybridOn(c))) {
     const b = profile(c); b.breaths = 2;
     if (A.g?.all || ['s_whirl','h_quake','p_sweep','p_impale','t_burst','o_rain','o_pierce','f_flurry'].includes(k)) b.beats = 0;
   }
@@ -840,6 +862,7 @@ function startSpell(c, p, k, tg) {
   const S = SPELLS[k], a = c.arts;
   let t = S.ch * (1 - .25 * M(c, 'c_short')) * spCut(c, k), ultra = false;
   if (t > 0 && E.offSub(c) === 'tome') t *= .88; // 魔導書副手：詠唱時間 −12%
+  if (t > 0 && p.castSpd > 0) t *= 1 - Math.min(.5, p.castSpd); // 裝備／種族：詠唱加速
   if (S.ch > 0) X(c, 'c_short');
   if (t > 0 && t <= 2 * M(c, 'c_ultra')) { t = 0; ultra = true; X(c, 'c_ultra'); }  // 超短文
   if (t > 0 && on(a.st, 'holy')) t = 0;                                              // 聖戰：魔法瞬發
@@ -879,7 +902,7 @@ function resolveCast(c, p, k, tg, free, ultra) {
   let flood = 0;
   let scFree = false;
   const paid = (!free && !endless && !(a.scFree && has(c, 'x_sc'))) ? spMp(c, k) : 0;
-  if (!free && endless) { a.cd[k] = Math.max(4, (S.ch * 4 + spMp(c, k) * .75) / M(c, 'c_ks_free')); X(c, 'c_ks_free'); }   // 無盡詠唱：不花精神力，改冷卻
+  if (!free && endless) { a.cd[k] = Math.min(36, Math.max(4, (S.ch * 3 + Math.min(30, spMp(c, k)) * .5) / M(c, 'c_ks_free') * (1 - (p.cdr || 0)))); X(c, 'c_ks_free'); }   // 無盡詠唱：不花精神力，改冷卻（最終封頂 36 秒防高階破百秒）
   else if (!free && a.scFree && has(c, 'x_sc')) { a.scFree = 0; scFree = true; CBt(c, 'x_sc', `劍招的節奏帶著咒文——「${S.n}」不花精神力。`, 20); }
   else if (!free) {
     a.mp -= paid; X(c, 'c_well');
@@ -890,7 +913,7 @@ function resolveCast(c, p, k, tg, free, ultra) {
   }
   if (!free) {
     // 單咒冷卻＋短共用冷卻（無盡詠唱已寫入單咒 CD）
-    if (!endless) a.cd[k] = Math.max(a.cd[k] || 0, spCd(c, k));
+    if (!endless) a.cd[k] = Math.max(a.cd[k] || 0, Math.max(1, spCd(c, k) * (1 - (p.cdr || 0))));
     a.cd._mgcd = Math.max(a.cd._mgcd || 0, SP_GCD);
   }
   cnt(c, 'cast');
@@ -909,9 +932,20 @@ function resolveCast(c, p, k, tg, free, ultra) {
     }
     case 'aoe': for (const m of [...c.mons]) strike(c, p, m, pk * S.k * ck, `的「${S.n}」波及`, true, o); break;
     case 'heal': {
-      const before = c.hp; c.hp = Math.min(p.maxhp, c.hp + p.maxhp * S.k * pk);
+      const hk = 1 + (p.healPow || 0);
+      const before = c.hp; c.hp = Math.min(p.maxhp, c.hp + p.maxhp * S.k * pk * hk);
       for (const x of ['bleed', 'burn', 'poison']) delete a.st[x];
-      log(c, 'me heal', `「${S.n}」包住了你（+${Math.round(c.hp - before)} HP）。`);
+      const peers = PA().CO().peers(c), healed = [];
+      for (const y of peers) {
+        const yp = E.stats(y);
+        if (y.hp < yp.maxhp) {
+          const yb = y.hp; y.hp = Math.min(yp.maxhp, y.hp + yp.maxhp * S.k * pk * hk * .55);
+          if (y.arts && y.arts.st) for (const x of ['bleed', 'burn', 'poison']) delete y.arts.st[x];
+          healed.push(y.name);
+          log(y, 'ally heal', `${c.name} 的「${S.n}」餘光也照到了你（+${Math.round(y.hp - yb)} HP）。`);
+        }
+      }
+      log(c, 'me heal', `「${S.n}」包住了你（+${Math.round(c.hp - before)} HP${healed.length ? `，並順帶治癒 ${healed.join('、')}` : ''}）。`);
       break;
     }
     case 'buff': a.st[S.buff[0]] = { t: S.buff[1] }; log(c, 'me', `「${S.n}」：${S.d}`); break;
@@ -998,6 +1032,21 @@ function monAct(c, m, p) {
     PA().hitAlly(c, m, tg, rel);
     if (on(c.arts.st, 'fortc') && tg.hp > 0 && tg.hp < h0) tg.hp = Math.min(tg.s.maxhp, tg.hp + (h0 - tg.hp) * .3); // 要塞術陣：隊友受到的傷害 −30%
     return;
+  }
+  // 真人組隊掩護：當同場真人隊友殘血被攻擊時，學了「掩護」的盾衛衝上前替真人擋刀
+  if (m.co) {
+    const cov = PA().CO().peers(c).find((y) => {
+      if (!has(y, 'g_cover') || !y.arts || on(y.arts.st, 'stun') || (y.arts.md || 0) > 0) return false;
+      const yp = E.stats(y);
+      return c.hp < p.maxhp * .5 * M(y, 'g_cover') && y.hp > yp.maxhp * .25;
+    });
+    if (cov) {
+      const cp = E.stats(cov);
+      log(cov, 'me', `你衝到 ${c.name} 前面，擋下 ${m.n} 的${rel ? `「${rel.n}」` : '攻擊'}！`);
+      log(c, 'ally', `${cov.name} 衝到你面前，擋下 ${m.n} 的${rel ? `「${rel.n}」` : '攻擊'}！`);
+      PA().addThreat(cov, m, 'me', 20); X(cov, 'g_cover');
+      hitPlayer(cov, m, cp, rel); return;
+    }
   }
   hitPlayer(c, m, p, rel);
 }
@@ -1335,9 +1384,12 @@ function fightTick(c, p) {
     let dot = 0;
     if (on(S, 'bleed')) dot += S.bleed.d * (S.bleed.w || S.bleed.n);
     if (on(S, 'burn')) dot += S.burn.d;
-    if (on(S, 'poison') && S.poison.d) dot += S.poison.d; // 流派分支的毒（branches.js）；舊的中毒沒有 d，不扣血
+    if (on(S, 'poison') && S.poison.d) dot += S.poison.d;
     if (dot) {
-      const d = Math.min(m.hp, dot * TICK); m.hp -= d; c.sess.dealt += d;
+      // 深層 DoT 彈性成長（Lv.2+ 或 B19+）：吃異常增傷，並依目標最大生命補一段封頂比例傷，避免深層變刮痧且不破 B1-18 成長紅線
+      const deepDot = (c.lv || 1) >= 2 || ((c.loc && c.loc.f) || 0) >= 19;
+      const pctCap = deepDot ? (isStrong(m) ? Math.min(dot * 2.5, m.maxhp * .0025) : Math.min(dot * 2.8, m.maxhp * .012)) : 0;
+      const d = Math.min(m.hp, (dot + pctCap) * (1 + (p.dotDmg || 0) * .5) * TICK); m.hp -= d; c.sess.dealt += d;
       if (m.hp <= 0) { if (on(S, 'burn')) m.lastEl = 'fire'; log(c, 'me hit', `${m.n} 撐不住${on(S, 'burn') ? '火焰' : '傷口'}倒下了。`); E.kill(c, m); continue; }
     } else if (tagsOf(m).includes('regen') && m.hp < m.maxhp) m.hp = Math.min(m.maxhp, m.hp + m.maxhp * .015 * (m.regK || 1) * TICK); // regK：跟冒險者打時血量加倍，回血照原本的量
     for (const k of Object.keys(S)) { S[k].t -= TICK; if (S[k].t <= 0) delete S[k]; }
@@ -1630,6 +1682,7 @@ function view(c) {
     ...(c.sess && { sess: { artsMoment: '', artUses: {}, ...c.sess } }),
     ax: {
       instinct: { supported: !!profile(c,t), active: instinctOn(c,t), favorite: profile(c,t)?.favorite || null, savedCustom: !!a.custom },
+      hybrid: hybridOn(c,t),
       mp: Math.floor(a.mp), maxmp: p.maxmp, md: Math.ceil(a.md),
       chant: a.chant ? { n: SPELLS[a.chant.k].n, pct: clamp(1 - a.chant.t / a.chant.total, 0, 1), left: Math.max(0, a.chant.t).toFixed(1) } : null,
       st: madOn(c, p) ? [...stList(a.st), { k: 'mad', n: '狂化', t: null, bad: false }] : stList(a.st), gam: a.gam, res: a.res, slots: slots(c), custom: !!a.custom, q: a.q,
@@ -1650,18 +1703,21 @@ function view(c) {
 // ---------------- 指令 ----------------
 function command(c, m) {
   const a = c.arts, town = !!c.loc.town;
-  if (m.wt !== undefined && ['gam','gamreset','instinctMode','instinctFavorite'].includes(m.a) && m.wt !== E.gw(c).t)
+  if (m.wt !== undefined && ['gam','gamreset','instinctMode','instinctHybrid','instinctFavorite'].includes(m.a) && m.wt !== E.gw(c).t)
     return '主手武器已更換，請在目前的武器戰術頁重試。';
   switch (m.a) {
     case 'artscat': catWant.add(c.id); return null;
     case 'gam': return setGam(c, m.list);
     case 'gamreset': {
-      const b = profile(c); delete b.rules; delete b.auto; delete b.favorite; refreshPreset(c);
+      const b = profile(c); delete b.rules; delete b.auto; delete b.hybrid; delete b.favorite; refreshPreset(c);
       return null;
     }
     case 'instinctMode':
       if (typeof m.on !== 'boolean') return '請指定開啟或關閉。';
       profile(c).auto = m.on; return null;
+    case 'instinctHybrid':
+      if (typeof m.on !== 'boolean') return '請指定開啟或關閉。';
+      profile(c).hybrid = m.on; return null;
     case 'instinctFavorite':
       if (m.k === '') { delete profile(c).favorite; return null; }
       if (!knowsArt(a, E.gw(c).t, m.k)) return '只能指定已學會的主手武技。';

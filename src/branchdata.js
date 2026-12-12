@@ -16,6 +16,7 @@ const BRS = {
   blade: [{ k: 1, n: '屬性附魔', d: '劍身帶著魔力，每一刀都閃著屬性的光。' }, { k: 2, n: '劍氣遠攻', d: '劍還沒到，劍氣先到。' }],
   chanter: [{ k: 1, n: '召喚', d: '和精靈立約，讓牠們替你戰鬥。' }, { k: 2, n: '元素連鎖', d: '一道魔法打中，下一道跟著跳出去。' }],
   ranger: [{ k: 1, n: '弓與投擲', d: '在牠們靠近之前就射倒。' }, { k: 2, n: '陷阱大師', d: '整個通道都是你的陷阱。' }],
+  priest: [{ k: 1, n: '神罰審判', d: '將祈禱化作聖光裁決——單刷也能打出爆發光法輸出。' }, { k: 2, n: '聖域祈禱', d: '極致團隊護盾與持續再生——有你在，隊伍絕不輕易倒下。' }],
 };
 const guard = {
   // ---- 反擊流 ----
@@ -30,7 +31,7 @@ const guard = {
   gc_echo:    { br: 1, t: 3, col: 'c', n: '回音',     k: '擋下回血', u: '回血', req: ['gc_parry', 'gc_thorn'], d: '格擋成功時回 {3}% HP。', fx: [{ on: 'taken', f: { blk: 1 }, heal: .03 }] },
   gc_spikes:  { br: 1, t: 3, col: 'b', n: '尖刺盾',   k: '格擋彈回', u: '彈回', req: ['gc_thorn', 'gc_bulwark'], d: '格擋成功時，把擋下之前那一下的 {30}% 彈回去。', fx: [{ on: 'taken', f: { blk: 1 }, reflectRaw: .3 }] },
   gc_ks_duel: { br: 1, t: 4, col: 'a', n: '決鬥者',   k: '單挑', u: '單挑', ks: 1, x: 'gc4', req: ['gc_wrath', 'gc_echo', 'gc_spikes'], d: '只有一隻怪時，你造成的傷害 +{30}%。代價：3 隻以上時受到的傷害 +15%。', fx: [{ deal: .3, if: 'one' }, { take: .15, if: 'many', fixed: 1 }] },
-  gc_ks_iron: { br: 1, t: 4, col: 'b', n: '鐵處女',   k: '全部彈回', u: '彈回', ks: 1, x: 'gc4', req: ['gc_wrath', 'gc_echo', 'gc_spikes'], d: '受到的物理傷害 {40}% 彈回去。代價：你造成的傷害 −15%。', fx: [{ on: 'taken', f: { notMag: 1 }, reflect: .4 }, { deal: -.15, fixed: 1 }] },
+  gc_ks_iron: { br: 1, t: 4, col: 'b', n: '鐵處女',   k: '強化彈回', u: '彈回', ks: 1, x: 'gc4', req: ['gc_wrath', 'gc_echo', 'gc_spikes'], d: '受到的物理傷害 {40}% 彈回去（Lv.3+ 額外依攻防放大彈回傷害）。', fx: [{ on: 'taken', f: { notMag: 1 }, reflect: .4 }] },
   gc_cap:     { br: 1, t: 5, col: 'c', n: '千刃返',   k: '格擋→重反擊', u: '千刃返', cap: 1, req: ['gc_ks_duel', 'gc_ks_iron'], d: '格擋成功時重重反擊（×{1.5}）並讓牠暈 1 秒（4 秒一次）。', fx: [{ on: 'taken', f: { blk: 1 }, cd: 4, hit: 1.5, stun: 1, say: '盾一翻，把力道整個推了回去' }] },
   // ---- 守護流 ----
   gp_watch:   { br: 2, t: 1, col: 'a', n: '看顧',     k: 'HP', u: '被打中', d: 'HP +{8}%。', fx: [{ p: 'hpPct', v: .08 }] },
@@ -197,4 +198,36 @@ const ranger = {
   rt_ks_hunter:{ br: 2, t: 4, col: 'b', n: '陷阱獵人', k: '專打被控的怪', u: '打被控的怪', ks: 1, x: 'rt4', req: ['rt_chainmine', 'rt_poisontrap', 'rt_barricade'], d: '對暈眩、緩速中的目標傷害 +{35}%。代價：對沒被控的目標 −10%。', fx: [{ deal: .35, vs: 'ctl' }, { deal: -.1, vs: 'free', fixed: 1 }] },
   rt_cap:    { br: 2, t: 5, col: 'c', n: '天羅地網', k: '開戰全控', u: '天羅地網', cap: 1, req: ['rt_ks_field', 'rt_ks_hunter'], d: '新的一波怪出現時，所有陷阱一起發動：全部暈 2 秒、中毒 6 秒，受到攻擊 ×{0.5} 的傷害。', fx: [{ on: 'wave', all: 1, stun: 2, poison: 6, dmgAll: .5, say: '整條通道的陷阱一起彈了起來' }] },
 };
-module.exports = { BRS, guard, assassin, berserk, blade, chanter, ranger };
+
+// ================= 祈禱師：1 神罰審判（聖光單刷）／ 2 聖域祈禱（團隊大補）=================
+const priest = {
+  // ---- 神罰審判 ----
+  pj_ray:     { br: 1, t: 1, col: 'a', n: '聖光箭',   k: '開戰光擊', u: '聖光箭', d: '新的一波怪出現時，先降下一道聖光（魔威 ×{0.6}）。', fx: [{ on: 'wave', tgt: 1, bolt: .6, say: '一道聖光直射而出' }] },
+  pj_faith:   { br: 1, t: 1, col: 'c', n: '虔誠',     k: '魔威', u: '施法', d: '魔法威力 +{6}%。', fx: [{ p: 'magPct', v: .06 }] },
+  pj_clarity: { br: 1, t: 1, col: 'b', n: '澄明',     k: '精神力上限', u: '施法', d: '精神力上限 +{10}%。', fx: [{ p: 'mpPct', v: .1 }] },
+  pj_sear:    { br: 1, t: 2, col: 'a', n: '炙光',     k: '出手燃燒', u: '炙光', req: ['pj_ray'], d: '出手命中時 {30}% 機率讓目標燃燒 {5} 秒。', fx: [{ on: 'dealt', ch: .3, burn: 5 }] },
+  pj_brand:   { br: 1, t: 2, col: 'c', n: '審判印記', k: '打被控的怪', u: '審判', req: ['pj_faith'], x: 'pj2', d: '對暈眩、緩速中的目標傷害 +{18}%。', fx: [{ deal: .18, vs: 'ctl' }] },
+  pj_rad:     { br: 1, t: 2, col: 'c', n: '光耀',     k: '暴擊率', u: '暴擊', req: ['pj_faith', 'pj_clarity'], x: 'pj2', d: '暴擊率 +{4}%。', fx: [{ p: 'crit', v: .04 }] },
+  pj_fervor:  { br: 1, t: 2, col: 'b', n: '熱忱回魔', k: '暴擊回魔', u: '暴擊', req: ['pj_clarity'], d: '暴擊時回復 {4}% 精神力。', fx: [{ on: 'dealt', f: { crit: 1 }, mp: .04 }] },
+  pj_smite2:  { br: 1, t: 3, col: 'a', n: '聖罰洗禮', k: '定時全體光擊', u: '聖罰', req: ['pj_sear', 'pj_brand'], d: '戰鬥中每 5 秒降下全體聖光（魔威 ×{0.75}）。', fx: [{ on: 'tick', every: 5, if: 'fight', dmgAllM: .75 }] },
+  pj_zeal2:   { br: 1, t: 3, col: 'c', n: '連環聖矢', k: '暴擊追擊', u: '暴擊', req: ['pj_brand', 'pj_rad'], d: '暴擊時追加一道聖光彈（魔威 ×{0.55}）。', fx: [{ on: 'dealt', f: { crit: 1 }, bolt: .55 }] },
+  pj_purify:  { br: 1, t: 3, col: 'b', n: '破邪',     k: '打強敵', u: '打強敵', req: ['pj_rad', 'pj_fervor'], d: '對稀有怪、強化種、樓層主傷害 +{18}%。', fx: [{ deal: .18, vs: 'strong' }] },
+  pj_ks_wrath:{ br: 1, t: 4, col: 'a', n: '神罰裁決', k: '高頻全體光擊', u: '神罰', ks: 1, x: 'pj4', req: ['pj_smite2', 'pj_zeal2', 'pj_purify'], d: '戰鬥中每 4 秒降下全體神罰（魔威 ×{1.1}），暴擊傷害 +{20}%。', fx: [{ on: 'tick', every: 4, if: 'fight', dmgAllM: 1.1 }, { p: 'critDmg', v: .2 }] },
+  pj_ks_spear:{ br: 1, t: 4, col: 'b', n: '晨星之矛', k: '單挑聖光爆發', u: '晨星', ks: 1, x: 'pj4', req: ['pj_smite2', 'pj_zeal2', 'pj_purify'], d: '只有一隻怪時傷害 +{32}%，暴擊時讓目標暈 {1} 秒。', fx: [{ deal: .32, if: 'one' }, { on: 'dealt', f: { crit: 1 }, stun: 1 }] },
+  pj_cap:     { br: 1, t: 5, col: 'c', n: '天穹聖裁', k: '天降聖光＋回血', u: '聖裁', cap: 1, req: ['pj_ks_wrath', 'pj_ks_spear'], d: '戰鬥中每 8 秒降下天穹聖裁：全部的怪受到魔威 ×{1.8} 的傷害並回復 {10}% HP。', fx: [{ on: 'tick', every: 8, if: 'fight', dmgAllM: 1.8, heal: .1, say: '天穹裂開一道聖白光柱，將邪祟盡數吞沒' }] },
+  // ---- 聖域祈禱 ----
+  ps_grace:   { br: 2, t: 1, col: 'a', n: '神恩體魄', k: 'HP', u: '被打中', d: 'HP +{8}%。', fx: [{ p: 'hpPct', v: .08 }] },
+  ps_aegis:   { br: 2, t: 1, col: 'c', n: '晨光護盾', k: '開戰護盾', u: '開戰護盾', d: '新的一波怪出現時，獲得 {14}% 最大 HP 的護盾。', fx: [{ on: 'wave', shield: .14 }] },
+  ps_calm:    { br: 2, t: 1, col: 'b', n: '靜心防禦', k: '防禦', u: '被打中', d: '防禦 +{8}%。', fx: [{ p: 'defPct', v: .08 }] },
+  ps_bloom:   { br: 2, t: 2, col: 'a', n: '聖泉湧動', k: '定時全隊回血', u: '回血', req: ['ps_grace'], d: '戰鬥中每 4 秒，你和隊友回復 {4}% 最大 HP。', fx: [{ on: 'tick', every: 4, if: 'fight', heal: .04, allyHeal: .04 }] },
+  ps_mantle:  { br: 2, t: 2, col: 'c', n: '聖衣庇護', k: '常駐減傷', u: '被打中', req: ['ps_aegis'], x: 'ps2', d: '受到的傷害 −{8}%。', fx: [{ take: -.08 }] },
+  ps_echo:    { br: 2, t: 2, col: 'c', n: '祈願迴響', k: '被打回魔', u: '被打中', req: ['ps_aegis', 'ps_calm'], x: 'ps2', d: '被打中時回復 {4}% 精神力。', fx: [{ on: 'taken', mp: .04 }] },
+  ps_vow:     { br: 2, t: 2, col: 'b', n: '同行誓約', k: '組隊減傷', u: '組隊時被打', req: ['ps_calm'], d: '組隊時受到的傷害 −{10}%。', fx: [{ take: -.1, if: 'party' }] },
+  ps_barrier: { br: 2, t: 3, col: 'a', n: '不破光幕', k: '定時重張護盾', u: '光幕', req: ['ps_bloom', 'ps_mantle'], d: '戰鬥中每 10 秒張開 {20}% 最大 HP 的護盾。', fx: [{ on: 'tick', every: 10, if: 'fight', shield: .2 }] },
+  ps_hymn:    { br: 2, t: 3, col: 'c', n: '晨曦聖歌', k: '全隊加速', u: '聖歌', req: ['ps_mantle', 'ps_echo'], d: '戰鬥中每 8 秒，你和隊友行動條 +{20}%。', fx: [{ on: 'tick', every: 8, if: 'fight', atb: .2, allyAtb: .2 }] },
+  ps_resolve: { br: 2, t: 3, col: 'b', n: '殉道堅守', k: '殘血減傷', u: '殘血被打', req: ['ps_echo', 'ps_vow'], d: 'HP 低於 35% 時，受到的傷害 −{18}%。', fx: [{ take: -.18, if: 'dying' }] },
+  ps_ks_dome: { br: 2, t: 4, col: 'a', n: '不滅聖穹', k: '高減傷＋再生', u: '聖穹', ks: 1, x: 'ps4', req: ['ps_barrier', 'ps_hymn', 'ps_resolve'], d: '受到的傷害 −{15}%，戰鬥中每 6 秒你和隊友回復 {6}% 最大 HP。', fx: [{ take: -.15 }, { on: 'tick', every: 6, if: 'fight', heal: .06, allyHeal: .06 }] },
+  ps_ks_aura: { br: 2, t: 4, col: 'b', n: '黎明祝禱', k: '攻守兼備光環', u: '祝禱', ks: 1, x: 'ps4', req: ['ps_barrier', 'ps_hymn', 'ps_resolve'], d: '魔法威力 +{12}%、防禦 +{12}%，戰鬥中每 6 秒全隊行動條 +{18}%。', fx: [{ p: 'magPct', v: .12 }, { p: 'defPct', v: .12 }, { on: 'tick', every: 6, if: 'fight', atb: .18, allyAtb: .18 }] },
+  ps_cap:     { br: 2, t: 5, col: 'c', n: '神恩降臨', k: '全隊大回＋緩速', u: '神恩', cap: 1, req: ['ps_ks_dome', 'ps_ks_aura'], d: '戰鬥中每 12 秒降下神恩：全隊回復 {15}% HP、獲 {25}% 護盾並緩速全場敵人 3 秒。', fx: [{ on: 'tick', every: 12, if: 'fight', heal: .15, allyHeal: .15, shield: .25, all: 1, slow: 3, say: '溫暖的聖光籠罩全場，所有傷痛都在光裡退去' }] },
+};
+module.exports = { BRS, guard, assassin, berserk, blade, chanter, ranger, priest };

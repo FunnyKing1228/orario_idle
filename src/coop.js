@@ -61,7 +61,11 @@ function syncK(c) {
   c._skT = Date.now(); c._sk = k; return k;
 }
 const humans = (c) => (G.size && inInst(c) ? inst(grp(c)).length : 1);
+const peers = (c) => (G.size && inInst(c) ? inst(grp(c)).filter((x) => x !== c && fighting(x)) : []);
 const coOf = (c) => (G.size && inInst(c) ? grp(c).id : 0);
+H.on('stats', (c, r) => {
+  if (peers(c).length > 0) r.dropK = (r.dropK || 0) + .12; // 真人聯手默契：裝備掉落 +12%（不動成長紅線）
+});
 const canSpawn = (c) => !(G.size && inInst(c) && grp(c).lead !== c.id);
 // 自動挑戰：同場的真人 HP 也要到門檻
 const ready = (c, pct) => !(G.size && inInst(c)) || inst(grp(c)).every((x) => x === c || x.state !== 'hunt' || x.hp / E.stats(x).maxhp * 100 >= pct - 1e-9);
@@ -398,4 +402,4 @@ function init(c) {
   if (c) { delete c._co; delete c._coList; if (Array.isArray(c.mons)) for (const m of c.mons) if (m && m.co) { m.co = 0; m.ag = null; m.dm = null; } }
 }
 const _reset = () => { G.clear(); };
-module.exports = { syncK, echo, crew, follower, flush, G, tk, begin, pre, post, endTick, others, humans, coOf, canSpawn, ready, target, tgName, top, aoeOf, kill, credit, command, npcCap, view, init, inInst, grp, leave, dissolve, units, _reset, HUMAN_MAX, TOTAL_MAX };
+module.exports = { syncK, echo, crew, peers, follower, flush, G, tk, begin, pre, post, endTick, others, humans, coOf, canSpawn, ready, target, tgName, top, aoeOf, kill, credit, command, npcCap, view, init, inInst, grp, leave, dissolve, units, _reset, HUMAN_MAX, TOTAL_MAX };

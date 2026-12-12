@@ -9,8 +9,8 @@ const Instant = require('./instant');
 
 const MSW_EL = { fire: '炎', thunder: '雷', ice: '冰' };
 const MSW_G = {
-  lo: { n: '魔劍', dmg: 2000, cost: 20000 },
-  hi: { n: '上等魔劍', dmg: 8000, cost: 90000 },
+  lo: { n: '魔劍', dmg: 2000, mult: 4.5, cost: 20000 },
+  hi: { n: '上等魔劍', dmg: 8000, mult: 8.5, cost: 90000 },
 };
 const MSW_MAX = 3, MSW_CD = 10, STRONG_CAP = .3;
 const VERB = { fire: '烈焰吞沒了整條通道', thunder: '雷光在岩壁間來回炸開', ice: '寒氣一口氣凍住了前方' };
@@ -36,12 +36,13 @@ function pick(c) {
 
 function swing(c, i) {
   const L = list(c), s = L.splice(i, 1)[0], G = MSW_G[s.g];
-  const A = H.api, PA = require('./party');
+  const A = H.api, PA = require('./party'), p = A.stats ? A.stats(c) : null;
+  const scaled = p ? Math.max(G.dmg, Math.round(Math.max(p.matk || 0, p.atk || 0) * (G.mult || 4))) : G.dmg;
   let hit = 0, total = 0, weakN = 0;
   for (const m of [...c.mons]) {
     if (!(m.hp > 0)) continue;
     const k = weak(m).includes(s.el) ? 1.5 : resist(m).includes(s.el) ? .5 : 1; if (k > 1) weakN++;
-    let d = Math.round(G.dmg * k * (.9 + A.rnd() * .2));
+    let d = Math.round(scaled * k * (.9 + A.rnd() * .2));
     if (strong(m)) d = Math.min(d, Math.round(m.maxhp * STRONG_CAP));
     d = Math.min(Instant.single(m.maxhp, d), m.hp);
     m.hp -= d; hit++; total += d; m.lastEl = s.el;

@@ -1148,16 +1148,19 @@ function convEcho(c) {
 function perkStats(c, o) {
   const d = c.wd; if (!d) return;
   const add = (k, v) => { o[k] = (o[k] || 0) + v; };
-  const g = d.god;
-  if (g === 'takemikazuchi') add('masteryK', .25);
-  if (g === 'loki') add('critDmg', .1);
-  else if (g === 'freya') add('dropK', .2);
-  else if (g === 'miach') add('potionHeal', .08);
-  else if (g === 'takemikazuchi') add('block', .03);
-  else if (g === 'hermes') add('travel', .2);
-  else if (g === 'njord') add('travel', .15);
-  else if (g === 'apollo' && W) { const p = clock().part; if (p === '晨' || p === '午') add('atkPct', .06); }
-  { const F = g && WD.FAMS[g]; if (F && F.ps) for (const [k, v] of Object.entries(F.ps)) add(k, v); } // 新眷族的加成（N4）
+  const g = d.god, hi = Math.max(0, (c.lv || 1) - 2); // Lv.3+ 眷族特色隨等級成長（保 Lv.1–2 紅線）
+  if (g === 'takemikazuchi') { add('masteryK', .25); add('block', .03 + .01 * hi); if (hi) add('skillDmg', .03 * hi); }
+  else if (g === 'loki') { add('critDmg', .1 + .04 * hi); if (hi) add('vsStrong', .03 * hi); }
+  else if (g === 'freya') { add('dropK', .2); if (hi) { add('crit', .01 * hi); add('atkPct', .02 * hi); add('magPct', .02 * hi); } }
+  else if (g === 'miach') { add('potionHeal', .08 + .04 * hi); if (hi) { add('healPow', .06 * hi); add('stRes', .04 * hi); } }
+  else if (g === 'dian') { if (hi) { add('healPow', .08 * hi); add('hpPct', .025 * hi); add('stRes', .05 * hi); } }
+  else if (g === 'hestia') { if (hi) { add('hpPct', .03 * hi); add('regenPct', .001); } }
+  else if (g === 'hermes') { add('travel', .2); if (hi) { add('evade', .01 * hi); add('stairs', .06 * hi); add('val', .03 * hi); } }
+  else if (g === 'njord') { add('travel', .15); if (hi) { add('dropK', .04 * hi); add('val', .03 * hi); } }
+  else if (g === 'hephaestus' || g === 'goibniu') { if (hi) { add('skillDmg', .025 * hi); add('defPct', .03 * hi); } }
+  else if (g === 'demeter') { if (hi) { add('hpPct', .03 * hi); add('val', .04 * hi); } }
+  else if (g === 'apollo' && W) { const p = clock().part; if (p === '晨' || p === '午') add('atkPct', .06 + .025 * hi); if (hi) add('critDmg', .03 * hi); }
+  { const F = g && WD.FAMS[g]; if (F && F.ps) for (const [k, v] of Object.entries(F.ps)) add(k, v * (1 + .25 * hi)); } // 新眷族加成同樣隨等級成長
   if (g && W) { const t = famState(g).home.training; if (t) add('defPct', .03 * t); }
   if (d.meal && Object.hasOwn(WD.MEALS, d.meal.k)) for (const [k, v] of Object.entries(WD.MEALS[d.meal.k].s)) add(k, v);
 }
@@ -1403,12 +1406,28 @@ function warAcceptEcho(c) {
 }
 function warHour() {
   for (const w of W.wars) {
-    if (w.phase === 'done' || W.sec < w.until) continue;
+    if (w.phase === 'done') continue;
+    // 狩獵比賽進行中：每小時累計雙方 NPC 眷族成員的地下城狩獵戰果
+    if (w.pc && !w.pvp && w.phase === 'fight' && w.rule === 'hunt') {
+      w.hunt = w.hunt || { a: 0, b: 0, by: {} };
+      for (const [side, fk] of [['a', w.a], ['b', w.b]]) {
+        const ms = npcMembers(fk).filter((n) => alive(n) && n.st !== 'hurt' && n.st !== 'exp');
+        for (const n of ms) w.hunt[side] += Math.round((50 + (n.lv || 1) * 130) * (.7 + rnd() * .6));
+      }
+    }
+    if (W.sec < w.until) continue;
     if (!w.pc) { resolveNpcWar(w); continue; }
     if (w.phase === 'ask') { w.phase = 'prep'; w.until = W.sec + DAY / 2; addNews(`${famN(w.b)}沒有回應，神會強行通過了宣戰。戰爭遊戲將在半天後開始。`, 'war', true); warForceNotify(w); }
     else if (w.phase === 'prep' && w.pvp) { w.phase = 'fight'; w.until = W.sec + DAY; w.snap = { a: pvpSnap(w.a), b: pvpSnap(w.b) }; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！雙方的冒險者輪流走進鬥技場。`, 'war', true); warFightNotify(w); warAutoAll(); }
     else if (w.phase === 'fight' && w.pvp) pvpEnd(w);
-    else if (w.phase === 'prep') { w.phase = 'fight'; w.until = W.sec + DAY; addNews(`【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！城外的鬥技場擠滿了人。`, 'war', true); warFightNotify(w); warAutoAll(); }
+    else if (w.phase === 'prep') {
+      w.phase = 'fight'; w.until = W.sec + DAY;
+      if (w.rule === 'hunt') w.hunt = { a: 0, b: 0, by: {} };
+      addNews(w.rule === 'hunt'
+        ? `【戰爭遊戲・狩獵比賽】${famN(w.a)} 對 ${famN(w.b)} 開賽了！雙方在地下城較量一天之內的魔石總收穫。`
+        : `【戰爭遊戲】${famN(w.a)} 對 ${famN(w.b)} 開戰了！城外的鬥技場擠滿了人。`, 'war', true);
+      warFightNotify(w); warAutoAll();
+    }
     else if (w.phase === 'fight') famWar(w);
   }
   W.wars = W.wars.filter((w) => w.phase !== 'done' || w.doneAt > W.sec - DAY * 2);
@@ -1750,9 +1769,12 @@ function expReturn(k, e) {
   for (const c of chars()) {
     const d = wdOf(c); if (d.exp !== e.id) continue;
     d.exp = null;
-    const v = Math.round((2500 + 1500 * (c.lv || 1)) * (.7 + rnd() * .6) * (reached >= e.target ? 1.3 : 1));
+    const lv = c.lv || 1;
+    const v = Math.round((2500 + 1500 * Math.pow(lv, 2.2)) * (.7 + rnd() * .6) * (reached >= e.target ? 1.3 : 1));
     c.money += v;
-    const m = pick([...F_MATS[Math.min(15, Math.max(1, c.maxFloor || 1))]]); const q = 2 + Math.floor(rnd() * 4);
+    const fPick = Math.min(Math.max(1, reached || 15), Math.max(1, c.maxFloor || 1));
+    const poolM = F_MATS[fPick] && F_MATS[fPick].size ? [...F_MATS[fPick]] : [...F_MATS[Math.min(15, Math.max(1, c.maxFloor || 1))]];
+    const m = pick(poolM); const q = 2 + Math.floor(rnd() * 4);
     c.mats = c.mats || {}; if (m) c.mats[m] = (c.mats[m] || 0) + q;
     inbox(c, `【遠征分紅】遠征隊回來了！你分到 ₣${fmt(v)}${m ? `和「${m}」×${q}` : ''}。`, 'loot ev');
   }
@@ -2712,7 +2734,7 @@ function dailyClaim(c) {
   const pot = ([0, 3, 6, 10][ph] || 0) + Math.min(ph * 4, gath * ph);
   if (pot) { A.addPot(c, pot); got.push(`回復藥水 ×${pot}${gath ? `（採集的家人帶回藥草，多 ${Math.min(ph * 4, gath * ph)} 瓶）` : ''}`); }
   const st = owe ? 0 : clamp(h.forge || 0, 0, 3); if (st) { c.ws = c.ws || {}; c.ws.enh = (c.ws.enh || 0) + st; c.invVer = (c.invVer || 0) + 1; got.push(`強化石 ×${st}`); }
-  if (d.god === 'soma' && day - d.soma >= 3) { d.soma = day; const v = 300 * (c.lv || 1); c.money += v; got.push(`失敗作神酒的分紅 ₣${fmt(v)}`); }
+  if (d.god === 'soma' && day - d.soma >= 3) { d.soma = day; const v = Math.round(300 * Math.pow(3.2, (c.lv || 1) - 1)); c.money += v; got.push(`神酒分紅 ₣${fmt(v)}`); }
   if (got.length) A.log(c, 'loot', `【${famN(d.god)}】今天的配給：${got.join('、')}。`);
   if (owe && (h.pharmacy || h.forge)) A.log(c, 'sys', `【${famN(d.god)}】藥房和鍛冶場的爐子是冷的——維護費還欠著。`);
 }
@@ -4007,6 +4029,17 @@ H.on('kill', (c, m) => {
   pexpKill(c);
   packKill(c);
   rvKill(c);
+  if (f > 0 && d.god) {
+    for (const w of W.wars || []) {
+      if (!w.pc || w.pvp || w.phase !== 'fight' || w.rule !== 'hunt') continue;
+      const side = w.b === d.god ? 'b' : w.a === d.god ? 'a' : null;
+      if (!side) continue;
+      w.hunt = w.hunt || { a: 0, b: 0, by: {} };
+      const pts = Math.max(15, Math.round((m.val || f * 20) * (m.boss ? 8 : m.rare ? 4 : m.elite ? 3 : 1)));
+      w.hunt[side] += pts;
+      w.hunt.by[c.id] = (w.hunt.by[c.id] || 0) + pts;
+    }
+  }
   if (m.xen != null) xenosKilled(c, m);
   // 懸賞進度
   for (const b of W.bounties) {
@@ -4240,7 +4273,7 @@ H.on('levelUp', (c) => {
   W.denQ.push({ t: 'pc', id: c.id, lv: c.lv });
   addGuild(c, 5);
   if (d.god) { famPts(d.god, 300 * c.lv); addRep(c, d.god, 5); }
-  if (d.god === 'apollo') { const v = 5000 * c.lv; c.money += v; A.log(c, 'loot', `阿波羅送來一大束花和賀禮 ₣${fmt(v)}：「美！太美了！」`); }
+  if (d.god === 'apollo') { const v = Math.round(5000 * Math.pow(2.8, Math.max(0, c.lv - 1))); c.money += v; A.log(c, 'loot', `阿波羅送來一大束花和賀禮 ₣${fmt(v)}：「美！太美了！」`); }
   addNews(`${c.name}（${famN(d.god)}）升到了 Lv.${c.lv}！下一次神會（第 ${nextDay(7, 0, 12)} 天）將決定二つ名。`, 'lvup');
   A.log(c, 'sys ev', `下一次神會在第 ${nextDay(7, 0, 12)} 天中午。眾神會替你取二つ名……祈禱不要太羞恥吧。`);
 });
@@ -4549,7 +4582,8 @@ function cmd(c, m) {
       if (!k) return src === 'hephaestus' ? '赫菲斯托斯眷族只替成員和聲望 50 以上的人打造。' : '戈布紐眷族只替成員和聲望 30 以上的人打造。';
       if ((c.inv || []).length >= 100) return '背包滿了。';
       const band = I.bandOf(c.maxFloor || 1), disc = 1 - [0, 0, .1, .2][homeLv(c, 'forge')];
-      const cost = Math.round((src === 'hephaestus' ? 3000 : 1200) * band * k * disc);
+      const deepScale = band > 10 ? Math.pow(1.22, band - 10) : 1; // 修復 B30+ 只要 ₣8 萬刷 35 帶裝備的經濟脫鉤
+      const cost = Math.round((src === 'hephaestus' ? 3000 : 1200) * band * deepScale * k * disc);
       if (c.money < cost) return `要 ₣${fmt(cost)}。`;
       c.money -= cost;
       let it = null;
@@ -5544,6 +5578,11 @@ function warGo(c) {
     return arenaStart(c, 'war', { wid: pv.id, fam: foe, list: pv.snap[side === 'a' ? 'b' : 'a'].map((e) => ({ ...e, mult: 1 })) });
   }
   const w = W.wars.find((x) => x.pc && x.b === d.god && x.phase === 'fight'); if (!w) return '現在沒有要打的戰爭遊戲。';
+  if (w.rule === 'hunt') {
+    w.hunt = w.hunt || { a: 0, b: 0, by: {} };
+    A.log(c, 'ev', `【戰爭遊戲・狩獵比賽】本場規則為地下城狩獵賽！不必上鬥技場，直接進入地下城獵殺魔物就會計入眷族總收穫（目前 ${famN(w.b)} ₣${fmt(w.hunt.b)} vs ${famN(w.a)} ₣${fmt(w.hunt.a)}）。`);
+    return null;
+  }
   if (w.fighter && w.fighter !== c.id) { const o = chars().find((y) => y.id === w.fighter); if (o && o.loc && o.loc.f === 0) return `${o.name} 正在鬥技場裡奮戰。`; }
   w.fighter = c.id;
   if (massRule(w)) return massGo(c, w);
@@ -5702,6 +5741,19 @@ function massFinish(w, c, won, beaten) {
 // 沒有人出陣：家人代為出戰
 function famWar(w) {
   if (massRule(w)) return massWar(w);
+  if (w.rule === 'hunt') {
+    w.hunt = w.hunt || { a: 0, b: 0, by: {} };
+    if (!w.hunt.a && !w.hunt.b) {
+      for (const [side, fk] of [['a', w.a], ['b', w.b]]) {
+        for (const n of npcMembers(fk).filter((x) => alive(x) && x.st !== 'hurt')) w.hunt[side] += Math.round((300 + (n.lv || 1) * 700) * (.75 + rnd() * .5));
+      }
+    }
+    const win = w.hunt.b >= w.hunt.a;
+    const topId = Object.entries(w.hunt.by || {}).sort((x, y) => y[1] - x[1])[0]?.[0];
+    const mvp = topId ? chars().find((o) => String(o.id) === String(topId)) || null : null;
+    for (const o of pcMembers(w.b)) inbox(o, `【戰爭遊戲・狩獵比賽結算】${famN(w.b)} 總收穫 ₣${fmt(w.hunt.b)} vs ${famN(w.a)} ₣${fmt(w.hunt.a)}——${win ? '我方勝出！' : `${famN(w.a)}勝出。`}`, 'ev');
+    return pcWarEnd(w, win, mvp, win ? null : `${famN(w.a)}的狩獵總值領先（₣${fmt(w.hunt.a)} 對 ₣${fmt(w.hunt.b)}）`);
+  }
   const list = warFoes(w.a, 5, 1, 1, true), r = famDuel(w, list, true);
   if (!r.helpers.length) return pcWarEnd(w, false, null, npcMembers(w.b).some((n) => n.st !== 'dead') ? '家人裡沒有夠格上場的人，判定棄權' : '沒有人出戰，判定棄權');
   const used = r.helpers.slice(0, Math.min(r.helpers.length, 1 + r.lines.filter((l) => l.includes('先倒下')).length));

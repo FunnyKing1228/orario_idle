@@ -176,7 +176,8 @@
       return;
     }
     const acts = actList(ax);
-    OI.once('x_ax_gam', ['rules', ax.gam, ax.slots, acts, ax.res, v.lv, ins?.savedCustom, ax.spells, ax.matk, ax.spb, ax.lv, town], () => {
+    const hyb = !!ax.hybrid;
+    OI.once('x_ax_gam', ['rules', ax.gam, ax.slots, acts, ax.res, v.lv, ins?.savedCustom, hyb, ax.spells, ax.matk, ax.spb, ax.lv, town], () => {
       const rows = ax.gam.map((g, i) => {
         const cond = Object.entries(CAT.conds).map(([k, c]) => `<option value="${k}" ${k === g.c ? 'selected' : ''}>${esc(c.n)}</option>`).join('');
         const al = acts.includes(g.a) ? acts : [...acts, g.a];
@@ -187,15 +188,15 @@
           <span class="gc"><select data-gx="c" data-i="${i}">${cond}</select>${paramSel(i, g, ax)}</span>
           <span class="ga"><span class="garr">→</span><select data-gx="a" data-i="${i}">${act}</select></span>
           <span class="gb"><button class="btn small" data-axg="up" data-i="${i}" ${i ? '' : 'disabled'} title="往上">↑</button><button class="btn small" data-axg="down" data-i="${i}" ${i < ax.gam.length - 1 ? '' : 'disabled'} title="往下">↓</button><button class="btn small" data-axg="tog" data-i="${i}" title="暫停／啟用">${g.off ? '停' : '開'}</button><button class="btn small" data-axg="del" data-i="${i}" title="刪掉">✕</button></span>
-          ${over ? `<span class="gover dim small">要 Lv.${i - ax.slots + 1 + v.lv} 才會用到這一格</span>` : ''}
+          ${over ? `<span class="gover dim small">要 Lv.${Math.ceil((i - ax.slots + 1) / 2) + v.lv} 才會用到這一格</span>` : ''}
         </div>`;
       }).join('');
-      body.innerHTML = (ins ? `<section class="gsec"><div class="sech"><b>${weapon}進階戰術</b></div>
-        <div class="small">${ins.savedCustom ? '正在照你手排的清單出招。' : '正在照下方的戰術清單出招。'}切換自動出招會保留這份清單。</div>
-        <div><button class="btn small" data-axmode="auto" data-axwt="${esc(ax.wt)}">改用${weapon}自動出招</button></div></section>` : '') +
+      body.innerHTML = (ins ? `<section class="gsec"><div class="sech"><b>${weapon}進階戰術</b>${hyb ? '<span class="tag">混合模式</span>' : ''}</div>
+        <div class="small">${hyb ? `先照下方清單判讀（適合只寫幾條防禦／打斷王招的特例）；都沒命中時，再交給${weapon}自動出招接手。` : (ins.savedCustom ? '正在照你手排的清單出招。' : '正在照下方的戰術清單出招。') + '切換自動出招會保留這份清單。'}</div>
+        <div class="row"><button class="btn small" data-axmode="auto" data-axwt="${esc(ax.wt)}">改用${weapon}自動出招</button><button class="btn small ${hyb ? 'primary' : ''}" data-axhybrid="${hyb ? '0' : '1'}" data-axwt="${esc(ax.wt)}">${hyb ? '✓ 未命中交給自動出招' : '未命中交給自動出招（混合）'}</button></div></section>` : '') +
         `${magStrip(ax, { advanced: true, town })}
-        <div class="dim small">每次輪到你出手，從上往下檢查，<b>第一條「條件成立、而且行動用得了」</b>的就做（冷卻中、精神力不夠、沒藥就跳過）。都不成立就普攻。
-        格數：Lv.1 有 ${CAT.gmin} 格，每升一級 +1，最多 ${CAT.gmax} 格（目前 <b>${ax.slots}</b> 格）。行動可選「魔法・某某」。</div>
+        <div class="dim small">每次輪到你出手，從上往下檢查，<b>第一條「條件成立、而且行動用得了」</b>的就做（冷卻中、精神力不夠、沒藥就跳過）。${hyb ? '都沒命中就由自動出招補位。' : '都不成立就普攻。'}
+        格數：Lv.1 有 ${CAT.gmin} 格，每升一級 +2，最多 ${CAT.gmax} 格（目前 <b>${ax.slots}</b> 格）。行動可選「魔法・某某」。</div>
         <div class="gam">${rows || '<div class="dim small pempty">清單是空的：只會普攻。點「＋ 加一格」或「恢復預設」排出招順序。</div>'}</div>
         <div class="row"><button class="btn small" data-axg="add" ${ax.gam.length >= CAT.gmax ? 'disabled' : ''}>＋ 加一格</button><button class="btn small" data-axg="reset">恢復預設</button></div>
         `;
@@ -495,7 +496,7 @@
   document.body.addEventListener('click', (e) => {
     const jp = e.target.closest('[data-axjump]');
     if (jp) { branchSel = jp.dataset.axjump === 'all' ? 'all' : +jp.dataset.axjump; nodeSel = null; return OI.rerender(); }
-    const b = e.target.closest('[data-axtop],[data-axsub],[data-axmode],[data-axg],[data-axgspell],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axunlearn],[data-axcb]');
+    const b = e.target.closest('[data-axtop],[data-axsub],[data-axmode],[data-axhybrid],[data-axg],[data-axgspell],[data-axuse],[data-axforget],[data-axgrim],[data-axbook],[data-axeq],[data-axnode],[data-axsty],[data-axstyreset],[data-axlearn],[data-axunlearn],[data-axcb]');
     if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.axsub) {
@@ -506,6 +507,11 @@
     if (d.axmode) {
       const ax = OI.V?.ax;
       if (ax?.instinct?.supported && d.axwt === ax.wt) OI.cmd('instinctMode', { on: d.axmode === 'auto', wt: ax.wt });
+      return;
+    }
+    if (d.axhybrid !== undefined) {
+      const ax = OI.V?.ax;
+      if (ax?.instinct?.supported && d.axwt === ax.wt) OI.cmd('instinctHybrid', { on: d.axhybrid === '1', wt: ax.wt });
       return;
     }
     if (d.axsty) { styleSel = d.axsty; branchSel = 0; nodeSel = null; return OI.rerender(); }

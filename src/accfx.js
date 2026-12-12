@@ -8,14 +8,15 @@ const E = () => require('./engine');
 const AR = () => require('./arts');
 const CAP = { leech: .1, counter: .35, mpRegen: .02, vsStrong: .4, stRes: .6 };
 const KEYS = Object.keys(CAP);
-// 身上這幾個詞條的總和（照裝備 id 快取）
+// 身上這幾個屬性的總和：從 gearFx(c) 統一讀取（包含裝備固定屬性、隨機詞條、紫套、發展能力、覺醒技能、奇遇 Buff）
 function acc(c) {
   if (!c || !c.eq) return null;
-  const key = (c.invVer || 0) + '|' + Object.values(c.eq).map((it) => (it ? it.id + ':' + (it.plus || 0) : '')).join(',');
+  const cb = c.curioBuff && c.curioBuff.until > Date.now() ? c.curioBuff.k : '';
+  const key = (c.invVer || 0) + '|' + (c.lv || 1) + '|' + (c.dev || []).length + '|' + (c.skills || []).length + '|' + cb + '|' + Object.values(c.eq).map((it) => (it ? it.id + ':' + (it.plus || 0) + ':' + (it.lines ? it.lines.length : 0) : '')).join(',');
   if (c._accK === key) return c._acc;
+  const g = E().gearFx(c) || {};
   let o = null;
-  for (const it of Object.values(c.eq)) for (const l of (it && it.lines) || []) if (CAP[l.s]) { o = o || {}; o[l.s] = (o[l.s] || 0) + l.v; }
-  if (o) for (const k of KEYS) if (o[k]) o[k] = Math.min(CAP[k], o[k]);
+  for (const k of KEYS) if (g[k] > 0) { o = o || {}; o[k] = Math.min(CAP[k], g[k]); }
   Object.defineProperty(c, '_acc', { value: o, writable: true, configurable: true, enumerable: false });
   Object.defineProperty(c, '_accK', { value: key, writable: true, configurable: true, enumerable: false });
   return o;

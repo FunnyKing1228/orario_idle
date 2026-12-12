@@ -100,6 +100,7 @@ function stats(c) {
     ev: g('evade'), regen: Math.min(.012, g('regenPct')), // 專家 C1：自然回復每秒最多 1.2%
     kheal: g('killHeal'),
     travel: Math.min(.6, g('travel')), lure: Math.min(.5, g('lure')), val: g('val'),
+    castSpd: Math.min(.5, g('castSpd')), skillDmg: g('skillDmg'), dotDmg: g('dotDmg'), cdr: Math.min(.35, g('cdr')), healPow: g('healPow'),
   };
 }
 // 目前的武器類型和名字（空手就用創角選的類型）
@@ -560,8 +561,11 @@ function basicAttack(c, p, tg, o = {}) {
   if (t === 'sword' && others.length) { if (third) for (const m of others) strike(c, p, m, .6, '順勢一掃', true, side); else strike(c, p, others[0], .5, '順勢帶到', true, side); }
   // 弓：連射旁邊一隻（×0.35，弱於劍），第三下箭雨掃全部（×0.5）——雙手、沒有推條，靠連射換輸出
   if (t === 'bow' && others.length) { if (third) for (const m of others) strike(c, p, m, .5, '的箭雨掃中', true, side); else strike(c, p, others[0], .35, '連射出第二箭，打中', true, side); }
-  // 拳：第三下餘波掃到旁邊一隻（×0.35）；裝備「震地」神匠拳套（隕鐵林的鐵拳）也能觸發震地
-  if (t === 'fist' && third && others.length) strike(c, p, others[0], .35, '的餘拳掃到', true, side);
+  // 拳：雙手空位補償——每兩下餘波掃旁邊（×0.45），第三下重拳橫掃全場（×0.45）；裝備「震地」神匠拳套也能觸發震地
+  if (t === 'fist' && others.length) {
+    if (third) for (const m of others) strike(c, p, m, .45, '的重拳氣浪波及', true, side);
+    else if (c.combo % 2 === 0) strike(c, p, others[0], .45, '的餘拳掃到', true, side);
+  }
   if (fistFin && PAS(c, 'quake') && c.mons.length) { const st = PASe(c, 'quake2') ? 2.5 : 1.5; for (const m of [...c.mons]) AR().applyM(c, p, m, 'stun', st, null, 1); log(c, 'me hit', '地面被震裂了，怪物們站不穩（震地）！', 1); }
   // 大劍：每下的餘勁波及其他全部（×0.4）
   if (t === 'heavy' && others.length) for (const m of others) strike(c, p, m, .4, '的餘勁波及', true, side);
@@ -737,7 +741,7 @@ function tickChar(c, now) {
     if (setK > 0) c.hp = Math.max(1, c.hp - p.maxhp * az.lava * lureK * setK * TICK);
   }
   // 紫晶裂縫：打起來精神力被縫吸走（不會吸成負數）
-  if (az.mpDrain && c.arts && p.maxmp) c.arts.mp = Math.max(0, c.arts.mp - p.maxmp * az.mpDrain * TICK);
+  if (az.mpDrain && c.arts && p.maxmp && !(() => { try { return require('./smith').mixOn(c, 'rift_tonic'); } catch (_) { return false; } })()) c.arts.mp = Math.max(0, c.arts.mp - p.maxmp * az.mpDrain * TICK);
   // 行動條（詠唱中、暈眩、Mind Down 時不會動）
   if (AR().canAct(c)) {
     const VS = (() => { try { return require('./vsets'); } catch (_) { return null; } })();
@@ -1244,6 +1248,7 @@ function itemView(it, worn, at, pcnt) {
     lock: !!it.lock, isNew: !!it.isNew, d: it.d || '', shop: !!it.shop, worn: !!worn, twoHand: !!twoHand(it),
     fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null, pasK: pk || null, pasRes: worn && cnt >= 2 ? cnt : 0, willRes: !worn && cnt >= 1 ? cnt + 1 : 0,
     soul: it.soul && I.SOUL_MARKS[it.soul] ? { k: it.soul, ...I.SOUL_MARKS[it.soul] } : null,
+    temper: it.temper ? { by: it.temper.by, d: it.temper.d } : null,
     offhand: it.slot === 'shield' && I.OFFHAND_T[it.sub] ? I.OFFHAND_T[it.sub] : null,
     evo: !!it.evo, evoFrom: it.evoFrom || null, vset: it.vset || null, mile: lim >= 3 ? I.mileView(it).filter((m) => m.at <= lim) : [],
     lines: it.lines.map((l) => ({ t: I.lineText(l), tier: l.tier })),

@@ -874,6 +874,7 @@ function vsetCard(k, compact) {
 const pasBox = (it) =>
   (it.pas ? `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b>${it.evo ? ' <span class="dim small">已進化</span>' : ''}${it.pasRes >= 2 ? ` <span class="res-tag">✦ 共鳴 ×${it.pasRes}（升格進階＋全屬性）</span>` : it.willRes >= 2 ? ' <span class="res-tag dim">✦ 換上後觸發被動共鳴</span>' : ''}</div><div>${esc(it.pas.d)}</div></div>` : '')
   + (it.soul ? `<div class="ist soul"><div class="gold qn"><b>✨ 靈魂銘刻【${esc(it.soul.n)}】</b> <span class="dim small">${esc(it.soul.lord)}</span></div><div class="small">${esc(it.soul.d)}</div></div>` : '')
+  + (it.temper ? `<div class="ist soul"><div class="gold qn"><b>🔨 神匠淬鍊</b> <span class="dim small">「${esc(it.temper.by)} 淬鍊」</span></div><div class="small">${esc(it.temper.d)}</div></div>` : '')
   + (it.offhand ? `<div class="ist offh"><div class="cyan qn"><b>職業副手【${esc(it.offhand.noun)}】</b></div><div class="small">${esc(it.offhand.d)}</div></div>` : '')
   + (it.vset ? vsetCard(it.vset, false) : '');
 function attrBlock(it) {
@@ -1201,6 +1202,14 @@ function forgeDetail(it, v, town, ws) {
         return `<div class="grow"><div><b class="gold">${esc(M.n)}</b> <span class="dim small">${esc(M.lord)}${cur ? '・目前銘刻中' : ''}</span><div class="small">${esc(M.d)}</div><div class="dim small">素材：${needTxt}</div></div><div class="gact"><button class="btn small ${cur ? '' : 'gold'}" data-engrave="${it.id}:${M.k}" ${why ? `disabled title="${esc(why)}"` : ''}>${cur ? '已銘刻' : `銘刻 ₣${fmt(cost)}`}</button></div></div>`;
       }).join('');
     }
+  }
+  if (v.smith && (!it.shop || it.mw)) {
+    const tCost = Math.max(20000, Math.round((it.band || 1) * 150000 * .5));
+    const doneMe = it.temper && it.temper.by === v.name;
+    const why = !town ? '要在地面爐邊才能淬鍊' : doneMe ? '已經過你的淬鍊' : v.money < tCost ? `工錢不夠（要 ₣${fmt(tCost)}）` : '';
+    h += `<div class="cmph">🔨 鍛冶專屬・神匠淬鍊 <span class="dim">（可套用於神匠紅裝、紫套、名匠與魔劍，永久烙印鍛造者落款）</span></div>
+      <div class="grow"><div><b>神匠淬鍊</b> <span class="dim small">${it.temper ? `目前：${esc(it.temper.by)} 淬鍊（${esc(it.temper.d)}）` : '武器 +8% 攻/魔威與暴傷／防具 +8% 血防／飾品 +6% 攻魔與暴傷'}</span></div>
+      <div class="gact"><button class="btn small gold" data-temper="${it.id}" ${why ? `disabled title="${esc(why)}"` : ''}>${doneMe ? '已淬鍊' : `淬鍊 ₣${fmt(tCost)}`}</button></div></div>`;
   }
   return h + '</div>';
 }
@@ -1548,7 +1557,11 @@ document.body.addEventListener('click', (e) => {
       case 'dev': { const n = ac.querySelector('b'); if (confirm(`選「${n ? n.textContent : d.k}」當新的發展能力？\n一旦選了，就沒有回頭路。`)) cmd('dev', { k: d.k }); return; }
     }
   }
-  const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat],[data-mix],[data-odpost],[data-od],[data-mythevo],[data-engrave]'); if (!b || b.disabled || !V) return;
+  const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat],[data-mix],[data-odpost],[data-od],[data-mythevo],[data-engrave],[data-temper]'); if (!b || b.disabled || !V) return;
+  if (b.dataset.temper) {
+    if (!confirm('進行鍛冶專屬「神匠淬鍊」，替這件裝備打上永久淬鍊加成與你的鍛造落款？')) return;
+    return cmd('smith_temper', { id: b.dataset.temper });
+  }
   if (b.dataset.engrave) {
     const [id, k] = b.dataset.engrave.split(':');
     const M = CAT && CAT.soulMarks && CAT.soulMarks[k];

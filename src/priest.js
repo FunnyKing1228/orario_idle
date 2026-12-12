@@ -10,22 +10,30 @@ const has = (c, k) => !!(c.arts && c.arts.sn && c.arts.sn[k]);
 const M = (c, k) => AR().rankK(c, k);
 const use = (c, k, n) => AR().use(c, k, n);
 const allies = (c) => (c.party ? c.party.mem.filter((a) => !a.ko) : []);
+const coPeers = (c) => { try { return require('./coop').peers(c); } catch (_) { return []; } };
 const on = (st, k) => !!(st && st[k] && st[k].t > 0);
 const any = (c) => ['p_mend', 'p_haste', 'p_sanct', 'p_bless', 'p_ward', 'p_judg', 'p_revive', 'p_ks_crus', 'p_zeal'].some((k) => has(c, k));
 
-// 祈癒：挑 HP 比例最低的人（自己或隊友）
+// 祈癒：挑 HP 比例最低的人（自己、NPC 隊友、或同場真人隊友）
 function mend(c, p) {
-  const a = c.arts, saint = has(c, 'p_ks_saint');
+  const a = c.arts, saint = has(c, 'p_ks_saint'), E = require('./engine');
   if (a.cd._pmend > 0) return;
   const th = saint ? .8 : .6;
-  const L = [{ me: 1, r: c.hp / p.maxhp }, ...allies(c).map((x) => ({ x, r: x.hp / x.s.maxhp }))].filter((u) => u.r < th).sort((u, v) => u.r - v.r);
+  const peers = coPeers(c).map((x) => { const mx = E.stats(x).maxhp; return { peer: x, mx, r: x.hp / mx }; });
+  const L = [{ me: 1, r: c.hp / p.maxhp }, ...allies(c).map((x) => ({ x, r: x.hp / x.s.maxhp })), ...peers].filter((u) => u.r < th).sort((u, v) => u.r - v.r);
   if (!L.length) return;
   const u = L[0], m = M(c, 'p_mend');
-  let k = .12 * m * (saint ? 1 + .5 * M(c, 'p_ks_saint') : 1) * (has(c, 'p_ks_crus') ? .7 : 1);
+  let k = .12 * m * (saint ? 1 + .5 * M(c, 'p_ks_saint') : 1) * (has(c, 'p_ks_crus') ? .7 : 1) * (1 + (p.healPow || 0));
   a.cd._pmend = 8 / m * (saint ? .5 : 1);
   let who;
   if (u.me) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * k); who = '你'; if (has(c, 'p_purge')) purge(c, a.st); }
-  else { u.x.hp = Math.min(u.x.s.maxhp, u.x.hp + u.x.s.maxhp * k); who = u.x.n; if (has(c, 'p_purge')) purge(c, u.x.fx); }
+  else if (u.peer) {
+    const before = u.peer.hp;
+    u.peer.hp = Math.min(u.mx, u.peer.hp + u.mx * k);
+    who = u.peer.name;
+    if (has(c, 'p_purge') && u.peer.arts) purge(c, u.peer.arts.st);
+    H.api.log(u.peer, 'ally heal', `${c.name} 低聲祈禱——光落在你身上，傷口慢慢合起來（+${Math.round(u.peer.hp - before)} HP）。`, 'p_mend_co');
+  } else { u.x.hp = Math.min(u.x.s.maxhp, u.x.hp + u.x.s.maxhp * k); who = u.x.n; if (has(c, 'p_purge')) purge(c, u.x.fx); }
   use(c, 'p_mend'); if (saint) use(c, 'p_ks_saint');
   if (has(c, 'p_zeal')) { a.st.zeal = { t: 6 }; use(c, 'p_zeal'); }
   H.api.log(c, 'me heal', `你低聲祈禱——光落在${who === '你' ? '自己' : who}身上，傷口慢慢合起來。`, 'p_mend');
@@ -36,13 +44,16 @@ function purge(c, st) {
   let n = Math.max(1, Math.round(2 * M(c, 'p_purge')));
   for (const k of BAD) if (n > 0 && st[k]) { delete st[k]; n--; use(c, 'p_purge'); }
 }
-// 光屬性傷害打全部的怪（聖戰士、審判）
+// 光屬性傷害打全部的怪（聖戰士、審判、神罰分支）：正規吃戰技威力、魔法暴傷與增傷
 function smite(c, p, dmg, k) {
   const A = H.api, PA = require('./party'), BO = require('./boss'); let hit = 0;
   for (const m of [...c.mons]) {
     if (!(m.hp > 0)) continue;
     const res = (m.resist || []).includes('light') ? .5 : (m.weak || []).includes('light') ? 1.5 : 1;
-    const d = Math.min(m.hp, Instant.single(m.maxhp, Math.max(1, Math.round(dmg * res * (.9 + A.rnd() * .2)))));
+    let raw = dmg * res * (1 + (p.skillDmg || 0)) * (.9 + A.rnd() * .2);
+    if (A.rnd() < Math.max(.15, p.crit)) raw *= 1.65 + p.critDmg * .75;
+    raw *= H.mul('dealK', c, m, { mag: true, aoe: true, noAct: true, el: 'light', p });
+    const d = Math.min(m.hp, Instant.single(m.maxhp, Math.max(1, Math.round(raw))));
     m.hp -= d; m.lastEl = 'light'; hit++;
     c.sess && (c.sess.dealt += d);
     PA.onPlayerHit(c, m, d);
@@ -55,27 +66,46 @@ H.on('combatTick', (c, p) => {
   if (!c.arts || !c.arts.sn || !any(c) || !c.mons.length) return;
   const a = c.arts; a.cd = a.cd || {}; a.st = a.st || {};
   if (has(c, 'p_mend')) mend(c, p);
+  const peers = coPeers(c), E = peers.length ? require('./engine') : null;
   if (has(c, 'p_haste') && !(a.cd._phaste > 0)) {
     const m = M(c, 'p_haste'); a.cd._phaste = 20 / m;
-    c.atb = Math.min(1, (c.atb || 0) + .25 * m); for (const x of allies(c)) x.atb = Math.min(1, (x.atb || 0) + .25 * m);
+    c.atb = Math.min(1, (c.atb || 0) + .25 * m);
+    for (const x of allies(c)) x.atb = Math.min(1, (x.atb || 0) + .25 * m);
+    for (const y of peers) y.atb = Math.min(1, (y.atb || 0) + .25 * m);
     use(c, 'p_haste');
     if (has(c, 'p_choir')) {
-      const h = .06 * M(c, 'p_choir'); c.hp = Math.min(p.maxhp, c.hp + p.maxhp * h);
+      const h = .06 * M(c, 'p_choir') * (1 + (p.healPow || 0)); c.hp = Math.min(p.maxhp, c.hp + p.maxhp * h);
       for (const x of allies(c)) x.hp = Math.min(x.s.maxhp, x.hp + x.s.maxhp * h);
+      for (const y of peers) {
+        const yp = E.stats(y);
+        y.hp = Math.min(yp.maxhp, y.hp + yp.maxhp * h);
+        if (y.arts && y.arts.mp != null) y.arts.mp = Math.min(yp.maxmp, y.arts.mp + yp.maxmp * .04 * M(c, 'p_choir'));
+      }
       if (a.mp != null) a.mp = Math.min(p.maxmp, a.mp + p.maxmp * .04 * M(c, 'p_choir'));
       use(c, 'p_choir');
     }
     H.api.log(c, 'me', has(c, 'p_choir') ? '你唱起聖歌，身體一下子輕了起來，傷口也不那麼痛了。' : '你短短地祈禱了一句，身體一下子輕了起來。', 'p_haste');
+    for (const y of peers) H.api.log(y, 'ally', `${c.name} ${has(c, 'p_choir') ? '唱起聖歌，腳步一輕、傷勢緩了下來' : '念出迅捷祈禱，你的腳步輕了起來'}。`, 'p_haste_co');
   }
   if (has(c, 'p_sanct')) {
-    const r = .008 * M(c, 'p_sanct') * TICK;
-    c.hp = Math.min(p.maxhp, c.hp + p.maxhp * r); for (const x of allies(c)) x.hp = Math.min(x.s.maxhp, x.hp + x.s.maxhp * r);
+    const r = .008 * M(c, 'p_sanct') * (1 + (p.healPow || 0)) * TICK;
+    c.hp = Math.min(p.maxhp, c.hp + p.maxhp * r);
+    for (const x of allies(c)) x.hp = Math.min(x.s.maxhp, x.hp + x.s.maxhp * r);
+    for (const y of peers) { const yp = E.stats(y); y.hp = Math.min(yp.maxhp, y.hp + yp.maxhp * r); }
     use(c, 'p_sanct', TICK);
-    if (has(c, 'p_judg')) smite(c, p, p.matk * .12 * M(c, 'p_judg') * TICK, 'p_judg');
+    if (has(c, 'p_judg')) smite(c, p, p.matk * .24 * M(c, 'p_judg') * TICK, 'p_judg');
   }
-  if (has(c, 'p_bless')) { for (const x of allies(c)) x.atb = Math.min(1, (x.atb || 0) + .04 * M(c, 'p_bless') * TICK); use(c, 'p_bless', TICK); }
-  // 光之帳：新的一波（上一個 tick 沒有怪）
-  if (has(c, 'p_ward') && !a._pwave) { const v = p.maxhp * .12 * M(c, 'p_ward'); if (!on(a.st, 'shield') || a.st.shield.v < v) { a.st.shield = { t: 20, v }; use(c, 'p_ward'); } }
+  if (has(c, 'p_bless')) { for (const x of allies(c)) x.atb = Math.min(1, (x.atb || 0) + .04 * M(c, 'p_bless') * TICK); for (const y of peers) y.atb = Math.min(1, (y.atb || 0) + .04 * M(c, 'p_bless') * TICK); use(c, 'p_bless', TICK); }
+  // 光之帳：新的一波（上一個 tick 沒有怪），同場真人隊友也拿到一半護盾
+  if (has(c, 'p_ward') && !a._pwave) {
+    const v = p.maxhp * .12 * M(c, 'p_ward') * (1 + (p.healPow || 0));
+    if (!on(a.st, 'shield') || a.st.shield.v < v) { a.st.shield = { t: 20, v }; use(c, 'p_ward'); }
+    for (const y of peers) {
+      if (!y.arts) continue; y.arts.st = y.arts.st || {};
+      const yv = E.stats(y).maxhp * .06 * M(c, 'p_ward') * (1 + (p.healPow || 0));
+      if (!on(y.arts.st, 'shield') || y.arts.st.shield.v < yv) y.arts.st.shield = { t: 20, v: yv };
+    }
+  }
   a._pwave = 1;
   // 復甦：倒下的隊友拉回來（先找 mem 裡的，再找這趟撤回 gone 且仍在 down 冷卻裡的隊友）
   if (has(c, 'p_revive') && !(a.cd._prev > 0) && c.party) {
@@ -112,6 +142,11 @@ function saveFromDeath(c, p) {
     a.miracle = 1; const m = M(c, 'p_cap');
     c.hp = Math.max(1, Math.round(p.maxhp * m)); a.st.shield = { t: 20, v: p.maxhp * .3 };
     for (const x of allies(c)) x.hp = Math.max(x.hp, Math.round(x.s.maxhp * m));
+    const peers = coPeers(c);
+    if (peers.length) {
+      const E = require('./engine');
+      for (const y of peers) { const yp = E.stats(y); y.hp = Math.max(y.hp, Math.round(yp.maxhp * m)); H.api.log(y, 'feat', `${c.name} 倒下前降下的奇蹟之光也包住了你，傷口瞬間癒合！`); }
+    }
     use(c, 'p_cap');
     H.api.log(c, 'feat', '倒下的瞬間，天上落下一道光——奇蹟。你站了起來，身邊的每個人都被光包住了。');
     return true;

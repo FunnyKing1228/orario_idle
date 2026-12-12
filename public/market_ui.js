@@ -4,7 +4,7 @@
 (() => {
   const { $, esc, fmt, cmd } = OI;
   let armed = null, armT = 0, F = null, kind = 'all', slot = 'all', sort = 'new', sk = 'gear', sel = '', lastOpen = 0;
-  const KN = { gear: '裝備', mat: '素材', stone: '石頭' };
+  const KN = { gear: '裝備', mat: '素材', stone: '石頭', mix: '秘藥' };
   const QN = (q) => (OI.CAT && OI.CAT.quality[q] ? OI.CAT.quality[q].n : q || '');
   const SN = (s) => (OI.CAT && OI.CAT.slotN[s]) || s;
   // 總價最低：跟伺服器 market.js floorOf 同一條算式（素材單價可能帶小數）
@@ -55,7 +55,7 @@
     else {
       h += `<div class="chips">${Object.entries(KN).map(([k, n]) => `<button class="chip ${sk === k ? 'on' : ''}" data-mksk="${k}">${n}</button>`).join('')}</div>`;
       const opts = F.sell[sk] || [];
-      if (!opts.length) h += `<div class="dim small">${sk === 'gear' ? '背包裡沒有可以賣的裝備（上鎖的不能賣）。' : sk === 'mat' ? '倉庫裡沒有素材（素材回到地面時才會收進倉庫）。' : '身上沒有石頭。'}</div>`;
+      if (!opts.length) h += `<div class="dim small">${sk === 'gear' ? '背包裡沒有可以賣的裝備（上鎖的不能賣）。' : sk === 'mat' ? '倉庫裡沒有素材（素材回到地面時才會收進倉庫）。' : sk === 'mix' ? '身上沒有調合秘藥。' : '身上沒有石頭。'}</div>`;
       else {
         const key = (o) => String(o.id || o.name);
         if (!opts.some((o) => key(o) === sel)) sel = key(opts[0]);

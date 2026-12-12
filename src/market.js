@@ -28,14 +28,19 @@ const matFloor = (n) => H.api.priceOf ? H.api.priceOf(n) : 1;
 const stoneFloor = (k) => Math.floor(((I.STONES[k] || {}).cost || 0) / 2);
 const newItemId = () => 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
 
+const SM = () => { try { return require('./smith'); } catch (_) { return null; } };
+const mixName = (k) => { const s = SM(); return (s && s.MIX && s.MIX[k] && s.MIX[k].n) || k; };
+const mixFloor = (k) => { const s = SM(); return Math.max(100, Math.floor((((s && s.MIX && s.MIX[k]) || {}).cost || 1000) / 3)); };
+
 // 一筆掛單的最低價（總價）
 function floorOf(l) {
   if (l.kind === 'gear') return Math.max(1, gearFloor(l.it));
   if (l.kind === 'mat') return Math.max(1, Math.ceil(matFloor(l.name) * l.q));
+  if (l.kind === 'mix') return Math.max(1, mixFloor(l.name) * l.q);
   return Math.max(1, stoneFloor(l.name) * l.q);
 }
-const title = (l) => (l.kind === 'gear' ? `${(I.QUALITY[l.it.q] || {}).n || ''}「${itemName(l.it)}」` : `${l.kind === 'stone' ? (I.STONES[l.name] || {}).n : l.name} ×${l.q}`);
-function payOf(id) { const p = ensure().pay; return p[id] || (p[id] = { money: 0, items: [], mats: {}, ws: {}, note: [] }); }
+const title = (l) => (l.kind === 'gear' ? `${(I.QUALITY[l.it.q] || {}).n || ''}「${itemName(l.it)}」` : `${l.kind === 'stone' ? (I.STONES[l.name] || {}).n : l.kind === 'mix' ? mixName(l.name) : l.name} ×${l.q}`);
+function payOf(id) { const p = ensure().pay; const o = p[id] || (p[id] = { money: 0, items: [], mats: {}, ws: {}, mix: {}, note: [] }); o.mix = o.mix || {}; return o; }
 const bump = () => { M.ver++; };
 
 // ---------------- 指令 ----------------
@@ -55,10 +60,12 @@ function list(c, m) {
     if (price < floorOf(l)) return `最低要 ₣${fmt(floorOf(l))}（賣給商店的價格）。`;
     if (price > Math.max(floorOf(l) * MAX_K, 1e6)) return '價格太高了（可能打錯字）。';
     c.inv.splice(i, 1); c.invVer++;
-  } else if (m.kind === 'mat' || m.kind === 'stone') {
-    const box = m.kind === 'mat' ? (c.mats || (c.mats = {})) : (c.ws || (c.ws = {}));
+  } else if (m.kind === 'mat' || m.kind === 'stone' || m.kind === 'mix') {
+    const sm = SM();
+    const box = m.kind === 'mat' ? (c.mats || (c.mats = {})) : m.kind === 'mix' ? ((c.mix || (c.mix = { st: {}, t: {} })).st) : (c.ws || (c.ws = {}));
     const name = String(m.name || '');
     if (m.kind === 'stone' && !Object.hasOwn(I.STONES, name)) return '沒有這種石頭。';
+    if (m.kind === 'mix' && !(sm && sm.MIX && Object.hasOwn(sm.MIX, name))) return '沒有這種秘藥。';
     const q = Math.floor(Number(m.q) || 0), have = Object.hasOwn(box, name) ? Number(box[name]) || 0 : 0;
     if (q < 1) return '數量至少 1。';
     if (have < q) return `${m.kind === 'mat' ? '倉庫' : '身上'}只有 ${have} 個。`;
@@ -66,7 +73,7 @@ function list(c, m) {
     if (price < floorOf(l)) return `最低要 ₣${fmt(floorOf(l))}（賣給商店的價格）。`;
     if (price > Math.max(floorOf(l) * MAX_K, 1e6)) return '價格太高了（可能打錯字）。';
     box[name] = have - q; if (!box[name]) delete box[name];
-    if (m.kind === 'stone') c.invVer++;
+    if (m.kind === 'stone' || m.kind === 'mix') c.invVer++;
   } else return '不知道要賣什麼。';
   Object.assign(l, { id: ++M.seq, sid: c.id, sn: c.name, price, at: now() });
   M.list.push(l); bump();
@@ -87,7 +94,7 @@ function buy(c, m) {
   const get = l.price - Math.floor(l.price * FEE);
   const p = payOf(l.sid);
   p.money += get; p.note.push(`${title(l)} 賣給了 ${c.name}：₣${fmt(l.price)}（手續費 ₣${fmt(l.price - get)}），實得 ₣${fmt(get)}。`);
-  M.hist.push({ t: now(), k: l.kind, n: l.kind === 'gear' ? itemName(l.it) : l.kind === 'stone' ? (I.STONES[l.name] || {}).n || l.name : l.name, q: l.q || 1, q2: l.kind === 'gear' ? l.it.q : '', price: l.price, b: c.name, s: l.sn });
+  M.hist.push({ t: now(), k: l.kind, n: l.kind === 'gear' ? itemName(l.it) : l.kind === 'stone' ? (I.STONES[l.name] || {}).n || l.name : l.kind === 'mix' ? mixName(l.name) : l.name, q: l.q || 1, q2: l.kind === 'gear' ? l.it.q : '', price: l.price, b: c.name, s: l.sn });
   if (M.hist.length > 40) M.hist.splice(0, M.hist.length - 40);
   bump();
   E.log(c, 'loot', `【寄賣所】買下 ${l.sn} 的${title(l)}，付了 ₣${fmt(l.price)}。`);
@@ -98,6 +105,7 @@ function buy(c, m) {
 function give(c, l) {
   if (l.kind === 'gear') { const it = l.it; I.c1Fix(it); it.id = newItemId(); it.isNew = true; it.lock = false; c.inv.push(it); c.invVer++; }
   else if (l.kind === 'mat') { c.mats = c.mats || {}; c.mats[l.name] = (Object.hasOwn(c.mats, l.name) ? Number(c.mats[l.name]) || 0 : 0) + l.q; }
+  else if (l.kind === 'mix') { const st = (c.mix || (c.mix = { st: {}, t: {} })).st; st[l.name] = (Object.hasOwn(st, l.name) ? Number(st[l.name]) || 0 : 0) + l.q; c.invVer++; }
   else { c.ws = c.ws || {}; c.ws[l.name] = (Object.hasOwn(c.ws, l.name) ? Number(c.ws[l.name]) || 0 : 0) + l.q; c.invVer++; }
 }
 function cancel(c, m) {
@@ -115,6 +123,7 @@ function back(l, why) {
   const p = payOf(l.sid);
   if (l.kind === 'gear') p.items.push(l.it);
   else if (l.kind === 'mat') p.mats[l.name] = (Object.hasOwn(p.mats, l.name) ? Number(p.mats[l.name]) || 0 : 0) + l.q;
+  else if (l.kind === 'mix') p.mix[l.name] = (Object.hasOwn(p.mix, l.name) ? Number(p.mix[l.name]) || 0 : 0) + l.q;
   else p.ws[l.name] = (Object.hasOwn(p.ws, l.name) ? Number(p.ws[l.name]) || 0 : 0) + l.q;
   p.note.push(`${title(l)} ${why}，退回給你。`);
 }
@@ -126,7 +135,8 @@ function deliver(c) {
   if (p.money) { c.money += p.money; p.money = 0; ch = true; }
   for (const [n, q] of Object.entries(p.mats)) { c.mats = c.mats || {}; c.mats[n] = (Object.hasOwn(c.mats, n) ? Number(c.mats[n]) || 0 : 0) + q; ch = true; }
   for (const [n, q] of Object.entries(p.ws)) { c.ws = c.ws || {}; c.ws[n] = (Object.hasOwn(c.ws, n) ? Number(c.ws[n]) || 0 : 0) + q; ch = true; c.invVer++; }
-  p.mats = {}; p.ws = {};
+  for (const [n, q] of Object.entries(p.mix || {})) { const st = (c.mix || (c.mix = { st: {}, t: {} })).st; st[n] = (Object.hasOwn(st, n) ? Number(st[n]) || 0 : 0) + q; ch = true; c.invVer++; }
+  p.mats = {}; p.ws = {}; p.mix = {};
   while (p.items.length && c.inv.length < E.INV_MAX) { const it = p.items.shift(); I.c1Fix(it); it.isNew = true; c.inv.push(it); c.invVer++; ch = true; }
   for (const s of p.note) E.log(c, 'loot', `【寄賣所】${s}`);
   if (p.note.length) ch = true;
@@ -182,7 +192,7 @@ H.on('worldSave', (dir) => {
 function lView(l, c) {
   const o = { id: l.id, kind: l.kind, price: l.price, sn: l.sn, mine: l.sid === c.id, left: Math.max(0, Math.round((l.at + EXPIRE_D * DAY_MS - now()) / 3600000)) };
   if (l.kind === 'gear') { o.it = E.itemView ? E.itemView(l.it, false) : null; o.n = itemName(l.it); o.q = l.it.q; o.slot = l.it.slot; o.f = l.it.f; }
-  else { o.n = l.kind === 'stone' ? (I.STONES[l.name] || {}).n : l.name; o.name = l.name; o.qn = l.q; o.unit = Math.round(l.price / l.q); }
+  else { o.n = l.kind === 'stone' ? (I.STONES[l.name] || {}).n : l.kind === 'mix' ? mixName(l.name) : l.name; o.name = l.name; o.qn = l.q; o.unit = Math.round(l.price / l.q); }
   return o;
 }
 H.on('view', (c) => {
@@ -199,7 +209,8 @@ H.on('view', (c) => {
         // 可以上架的東西：裝備（沒鎖、在背包）、倉庫素材、石頭；p = 每件／每個的最低價（素材可能帶小數；總價最低＝max(1, ceil(p×數量))，跟 floorOf 同一條算式）
         sell: { gear: (c.inv || []).filter((it) => !it.lock).map((it) => ({ id: it.id, n: itemName(it), q: it.q, slot: it.slot, p: Math.max(1, gearFloor(it)) })),
           mat: Object.entries(c.mats || {}).filter(([, q]) => q > 0).map(([n, q]) => ({ name: n, n, have: q, p: matFloor(n) })),
-          stone: Object.entries(c.ws || {}).filter(([k, q]) => q > 0 && I.STONES[k]).map(([k, q]) => ({ name: k, n: I.STONES[k].n, have: q, p: stoneFloor(k) })) } };
+          stone: Object.entries(c.ws || {}).filter(([k, q]) => q > 0 && I.STONES[k]).map(([k, q]) => ({ name: k, n: I.STONES[k].n, have: q, p: stoneFloor(k) })),
+          mix: Object.entries((c.mix && c.mix.st) || {}).filter(([, q]) => q > 0).map(([k, q]) => ({ name: k, n: mixName(k), have: q, p: mixFloor(k) })) } };
     }
   }
   return out;

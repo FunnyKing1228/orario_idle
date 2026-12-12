@@ -166,6 +166,86 @@ function release(B, k, L) {
     return;
   }
   const rel = relOf(mv);
+  const guarded = (c) => { const st = c.arts && c.arts.st; return on(st, 'guard') || on(st, 'stance') || on(st, 'wall') || on(st, 'brace'); };
+  // B27 雙頭水蛇「劇毒瀑流」：場上有人已中毒／緩速時吸取毒血回復 1.5%
+  if (k === 'venom') {
+    const toxic = L.some((c) => { const st = c.arts && c.arts.st; return on(st, 'poison') || on(st, 'slow'); });
+    for (const c of L) {
+      if (!c.mons.includes(M) || c.state !== 'hunt') continue;
+      AR().hitPlayer(c, M, E.stats(c), rel);
+      if (c.state === 'hunt' && !c.loc.town) P.hitAllies(c, M, rel);
+    }
+    if (toxic && M.hp > 0) {
+      const v = Math.round(M.maxhp * .015);
+      M.hp = Math.min(M.maxhp, M.hp + v); B.S.hp = M.hp;
+      say(L, 'danger', `${G.n}吞回瀰漫的毒霧，傷口癒合了一截（HP +${fmt(v)}）！`);
+    }
+    return;
+  }
+  // B37 黑骸骨巨人「漆黑王劍・裂空」：架起防禦姿態可彈返劍勢並讓骨王破甲 6 秒
+  if (k === 'bslash') {
+    let parried = 0;
+    for (const c of L) {
+      if (!c.mons.includes(M) || c.state !== 'hunt') continue;
+      const g = guarded(c), p = E.stats(c);
+      AR().hitPlayer(c, M, p, g ? { ...rel, k: rel.k * .35, st: null } : rel);
+      if (g && c.hp > 0 && M.hp > 0) {
+        parried++;
+        const rf = Math.min(M.hp - 1, Math.round(Math.max(p.atk, p.def) * 2.5));
+        if (rf > 0) { M.hp -= rf; credit(c, null, rf); log(c, 'me hit feat', `你用防禦硬架住漆黑王劍，順勢反震（${fmt(rf)} 點傷害）！`); }
+      }
+      if (c.state === 'hunt' && !c.loc.town) P.hitAllies(c, M, rel);
+    }
+    if (parried > 0 && M.hp > 0) { M.st.sunder = { t: 6 }; say(L, 'feat', `黑骸骨巨人的劍勢被震開，骨甲露出破綻（破甲 6 秒）！`); }
+    return;
+  }
+  // B49 獨眼巨魔「灼熱魔眼・直視」：架起防禦／護盾可偏折視線，免除破甲並減傷 65%
+  if (k === 'gaze') {
+    for (const c of L) {
+      if (!c.mons.includes(M) || c.state !== 'hunt') continue;
+      const g = guarded(c) || on(c.arts && c.arts.st, 'shield');
+      if (g) log(c, 'me', '你舉起武器與護壁偏折了灼熱魔眼的直射！');
+      AR().hitPlayer(c, M, E.stats(c), g ? { ...rel, k: rel.k * .35, st: { burn: [.5, 6] } } : rel);
+      if (c.state === 'hunt' && !c.loc.town) P.hitAllies(c, M, rel);
+    }
+    return;
+  }
+  // B60 深淵之瞳「虹膜虹吸」：抽走全場 18% 精神力（裂隙凝神藥減半）並轉為深淵之瞳的回復
+  if (k === 'drain') {
+    const SM = (() => { try { return require('./smith'); } catch (_) { return null; } })();
+    let drained = 0;
+    for (const c of L) {
+      if (!c.mons.includes(M) || c.state !== 'hunt') continue;
+      const p = E.stats(c);
+      if (c.arts && c.arts.mp > 0) {
+        const res = SM && SM.mixOn(c, 'rift_tonic') ? .5 : 1;
+        const cut = Math.round(p.maxmp * .18 * res);
+        const lost = Math.min(c.arts.mp, cut);
+        c.arts.mp -= lost; drained += lost;
+        log(c, 'danger', `深淵之瞳抽走了你的精神力（−${fmt(lost)} MP${res < 1 ? '・裂隙凝神藥減半' : ''}）！`);
+      }
+      AR().hitPlayer(c, M, p, rel);
+      if (c.state === 'hunt' && !c.loc.town) P.hitAllies(c, M, rel);
+    }
+    if (drained > 0 && M.hp > 0) {
+      const v = Math.round(M.maxhp * .012);
+      M.hp = Math.min(M.maxhp, M.hp + v); B.S.hp = M.hp;
+      say(L, 'danger', `${G.n}將吸來的魔力灌回虹膜（HP +${fmt(v)}）！`);
+    }
+    return;
+  }
+  // B70 墜星龍「星墜・天火焚原」：防禦大幅減傷；星核過載後龍鱗裂開（破甲 6 秒），倖存者獲得戰意反攻！
+  if (k === 'nova') {
+    for (const c of L) {
+      if (!c.mons.includes(M) || c.state !== 'hunt') continue;
+      const g = guarded(c) || on(c.arts && c.arts.st, 'shield');
+      AR().hitPlayer(c, M, E.stats(c), g ? { ...rel, k: rel.k * .45 } : rel);
+      if (c.hp > 0 && c.arts) { c.arts.st = c.arts.st || {}; c.arts.st.valor = { t: 10 }; log(c, 'feat', '你撐過了星火墜落！星核過載的餘暉燃起反攻戰意（戰歌 10 秒）！'); }
+      if (c.state === 'hunt' && !c.loc.town) P.hitAllies(c, M, rel);
+    }
+    if (M.hp > 0) { M.st.sunder = { t: 6 }; say(L, 'feat', '星核過載裂開了——墜星龍的龍鱗露出致命破綻（破甲 6 秒）！'); }
+    return;
+  }
   if (mv.tg === 'weak') {
     let best = null, bv = 2;
     for (const u of units(B, L)) { const hp = u.a ? u.a.hp / u.a.s.maxhp : u.c.hp / E.stats(u.c).maxhp; if (hp < bv) { bv = hp; best = u; } }
@@ -335,7 +415,7 @@ function tickOne(B) {
     return;
   }
   for (const k of Object.keys(B.timers)) B.timers[k] -= TICK * spdK;
-  const order = ['steam', 'roar', 'slam', 'howl', 'summon'].filter((k) => G.moves[k]);
+  const order = ['steam', 'venom', 'bslash', 'gaze', 'drain', 'nova', 'roar', 'slam', 'howl', 'summon'].filter((k) => G.moves[k]);
   const ready = order.find((k) => B.timers[k] != null && B.timers[k] <= 0 && (k !== 'steam' || M.hp < M.maxhp * .5));
   if (ready) { tele(B, ready, L); return; }
   B.atkT -= TICK * spdK;
@@ -375,7 +455,7 @@ function view(c) {
     const B = bags[f], G = B.G, S = B.S;
     out.rx = { n: G.n, alive: S.alive, hp: S.alive ? Math.round((B.M ? B.M.hp : S.hp) / S.maxhp * 1000) / 10 : 0, phase: S.phase, pn: phaseOf(B).n, respawnDay: respawnDay(B),
       respawnIn: S.alive ? 0 : Math.max(0, Math.round(S.respawnAt - P.now())), last: S.lastKiller, lastDay: S.lastDay, kills: S.kills, fighting: S.alive ? parts(B).length : 0,
-      where: `B${G.f}・${D.areaOf(G.f, G.zone).n}`, shared: 1 };
+      where: `B${G.f}・${D.areaOf(G.f, G.zone).n}`, shared: 1, sig: G.sig || null, signup: S.signup.map((x) => x.n), signed: S.signup.some((x) => x.id === c.id), f: G.f };
   }
   const B = bagOfChar(c);
   if (B && B.S.alive && B.M && c.mons && c.mons.includes(B.M)) {
@@ -383,6 +463,7 @@ function view(c) {
     const mine = ent.filter((e) => e.cid === c.id);
     out.bf = {
       n: B.G.n, id: B.M.id, hp: Math.ceil(B.M.hp), maxhp: B.M.maxhp, phase: B.S.phase, pn: phaseOf(B).n, marks: B.G.phases.slice(1).map((p) => p.at),
+      sig: B.G.sig || null,
       tele: B.T ? { n: B.G.moves[B.T.k].n, left: Math.max(0, Math.ceil(B.T.t * 10) / 10), total: B.T.total, int: !!B.G.moves[B.T.k].int, k: B.T.k } : null,
       st: Object.entries(B.M.st).filter(([, s]) => s.t > 0).map(([k, s]) => ({ k, n: (AR().STATUS[k] || { n: k }).n, t: Math.ceil(s.t) })),
       regen: !on(B.M.st, 'bleed') && !on(B.M.st, 'burn'), tg: tgName(c), secs: Math.round((B.S.fight && B.S.fight.t) || 0),
@@ -429,9 +510,36 @@ function save(dir) {
     fs.renameSync(file + '.tmp', file);
   } catch (e) { console.error('深層樓層主存檔失敗', e.message); }
 }
+// 深層樓層主公會討伐隊召集（rb_signup / rb_unsign）
+const RAID_LV = { 27: 3, 37: 4, 49: 5, 60: 6, 70: 6 };
+function command(c, m) {
+  if (m.a !== 'rb_signup' && m.a !== 'rb_unsign') return undefined;
+  ensureBags();
+  const f = Number(m.f), B = bags[f];
+  if (!B) return '沒有這個樓層的討伐隊。';
+  const S = B.S, G = B.G;
+  if (m.a === 'rb_signup') {
+    if (!c.loc || !c.loc.town) return '要在地面的公會報名。';
+    if (!S.alive) return `${G.n}現在不在（已經被打倒了）。`;
+    const need = RAID_LV[f] || 3;
+    if ((c.lv || 1) < need) return `公會規定：Lv.${need} 以上才能報名 B${f}「${G.n}」討伐隊。`;
+    if (S.signup.some((x) => x.id === c.id)) return '你已經報名了。';
+    S.signup.push({ id: c.id, n: c.name, t: P.now() });
+    let s = `你在公會報名了 B${f}「${G.n}」討伐隊（目前 ${S.signup.length} 人）。`;
+    if (!S.got[c.id]) { S.got[c.id] = 1; c.potions += 3; s += '公會的人塞給你三瓶回復藥水：「活著回來。」'; }
+    log(c, 'sys', s);
+    P.news(`${c.name} 報名了 B${f}「${G.n}」討伐隊（目前 ${S.signup.length} 人：${S.signup.map((x) => x.n).join('、')}）。`);
+    return null;
+  }
+  if (!S.signup.some((x) => x.id === c.id)) return '你沒有報名。';
+  S.signup = S.signup.filter((x) => x.id !== c.id);
+  log(c, 'sys', `你取消了 B${f}「${G.n}」討伐隊的報名。`);
+  return null;
+}
 H.on('worldLoad', (dir) => load(dir));
 H.on('worldSave', (dir) => save(dir));
 H.on('view', view);
+H.on('command', command);
 
 // mist：共用王身上的魔法削弱（m.lord = floor）
 H.on('dealK', (c, m, o) => {
@@ -450,4 +558,4 @@ function tryJoin(c) {
 const _bag = (f) => { ensureBags(); return bags[f]; };
 const _reset = (f, o) => { ensureBags(); const B = bags[f]; if (!B) return; B.S = norm(B.G, o || fresh(B.G)); B.M = null; B.T = null; B.emptyT = 0; };
 
-module.exports = { tick, credit, defeat, interrupted, tgName, passable, alive, info, killByNpc, api, view, retreat, inRaid, tryJoin, bagOfChar, bagAt, load, save, _bag, _reset, RAIDS };
+module.exports = { tick, credit, defeat, interrupted, tgName, passable, alive, info, killByNpc, api, view, command, retreat, inRaid, tryJoin, bagOfChar, bagAt, load, save, _bag, _reset, _release: release, RAIDS };

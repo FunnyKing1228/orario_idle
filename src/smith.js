@@ -24,7 +24,10 @@ const MIX = {
   mind:    { n: '精神藥', d: '精神力剩兩成以下時自動喝，精神力回滿。', need: { '曼陀羅草的根': 2 }, cost: 1500, out: 3 },
   fury:    { n: '狂戰士秘藥', d: '接戰自動飲用：3 分鐘內攻速 +15%、暴傷 +25%（冷卻 5 分鐘）。', need: { '戰鬥野豬的獠牙': 2, '地獄犬的火焰袋': 1 }, cost: 3500, out: 2 },
   fairy:   { n: '妖精靈藥', d: '血量跌破 40% 自動飲用：立刻回 35% HP，並持續再生 30 秒（冷卻 3 分鐘）。', need: { '樹精的心材': 2, '水妖鳥的羽毛': 2 }, cost: 4500, out: 2 },
-  incense: { n: '秘境尋寶香', d: '進入地下城自動點燃：10 分鐘內稀有怪遭遇 +50%、裝備掉落率 +20%。', need: { '藍蝶的翅膀': 1, '暗黑菌菇的孢子': 3 }, cost: 3000, out: 2 },
+  incense:      { n: '秘境尋寶香', d: '進入地下城自動點燃：10 分鐘內稀有怪遭遇 +50%、裝備掉落率 +20%。', need: { '藍蝶的翅膀': 1, '暗黑菌菇的孢子': 3 }, cost: 3000, out: 2 },
+  crystal_ward: { n: '晶壁抗反秘藥', d: '進晶石區自動飲用：10 分鐘內晶石區魔法反傷與衰減減半。', need: { '裂鏡人的鏡片': 2, '紫晶巨像的核': 1 }, cost: 12000, out: 2 },
+  rift_tonic:   { n: '裂縫穩心靈藥', d: '在裂縫區自動飲用：10 分鐘內抵消抽魔並提升回魔效率 +25%。', need: { '裂縫蟲的甲殼': 2, '低語者的聲囊': 2 }, cost: 15000, out: 2 },
+  abyss_elixir: { n: '深淵龍血秘藥', d: '接戰自動飲用：5 分鐘內對強敵增傷 +15%、減傷 +10%（冷卻 8 分鐘）。', need: { '荒野飛龍的翼膜': 2, '熔岩魔像的核': 2 }, cost: 18000, out: 2 },
 };
 const MIX_DUR = 600, MIX_STEP = [15, 40]; // 調過 15 次多一瓶、40 次再多一瓶
 const mixOut = (c, R) => R.out + MIX_STEP.filter((n) => (c.mixN || 0) >= n).length;
@@ -109,12 +112,43 @@ function mixTick(c, p) {
     M.t.fairy = 30; M.t.fairyCd = 180;
     drink(c, 'fairy', `你喝下妖精靈藥，翠綠微光迅速癒合傷口（+${X.fmt(add)} HP 並持續再生 30 秒，剩 ${M.st.fairy - 1}）。`);
   }
+  if (az.crystal && !mixOn(c, 'crystal_ward') && M.st.crystal_ward) { M.t.crystal_ward = MIX_DUR; drink(c, 'crystal_ward', `你喝下晶壁抗反秘藥，魔力迴路罩上一層緩衝膜（剩 ${M.st.crystal_ward - 1}）。`); }
+  if (az.mpDrain && !mixOn(c, 'rift_tonic') && M.st.rift_tonic) { M.t.rift_tonic = MIX_DUR; drink(c, 'rift_tonic', `你飲下裂縫穩心靈藥，裂縫抽魔的壓迫感頓時消散（剩 ${M.st.rift_tonic - 1}）。`); }
+  if (M.st.abyss_elixir && !(M.t.abyssCd > 0) && !mixOn(c, 'abyss_elixir')) { M.t.abyss_elixir = 300; M.t.abyssCd = 480; drink(c, 'abyss_elixir', `你仰頭飲下深淵龍血秘藥，龍血戰意湧遍全身（強敵傷 +15%、減傷 +10%，剩 ${M.st.abyss_elixir - 1}）。`); }
 }
 H.on('stats', (c, r) => {
   if (!c || !c.mix || !c.mix.t) return;
   if (c.mix.t.fury > 0) { r.speedPct = (r.speedPct || 0) + .15; r.critDmg = (r.critDmg || 0) + .25; }
   if (c.mix.t.incense > 0) { r.dropK = (r.dropK || 0) + .2; }
+  if (c.mix.t.rift_tonic > 0) { r.mpRegen = (r.mpRegen || 0) + .005; }
+  if (c.mix.t.abyss_elixir > 0) { r.vsStrong = (r.vsStrong || 0) + .15; r.dmgTaken = (r.dmgTaken || 0) + .10; }
 });
+
+// 鍛冶後期專屬「神匠淬鍊」：可替任何非商店裝備（含神匠紅裝、紫套、魔劍）打上永久淬鍊屬性與鍛造者落款
+const temperCost = (it) => Math.max(20000, Math.round((it.band || 1) * 150000 * .5));
+function temperFxOf(it) {
+  if (it.slot === 'weapon') return it.sub === 'staff' ? { magPct: .08, castSpd: .04 } : { atkPct: .08, critDmg: .08 };
+  if (['ring', 'neck', 'ear'].includes(it.slot)) return { atkPct: .06, magPct: .06, critDmg: .08 };
+  return { hpPct: .08, defPct: .08 };
+}
+function temper(c, id) {
+  if (!has(c, 'smith')) return '需要發展能力「鍛冶」才能進行神匠淬鍊。';
+  if (!c.loc.town || c.trip) return '要在地面爐邊才能淬鍊裝備。';
+  const f = E().findItem(c, String(id || ''));
+  if (!f || !f.it) return '找不到這件裝備。';
+  const it = f.it;
+  if (it.shop && !it.mw) return '一般商店裝備無法進行神匠淬鍊。';
+  if (it.temper && it.temper.by === c.name) return '這件裝備已經過你的神匠淬鍊了。';
+  const cost = temperCost(it);
+  if (c.money < cost) return `淬鍊工錢要 ₣${X.fmt(cost)}，法利不夠。`;
+  c.money -= cost;
+  const fx = temperFxOf(it);
+  it.temper = { by: c.name, fx, d: Object.entries(fx).map(([k, v]) => I.fmtStat(k, v)).join('、') };
+  c.smithN = (c.smithN || 0) + 1;
+  c.invVer = (c.invVer || 0) + 1;
+  X.log(c, 'feat', `【神匠淬鍊】你以爐火細細淬鍊「${it.n}」（₣${X.fmt(cost)}），銘刻「${c.name} 淬鍊」：${it.temper.d}！`);
+  return null;
+}
 
 // ---------------- 委託單（K4 二）：在公會貼單請鍛冶的人打，素材和工錢先押在公會 ----------------
 // 存在寄賣所的資料裡（market.json）：MK().M.orders。交貨照寄賣所的待領（離線也能成交）
@@ -229,8 +263,8 @@ H.on('view', (c) => {
   return o;
 });
 H.on('command', (c, m) => {
-  switch (m.a) { case 'mix': return mix(c, String(m.k)); case 'od_post': return odPost(c, m); case 'od_cancel': return odCancel(c, m); case 'od_take': return odTake(c, m); }
+  switch (m.a) { case 'mix': return mix(c, String(m.k)); case 'smith_temper': return temper(c, m.id); case 'od_post': return odPost(c, m); case 'od_cancel': return odCancel(c, m); case 'od_take': return odTake(c, m); }
   return undefined;
 });
 
-module.exports = { odPost, odCancel, odTake, odTick, odView, ods, OD_TITLE, _odReset: () => { lastOd = 0; }, MIX, mix, mixTick, mixOn, smithLines, smithDone, smithPicks, craftCost, has };
+module.exports = { odPost, odCancel, odTake, odTick, odView, ods, OD_TITLE, _odReset: () => { lastOd = 0; }, MIX, mix, mixTick, mixOn, temper, temperCost, smithLines, smithDone, smithPicks, craftCost, has };

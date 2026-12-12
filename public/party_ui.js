@@ -140,13 +140,14 @@ OI.openPartyForm = () => openForm();
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) { modal.hidden = true; pick = null; } });
 
   // ---------------- 樓層主血條 ----------------
-  const MOVE_CLS = { slam: 'aoe', roar: 'aoe', howl: 'single', summon: 'summon', steam: 'heal' };
+  const MOVE_CLS = { slam: 'aoe', roar: 'aoe', howl: 'single', summon: 'summon', steam: 'heal', venom: 'aoe', bslash: 'aoe', gaze: 'aoe', drain: 'aoe', nova: 'aoe' };
   function renderBoss(v) {
     const f = v.bf;
     bossBox.hidden = !f; if (!f) { SIG.boss = null; return; }
-    if (changed('boss', [f.id, f.marks])) {
+    if (changed('boss', [f.id, f.marks, f.sig && f.sig.k])) {
       bossBox.innerHTML = `<div class="bh"><b class="bn"></b><span class="bph"></span><span class="sp"></span><span class="bt small dim"></span></div>
         <div class="bhp"><i class="bhpi"></i><i class="bhpg"></i>${f.marks.map((m) => `<s style="left:${m * 100}%"></s>`).join('')}<span class="bhpn"></span></div>
+        ${f.sig ? `<div class="bsig small dim"><b>✦ ${esc(f.sig.n)}</b>：${esc(f.sig.d)}</div>` : ''}
         <div class="btele" hidden><div class="btn1"><b class="btk"></b><span class="sp"></span><span class="btl"></span></div><div class="btb"><i></i></div></div>
         <div class="bline small"><span class="btg"></span><span class="sp"></span><span class="bst"></span><span class="brg"></span></div>
         <details class="bboard" data-keep="oi_bboard" ${store('oi_bboard', '1') === '1' ? 'open' : ''}><summary class="small">傷害排行 <span class="bmy"></span></summary><div class="bbl"></div></details>`;

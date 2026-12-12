@@ -149,6 +149,12 @@ const AFFIX = {
   armorPen2: { n: '無視防禦',   cat: 'attack',  unit: 'pct',  v: [.3, .22, .15, .1, .05],     slots: ['ring'], minB: 9, as: 'armorPen' },
   speed2:    { n: '攻速',       cat: 'speed',   unit: 'pct',  v: [.1, .075, .05, .03, .015],  slots: ['head', 'neck'], minB: 9, as: 'speedPct' },
   dmgTaken2: { n: '減傷',       cat: 'defense', unit: 'pct',  v: [.08, .06, .045, .03, .015], slots: ['head', 'feet'], minB: 9, as: 'dmgTaken' },
+  // 2026-12-12：流派專屬深度詞條（全數 minB 9，B1–18 紅線不動）——詠唱／戰技／異常／冷卻／治癒
+  castSpd:   { n: '詠唱加速',   cat: 'speed',   unit: 'pct',  v: [.18, .14, .1, .06, .03],    slots: ['weapon', 'shield', 'neck', 'ear', 'ring'], minB: 9 },
+  skillDmg:  { n: '戰技威力',   cat: 'attack',  unit: 'pct',  v: [.16, .12, .08, .05, .03],   slots: ['weapon', 'hands', 'ring'], minB: 9 },
+  dotDmg:    { n: '異常增傷',   cat: 'attack',  unit: 'pct',  v: [.28, .21, .15, .1, .05],    slots: ['weapon', 'hands', 'ear', 'ring'], minB: 9 },
+  cdr:       { n: '冷卻縮減',   cat: 'utility', unit: 'pct',  v: [.1, .075, .05, .035, .02],  slots: ['head', 'neck', 'ear'], minB: 9 },
+  healPow:   { n: '治癒強度',   cat: 'life',    unit: 'pct',  v: [.22, .16, .12, .08, .04],   slots: ['weapon', 'shield', 'head', 'neck'], minB: 9 },
 };
 const affAs = (k) => (AFFIX[k] && AFFIX[k].as) || k;
 const affOk = (k, slot, b) => AFFIX[k].slots.includes(slot) && (!AFFIX[k].minB || b >= AFFIX[k].minB);
@@ -391,7 +397,7 @@ function mythDef(f) {
 }
 // 神匠出廠詞條：不能洗；5 條全 T1 頂再乘溢價，固定表定額外屬性也加碼（避免紅裝固定數值輸給洗過／強化過的金）
 const MYTH_N = 5;
-const MYTH_LINE_VER = 2; // 舊存檔出廠詞條版本；小於這個就重鋪
+const MYTH_LINE_VER = 3; // 舊存檔出廠詞條版本；小於這個就重鋪（v3 補齊 8 種新神匠被動專屬詞條）
 const MYTH_LINE_K = 1.35; // 詞條相對同階天花板
 const MYTH_FIXED_K = 1.25; // NAMED.fixed 額外屬性（不含底材）
 const PAS_LINE = {
@@ -413,6 +419,15 @@ const PAS_LINE = {
   ember: ['critDmg', 'crit', 'aoeDmg', 'atkPct', 'armorPen', 'speedPct'],
   giant: ['vsStrong', 'atkPct', 'hpPct', 'dmgTaken', 'critDmg', 'armorPen'],
   scale: ['atkPct', 'crit', 'critDmg', 'armorPen', 'hpPct', 'speedPct'],
+  // 8 種新神匠被動專屬詞條表（修復 B60 神匠法杖洗出物理詞條）
+  echo: ['magPct', 'mpPct', 'castSpd', 'crit', 'mpRegen', 'skillDmg', 'cdr'],
+  mana: ['magPct', 'mpPct', 'mpRegen', 'castSpd', 'cdr', 'crit', 'hpPct'],
+  pierce: ['crit', 'critDmg', 'armorPen', 'atkPct', 'vsStrong', 'speedPct', 'skillDmg'],
+  combo: ['speedPct', 'atkPct', 'crit', 'skillDmg', 'critDmg', 'armorPen'],
+  chrono: ['cdr', 'speedPct', 'evade', 'castSpd', 'crit', 'speed2', 'hpPct'],
+  frost: ['dotDmg', 'crit', 'magPct', 'atkPct', 'defPct', 'hpPct', 'stRes'],
+  blood: ['leech', 'hpPct', 'atkPct', 'critDmg', 'regenPct', 'vsStrong', 'dmgTaken'],
+  warden: ['dmgTaken', 'defPct', 'hpPct', 'block', 'stRes', 'healPow', 'counter'],
 };
 const mythPasKey = (pas) => (pas && PAS_LINE[pas]) ? pas : (pas && /2$/.test(pas) && PAS_LINE[pas.slice(0, -1)] ? pas.slice(0, -1) : pas);
 function mythLineKeys(N) {
@@ -491,12 +506,12 @@ function rollDrop(rnd, f, rareMon, k = 1) {
 // ---------------- 強化（SAO 的公式）----------------
 // 方向：武器 鋒利／快速／準確；防具 堅固／厚實／輕盈；飾品 活力／迅捷／致命
 const ENH_DIR = {
-  sharp: { n: '鋒利', s: 'atkPct', v: .04 }, quick: { n: '快速', s: 'speedPct', v: .02 }, acc: { n: '準確', s: 'crit', v: .01 },
+  sharp: { n: '鋒利', s: 'atkPct', v: .04 }, quick: { n: '快速', s: 'speedPct', v: .02 }, acc: { n: '準確', s: 'crit', v: .01 }, arcane: { n: '魔導', s: 'magPct', v: .045 },
   hard: { n: '堅固', s: 'defPct', v: .04 }, thick: { n: '厚實', s: 'hpPct', v: .015 }, light: { n: '輕盈', s: 'evade', v: .008 },
   vital: { n: '活力', s: 'hpPct', v: .012 }, swift: { n: '迅捷', s: 'speedPct', v: .015 }, fatal: { n: '致命', s: 'critDmg', v: .05 },
 };
-const dirsOf = (slot) => slot === 'weapon' ? ['sharp', 'quick', 'acc'] : ACC.has(slot) ? ['vital', 'swift', 'fatal'] : ['hard', 'thick', 'light'];
-const enhLimit = (it) => it.shop ? 0 : QUALITY[it.q].enh;
+const dirsOf = (slot) => slot === 'weapon' ? ['sharp', 'quick', 'acc', 'arcane'] : ACC.has(slot) ? ['vital', 'swift', 'fatal'] : ['hard', 'thick', 'light'];
+const enhLimit = (it) => (it.shop && !it.mw) ? 0 : (it.mw ? 6 : QUALITY[it.q].enh);
 // 成功率：max(.3, .92 − .07×+數 − 品質懲罰)，多放強化石會加，最多到 max(.6, .97 − .045×+數)
 const qPen = (it) => ['rare', 'named', 'set', 'violet', 'myth'].includes(it.q) ? .24 : it.q === 'fine' ? .12 : 0;
 const capRate = (plus) => Math.max(.6, .97 - .045 * plus);
@@ -523,6 +538,7 @@ const STONES = {
 };
 // 能不能用魔石：正品、神匠、商店的不行（2026-12-07 拿掉「強化過就不行」）
 function stoneBlock(it) {
+  if (it.mw) return null; // 魔劍可強化也可魔石打磨
   if (it.q === 'plain') return '正品的裝備不能用魔石。';
   if (it.q === 'myth') return '神匠的裝備不能用魔石。';
   if (it.shop) return '商店的東西不能用魔石。';
@@ -565,13 +581,15 @@ const lineText = (l) => fmtStat(l.s, l.v);
 const MILE = [3, 6, 9];
 const MILE_SP = {
   weapon: [['critDmg', .12], ['atkPct', .05], ['crit', .03]],
+  staff:  [['magPct', .06], ['castSpd', .06], ['crit', .03]],
   armor: [['hpPct', .04], ['defPct', .06], ['evade', .015]],
   acc: [['speedPct', .02], ['crit', .02], ['critDmg', .15]],
 };
+const mileKeyOf = (it) => (it.slot === 'weapon' ? (it.sub === 'staff' ? 'staff' : 'weapon') : ACC.has(it.slot) ? 'acc' : 'armor');
 const MILE_N = ['磨合', '共鳴', '鍛透'];
 const mileOf = (it) => MILE.filter((m) => (it.plus || 0) >= m).length;
 function mileView(it) {
-  const k = it.slot === 'weapon' ? 'weapon' : ACC.has(it.slot) ? 'acc' : 'armor', n = mileOf(it), out = [];
+  const k = mileKeyOf(it), n = mileOf(it), out = [];
   for (let i = 0; i < MILE.length; i++) out.push({ at: MILE[i], n: MILE_N[i], on: i < n, t: `固定數值 +8%、${fmtStat(MILE_SP[k][i][0], MILE_SP[k][i][1])}` });
   return out;
 }
@@ -580,9 +598,10 @@ function itemStats(it) {
   const o = fixedOf(it);
   for (const l of it.lines) { const k = affAs(l.s); o[k] = (o[k] || 0) + l.v; }
   for (const [d, n] of Object.entries(it.enh || {})) { const D = ENH_DIR[d]; o[D.s] = (o[D.s] || 0) + D.v * n; }
-  const sp = MILE_SP[it.slot === 'weapon' ? 'weapon' : ACC.has(it.slot) ? 'acc' : 'armor'];
+  const sp = MILE_SP[mileKeyOf(it)];
   for (let i = 0; i < mileOf(it); i++) o[sp[i][0]] = (o[sp[i][0]] || 0) + sp[i][1];
   if (it.soul && SOUL_MARKS[it.soul]) for (const [k, v] of Object.entries(SOUL_MARKS[it.soul].fx || {})) o[k] = (o[k] || 0) + v;
+  if (it.temper && it.temper.fx) for (const [k, v] of Object.entries(it.temper.fx)) o[k] = (o[k] || 0) + v;
   return o;
 }
 
