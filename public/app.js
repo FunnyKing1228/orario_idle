@@ -170,11 +170,22 @@ function float(el, text, cls = '') {
 const monEls = new Map(), goneSeen = new Map(); // goneSeen：id → 時間（只留最近 30 秒）
 // 倒下：血條掉到 0，停一下再淡出（太快會看不到）
 // 背景分頁的計時器會被暫停：另外記下倒下的時間，每次更新時把過期的卡片清掉
+function syncMonEmpty(box) {
+  if (!box) return;
+  const msg = box.dataset.emptyMsg || '';
+  const hasCard = !!box.querySelector('.mon');
+  let none = box.querySelector('.none');
+  if (msg && !hasCard) {
+    if (!none) { none = document.createElement('div'); none.className = 'none'; box.appendChild(none); }
+    none.textContent = msg;
+  } else if (none) none.remove();
+}
 function die(el) {
-  if (document.hidden) { el.remove(); return; } // 沒在看就不演倒下（計時器被暫停，卡片會一直堆著）
+  if (document.hidden) { const b = el.parentElement; el.remove(); syncMonEmpty(b); return; } // 沒在看就不演倒下（計時器被暫停，卡片會一直堆著）
   el.querySelector('.hpbar i').style.width = '0%';
   el.classList.add('dying'); el.dataset.dieAt = Date.now();
-  setTimeout(() => el.classList.add('dead'), 550); setTimeout(() => el.remove(), 1000);
+  setTimeout(() => el.classList.add('dead'), 550);
+  setTimeout(() => { const b = el.parentElement; el.remove(); syncMonEmpty(b); }, 1000);
 }
 function renderMons(v) {
   const box = $('mons'), alive = new Set();
@@ -227,17 +238,16 @@ function renderMons(v) {
   const now = Date.now();
   for (const [id, t] of goneSeen) if (now - t > 30000) goneSeen.delete(id);
   for (const el of box.querySelectorAll('.mon.dying')) if (now - (+el.dataset.dieAt || 0) > 1200) el.remove();
-  let none = box.querySelector('.none');
   const bossGone = v.area && v.area.t === 'boss' && v.bx && !v.bx.alive;
   const msg = v.mons.length ? '' : bossGone ? `${v.bx.n}已經被討伐了，大廳裡空蕩蕩的。往第 18 層的路是通的。` : v.state === 'rest' ? '在角落休息，HP 回滿就繼續。' : v.state === 'away' ? '你離開太久，角色停下來了。' : v.hunt ? '尋找怪物中…' : '沒有在狩獵。';
-  if (msg && !none) { none = document.createElement('div'); none.className = 'none'; box.appendChild(none); }
-  if (none) { if (msg) none.textContent = msg; else none.remove(); }
+  box.dataset.emptyMsg = msg;
+  syncMonEmpty(box);
   // 預留位子：同一個區域裡，怪物欄只長高、不縮回去（怪一出一倒，下面的普攻條、路線才不會跟著跳）；換區域才重算
   const ak = v.loc ? `${v.loc.f}:${v.loc.zone}` : '';
   if (monArea !== ak) { monArea = ak; monMinH = 0; box.style.minHeight = ''; }
   // 還有卡片在淡出時先不量（一次倒一堆時位子會被撐到很大、縮不回來）
   // 一大群打完後，20 秒都用不到那麼高就縮回現在需要的高度（只縮這一次，不會一直跳）
-  if (!box.querySelector('.mon.dying')) {
+  if (!box.querySelector('.mon.dying') && !(v.gone && v.gone.length)) {
     box.style.minHeight = ''; const h = box.offsetHeight;
     if (h >= monMinH) { monMinH = h; monNeed = now; } else if (now - monNeed > 20000) { monMinH = h; monNeed = now; }
     box.style.minHeight = monMinH + 'px';
@@ -251,6 +261,7 @@ document.addEventListener('visibilitychange', () => {
   for (const f of document.querySelectorAll('.float')) f.remove(); // 背景期間沒飄完的數字
   const box = $('mons'); if (!box) return;
   for (const el of box.querySelectorAll('.mon.dying')) el.remove();
+  syncMonEmpty(box);
   monMinH = 0; box.style.minHeight = '';
 });
 
