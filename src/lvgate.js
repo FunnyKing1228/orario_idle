@@ -112,7 +112,7 @@ function queueShow(c, theme, lines) {
 function clearShow(c) { c.lvGateShow = null; if (c.wd) c.wd.ver = (c.wd.ver || 0) + 1; return null; }
 function showRyuStar(c, dmg) {
   queueShow(c, 'ryu', [
-    { s: '通道裡的風忽然停了。連火把都歪向一側。', w: 1800 },
+    { s: '通道深處捲來一陣帶著草木寒氣的疾風，牆上的火把被吹得斜斜倒向一側。', w: 1800 },
     { s: '琉的腳尖點地，長髮被看不見的氣流捲起。', w: 2200 },
     { s: '「疾風啊——」', c: 'al-chant', w: 2000 },
     { s: '「把光帶去她還回不去的地方。」', c: 'al-chant', w: 2400 },

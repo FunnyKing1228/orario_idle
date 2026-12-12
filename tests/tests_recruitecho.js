@@ -42,7 +42,7 @@ t('地城內不唸', !!c.recruitEcho && !c.log.some((l) => /【招募】/.test(l
 
 c.recruitEcho = { day: WM.clock().day, q: 1 }; c.loc = { town: true }; c.log = [];
 R.recruitEcho(c);
-t('一人應徵文案', c.log.some((l) => /抱履歷/.test(l.s)), c.log.map((l) => l.s));
+t('一人應徵文案', c.log.some((l) => /介紹信/.test(l.s)), c.log.map((l) => l.s));
 
 console.log(`${pass} 通過，${fail} 失敗`);
 if (fail) process.exit(1);

@@ -35,7 +35,7 @@ t('地城寫入 harassEcho', !!(s.today.harass && s.today.harass.ok === false &&
 
 c.loc = { town: true }; c.log = [];
 X.harassEcho(c);
-t('回地面餘韻', !c.harassEcho && c.log.some((l) => /【本部】/.test(l.s) && /公會門口/.test(l.s)), c.log.map((l) => l.s));
+t('回地面餘韻', !c.harassEcho && c.log.some((l) => /【本部】/.test(l.s) && /北大街|公會門口/.test(l.s)), c.log.map((l) => l.s));
 const n0 = c.log.filter((l) => /【本部】/.test(l.s)).length;
 H.run('town', c, false);
 t('餘韻不重複', c.log.filter((l) => /【本部】/.test(l.s)).length === n0);

@@ -95,13 +95,13 @@ t('畫面：眷族的出力', Z.nwView(P2).fam.length >= 3 && Z.nwView(P2).myFam
 W.nw.fs[P2.wd.god] = 999; const fp2 = W.fam[P2.wd.god].pts;
 const m0 = P2.money; W.nw.at = W.sec - 1; Z.nwHour();
 t('結算', W.nw.st === 'done' && W.nw.res && P2.money > m0);
-t('落幕設 echo', W.nw.echo === W.nw.id && P2.nwEchoId === W.nw.echo && P2.log.some((l) => /轍印|清戰場|空箱子|旗收了|打得兇|出過陣/.test(l.s)), (P2.log || []).map((l) => l.s).filter((s) => /城外|轍印|清戰場/.test(s)).slice(-3));
+t('落幕設 echo', W.nw.echo === W.nw.id && P2.nwEchoId === W.nw.echo && P2.log.some((l) => /轍印|搬運傷員|清戰場|空箱子|旗收了|打得最硬|打得兇|出過陣|上場/.test(l.s)), (P2.log || []).map((l) => l.s).filter((s) => /城外|轍印|傷員|清戰場/.test(s)).slice(-3));
 { const E_ = W.nw, day = WM.clock().day, snap = { echo: E_.echo, doneAt: E_.doneAt, kind: E_.kind, res: E_.res, who: E_.who, k: E_.k };
   E_.echo = 88; E_.doneAt = day; E_.kind = 'war'; E_.res = { win: true }; E_.who = { na: { best: 2 } }; E_.k = 'rakia';
   c.nwEchoId = 0; c.loc = { town: true }; c.log = []; Z.nwEcho(c);
-  t('城外出陣餘韻', c.nwEchoId === 88 && c.log.some((l) => /守衛朝你點頭|打得兇/.test(l.s)));
-  const n = c.log.filter((l) => /城外戰場/.test(l.s) && /守衛朝你點頭|打得兇/.test(l.s)).length; Z.nwEcho(c);
-  t('城外餘韻不重複', c.log.filter((l) => /城外戰場/.test(l.s) && /守衛朝你點頭|打得兇/.test(l.s)).length === n);
+  t('城外出陣餘韻', c.nwEchoId === 88 && c.log.some((l) => /舉槍致意|打得最硬|守衛朝你點頭|打得兇/.test(l.s)));
+  const n = c.log.filter((l) => /城外戰場/.test(l.s) && /舉槍致意|打得最硬|守衛朝你點頭|打得兇/.test(l.s)).length; Z.nwEcho(c);
+  t('城外餘韻不重複', c.log.filter((l) => /城外戰場/.test(l.s) && /舉槍致意|打得最硬|守衛朝你點頭|打得兇/.test(l.s)).length === n);
   const P4 = E.newChar('nd', 'nd', 'bow'); P4.online = true; P4.loc = { town: true }; world.chars.nd = P4; WM.ensure(); P4.wd = P4.wd || {}; require(ROOT + '/src/world')._pvp.lightView(P4); P4.wd.god = 'hestia'; P4.log = [];
   H.run('town', P4, false);
   t('城外路過餘韻', P4.nwEchoId === 88 && P4.log.some((l) => /守住了|轍印一直延伸/.test(l.s)), P4.log.map((l) => l.s));

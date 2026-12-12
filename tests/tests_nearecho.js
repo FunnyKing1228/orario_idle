@@ -22,7 +22,7 @@ t('不升級不加錢', n.lv === lv0 && c.money === money0);
 
 c.loc = { town: true }; c.log = [];
 G.nearEcho(c);
-t('回地面餘韻', !c.nearEcho && c.log.some((l) => /【酒館】/.test(l.s) && /咬耳朵/.test(l.s) && l.s.includes(n.n) && /Lv\.3/.test(l.s)), c.log.map((l) => l.s));
+t('回地面餘韻', !c.nearEcho && c.log.some((l) => /【酒館】/.test(l.s) && /臨門一腳|只差一步/.test(l.s) && l.s.includes(n.n) && /Lv\.3/.test(l.s)), c.log.map((l) => l.s));
 const n0 = c.log.filter((l) => /【酒館】/.test(l.s)).length;
 H.run('town', c, false);
 t('餘韻不重複', c.log.filter((l) => /【酒館】/.test(l.s)).length === n0);
@@ -49,7 +49,7 @@ t('同級不再發', !(c.wd.inbox || []).length && !c.nearEcho);
   t('熟人寫入 nearEcho', o.nearEcho && !o.nearEcho.mine && o.nearEcho.n === friend.n, o.nearEcho);
   o.loc = { town: true }; o.log = [];
   G.nearEcho(o);
-  t('熟人回地面餘韻', !o.nearEcho && o.log.some((l) => /【酒館】/.test(l.s) && l.s.includes(friend.n) && /快升到/.test(l.s)), o.log.map((l) => l.s));
+  t('熟人回地面餘韻', !o.nearEcho && o.log.some((l) => /【酒館】/.test(l.s) && l.s.includes(friend.n) && /快升上|快升到/.test(l.s)), o.log.map((l) => l.s));
 }
 
 c.nearEcho = { day: WM.clock().day - 2, n: '測', next: 3, mine: true }; c.loc = { town: true }; c.log = [];

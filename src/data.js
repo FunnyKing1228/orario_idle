@@ -547,7 +547,7 @@ const FLOORS = {
 const LORDS = {
   27: { k: 'amphis', zone: 'lair', shared: 1, mist: .55, wake: '水面……不，整個深潭都在動。雙頭的白龍從瀑布潭裡抬起頭。' },
   37: { k: 'udaeus', zone: 'lair', shared: 1, summon: { k: 'spartoi', every: 10, max: 4 }, wake: '王座下的白石裂開，一隻漆黑的骨手伸了出來。骨縫裡湧出士兵的腳步聲。' },
-  49: { k: 'balor', zone: 'lair', shared: 1, summon: { k: 'fomor', every: 12, max: 3 }, wake: '地平線上站起一座山。山的正中間，睜開了一隻眼睛。荒野的風忽然靜了。' },
+  49: { k: 'balor', zone: 'lair', shared: 1, summon: { k: 'fomor', every: 12, max: 3 }, wake: '地平線盡頭緩緩立起一座黑影般的巨山。山腹正中央睜開了一隻灼紅獨眼，熱風捲著碎石撲面而來。' },
   60: { k: 'voidgaze', zone: 'lair', shared: 1, summon: { k: 'cryshulk', every: 14, max: 3 }, wake: '裂縫中央，一隻沒有瞳孔的眼睛慢慢睜開。公會的地圖，到這裡就畫完了。' },
   70: { k: 'fallstar', zone: 'lair', shared: 1, summon: { k: 'meteorg', every: 14, max: 3 }, wake: '坑底的星核裂開了。一條龍從裡面抬起頭，身上的鱗還在發光。' },
 };

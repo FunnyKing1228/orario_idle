@@ -266,7 +266,7 @@ const BALOR_RAID = {
   exc: { join: 6, share: 8, last: 4, minShare: .02 },
   loot: { shard: '獨眼巨魔的角', fang: '獨眼巨魔的眼', hide: '獨眼巨魔的角' },
   lines: {
-    wake: '地平線上站起一座山。山的正中間，睜開了一隻眼睛。荒野的風忽然靜了。',
+    wake: '地平線盡頭緩緩立起一座黑影般的巨山。山腹正中央睜開了一隻灼紅獨眼，熱風捲著碎石撲面而來。',
     enter: '你走到荒野的盡頭。地平線上那座山……在看著你。',
     idle: '荒野空了。獨眼巨魔已經被打倒了。',
     flee: '你們退出了荒野。身後那隻眼睛還半睜著……',
@@ -334,7 +334,7 @@ const FALLSTAR_RAID = {
     flee: '你們退出了坑底。背後的星核，還在發光……',
     regen: '沒有人在戰鬥——龍鱗上的裂痕被星火燒合了。',
   },
-  nextN: '已知世界的盡頭（目前到此為止）',
+  nextN: '未知深淵的盡頭，再往下已無公會紀錄',
 };
 const SHARED_LORDS = { 27: AMPHIS_RAID, 37: UDAEUS_RAID, 49: BALOR_RAID, 60: VOIDGAZE_RAID, 70: FALLSTAR_RAID };
 

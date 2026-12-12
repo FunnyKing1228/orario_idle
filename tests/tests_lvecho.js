@@ -21,7 +21,7 @@ t('地城寫入 lvEcho', c.lvEcho && c.lvEcho.mine && c.lvEcho.n === n.n && c.lv
 
 c.loc = { town: true }; c.log = [];
 G.lvEcho(c);
-t('回地面餘韻', !c.lvEcho && c.log.some((l) => /【升級】/.test(l.s) && /酒館門口/.test(l.s) && l.s.includes(n.n)), c.log.map((l) => l.s));
+t('回地面餘韻', !c.lvEcho && c.log.some((l) => /【升級】/.test(l.s) && /醉鹿亭|酒館/.test(l.s) && l.s.includes(n.n)), c.log.map((l) => l.s));
 t('餘韻不加錢', c.money === money0);
 const n0 = c.log.filter((l) => /【升級】/.test(l.s)).length;
 H.run('town', c, false);

@@ -586,8 +586,8 @@ function golEcho(c) {
   c.golEcho = null;
   A.log(c, 'sys', e.k === 'trap'
     ? (e.n === 1
-      ? `【歌利亞】公會門口有人壓低聲音：「${e.who} 還困在 B18 下面……歌利亞又站起來了。」`
-      : `【歌利亞】公會門口有人搖頭：「又有 ${e.n} 個人被關在 B18 下面了——包括 ${e.who}。」`)
+      ? `【歌利亞】公會櫃台前鬧成一團，職員正急著抄名單：「${e.who} 還被擋在 B18 下面，歌利亞重生了！」`
+      : `【歌利亞】公會布告前圍滿了人，有人指著名單嘆氣：「又有 ${e.n} 個人被困在 B18 下面，連 ${e.who} 也在裡頭。」`)
     : (e.n === 1
       ? `【歌利亞】公會門口有人朝你揮手：是 ${e.who}。「終於看到天空了。」`
       : `【歌利亞】公會門口擠著剛上來的人。有人喊 ${e.who} 的名字——B18 以下的路又通了。`));
@@ -619,8 +619,8 @@ function lvEcho(c) {
   if (clock().day > (e.day || 0) + 1) { c.lvEcho = null; return; }
   c.lvEcho = null;
   A.log(c, 'sys', e.mine
-    ? `【升級】酒館門口有人朝你揮手：「家人 ${e.n}——剛升到 Lv.${e.lv} 了！」`
-    : `【升級】酒館門口有人壓低聲音：「你認識的 ${e.n}，聽說升到 Lv.${e.lv} 了。」`);
+    ? `【升級】剛踏進醉鹿亭就有熟客舉杯吆喝：「恭喜啦！你們家的 ${e.n} 剛升上 Lv.${e.lv}！」`
+    : `【升級】醉鹿亭那頭敲著酒杯起鬨——你認識的 ${e.n} 昨晚升上 Lv.${e.lv} 了，那桌酒錢今晚算對方請客。`);
 }
 // 快升級了（偉業 90%）：認識他的人（好感 30+）會在酒館聽到風聲——每一級最多一次
 function npcNear(n) {
@@ -642,8 +642,8 @@ function nearEcho(c) {
   if (clock().day > (e.day || 0) + 1) { c.nearEcho = null; return; }
   c.nearEcho = null;
   A.log(c, 'sys', e.mine
-    ? `【酒館】門口有人咬耳朵：「家人 ${e.n}……離 Lv.${e.next} 只差一步了。」`
-    : `【酒館】門口有人咬耳朵：「${e.n} 最近狀態不對——聽說快升到 Lv.${e.next}。」`);
+    ? `【酒館】吧台邊的老手朝你抬了抬酒杯：「你們家 ${e.n} 的動作越來越俐落，離 Lv.${e.next} 只差臨門一腳了吧？」`
+    : `【酒館】隔壁桌聊得正熱：「最近看到 ${e.n} 下地城的架式，八成快升上 Lv.${e.next} 了。」`);
 }
 // ---------------- 受困求救（12-08 使用者：NPC 倒下不一定真的死，有時可以救；別的眷族求救時可以跨眷族找人一起去）----------------
 // 地城裡出事的 NPC 有 60% 是「受困」：撐 20 個世界小時。玩家在那一層狩獵，平均 90 秒找到人（帶回地面養傷）。
@@ -1024,7 +1024,7 @@ function harassEcho(c) {
   const e = c.harassEcho; if (!e || !c.loc || !c.loc.town) return;
   if (clock().day > (e.day || 0) + 1) { c.harassEcho = null; return; }
   c.harassEcho = null;
-  A.log(c, 'sys', `【本部】公會門口有人壓低聲音：「你們家……」——${e.s}`);
+  A.log(c, 'sys', `【本部】路過北大街時，熟識的商販叫住你遞來口信：「快回你們家看看——」${e.s}`);
 }
 // 招募告示：花錢在公會貼告示，半天內會有人來應徵
 const recruitCost = (k) => 1000 + 300 * npcMembers(k).length;
@@ -1057,8 +1057,8 @@ function recruitEcho(c) {
   if (clock().day > (e.day || 0) + 1) { c.recruitEcho = null; return; }
   c.recruitEcho = null;
   A.log(c, 'sys', e.q === 1
-    ? '【招募】本部門口站著一個抱履歷的人。家人朝你使眼色：「告示見效了。」'
-    : `【招募】本部門口排了 ${e.q} 個人。有人搓著手：「……是這裡在招人吧？」`);
+    ? '【招募】本部門口站著一名拿著公會介紹信的冒險者，家人朝你使了個眼色：「告示見效了。」'
+    : `【招募】本部門口已經排了 ${e.q} 個人，有人正搓著手打量門牌：「這裡在招人對吧？」`);
 }
 // 獵頭（2026-12-07 使用者提議）：花錢請人去找正在找眷族的冒險者，當場知道找到誰（越貴越有機會遇到高手）
 const SCOUT = {
@@ -1361,8 +1361,8 @@ function warForceEcho(c) {
   if (clock().day > (e.day || 0) + 1) { c.warForceEcho = null; return; }
   c.warForceEcho = null;
   A.log(c, 'sys', e.side === 'b'
-    ? `【戰爭遊戲】本部走廊有人壓低聲音：「神會……強行通過了${e.godA}的宣戰。半天後。」`
-    : `【戰爭遊戲】街上有人指著告示：「${e.b}沒回應——神會通過了。半天後開戰。」`);
+    ? `【戰爭遊戲】本部長廊裡腳步匆匆，信差把火漆拆開遞到你面前：「神會剛強行通過了${e.godA}的宣戰，半天後開打。」`
+    : `【戰爭遊戲】大街告示欄前擠滿看熱鬧的人：「${e.b}沒回應，神會已經強行通過了，半天後開戰！」`);
 }
 // 戰爭遊戲開戰：雙方 inbox（非 PvP 時攻方原本沒信）；地城錯過的回地面再結一句（只敘事；出陣／報酬照舊）
 function warFightNotify(w) {
@@ -2193,8 +2193,8 @@ function funeralEcho(c) {
   const e = c.funEcho; if (!e) return;
   c.funEcho = null;
   A.log(c, 'sys', e.mine
-    ? `【葬禮】眷族的墓地今天特別安靜。${godN(e.fam)}站了很久才說話：「……${e.n}，回家了。」`
-    : `【葬禮】你在街上碰到認識的人，對方壓低聲音：「${e.n} 的葬禮今天辦了。」你站了一會兒才繼續走。`);
+    ? `【葬禮】墓園裡只剩風吹過石碑的聲音。${godN(e.fam)}站了許久才低聲開口：「${e.n}，回家了。」`
+    : `【葬禮】在巷口遇見別著黑布的熟人，對方只輕聲說了一句：「${e.n} 的葬禮今天辦了。」你在原地停了片刻才繼續往前。`);
 }
 H.on('town', (c) => { anomEcho(c); c.b50Mood = 0; c.rvMood = 0; c.rvRaidMood = 0; c.sosMoodId = 0; c.sosMoodF = 0; c.anomMood = 0; philiaEcho(c); funeralEcho(c); whEcho(c); nwEcho(c); denEcho(c); warEcho(c); xenRaidEcho(c); });
 
@@ -3521,8 +3521,8 @@ function whimEcho(c) {
   const e = c.whimEcho; if (!e || !e.god) return;
   c.whimEcho = null;
   const pool = (WD.WHIM_ECHO && WD.WHIM_ECHO[e.god]) || [
-    `回到地面時，${godN(e.god)}的本部燈還亮著。門口有人朝你揮手：「主神說你做得不錯。」`,
-    `醉鹿亭裡有人壓低聲音：「${godN(e.god)}剛才還在笑。說是眷族裡有人聽懂了。」`,
+    `回到地面時，${godN(e.god)}的本部燈火還亮著，看門的家人朝你揚手：「主神說你這趟做得不錯。」`,
+    `醉鹿亭裡有人笑著聊起：「${godN(e.god)}剛才心情好得不得了，說是眷族裡總算有人聽懂了。」`,
   ];
   A.log(c, 'sys', `【神意】${fill(pick(pool), { god: godN(e.god) })}`);
 }
@@ -4133,10 +4133,10 @@ function bossEcho(c) {
   if (clock().day > (e.day || 0) + 1) { c.bossEcho = null; return; }
   c.bossEcho = null;
   A.log(c, 'sys', e.kind === 'gol'
-    ? `【討伐】公會門口還圍著人看戰況板。有人指著你的名字小聲說：「嘆息大廳……${e.n}倒了。」`
+    ? `【討伐】公會大廳的戰況板前擠得水洩不通，有人指著榜首喊道：「嘆息大廳那頭${e.n}真的倒了！」`
     : e.kind === 'raid'
-      ? `【討伐】公會門口還貼著 B${e.f}「${e.n}」的討伐戰況。有人壓低聲音：「往下的路……通了。」`
-      : `【討伐】公會門口有人在傳：B${e.f} 的「${e.n}」倒下了。`);
+      ? `【討伐】公會剛貼出 B${e.f}「${e.n}」的討伐捷報，櫃台前響起一片歡呼：「往下的路總算通了！」`
+      : `【討伐】大街上到處都在傳：B${e.f} 的「${e.n}」已經被人放倒了。`);
 }
 
 H.on('town', (c, fainted) => {
@@ -4571,7 +4571,7 @@ function cmd(c, m) {
       c.money -= 30;
       const s = rumorText(c), r = revealOne(c);
       d.rumor = { s, n: r ? r.n : null, day: clock().day }; d.ver++;
-      A.log(c, 'sys npc', `【${WD.TAVERN.n}】隔壁桌的冒險者壓低聲音：「${s}」`);
+      A.log(c, 'sys npc', `【${WD.TAVERN.n}】隔壁桌的冒險者傾身湊近，隔著酒杯說道：「${s}」`);
       return null;
     }
     case 'w_treat': {
@@ -5684,7 +5684,7 @@ function nwEcho(c) {
   if (war) {
     const win = !!(E_.res && E_.res.win);
     A.log(c, 'sys', did
-      ? (win ? `【城外戰場】城門外的轍印還在。守衛朝你點頭：「${N.n}的人退了。你那邊，聽說打得兇。」` : `【城外戰場】城門邊還在清戰場。有人壓低聲音：「${N.n}搶了魔石就走……你也出過陣吧。」`)
+      ? (win ? `【城外戰場】城門外的戰車轍印還沒掃淨，守門隊員舉槍致意：「${N.n}的人撤退了，聽說你那一路打得最硬。」` : `【城外戰場】城門邊還在搬運傷員，滿臉煙灰的隊員嘆了口氣：「${N.n}搶完魔石就撤了，你剛才也上場了吧？」`)
       : (win ? `【城外戰場】城門外的旗收了。守衛們還在說歐拉麗守住了——${N.n}軍的轍印一直延伸到地平線。` : `【城外戰場】城門邊堆著空箱子。有人罵了一句${N.n}，又把話吞回去。`));
   } else {
     A.log(c, 'sys', did

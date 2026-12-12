@@ -41,7 +41,7 @@ const bump = () => { M.ver++; };
 // ---------------- 指令 ----------------
 function list(c, m) {
   if (!inTown(c)) return '要在地面才能寄賣。';
-  if ((c.maxFloor || 1) < MIN_FLOOR) return `要先到過 B${MIN_FLOOR} 才能寄賣（擋剛開的小號）。`;
+  if ((c.maxFloor || 1) < MIN_FLOOR) return `公會規定至少踏足過 B${MIN_FLOOR}，才能在寄賣所掛單。`;
   ensure();
   if (M.list.filter((l) => l.sid === c.id).length >= MAX_LIST) return `同時最多掛 ${MAX_LIST} 件。`;
   const price = Math.floor(Number(m.price));

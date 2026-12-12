@@ -1129,7 +1129,7 @@ function hitPlayer(c, m, p, rel, o) {
   F.onHit(c); X(c, 'b_thick');
   if (on(a.st, 'shura') && d > 0) { a.st.shura.n = Math.floor(a.st.shura.n / 2); if (!a.st.shura.n) delete a.st.shura; } // 修羅道：被打中層數掉一半
   if (first && rel) log(c, 'danger', `${m.n} ${rel.verb}${segs > 1 ? '（連擊）' : ''}！`);
-  else if (first && segs > 1) log(c, 'enemy', `${m.n} ${segs === 2 ? '兩連' : segs === 3 ? '三連' : '連擊'} thrash！`, 1);
+  else if (first && segs > 1) log(c, 'enemy', `${m.n}${segs === 2 ? '連續撲擊兩下' : segs === 3 ? '連續狂襲三下' : '發動猛烈連擊'}！`, 1);
   if (follow) {
     log(c, 'enemy hit' + (crit ? ' crit' : ''), blk ? `又一下被盾擋下，只受到 ${fmt(d)} 點傷害。${note}`
       : `又一下，你受到 ${fmt(d)} 點傷害${crit ? '（暴擊！）' : ''}${note}。`);
