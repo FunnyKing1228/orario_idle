@@ -109,26 +109,50 @@ const PAS_BASE = {
   exec2: 'exec', guard2: 'guard', shadow2: 'shadow', quake2: 'quake', rage2: 'rage',
   swarm2: 'swarm', tide2: 'tide', mirror2: 'mirror', reap2: 'reap', ember2: 'ember',
   giant2: 'giant', scale2: 'scale',
+  echo2: 'echo', mana2: 'mana', pierce2: 'pierce', combo2: 'combo',
+  chrono2: 'chrono', frost2: 'frost', blood2: 'blood', warden2: 'warden',
 };
-const PAS = (c, k) => {
-  if (c && c.lvGate && c.lvGate.fight) return false;
-  return !!(c.eq && Object.values(c.eq).some((it) => it && (it.pas === k || PAS_BASE[it.pas] === k)));
+const pasKeyOf = (p) => (p ? (PAS_BASE[p] || p) : '');
+function pasCounts(c) {
+  const m = {};
+  if (!c || !c.eq) return m;
+  for (const it of Object.values(c.eq)) if (it && it.pas) { const k = pasKeyOf(it.pas); m[k] = (m[k] || 0) + 1; }
+  return m;
+}
+const PASn = (c, k) => {
+  if (c && c.lvGate && c.lvGate.fight) return 0;
+  return pasCounts(c)[k] || 0;
 };
+const PAS = (c, k) => PASn(c, k) > 0;
+// 同被動穿 2 件以上觸發「被動共鳴」：自動升格為進階 (*2) 效果，不再白費第二件裝備
 const PASe = (c, k) => {
   if (c && c.lvGate && c.lvGate.fight) return false;
-  return !!(c.eq && Object.values(c.eq).some((it) => it && it.pas === k));
+  if (!c || !c.eq) return false;
+  if (Object.values(c.eq).some((it) => it && it.pas === k)) return true;
+  const base = PAS_BASE[k];
+  return !!(base && PASn(c, base) >= 2);
+};
+const SOUL = (c, k) => {
+  if (c && c.lvGate && c.lvGate.fight) return false;
+  return !!(c && c.eq && Object.values(c.eq).some((it) => it && it.soul === k));
 };
 function gw(c) { const w = c.eq && c.eq.weapon; return w ? { t: w.sub, n: w.n } : { t: c.wt || 'dagger', n: '拳頭' }; }
 // 九格裝備的屬性加總
-// 副手：盾牌，或第二把單手武器（短刀、劍）。副手武器屬性算一半，普攻後有機率用副手追擊（追擊不長能力）
+// 副手：盾牌、職業專屬副手（魔導書／魔石箭袋），或第二把單手武器（短刀、劍）。副手武器屬性算一半，普攻後有機率用副手追擊（追擊不長能力）
 const OFF_OK = ['dagger', 'sword'], OFF_K = .5, OFF_HIT = { dagger: .5, sword: .35 }, OFF_MUL = .6;
 const offWeapon = (c) => { const x = c.eq && c.eq.shield; return x && x.slot === 'weapon' ? x : null; };
+const offSub = (c) => { const x = c.eq && c.eq.shield; return x && x.slot === 'shield' ? (x.sub || '') : ''; };
 function gearSum(c) {
   const o = {};
   for (const sl of I.SLOTS) {
     const it = c.eq && c.eq[sl]; if (!it) continue;
     const k0 = sl === 'shield' && it.slot === 'weapon' ? OFF_K : 1; // 副手拿武器：屬性算一半
     for (const [k, v] of Object.entries(I.itemStats(it))) o[k] = (o[k] || 0) + v * k0;
+  }
+  // 同被動共鳴：每對重複被動額外 +4% 攻／魔威／HP／防（最多 3 對 = +12%）
+  if (!(c && c.lvGate && c.lvGate.fight)) {
+    const pairs = Math.min(3, Object.values(pasCounts(c)).filter((n) => n >= 2).length);
+    if (pairs > 0) { const b = pairs * .04; o.atkPct = (o.atkPct || 0) + b; o.magPct = (o.magPct || 0) + b; o.hpPct = (o.hpPct || 0) + b; o.defPct = (o.defPct || 0) + b; }
   }
   const r = F.bonus(c, Q.talentStats(c, o));
   H.run('stats', c, r); // 外掛模組加屬性（直接改 r）
@@ -214,7 +238,8 @@ const DEFER_OPEN = new Set(['lvgate', 'rival', 'w_foe', 'w_ph1', 'w_ph2', 'w_ph3
 // ---------------- 地下城 ----------------
 function spawn(c, forceK, opt) {
   const f = c.loc.f, z = areaHere(c);
-  const k = forceK || (z.rare && rnd() < z.rare[1] * (PAS(c, 'lure') ? 3 : 1) * (H.api.ecoRareK ? H.api.ecoRareK(c) : 1) ? z.rare[0] : pick(z.mons)), b = D.MON[k], fk = b.fixed ? 1 : D.floorK(f);
+  const rareInc = (c.mix && c.mix.t && c.mix.t.incense > 0) ? 1.5 : 1;
+  const k = forceK || (z.rare && rnd() < z.rare[1] * (PAS(c, 'lure') ? 3 : 1) * rareInc * (H.api.ecoRareK ? H.api.ecoRareK(c) : 1) ? z.rare[0] : pick(z.mons)), b = D.MON[k], fk = b.fixed ? 1 : D.floorK(f);
   opt = opt || {};
   // 稀有怪不吃區域倍率（牠本身就是重點）
   const hk = b.rare ? 1 : z.hpK, ak = b.rare ? 1 : z.atkK;
@@ -509,6 +534,8 @@ function basicAttack(c, p, tg, o = {}) {
   }
   const ow = offWeapon(c);
   if (ow && tg.hp > 0 && c.mons.includes(tg) && rnd() < (OFF_HIT[ow.sub] || 0)) strike(c, p, tg, OFF_MUL, `反手用${ow.n}追擊`, false, { ...o, noGain: 1 });
+  // 弓手副手「魔石箭袋」：普攻 28% 機率追加一發魔石連射箭
+  if (t === 'bow' && offSub(c) === 'quiver' && tg.hp > 0 && c.mons.includes(tg) && rnd() < .28) strike(c, p, tg, .55, '從箭袋抽出魔石箭連射', false, { ...o, noGain: 1, noAct: 1 });
   // 長槍：刺中就把怪往後推（行動條倒退；強敵減半）
   if (t === 'spear' && tg.hp > 0 && c.mons.includes(tg)) tg.atb = Math.max(0, tg.atb - (tg.ext || tg.boss ? .08 : .15));
   // 劍：每下帶到旁邊一隻（×0.45），第三下掃到全部（×0.6）
@@ -955,16 +982,24 @@ function findItem(c, id) {
 }
 const inFight = (c) => c.mons.length && !c.loc.town;
 const twoHand = (it) => it && it.slot === 'weapon' && I.WEAPON_T[it.sub] && I.WEAPON_T[it.sub].twoHand;
+function offhandErr(w, sh) {
+  if (!sh || sh.slot !== 'shield') return null;
+  const ot = I.OFFHAND_T && I.OFFHAND_T[sh.sub];
+  if (ot) return w && w.sub === ot.req ? null : `${ot.noun}必須搭配${(D.WTYPE[ot.req] || {}).n || ot.req}才能裝備。`;
+  return twoHand(w) ? '拿著雙手武器，不能再拿盾。' : null;
+}
 function equip(c, id) {
   if (inFight(c)) return '戰鬥中不能換裝備。';
   const r = findItem(c, id); if (!r || r.slot) return '背包裡沒有這件。';
   const it = r.it;
-  if (it.slot === 'shield' && twoHand(c.eq.weapon)) return '拿著雙手武器，不能再拿盾。';
+  if (it.slot === 'shield') { const oe = offhandErr(c.eq.weapon, it); if (oe) return oe; }
   c.inv.splice(r.i, 1);
   const old = c.eq[it.slot]; c.eq[it.slot] = it; it.isNew = false;
   if (old) c.inv.push(old);
-  if (it.slot === 'weapon' && !OFF_OK.includes(it.sub) && offWeapon(c)) { c.inv.push(c.eq.shield); log(c, 'sys', `${it.n} 要用雙手拿，副手的 ${c.eq.shield.n} 收回背包。`); delete c.eq.shield; }
-  if (twoHand(it) && c.eq.shield) { c.inv.push(c.eq.shield); log(c, 'sys', `雙手武器拿不了盾，${c.eq.shield.n} 收回背包。`); delete c.eq.shield; }
+  if (it.slot === 'weapon' && !OFF_OK.includes(it.sub) && offWeapon(c)) { c.inv.push(c.eq.shield); log(c, 'sys', `${it.n} 無法雙持，副手的 ${c.eq.shield.n} 收回背包。`); delete c.eq.shield; }
+  if (it.slot === 'weapon' && c.eq.shield && c.eq.shield.slot === 'shield' && offhandErr(it, c.eq.shield)) {
+    const sh = c.eq.shield; c.inv.push(sh); log(c, 'sys', `${it.n} 與副手 ${sh.n} 不搭，已收回背包。`); delete c.eq.shield;
+  }
   c.invVer++;
   const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
   log(c, 'sys', `裝備了 ${itemName(it)}。`);
@@ -978,13 +1013,13 @@ function previewEquip(c, id, off, item) {
   const r = item ? { it: item } : findItem(c, id); if (!r) return { id, off: !!off, err: '找不到這件。' };
   const it = r.it, before = stats(c), eq0 = c.eq, hp0 = c.hp;
   const eq = { ...eq0 };
-  // 拿著雙手武器時盾牌穿不上：不要算出「會變強」（PLAYTEST D12）
-  if (!r.slot && !off && it.slot === 'shield' && eq0.weapon && twoHand(eq0.weapon)) return { id, off: false, err: '拿著雙手武器，不能再拿盾。', before, after: before };
+  // 副手相容性檢查：拿著雙手武器不能拿盾、魔導書配法杖、箭袋配弓（PLAYTEST D12）
+  if (!r.slot && !off && it.slot === 'shield') { const oe = offhandErr(eq0.weapon, it); if (oe) return { id, off: false, err: oe, before, after: before }; }
   if (r.slot) delete eq[r.slot];                       // 身上的：看「卸下」之後
   else if (off) eq.shield = it;
   else {
     eq[it.slot] = it;
-    if (twoHand(it)) delete eq.shield;
+    if (it.slot === 'weapon' && eq.shield && eq.shield.slot === 'shield' && offhandErr(it, eq.shield)) delete eq.shield;
     if (it.slot === 'weapon' && !OFF_OK.includes(it.sub) && eq.shield && eq.shield.slot === 'weapon') delete eq.shield;
   }
   c.eq = eq; let after; try { after = stats(c); } finally { c.eq = eq0; c.hp = hp0; }
@@ -1075,9 +1110,20 @@ function craftNeed(g, q) {
   if (Q.gold) need[D.rmatName('gold')] = Q.gold * t;
   return { need, cost: Math.round(g.cost * Q.ck) };
 }
-// 打出一件訂做裝備（c 是打的人：鍛冶的指定屬性、刻名照他算；f 是給誰的最前線）
-function buildCraft(c, k, q, picks, f) {
+// 打出一件訂做裝備（c 是打的人：鍛冶的指定屬性、刻名照他算；f 是給誰的最前線；form 可自選武器外型）
+function buildCraft(c, k, q, picks, f, form) {
   const SM = require('./smith'), it = fromGear(k);
+  if (form && it.slot === 'weapon') {
+    const F = I.formsOf(it.sub).find((x) => x.k === form);
+    if (F && F.k !== it.form) {
+      it.form = F.k;
+      if (F.atkK) {
+        it.fixed.atk = Math.max(1, Math.round((it.fixed.atk || 1) * F.atkK));
+        for (const [ak, av] of Object.entries(F.fx || {})) it.fixed[ak] = (it.fixed[ak] || 0) + (ak === 'dex' ? av * it.band : av);
+      }
+      if (!it.n.includes(F.n)) it.n = `${it.n}・${F.n}`;
+    }
+  }
   if (q !== 'plain') {
     it.q = q; it.f = Math.max(1, f || c.maxFloor || 1);
     const L = { fine: [1, 2], rare: [3, 4], named: [4, 4] }[q];
@@ -1088,7 +1134,7 @@ function buildCraft(c, k, q, picks, f) {
   SM.smithDone(c, it, q);
   return it;
 }
-function craftGear(c, k, q = 'plain', picks) {
+function craftGear(c, k, q = 'plain', picks, form) {
   const g = D.GEAR[k]; if (!g || g.src !== 'craft') return '做不了這個。';
   if (!Object.hasOwn(D.CRAFT_Q, q)) q = 'plain';
   const SM = require('./smith'), { need } = craftNeed(g, q), cost = SM.craftCost(c, craftNeed(g, q).cost);
@@ -1096,9 +1142,26 @@ function craftGear(c, k, q = 'plain', picks) {
   if (c.money < cost) return '工錢不夠。';
   if (c.inv.length >= INV_MAX) return '背包滿了。';
   for (const [n, x] of Object.entries(need)) { c.mats[n] -= x; if (!c.mats[n]) delete c.mats[n]; }
-  const it = buildCraft(c, k, q, picks);
+  const it = buildCraft(c, k, q, picks, null, form);
   c.money -= cost; c.inv.push(it); c.invVer++;
   log(c, q === 'plain' ? 'loot' : `loot rare q-${q}`, SM.has(c, 'smith') ? `【訂做】你在工坊借了爐子，親手打好了 ${it.n}（${D.CRAFT_Q[q].n}）。` : `【訂做】鐵匠替你做好了 ${it.n}（${D.CRAFT_Q[q].n}），放進背包了。`);
+  return null;
+}
+// 工坊：樓層主靈魂銘刻（附魔）
+function engrave(c, id, k) {
+  const M = I.SOUL_MARKS && I.SOUL_MARKS[k]; if (!M) return '沒有這種靈魂銘刻。';
+  const r = findItem(c, id); if (!r) return '找不到這件裝備。';
+  const it = r.it;
+  if (!M.slots.includes(it.slot)) return `「${M.n}」只能刻在${M.slots.map((s) => I.SLOTN[s]).join('、')}上。`;
+  if (it.soul === k) return `${it.n} 已經刻著「${M.n}」了。`;
+  const SM = require('./smith'), cost = SM.craftCost(c, M.cost);
+  for (const [n, q] of Object.entries(M.need)) if (((c.mats || {})[n] || 0) < q) return `素材不夠：${n} 要 ${q} 個。`;
+  if (c.money < cost) return `銘刻工錢需要 ₣${fmt(cost)}，法利不夠。`;
+  for (const [n, q] of Object.entries(M.need)) { c.mats[n] -= q; if (!c.mats[n]) delete c.mats[n]; }
+  c.money -= cost;
+  it.soul = k; c.invVer++;
+  const hp = stats(c).maxhp; if (c.hp > hp) c.hp = hp;
+  log(c, 'loot q-named', `【銘刻】爐火映出微光，你為 ${it.n} 刻上了樓層主靈魂銘文「${M.n}」（${M.d}）。`);
   return null;
 }
 
@@ -1157,11 +1220,14 @@ function useStone(c, id, k, li) {
 
 const MWV = (it) => { try { return require('./mwep').view(it); } catch (_) { return null; } };
 // 給網頁的裝備資料（有變才送）
-function itemView(it, worn, at) {
-  const lim = I.enhLimit(it);
+function itemView(it, worn, at, pcnt) {
+  const lim = I.enhLimit(it), pk = pasKeyOf(it.pas), cnt = pcnt && pk ? (pcnt[pk] || 0) : 0;
   return { id: it.id, slot: it.slot, at: at || it.slot, offOk: it.slot === 'weapon' && OFF_OK.includes(it.sub), sub: it.sub, form: it.slot === 'weapon' ? (I.formOf(it) || {}).k || '' : '', n: it.n, q: it.q, f: it.f, band: it.band, plus: it.plus, tries: it.tries, lim,
     lock: !!it.lock, isNew: !!it.isNew, d: it.d || '', shop: !!it.shop, worn: !!worn, twoHand: !!twoHand(it),
-    fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null, evo: !!it.evo, evoFrom: it.evoFrom || null, vset: it.vset || null, mile: lim >= 3 ? I.mileView(it).filter((m) => m.at <= lim) : [],
+    fixed: Object.entries(I.fixedOf(it)).map(([k, v]) => I.fmtStat(k, v)), pas: it.pas ? I.PASSIVE[it.pas] : null, pasK: pk || null, pasRes: worn && cnt >= 2 ? cnt : 0, willRes: !worn && cnt >= 1 ? cnt + 1 : 0,
+    soul: it.soul && I.SOUL_MARKS[it.soul] ? { k: it.soul, ...I.SOUL_MARKS[it.soul] } : null,
+    offhand: it.slot === 'shield' && I.OFFHAND_T[it.sub] ? I.OFFHAND_T[it.sub] : null,
+    evo: !!it.evo, evoFrom: it.evoFrom || null, vset: it.vset || null, mile: lim >= 3 ? I.mileView(it).filter((m) => m.at <= lim) : [],
     lines: it.lines.map((l) => ({ t: I.lineText(l), tier: l.tier })),
     enh: Object.entries(it.enh || {}).map(([d, n]) => ({ d, n, t: I.fmtStat(I.ENH_DIR[d].s, I.ENH_DIR[d].v * n) })),
     price: sellPrice(it), cost: lim > it.tries ? I.enhCost(it) : 0,
@@ -1170,8 +1236,10 @@ function itemView(it, worn, at) {
     st: I.itemStats(it) }; // 原始數值（屬性 key → 數字），給網頁逐條比較用；名稱和單位看目錄的 aff
 }
 function gearView(c) {
-  return { eq: Object.fromEntries(I.SLOTS.map((s) => [s, c.eq[s] ? itemView(c.eq[s], true, s) : null])),
-    inv: c.inv.map((it) => itemView(it, false)), filter: c.filter, ws: c.ws, max: INV_MAX };
+  const pcnt = pasCounts(c);
+  const resPairs = Object.entries(pcnt).filter(([, n]) => n >= 2).map(([k, n]) => ({ k, n: (I.PASSIVE[k] || {}).n || k, cnt: n }));
+  return { eq: Object.fromEntries(I.SLOTS.map((s) => [s, c.eq[s] ? itemView(c.eq[s], true, s, pcnt) : null])),
+    inv: c.inv.map((it) => itemView(it, false, null, pcnt)), filter: c.filter, ws: c.ws, max: INV_MAX, resPairs };
 }
 
 // 舊存檔：weapon/armor/acc/owned → 九格＋背包
@@ -1404,9 +1472,9 @@ module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, pubId, lvGK, 
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined
   levelNow,
-  buildCraft, gearFx, gearView, itemView, explore, pickUp, bagSwap, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, fromGear, migrate, INV_MAX, findItem,
+  buildCraft, gearFx, gearView, itemView, explore, pickUp, bagSwap, setFilter, claimQuest, learnTalent, resetTalent, enhance, useStone, buyStone, engrave, fromGear, migrate, INV_MAX, findItem,
   // 系統 B 用的戰鬥工具
-  PAS, PASe, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, openSpawn, MON_GAP,
+  PAS, PASe, PASn, SOUL, offSub, strike, playerAct, monAct, basicAttack, kill, reward, faint, gain, potHeal, pow, hitRoll, afterPotion, areaHere, gw, spawn, openSpawn, MON_GAP,
 };
 
 // 外部模組（世界事件、求救、里維拉遇襲…）叫怪：黑角一對一時不准別的怪加進來（rival 自己除外）

@@ -821,12 +821,18 @@ document.addEventListener('input', (e) => {
 function equipNotes(it, off) {
   const n = [], main = G.eq.weapon, sh = G.eq.shield;
   if (off) { n.push(!main || !main.offOk ? ['bad', '主手要是短刀或單手劍，才能拿第二把武器。'] : ['info', `雙持：普攻後有機率用副手追擊（${it.sub === 'dagger' ? '短刀約一半' : '單手劍約三分之一'}的機會），追擊不算在「每秒傷害」裡。`]); return n; }
-  if (it.slot === 'shield' && main && main.twoHand) n.push(['bad', `雙手握著${main.n}，騰不出手拿盾。`]);
+  const ot = it.slot === 'shield' && CAT && CAT.offhand && CAT.offhand[it.sub];
+  if (ot) {
+    if (!main || main.sub !== ot.req) n.push(['bad', `${ot.noun}必須搭配${(CAT.wtype && CAT.wtype[ot.req]) || ot.req}才能裝備。`]);
+    else n.push(['info', ot.d]);
+  } else if (it.slot === 'shield' && main && main.twoHand) n.push(['bad', `雙手握著${main.n}，騰不出手拿盾。`]);
   // 換武器類型：熟練度、流派、戰術清單的武技都跟著武器走（PLAYTEST C6）
   const curT = main ? main.sub : (V && V.wt);
   if (it.slot === 'weapon' && curT && it.sub && it.sub !== curT) n.push(['bad', `換成${CAT.wtype[it.sub] || it.sub}，用${CAT.wtype[curT] || curT}練出來的招式就得從頭來過。`]);
   if (it.slot === 'weapon' && sh) {
-    if (it.twoHand) n.push(['warn', `${sh.n} 得收起來。`]);
+    const sht = sh.slot === 'shield' && CAT && CAT.offhand && CAT.offhand[sh.sub];
+    if (sht) { if (it.sub !== sht.req) n.push(['warn', `${sh.n} 得收起來。`]); }
+    else if (it.twoHand) n.push(['warn', `${sh.n} 得收起來。`]);
     else if (!it.offOk && sh.slot === 'weapon') n.push(['warn', `${sh.n} 得收起來。`]);
   }
   return n;
@@ -843,8 +849,12 @@ function itemCard(it, acts) {
 }
 // 魔劍武器（R4）：屬性、自己放的魔法、耐久
 const mwBox = (it) => (it.mw ? `<div class="ist mwb"><div class="isth">魔劍<span class="dim">${it.mw.dur > 0 ? `還能放 ${it.mw.dur}/${it.mw.max} 發` : '劍身裂了'}</span></div><div>普攻帶${esc(it.mw.el)}屬性</div><div>戰鬥中約每 ${it.mw.cd} 秒自己放出攻擊力 ×${it.mw.k} 的整片${esc(it.mw.el)}魔法</div>${it.mw.dur > 0 ? '' : '<div class="down">裂了：屬性和魔法都沒了，要回工房送修。</div>'}</div>` : '');
-// 神匠被動：卡片和詳細頁都用這個
-const pasBox = (it) => (it.pas ? `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b>${it.evo ? ' <span class="dim small">已進化</span>' : ''}</div><div>${esc(it.pas.d)}</div></div>` : '') + (it.vset && V && V.vsets && V.vsets.sets && V.vsets.sets[it.vset] ? `<div class="ist"><div class="q-violet qn"><b>紫套【${esc(V.vsets.sets[it.vset].n)}】</b></div><div class="dim small">${esc(V.vsets.sets[it.vset].d)}</div></div>` : '');
+// 神匠被動、被動共鳴、樓層主靈魂銘刻、職業副手特色：卡片和詳細頁共用
+const pasBox = (it) =>
+  (it.pas ? `<div class="ist pas"><div class="q-myth qn"><b>被動【${esc(it.pas.n)}】</b>${it.evo ? ' <span class="dim small">已進化</span>' : ''}${it.pasRes >= 2 ? ` <span class="res-tag">✦ 共鳴 ×${it.pasRes}（升格進階＋全屬性）</span>` : it.willRes >= 2 ? ' <span class="res-tag dim">✦ 換上後觸發被動共鳴</span>' : ''}</div><div>${esc(it.pas.d)}</div></div>` : '')
+  + (it.soul ? `<div class="ist soul"><div class="gold qn"><b>✨ 靈魂銘刻【${esc(it.soul.n)}】</b> <span class="dim small">${esc(it.soul.lord)}</span></div><div class="small">${esc(it.soul.d)}</div></div>` : '')
+  + (it.offhand ? `<div class="ist offh"><div class="cyan qn"><b>職業副手【${esc(it.offhand.noun)}】</b></div><div class="small">${esc(it.offhand.d)}</div></div>` : '')
+  + (it.vset && V && V.vsets && V.vsets.sets && V.vsets.sets[it.vset] ? `<div class="ist"><div class="q-violet qn"><b>紫套【${esc(V.vsets.sets[it.vset].n)}】</b></div><div class="dim small">${esc(V.vsets.sets[it.vset].d)}</div></div>` : '');
 function attrBlock(it) {
   const hd = (t, n) => `<div class="isth">${t}${n ? `<span class="dim">${n}</span>` : ''}</div>`;
   let h = it.fixed.length ? `<div class="ist">${hd(it.q === 'myth' ? '神匠固定屬性' : `基本屬性${CAT && CAT.qbase && CAT.qbase[it.q] > 1 ? `（${esc(CAT.quality[it.q].n)} ×${CAT.qbase[it.q]}）` : ''}`, '')}${it.fixed.map((t) => `<div>${esc(t)}</div>`).join('')}</div>` : '';
@@ -1125,10 +1135,10 @@ function renderForge(v) {
       }).join('');
       h += '</div></details>';
     }
-    const candAll = allItems().filter((x) => x.lim > x.tries || !x.stone);
+    const candAll = allItems().filter((x) => !x.shop || x.lim > x.tries || !x.stone);
     const cand = candAll.filter((x) => forgeMatch(x, forgeFilter));
     const it = sel && candAll.find((x) => x.id === sel);
-    h += `<section class="gsec"><div class="sech"><b>可以處理的裝備</b><span class="dim small">${cand.length}/${candAll.length}</span></div>`;
+    h += `<section class="gsec"><div class="sech"><b>可以處理的裝備</b><span class="dim small">${cand.length}/${candAll.length}（含強化・魔石・靈魂銘刻）</span></div>`;
     h += `<div class="chips">${FORGE_CATS.map(([k, n]) => { const c = candAll.filter((x) => forgeMatch(x, k)).length; return `<button class="chip ${forgeFilter === k ? 'on' : ''}" data-fslot="${k}" ${!c && k !== 'all' ? 'disabled' : ''}>${n}<i>${c}</i></button>`; }).join('')}</div>`;
     h += `<div class="ilist">`;
     h += cand.length ? cand.map((x) => irow(x) + (it && it.id === x.id ? forgeDetail(x, v, town, ws) : '')).join('') : `<div class="dim small pempty">${candAll.length ? '這個分類沒有可強化的裝備。' : '現在沒有能強化的裝備。商店貨不能強化；訂做和打怪掉的才行。'}</div>`;
@@ -1152,6 +1162,21 @@ function forgeDetail(it, v, town, ws) {
   h += '<div class="cmph">魔石</div>';
   if (it.stone) h += `<div class="dim small">${esc(it.stone)}</div>`;
   else h += Object.entries(CAT.stones).filter(([k, s]) => k !== 'enh' && k !== 'bless' && (s.cost != null || ws[k] > 0)).map(([k, s]) => `<div class="grow"><div><b>${esc(s.n)}</b> <span class="dim small">有 ${ws[k] || 0}</span><div class="dim small">${esc(s.d)}</div>${s.pick && it.lines.length ? `<select class="small" data-stoneli="${k}" data-sid="${it.id}">${it.lines.map((l, i) => `<option value="${i}" ${stoneLi[it.id + ':' + k] === i ? 'selected' : ''}>${esc(l.t)}</option>`).join('')}</select>` : ''}</div><div class="gact"><button class="btn small" data-act="stone" data-id="${it.id}" data-k="${k}" ${dis(!town || !(ws[k] > 0) || (s.pick && !it.lines.length), !town ? '要回到地面才能用' : !(ws[k] > 0) ? `沒有${s.n}${s.cost != null ? '（上方可展開買石頭）' : ''}` : '沒有額外屬性')}>用</button></div></div>`).join('');
+  if (CAT.soulMarks) {
+    const marks = Object.values(CAT.soulMarks).filter((M) => M.slots.includes(it.slot));
+    if (marks.length) {
+      h += `<div class="cmph">✨ 樓層主靈魂銘刻 <span class="dim">（替裝備刻上附魔銘文，隨時可重刻覆蓋${v.smith ? '・鍛冶工錢減半' : ''}）</span></div>`;
+      h += marks.map((M) => {
+        const cur = it.soul && it.soul.k === M.k;
+        const cost = v.smith ? Math.round(M.cost * .5) : M.cost;
+        const needs = Object.entries(M.need || {});
+        const okMat = needs.every(([n, q]) => ((v.mats && v.mats[n]) || 0) >= q);
+        const why = !town ? '要回到地面才能銘刻' : cur ? '已刻上此銘文' : !okMat ? '樓層主素材不足' : v.money < cost ? `工錢不夠（要 ₣${fmt(cost)}）` : '';
+        const needTxt = needs.map(([n, q]) => `<span class="${((v.mats && v.mats[n]) || 0) >= q ? 'ok' : 'lack'}">${esc(n)} ${(v.mats && v.mats[n]) || 0}/${q}</span>`).join('、');
+        return `<div class="grow"><div><b class="gold">${esc(M.n)}</b> <span class="dim small">${esc(M.lord)}${cur ? '・目前銘刻中' : ''}</span><div class="small">${esc(M.d)}</div><div class="dim small">素材：${needTxt}</div></div><div class="gact"><button class="btn small ${cur ? '' : 'gold'}" data-engrave="${it.id}:${M.k}" ${why ? `disabled title="${esc(why)}"` : ''}>${cur ? '已銘刻' : `銘刻 ₣${fmt(cost)}`}</button></div></div>`;
+      }).join('');
+    }
+  }
   return h + '</div>';
 }
 function filterHtml() {
@@ -1170,8 +1195,11 @@ function gearRow(g, right) {
 let shopSel = null, shopSlot = store('oi_sslot', 'weapon'), shopSub = store('oi_ssub', 'all'), shopForm = store('oi_sform', 'all'), shopQ = '', shopReady = store('oi_sready', '0') === '1'; // 預設只列武器，不再一次吐 156 行
 const craftQ = {}; // 每件配方選的品質
 const craftP = {}; // 鍛冶：每件配方指定的屬性
+const craftF = {}; // 工坊訂做：自選武器外型
 document.addEventListener('change', (e) => { const s = e.target.closest && e.target.closest('[data-spk]'); if (!s) return; const a = craftP[s.dataset.spk] || (craftP[s.dataset.spk] = []); a[+s.dataset.spi] = s.value; if (V) renderTab(V); });
-document.addEventListener('click', (e) => { // 訂做的品質切換（capture：不要順便展開那一列）
+document.addEventListener('click', (e) => { // 訂做的品質／外型切換（capture：不要順便展開那一列）
+  const f = e.target.closest && e.target.closest('[data-cf]');
+  if (f) { e.stopPropagation(); e.preventDefault(); const [k, fk] = f.dataset.cf.split(':'); craftF[k] = fk; if (V) renderTab(V); return; }
   const b = e.target.closest && e.target.closest('[data-cq]'); if (!b) return;
   e.stopPropagation(); e.preventDefault();
   const [k, q] = b.dataset.cq.split(':'); craftQ[k] = q; if (V) renderTab(V);
@@ -1197,7 +1225,10 @@ function shopRow(g, v, town) {
       sp = `<div class="small">指定屬性${v.smith ? `（親手打能指定 ${v.smith.picks} 條）` : '（貼委託給鍛冶的人）'}：${Array.from({ length: 3 }, (_, i) => `<select data-spk="${g.k}" data-spi="${i}"><option value="">（隨機）</option>${opts.map((k) => `<option value="${k}" ${P[i] === k ? 'selected' : ''}>${esc(CAT.aff[k] ? CAT.aff[k].n : k)}</option>`).join('')}</select>`).join(' ')}</div>`;
     }
     const qs = CAT.craftQ ? Object.entries(CAT.craftQ).map(([q, n]) => `<button class="chip q-${q} qn ${cq === q ? 'on' : ''}" data-cq="${g.k}:${q}">${n}</button>`).join('') : '';
-    need = sp + `<div class="need small">${qs ? `<span class="chips cqs">${qs}</span>` : ''}訂做素材：${needs.map(([n, q]) => `<span class="${(v.mats[n] || 0) >= q ? 'ok' : 'lack'}${CAT.rmat && CAT.rmat[n] ? ` q-${CAT.rmat[n].kind === 'gold' ? 'named' : 'rare'} qn` : ''}" ${CAT.rmat && CAT.rmat[n] ? `title="${esc(CAT.rmat[n].d)}"` : ''}>${esc(n)} ${v.mats[n] || 0}/${q}</span>${CAT.matFrom && CAT.matFrom[n] && (v.mats[n] || 0) < q ? `<span class="dim">（${CAT.matFrom[n]}）</span>` : ''}`).join('、')}</div>`;
+    const forms = g.slot === 'weapon' && CAT.wform && CAT.wform[g.sub];
+    const cf = craftF[g.k] || g.form || (forms && forms[0] && forms[0][0]) || '';
+    const fchips = forms && forms.length > 1 ? `<div class="small chips cqs"><span class="dim">外型：</span>${forms.map(([fk, fn]) => `<button class="chip ${cf === fk ? 'on' : ''}" data-cf="${g.k}:${fk}">${esc(fn)}</button>`).join('')}</div>` : '';
+    need = fchips + sp + `<div class="need small">${qs ? `<span class="chips cqs">${qs}</span>` : ''}訂做素材：${needs.map(([n, q]) => `<span class="${(v.mats[n] || 0) >= q ? 'ok' : 'lack'}${CAT.rmat && CAT.rmat[n] ? ` q-${CAT.rmat[n].kind === 'gold' ? 'named' : 'rare'} qn` : ''}" ${CAT.rmat && CAT.rmat[n] ? `title="${esc(CAT.rmat[n].d)}"` : ''}>${esc(n)} ${v.mats[n] || 0}/${q}</span>${CAT.matFrom && CAT.matFrom[n] && (v.mats[n] || 0) < q ? `<span class="dim">（${CAT.matFrom[n]}）</span>` : ''}`).join('、')}</div>`;
     const why = !town ? '要回到地面才能找鐵匠' : !ok ? '素材不夠' : v.money < cost ? `法利不夠（還差 ₣${fmt(cost - v.money)}）` : G && G.inv.length >= G.max ? '背包滿了' : '';
     act = `<button class="btn small" data-craft="${g.k}" data-cq2="${cq}" ${why ? `disabled title="${why}"` : ''}>${v.smith ? '自己打' : '訂做'} ₣${fmt(cost)}</button>`;
     if (cq !== 'plain' && v.od) { const mc = Math.round(CN.cost * .5), w2 = !town ? '要在地面' : !ok ? '素材不夠' : v.money < mc ? '法利不夠' : ''; act += `<button class="btn small" data-odpost="${g.k}" data-cq2="${cq}" data-min="${mc}" ${w2 ? `disabled title="${w2}"` : ''}>貼委託</button>`; }
@@ -1229,7 +1260,7 @@ function shopCanMake(g, v) {
 }
 function renderShop(v) {
   const town = !!v.loc.town;
-  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, shopSub, shopForm, shopQ, shopReady, !!CAT, !!G, JSON.stringify(craftQ), JSON.stringify(craftP), v.smith, v.mixv, v.od], () => {
+  once('shop', [v.money, v.mats, town, G && G.inv.length, v.invVer, shopSel, shopSlot, shopSub, shopForm, shopQ, shopReady, !!CAT, !!G, JSON.stringify(craftQ), JSON.stringify(craftP), JSON.stringify(craftF), v.smith, v.mixv, v.od], () => {
     if (!CAT || !G) { $('tab-shop').innerHTML = '<div class="empty-s">讀取商品中…</div>'; return; }
     const qLow = shopQ.trim().toLowerCase();
     const L = CAT.gear.filter((x) => (x.src === 'shop' || x.src === 'craft')
@@ -1483,7 +1514,13 @@ document.body.addEventListener('click', (e) => {
       case 'dev': { const n = ac.querySelector('b'); if (confirm(`選「${n ? n.textContent : d.k}」當新的發展能力？\n一旦選了，就沒有回頭路。`)) cmd('dev', { k: d.k }); return; }
     }
   }
-  const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat],[data-mix],[data-odpost],[data-od],[data-mythevo]'); if (!b || b.disabled || !V) return;
+  const b = e.target.closest('[data-go],[data-buy],[data-a],[data-sell],[data-buygear],[data-craft],[data-sellmat],[data-mix],[data-odpost],[data-od],[data-mythevo],[data-engrave]'); if (!b || b.disabled || !V) return;
+  if (b.dataset.engrave) {
+    const [id, k] = b.dataset.engrave.split(':');
+    const M = CAT && CAT.soulMarks && CAT.soulMarks[k];
+    if (!confirm(M ? `要替這件裝備刻上樓層主靈魂銘文「${M.n}」嗎？\n效果：${M.d}` : '確定進行靈魂銘刻？')) return;
+    return cmd('engrave', { id, k });
+  }
   if (b.dataset.mythevo) {
     const row = (V.mythevo && V.mythevo.list || []).find((x) => x.id === b.dataset.mythevo);
     if (!confirm(row ? `把「${row.n}」進化成「${row.to}」？\n被動【${row.pas0.n}】→【${row.pas.n}】\n工錢 ₣${fmt(row.cost)}` : '進化這件神匠？')) return;
@@ -1494,7 +1531,7 @@ document.body.addEventListener('click', (e) => {
   if (b.dataset.mix) return cmd('mix', { k: b.dataset.mix });
   if (b.dataset.sell) return cmd('sell', { what: b.dataset.sell });
   if (b.dataset.buygear) return cmd('buygear', { k: b.dataset.buygear });
-  if (b.dataset.craft) return cmd('craft', { k: b.dataset.craft, q: b.dataset.cq2 || 'plain', p: (craftP[b.dataset.craft] || []).filter(Boolean) });
+  if (b.dataset.craft) return cmd('craft', { k: b.dataset.craft, q: b.dataset.cq2 || 'plain', p: (craftP[b.dataset.craft] || []).filter(Boolean), form: craftF[b.dataset.craft] || '' });
   if (b.dataset.sellmat) return cmd('sellmat', { n: b.dataset.sellmat });
   if (b.dataset.go) { const [f, zone] = b.dataset.go.split(':'); cmd('go', { f: +f, zone }); }
   else if (b.dataset.buy) cmd('buy', { n: +b.dataset.buy });

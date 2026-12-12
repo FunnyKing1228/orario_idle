@@ -77,6 +77,6 @@ t('熟練多一瓶', B.mix.st.mind === 2 + 4, B.mix.st.mind);
   B.wd.god = 'hestia'; }
 // 畫面
 const v = H.merge('view', A); t('view smith', v.smith && v.smith.picks === 2);
-const v2 = H.merge('view', B); t('view mix', v2.mixv && v2.mixv.list.length === 4 && (v2.mixv.titles || []).includes('迪安凱特認得的藥師'));
+const v2 = H.merge('view', B); t('view mix', v2.mixv && v2.mixv.list.length === 7 && (v2.mixv.titles || []).includes('迪安凱特認得的藥師'));
 console.log(`${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);

@@ -286,8 +286,8 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (aoe) mul *= 1 + p.aoe;
   const r = gRatio(m, p), gk = o.gk == null ? 1 : o.gk;
   if (!mag && !snipe) {
-    let mist = E.areaHere(c).mist;
-    if (tags.includes('flying') && !['spear', 'bow'].includes(E.gw(c).t)) { if (has(c, 'r_eye')) X(c, 'r_eye'); else mist += .12; }
+    let mist = E.PAS(c, 'pierce') ? 0 : E.areaHere(c).mist;
+    if (!E.PAS(c, 'pierce') && tags.includes('flying') && !['spear', 'bow'].includes(E.gw(c).t)) { if (has(c, 'r_eye')) X(c, 'r_eye'); else mist += .12; }
     if (!E.hitRoll(p.dex, m.dex, mist)) {
       log(c, 'me miss hit', `你${verb}，被 ${m.n} 躲開了。`);
       if (!o.noGain) E.gain(c, 'dex', .15 * gk, r);
@@ -315,6 +315,16 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (E.PAS(c, 'swarm')) { const n = (c.mons || []).filter((x) => x.hp > 0).length; if (n > 1) mult *= 1 + (E.PASe(c, 'swarm2') ? .1 : .08) * Math.min(5, n - 1); } // 神匠：蟲群／深層
   if (a.tide > 0 && !o.noAct && E.PAS(c, 'tide')) { mult *= 1 + (E.PASe(c, 'tide2') ? .3 : .25) * a.tide; tag += `（潮汐 ×${a.tide}）`; a.tide = 0; } // 神匠：潮汐／深層
   if (E.PAS(c, 'giant') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) mult *= E.PASe(c, 'giant2') ? 1.55 : 1.4; // 神匠：巨眼／深層
+  if (mag && E.PAS(c, 'mana') && a.mp >= p.maxmp * (E.PASe(c, 'mana2') ? .5 : .6)) mult *= E.PASe(c, 'mana2') ? 1.28 : 1.18; // 神匠：秘銀魔源
+  if (E.PAS(c, 'frost') && on(S, 'slow')) mult *= E.PASe(c, 'frost2') ? 1.28 : 1.18; // 神匠：霜結領域
+  if (!o.noAct && E.PAS(c, 'combo')) {
+    const evo = E.PASe(c, 'combo2');
+    a.comboN = Math.min(8, (a.comboN || 0) + 1);
+    mult *= 1 + (evo ? .06 : .04) * a.comboN;
+    if (a.comboN >= 8) { applyM(c, p, m, 'sunder', evo ? 6 : 4, null, 1); a.comboN = 0; tag += '（崩勁碎甲）'; }
+  }
+  if (E.SOUL(c, 'udaeus') && m.maxhp > 0 && m.hp / m.maxhp < .35) mult *= 1.12; // 靈魂銘刻：黑王殘鋒
+  if (E.SOUL(c, 'balor') && (m.elite || m.rare || m.boss || m.ext || m.k === 'mino')) mult *= 1.12; // 靈魂銘刻：獨眼灼瞳
   let critP = mag ? p.crit * M(c, 'c_crit') : p.crit + (o.crit || 0);
   if (!mag && on(S, 'marked')) critP += .25; // 弓「標記」
   if (o.autoCrit) critP = 1;
@@ -335,9 +345,12 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   const crit = rnd() < critP;
   if (crit && !o.noAct) a.lc = 6;
   if (crit && mag && o.spell && has(c, 'c_crit')) X(c, 'c_crit');
-  const def = m.def * (on(S, 'sunder') ? .3 : 1), pen = mag ? .75 : Math.min(.9, p.pen + (o.pen || 0));
+  const pPen = crit && !mag && E.PAS(c, 'pierce') ? (E.PASe(c, 'pierce2') ? .4 : .25) : 0;
+  const pCdmg = crit && !mag && E.PAS(c, 'pierce') ? (E.PASe(c, 'pierce2') ? .35 : .2) : 0;
+  const def = m.def * (on(S, 'sunder') ? .3 : 1), pen = mag ? .75 : Math.min(.92, p.pen + (o.pen || 0) + pPen);
   let d = Math.max(1, (mag ? p.matk + (o.spell ? spBase(c) : 0) : p.atk) * mult * (.85 + rnd() * .3) - def * .5 * (1 - pen)); // U3：魔法有固定白值
-  if (crit) d *= mag ? (o.silent ? 1 + M(c, 'x_ac') : 2) : 1 + p.critDmg;
+  if (crit) d *= mag ? (o.silent ? 1 + M(c, 'x_ac') : 2) : 1 + p.critDmg + pCdmg;
+  if (crit && E.SOUL(c, 'fallstar')) { d *= 1.15; tag += '（墜星餘輝）'; }
   // 三重奏：同一隻怪踩過陷阱、被打中弱點、被暴擊
   if (has(c, 't_arb') && m.trapped && (weakHit || m.wk) && crit && !o.trio) {
     if (m.ext) { d *= 1 + 2 * M(c, 't_arb'); CB(c, 't_arb', `陷阱、弱點、暴擊——${m.n} 受到 ×${(1 + 2 * M(c, 't_arb')).toFixed(1)} 的一擊！`); }
@@ -376,6 +389,14 @@ function strikeHit(c, p, m, mul, verb, aoe, o) {
   if (staffB(c, o) && !o.noGain) { const gk2 = gk * 40 / (40 + c.st.agi * .09); E.gain(c, 'mag', p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); } // 法杖的魔力彈：成長給魔力（取代力量）
   else if ((!mag || sword) && !o.noGain) { const ag = AGI_SPLIT[E.gw(c).t] || 0, gk2 = gk * 40 / (40 + c.st.agi * .09); /* 敏捷帶來的出手速度不多給成長（每秒的成長不變） */ E.gain(c, 'str', (1 - ag) * p.gap * gk2, r); if (ag) E.gain(c, 'agi', ag * p.gap * gk2, r); E.gain(c, 'dex', .35 * p.gap * gk2, r); }
   if (has(c, 'b_ks_thirst') && !(c.lvGate && c.lvGate.fight)) { c.hp = Math.min(p.maxhp, c.hp + d * .08 * M(c, 'b_ks_thirst')); if (!o.noAct) X(c, 'b_ks_thirst'); } // 血之渴望（升等交手關掉）
+  if (E.PAS(c, 'blood') && d > 0 && !(c.lvGate && c.lvGate.fight)) {
+    const evo = E.PASe(c, 'blood2'), low = c.hp < p.maxhp * (evo ? .5 : .4);
+    const bh = Math.min(p.maxhp * (evo ? .09 : .06), d * (evo ? .065 : .04) * (low ? 2 : 1));
+    c.hp = Math.min(p.maxhp, c.hp + bh);
+  }
+  if (crit && E.PAS(c, 'frost') && m.hp > 0) applyM(c, p, m, 'slow', E.PASe(c, 'frost2') ? 7 : 5, null, 1);
+  if (!o.noAct && E.SOUL(c, 'amphis') && m.hp > 0 && rnd() < .28) applyM(c, p, m, 'poison', 5, null, 1);
+  if (!o.noAct && E.SOUL(c, 'voidgaze') && rnd() < .20) a.mp = Math.min(p.maxmp, (a.mp || 0) + p.maxmp * .05);
   if (m.hp > 0) {
     if (o.int) {
       const move = m.ch?.n;
@@ -816,6 +837,7 @@ const AFX = {
 function startSpell(c, p, k, tg) {
   const S = SPELLS[k], a = c.arts;
   let t = S.ch * (1 - .25 * M(c, 'c_short')) * spCut(c, k), ultra = false;
+  if (t > 0 && E.offSub(c) === 'tome') t *= .88; // 魔導書副手：詠唱時間 −12%
   if (S.ch > 0) X(c, 'c_short');
   if (t > 0 && t <= 2 * M(c, 'c_ultra')) { t = 0; ultra = true; X(c, 'c_ultra'); }  // 超短文
   if (t > 0 && on(a.st, 'holy')) t = 0;                                              // 聖戰：魔法瞬發
@@ -917,6 +939,11 @@ function resolveCast(c, p, k, tg, free, ultra) {
     log(c, 'me spell', '魔力在體內迴響——連鎖詠唱！');
     cast(c, p, k, defTarget(c), true);
   }
+  if ((S.t === 'hit' || S.t === 'aoe') && E.PAS(c, 'echo') && a.md <= 0 && c.mons.length && rnd() < (E.PASe(c, 'echo2') ? .35 : .22)) {
+    const t2 = defTarget(c);
+    if (t2) strike(c, p, t2, E.PASe(c, 'echo2') ? .65 : .45, '的魔導殘響追擊', false, { mag: 1, el: S.el, noGain: 1, noAct: 1 });
+  }
+  if (E.SOUL(c, 'voidgaze') && rnd() < .20) a.mp = Math.min(p.maxmp, (a.mp || 0) + p.maxmp * .05);
 }
 // 精神力見底（施放後剩不到 10%）：Mind Down
 function mindCheck(c, p) {
@@ -1024,6 +1051,7 @@ function hitPlayer(c, m, p, rel, o) {
     if (has(c, 'x_ac')) a.st.silent = { t: 10 };
     if (dance) { c.atb = Math.min(1.2, c.atb + .15 * M(c, 'a_ks_dance')); X(c, 'a_ks_dance'); }
     if (has(c, 'a_slip')) { X(c, 'a_slip'); strike(c, p, m, .5 * M(c, 'a_slip'), '閃身反手一刀', false, { gk: .3, noAct: 1 }); }
+    if (E.PAS(c, 'chrono')) { const s = E.PASe(c, 'chrono2') ? 2 : 1.2; for (const ck of Object.keys(a.cd || {})) if (!ck.startsWith('_')) { a.cd[ck] -= s; if (a.cd[ck] <= 0) delete a.cd[ck]; } }
     H.run('evaded', c, m, p);
     return false;
   }
@@ -1066,6 +1094,7 @@ function hitPlayer(c, m, p, rel, o) {
   if (on(a.st, 'cover')) k *= .8; // 法師援護：罩住你（對齊 partydata.GUARD.k）
   if (parry) k *= .2;
   if (on(a.st, 'wall')) k *= .5;
+  if (on(a.st, 'warden')) k *= 1 - (a.st.warden.v || .12); // 神匠：聖壁守護堅壁減傷
   if (on(mst(m), 'weak')) k *= .7;                 // 虛弱詛咒
   if (on(a.st, 'watch')) k *= .7;                        // 獵人之盾：打斷後的守勢
   if (dance) k *= 1.3;
@@ -1126,6 +1155,8 @@ function hitPlayer(c, m, p, rel, o) {
   if (E.PAS(c, 'scale') && d > 0) a.rev = Math.min(p.maxhp * (E.PASe(c, 'scale2') ? 2 : 1.5), (a.rev || 0) + d); // 神匠：逆鱗／深層（存起來）
   if (E.PAS(c, 'king') && d >= p.maxhp * .1 && a.king) { a.king = Math.max(0, a.king - (E.PASe(c, 'king2') ? 3 : 5)); log(c, 'danger', `被重擊打亂了氣勢（不退之王剩 ${a.king} 層）。`, 1); }
   if (blk && E.PAS(c, 'guard') && c.mons.includes(m)) { const evo = E.PASe(c, 'guard2'); const rf = Math.round((pre - pre * (fort ? .15 : .3)) * (evo ? 2.5 : 2)); m.hp -= rf; log(c, 'me hit', `守門盾把 ${fmt(rf)} 點傷害撞了回去！`); applyM(c, p, m, 'stun', evo ? 1.5 : 1, null, 1); if (m.hp <= 0) { if (m.ext) BO().defeat(c, null); else E.kill(c, m); } }
+  if (blk && E.PAS(c, 'warden')) { const evo = E.PASe(c, 'warden2'); a.st.warden = { t: evo ? 4 : 3, v: evo ? .18 : .12 }; if (!(c.lvGate && c.lvGate.fight)) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * (evo ? .05 : .03)); }
+  if (blk && E.SOUL(c, 'goliath') && !(c.lvGate && c.lvGate.fight)) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .025);
   // 遠征先鋒護衛：深層致命或重擊落下時，由 Lv.5/6 先鋒搶身擋刀
   if (d > 0 && first) {
     try {
@@ -1703,7 +1734,9 @@ H.on('kill', (c, m) => {
   const a = c.arts; if (!a) return;
   if (E.PAS(c, 'exec')) c.atb = Math.max(c.atb, 1); // 處刑：收掉之後下一刀立刻出手
   if (E.PAS(c, 'king')) a.king = Math.min(20, (a.king || 0) + 1); // 深王仍 20 層（每層 2% → +40%）
+  if (E.PAS(c, 'chrono')) { const s = E.PASe(c, 'chrono2') ? 2 : 1.2; for (const ck of Object.keys(a.cd || {})) if (!ck.startsWith('_')) { a.cd[ck] -= s; if (a.cd[ck] <= 0) delete a.cd[ck]; } }
   const p = E.stats(c);
+  if (E.PAS(c, 'mana')) a.mp = Math.min(p.maxmp, (a.mp || 0) + p.maxmp * (E.PASe(c, 'mana2') ? .14 : .08));
   if (has(c, 'a_chain')) { c.atb = Math.min(1.2, Math.max(c.atb, c.atb + M(c, 'a_chain'))); X(c, 'a_chain'); }
   if (has(c, 'b_lust') && !(c.lvGate && c.lvGate.fight)) { c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .05 * M(c, 'b_lust')); X(c, 'b_lust'); }
   if (has(c, 'a_cap') && c.state === 'hunt') { a.st.hide = { t: Math.round(3 * M(c, 'a_cap') * 10) / 10 }; X(c, 'a_cap'); }

@@ -22,7 +22,7 @@ const cmp = (c, it0, m, n = 200) => { const it = Object.values(c.eq).find((x) =>
 { const c = mk('gi'); const it = equipN(c, 49); E.spawn(c); const m = c.mons[0]; m.elite = 1; const r = cmp(c, it, m); t('巨眼：強化種 ×1.4', Math.abs(r - 1.4) < .02, r.toFixed(3)); m.elite = 0; const r2 = cmp(c, it, m); t('巨眼：普通怪不變', Math.abs(r2 - 1) < .01, r2.toFixed(3)); }
 { const c = mk('sw'); const it = equipN(c, 22); E.spawn(c); while (c.mons.length < 4) E.spawn(c); const m = c.mons[0]; const r = cmp(c, it, m); t('蟲群：4 隻時 ×1.24', Math.abs(r - 1.24) < .02, r.toFixed(3)); }
 // 潮汐：被打中後下一擊變強
-{ const c = mk('td'); equipN(c, 27); E.spawn(c); const m = c.mons[0]; const p = E.stats(c); c.hp = p.maxhp; m.atk = p.maxhp * .01; E.setRandom(() => .99);
+{ const c = mk('td'); equipN(c, 26); E.spawn(c); const m = c.mons[0]; const p = E.stats(c); c.hp = p.maxhp; m.atk = p.maxhp * .01; E.setRandom(() => .99);
   // 強制單段：B20+ 敏怪會拆成連擊，潮汐每段疊一次，會把「打兩下＝2 層」的斷言打歪
   AR.hitPlayer(c, m, p, null, { segs: 1, si: 0 }); AR.hitPlayer(c, m, p, null, { segs: 1, si: 0 }); E.setRandom(Math.random); t('潮汐：疊層', c.arts.tide === 2, c.arts.tide); for (let i = 0; i < 20 && c.arts.tide; i++) { m.hp = m.maxhp = 1e9; AR.strike(c, p, m, 1, '砍', false, { noGain: 1 }); } t('潮汐：出手就用掉', !c.arts.tide); }
 // 鏡晶：反彈
@@ -30,5 +30,5 @@ const cmp = (c, it0, m, n = 200) => { const it = Object.values(c.eq).find((x) =>
 // 收割：打倒時波及
 { const c = mk('rp'); equipN(c, 37); E.spawn(c); E.spawn(c); const [m, o] = c.mons; o.hp = o.maxhp = 1e6; const p = E.stats(c); for (let i = 0; i < 20 && o.hp >= 1e6; i++) { m.hp = 1; if (!c.mons.includes(m)) c.mons.unshift(m); AR.strike(c, p, m, 1, '砍', false, { noGain: 1 }); } t('收割：其他怪受傷', o.hp < 1e6 && o.hp > 0, o.hp); }
 // 餘燼：暴擊時波及
-{ const c = mk('em'); equipN(c, 43); E.spawn(c); E.spawn(c); const [m, o] = c.mons; o.hp = o.maxhp = 1e9; m.hp = m.maxhp = 1e9; const p = E.stats(c); for (let i = 0; i < 20 && o.hp >= 1e9; i++) AR.strike(c, p, m, 1, '砍', false, { noGain: 1, autoCrit: 1 }); t('餘燼：暴擊燒到旁邊', o.hp < 1e9); }
+{ const c = mk('em'); equipN(c, 38); E.spawn(c); E.spawn(c); const [m, o] = c.mons; o.hp = o.maxhp = 1e9; m.hp = m.maxhp = 1e9; const p = E.stats(c); for (let i = 0; i < 20 && o.hp >= 1e9; i++) AR.strike(c, p, m, 1, '砍', false, { noGain: 1, autoCrit: 1 }); t('餘燼：暴擊燒到旁邊', o.hp < 1e9); }
 console.log(`deepmyth: ${ok} 通過，${bad} 失敗`); if (bad) process.exit(1);

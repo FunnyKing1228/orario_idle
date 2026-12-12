@@ -18,10 +18,13 @@ const SMITH_COST = .5;
 
 // 調合的配方：素材從倉庫拿，在地面調
 const MIX = {
-  fire: { n: '抗火藥', d: '熔岩的熱氣傷不了你（10 分鐘）。在熔岩層自動喝。', need: { '火蜥蜴的鱗': 2, '地獄犬的火焰袋': 1 }, cost: 2000, out: 3 },
-  cold: { n: '抗寒藥', d: '冰原的寒氣凍不住手腳（10 分鐘）。在冰原自動喝。', need: { '水妖鳥的羽毛': 3 }, cost: 2000, out: 3 },
-  anti: { n: '解毒藥', d: '中毒或流血時自動喝，當場解掉。', need: { '毒妖蛆的毒囊': 2, '暗黑菌菇的孢子': 1 }, cost: 1200, out: 3 },
-  mind: { n: '精神藥', d: '精神力剩兩成以下時自動喝，精神力回滿。', need: { '曼陀羅草的根': 2 }, cost: 1500, out: 3 },
+  fire:    { n: '抗火藥', d: '熔岩的熱氣傷不了你（10 分鐘）。在熔岩層自動喝。', need: { '火蜥蜴的鱗': 2, '地獄犬的火焰袋': 1 }, cost: 2000, out: 3 },
+  cold:    { n: '抗寒藥', d: '冰原的寒氣凍不住手腳（10 分鐘）。在冰原自動喝。', need: { '水妖鳥的羽毛': 3 }, cost: 2000, out: 3 },
+  anti:    { n: '解毒藥', d: '中毒或流血時自動喝，當場解掉。', need: { '毒妖蛆的毒囊': 2, '暗黑菌菇的孢子': 1 }, cost: 1200, out: 3 },
+  mind:    { n: '精神藥', d: '精神力剩兩成以下時自動喝，精神力回滿。', need: { '曼陀羅草的根': 2 }, cost: 1500, out: 3 },
+  fury:    { n: '狂戰士秘藥', d: '接戰自動飲用：3 分鐘內攻速 +15%、暴傷 +25%（冷卻 5 分鐘）。', need: { '戰鬥野豬的獠牙': 2, '地獄犬的火焰袋': 1 }, cost: 3500, out: 2 },
+  fairy:   { n: '妖精靈藥', d: '血量跌破 40% 自動飲用：立刻回 35% HP，並持續再生 30 秒（冷卻 3 分鐘）。', need: { '樹精的心材': 2, '水妖鳥的羽毛': 2 }, cost: 4500, out: 2 },
+  incense: { n: '秘境尋寶香', d: '進入地下城自動點燃：10 分鐘內稀有怪遭遇 +50%、裝備掉落率 +20%。', need: { '藍蝶的翅膀': 1, '暗黑菌菇的孢子': 3 }, cost: 3000, out: 2 },
 };
 const MIX_DUR = 600, MIX_STEP = [15, 40]; // 調過 15 次多一瓶、40 次再多一瓶
 const mixOut = (c, R) => R.out + MIX_STEP.filter((n) => (c.mixN || 0) >= n).length;
@@ -91,13 +94,27 @@ function drink(c, k, s) { const M = mx(c); M.st[k]--; if (!M.st[k]) delete M.st[
 function mixTick(c, p) {
   const M = c.mix; if (!M) return;
   for (const k of Object.keys(M.t)) { M.t[k] -= TICK; if (M.t[k] <= 0) delete M.t[k]; }
+  if (M.t.fairy > 0 && c.hp > 0 && !(c.lvGate && c.lvGate.fight)) c.hp = Math.min(p.maxhp, c.hp + p.maxhp * .015 * TICK);
+  if (!c.loc || c.loc.town || c.trip) return;
+  if (M.st.incense && !mixOn(c, 'incense')) { M.t.incense = MIX_DUR; drink(c, 'incense', `你點燃了秘境尋寶香，淡藍色的煙霧在通道裡散開（剩 ${M.st.incense - 1}）。`); }
   if (!c.mons.length) return;
   const az = X.area(c), st = (c.arts && c.arts.st) || {};
   if (az.lava && !mixOn(c, 'fire') && M.st.fire) { M.t.fire = MIX_DUR; drink(c, 'fire', `你灌下一瓶抗火藥。皮膚上浮起一層涼涼的膜，熱浪擋在外面了。（剩 ${M.st.fire - 1}）`); }
   if (az.chill && !mixOn(c, 'cold') && M.st.cold) { M.t.cold = MIX_DUR; drink(c, 'cold', `你喝下抗寒藥，從肚子裡暖起來，指尖又聽使喚了。（剩 ${M.st.cold - 1}）`); }
   if (M.st.anti && !(M.t.antiCd > 0) && ((st.poison && st.poison.t > 0) || (st.bleed && st.bleed.t > 0))) { delete st.poison; delete st.bleed; M.t.antiCd = 20; drink(c, 'anti', `你咬開解毒藥的瓶塞。傷口的灼熱感退了下去。（剩 ${M.st.anti - 1}）`); }
   if (M.st.mind && !(M.t.mindCd > 0) && c.arts && p.maxmp > 0 && c.arts.mp < p.maxmp * .2) { c.arts.mp = p.maxmp; c.arts.md = 0; M.t.mindCd = 60; drink(c, 'mind', `你喝下精神藥，腦袋一下子清楚了。（剩 ${M.st.mind - 1}）`); }
+  if (M.st.fury && !(M.t.furyCd > 0) && !mixOn(c, 'fury')) { M.t.fury = 180; M.t.furyCd = 300; drink(c, 'fury', `你仰頭飲下狂戰士秘藥，血液滾燙起來（攻速 +15%、暴傷 +25%，剩 ${M.st.fury - 1}）。`); }
+  if (M.st.fairy && !(M.t.fairyCd > 0) && c.hp > 0 && c.hp < p.maxhp * .4 && !(c.lvGate && c.lvGate.fight)) {
+    const add = Math.round(p.maxhp * .35); c.hp = Math.min(p.maxhp, c.hp + add);
+    M.t.fairy = 30; M.t.fairyCd = 180;
+    drink(c, 'fairy', `你喝下妖精靈藥，翠綠微光迅速癒合傷口（+${X.fmt(add)} HP 並持續再生 30 秒，剩 ${M.st.fairy - 1}）。`);
+  }
 }
+H.on('stats', (c, r) => {
+  if (!c || !c.mix || !c.mix.t) return;
+  if (c.mix.t.fury > 0) { r.speedPct = (r.speedPct || 0) + .15; r.critDmg = (r.critDmg || 0) + .25; }
+  if (c.mix.t.incense > 0) { r.dropK = (r.dropK || 0) + .2; }
+});
 
 // ---------------- 委託單（K4 二）：在公會貼單請鍛冶的人打，素材和工錢先押在公會 ----------------
 // 存在寄賣所的資料裡（market.json）：MK().M.orders。交貨照寄賣所的待領（離線也能成交）

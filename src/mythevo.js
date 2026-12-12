@@ -53,6 +53,8 @@ const PAS_EVO = {
   shadow: 'shadow2', lure: 'lure2', shell: 'shell2', king: 'king2', quake: 'quake2',
   rage: 'rage2', swarm: 'swarm2', tide: 'tide2', mirror: 'mirror2', reap: 'reap2',
   ember: 'ember2', giant: 'giant2', scale: 'scale2',
+  echo: 'echo2', mana: 'mana2', pierce: 'pierce2', combo: 'combo2',
+  chrono: 'chrono2', frost: 'frost2', blood: 'blood2', warden: 'warden2',
 };
 
 // 依來源樓層挑素材包（越深越貴、越難凑）。不下層藍蝶——那是 B6–7 稀有，只留給「藍蝶的耳墜」主題件。

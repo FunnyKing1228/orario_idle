@@ -824,6 +824,15 @@ Object.assign(GEAR, {
   fallblade:    { slot: 'weapon', sub: 'heavy', n: '墜星龍牙大劍', fixed: { atk: 1438, crit: 0.15 }, cost: 69000000, b: 34, src: 'craft', need: { '墜星龍的逆鱗': 2, '隕鐵巨人的鐵心': 3 } },
   fallstaff:    { slot: 'weapon', sub: 'staff', n: '墜星龍心杖', fixed: { atk: 661, magPct: 1.05, mpPct: 0.45 }, cost: 69000000, b: 34, src: 'craft', need: { '墜星龍的星核': 1, '觀星者的星盤': 3 } },
   fallmail:     { slot: 'armor',  n: '墜星龍鱗鎧', fixed: { def: 642, hpPct: 0.23 }, cost: 69000000, b: 34, src: 'craft', need: { '墜星龍的逆鱗': 2, '熔星蛇的焰鱗': 4 } },
+  // 職業專屬副手（法師配魔導書、弓手配魔石箭袋；中層起可於工坊打造）
+  tome_mid:     { slot: 'shield', sub: 'tome',   n: '學徒魔導書', fixed: { def: 6, magPct: 0.14, mpPct: 0.14, mpRegen: 0.006 }, cost: 18000, b: 7, src: 'craft', need: { '曼陀羅草的根': 3, '暗黑菌菇的孢子': 4 } },
+  quiv_mid:     { slot: 'shield', sub: 'quiver', n: '疾風箭袋',   fixed: { def: 5, crit: 0.05, critDmg: 0.22, armorPen: 0.10 }, cost: 18000, b: 7, src: 'craft', need: { '槍蜻蜓的翅膀': 4, '獠牙虎的牙': 3 } },
+  tome_deep:    { slot: 'shield', sub: 'tome',   n: '水晶秘典',   fixed: { def: 22, magPct: 0.24, mpPct: 0.22, mpRegen: 0.009 }, cost: 480000, b: 14, src: 'craft', need: { '魔像的晶核': 3, '水妖鳥的羽毛': 4 } },
+  quiv_deep:    { slot: 'shield', sub: 'quiver', n: '晶狼骨箭袋', fixed: { def: 18, crit: 0.07, critDmg: 0.34, armorPen: 0.16 }, cost: 480000, b: 14, src: 'craft', need: { '晶狼的牙': 4, '白宮巨人的角': 2 } },
+  tome_abyss:   { slot: 'shield', sub: 'tome',   n: '虛空星界書', fixed: { def: 58, magPct: 0.34, mpPct: 0.30, mpRegen: 0.011 }, cost: 28000000, b: 26, src: 'craft', need: { '低語者的聲囊': 4, '裂縫術士的杖尖': 3 } },
+  quiv_abyss:   { slot: 'shield', sub: 'quiver', n: '裂鏡魔石箭袋', fixed: { def: 48, crit: 0.09, critDmg: 0.44, armorPen: 0.22 }, cost: 28000000, b: 26, src: 'craft', need: { '虛空蝠的翼膜': 5, '裂鏡人的鏡片': 4 } },
+  tome_star:    { slot: 'shield', sub: 'tome',   n: '觀星者原典', fixed: { def: 96, magPct: 0.42, mpPct: 0.36, mpRegen: 0.012 }, cost: 62000000, b: 33, src: 'craft', need: { '觀星者的星盤': 4, '隕核的碎片': 1 } },
+  quiv_star:    { slot: 'shield', sub: 'quiver', n: '流星魔石箭袋', fixed: { def: 80, crit: 0.11, critDmg: 0.54, armorPen: 0.26 }, cost: 62000000, b: 33, src: 'craft', need: { '星屑獸的星砂': 5, '熔星蛇的焰鱗': 3 } },
 });
 for (const [k, g] of Object.entries(GEAR)) { g.k = k; g.sub = g.sub || ''; g.b = g.b || bandOfCost(g.cost); g.need = g.need || null; }
 // 移動：每層要走幾秒（回地面、下樓都要走）。2026-12-09：15→8→2（掛機少等）

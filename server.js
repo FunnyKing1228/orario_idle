@@ -157,7 +157,9 @@ const CATALOG = { t: 'cat',
     const o = {}; for (const [k, dr] of Object.entries(D.DROPS)) { if (!fl[k]) continue; for (const x of dr) { const n = x[0] || x.n; o[n] = [...(o[n] || []), ...fl[k]]; } }
     return Object.fromEntries(Object.entries(o).map(([n, a]) => { const lo = Math.min(...a), hi = Math.max(...a); return [n, lo === hi ? `B${lo}` : `B${lo}–${hi}`]; }));
   })(),
-  rmat: D.RMAT, affSlots: Object.fromEntries(Object.entries(I.AFFIX).map(([k, a]) => [k, a.slots])) };
+  rmat: D.RMAT, affSlots: Object.fromEntries(Object.entries(I.AFFIX).map(([k, a]) => [k, a.slots])),
+  soulMarks: Object.fromEntries(Object.entries(I.SOUL_MARKS).map(([k, M]) => [k, { k, n: M.n, lord: M.lord, slots: M.slots, need: M.need, cost: M.cost, d: M.d }])),
+  offhand: I.OFFHAND_T };
 function setOnline(key) {
   const c = world.chars[key]; if (!c) return;
   const on = [...socks].some((s) => s.key === key);
@@ -275,7 +277,7 @@ function command(c, m) {
     case 'sell': return inTown ? E.sellAll(c, ['stones', 'mats', 'all'].includes(m.what) ? m.what : 'all') : '要回到地面才能換錢。';
     case 'sellmat': return inTown ? E.sellMat(c, String(m.n)) : '要回到地面才能賣素材。';
     case 'buygear': return inTown ? E.buyGear(c, String(m.k)) : '要回到地面才能買東西。';
-    case 'craft': return inTown ? E.craftGear(c, String(m.k), String(m.q || 'plain'), Array.isArray(m.p) ? m.p.map(String).slice(0, 3) : null) : '要回到地面才能找鐵匠。';
+    case 'craft': return inTown ? E.craftGear(c, String(m.k), String(m.q || 'plain'), Array.isArray(m.p) ? m.p.map(String).slice(0, 3) : null, m.form ? String(m.form) : null) : '要回到地面才能找鐵匠。';
     case 'sellitem': return inTown ? E.sellItem(c, String(m.id)) : '要回到地面才能賣裝備。';
     case 'selljunk': return inTown ? E.sellJunk(c, m.qs, m.ids) : '要回到地面才能賣裝備。';
     case 'equip': return E.equip(c, String(m.id));
@@ -286,6 +288,7 @@ function command(c, m) {
     case 'filter': return E.setFilter(c, m);
     case 'enhance': return inTown ? E.enhance(c, String(m.id), String(m.dir), m.n, m.b) : '要回到地面才能去工坊。';
     case 'stone': return inTown ? E.useStone(c, String(m.id), String(m.k), m.li) : '要回到地面才能去工坊。';
+    case 'engrave': return inTown ? E.engrave(c, String(m.id), String(m.k)) : '要回到地面才能去工坊銘刻。';
     case 'quest': return inTown ? E.claimQuest(c) : '要回到地面才能去公會。';
     case 'talent': return E.learnTalent(c, String(m.k));
     case 'talreset': return inTown ? E.resetTalent(c) : '要回到地面才能重置天賦。';

@@ -44,13 +44,18 @@ const WEAPON_T = {
 // atkK／fx：B19 起掉落的型才有這些差異（攻擊少一點、換一個小特色；沒有負屬性）；B1–18 的掉落只換名字（紅線：數值照舊）。
 // re：商店、訂做的裝備照名字歸到哪一型（數值照表上寫的）
 const WFORM = {
-  dagger: [{ k: 'dag', n: '短刀' }, { k: 'twin', n: '雙刀', atkK: .9, fx: { speedPct: .05 }, re: /雙/ }, { k: 'stil', n: '刺刀', atkK: .9, fx: { crit: .04 }, re: /刺|影刃/ }],
-  sword:  [{ k: 'blade', n: '單手劍' }, { k: 'rapier', n: '細劍', atkK: .88, fx: { speedPct: .03, dex: 3 }, re: /細劍|刺劍/ }, { k: 'saber', n: '彎刀', atkK: .92, fx: { crit: .03 }, re: /彎刀|刀$/ }],
-  heavy:  [{ k: 'gs', n: '大劍' }, { k: 'axe', n: '戰斧', atkK: .93, fx: { crit: .04 }, re: /斧/ }, { k: 'maul', n: '戰鎚', atkK: .92, fx: { armorPen: .08 }, re: /鎚|錘/ }],
-  spear:  [{ k: 'lance', n: '長槍' }, { k: 'halb', n: '戟', atkK: .92, fx: { aoeDmg: .1 }, re: /戟/ }, { k: 'pike', n: '長矛', atkK: .94, fx: { dex: 4 }, re: /矛/ }],
-  bow:    [{ k: 'bow', n: '弓' }, { k: 'short', n: '短弓', atkK: .9, fx: { speedPct: .05 }, re: /短弓/ }, { k: 'long', n: '長弓', atkK: .92, fx: { crit: .03 }, re: /長弓|翼弓/ }],
-  fist:   [{ k: 'glove', n: '拳套' }, { k: 'knuck', n: '指虎', atkK: .9, fx: { crit: .04 }, re: /指虎|纏手/ }, { k: 'claw', n: '爪刃', atkK: .92, fx: { armorPen: .08 }, re: /爪/ }],
-  staff:  [{ k: 'rod', n: '法杖' }, { k: 'wand', n: '短杖', atkK: .9, fx: { speedPct: .05 }, re: /短杖/ }, { k: 'long', n: '長杖', atkK: .9, fx: { mpPct: .08 }, re: /長杖|骨杖/ }],
+  dagger: [{ k: 'dag', n: '短刀' }, { k: 'twin', n: '雙刀', atkK: .9, fx: { speedPct: .05 }, re: /雙/ }, { k: 'stil', n: '刺刀', atkK: .9, fx: { crit: .04 }, re: /刺|影刃/ }, { k: 'katar', n: '拳刃', atkK: .91, fx: { critDmg: .18 }, re: /拳刃/ }],
+  sword:  [{ k: 'blade', n: '單手劍' }, { k: 'rapier', n: '細劍', atkK: .88, fx: { speedPct: .03, dex: 3 }, re: /細劍|刺劍/ }, { k: 'saber', n: '彎刀', atkK: .92, fx: { crit: .03 }, re: /彎刀|刀$/ }, { k: 'katana', n: '太刀', atkK: .93, fx: { crit: .03, critDmg: .16 }, re: /太刀/ }],
+  heavy:  [{ k: 'gs', n: '大劍' }, { k: 'axe', n: '戰斧', atkK: .93, fx: { crit: .04 }, re: /斧/ }, { k: 'maul', n: '戰鎚', atkK: .92, fx: { armorPen: .08 }, re: /鎚|錘/ }, { k: 'scythe', n: '戰鐮', atkK: .91, fx: { armorPen: .1, leech: .02 }, re: /鐮/ }],
+  spear:  [{ k: 'lance', n: '長槍' }, { k: 'halb', n: '戟', atkK: .92, fx: { aoeDmg: .1 }, re: /戟/ }, { k: 'pike', n: '長矛', atkK: .94, fx: { dex: 4 }, re: /矛/ }, { k: 'twin', n: '雙頭槍', atkK: .9, fx: { speedPct: .06, crit: .02 }, re: /雙頭槍/ }],
+  bow:    [{ k: 'bow', n: '弓' }, { k: 'short', n: '短弓', atkK: .9, fx: { speedPct: .05 }, re: /短弓/ }, { k: 'long', n: '長弓', atkK: .92, fx: { crit: .03 }, re: /長弓|翼弓/ }, { k: 'xbow', n: '連弩', atkK: .91, fx: { armorPen: .1, speedPct: .03 }, re: /弩/ }],
+  fist:   [{ k: 'glove', n: '拳套' }, { k: 'knuck', n: '指虎', atkK: .9, fx: { crit: .04 }, re: /指虎|纏手/ }, { k: 'claw', n: '爪刃', atkK: .92, fx: { armorPen: .08 }, re: /爪/ }, { k: 'cestus', n: '鐵凱臂甲', atkK: .93, fx: { defPct: .06, hpPct: .05 }, re: /臂甲/ }],
+  staff:  [{ k: 'rod', n: '法杖' }, { k: 'wand', n: '短杖', atkK: .9, fx: { speedPct: .05 }, re: /短杖/ }, { k: 'long', n: '長杖', atkK: .9, fx: { mpPct: .08 }, re: /長杖|骨杖/ }, { k: 'astro', n: '星象儀杖', atkK: .92, fx: { magPct: .08, crit: .03 }, re: /星象/ }],
+};
+// 職業專屬副手（放在 shield 欄，B19 起混入掉落，也可工坊打造；法師配魔導書、弓手配魔石箭袋）
+const OFFHAND_T = {
+  tome:   { noun: '魔導書', req: 'staff', d: '法師專屬副手：大幅強化魔力、精神力與詠唱節奏（詠唱時間 −12%）。' },
+  quiver: { noun: '魔石箭袋', req: 'bow', d: '弓手專屬副手：強化暴傷與破甲，普攻有 28% 機率追加一發魔石連射箭。' },
 };
 const formsOf = (sub) => WFORM[sub] || [];
 const formOf = (it) => formsOf(it.sub).find((F) => F.k === it.form) || formsOf(it.sub)[0] || null;
@@ -58,8 +63,12 @@ const formOf = (it) => formsOf(it.sub).find((F) => F.k === it.form) || formsOf(i
 const formByName = (sub, n) => { const L = formsOf(sub); return (L.find((F) => F.re && F.re.test(n)) || L[0] || {}).k || ''; };
 // 不吃亂數的雜湊（B1–18 用：不能改變掉落的亂數順序）
 const hashS = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
-// 隨機掉落的武器種類：法杖／弓／拳從 B19 起才混進來（B1–18 的掉落照舊，紅線）；前期靠商店和訂做
-const DROP_SUBS = (slot, f) => slot === 'weapon' && !(f >= 19) ? Object.keys(WEAPON_T).filter((k) => k !== 'staff' && k !== 'bow' && k !== 'fist') : subsOf(slot);
+// 隨機掉落的武器／副手種類：法杖／弓／拳／魔導書／魔石箭袋從 B19 起才混進來（B1–18 的掉落照舊，紅線）
+const DROP_SUBS = (slot, f) => {
+  if (slot === 'weapon' && !(f >= 19)) return Object.keys(WEAPON_T).filter((k) => k !== 'staff' && k !== 'bow' && k !== 'fist');
+  if (slot === 'shield') return f >= 19 ? ['', 'tome', 'quiver'] : [''];
+  return subsOf(slot);
+};
 const W_ATK = [0, 4, 7, 11, 16, 22, 30, 40, 52]; for (let b = 9; b <= 35; b++) W_ATK[b] = Math.round(W_ATK[b - 1] * 1.12); // 帶 9 以後每帶 ×1.12（無圖到 B60＝帶 29）
 const ARMOR_T = {
   heavy: { noun: '板甲', def: 1, spd: -.06 },
@@ -75,7 +84,10 @@ function baseStats(slot, sub, b) {
 function rawBase(slot, sub, b) {
   switch (slot) {
     case 'weapon': { const t = WEAPON_T[sub]; return { atk: Math.round(W_ATK[b] * t.atk), ...(t.spd ? { speedPct: t.spd } : {}), ...(t.crit ? { crit: t.crit } : {}), ...(t.dex ? { dex: t.dex } : {}), ...(t.mag ? { magPct: Math.round((.04 + .012 * b) * 1000) / 1000, mpPct: Math.round((.04 + .008 * b) * 1000) / 1000 } : {}) }; } // bow：crit／dex 已在 WEAPON_T
-    case 'shield': return { def: Math.round(A_DEF[b] * .5 * 10) / 10, block: .04 + .01 * Math.min(b, 12), speedPct: -.06 };
+    case 'shield':
+      if (sub === 'tome') return { def: Math.round(A_DEF[b] * .25 * 10) / 10, magPct: Math.round((.06 + .012 * Math.min(b, 18)) * 1000) / 1000, mpPct: Math.round((.08 + .01 * Math.min(b, 18)) * 1000) / 1000, mpRegen: Math.round((.004 + .0005 * Math.min(b, 12)) * 10000) / 10000 };
+      if (sub === 'quiver') return { def: Math.round(A_DEF[b] * .2 * 10) / 10, crit: Math.round((.03 + .004 * Math.min(b, 12)) * 1000) / 1000, critDmg: Math.round((.14 + .015 * Math.min(b, 18)) * 1000) / 1000, armorPen: Math.round((.06 + .01 * Math.min(b, 16)) * 1000) / 1000 };
+      return { def: Math.round(A_DEF[b] * .5 * 10) / 10, block: .04 + .01 * Math.min(b, 12), speedPct: -.06 };
     case 'armor': { const t = ARMOR_T[sub]; return { def: Math.round(A_DEF[b] * t.def * 10) / 10, ...(t.spd ? { speedPct: t.spd } : {}), ...(t.evade ? { evade: t.evade } : {}) }; }
     case 'head': return { def: Math.round(A_DEF[b] * .3 * 10) / 10, hp: 4 * b };
     case 'hands': return { atk: Math.max(1, Math.round(W_ATK[b] * .15)) };
@@ -89,6 +101,7 @@ function rawBase(slot, sub, b) {
 function baseName(slot, sub, b) {
   if (slot === 'weapon') return BAND_PRE[b] + WEAPON_T[sub].noun;
   if (slot === 'armor') return BAND_PRE[b] + ARMOR_T[sub].noun;
+  if (slot === 'shield' && OFFHAND_T[sub]) return BAND_PRE[b] + OFFHAND_T[sub].noun;
   const noun = { shield: '盾', head: '頭盔', hands: '手套', feet: '靴', neck: '項鍊', ear: '耳環', ring: '戒指' }[slot];
   return (ACC.has(slot) ? ACC_PRE[b] : BAND_PRE[b]) + noun;
 }
@@ -217,6 +230,63 @@ const PASSIVE = {
   giant2: { n: '深層巨眼', d: '對強化種、稀有怪、樓層主傷害 +55%，受到它們的傷害 -30%。', up: '輸出 +40%→+55%；減傷 20%→30%' },
   scale:  { n: '逆鱗', d: '被打中的傷害會存起來，下一次長槍刺中時把存的 ×2 一起打出去（最多存最大 HP 的 1.5 倍）。' },
   scale2: { n: '深層逆鱗', d: '被打中的傷害會存起來，下一次長槍刺中時把存的 ×2.5 一起打出去（最多存最大 HP 的 2 倍）。', up: '釋放 ×2→×2.5；上限 1.5→2 倍最大 HP' },
+  // 2026-12-12：八種全新流派被動（補齊法師／弓／拳／控場／吸血／盾坦／縮 CD，大幅減少神匠重複撞車）
+  echo:   { n: '魔導殘響', d: '施放攻擊魔法時有 22% 機率迸發免費殘響，立即再打出 45% 魔攻追擊。' },
+  echo2:  { n: '深層魔導殘響', d: '施放攻擊魔法時有 35% 機率迸發免費殘響，立即再打出 65% 魔攻追擊。', up: '觸發 22%→35%；殘響威力 45%→65%' },
+  mana:   { n: '秘銀魔源', d: '擊殺回復 8% 最大精神力；精神力高於 60% 時魔法威力 +18%。' },
+  mana2:  { n: '深層魔源', d: '擊殺回復 14% 最大精神力；精神力高於 50% 時魔法威力 +28%。', up: '回魔 8%→14%；魔威 +18%→+28%（門檻 50%）' },
+  pierce: { n: '貫星鷹眼', d: '攻擊無視飛行與迷霧的閃避懲罰；暴擊時額外無視 25% 防禦、暴傷 +20%。' },
+  pierce2:{ n: '深層鷹眼', d: '攻擊無視飛行與迷霧的閃避懲罰；暴擊時額外無視 40% 防禦、暴傷 +35%。', up: '暴擊破甲 25%→40%；暴傷 +20%→+35%' },
+  combo:  { n: '連環崩勁', d: '每次命中疊加勁力（每層傷害 +4%，最多 8 層），疊滿時震碎敵人護甲 4 秒。' },
+  combo2: { n: '深層崩勁', d: '每次命中疊加勁力（每層傷害 +6%，最多 8 層），疊滿時震碎敵人護甲 6 秒。', up: '每層 +4%→+6%；破甲 4→6 秒' },
+  chrono: { n: '時間沙漏', d: '每次擊殺或閃避成功時，所有武技冷卻縮短 1.2 秒。' },
+  chrono2:{ n: '深層沙漏', d: '每次擊殺或閃避成功時，所有武技冷卻縮短 2.0 秒。', up: '縮短冷卻 1.2→2.0 秒' },
+  frost:  { n: '霜結領域', d: '暴擊時以寒氣緩速敵人 5 秒；對緩速或冰凍中的敵人傷害 +18%。' },
+  frost2: { n: '深層霜域', d: '暴擊時以寒氣緩速敵人 7 秒；對緩速或冰凍中的敵人傷害 +28%。', up: '緩速 5→7 秒；增傷 +18%→+28%' },
+  blood:  { n: '血誓護壁', d: '每次攻擊回復造成傷害 4% 的生命（單下上限 6% 最大 HP）；HP 低於 40% 時吸取量翻倍。' },
+  blood2: { n: '深層血壁', d: '每次攻擊回復造成傷害 6.5% 的生命（單下上限 9% 最大 HP）；HP 低於 50% 時吸取量翻倍。', up: '吸取 4%→6.5%；低血門檻 40%→50%' },
+  warden: { n: '聖壁守護', d: '每次格擋回復 3% 最大生命，並獲得 3 秒堅壁（額外減傷 12%）。' },
+  warden2:{ n: '深層聖壁', d: '每次格擋回復 5% 最大生命，並獲得 4 秒堅壁（額外減傷 18%）。', up: '回血 3%→5%；減傷 12%→18%' },
+};
+
+// ---------------- 樓層主靈魂銘刻（工坊消耗樓層主素材替裝備刻上附魔銘文，隨時可更換）----------------
+const SOUL_MARKS = {
+  goliath: {
+    n: '歌利亞之壁', lord: '歌利亞', slots: ['armor', 'shield', 'head', 'feet', 'neck'],
+    need: { '歌利亞的魔石碎片': 3 }, cost: 15000,
+    fx: { hpPct: .06, defPct: .05 },
+    d: 'HP +6%、防禦 +5%；格擋成功時回復 2.5% 最大生命。',
+  },
+  amphis: {
+    n: '雙頭蛇毒牙', lord: '雙頭水蛇', slots: ['weapon', 'hands', 'ring'],
+    need: { '雙頭水蛇的鱗': 3 }, cost: 40000,
+    fx: { atkPct: .06, magPct: .06 },
+    d: '攻擊與魔威 +6%；命中時有 28% 機率賦予猛毒 5 秒。',
+  },
+  udaeus: {
+    n: '黑王殘鋒', lord: '黑骸骨巨人', slots: ['weapon', 'hands', 'ring'],
+    need: { '黑骸骨巨人的骨': 3 }, cost: 100000,
+    fx: { armorPen: .08, critDmg: .12 },
+    d: '無視防禦 +8%、暴傷 +12%；對 HP 低於 35% 的敵人傷害再 +12%。',
+  },
+  balor: {
+    n: '獨眼灼瞳', lord: '獨眼巨魔', slots: ['weapon', 'head', 'neck'],
+    need: { '獨眼巨魔的角': 3 }, cost: 250000,
+    fx: { atkPct: .08, crit: .03 },
+    d: '攻擊 +8%、暴擊 +3%；對強化種／稀有怪／樓層主傷害再 +12%。',
+  },
+  voidgaze: {
+    n: '深淵虹膜', lord: '深淵之瞳', slots: ['weapon', 'shield', 'ear', 'neck'],
+    need: { '深淵之瞳的外殼': 3 }, cost: 500000,
+    fx: { magPct: .10, mpPct: .10, evade: .02 },
+    d: '魔威 +10%、精神力上限 +10%、迴避 +2%；命中或施法有 20% 機率回復 5% 精神力。',
+  },
+  fallstar: {
+    n: '墜星餘輝', lord: '墜星龍', slots: SLOTS,
+    need: { '墜星龍的逆鱗': 2 }, cost: 1000000,
+    fx: { atkPct: .10, magPct: .10, hpPct: .08, critDmg: .15 },
+    d: '攻擊／魔威 +10%、HP +8%、暴傷 +15%；暴擊時降下星火追加 15% 傷害。',
+  },
 };
 
 // ---------------- 名品：每層一件，固定的屬性（像 SAO 的每層名品）----------------
@@ -242,51 +312,51 @@ const NAMED = [
   { f: 24, slot: 'ear', n: '食料庫的蟲笛', pas: 'lure', d: '吹一下，週遭的蟲就會圍過來——連稀有的也會。', fixed: { lure: .12, val: .1 } },
   { f: 25, slot: 'weapon', sub: 'spear', n: '上游的魚叉', pas: 'scale', d: '瀑布上游漁人用的魚叉，尖端還帶著水氣。', fixed: { atkPct: .14, crit: .04 } },
   { f: 26, slot: 'neck', n: '水都的貝殼', pas: 'tide', d: '水之都的人魚留下的貝殼墜飾，被打一下就蓄一層浪。', fixed: { hpPct: .1, regenPct: .004 } },
-  { f: 27, slot: 'weapon', sub: 'sword', n: '雙頭水蛇的鱗劍', pas: 'tide', d: '用水蛇的鱗一片片疊成的劍，被打得越兇，刀身越亮。', fixed: { atkPct: .16, regenPct: .004 } },
+  { f: 27, slot: 'weapon', sub: 'sword', n: '雙頭水蛇的鱗劍', pas: 'blood', d: '用水蛇的鱗一片片疊成的劍，傷口會反過來滋養劍主。', fixed: { atkPct: .16, regenPct: .004 } },
   { f: 28, slot: 'weapon', sub: 'dagger', n: '黑曜石短匕', pas: 'shadow', d: '黑曜谷挖出的黑玻璃，磨成幾乎看不見的刃。', fixed: { crit: .07, armorPen: .15 } },
   { f: 29, slot: 'head', n: '熔岩裂谷的頭盔', pas: 'ember', d: '盔簷還燙著，暴擊時火星會濺到旁邊。', fixed: { hpPct: .1, critDmg: .2 } },
   { f: 30, slot: 'shield', n: '石像鬼的翼盾', pas: 'guard', d: '石像鬼折斷的翼膜繃在盾框上，擋下的力會還回去。', fixed: { block: .12, defPct: .1 } },
-  { f: 31, slot: 'ring', n: '晶石荒野的指環', pas: 'mirror', d: '戒面是一小片會反光的晶石。', fixed: { atkPct: .08, evade: .03 } },
-  { f: 32, slot: 'feet', n: '晶石峽谷的踏靴', pas: 'first', d: '靴底嵌著碎晶，一有動靜就先踩出去。', fixed: { speedPct: .06, travel: .1 } },
+  { f: 31, slot: 'ring', n: '晶石荒野的指環', pas: 'mana', d: '戒面是一小片會吸納魔力的晶石，戰得越久魔源越清澈。', fixed: { magPct: .1, mpPct: .08 } },
+  { f: 32, slot: 'feet', n: '晶石峽谷的踏靴', pas: 'chrono', d: '靴底嵌著碎晶，每一步都像把時間往前撥了一格。', fixed: { speedPct: .06, travel: .1 } },
   { f: 33, slot: 'shield', n: '晶石荒野的鏡盾', pas: 'mirror', d: '整塊晶石磨成的盾，映出來的影子會反咬回去。', fixed: { block: .1, defPct: .12 } },
   { f: 34, slot: 'hands', n: '骸骨迴廊的骨爪', pas: 'reap', d: '套在手指上的指骨爪，收掉一隻會刮到旁邊。', fixed: { atkPct: .1, crit: .04 } },
   { f: 35, slot: 'armor', sub: 'heavy', n: '亡者之井的屍鎧', pas: 'shell', d: '從井裡撈起的鎧甲，還帶著陰冷的濕氣。', fixed: { defPct: .14, hp: 40 } },
-  { f: 36, slot: 'ear', n: '白宮前庭的耳骨', pas: 'king', d: '掛在耳垂上的一截耳骨，殺得越多越不想退。', fixed: { atkPct: .08, speedPct: .04 } },
+  { f: 36, slot: 'ear', n: '白宮前庭的耳骨', pas: 'mana', d: '掛在耳垂上的一截白石耳骨，聽得到地脈魔力流動的聲音。', fixed: { magPct: .08, mpPct: .08 } },
   { f: 37, slot: 'ring', n: '黑骸骨的指骨', pas: 'reap', d: '白宮之主留下的一節指骨，套在手上冷得發痛。', fixed: { atkPct: .12, speedPct: .05 } },
   { f: 38, slot: 'weapon', sub: 'sword', n: '熔岩之河的焰刃', pas: 'ember', d: '刀身從熔岩河撈起來時還在燒。', fixed: { atkPct: .15, critDmg: .25 } },
   { f: 39, slot: 'neck', n: '火山洞的火鳥羽', pas: 'rage', d: '火鳥的尾羽編成的墜飾，血越少跳得越快。', fixed: { hpPct: .08, speedPct: .05 } },
-  { f: 40, slot: 'feet', n: '灰燼平原的行靴', pas: 'first', d: '踩過尚未冷卻的灰燼，新怪一出現就先踩上去。', fixed: { travel: .12, evade: .05 } },
-  { f: 41, slot: 'hands', n: '熔岩瀑布的隔热手套', pas: 'tide', d: '耐熱的厚手套，被燙一下反而握得更緊。', fixed: { atkPct: .09, hpPct: .06 } },
-  { f: 42, slot: 'armor', sub: 'light', n: '冰原的霜裘', pas: 'shell', d: '霜狼皮縫成的厚裘，凍得刀都切不深。', fixed: { defPct: .1, evade: .04 } },
-  { f: 43, slot: 'weapon', sub: 'heavy', n: '冰河的霜巨劍', pas: 'ember', d: '冰河裡挖出的巨劍，刃口結霜；暴擊時碎冰濺到旁邊的怪。', fixed: { atkPct: .2, critDmg: .3 } },
-  { f: 44, slot: 'ring', n: '冰之迴廊的凍戒', pas: 'mirror', d: '戒圈結了一層永不融化的霜。', fixed: { defPct: .08, hpPct: .08 } },
+  { f: 40, slot: 'feet', n: '灰燼平原的行靴', pas: 'chrono', d: '踩過灰燼的長靴，連招之間的空檔短得幾乎看不見。', fixed: { travel: .12, evade: .05 } },
+  { f: 41, slot: 'hands', n: '熔岩瀑布的隔熱手套', pas: 'tide', d: '耐熱的厚手套，被燙一下反而握得更緊。', fixed: { atkPct: .09, hpPct: .06 } },
+  { f: 42, slot: 'armor', sub: 'light', n: '冰原的霜裘', pas: 'frost', d: '霜狼皮縫成的厚裘，帶著冰原徹骨的寒氣。', fixed: { defPct: .1, evade: .04 } },
+  { f: 43, slot: 'weapon', sub: 'heavy', n: '冰河的霜巨劍', pas: 'frost', d: '冰河裡挖出的巨劍，刃口結霜；暴擊時凍霧鎖住獵物。', fixed: { atkPct: .2, critDmg: .3 } },
+  { f: 44, slot: 'ring', n: '冰之迴廊的凍戒', pas: 'frost', d: '戒圈結了一層永不融化的霜，讓逼近的魔物步履沉重。', fixed: { defPct: .08, hpPct: .08 } },
   { f: 45, slot: 'weapon', sub: 'spear', n: '凍土的冰槍', pas: 'scale', d: '槍尖是一根永久凍土裡挖出的冰錐。', fixed: { atkPct: .16, crit: .05 } },
   { f: 46, slot: 'head', n: '闇之森的蛾冠', pas: 'ambush', d: '夜蛾的觸角編成的冠，專偷還沒醒過來的獵物。', fixed: { crit: .06, critDmg: .2 } },
   { f: 47, slot: 'weapon', sub: 'dagger', n: '闇森深處的牙匕', pas: 'shadow', d: '食人樹的尖牙磨成的短刀，影子也會跟著咬。', fixed: { atkPct: .12, crit: .06 } },
-  { f: 48, slot: 'shield', n: '荒野入口的骨盾', pas: 'guard', d: '入口處堆著的巨獸肩胛骨，擋得住也還得回去。', fixed: { block: .11, hpPct: .08 } },
+  { f: 48, slot: 'shield', n: '荒野入口的骨盾', pas: 'warden', d: '入口處堆著的巨獸肩胛骨，每一次格擋都穩住呼吸。', fixed: { block: .11, hpPct: .08 } },
   { f: 49, slot: 'neck', n: '獨眼巨魔的眼', pas: 'giant', d: '摩伊特拉的獨眼巨魔留下的眼珠，一直盯著最大的獵物。', fixed: { hpPct: .12, atkPct: .1 } },
   { f: 50, slot: 'ear', n: '營地的歸途耳環', pas: 'lure', d: '深層營地匠人敲的耳環，戴著就容易碰上稀奇的傢伙。', fixed: { lure: .1, val: .12 } },
   // 無圖地帶 B51–60（地圖到 B50 為止；以下是公會沒有名字的地方）
   { f: 51, slot: 'feet', n: '無圖的第一步', pas: 'first', d: '踏出深層營地之後撿到的靴子。靴底還沒有別人的腳印。', fixed: { travel: .12, evade: .05 } },
   { f: 52, slot: 'shield', n: '裂鏡碎片盾', pas: 'mirror', d: '鏡廊碎掉的一片，擋下來的力會照原樣還回去。', fixed: { block: .12, defPct: .1 } },
   { f: 53, slot: 'ear', n: '低語井的耳塞', pas: 'king', d: '塞上之後聽不見回聲——也聽不見自己想退的念頭。', fixed: { atkPct: .1, speedPct: .05 } },
-  { f: 54, slot: 'hands', n: '空洞兵的護手', pas: 'shell', d: '空殼套在手上，意外地合身。', fixed: { defPct: .1, hpPct: .08 } },
-  { f: 55, slot: 'weapon', sub: 'dagger', n: '迷宮底的殘響刃', pas: 'shadow', d: '刀身會多出一截聽不見的刃。', fixed: { atkPct: .14, crit: .07 } },
-  { f: 56, slot: 'neck', n: '裂縫邊的紫晶墜', pas: 'tide', d: '貼著胸口的紫晶會跟著裂縫一起跳。', fixed: { hpPct: .1, regenPct: .005 } },
-  { f: 57, slot: 'weapon', sub: 'bow', n: '虛空側廊的無聲弓', pas: 'ambush', d: '弦振的時候沒有聲音，第一箭特別狠。', fixed: { atkPct: .12, crit: .06, critDmg: .25 } },
+  { f: 54, slot: 'hands', n: '空洞兵的護手', pas: 'combo', d: '空殼套在手上，出拳連擊的勁道一重疊過一重。', fixed: { atkPct: .1, hpPct: .08 } },
+  { f: 55, slot: 'weapon', sub: 'dagger', n: '迷宮底的殘響刃', pas: 'blood', d: '暗紅色的短刀，每一次斬擊都吸取敵人的生機。', fixed: { atkPct: .14, crit: .07 } },
+  { f: 56, slot: 'neck', n: '裂縫邊的紫晶墜', pas: 'echo', d: '貼著胸口的紫晶會共鳴魔力，讓咒文在空氣中再度迴響。', fixed: { magPct: .1, mpPct: .1, hpPct: .08 } },
+  { f: 57, slot: 'weapon', sub: 'bow', n: '虛空側廊的無聲弓', pas: 'pierce', d: '弦振無聲，箭矢貫穿迷霧與裝甲直指要害。', fixed: { atkPct: .12, crit: .06, critDmg: .25 } },
   { f: 58, slot: 'armor', sub: 'heavy', n: '紫晶殿的板甲', pas: 'shell', d: '整塊紫晶挖空做成的鎧，重，但縫打不穿。', fixed: { defPct: .14, hpPct: .1 } },
   { f: 59, slot: 'ring', n: '地核外緣的熱戒', pas: 'ember', d: '戒圈燙手，暴擊時火星會濺到旁邊。', fixed: { atkPct: .12, critDmg: .28 } },
-  { f: 60, slot: 'weapon', sub: 'staff', n: '深淵之瞳的凝視', pas: 'giant', d: '杖頂嵌著一小片虹膜。它看著最大的獵物。', fixed: { atkPct: .15, magPct: .12, hpPct: .08 } },
+  { f: 60, slot: 'weapon', sub: 'staff', n: '深淵之瞳的凝視', pas: 'echo', d: '杖頂嵌著一小片虹膜，詠唱結束後魔力會在深淵中迴響。', fixed: { atkPct: .15, magPct: .14, mpPct: .1 } },
   // 沉鐘古城 B61–65、墜星之淵 B66–70
-  { f: 61, slot: 'head', n: '溺城衛兵的盔', pas: 'shell', d: '盔裡還積著水。戴上去，冷得腦袋發清。', fixed: { defPct: .1, hpPct: .1 } },
-  { f: 62, slot: 'hands', n: '市集秤手的手套', pas: 'exec', d: '秤了幾百年的東西，最懂什麼時候該收。', fixed: { atkPct: .1, critDmg: .25 } },
-  { f: 63, slot: 'ear', n: '鐘樓的小鈴', pas: 'first', d: '掛在耳邊。一有東西醒來，它先響。', fixed: { speedPct: .06, evade: .04 } },
+  { f: 61, slot: 'head', n: '溺城衛兵的盔', pas: 'warden', d: '盔裡還凝著古城的水霧，舉盾抵禦時護佑全身。', fixed: { defPct: .1, hpPct: .1 } },
+  { f: 62, slot: 'hands', n: '市集秤手的手套', pas: 'combo', d: '精準拿捏每一分力道，連擊越打越重。', fixed: { atkPct: .1, critDmg: .25 } },
+  { f: 63, slot: 'ear', n: '鐘樓的小鈴', pas: 'chrono', d: '掛在耳邊的古城小鈴，每清脆一響就撥快武技的節拍。', fixed: { speedPct: .06, evade: .04 } },
   { f: 64, slot: 'shield', n: '墓園的棺蓋盾', pas: 'guard', d: '一整片棺蓋。擋得住，也砸得回去。', fixed: { block: .13, defPct: .1 } },
   { f: 65, slot: 'weapon', sub: 'sword', n: '大聖堂的斷劍', pas: 'reap', d: '祭壇上供著的劍，斷了一截還是很利。', fixed: { atkPct: .16, crit: .06 } },
   { f: 66, slot: 'feet', n: '坑緣的焦靴', pas: 'first', d: '靴底燒焦了，踩在燙地上也不會停。', fixed: { travel: .12, speedPct: .05 } },
-  { f: 67, slot: 'neck', n: '星砂沙漏', pas: 'tide', d: '沙漏裡的星砂不會落完。挨一下，就多亮一點。', fixed: { hpPct: .12, regenPct: .005 } },
+  { f: 67, slot: 'neck', n: '星砂沙漏', pas: 'chrono', d: '沙漏裡的星砂永不落盡，讓招式冷卻如流沙般飛逝。', fixed: { hpPct: .12, regenPct: .005 } },
   { f: 68, slot: 'weapon', sub: 'fist', n: '隕鐵林的鐵拳', pas: 'quake', d: '從燒紅的鐵柱上敲下來的拳套，一拳震到旁邊。', fixed: { atkPct: .16, aoeDmg: .3 } },
-  { f: 69, slot: 'ring', n: '觀星者的指環', pas: 'mirror', d: '戒面刻著星圖。打過來的東西，會照著星圖彈回去。', fixed: { atkPct: .1, evade: .04 } },
+  { f: 69, slot: 'ring', n: '觀星者的指環', pas: 'pierce', d: '戒面刻著星圖，指引每一記暴擊貫穿敵人的破綻。', fixed: { atkPct: .1, crit: .04, critDmg: .2 } },
   { f: 70, slot: 'weapon', sub: 'heavy', n: '墜星', pas: 'giant', d: '星核旁邊插著的一把劍，劍身是那顆星的碎片。', fixed: { atkPct: .2, critDmg: .3, hpPct: .08 } },
 ];
 
@@ -512,6 +582,7 @@ function itemStats(it) {
   for (const [d, n] of Object.entries(it.enh || {})) { const D = ENH_DIR[d]; o[D.s] = (o[D.s] || 0) + D.v * n; }
   const sp = MILE_SP[it.slot === 'weapon' ? 'weapon' : ACC.has(it.slot) ? 'acc' : 'armor'];
   for (let i = 0; i < mileOf(it); i++) o[sp[i][0]] = (o[sp[i][0]] || 0) + sp[i][1];
+  if (it.soul && SOUL_MARKS[it.soul]) for (const [k, v] of Object.entries(SOUL_MARKS[it.soul].fx || {})) o[k] = (o[k] || 0) + v;
   return o;
 }
 
@@ -538,7 +609,7 @@ function mythAffixBudget(it) {
 const namedAffixBudget = (it) => lineBudgetOf(it && it.lines, (it && it.band) || 1);
 
 module.exports = { rollLineOf, affOk, affAs,
-  SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, WFORM, formsOf, formOf, formByName, ARMOR_T, AFFIX, CATN, NAMED, mythDef,
+  SLOTS, SLOTN, ACC, QUALITY, QORDER, MAX_LINES, bandOf, WEAPON_T, WFORM, OFFHAND_T, SOUL_MARKS, formsOf, formOf, formByName, ARMOR_T, AFFIX, CATN, NAMED, mythDef,
   c1Fix, mythFix, makeItem, makeNamed, makeMythLines, rollDrop, priceOf, ENH_DIR, dirsOf, enhLimit, enhRate, enhCost, ENH_BAND_K, DEEP_DROP_K, breakRate,
   STONES, stoneBlock, applyStone, fmtStat, lineText, itemStats, baseStats, baseName, subsOf, DROP, newId, rollLines, fixedOf, PASSIVE, mileOf, mileView, MILE,
   MYTH_N, MYTH_LINE_K, MYTH_FIXED_K, MYTH_LINE_VER, mythAffixBudget, namedAffixBudget,
