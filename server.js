@@ -96,7 +96,8 @@ const handler = (req, res) => {
 };
 
 // ---------------- 連線 ----------------
-const wss = new WebSocketServer({ noServer: true });
+// 開啟 WebSocket perMessageDeflate 壓縮（JSON 可壓縮 85–90%，大幅降低 Tailscale 遠端頻寬與延遲）
+const wss = new WebSocketServer({ noServer: true, perMessageDeflate: { threshold: 1024 } });
 // HOST 可以用逗號列多個位址，例如 HOST=127.0.0.1,100.x.y.z：自己用 localhost＋token，朋友用 Tailscale
 const servers = String(HOST).split(',').map((h) => h.trim()).filter(Boolean).map((h) => {
   const sv = http.createServer(handler);
@@ -327,7 +328,11 @@ setInterval(() => {
   for (const c of Object.values(world.chars)) if (c.online) c.lastSeen = now;
   try { E.tick(world, now); } catch (e) { oops('tick', e); }
   try { H.run('worldTick', world, now); } catch (e) { oops('worldTick', e); }
-  for (const ws of socks) if (ws.key && (!ws.hid || (ws.hk = (ws.hk || 0) + 1) % 10 === 0)) { try { push(ws); } catch (e) { oops('push', e); } } // 一個人的畫面出錯，不影響其他人
+  for (const ws of socks) if (ws.key && (!ws.hid || (ws.hk = (ws.hk || 0) + 1) % 10 === 0)) {
+    // 遠端連線網路擁塞時跳過定期推播，避免舊幀堆出十幾秒延遲（指令回覆與重連仍立即送出）
+    if (ws.bufferedAmount > 128 * 1024) continue;
+    try { push(ws); } catch (e) { oops('push', e); }
+  } // 一個人的畫面出錯，不影響其他人
 }, E.TICK * 1000);
 
 for (const { h, sv } of servers) sv.listen(PORT, h, () => console.log(`歐拉麗・文字掛機版：http://${h}:${PORT}/  （存檔：${DATA_DIR}）`));

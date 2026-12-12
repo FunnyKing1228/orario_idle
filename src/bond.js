@@ -906,10 +906,10 @@ function viewVerOf(c) {
   const wdVer = (c.wd && c.wd.ver) || 0;
   const invVer = c.invVer || 0;
   const inTown = (c.loc && c.loc.town) ? 1 : 0;
-  let wVer = 0, day = 1;
-  try { wVer = (W().W && W().W.ver) || 0; day = curDay(); } catch (_) { /* */ }
+  let day = 1;
+  try { day = curDay(); } catch (_) { /* */ }
   const scSig = b.scene ? `${b.scene.kind}:${b.scene.step}:${(b.scene.lines || []).length}` : '0';
-  return `${b._ver || 0}:${wdVer}:${invVer}:${day}:${inTown}:${wVer}:${scSig}`;
+  return `${b._ver || 0}:${wdVer}:${invVer}:${day}:${inTown}:${scSig}`;
 }
 
 function buildView(c) {
@@ -976,7 +976,16 @@ function buildView(c) {
         keepsake: rec.keepsake || null,
       });
     }
-    npcs.sort((a, z) => (z.isLover ? 1 : 0) - (a.isLover ? 1 : 0) || z.aff - a.aff || z.runs - a.runs || z.lv - a.lv);
+    npcs.sort((a, z) => (z.isLover ? 1 : 0) - (a.isLover ? 1 : 0) || (z.isChild ? 1 : 0) - (a.isChild ? 1 : 0) || z.aff - a.aff || (z.coKills || 0) - (a.coKills || 0) || z.lv - a.lv);
+    // 超過 120 人時只保留戀人、孩子、實質互動過或高好感的前 120 名，避免千人老世界把封包膨脹到數百 KB
+    if (npcs.length > 120) {
+      const keep = [], rest = [];
+      for (const x of npcs) {
+        if (x.isLover || x.isChild || x.coKills > 0 || x.runs > 0 || (x.stories && x.stories.length) || x.keepsake || Object.values(x.gifts || {}).some(Boolean)) keep.push(x);
+        else rest.push(x);
+      }
+      npcs = keep.concat(rest.slice(0, Math.max(0, 120 - keep.length))).slice(0, 150);
+    }
   } catch (_) { /* */ }
 
   const lov = b.lover ? {
@@ -1032,9 +1041,9 @@ H.on('view', (c) => {
   let ps = PUSH_STATE.get(c);
   if (!ps) { ps = { ver: '', left: 0, tick: 0 }; PUSH_STATE.set(c, ps); }
   ps.tick++;
-  if (ps.ver !== full.ver) { ps.ver = full.ver; ps.left = 3; }
-  // 剛變動的前 3 次、對話劇場開啟中、或每 12 次才送完整名單；平常僅送極輕量摘要（~100 bytes）
-  if (ps.left > 0 || full.scene || ps.tick % 12 === 1) {
+  if (ps.ver !== full.ver) { ps.ver = full.ver; ps.left = 1; }
+  // 僅在變動、對話劇場開啟中或每 30 次（15 秒）送完整名單；平常僅送極輕量摘要（~150 bytes）
+  if (ps.left > 0 || full.scene || ps.tick % 30 === 1) {
     if (ps.left > 0) ps.left--;
     return { bond: full };
   }

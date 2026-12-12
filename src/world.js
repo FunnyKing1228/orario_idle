@@ -4045,23 +4045,25 @@ function partyKillGrow(c, m) {
   const f = (c.loc && c.loc.f) || 1;
   const strong = !!(m.elite || m.rare || m.k === 'mino');
   const boss = !!(m.boss || m.ext);
-  let dirty = false;
+  let major = false;
   for (const a of c.party.mem) {
     if (!a || a.ko || a.stu) continue;
     const n = npcById(String(a.id));
     if (!alive(n)) continue;
-    const rng = NPC_RANGE[clamp(n.lv || 1, 1, 7)] || [1, 7];
+    const lv0 = n.lv || 1;
+    const rng = NPC_RANGE[clamp(lv0, 1, 7)] || [1, 7];
     const floorK = f > rng[1] ? Math.min(2.4, 1 + (f - rng[1]) * 0.08) : (f < rng[0] ? Math.max(0.25, 1 - (rng[0] - f) * 0.08) : 1);
     const baseExc = boss ? 8 : strong ? 1.5 : 0.45;
     n.exc = (n.exc || 0) + baseExc * floorK;
-    if (f > (n.best || 1)) n.best = f;
+    if (f > (n.best || 1)) { n.best = f; major = true; }
     npcLevel(n);
+    if ((n.lv || 1) > lv0) major = true;
     affBit(c, n, boss ? 2 : strong ? 0.35 : 0.08, 4);
-    if (boss) npcGearGrow(n, 0.06, c);
-    else if (strong && rnd() < 0.18) npcGearGrow(n, 0.03, c);
-    dirty = true;
+    if (boss) { if (npcGearGrow(n, 0.06, c)) major = true; }
+    else if (strong && rnd() < 0.18) { if (npcGearGrow(n, 0.03, c)) major = true; }
   }
-  if (dirty) W.ver++;
+  // 僅在升級、破最深層或換裝時才推進 W.ver，避免每次擊殺都把 700KB 的世界名冊重傳給所有遠端連線
+  if (major) W.ver++;
 }
 
 H.on('kill', (c, m) => {
@@ -6222,9 +6224,9 @@ H.on('view', (c) => {
   const x = wx(c), v = { world: lightView(c) };
   const ver = W.ver + ':' + c.wd.ver;
   x.push++;
-  // 同一個角色可能開了好幾個分頁（每個連線輪流推送）：有變化時連續送 3 次，平常每 8 次送一次，才不會有分頁一直拿不到
-  if (x.hv !== ver) { x.hv = ver; x.hvN = 3; }
-  if (x.hvN > 0 || x.push % 8 === 1 || x.push % 8 === 4) { x.hvN = (x.hvN || 0) - 1; v.wh = heavyView(c); }
+  // 有變化時立即送一次，平常每 30 次（約 15 秒）補送一次；避免 1000+ NPC 名冊每 2 秒狂灌遠端連線
+  if (x.hv !== ver) { x.hv = ver; x.hvN = 1; }
+  if (x.hvN > 0 || x.push % 30 === 1) { x.hvN = Math.max(0, (x.hvN || 0) - 1); v.wh = heavyView(c); }
   return v;
 });
 
