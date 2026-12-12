@@ -29,6 +29,10 @@ function ensure(c) {
   if (c.bonds.scene === undefined) c.bonds.scene = null;
   return c.bonds;
 }
+function bump(c) {
+  const b = ensure(c);
+  if (b) b._ver = (b._ver || 0) + 1;
+}
 
 function recOf(c, nid) {
   const b = ensure(c); if (!b || !nid) return null;
@@ -407,11 +411,11 @@ function giftEquip(c, nid, itemId) {
 }
 
 // 計算某位 NPC 隊友因「贈裝＋戀人光環」獲得的實戰加成（平和可控，上限 +18% 裝備 + 5% 戀人）
-function allyBondBonus(c, nid) {
+function allyBondBonus(c, nid, npcObj) {
   if (!c || !nid || !c.bonds) return { atkK: 1, defK: 1, hpK: 1, items: [], isLover: false, aff: 0 };
   const rec = c.bonds.map && c.bonds.map[String(nid)];
   const isLover = !!(c.bonds.lover && String(c.bonds.lover.id) === String(nid));
-  const n = npcById(nid);
+  const n = npcObj || npcById(nid);
   const aff = n ? affOf(c, n) : 0;
   let atkB = 0, defB = 0, hpB = 0;
   const items = [];
@@ -449,6 +453,7 @@ function onPartyEnter(c) {
     const rec = recOf(c, a.id);
     if (rec) rec.runs = (rec.runs || 0) + 1;
   }
+  bump(c);
 }
 
 function onPartyKill(c, m) {
@@ -465,6 +470,7 @@ function onPartyKill(c, m) {
       if (rec.lords.length > 8) rec.lords.shift();
     }
   }
+  bump(c);
 }
 
 function onAllySavedMe(c, a) {
@@ -473,6 +479,7 @@ function onAllySavedMe(c, a) {
   if (rec) {
     rec.savedMe = (rec.savedMe || 0) + 1;
     rec.heart = clamp((rec.heart || 0) + 1, 0, 100);
+    bump(c);
   }
 }
 
@@ -669,7 +676,11 @@ function interceptPlayerDmg(c, p, m, dmg) {
   return dmg;
 }
 
-// ---------------- 7. 前端視圖與指令鉤子 ----------------
+// ---------------- 7. 前端視圖（輕重分離＋版本快取，避免每 0.5 秒重算與重傳） ----------------
+const VENUES_VIEW = BD.DATES.map((v) => ({ k: v.k, n: v.n, ic: v.ic, cost: v.cost, d: v.d, bestPers: v.bestPers }));
+const VIEW_CACHE = new WeakMap();
+const PUSH_STATE = new WeakMap();
+
 function giftableBag(c) {
   return (c.inv || [])
     .filter((it) => it && !it.locked && GIFT_CAT[it.slot])
@@ -682,79 +693,104 @@ function giftableBag(c) {
     }));
 }
 
+function viewVerOf(c) {
+  const b = ensure(c);
+  const wdVer = (c.wd && c.wd.ver) || 0;
+  const invVer = c.invVer || 0;
+  const inTown = (c.loc && c.loc.town) ? 1 : 0;
+  let wVer = 0, day = 1;
+  try { wVer = (W().W && W().W.ver) || 0; day = curDay(); } catch (_) { /* */ }
+  const scSig = b.scene ? `${b.scene.kind}:${b.scene.step}:${(b.scene.lines || []).length}` : '0';
+  return `${b._ver || 0}:${wdVer}:${invVer}:${day}:${inTown}:${wVer}:${scSig}`;
+}
+
 function buildView(c) {
   const b = ensure(c);
+  const ver = viewVerOf(c);
+  const cached = VIEW_CACHE.get(c);
+  if (cached && cached.ver === ver) return cached.out;
+
   let npcs = [];
+  const inTown = !!(c.loc && c.loc.town);
+  const day = curDay();
   try {
     const Wobj = W().W;
     const d = c.wd || { met: {}, god: null };
-    const day = curDay();
-    npcs = (Wobj && Wobj.npcs ? Wobj.npcs : [])
-      .filter((n) => n && n.st !== 'dead' && (d.met[n.id] || (d.god && n.fam === d.god) || (b.lover && String(b.lover.id) === String(n.id))))
-      .map((n) => {
-        const rec = b.map[String(n.id)] || { runs: 0, kills: 0, lords: [], savedMe: 0, heart: 0, stories: [], dates: [], dateCount: 0, lastDateDay: 0, tags: [], gifts: {}, keepsake: null };
-        const ti = tierOf(c, n);
-        const nextSt = nextStoryStage(c, n);
-        const dateChk = canDate(c, n);
-        const confChk = canConfess(c, n);
-        const bonus = allyBondBonus(c, n.id);
-        return {
-          id: String(n.id),
-          n: n.n,
-          alias: n.alias || '',
-          fam: famN(n.fam),
-          mine: !!(d.god && n.fam === d.god),
-          lv: n.lv || 1,
-          wt: WD.WEAPN[n.wt] || n.wt,
-          wtK: n.wt === 'mage' ? 'staff' : n.wt,
-          pers: (WD.PERS[n.pers] && WD.PERS[n.pers].n) || '',
-          persK: n.pers || 'friendly',
-          role: n.role || 'front',
-          rn: WD.ROLEN[n.role] || '',
-          stK: n.st,
-          aff: ti.aff,
-          tierLv: ti.lv,
-          tierN: ti.label,
-          isLover: ti.isLover,
-          heart: rec.heart || 0,
-          runs: rec.runs || 0,
-          kills: rec.kills || 0,
-          lords: rec.lords || [],
-          savedMe: rec.savedMe || 0,
-          stories: rec.stories || [],
-          nextStory: nextSt,
-          dates: rec.dates || [],
-          dateCount: rec.dateCount || 0,
-          datedToday: rec.lastDateDay === day,
-          canDate: dateChk.ok,
-          dateWhy: dateChk.why || '',
-          canConfess: confChk.ok,
-          confessWhy: confChk.why || '',
-          tags: rec.tags || [],
-          gifts: rec.gifts || {},
-          bonusPct: Math.round(((bonus.atkK - 1) + (bonus.defK - 1)) * 50),
-          keepsake: rec.keepsake || null,
-        };
-      })
-      .sort((a, z) => (z.isLover ? 1 : 0) - (a.isLover ? 1 : 0) || z.aff - a.aff || z.runs - a.runs || z.lv - a.lv);
+    const lovId = b.lover ? String(b.lover.id) : null;
+    const raw = (Wobj && Wobj.npcs) || [];
+    for (let i = 0; i < raw.length; i++) {
+      const n = raw[i];
+      if (!n || n.st === 'dead') continue;
+      if (!(d.met[n.id] || (d.god && n.fam === d.god) || (lovId && lovId === String(n.id)))) continue;
+      const rec = b.map[String(n.id)] || { runs: 0, kills: 0, lords: [], savedMe: 0, heart: 0, stories: [], dates: [], dateCount: 0, lastDateDay: 0, tags: [], gifts: {}, keepsake: null };
+      const ti = tierOf(c, n);
+      const nextSt = nextStoryStage(c, n);
+      const dateChk = canDate(c, n);
+      const confChk = canConfess(c, n);
+      const bonus = allyBondBonus(c, n.id, n);
+      npcs.push({
+        id: String(n.id),
+        n: n.n,
+        alias: n.alias || '',
+        fam: famN(n.fam),
+        mine: !!(d.god && n.fam === d.god),
+        lv: n.lv || 1,
+        wt: WD.WEAPN[n.wt] || n.wt,
+        wtK: n.wt === 'mage' ? 'staff' : n.wt,
+        pers: (WD.PERS[n.pers] && WD.PERS[n.pers].n) || '',
+        persK: n.pers || 'friendly',
+        role: n.role || 'front',
+        rn: WD.ROLEN[n.role] || '',
+        stK: n.st,
+        aff: ti.aff,
+        tierLv: ti.lv,
+        tierN: ti.label,
+        isLover: ti.isLover,
+        heart: rec.heart || 0,
+        runs: rec.runs || 0,
+        kills: rec.kills || 0,
+        lords: rec.lords || [],
+        savedMe: rec.savedMe || 0,
+        stories: rec.stories || [],
+        nextStory: nextSt,
+        dates: rec.dates || [],
+        dateCount: rec.dateCount || 0,
+        datedToday: rec.lastDateDay === day,
+        canDate: dateChk.ok,
+        dateWhy: dateChk.why || '',
+        canConfess: confChk.ok,
+        confessWhy: confChk.why || '',
+        tags: rec.tags || [],
+        gifts: rec.gifts || {},
+        bonusPct: Math.round(((bonus.atkK - 1) + (bonus.defK - 1)) * 50),
+        keepsake: rec.keepsake || null,
+      });
+    }
+    npcs.sort((a, z) => (z.isLover ? 1 : 0) - (a.isLover ? 1 : 0) || z.aff - a.aff || z.runs - a.runs || z.lv - a.lv);
   } catch (_) { /* */ }
 
   const lov = b.lover ? {
     ...b.lover,
-    days: Math.max(1, curDay() - (b.lover.sinceDay || curDay()) + 1),
+    days: Math.max(1, day - (b.lover.sinceDay || day) + 1),
   } : null;
 
-  return {
+  let unread = 0;
+  for (let i = 0; i < npcs.length; i++) if (npcs[i].nextStory) unread++;
+
+  const out = {
     bond: {
+      ver,
       lover: lov,
       scene: b.scene || null,
       list: npcs,
-      venues: BD.DATES.map((v) => ({ k: v.k, n: v.n, ic: v.ic, cost: v.cost, d: v.d, bestPers: v.bestPers })),
-      giftBag: (c.loc && c.loc.town) ? giftableBag(c) : [],
-      unread: npcs.filter((x) => !!x.nextStory).length,
-      inTown: !!(c.loc && c.loc.town),
+      venues: VENUES_VIEW,
+      giftBag: inTown ? giftableBag(c) : [],
+      unread,
+      inTown,
     },
   };
+  VIEW_CACHE.set(c, { ver, out });
+  return out;
 }
 
 H.on('init', (c) => ensure(c));
@@ -763,20 +799,36 @@ H.on('town', (c, fainted) => {
   const p = E().stats(c);
   const hpRatio = fainted ? 0 : (p.maxhp > 0 ? c.hp / p.maxhp : 1);
   onTownReturn(c, { hpRatio, kills: (c.sess && c.sess.kills) || 0 });
+  bump(c);
 });
-H.on('view', (c) => buildView(c));
+H.on('view', (c) => {
+  const full = buildView(c).bond;
+  let ps = PUSH_STATE.get(c);
+  if (!ps) { ps = { ver: '', left: 0, tick: 0 }; PUSH_STATE.set(c, ps); }
+  ps.tick++;
+  if (ps.ver !== full.ver) { ps.ver = full.ver; ps.left = 3; }
+  // 剛變動的前 3 次、對話劇場開啟中、或每 12 次才送完整名單；平常僅送極輕量摘要（~100 bytes）
+  if (ps.left > 0 || full.scene || ps.tick % 12 === 1) {
+    if (ps.left > 0) ps.left--;
+    return { bond: full };
+  }
+  return { bondLite: { ver: full.ver, unread: full.unread, inTown: full.inTown, scene: full.scene, lover: full.lover } };
+});
 H.on('command', (c, m) => {
   if (!m || !m.a) return undefined;
+  let res;
   switch (m.a) {
-    case 'bond_story_start': return startStory(c, m.id, m.stage);
-    case 'bond_date_start': return startDate(c, m.id, m.venue);
-    case 'bond_confess_start': return startConfess(c, m.id);
-    case 'bond_reply': return replyScene(c, String(m.ch || 'a'));
-    case 'bond_close': return closeScene(c);
-    case 'bond_gift_eq': return giftEquip(c, m.id, m.itemId);
-    case 'bond_breakup': return breakup(c, m.id);
+    case 'bond_story_start': res = startStory(c, m.id, m.stage); break;
+    case 'bond_date_start': res = startDate(c, m.id, m.venue); break;
+    case 'bond_confess_start': res = startConfess(c, m.id); break;
+    case 'bond_reply': res = replyScene(c, String(m.ch || 'a')); break;
+    case 'bond_close': res = closeScene(c); break;
+    case 'bond_gift_eq': res = giftEquip(c, m.id, m.itemId); break;
+    case 'bond_breakup': res = breakup(c, m.id); break;
     default: return undefined;
   }
+  if (res === null) bump(c);
+  return res;
 });
 
 module.exports = {

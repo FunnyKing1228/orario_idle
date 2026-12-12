@@ -1509,8 +1509,7 @@
     massT = setInterval(() => { massR++; draw(); if (massR >= M.rounds) clearInterval(massT); }, 700);
   });
   function npcCard(n, town, tav, inline, didChat) {
-    const bl = (OI.V && OI.V.bond && OI.V.bond.list) || [];
-    const br = bl.find((x) => x.id === String(n.id));
+    const br = OI.bondOf ? OI.bondOf(n.id) : null;
     const hasSt = br && br.nextStory;
     return `<div class="wncard ${n.dead ? 'dead' : ''} ${inline ? 'inline' : ''}"><div class="wch"><b>${br && br.isLover ? '💍 ' : ''}${esc(n.n)}</b>${n.alias ? `<span class="walias">『${esc(n.alias)}』<span class="dim small">${esc(n.ruby || '')}</span></span>` : ''}${br && br.isLover ? '<span class="bpill pink">誓約戀人</span>' : br && br.tierLv >= 2 ? `<span class="bpill ${br.tierLv >= 3 ? 'gold' : 'ok'}">${esc(br.tierN)}</span>` : ''}<span class="sp"></span>${OI.lvb(n.lv, n.tier || 0)}${inline ? '<button class="x" data-wnpc-close="1" title="收起" aria-label="收起">×</button>' : ''}</div>
       <div class="dim small">${esc(n.fam)}・${n.race ? esc(n.race) + '・' : ''}${esc(n.wt)}${n.rn ? `（${esc(n.rn)}）` : ''}・${esc(n.pers)}・${esc(n.st)}・最深 B${n.best}${n.cmd != null ? `・指揮 ${n.cmdR}` : ''}</div>

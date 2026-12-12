@@ -1,16 +1,44 @@
-// 歐拉麗・文字掛機版（fun 分支）：絆之物語前端介面
+// 歐拉麗・文字掛機版（fun 分支）：絆之物語前端介面（快取＋差異重繪＋分頁）
 // 包含：「歐拉麗 › 💞 羈絆冊」分頁、沈浸式互動對話／約會／告白劇場彈窗、五大地標約會挑選器與背包贈裝挑選器
 'use strict';
 (() => {
   const { $, esc, fmt, cmd, dis, lvb } = OI;
 
+  const PAGE_SIZE = 10;
   let filter = 'all';
+  let query = '';
+  let page = 0;
   let pickDateFor = null; // npc id
   let pickGiftFor = null; // npc id
   let lastSceneSig = '';
+  let lastTabSig = '';
+  let lastUnread = -1;
+
+  // 快取伺服器最後一次送來的完整 bond 視圖，平常 0.5 秒只吃輕量 bondLite，零卡頓
+  let BFULL = null;
+  let BMAP = new Map();
 
   const STAGE_LABEL = { s1: 'Ⅰ 熟識長談', s2: 'Ⅱ 摯友長談', s3: 'Ⅲ 過命長談', s4: 'Ⅳ 誓約之夜' };
   const Q_COLOR = { myth: '#e85d5d', violet: '#b97aff', named: '#e8b85c', fine: '#6cc0ff', rare: '#72d48c', good: '#c8d0d8', common: '#999' };
+
+  function syncBondCache(v) {
+    if (!v) return BFULL;
+    if (v.bond) {
+      BFULL = v.bond;
+      BMAP = new Map();
+      const L = BFULL.list || [];
+      for (let i = 0; i < L.length; i++) BMAP.set(String(L[i].id), L[i]);
+    } else if (v.bondLite && BFULL) {
+      BFULL.unread = v.bondLite.unread;
+      BFULL.inTown = v.bondLite.inTown;
+      BFULL.scene = v.bondLite.scene;
+      BFULL.lover = v.bondLite.lover;
+      BFULL.ver = v.bondLite.ver;
+    }
+    return BFULL;
+  }
+
+  OI.bondOf = (id) => BMAP.get(String(id)) || null;
 
   // 建立劇場彈窗與挑選器彈窗
   const modal = document.createElement('div');
@@ -22,7 +50,7 @@
   function closePickers() { pickDateFor = null; pickGiftFor = null; }
 
   function renderModal(v) {
-    const B = v && v.bond;
+    const B = syncBondCache(v);
     if (!B) { modal.hidden = true; return; }
     const sc = B.scene;
 
@@ -60,9 +88,9 @@
 
     // 2) 約會地標挑選器
     if (pickDateFor) {
-      const n = (B.list || []).find((x) => x.id === pickDateFor);
+      const n = BMAP.get(String(pickDateFor));
       if (!n) { pickDateFor = null; modal.hidden = true; return; }
-      const sig = `date:${n.id}:${v.money}:${n.canDate}`;
+      const sig = `date:${n.id}:${v.money}:${n.canDate}:${B.inTown}`;
       if (sig === lastSceneSig && !modal.hidden) return;
       lastSceneSig = sig;
       modal.hidden = false;
@@ -88,10 +116,10 @@
 
     // 3) 背包汰換裝備贈送挑選器
     if (pickGiftFor) {
-      const n = (B.list || []).find((x) => x.id === pickGiftFor);
+      const n = BMAP.get(String(pickGiftFor));
       if (!n) { pickGiftFor = null; modal.hidden = true; return; }
       const compat = (B.giftBag || []).filter((it) => it.cat !== 'weapon' || !it.sub || it.sub === n.wtK);
-      const sig = `gift:${n.id}:${compat.map((x) => x.id).join(',')}`;
+      const sig = `gift:${n.id}:${B.inTown}:${compat.map((x) => x.id).join(',')}`;
       if (sig === lastSceneSig && !modal.hidden) return;
       lastSceneSig = sig;
       modal.hidden = false;
@@ -116,14 +144,13 @@
       return;
     }
 
-    lastSceneSig = '';
-    modal.hidden = true;
+    if (lastSceneSig) { lastSceneSig = ''; modal.hidden = true; }
   }
 
   // 彈窗點擊事件
   modal.addEventListener('click', (e) => {
     if (e.target === modal) {
-      if (OI.V && OI.V.bond && OI.V.bond.scene) cmd('bond_close');
+      if (BFULL && BFULL.scene) cmd('bond_close');
       else { closePickers(); lastSceneSig = ''; modal.hidden = true; }
       return;
     }
@@ -141,22 +168,24 @@
     }
   });
 
-  // 開放給 world_ui.js 的 NPC 卡片快速開啟長談或跳轉羈絆冊
   OI.openBondStory = (id, stage) => cmd('bond_story_start', { id, stage });
   OI.openBondDate = (id) => { pickDateFor = String(id); pickGiftFor = null; lastSceneSig = ''; if (OI.V) renderModal(OI.V); };
   OI.openBondGift = (id) => { pickGiftFor = String(id); pickDateFor = null; lastSceneSig = ''; if (OI.V) renderModal(OI.V); };
 
-  // 每次推送更新：維護彈窗與羈絆冊未讀徽章
+  // 每次推送更新：極輕量維護彈窗與未讀徽章（只在未讀數變動時動 DOM）
   OI.always((v) => {
+    const B = syncBondCache(v);
     renderModal(v);
-    const n = (v && v.bond && v.bond.unread) || 0;
-    for (const btn of document.querySelectorAll('#tabs [data-tab=bond], [data-subtab=bond]')) {
-      btn.classList.toggle('tab-alert', n > 0);
-      btn.title = n > 0 ? `有 ${n} 位夥伴可以觸發新的深度長談！` : '羈絆冊與戀愛系統';
+    const n = (B && B.unread) || 0;
+    if (n !== lastUnread) {
+      lastUnread = n;
+      for (const btn of document.querySelectorAll('#tabs [data-tab=bond], [data-subtab=bond]')) {
+        btn.classList.toggle('tab-alert', n > 0);
+        btn.title = n > 0 ? `有 ${n} 位夥伴可以觸發新的深度長談！` : '羈絆冊與戀愛系統';
+      }
     }
   });
 
-  // 輔助進度條
   const bbar = (v, cls) => `<span class="bbar ${cls || ''}"><i style="width:${Math.max(0, Math.min(100, v || 0))}%"></i></span>`;
 
   function partnerCard(n, B) {
@@ -199,22 +228,36 @@
     </div>`;
   }
 
-  // 註冊「歐拉麗 › 💞 羈絆冊」分頁
+  // 註冊「歐拉麗 › 💞 羈絆冊」分頁（嚴格差異重繪＋分頁，切換毫秒級零卡頓）
   const pg = OI.tab('bond', '羈絆冊', (v, el) => {
-    const B = v && v.bond;
-    if (!B) { el.innerHTML = '<div class="dim">正在整理歐拉麗的羈絆紀錄…</div>'; return; }
-    const list = B.list || [];
-    const lovRec = B.lover ? list.find((x) => x.id === B.lover.id) : null;
-    const unreadN = list.filter((x) => !!x.nextStory).length;
-    const closeN = list.filter((x) => x.aff >= 60).length;
-    const famN = list.filter((x) => x.mine).length;
+    const B = syncBondCache(v);
+    if (!B) { el.innerHTML = '<div class="dim">正在整理歐拉麗的羈絆紀錄…</div>'; lastTabSig = ''; return; }
+    const sig = `${B.ver || ''}|${B.inTown ? 1 : 0}|${filter}|${query}|${page}`;
+    if (sig === lastTabSig && el.childElementCount > 0) return;
+    lastTabSig = sig;
 
+    const list = B.list || [];
+    const lovRec = B.lover ? BMAP.get(String(B.lover.id)) : null;
+    let unreadN = 0, closeN = 0, famN = 0;
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i];
+      if (x.nextStory) unreadN++;
+      if (x.aff >= 60) closeN++;
+      if (x.mine) famN++;
+    }
+
+    const q = query.trim().toLowerCase();
     const shown = list.filter((x) => {
-      if (filter === 'unread') return !!x.nextStory;
-      if (filter === 'close') return x.aff >= 60;
-      if (filter === 'fam') return x.mine;
+      if (filter === 'unread' && !x.nextStory) return false;
+      if (filter === 'close' && x.aff < 60) return false;
+      if (filter === 'fam' && !x.mine) return false;
+      if (q && !(x.n.toLowerCase().includes(q) || (x.fam || '').toLowerCase().includes(q) || (x.alias || '').toLowerCase().includes(q))) return false;
       return true;
     });
+
+    const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+    if (page >= pages) page = pages - 1;
+    const slice = shown.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
     let h = `<div class="cardh">💞 歐拉麗羈絆冊 <span class="dim small">深度長談・歐拉麗約會・汰換贈裝・雙人合體連攜・戀愛誓約</span></div>`;
     h += `<div class="small dim" style="margin-bottom:8px">熟識（30）可長談並贈送汰換裝備強化隊友；摯友（60）解鎖歐拉麗約會與戰場默契追擊／救援；過命之交（85）解鎖雙人合體連攜技，且約會滿 2 次、心動達 60 即可正式告白。</div>`;
@@ -227,25 +270,53 @@
       </div>`;
     }
 
-    h += `<div class="chips" style="margin:8px 0">
-      <button class="chip ${filter === 'all' ? 'on' : ''}" data-bf="all">全部夥伴（${list.length}）</button>
-      <button class="chip ${filter === 'unread' ? 'on' : ''}" data-bf="unread">✨ 有新長談（${unreadN}）</button>
-      <button class="chip ${filter === 'close' ? 'on' : ''}" data-bf="close">💛 摯友以上（${closeN}）</button>
-      <button class="chip ${filter === 'fam' ? 'on' : ''}" data-bf="fam">🏠 本眷族（${famN}）</button>
+    h += `<div class="row" style="margin:8px 0;flex-wrap:wrap;gap:6px">
+      <div class="chips" style="margin:0">
+        <button class="chip ${filter === 'all' ? 'on' : ''}" data-bf="all">全部（${list.length}）</button>
+        <button class="chip ${filter === 'unread' ? 'on' : ''}" data-bf="unread">✨ 新長談（${unreadN}）</button>
+        <button class="chip ${filter === 'close' ? 'on' : ''}" data-bf="close">💛 摯友以上（${closeN}）</button>
+        <button class="chip ${filter === 'fam' ? 'on' : ''}" data-bf="fam">🏠 本眷族（${famN}）</button>
+      </div>
+      <span class="sp"></span>
+      <input id="bondSearch" class="small" style="width:140px;padding:3px 7px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px" placeholder="搜尋名字／眷族…" value="${esc(query)}">
     </div>`;
 
-    if (!shown.length) {
-      h += `<div class="dim" style="padding:20px 6px">${list.length ? '這個篩選分類下目前沒有人。' : '還沒有認識的冒險者夥伴——去醉鹿亭請幾杯酒，或在地城與人並肩作戰吧！'}</div>`;
+    if (!slice.length) {
+      h += `<div class="dim" style="padding:20px 6px">${list.length ? '這個條件下目前沒有人。' : '還沒有認識的冒險者夥伴——去醉鹿亭請幾杯酒，或在地城與人並肩作戰吧！'}</div>`;
     } else {
-      h += `<div class="blist">${shown.map((n) => partnerCard(n, B)).join('')}</div>`;
+      h += `<div class="blist">${slice.map((n) => partnerCard(n, B)).join('')}</div>`;
+      if (pages > 1) {
+        h += `<div class="row" style="margin-top:10px;justify-content:center;gap:10px">
+          <button class="btn small" data-bp="-1" ${dis(page <= 0)}>◀ 上一頁</button>
+          <span class="dim small">第 ${page + 1} / ${pages} 頁（共 ${shown.length} 位）</span>
+          <button class="btn small" data-bp="1" ${dis(page >= pages - 1)}>下一頁 ▶</button>
+        </div>`;
+      }
     }
 
+    const hadFocus = document.activeElement && document.activeElement.id === 'bondSearch';
+    const selPos = hadFocus ? document.activeElement.selectionStart : null;
     el.innerHTML = h;
+    if (hadFocus) {
+      const inp = document.getElementById('bondSearch');
+      if (inp) { inp.focus(); if (selPos != null) inp.setSelectionRange(selPos, selPos); }
+    }
+  });
+
+  pg.addEventListener('input', (e) => {
+    if (e.target && e.target.id === 'bondSearch') {
+      query = e.target.value || '';
+      page = 0;
+      lastTabSig = '';
+      OI.rerender();
+    }
   });
 
   pg.addEventListener('click', (e) => {
     const f = e.target.closest('[data-bf]');
-    if (f) { filter = f.dataset.bf; OI.rerender(); return; }
+    if (f) { filter = f.dataset.bf; page = 0; lastTabSig = ''; OI.rerender(); return; }
+    const p = e.target.closest('[data-bp]');
+    if (p && !p.disabled) { page = Math.max(0, page + +p.dataset.bp); lastTabSig = ''; OI.rerender(); return; }
     const b = e.target.closest('[data-bo]'); if (!b || b.disabled) return;
     const act = b.dataset.bo, id = b.dataset.id;
     if (act === 'story') { cmd('bond_story_start', { id, stage: b.dataset.stage }); return; }
