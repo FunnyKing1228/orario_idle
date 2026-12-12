@@ -140,4 +140,12 @@ t('血量係數加厚', P.hp >= 200);
   c.log = []; c.loc = { town: true }; H.run('town', c);
   t('退開回地面餘韻', !c.rival.echo && c.log.some((l) => /【黑角】/.test(l.s) && /提早回來|黑影/.test(l.s)), c.log.map((l) => l.s).filter((s) => /黑角/.test(s)).slice(-2));
   P.p = p1; }
+// 12-12：黑角為跨樓層宿敵，Lv.4 在淺層（如 B6）打贏仍拿全額偉業（不吃淺層 1/4 懲罰）
+{ const sh = E.newChar('rvSh', 'rvSh', 'spear'); sh.lv = 4; sh.maxFloor = 48; sh.loc = { f: 6, zone: 'main' };
+  sh.exc = 0; sh.excLog = []; sh.log = []; sh.sess = { start: Date.now(), secs: 0, kills: 0, val: 0, dealt: 0, taken: 0, faints: 0 };
+  sh.rival = { n: 5, w: 5, l: 0, k: 2.0, on: 1, t0: RV.now() - 200, log: [] };
+  const expect = RV.winExc(4, false, 2.0);
+  RV.end(sh, 'win', null);
+  t('Lv.4 在 B6 打贏黑角拿全額偉業（不打 25 折）', Math.abs(sh.exc - expect) < 0.01 && expect === 60, { got: sh.exc, expect });
+  t('偉業紀錄不標 weak', sh.excLog.length === 1 && sh.excLog[0].weak === false, sh.excLog); }
 console.log(`rival: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
