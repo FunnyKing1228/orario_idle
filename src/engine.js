@@ -55,12 +55,19 @@ function mkChar(id, name, weapon) {
 }
 
 // 攻速軟頂：每 0.5s tick 最多出手一次 → 填滿 ATB 要的速度＝200×gap；再堆只會卡在滿條。
-// 溢出轉成薄攻擊／魔攻（遞減、最多約 +25%），別讓敏堆成廢屬性。
+// 溢出轉成薄攻擊／魔攻（遞減、最多約 +25%），並解鎖群怪「高速追擊（疾影連斬）」：
+// 2×軟頂=+1、4×軟頂=+2、7×軟頂=+3（封頂 3 次；不加額外成長、不對單體王灌傷）。
 const spdSoftOf = (gap) => 200 * Math.max(.01, gap || 1);
 const spdOverK = (spd, gap) => {
   const soft = spdSoftOf(gap), over = Math.max(0, (spd || 0) - soft);
   if (!(over > 0)) return 0;
   return Math.min(.25, .08 * Math.log2(1 + over / soft));
+};
+const spdExtraOf = (spd, gap) => {
+  const soft = spdSoftOf(gap);
+  if (!spd || spd < soft * 2) return 0;
+  const r = spd / soft;
+  return r >= 7 ? 3 : r >= 4 ? 2 : 1;
 };
 // 能力值 → 戰鬥數值（公式沿用動作版 pStats 的 Lv.1 部分）＋九格裝備的屬性
 function stats(c) {
@@ -79,6 +86,7 @@ function stats(c) {
     spd,
     spdSoft: spdSoftOf(t.gap),
     spdOver: overK,
+    spdExtra: spdExtraOf(spd, t.gap),
     dex: 45 + s.dex + g('dex'),
     crit: .05 + .6 * (1 - Math.exp(-s.dex / 1500)) + g('crit'),
     // 魔法攻擊：魔力＋武器的攻擊力（一部分）；精神力上限跟魔力掛鉤（系統 B）
@@ -517,6 +525,38 @@ function basicAttack(c, p, tg, o = {}) {
   if (shHit && PAS(c, 'shadow') && c.mons.length) { const L = c.mons.filter((m) => m !== tg), m = L.length ? pick(L) : c.mons[0]; strike(c, p, m, shEvo ? 1 : .8, '的影子跟著斬了過去', true, side); }
 }
 
+// 高速追擊（疾影連斬）：攻速達軟頂 2／4／7 倍時，多怪場合順勢追加 1～3 擊
+// 守住單挑與 8 小時成長紅線：不加額外成長（noGain）、不重複灌爆單體王／強敵
+function speedChase(c, p, initTg) {
+  const extra = p && p.spdExtra || 0;
+  if (!extra || c.state !== 'hunt' || c.loc.town || c.trip || !c.mons.length) return 0;
+  const el = H.first('weaponEl', c);
+  const hit = new Set();
+  let killed = 0;
+  if (initTg) {
+    hit.add(initTg);
+    if (!c.mons.includes(initTg) || initTg.hp <= 0) killed++;
+  }
+  const isSpecial = (m) => !!(m.boss || m.ext || m.rival || m.lvGate);
+  let did = 0;
+  for (let i = 0; i < extra; i++) {
+    if (c.state !== 'hunt' || c.loc.town || c.trip || !c.mons.length) break;
+    let next = c.mons.find((m) => m.hp > 0 && !hit.has(m));
+    let same = false;
+    if (!next && killed > 0) {
+      next = c.mons.find((m) => m.hp > 0 && !isSpecial(m));
+      same = !!next;
+    }
+    if (!next) break;
+    hit.add(next);
+    const verb = same ? '順勢掠過再補一擊' : '疾影閃身斬向';
+    strike(c, p, next, same ? .85 : 1, verb, false, { basic: 1, noGain: 1, noAct: 1, chase: 1, ...(el ? { el } : {}) });
+    did++;
+    if (!c.mons.includes(next) || next.hp <= 0) killed++;
+  }
+  return did;
+}
+
 // 怪物出手（蓄力、狀態、架式反擊等都在 arts.js）
 function monAct(c, m) { AR().monAct(c, m, stats(c)); }
 
@@ -659,7 +699,7 @@ function tickChar(c, now) {
     const chillRaw = (c.mix && c.mix.t.cold > 0 ? 0 : az.chill || 0);
     const chill = chillRaw * (VS ? VS.chillK(c) : 1); // 霜紋紫套減免冰原減速
     c.atb += p.spd / 100 * TICK / p.gap * AR().speedK(c) * (1 - chill);
-    if (c.atb >= 1) { c.atb -= 1; playerAct(c); }
+    if (c.atb >= 1) { c.atb = Math.min(1, c.atb - 1); playerAct(c); }
   }
   for (const m of [...c.mons]) {
     if (c.state !== 'hunt' || c.loc.town) break;
@@ -667,7 +707,7 @@ function tickChar(c, now) {
     if (m.co) { if (m.tk === PY().CO().tk()) continue; m.tk = PY().CO().tk(); } // 真人組隊：共用的怪一個 tick 只動一次
     const k = AR().monSpeedK(c, m); if (!k) continue; // 暈眩
     m.atb += m.spd / 100 * TICK / (MON_GAP * D.deepGapK(c.loc.f || 1)) * k;
-    if (m.atb >= 1) { m.atb -= 1; monAct(c, m); }
+    if (m.atb >= 1) { m.atb = Math.min(1, m.atb - 1); monAct(c, m); }
   }
 }
 
@@ -1308,7 +1348,7 @@ function view(c) {
     name: c.name, lv: c.lv, weapon: gw(c).n, wtype: D.WTYPE[gw(c).t].n, invVer: c.invVer, invN: c.inv.length, invMax: INV_MAX,
     hp: Math.max(0, Math.round(c.hp)), maxhp: p.maxhp,
     atk: Math.round(p.atk * 10) / 10, def: Math.round(p.def * 10) / 10, spd: Math.round(p.spd),
-    spdSoft: Math.round(p.spdSoft), spdOver: Math.round((p.spdOver || 0) * 1000) / 1000, gap: p.gap,
+    spdSoft: Math.round(p.spdSoft), spdOver: Math.round((p.spdOver || 0) * 1000) / 1000, spdExtra: p.spdExtra || 0, gap: p.gap,
     st: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k])])),
     pend: Object.fromEntries(STAT_KEYS.map((k) => [k, Math.floor(c.st[k] + c.pend[k]) - Math.floor(c.st[k])])),
     money: c.money, potions: c.potions, potStash: c.potStash || 0, potCap: potCap(c), pouch: POUCH[c.pouch || 0] || null, stoneN: c.stoneN,
@@ -1359,7 +1399,7 @@ function pubId(x) {
   return raw ? 'p_' + crypto.createHash('sha256').update('orario_pub:' + String(raw)).digest('hex').slice(0, 12) : '';
 }
 module.exports = { _explore: (c, f, p) => explore(c, f, p), topUp, pubId, lvGK, addPot, potRefill, POT_CAP, potCap, buyPouch,
-  TICK, GRACE, STAT_KEYS, newChar, stats, spdSoftOf, spdOverK, tick, tickChar, goDungeon, toTown, crossingLord, sellAll, updateFalna,
+  TICK, GRACE, STAT_KEYS, newChar, stats, spdSoftOf, spdOverK, spdExtraOf, speedChase, tick, tickChar, goDungeon, toTown, crossingLord, sellAll, updateFalna,
   buyPotions, setTactic, setHunt, monCapOf, view, setRandom, log, drink, setEmit, sellMat, buyGear, craftGear, craftNeed, equip, unequip, sellItem, sellJunk, lockItem, seenAll,
   answer: F.answer, pickDev: F.pickDev, H, equipOff, previewEquip,
   command: (c, m) => H.first('command', c, m), // 外掛模組的指令；沒處理回 undefined

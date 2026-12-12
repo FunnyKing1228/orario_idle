@@ -597,7 +597,7 @@ function doAct(c, p, act, tg, pin = null) {
     case 'taunt': PA().taunt(c, 'me'); if (has(c, 'x_gr') && a.cd.taunt) a.cd.taunt /= 2; return;
   }
   const [t, k] = act.split(':');
-  if (t === 'art') return weaponAct(c, p, E.gw(c).t === 'staff', () => runArt(c, p, k, tg, pin));
+  if (t === 'art') return weaponAct(c, p, E.gw(c).t === 'staff', () => { runArt(c, p, k, tg, pin); E.speedChase(c, p, tg); });
   if (t === 'spell') {
     if (E.gw(c).t === 'staff' && ['hit','aoe'].includes(SPELLS[k].t)) basicBeat(c, 'staff');
     return startSpell(c, p, k, tg);
@@ -639,6 +639,7 @@ function attack(c, p, tg) {
     a.scN = (a.scN || 0) + 1; if (a.scN >= 3) { a.scN = 0; a.scFree = 1; }
   }
   if (has(c, 's_quick') && a.qb < 2.4 * M(c, 's_quick')) { a.qb = Math.min(2.4 * M(c, 's_quick'), (a.qb || 0) + .6 * M(c, 's_quick')); X(c, 's_quick'); }
+  E.speedChase(c, p, tg);
   addMastery(c, p);
 }
 function drinkPotion(c, p) {
