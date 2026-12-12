@@ -80,7 +80,7 @@ function form(x) {
   }
   const NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
   const squads = order.map((o, j) => { const mx = Math.round(o.g.reduce((s, n) => s + 100 * P(n.lv), 0)); return { id: j, n: `第${NUM[j] || j + 1}小隊`, ids: o.g.map((n) => n.id), duty: duty[o.k], hp: mx, mx, st: 'ok', kills: 0, tank: 0, heal: 0 }; });
-  return { cmdr: cm ? cm.id : null, squads, kills: 0, log: [], t: 0, swaps: 0, downs: 0, pcQ: null };
+  return { cmdr: cm ? cm.id : null, squads, kills: 0, log: [], t: 0, swaps: 0, downs: 0, pcQ: null, spot: null, hi: [], mvp: {}, rally: 0, aegis: 0 };
 }
 // 把你編進其中一隊：優先主攻（跟大家一起打），沒主攻才進先鋒／遊擊／支援
 function seatPc(S) {
@@ -103,16 +103,78 @@ function hasPartyFront(c) {
   try { const P = PY(); return !!(P && P.alive && P.alive(c).some((a) => a.role === 'front')); } catch (_) { return false; }
 }
 const sqLog = (S, s) => { S.log.push(s); if (S.log.length > 30) S.log.shift(); };
+const heroTag = (n) => n ? `${n.alias ? `『${n.alias}』` : ''}${n.n}（Lv.${n.lv}）` : '前線隊友';
+const mvpOf = (S, n) => {
+  if (!S || !n) return null;
+  S.mvp = S.mvp || {};
+  return S.mvp[n.id] || (S.mvp[n.id] = { id: n.id, n: n.n, alias: n.alias || '', lv: n.lv, role: n.role || 'front', tank: 0, guardN: 0, heal: 0, saveN: 0, dmg: 0, kills: 0, breakN: 0 });
+};
+const pushSpot = (S, c, kind, txt, logCls, keepHi) => {
+  if (!S) return;
+  S.spot = { kind, txt, t: 6 };
+  sqLog(S, txt);
+  if (keepHi) { S.hi = S.hi || []; if (S.hi.length < 18) S.hi.push({ kind, txt }); }
+  if (c) {
+    try {
+      const E = require('./engine'), A = px(), r = A && A.pexpRoot && A.pexpRoot(c);
+      const list = r ? A.pexpMembers(r.L, r.x) : [c];
+      for (const o of list) if (o && o.loc && !o.loc.town && !o.trip) E.log(o, logCls || 'ally', txt);
+    } catch (_) { /* */ }
+  }
+};
 const memHeal = (q) => { const A = px(); return q.ids.map(A.npcById).filter((n) => n && n.role === 'heal'); };
 const memMage = (q) => { const A = px(); return q.ids.map(A.npcById).filter((n) => n && (n.role === 'back' || n.wt === 'staff')); };
-// 法師援護：攻防 +3%×等級（最多 15%），指揮越好越強
+const livingNpcs = (S) => {
+  if (!S) return [];
+  const A = px();
+  return S.squads.filter((q) => q.st !== 'down').flatMap((q) => q.ids.map(A.npcById).filter(Boolean));
+};
+const MAGE_EL = [['炎刃', '烈焰'], ['蒼雷', '雷光'], ['霜鋒', '寒霜'], ['星輝', '聖光']];
+const elOfNpc = (n) => { let h = 0; const s = String((n && n.id) || 'a'); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return MAGE_EL[Math.abs(h) % MAGE_EL.length]; };
+// 法師援護（魔導附刃）：攻防 +3%×等級（最多 18%），指揮越好越強，另附元素暴傷
 function mageBuffOf(S) {
   if (!S) return null;
   const A = px(), mages = S.squads.filter((q) => q.st !== 'down').flatMap(memMage).sort((a, b) => b.lv - a.lv); if (!mages.length) return null;
   const lv = Math.max(...mages.map((n) => n.lv)), cm = S.cmdr && A.npcById(S.cmdr), ck = 1 + (cm ? CM().cmdOf(cm) : 0) / 200;
   let mk = 1; try { mk = require('./npcsig').sqFx(mages).mage || 1; } catch (_) { /* */ }
   const v = Math.min(.18, .03 * lv * mk) * ck, pct = Math.round(v * 100);
-  return { pct, v, n: mages[0].n, nMage: mages.length, d: `${mages[0].n}${mages.length > 1 ? `等 ${mages.length} 人` : ''}的援護：全隊攻擊、防禦 +${pct}%。` };
+  const [blade, elN] = elOfNpc(mages[0]);
+  const cdmg = lv >= 3 ? Math.min(.12, .02 * lv) : 0;
+  return { pct, v, cdmg, blade, elN, n: mages[0].n, tag: heroTag(mages[0]), lv: mages[0].lv, nMage: mages.length, d: `${heroTag(mages[0])}${mages.length > 1 ? `等 ${mages.length} 人` : ''}以${elN}魔導附刃：全隊攻擊、防禦 +${pct}%${cdmg ? `、暴傷 +${Math.round(cdmg * 100)}%` : ''}。` };
+}
+// 遠征奇幻光環總覽（純依在場小隊狀態計算，出遠征即生效、不影響單人 8h 紅線）
+function aurasOf(S) {
+  if (!S) return [];
+  const A = px(), all = livingNpcs(S), out = [];
+  const mb = mageBuffOf(S);
+  if (mb) out.push({ k: 'mage', ic: '🔥', n: `魔導附刃・${mb.blade}`, t: `攻防 +${mb.pct}%${mb.cdmg ? ` 暴傷 +${Math.round(mb.cdmg * 100)}%` : ''}`, d: mb.d });
+  const sup = S.squads.find((q) => q.duty === 'sup' && q.st === 'ok');
+  const fHeals = sup ? memHeal(sup).filter((n) => n.lv >= 3).sort((a, b) => b.lv - a.lv) : [];
+  if (fHeals.length) out.push({ k: 'field', ic: '✨', n: '晨曦聖域', t: `持續回血・淨化`, d: `${heroTag(fHeals[0])}${fHeals.length > 1 ? `等 ${fHeals.length} 位治療師` : ''}張開聖域光幕：全隊持續回復 HP，並定期淨化中毒、灼燒與緩速。` });
+  // 靈泉回響：Lv.4+ 法師或治療師提供每輪精神力回復
+  const mpSrc = all.filter((n) => n.lv >= 4 && (n.role === 'heal' || n.role === 'back' || n.wt === 'staff')).sort((a, b) => b.lv - a.lv)[0];
+  if (mpSrc) {
+    const mpPct = mpSrc.lv >= 6 ? 7 : mpSrc.lv >= 5 ? 5 : 4;
+    out.push({ k: 'mana', ic: '💧', n: '靈泉回響', t: `精神 +${mpPct}%/波`, mpPct, who: mpSrc, d: `${heroTag(mpSrc)}引動魔力脈流：每隔數秒替你回復 ${mpPct}% 精神力，施法與戰技不再綁手綁腳。` });
+  }
+  // 疾風祝禱：Lv.4+ 後衛／支援或高指揮提供速度與迴避
+  const hasteSrc = all.filter((n) => n.lv >= 4 && (n.role === 'back' || n.role === 'heal')).sort((a, b) => b.lv - a.lv)[0];
+  if (hasteSrc) {
+    const spd = hasteSrc.lv >= 6 ? .15 : hasteSrc.lv >= 5 ? .12 : .08;
+    const ev = hasteSrc.lv >= 6 ? .05 : hasteSrc.lv >= 5 ? .04 : .03;
+    out.push({ k: 'haste', ic: '⚡', n: '疾風祝禱', t: `速度 +${Math.round(spd * 100)}% 迴避 +${Math.round(ev * 100)}%`, spd, ev, who: hasteSrc, d: `${heroTag(hasteSrc)}吹起順風祝禱：全隊速度 +${Math.round(spd * 100)}%、迴避 +${Math.round(ev * 100)}%，行軍如風。` });
+  }
+  // 第一級威壓（王牌共鳴）：有 Lv.5+ 家人同行即激發
+  const ace = all.filter((n) => n.lv >= 5).sort((a, b) => b.lv - a.lv)[0];
+  if (ace) {
+    const lv6 = ace.lv >= 6;
+    const crit = lv6 ? .07 : .04, cdmg = lv6 ? .18 : .10;
+    out.push({ k: 'ace', ic: '🌟', n: lv6 ? '第一級威壓・王者同行' : '第一級共鳴', t: `暴擊 +${Math.round(crit * 100)}% 暴傷 +${Math.round(cdmg * 100)}%`, crit, cdmg, who: ace, d: `${heroTag(ace)}坐鎮陣中，壓迫感令深層怪物膽寒：你的暴擊率 +${Math.round(crit * 100)}%、暴擊傷害 +${Math.round(cdmg * 100)}%。` });
+  }
+  // 主動高光 Buff：戰旗號令、穹頂光壁
+  if (S.rally > 0) out.push({ k: 'rally', ic: '📯', n: '戰旗號令', t: `攻+12% 速+15% (${S.rally * STEP}s)`, atk: .12, spd: .15, crit: .08, d: `${S.rallyBy || '指揮官'}高舉戰旗號令總攻：攻擊 +12%、速度 +15%、暴擊 +8%。` });
+  if (S.aegis > 0) out.push({ k: 'aegis', ic: '🛡', n: '穹頂光壁', t: `受傷 −22% (${S.aegis * STEP}s)`, d: `${S.aegisBy || '大魔導士'}撐起蒼白魔導穹頂：額外替你擋下 22% 傷害。` });
+  return out;
 }
 
 function step(c, x) {
@@ -128,6 +190,9 @@ function step(c, x) {
   const sup = S.squads.find((q) => q.duty === 'sup' && q.st === 'ok');
   const healers = sup ? mem(sup).filter((n) => n.role === 'heal') : [];
   if (S.fightHealCd > 0) S.fightHealCd -= 1;
+  if (S.spot && --S.spot.t <= 0) S.spot = null;
+  if (S.rally > 0) S.rally -= 1;
+  if (S.aegis > 0) S.aegis -= 1;
   S.cd = S.cd || {};
   for (const k of Object.keys(S.cd)) if (S.cd[k] > 0) S.cd[k] -= 1;
   for (const q of S.squads) {
@@ -139,6 +204,7 @@ function step(c, x) {
     if (q.st === 'ok' && DUTY_HIT[q.duty]) {
       const d = q.mx * .014 * Math.pow(1.8, fl - lvOf(q)) * deep * DUTY_HIT[q.duty] * (.6 + rnd() * .8) * (q.ward > 0 ? .6 : 1) * fx.tank * (f >= DEEP ? fx.deep : 1);
       q.hp -= d; q.tank += d;
+      if (q.duty === 'van') { const topT = mem(q).filter((n) => n.role === 'front').sort((a, b) => b.lv - a.lv)[0] || mem(q)[0]; const mv = mvpOf(S, topT); if (mv) mv.tank += d; }
     }
     if (q.st === 'back') {
       const miss = q.mx - q.hp, h = Math.min(miss, q.mx * .06); q.hp += h;
@@ -205,17 +271,160 @@ function step(c, x) {
     }
     if (want === 0) S.jrPullSaid = 0;
   }
-  // 領域回復：支援隊有 Lv.3 以上的治療，你（和隊友）一直回血（深層略加強，讓人感覺得到在補）
-  const field = healers.filter((n) => n.lv >= 3);
+  // 領域回復＋聖域淨化＋靈泉回響：讓治療師與魔導士的支援真正被感覺到
+  const field = healers.filter((n) => n.lv >= 3).sort((a, b) => b.lv - a.lv);
+  const partyPcs = A.pexpMembers(A.pexpRoot(c).L, x).filter((o) => o && o.loc && !o.loc.town && !o.trip && o.hp > 0);
   if (field.length) {
     let fk = 1; try { for (const n of field) { const fx = require('./npcsig').fxOf(n); if (fx.fieldFeel || fx.sqHeal) fk = Math.max(fk, fx.sqHeal || 1.1); } } catch (_) { /* */ }
     const rate = Math.min(.08, .02 * field.length * ck * (f >= DEEP ? 1.8 : 1) * fk);
-    for (const o of A.pexpMembers(A.pexpRoot(c).L, x)) if (o.loc && !o.loc.town && !o.trip && o.hp > 0) { const mx = require('./engine').stats(o).maxhp; o.hp = Math.min(mx, o.hp + mx * rate); }
-    if (!S.fieldSaid) { S.fieldSaid = 1; sqLog(S, `${field[0].n}展開了領域——光一直落在你身上。`); }
+    let totF = 0;
+    for (const o of partyPcs) {
+      const mx = require('./engine').stats(o).maxhp, add = Math.min(mx - o.hp, mx * rate);
+      if (add > 0) { o.hp += add; totF += add; }
+      // 聖域淨化：每 12 秒清掉一個負面狀態
+      if (!(S.cd.cleanse > 0) && o.arts && o.arts.st) {
+        const badK = ['poison', 'burn', 'slow', 'bleed'].find((k) => o.arts.st[k] && o.arts.st[k].t > 0);
+        if (badK) {
+          delete o.arts.st[badK];
+          S.cd.cleanse = 4;
+          const BN = { poison: '劇毒', burn: '灼燒', slow: '遲緩', bleed: '流血' };
+          pushSpot(S, o, 'heal', `✨【聖域淨化】${heroTag(field[0])}的晨曦光幕拂過，驅散了你身上的${BN[badK]}。`, 'ally');
+        }
+      }
+    }
+    if (totF > 0) { const mv = mvpOf(S, field[0]); if (mv) mv.heal += totF; }
+    if (!S.fieldSaid) { S.fieldSaid = 1; pushSpot(S, c, 'heal', `✨【晨曦聖域】${heroTag(field[0])}展開聖域光幕，溫潤的光輝罩住整條通道——「只要在光裡，傷口就會癒合！」`, 'ally', true); }
+  }
+  // 靈泉回響：Lv.4+ 法師／治療師每步回復精神力
+  {
+    const auras = aurasOf(S), manaA = auras.find((a) => a.k === 'mana');
+    if (manaA) {
+      for (const o of partyPcs) if (o.arts) {
+        const mxMp = require('./engine').stats(o).maxmp || 0;
+        if (mxMp > 0 && o.arts.mp < mxMp) o.arts.mp = Math.min(mxMp, o.arts.mp + mxMp * manaA.mpPct / 100);
+      }
+    }
   }
   // 法師援護開場說一次
   const mb = mageBuffOf(S);
-  if (mb && !S.buffSaid) { S.buffSaid = 1; sqLog(S, `${mb.n}的援護落下。全隊攻擊、防禦 +${mb.pct}%。`); }
+  if (mb && !S.buffSaid) { S.buffSaid = 1; pushSpot(S, c, 'buff', `🔥【魔導附刃】${mb.tag}吟唱完畢，${mb.elN}光暈纏上全隊兵刃（攻防 +${mb.pct}%${mb.cdmg ? `・暴傷 +${Math.round(mb.cdmg * 100)}%` : ''}）。`, 'ally', true); }
+  // 戰旗號令：指揮官見怪多或打樓層主時高喊總攻（持續 18 秒、冷卻 45 秒）
+  if (cm && !(S.cd.rally > 0) && !(S.rally > 0) && (boss || (c.mons || []).length >= 2)) {
+    S.rally = 6; S.cd.rally = 15; S.rallyBy = heroTag(cm);
+    const lines = [
+      `📯【戰旗號令】${heroTag(cm)}高舉眷族旗幟喝令：「全陣壓上！攻防節奏別斷，一口氣撕開這波怪潮！」`,
+      `📯【戰旗號令】${heroTag(cm)}沉聲號令：「前衛穩住、主攻全速突進——這場由我們主導！」`,
+    ];
+    pushSpot(S, c, 'buff', lines[Math.floor(rnd() * lines.length)], 'ally feat', true);
+  }
+  // 穹頂光壁：先鋒或你血壓吃緊時，Lv.3+ 法師張開魔導穹頂保護你（持續 12 秒、冷卻 36 秒）
+  {
+    const vanNow = S.squads.find((q) => q.duty === 'van' && q.st === 'ok');
+    const cHpR = c.hp / Math.max(1, require('./engine').stats(c).maxhp);
+    if (!(S.cd.aegis > 0) && !(S.aegis > 0) && (cHpR < .65 || (vanNow && vanNow.hp < vanNow.mx * .55))) {
+      const mg = livingNpcs(S).filter((n) => n.lv >= 3 && (n.role === 'back' || n.wt === 'staff')).sort((a, b) => b.lv - a.lv)[0];
+      if (mg) {
+        S.aegis = 4; S.cd.aegis = 12; S.aegisBy = heroTag(mg);
+        pushSpot(S, c, 'buff', `🛡【穹頂光壁】${heroTag(mg)}舉杖劃出魔導陣，蒼白光壁在眾人頭頂展開（受傷額外 −22%）。`, 'ally', true);
+      }
+    }
+  }
+  // 危機急癒檢查（若你殘血但還沒吃這輪急補）
+  emergencyHeal(c, S);
+  // 第一級王牌馳援（Lv.4+，Lv.5/Lv.6 氣勢最猛）：幫你破大招或從側翼劈開威脅（noGain 不刷成長）
+  aceAssist(c, x, S);
+}
+
+// 鬼門關急拉：血線跌破 40% 時，遠征治療師發動聖域急癒把你拉回安全線
+function emergencyHeal(c, S) {
+  if (!c || !S || c.state !== 'hunt' || c.loc.town || c.trip || c.hp <= 0) return false;
+  S.cd = S.cd || {};
+  if (S.cd.pcHeal > 0) return false;
+  const E = require('./engine'), p = E.stats(c);
+  if (c.hp >= p.maxhp * .40) return false;
+  const healer = livingNpcs(S).filter((n) => n.role === 'heal' && n.lv >= 2).sort((a, b) => b.lv - a.lv)[0];
+  if (!healer) return false;
+  const pct = healer.lv >= 6 ? .55 : healer.lv >= 5 ? .48 : healer.lv >= 4 ? .42 : healer.lv >= 3 ? .36 : .28;
+  const healAmt = Math.min(p.maxhp - c.hp, Math.round(p.maxhp * pct));
+  if (healAmt <= 0) return false;
+  c.hp = Math.min(p.maxhp, c.hp + healAmt);
+  if (c.arts && c.arts.st) for (const k of ['poison', 'burn', 'bleed']) delete c.arts.st[k];
+  S.cd.pcHeal = healer.lv >= 5 ? 5 : 7; // 約 15～21 秒冷卻
+  const mv = mvpOf(S, healer); if (mv) { mv.heal += healAmt; mv.saveN += 1; }
+  const lines = [
+    `✚【聖域急癒】${heroTag(healer)}長詠瞬間落成，銀白光柱把你從鬼門關拉了回來（+${E.fmt ? E.fmt(healAmt) : healAmt} HP）——「別怕，有我在後面看著，誰都倒不了！」`,
+    `✚【聖域急癒】${heroTag(healer)}抬手傾瀉治癒輝光，你身上的重傷迅速癒合（+${healAmt} HP）——「撐住！血線我來兜底！」`,
+  ];
+  pushSpot(S, c, 'heal', lines[Math.floor((H.api.rnd || Math.random)() * lines.length)], 'ally feat', true);
+  return true;
+}
+
+// 先鋒護衛（替你擋致命重擊）：在 arts.js hitPlayer 扣血前觸發
+function interceptHit(c, m, d, p) {
+  const S = activeSq(c);
+  if (!S || !m || m.pvp || !d || d <= 0) return 0;
+  S.cd = S.cd || {};
+  if (S.cd.pcGuard > 0) return 0;
+  const danger = d >= p.maxhp * .22 || (c.hp - d) <= p.maxhp * .35;
+  if (!danger) return 0;
+  const van = S.squads.find((q) => q.duty === 'van' && q.st === 'ok' && q.hp > 0);
+  if (!van) return 0;
+  const A = px(), vMem = van.ids.map(A.npcById).filter(Boolean);
+  const tank = vMem.filter((n) => n.role === 'front').sort((a, b) => b.lv - a.lv)[0] || vMem.sort((a, b) => b.lv - a.lv)[0];
+  if (!tank) return 0;
+  const frac = tank.lv >= 6 ? .85 : tank.lv >= 5 ? .78 : .68;
+  const blocked = Math.round(d * frac);
+  if (blocked <= 0) return 0;
+  van.tank += blocked;
+  van.hp = Math.max(1, van.hp - Math.min(van.mx * .08, blocked * .12));
+  S.cd.pcGuard = tank.lv >= 6 ? 6 : 8; // 約 18～24 秒冷卻
+  const mv = mvpOf(S, tank); if (mv) { mv.tank += blocked; mv.guardN += 1; }
+  const sigNote = tank.sig && tank.sig.n ? `【${tank.sig.n}】` : '';
+  const lines = [
+    `🛡【先鋒護衛】${heroTag(tank)}${sigNote}橫盾踏前一步，替你硬生生接下 ${m.n} 的致命重擊（擋下 ${blocked.toLocaleString()} 傷害）——「後面交給我，儘管往前砍！」`,
+    `🛡【先鋒護衛】眼看 ${m.n} 的攻勢就要砸中你，${heroTag(tank)}搶身頂住正面（擋下 ${blocked.toLocaleString()} 傷害）——「想動我們家的人，先過我這關！」`,
+  ];
+  pushSpot(S, c, 'tank', lines[Math.floor((H.api.rnd || Math.random)() * lines.length)], 'ally feat', true);
+  return blocked;
+}
+
+// 第一級王牌馳援：Lv.4+（尤其是 Lv.5/Lv.6）從側翼切入破招或斬殺深層怪（不加玩家成長）
+function aceAssist(c, x, S) {
+  if (!c || !S || c.state !== 'hunt' || c.loc.town || c.trip || !(c.mons || []).length) return false;
+  S.cd = S.cd || {};
+  if (S.cd.ace > 0) return false;
+  const aces = livingNpcs(S).filter((n) => n.lv >= 4 && n.role !== 'heal').sort((a, b) => b.lv - a.lv);
+  const ace = aces[0]; if (!ace) return false;
+  const charging = c.mons.find((m) => m.hp > 0 && m.ch && m.ch.int !== false);
+  if (!charging && c.mons.length < 2 && !c.mons.some((m) => m.ext || m.boss || m.elite || m.rare)) return false;
+  const tg = charging || c.mons.find((m) => m.hp > 0 && !m.ext) || c.mons.find((m) => m.hp > 0);
+  if (!tg) return false;
+  const E = require('./engine'), p = E.stats(c);
+  // 傷害看王牌等級與你的面板，對王與小怪各有合理上限（有感但不秒王）
+  const lvMul = ace.lv >= 6 ? 3.2 : ace.lv >= 5 ? 2.4 : 1.7;
+  let dmg = Math.round(Math.max(p.atk, p.matk || 0) * lvMul * (1 + (ace.lv - 4) * .25));
+  if (tg.ext || tg.boss) dmg = Math.min(dmg, Math.round(tg.maxhp * (ace.lv >= 6 ? .035 : .022)));
+  else dmg = Math.min(tg.hp, dmg);
+  dmg = Math.max(1, dmg);
+  let broke = false;
+  if (charging && tg === charging) { tg.ch = null; tg.atb = Math.max(0, (tg.atb || 0) - .4); broke = true; }
+  tg.hp = Math.max(tg.ext ? 1 : 0, tg.hp - dmg);
+  const mv = mvpOf(S, ace);
+  if (mv) { mv.dmg += dmg; if (broke) mv.breakN += 1; }
+  const killed = !tg.ext && tg.hp <= 0;
+  if (killed) {
+    if (mv) mv.kills += 1;
+    try { E.kill(c, tg); } catch (_) { c.mons = c.mons.filter((m) => m !== tg); }
+  }
+  S.cd.ace = ace.lv >= 6 ? 6 : ace.lv >= 5 ? 8 : 11; // Lv.6 約 18 秒、Lv.5 約 24 秒
+  const sigNote = ace.sig && ace.sig.n ? `施展「${ace.sig.n}」` : '化作流光自側翼掠過';
+  const txt = broke
+    ? `⚡【王牌馳援】${heroTag(ace)}${sigNote}，硬生生打斷了 ${tg.n} 的蓄力（${dmg.toLocaleString()} 傷害）——「節奏別亂，跟著我壓過去！」`
+    : killed
+      ? `⚡【王牌馳援】${heroTag(ace)}${sigNote}，一擊斬落 ${tg.n}（${dmg.toLocaleString()} 傷害）——「雜魚交給我清，你盯緊前面！」`
+      : `⚡【王牌馳援】${heroTag(ace)}${sigNote}，重創 ${tg.n}（${dmg.toLocaleString()} 傷害）——「別退，一起壓制牠！」`;
+  pushSpot(S, c, 'ace', txt, 'ally feat', true);
+  return true;
 }
 
 // 治療出手（12-09）：每個還站著的治療都動。支援隊的照看全體；其他隊的先顧自己隊（一邊打一邊補，打七折），
@@ -236,13 +445,15 @@ function heal(S, ck, mem, lvOf, fl) {
       let hk = 1; try { hk = require('./npcsig').allyHealK(n) || 1; } catch (_) { /* */ }
       // 復甦：把倒下的小隊拉起來（Lv.4 以上，一個人大約 2 分鐘一次）
       const dn = n.lv >= 4 && !(S.cd['rev' + id] > 0) && S.squads.find((q) => q.st === 'down');
-      if (dn) { dn.st = 'back'; dn.hp = dn.mx * .35; dn.dn = 0; S.cd['rev' + id] = 40; cast(dn, n, 'rev'); sqLog(S, `${n.n}：復甦。${dn.n}站起來了，退到後面包紮。`); continue; }
+      if (dn) { dn.st = 'back'; dn.hp = dn.mx * .35; dn.dn = 0; S.cd['rev' + id] = 40; cast(dn, n, 'rev'); const mv = mvpOf(S, n); if (mv) mv.saveN += 1; sqLog(S, `${heroTag(n)}詠唱「復甦」——${dn.n}重新站了起來，退回後面包紮。`); continue; }
       // 群體治癒：兩隊以上受傷（Lv.2 以上，支援隊的人才放）
       const many = up.filter(hurt);
       if (isSup && n.lv >= 2 && many.length >= 2 && !(S.cd['mass' + id] > 0)) {
-        for (const q of many) give(q, q.mx * HEAL_K * pw / Math.max(1, P(lvOf(q))) * .75 * hk, own);
+        let totM = 0;
+        for (const q of many) totM += give(q, q.mx * HEAL_K * pw / Math.max(1, P(lvOf(q))) * .75 * hk, own);
+        if (totM > 0) { const mv = mvpOf(S, n); if (mv) mv.heal += totM; }
         S.cd['mass' + id] = 3; cast(own, n, 'mass');
-        if (!(S.cd.massLog > 0) && many.some((q) => q.hp < q.mx * .5)) { S.cd.massLog = 30; sqLog(S, `${n.n}：群體治癒。`); }
+        if (!(S.cd.massLog > 0) && many.some((q) => q.hp < q.mx * .5)) { S.cd.massLog = 30; sqLog(S, `${heroTag(n)}展開「群體治癒」，翠綠光雨落向各隊！`); }
         continue;
       }
       // 急救：自己隊優先（不是支援隊的話），否則最危險的那隊
@@ -250,7 +461,7 @@ function heal(S, ck, mem, lvOf, fl) {
       if (!tg) continue;
       const eff = isSup ? 1 : tg === own ? .7 : .5;
       const h = give(tg, tg.mx * HEAL_K * pw / Math.max(1, P(lvOf(tg))) * eff * hk, own);
-      if (h > 0) { cast(tg, n, 'aid'); if (tg.st === 'ok' && (tg.duty === 'van' || tg.duty === 'atk') && tg.hp < tg.mx * .6 && !(S.fightHealCd > 0)) { S.fightHealCd = 4; sqLog(S, `${n.n}：急救。${tg.n}撐住了。`); } }
+      if (h > 0) { const mv = mvpOf(S, n); if (mv) mv.heal += h; cast(tg, n, 'aid'); if (tg.st === 'ok' && (tg.duty === 'van' || tg.duty === 'atk') && tg.hp < tg.mx * .6 && !(S.fightHealCd > 0)) { S.fightHealCd = 4; sqLog(S, `${heroTag(n)}施放「急救」，穩住了${tg.n}的血線！`); } }
     }
   }
   S.healUp = healUp;
@@ -302,17 +513,29 @@ H.on('takenK', (c, m) => {
   const dh = pcDutyHit(c);
   if (dh != null) k *= PC_DUTY_K + (1 - PC_DUTY_K) * dh;
   if (vanOk(c) && !hasPartyFront(c)) k *= VAN_SOLO_K;
+  const S = activeSq(c);
+  if (S && S.aegis > 0) k *= .78; // 穹頂光壁主動減傷
   return k === 1 ? undefined : k;
 });
+// 遠征被打到殘血時立刻觸發奶媽急癒
+H.on('taken', (c) => { const S = activeSq(c); if (S) emergencyHeal(c, S); });
 // 分頭找路（使用者 12-08：「大隊伍一起找路才合理」）：還站得住的小隊各自去探，每一隊算一個你。
 // 只在 B19 以後（B1–18 的進度不變）；沒有後援隊就沒有變化。
 const SCOUT_MIN_F = 19;
 const scoutN = (c) => { const S = activeSq(c); return S ? S.squads.filter((q) => q.st !== 'down').length : 0; };
 H.on('exploreK', (c, f) => { if (f < SCOUT_MIN_F) return undefined; const n = scoutN(c); return n ? 1 + n : undefined; });
-// 法師的支援：全體攻擊、防禦 +3%×等級（最多 15%），指揮越好越強
+// 遠征奇幻光環全部注入角色數值（僅遠征期間生效）
 H.on('stats', (c, o) => {
-  const mb = mageBuffOf(activeSq(c)); if (!mb) return;
-  o.atkPct = (o.atkPct || 0) + mb.v; o.defPct = (o.defPct || 0) + mb.v;
+  const S = activeSq(c); if (!S) return;
+  const mb = mageBuffOf(S);
+  if (mb) { o.atkPct = (o.atkPct || 0) + mb.v; o.defPct = (o.defPct || 0) + mb.v; if (mb.cdmg) o.critDmg = (o.critDmg || 0) + mb.cdmg; }
+  for (const a of aurasOf(S)) {
+    if (a.spd) o.speedPct = (o.speedPct || 0) + a.spd;
+    if (a.ev) o.evade = (o.evade || 0) + a.ev;
+    if (a.crit) o.crit = (o.crit || 0) + a.crit;
+    if (a.cdmg) o.critDmg = (o.critDmg || 0) + a.cdmg;
+    if (a.atk) o.atkPct = (o.atkPct || 0) + a.atk;
+  }
 });
 
 // 遠征出怪：場上要看得出「大家一起在打」；B50+ 深層本身已很滿，少塞一點
@@ -355,8 +578,10 @@ function view(c) {
     cmdr: cm ? { n: cm.n, cmd: CM().cmdOf(cm), r: CM().rankOf(CM().cmdOf(cm)) } : null,
     kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, log: S.log.slice(-6),
     healN, mageN, field, hard, hold, jr: jrs.length,
-    buff: buff ? { n: '法師援護', t: `攻擊、防禦 +${buff.pct}%`, pct: buff.pct, d: buff.d } : null,
-    fieldBuff: field ? { n: '領域回復', d: '治療的領域。你和隊友一直在回血。' } : null,
+    buff: buff ? { n: `魔導附刃・${buff.blade}`, t: `攻防 +${buff.pct}%`, pct: buff.pct, d: buff.d } : null,
+    fieldBuff: field ? { n: '晨曦聖域', d: '治療的聖域光幕。你和隊友持續回血，並自動淨化負面狀態。' } : null,
+    auras: aurasOf(S).map(({ k, ic, n, t, d }) => ({ k, ic, n, t, d })),
+    spot: S.spot ? { kind: S.spot.kind, txt: S.spot.txt } : null,
     me: {
       front: false,
       q: mine ? mine.n : null,
@@ -380,10 +605,11 @@ function view(c) {
     squads: (() => {
       const list = S.squads.map((q) => {
         const you = !!(mine && q.id === mine.id);
-        const mem = q.ids.map(A.npcById).filter(Boolean).map((n) => ({ n: n.n, lv: n.lv, r: n.role }));
-        if (you) mem.unshift({ n: c.name || '你', lv: c.lv || 1, r: 'you', you: true });
+        const mem = q.ids.map(A.npcById).filter(Boolean).map((n) => ({ n: n.n, alias: n.alias || '', lv: n.lv, tier: n.tier || 0, r: n.role, sig: n.sig ? n.sig.n : '' }));
+        if (you) mem.unshift({ n: c.name || '你', alias: '', lv: c.lv || 1, tier: 0, r: 'you', you: true });
         return {
           n: q.n, bd: Math.round(q.boss || 0),
+          tank: Math.round(q.tank || 0), heal: Math.round(q.heal || 0),
           duty: q.st === 'back' ? '在後面喘口氣' : q.st === 'down' ? '倒下' : DUTY[q.duty],
           dk: q.st === 'ok' ? q.duty : q.st, hp: Math.round(q.hp / q.mx * 100), hard: !!q.hard,
           cover: !!(q.duty === 'van' && q.st === 'ok'),
@@ -404,13 +630,24 @@ function view(c) {
   };
 }
 
-// 遠征結束：倒下過的人帶傷回去；戰報裡寫小隊的功勞
+// 遠征結束：倒下過的人帶傷回去；戰報裡寫小隊功勞、三大英雄 MVP 與本趟名場面
 function settle(x) {
   const S = x && x.sq; if (!S) return null;
   const A = px();
   for (const q of S.squads) for (const n of q.ids.map(A.npcById).filter(Boolean)) if (n.sqDown) { n.sqDown = 0; if (n.st !== 'dead') { n.st = 'hurt'; n.rest = 6 + Math.floor(Math.random() * 10); } }
   const best = [...S.squads].sort((a, b) => b.tank - a.tank)[0];
-  return { kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, best: best ? best.n : null };
+  const ms = Object.values(S.mvp || {});
+  const pickTop = (fn) => [...ms].filter((m) => fn(m) > 0).sort((a, b) => fn(b) - fn(a))[0] || null;
+  const topTank = pickTop((m) => m.tank + m.guardN * 2000);
+  const topHeal = pickTop((m) => m.heal + m.saveN * 2000);
+  const topAce = pickTop((m) => m.dmg + m.kills * 1500 + m.breakN * 3000);
+  const mvp = {
+    tank: topTank && { n: topTank.n, alias: topTank.alias, lv: topTank.lv, v: Math.round(topTank.tank), guardN: topTank.guardN },
+    heal: topHeal && { n: topHeal.n, alias: topHeal.alias, lv: topHeal.lv, v: Math.round(topHeal.heal), saveN: topHeal.saveN },
+    ace: topAce && { n: topAce.n, alias: topAce.alias, lv: topAce.lv, v: Math.round(topAce.dmg), kills: topAce.kills, breakN: topAce.breakN },
+  };
+  const hi = (S.hi || []).slice(-3).map((e) => e.txt);
+  return { kills: Math.floor(S.kills), swaps: S.swaps, downs: S.downs, best: best ? best.n : null, mvp, hi };
 }
 
-module.exports = { scoutN, SCOUT_MIN_F, form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, PC_DUTY_K, VAN_SOLO_K, DUTY, DUTY_HIT, SQ_CAP, SQ_RATE, mageBuffOf, jrSlots, activeSq, vanOk, seatPc, pcSquad, pcDutyHit };
+module.exports = { scoutN, SCOUT_MIN_F, form, step, view, settle, capAdd, rateK, floorLv, DEEP, DEEP_K, VAN_K, PC_DUTY_K, VAN_SOLO_K, DUTY, DUTY_HIT, SQ_CAP, SQ_RATE, mageBuffOf, aurasOf, interceptHit, emergencyHeal, aceAssist, jrSlots, activeSq, vanOk, seatPc, pcSquad, pcDutyHit };

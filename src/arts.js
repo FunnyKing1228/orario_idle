@@ -1125,6 +1125,14 @@ function hitPlayer(c, m, p, rel, o) {
   if (E.PAS(c, 'scale') && d > 0) a.rev = Math.min(p.maxhp * (E.PASe(c, 'scale2') ? 2 : 1.5), (a.rev || 0) + d); // 神匠：逆鱗／深層（存起來）
   if (E.PAS(c, 'king') && d >= p.maxhp * .1 && a.king) { a.king = Math.max(0, a.king - (E.PASe(c, 'king2') ? 3 : 5)); log(c, 'danger', `被重擊打亂了氣勢（不退之王剩 ${a.king} 層）。`, 1); }
   if (blk && E.PAS(c, 'guard') && c.mons.includes(m)) { const evo = E.PASe(c, 'guard2'); const rf = Math.round((pre - pre * (fort ? .15 : .3)) * (evo ? 2.5 : 2)); m.hp -= rf; log(c, 'me hit', `守門盾把 ${fmt(rf)} 點傷害撞了回去！`); applyM(c, p, m, 'stun', evo ? 1.5 : 1, null, 1); if (m.hp <= 0) { if (m.ext) BO().defeat(c, null); else E.kill(c, m); } }
+  // 遠征先鋒護衛：深層致命或重擊落下時，由 Lv.5/6 先鋒搶身擋刀
+  if (d > 0 && first) {
+    try {
+      const sq = require('./expsquad');
+      const blkSq = sq.interceptHit ? sq.interceptHit(c, m, d, p) : 0;
+      if (blkSq > 0) { d = Math.max(1, d - blkSq); note += `（先鋒擋下 ${fmt(blkSq)}）`; }
+    } catch (_) { /* */ }
+  }
   c.hp -= d; c.sess.taken += d; a.lastHit = m.n;
   H.run('taken', c, m, d, { blk, guard, crit, mag, rel: !!rel, p, raw: pre });
   F.onHit(c); X(c, 'b_thick');

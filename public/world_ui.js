@@ -188,14 +188,14 @@
   }
 
   const SQ_CLS = { van: 'red', atk: 'orange', jr: 'gold', sup: 'green', res: 'dim', back: 'cyan', down: 'red' };
-  const sqOpen = () => { try { return localStorage.getItem('oi_wsq') === '1'; } catch (_) { return false; } };
+  const sqOpen = () => { try { return localStorage.getItem('oi_wsq') !== '0'; } catch (_) { return true; } };
   function renderSq(v, w) {
     const S = w.sq, show = !!S && !v.loc.town && !v.trip;
     sqp.hidden = !show; if (!show) return;
     const me = S.me || {}, healTxt = S.healN > 0 ? `治療 ${S.healN} 人` : '⚠沒有治療', tags = [];
     if (S.boss) tags.push(`樓層主剩 ${S.boss.hp}%`);
-    if (S.buff) tags.push(`法師援護 +${S.buff.pct}%`);
-    if (S.field) tags.push('治療的領域');
+    if (S.buff) tags.push(`${S.buff.n} +${S.buff.pct}%`);
+    if (S.field) tags.push('晨曦聖域');
     if (S.hold) tags.push('靠治療撐著');
     if (S.hard) tags.push('沒人能換');
     if (S.downs) tags.push(`${S.downs} 隊倒下`);
@@ -210,25 +210,45 @@
       q.cover && !q.you ? '<span class="gold small">先鋒</span>' : '',
       q.healFlash && !q.cast ? '<span class="healmark small">剛補過血</span>' : '',
       q.healHold ? '<span class="holdmark small">靠治療撐著</span>' : '',
-      q.mageBuff ? '<span class="buffmark small">法師援護</span>' : '',
+      q.mageBuff ? '<span class="buffmark small">魔導附刃</span>' : '',
       q.cast ? `<span class="healmark small">${esc(q.cast)}</span>` : '',
-      q.fieldOn ? '<span class="fieldmark small">在領域裡</span>' : '',
+      q.fieldOn ? '<span class="fieldmark small">聖域展開</span>' : '',
     ].join('');
-    // 編席固定在摺疊外：收合也能一眼看到「你：第〇小隊・主攻」
+    const auras = (S.auras && S.auras.length) ? S.auras : [
+      ...(S.buff ? [{ k: 'mage', ic: '🔥', n: S.buff.n, t: S.buff.t, d: S.buff.d }] : []),
+      ...(S.fieldBuff ? [{ k: 'field', ic: '✨', n: S.fieldBuff.n, t: '', d: S.fieldBuff.d }] : []),
+    ];
+    const auraHtml = auras.length ? `<div class="wsqbuffs small">${auras.map((a) => `<span class="bf sqa-${esc(a.k)}" title="${esc(a.d)}">${a.ic ? esc(a.ic) + ' ' : ''}${esc(a.n)}${a.t ? ` <small>${esc(a.t)}</small>` : ''}</span>`).join('')}</div>` : '';
+    const spotHtml = S.spot ? `<div class="wsqspot sp-${esc(S.spot.kind)} small">${esc(S.spot.txt)}</div>` : '';
+    const memHtml = (m) => {
+      const hi = !m.you && m.lv >= 5;
+      const al = hi && m.alias ? `<span class="walias">『${esc(m.alias)}』</span>` : '';
+      return `<span class="sqmem${hi ? ' ace lv' + Math.min(6, m.lv) : ''}"${m.sig ? ` title="個性技：${esc(m.sig)}"` : ''}>${m.you ? '★' : (ROLE_I[m.r] || '')}${al}${esc(m.n)}<b class="smlv">Lv${m.lv}</b></span>`;
+    };
+    const statLine = (q) => {
+      const p = [];
+      if (S.boss && q.bd) p.push(`王傷 ${fmt(q.bd)}`);
+      if (q.tank > 0 && q.dk === 'van') p.push(`扛傷 ${fmt(q.tank)}`);
+      if (q.heal > 0) p.push(`治療 ${fmt(q.heal)}`);
+      if (q.kills) p.push(`斬殺 ${fmt(q.kills)}`);
+      return p.length ? `<div class="dim small">${p.join('・')}</div>` : '';
+    };
+    // 編席、奇幻光環與即時高光固定在摺疊外：一眼感受第一級冒險者與治療聖域的壓陣氣勢
     sqp.innerHTML = `<div class="wsqwrap">
       <div class="wsqme"><b class="gold">你：${seatTxt ? esc(seatTxt) : '尚未編隊'}</b><span class="dim small">${esc(me.tip || '')}</span></div>
+      ${auraHtml}
+      ${spotHtml}
       <details class="wsq" data-keep="oi_wsq"${open ? ' open' : ''}>
-      <summary class="wsqsum"><b>遠征小隊</b>${seatTxt ? `<span class="gold small">你・${esc(seatTxt)}</span>` : ''}<span class="small dim">${sum}</span><span class="sp"></span><span class="dim small chev"></span></summary>
+      <summary class="wsqsum"><b>遠征陣線</b>${seatTxt ? `<span class="gold small">你・${esc(seatTxt)}</span>` : ''}<span class="small dim">${sum}</span><span class="sp"></span><span class="dim small chev"></span></summary>
       <div class="wsqbody">
       <div class="wsqh">${S.cmdr ? `<span class="dim small">指揮官 ${esc(S.cmdr.n)}（指揮 ${S.cmdr.r} ${S.cmdr.cmd}）</span>` : ''}<span class="sp"></span><span class="dim small">打倒 ${fmt(S.kills)}・換班 ${S.swaps}</span></div>
       ${S.how ? `<div class="small">${esc(S.how)}</div>` : ''}
-      ${S.buff || S.fieldBuff ? `<div class="wsqbuffs small">${S.buff ? `<span class="bf sqbuff" title="${esc(S.buff.d)}">${esc(S.buff.n)} <small>${esc(S.buff.t)}</small></span>` : ''}${S.fieldBuff ? `<span class="bf sqfield" title="${esc(S.fieldBuff.d)}">${esc(S.fieldBuff.n)}</span>` : ''}</div>` : ''}
-      ${S.healN === 0 ? '<div class="small gold">沒有治療。受傷只能換班。</div>' : '<div class="small dim">治療在後面補血。撐不住就換後備。</div>'}
+      ${S.healN === 0 ? '<div class="small gold">沒有治療。受傷只能換班。</div>' : '<div class="small dim">先鋒在前硬扛、聖域在後兜底，撐不住由後備接班。</div>'}
       ${S.scout ? `<div class="small">🧭 ${S.scout.n} 個小隊分頭找往 B${S.scout.to} 的樓梯・已摸清 ${S.scout.pct}%</div>` : ''}
       ${S.boss ? `<div class="small"><b class="red">${esc(S.boss.n)}</b> ${pbar(S.boss.hp, 'r')}</div>` : ''}
       <div class="wsqg">${S.squads.map((q) => `<div class="wsqc sq-${q.dk}${q.cover ? ' cover' : ''}${q.you ? ' you' : ''}${q.healFlash ? ' healflash' : ''}${q.healHold ? ' healhold' : ''}${q.mageBuff ? ' magebuff' : ''}"><div class="wch"><b>${esc(q.n)}</b>${marks(q)}<span class="sp"></span><span class="${SQ_CLS[q.dk] || ''} small">${esc(q.duty)}${q.hard ? '・硬撐著' : ''}</span></div>
         <div class="wmbar me"><i style="width:${q.hp}%;left:0;right:auto"></i></div>
-        <div class="dim small">${q.mem.map((m) => `${m.you ? '★' : (ROLE_I[m.r] || '')}${esc(m.n)}<span class="dim">${m.lv}</span>`).join(' ')}</div>${S.boss && q.bd ? `<div class="small">打在樓層主身上 ${fmt(q.bd)}</div>` : ''}${q.kills ? `<div class="dim small">打倒 ${fmt(q.kills)}</div>` : ''}</div>`).join('')}</div>
+        <div class="sqmlist small">${q.mem.map(memHtml).join(' ')}</div>${statLine(q)}</div>`).join('')}</div>
       ${S.log.length ? `<div class="wsqlog small">${S.log.slice(-3).map((l) => `<div>${esc(l)}</div>`).join('')}</div>` : ''}
       </div></details></div>`;
   }
@@ -304,6 +324,16 @@
       ${r.map ? `<div class="small">🗺 畫下了 B${r.map[0]}${r.map[1] > r.map[0] ? `–B${r.map[1]}` : ''} 的地圖：自己走的時候，這幾層的樓梯好找得多。</div>` : ''}
       <div class="small dim">${r.pot ? `從補給拿了 ${r.pot} 瓶藥水` : ''}${r.pot && cps ? '　・　' : ''}${cps}</div>
       ${r.sq ? `<div class="small">小隊一起打倒了 <b>${fmt(r.sq.kills)}</b> 隻・換班 ${r.sq.swaps} 次${r.sq.downs ? `・<span class="red">${r.sq.downs} 隊倒下</span>` : ''}${r.sq.best ? `・扛最多的是${esc(r.sq.best)}` : ''}</div>` : ''}
+      ${(() => {
+        const m = r.sq && r.sq.mvp; if (!m || (!m.tank && !m.heal && !m.ace)) return '';
+        const row = (ic, title, x, desc) => x ? `<div class="mvprow"><span>${ic} <b>${title}</b></span><span>${x.alias ? `<span class="walias">『${esc(x.alias)}』</span>` : ''}<b>${esc(x.n)}</b> <span class="dim">Lv.${x.lv}</span></span><span class="dim">${desc}</span></div>` : '';
+        return `<div class="wsqmvp small"><div class="dim">遠征功臣榜</div>`
+          + row('🛡', '最扛之盾', m.tank, `累計扛傷 ${fmt(m.tank.v)}${m.tank.guardN ? `・替你擋致命傷 ${m.tank.guardN} 次` : ''}`)
+          + row('✚', '救命之光', m.heal, `累計治療 ${fmt(m.heal.v)}${m.heal.saveN ? `・危急救命 ${m.heal.saveN} 次` : ''}`)
+          + row('⚡', '全場王牌', m.ace, `馳援傷害 ${fmt(m.ace.v)}${m.ace.kills ? `・斬殺 ${m.ace.kills} 隻` : ''}${m.ace.breakN ? `・破招 ${m.ace.breakN} 次` : ''}`)
+          + `</div>`;
+      })()}
+      ${r.sq && r.sq.hi && r.sq.hi.length ? `<div class="wsqhi small"><div class="dim">本趟遠征名場面</div>${r.sq.hi.map((s) => `<div>${esc(s)}</div>`).join('')}</div>` : ''}
       <button class="btn primary" data-pxok>關閉戰報</button></div>`;
     pxm.hidden = false;
   }

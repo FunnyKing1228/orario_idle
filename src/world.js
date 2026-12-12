@@ -3734,7 +3734,7 @@ function pexpEnd(c, ok, why, by, back) {
   if (ok) for (const n of cps) addAff(L, n, 5);
   // 結算畫面（12-08 使用者：「不知道遠征收穫了什麼，沒有結算畫面的感覺」）
   const res = { t: W.sec, ok, why: why || '', to: x.to, from: x.from, at: x.at || x.from, kills: x.kills || 0, hours: Math.max(0, Math.round((W.sec - (x.t0 || W.sec)) / HOUR)), sup0: x.sup0, sup: Math.floor(x.sup), pot: x.pot || 0, subs: x.subs || 0,
-    mem: all.map((o) => o.name), corps: { n: cps.length, hurt: cps.filter((n) => n.st === 'hurt').map((n) => n.n) }, sq: sqR && { kills: sqR.kills, swaps: sqR.swaps, downs: sqR.downs, best: sqR.best && sqR.best.n }, v: 0, items: [], first: false, fam: 0 };
+    mem: all.map((o) => o.name), corps: { n: cps.length, hurt: cps.filter((n) => n.st === 'hurt').map((n) => n.n) }, sq: sqR && { kills: sqR.kills, swaps: sqR.swaps, downs: sqR.downs, best: typeof sqR.best === 'string' ? sqR.best : (sqR.best && sqR.best.n), mvp: sqR.mvp, hi: sqR.hi }, v: 0, items: [], first: false, fam: 0 };
   if (!ok) {
     // 沒到目標，但活著回來、往下推進過：公會照推進的層數付一半（12-08：「很怕算我放棄」）
     const gain = back ? Math.max(0, (x.at || x.from) - x.from) : 0, span = Math.max(1, x.to - x.from);
