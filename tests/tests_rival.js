@@ -147,5 +147,16 @@ t('血量係數加厚', P.hp >= 200);
   const expect = RV.winExc(4, false, 2.0);
   RV.end(sh, 'win', null);
   t('Lv.4 在 B6 打贏黑角拿全額偉業（不打 25 折）', Math.abs(sh.exc - expect) < 0.01 && expect === 60, { got: sh.exc, expect });
-  t('偉業紀錄不標 weak', sh.excLog.length === 1 && sh.excLog[0].weak === false, sh.excLog); }
+  t('偉業紀錄不標 weak', sh.excLog.length === 1 && sh.excLog[0].weak === false, sh.excLog);
+  // featRev 1→2 一次性補發：只補當前等級淺層贏黑角的 75% 差額，重跑不重複給
+  const F = require(ROOT + '/src/fun');
+  const old = E.newChar('rvMig', 'rvMig', 'spear'); old.lv = 4; old.exc = 500; old.featRev = 1; old.log = []; old.excLog = [];
+  old.rival = { n: 10, w: 10, l: 0, k: 5, st: [
+    { how: 'win', lv: 3, f: 10 }, { how: 'win', lv: 3, f: 12 }, { how: 'win', lv: 3, f: 15 }, { how: 'win', lv: 3, f: 18 },
+    { how: 'win', lv: 4, f: 23 }, { how: 'win', lv: 4, f: 37 }, { how: 'win', lv: 4, f: 6 },
+  ] };
+  F.migrateVictory(old);
+  t('舊存檔補發當前等級淺層黑角差額（2 場 × 45 = +90）', Math.abs(old.exc - 590) < 0.01 && old.featRev === 2, { exc: old.exc, rev: old.featRev });
+  F.migrateVictory(old);
+  t('補發只執行一次（重跑不重複加）', Math.abs(old.exc - 590) < 0.01, old.exc); }
 console.log(`rival: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);

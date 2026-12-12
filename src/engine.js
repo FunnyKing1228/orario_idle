@@ -30,7 +30,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 // ---------------- 角色 ----------------
 function newChar(id, name, weapon) {
   const c = F.init(mkChar(id, name, weapon));
-  c.featRev = 1;
+  c.featRev = 2;
   H.run('init', c);
   c.eq.weapon = fromGear(c.wt); c.eq.armor = fromGear('none');
   c.hp = stats(c).maxhp;

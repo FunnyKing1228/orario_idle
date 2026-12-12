@@ -139,23 +139,46 @@ function firstVictory(c, challengeLv, base) {
 // 只補已能證明的同階首勝差額。高一級的舊偉業已結算過，不帶到下一級；
 // 歌利亞舊參戰計數也包含旁觀，只有未關閉且足以證明首場貢獻的戰報可補。
 function migrateVictory(c) {
-  if (c.featRev) return;
-  c.featRev = 1;
-  let diff = 0, name = '', floor = 0;
-  if (c.lv === 1 && c.cnt?.mino > 0) { diff = firstVictory(c, 1, 6) - 6; name = '上層牛頭人'; }
-  if (c.lv === 2 && c.cnt?.goliath === 1) {
-    const r = c.party?.res, { n, exc } = require('./partydata').GOLIATH;
-    if (r?.n === n && Number.isFinite(r.exc) && r.exc >= exc.join && r.exc <= exc.join + exc.share + exc.last) {
-      // 戰報百分比只留一位，顯示 2.0% 可能其實只有 1.96%，不能當作確切證據。
-      if (r.lastMe || r.share > exc.minShare * 100) {
-        diff = firstVictory(c, 2, r.exc) - r.exc; name = r.n; floor = 17;
-      } else if (r.share === 0 && !r.lastInterrupt) c.goliathFeat = false;
+  const rev = Number(c.featRev) || 0;
+  if (rev >= 2) return;
+  c.featRev = 2;
+  if (rev < 1) {
+    let diff = 0, name = '', floor = 0;
+    if (c.lv === 1 && c.cnt?.mino > 0) { diff = firstVictory(c, 1, 6) - 6; name = '上層牛頭人'; }
+    if (c.lv === 2 && c.cnt?.goliath === 1) {
+      const r = c.party?.res, { n, exc } = require('./partydata').GOLIATH;
+      if (r?.n === n && Number.isFinite(r.exc) && r.exc >= exc.join && r.exc <= exc.join + exc.share + exc.last) {
+        // 戰報百分比只留一位，顯示 2.0% 可能其實只有 1.96%，不能當作確切證據。
+        if (r.lastMe || r.share > exc.minShare * 100) {
+          diff = firstVictory(c, 2, r.exc) - r.exc; name = r.n; floor = 17;
+        } else if (r.share === 0 && !r.lastInterrupt) c.goliathFeat = false;
+      }
+    }
+    for (const f of [27, 37]) if (Object.hasOwn(c.lords || {}, f) && needLv(f) === c.lv) {
+      diff = firstVictory(c, c.lv, 6) - 6; name = D.MON[D.LORDS[f].k].n; floor = f;
+    }
+    if (diff > 0) { addExc(c, diff, `主神認出過去的首勝：${name}（補差額）`, floor); require('./hooks').run('charDirty', c); }
+  }
+  // rev 2（2026-12-12）：黑角改為跨樓層不吃淺層 1/4 折扣，補回當前等級在淺層戰勝黑角時被扣掉的 75% 差額
+  if (rev < 2 && (c.lv || 1) >= WEAK_FROM && LV_NEED[c.lv] && c.rival && Array.isArray(c.rival.st)) {
+    const RV = require('./rival');
+    let winsBefore = 0, diff = 0, count = 0;
+    for (const rec of c.rival.st) {
+      if (!rec || rec.how !== 'win') continue;
+      const first = winsBefore === 0;
+      winsBefore++;
+      if (rec.lv === c.lv && rec.f > 0 && needLv(rec.f) < c.lv) {
+        const estK = Math.min(c.rival.k || 1, 1 + 0.08 * Math.max(0, winsBefore - 1));
+        diff += RV.winExc(c.lv, first, estK) * (1 - WEAK_EXC);
+        count++;
+      }
+    }
+    diff = Math.round(diff * 100) / 100;
+    if (diff > 0) {
+      addExc(c, diff, `主神重審跨樓層戰勝黑角的 ${count} 場紀錄（補回折扣差額）`, 0);
+      require('./hooks').run('charDirty', c);
     }
   }
-  for (const f of [27, 37]) if (Object.hasOwn(c.lords || {}, f) && needLv(f) === c.lv) {
-    diff = firstVictory(c, c.lv, 6) - 6; name = D.MON[D.LORDS[f].k].n; floor = f;
-  }
-  if (diff > 0) { addExc(c, diff, `主神認出過去的首勝：${name}（補差額）`, floor); require('./hooks').run('charDirty', c); }
 }
 function addExc(c, n, why, f = c.loc && c.loc.f) {
   const weak = (c.lv || 1) >= WEAK_FROM && f && needLv(f) < c.lv; if (weak) n *= WEAK_EXC;

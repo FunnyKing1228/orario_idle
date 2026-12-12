@@ -1,7 +1,8 @@
-## 2026-12-12 宿敵黑角改為跨樓層不砍偉業
+## 2026-12-12 宿敵黑角改為跨樓層不砍偉業（含舊存檔補發）
 
 - **黑角偉業免除淺層 1/4 折扣（`rival.js`／`app.js`）**：黑角強度直接對齊玩家當前戰力與自身成長，不隨樓層減弱；`rival.end` 呼叫 `addExc` 改傳 `f = 0`（同跨樓層戰鬥），無論在哪一層打贏都拿全額偉業，並同步更新手冊《冒險者須知》「黑角／偉業」說明。
-- 驗證：`tests_rival`（69 項，含 Lv.4 於 B6 贏黑角全額 60 偉業＋不標 `weak`）、`tests_excpace`、`tests_exclog`、`tests_ux_copy`、`tests_pron` 全過。不代重開 8742。
+- **舊存檔一次性公平補發（`fun.js` `migrateVictory` `featRev 1→2`／`engine.js`）**：載入存檔時檢查當前等級（`Lv.3+`）在淺層戰勝黑角的紀錄，補回過去被 0.25 折扣扣掉的 75% 差額（如 Lv.4 在淺層 6 勝即補 `+270`）並標記 `featRev = 2` 防重複領取。
+- 驗證：`tests_rival`（71 項，含補發與防重複測試）、`tests_falna_journey`（16 項）、`tests_excpace`、`tests_exclog`、`tests_ux_copy`、`tests_pron` 全過。不代重開 8742。
 
 ## 2026-12-12 NPC 實戰對等翻新、冒險者破甲與單機夥伴人味
 
