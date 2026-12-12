@@ -994,8 +994,8 @@ function renderGearTab(v) {
         `<span class="sl">${esc(SN(s))}${it && it.slot === 'weapon' && s === 'shield' ? '・武器' : ''}</span><b>${it ? iname(it) : '—'}</b></div>`;
     }).join('') + `</div>${cur && cur.worn ? gearDetail(cur, town) : ''}`;
     const LO = v.loadouts || { list: [], max: 6 };
-    h += `<div class="sech" style="margin-top:8px"><b>換裝方案</b><span class="dim small">${(LO.list || []).length}/${LO.max || 6}</span><span class="sp"></span>
-      <button class="btn small" data-a="loadoutSave" ${dis(!town, '要在地面')} title="記住現在身上這套">記住這套</button></div>`;
+    h += `<details class="gsec-sub" data-keep="oi_gloadout" ${store('oi_gloadout', '0') === '1' ? 'open' : ''}><summary class="sech"><b>換裝方案</b><span class="dim small">${(LO.list || []).length}/${LO.max || 6}</span><span class="sp"></span>
+      <button class="btn small" data-a="loadoutSave" ${dis(!town, '要在地面')} title="記住現在身上這套">記住這套</button><span class="dim small chev"></span></summary>`;
     if ((LO.list || []).length) {
       h += `<div class="ilist">` + LO.list.map((x) => `<div class="srow2 irow"><div class="in2"><b>${esc(x.n)}</b> <span class="dim small">${x.have}/${x.nSlot} 件在</span></div>
         <span class="gact"><button class="btn small primary" data-a="loadoutApply" data-i="${x.i}" ${dis(!town || x.have < 1, !town ? '要在地面' : '一件都不在')}>換上</button>
@@ -1003,10 +1003,11 @@ function renderGearTab(v) {
     } else {
       h += '<div class="dim small pempty">還沒有換裝方案。地面穿好一套後點「記住這套」，之後可一鍵換上。</div>';
     }
+    h += '</details>';
     if (v.vsets && v.vsets.worn) {
       const wk = Object.keys(v.vsets.worn).filter((k) => v.vsets.worn[k] > 0);
       if (wk.length) {
-        h += `<div class="vset-panel"><div class="sech"><b class="q-violet">🟣 紫裝套裝效果</b><span class="dim small">${v.vsets.active && v.vsets.active.length ? `已啟動 ${v.vsets.active.length} 項` : '湊滿 2 件或 4 件啟動效果'}</span></div>${wk.map((k) => vsetCard(k, true)).join('')}</div>`;
+        h += `<details class="gsec-sub vset-panel" data-keep="oi_gvsets" ${store('oi_gvsets', '1') === '1' ? 'open' : ''}><summary class="sech"><b class="q-violet">🟣 紫裝套裝效果</b><span class="dim small">${v.vsets.active && v.vsets.active.length ? `已啟動 ${v.vsets.active.length} 項` : '湊滿 2 件或 4 件啟動效果'}</span><span class="sp"></span><span class="dim small chev"></span></summary>${wk.map((k) => vsetCard(k, true)).join('')}</details>`;
       }
     }
     h += `</section>`;
@@ -1568,7 +1569,7 @@ document.body.addEventListener('click', (e) => {
   if (b.dataset.sellmat) return cmd('sellmat', { n: b.dataset.sellmat });
   if (b.dataset.go) { const [f, zone] = b.dataset.go.split(':'); cmd('go', { f: +f, zone }); }
   else if (b.dataset.buy) cmd('buy', { n: +b.dataset.buy });
-  else if (b.dataset.a === 'loadoutSave') cmd('loadoutSave', {});
+  else if (b.dataset.a === 'loadoutSave') { e.preventDefault(); cmd('loadoutSave', {}); }
   else if (b.dataset.a === 'loadoutApply') cmd('loadoutApply', { i: +b.dataset.i });
   else if (b.dataset.a === 'loadoutDel') { if (confirm('刪掉這套換裝方案？')) cmd('loadoutDel', { i: +b.dataset.i }); }
   else if (b.dataset.a) cmd(b.dataset.a);
@@ -1659,7 +1660,9 @@ const QJ_DESTS = [
   { n: '商業 › 二手攤', k: '二手攤 撿漏 裝備', go: () => goTab('bt') },
   { n: '商業 › 寄賣所', k: '寄賣 拍賣 玩家交易 掛單', go: () => goTab('mk') },
   { n: '商業 › 素材行情（直接賣出）', k: '市場 行情 素材 漲價 賣素材 收購價', go: () => goTab('cmkt') },
-  { n: '眷族 › 總覽與神意', k: '眷族 主神 神意 捐款 稱號 二つ名 殊勳銘刻 指揮官', go: () => OI.goWorld?.('fam', 'home') },
+  { n: '眷族 › 總覽與客廳日常', k: '眷族 主神 客廳 捐款 指揮官 概況', go: () => OI.goWorld?.('fam', 'home') },
+  { n: '眷族 › 神意與異端兒', k: '神意 神意點 重選 發展能力 異端兒', go: () => OI.goWorld?.('fam', 'whim') },
+  { n: '眷族 › 榮譽廳（戰利品陳列牆／殊勳／稱號／二つ名）', k: '榮譽廳 戰利品 陳列牆 串門子 稱號 二つ名 殊勳銘刻', go: () => OI.goWorld?.('fam', 'hall') },
   { n: '眷族 › 家人與招募', k: '家人 成員 招募 找人 應徵 分配工作 編組', go: () => OI.goWorld?.('fam', 'mem') },
   { n: '眷族 › 本部設施', k: '本部 擴建 訓練場 藥房 鍛冶場 倉庫', go: () => OI.goWorld?.('fam', 'base') },
   { n: '眷族 › 資金、家計簿、治療院與倉庫', k: '資金 稅 維護 治療院 傷兵 宴會 眷族倉庫 搬回', go: () => OI.goWorld?.('fam', 'fund') },
