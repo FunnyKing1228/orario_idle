@@ -19,12 +19,14 @@ const BROS = [
 const FIXED = {
   bros: { hp: 780000, atk: 820, def: 190, spd: 88, dex: 255, hitCap: .034, combo: .13, syncAtk: 1.14 },
   // 琉／奧塔爾血量改掛玩家輸出（spawnOne）；這裡留招式參數與底版攻防
-  // pad≈22：深層裝暴擊／連段相對白字攻擊的膨脹；sec＝目標純普攻秒數
-  // pad：深層裝暴擊／連段／武技相對白字的膨脹（PINGU 實測約 ×200）
-  ryu: { atk: 980, def: 125, spd: 320, dex: 310, hitCap: .11, wind: .13, heal: .16, healCast: 3, healBreak: .08, sec: 95, pad: 180 },
-  ottar: { atk: 1150, def: 240, spd: 220, dex: 280, hitCap: .12, vini: .22, viniCast: 2.5, regen: .006, sec: 140, pad: 180, regenDps: .07 },
+  // 戰鬥 2.0 導入 bonusM 軟頂後，實戰 pad 由舊版 ~180 收斂至 ~15（法師）～54（頂配短匕）；
+  // 配合 playerOut 依武器型態縮放，並於實戰中以實際 DPS 動態封頂自補／再生，杜絕任何流派卡死。
+  ryu: { atk: 980, def: 125, spd: 320, dex: 310, hitCap: .11, wind: .13, heal: .16, healCast: 3, healBreak: .08, healMax: 3, sec: 85, pad: 42 },
+  ottar: { atk: 1150, def: 240, spd: 220, dex: 280, hitCap: .12, vini: .22, viniCast: 2.5, regen: .006, sec: 120, pad: 42, regenDps: .07 },
 };
-// 跟黑角同型：白字輸出 × 出手軟頂 APS × 依流派暴擊／穿透調整後的有效倍率（坦／法系不會被極限暴擊的 pad=180 卡死）
+// 戰鬥 2.0 各武器相對白字×APS 的實戰倍率權重（法杖受詠唱與精神力循環影響，實測顯著低於短匕連段）
+const WT_PAD_K = { staff: .42, sword: .78, heavy: .78, spear: .78, bow: .78, dagger: 1, fist: 1 };
+// 跟黑角同型：白字輸出 × 出手軟頂 APS × 依流派暴擊／穿透／武器調整後的有效倍率
 function playerOut(c) {
   const p = H.api.stats(c);
   const soft = p.spdSoft != null ? p.spdSoft : 200 * (p.gap || 1);
@@ -33,7 +35,10 @@ function playerOut(c) {
   const out = Math.max(25, p.atk || 0, p.matk || 0);
   const critM = 1 + Math.min(1, p.crit || 0) * (p.critDmg || .5);
   const penM = 1 + (p.pen || 0) * .6;
-  const buildK = Math.min(1, Math.max(.35, (critM * penM - 1) / 2.2 + .35));
+  const wt = (H.api.gw && H.api.gw(c) && H.api.gw(c).t) || (c.eq && c.eq.weapon && c.eq.weapon.sub) || c.wt || '';
+  const wtK = WT_PAD_K[wt] || .78;
+  const critK = Math.min(1, Math.max(.35, (critM * penM - 1) / 2.2 + .35));
+  const buildK = Math.max(.2, critK * wtK);
   return { p, out, aps, soft, buildK };
 }
 const G = (c) => (c.lvGate = c.lvGate || { cleared: {}, hinted: {}, loses: {}, cdDay: 0 });
@@ -75,7 +80,7 @@ function spawnOne(c, name, kind, extra = {}) {
   m.lvGate = 1; m.gateKind = kind; m.val = 0; m.noFlee = 1; m.boss = 1;
   if (kind === 'ryu' || kind === 'ottar') {
     const { p, out, aps, buildK } = playerOut(c);
-    const pad = (F0.pad || 180) * buildK, sec = F0.sec || 90;
+    const pad = (F0.pad || 42) * buildK, sec = F0.sec || 85;
     m.hp = m.maxhp = Math.round(out * aps * sec * pad * (extra.hpK || 1));
     // 威脅主要靠 hitCap；底攻至少能蹭到防，並跟玩家血量掛一點鉤
     m.atk = Math.max(F0.atk, (p.maxhp || 1000) * (kind === 'ryu' ? .045 : .055)) * (extra.atkK || 1);
@@ -146,27 +151,34 @@ function tickBros(c, p) {
     c.hp = Math.max(1, c.hp - dmg); sayArt(c, '賈里巴四兄弟', '合擊陣型', `${fin.n} 補上致命一擊（${dmg}）`);
   }
 }
+function liveDpsOf(g) {
+  return g && (g.fightSec || 0) >= 8 && (g.dealt || 0) > 0 ? g.dealt / g.fightSec : null;
+}
 function tickRyu(c, p) {
   const m = living(c)[0]; if (!m) return;
   const g = G(c);
-  // 詠唱中：扣血夠多就打斷；否則讀完再補
+  const ldps = liveDpsOf(g);
+  // 詠唱中：扣血夠多就打斷；否則讀完再補（依實戰 DPS 封頂，避免任何流派打不斷或補大於輸出）
   if (g.healCast > 0) {
     const lost = Math.max(0, (g.healHp0 || m.hp) - m.hp);
     g.healDmg = (g.healDmg || 0) + lost;
     g.healHp0 = m.hp;
-    const breakNeed = m.healFlat != null ? Math.max(1, m.healFlat * .45) : m.maxhp * FIXED.ryu.healBreak;
+    const rawHeal = m.healFlat != null ? m.healFlat : Math.round(m.maxhp * FIXED.ryu.heal);
+    const effHeal = ldps ? Math.min(rawHeal, Math.max(1, Math.round(ldps * 4.5))) : rawHeal;
+    const breakNeed = Math.max(1, Math.round(effHeal * .45));
     if (g.healDmg >= breakNeed) {
-      g.healCast = 0; g.healDmg = 0; g.healCd = Date.now() / 1000 + 10;
+      g.healCast = 0; g.healDmg = 0; g.healCd = Date.now() / 1000 + 12;
       if (g.artCd) delete g.artCd['琉:諾亞治癒'];
       sayArt(c, '琉', '諾亞治癒', '詠唱被打斷');
     } else {
       g.healCast -= .5;
       if (g.healCast <= 0) {
-        const heal = m.healFlat != null ? m.healFlat : Math.round(m.maxhp * FIXED.ryu.heal);
-        m.hp = Math.min(m.maxhp, m.hp + heal);
-        g.healCd = Date.now() / 1000 + 20;
+        m.hp = Math.min(m.maxhp, m.hp + effHeal);
+        g.lastHp = m.hp;
+        g.healN = (g.healN || 0) + 1;
+        g.healCd = Date.now() / 1000 + 22;
         g.healDmg = 0;
-        sayArt(c, '琉', '諾亞治癒', `傷口合攏（+${heal}）`);
+        sayArt(c, '琉', '諾亞治癒', `傷口合攏（+${effHeal}）`);
       }
     }
     m.atk = m._atk0 * .55; m.spd = m._spd0 * .7; // 詠唱時動作變慢
@@ -191,7 +203,7 @@ function tickRyu(c, p) {
     if (isNight && !g.shownStar) { g.shownStar = 1; showRyuStar(c, dmg); }
     else sayArt(c, '琉', isNight ? '妖精星唱・光明之風' : '光明之風', `光彈炸開（${dmg}）`);
   }
-  if (m.hp < m.maxhp * .35 && !(g.healCd > Date.now() / 1000)) {
+  if (m.hp < m.maxhp * .35 && !(g.healCd > Date.now() / 1000) && (g.healN || 0) < (FIXED.ryu.healMax || 3)) {
     g.healCast = FIXED.ryu.healCast; g.healDmg = 0; g.healHp0 = m.hp;
     sayArt(c, '琉', '諾亞治癒', '開始詠唱');
   }
@@ -200,8 +212,11 @@ function tickOttar(c, p) {
   const m = living(c)[0]; if (!m) return; const g = G(c);
   if (m.stortus) {
     const before = m.hp;
-    const regen = m.regenFlat != null ? m.regenFlat : Math.round(m.maxhp * FIXED.ottar.regen);
+    const rawRegen = m.regenFlat != null ? m.regenFlat : Math.round(m.maxhp * FIXED.ottar.regen);
+    const ldps = liveDpsOf(g);
+    const regen = ldps ? Math.min(rawRegen, Math.max(1, Math.round(ldps * .12 * .5))) : rawRegen;
     m.hp = Math.min(m.maxhp, m.hp + regen);
+    g.lastHp = m.hp;
     g.regenLog = (g.regenLog || 0) + .5;
     if (g.regenLog >= 12 && m.hp > before) { g.regenLog = 0; sayArt(c, '奧塔爾', '我戰我在', '傷口正以可見的速度合攏'); }
   }
@@ -240,7 +255,17 @@ function tickOttar(c, p) {
     else sayArt(c, '奧塔爾', '希爾帝斯・惟尼', '金色纏上斧刃——下一擊要來了');
   }
 }
-function combatTick(c, p) { const g = c.lvGate; if (!g || !g.fight) return; if (g.kind === 'bros') tickBros(c, p); else if (g.kind === 'ryu') tickRyu(c, p); else if (g.kind === 'ottar') tickOttar(c, p); if (living(c).length && (c.hp <= 0 || c.hp <= p.maxhp * .05)) end(c, 'lose'); }
+function combatTick(c, p) {
+  const g = c.lvGate; if (!g || !g.fight) return;
+  const m0 = living(c)[0];
+  if (m0 && (g.kind === 'ryu' || g.kind === 'ottar')) {
+    g.fightSec = (g.fightSec || 0) + .5;
+    if (g.lastHp != null && m0.hp < g.lastHp) g.dealt = (g.dealt || 0) + (g.lastHp - m0.hp);
+    g.lastHp = m0.hp;
+  }
+  if (g.kind === 'bros') tickBros(c, p); else if (g.kind === 'ryu') tickRyu(c, p); else if (g.kind === 'ottar') tickOttar(c, p);
+  if (living(c).length && (c.hp <= 0 || c.hp <= p.maxhp * .05)) end(c, 'lose');
+}
 function begin(c, fromLv) {
   if (!live()) return '現在不行。';
   const gate = gateOf(fromLv); if (!gate) return '沒什麼事。';
@@ -253,7 +278,7 @@ function begin(c, fromLv) {
   if (!solo(c)) return '這裡擠不下那麼多人。';
   if (c.rival && c.rival.on) return '現在騰不出手。';
   const g = G(c); if (g.fight) return '還在打。';
-  c.mons = []; g.fight = 1; g.fromLv = fromLv; g.kind = gate.kind; g.t0 = Date.now() / 1000; g.artCd = {}; g.comboT = 0; g.windT = 0; g.viniT = 0; g.weakT = 0; g.healCast = 0; g.healDmg = 0; g.viniCast = 0; g.regenLog = 0;
+  c.mons = []; g.fight = 1; g.fromLv = fromLv; g.kind = gate.kind; g.t0 = Date.now() / 1000; g.artCd = {}; g.comboT = 0; g.windT = 0; g.viniT = 0; g.weakT = 0; g.healCast = 0; g.healDmg = 0; g.healN = 0; g.fightSec = 0; g.dealt = 0; g.lastHp = null; g.viniCast = 0; g.regenLog = 0;
   g.showAt = 0; g.shownStar = 0; g.shownRage = 0; g.shownVini = 0; c.lvGateShow = null;
   H.api.log(c, 'danger ev', gate.start);
   H.api.log(c, 'sys', '（交手期間：神匠被動、紫套與戰中吸血暫時失效。）');
@@ -347,6 +372,14 @@ function view(c) {
   if (show) out.lvGateShow = show;
   return out;
 }
+H.on('worldLoad', (_dir, world) => {
+  if (!world || !world.chars) return;
+  for (const c of Object.values(world.chars)) {
+    if (c && c.lvGate && c.lvGate.fight && !living(c).length) {
+      c.lvGate.fight = 0; c.lvGate.healCast = 0; c.lvGate.viniCast = 0;
+    }
+  }
+});
 H.on('combatTick', (c, p) => { if (c.lvGate && c.lvGate.fight) combatTick(c, p); });
 H.on('kill', (c, m) => { if (!m || !m.lvGate) return; if (m.gateKind === 'bros') { const left = living(c); H.api.log(c, 'sys', `${m.n} 退到後方。（連攜${left.length >= 3 ? '還在' : '斷了一截'}）`); } checkWin(c); });
 H.on('faint', (c) => { if (c.lvGate && c.lvGate.fight) end(c, 'lose'); });

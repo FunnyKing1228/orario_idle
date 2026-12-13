@@ -179,4 +179,25 @@ t('奧塔爾惟尼有前搖', (() => {
   while (c.lvGate.viniCast > 0) LG.tickOttar(c, E.stats(c));
   return casting && c.hp < hp0 && (c.log || []).some((l) => /惟尼/.test(l.s));
 })());
+t('法杖流派琉血量正確縮放且諾亞治癒有次數與實戰DPS封頂', (() => {
+  const c = mk('staff5'); c.lv = 5; c.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP; c.loc = { f: 34, zone: 'main' }; c.hp = 99999;
+  c.wt = 'staff'; c.eq = { weapon: { id: 'w1', slot: 'weapon', sub: 'staff', q: 'myth', n: '測杖', fixed: { matk: 8000 }, lines: [{ s: 'crit', tier: 1, v: 1 }, { s: 'critDmg', tier: 1, v: 3 }], enh: {} } };
+  const po = LG.playerOut(c);
+  LG.begin(c, 5); const m = LG.living(c)[0];
+  m.hp = m.maxhp * .3; c.lvGate.healCd = 0; c.lvGate.fightSec = 30; c.lvGate.dealt = 300000; // 10k live DPS
+  LG.tickRyu(c, E.stats(c));
+  const hpBefore = m.hp;
+  while (c.lvGate.healCast > 0) LG.tickRyu(c, E.stats(c));
+  const healed = m.hp - hpBefore;
+  c.lvGate.healN = LG.FIXED.ryu.healMax; c.lvGate.healCd = 0; m.hp = m.maxhp * .2;
+  LG.tickRyu(c, E.stats(c));
+  return po.buildK <= 0.45 && healed <= 50000 && !(c.lvGate.healCast > 0);
+})());
+t('重開無殘留怪時自動清掉 lvGate.fight 不誤罰', (() => {
+  const c = mk('orphan'); c.lv = 5; c.exc = F.LV_NEED[5] - F.EXC_SOFT_GAP;
+  c.lvGate = { cleared: {}, hinted: {}, loses: {}, cdDay: 0, fight: 1, kind: 'ryu', fromLv: 5 };
+  c.mons = [];
+  H.run('worldLoad', process.env.DATA_DIR, { chars: { [c.id]: c } });
+  return c.lvGate.fight === 0 && c.exc === F.LV_NEED[5] - F.EXC_SOFT_GAP && !LG.onCd(c);
+})());
 console.log(`lvgate: ${pass} 通過，${fail} 失敗`); if (fail) process.exit(1);
