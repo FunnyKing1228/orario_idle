@@ -140,5 +140,41 @@ const giveMyth = (c, fromName) => {
   t('選蝶 PASe', E.PASe(c, 'lure2') && E.PAS(c, 'lure'));
 }
 
+// 舊版神匠進化保留原持有被動 + 依新檔位重算底材 + 舊存檔修補不誤傷新件
+{
+  const c = mk('legacy_evo');
+  c.maxFloor = 50;
+  const N = I.NAMED.find((x) => x.n === '冰原的霜裘');
+  const it = giveMyth(c, '冰原的霜裘');
+  it.pas = 'shell';
+  it.lines = I.makeMythLines({ ...N, pas: 'shell' }, it.band);
+  for (const [n, q] of Object.entries(ME.byFrom['冰原的霜裘'].need)) c.mats[n] = (c.mats[n] || 0) + q;
+  const prev = ME.listFor(c).find((x) => x.id === it.id);
+  t('舊霜裘預覽顯示深層硬殼', prev && prev.pas && prev.pas.n === '深層硬殼', prev && prev.pas);
+  const err = ME.evolve(c, it.id);
+  t('舊霜裘可進化', !err, err);
+  t('舊霜裘進化後維持 shell2', it.pas === 'shell2' && it.d.includes('深層硬殼'), { pas: it.pas, d: it.d });
+  const expDef = Math.round(I.baseStats('armor', 'light', it.band).def * 1.12 * 1000) / 1000;
+  t('舊霜裘進化後底材防禦跟上新檔位', Math.abs(it.fixed.def - expDef) < 0.01, { got: it.fixed.def, exp: expDef });
+
+  // 新版霜裘（frost）正常進化成 frost2，且不被 repairLegacyEvo 誤改
+  const fresh = giveMyth(c, '冰原的霜裘');
+  for (const [n, q] of Object.entries(ME.byFrom['冰原的霜裘'].need)) c.mats[n] = (c.mats[n] || 0) + q;
+  const err2 = ME.evolve(c, fresh.id);
+  t('新霜裘進化成 frost2', !err2 && fresh.pas === 'frost2', { err2, pas: fresh.pas });
+  const fixed0 = ME.repairLegacyEvo(c);
+  t('新霜裘不被修補誤傷', fixed0 === 0 && fresh.pas === 'frost2', { fixed0, pas: fresh.pas });
+
+  // 模擬已遭舊版 bug 覆寫成 frost2 且防禦偏低的舊霜裘，驗證啟動修補精準還原
+  const broken = giveMyth(c, '冰原的霜裘');
+  broken.evo = 1; broken.evoFrom = '冰原的霜裘'; broken.n = '深層・冰原的霜裘';
+  broken.pas = 'frost2'; broken.band = 23; broken.f = 44;
+  broken.fixed = { def: 60.623, evade: 0.083, defPct: 0.149 };
+  broken.lines = I.makeMythLines({ ...N, pas: 'shell' }, 20);
+  const fixed1 = ME.repairLegacyEvo(c);
+  t('修補誤覆寫的舊霜裘', fixed1 >= 2 && broken.pas === 'shell2' && Math.abs(broken.fixed.def - expDef) < 0.01 && broken.d.includes('深層硬殼'), { fixed1, pas: broken.pas, def: broken.fixed.def });
+  t('修補具冪等性', ME.repairLegacyEvo(c) === 0);
+}
+
 console.log(`mythevo: ${ok} 通過，${bad} 失敗`);
 if (bad) process.exit(1);

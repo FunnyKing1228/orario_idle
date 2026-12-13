@@ -57,6 +57,36 @@ const PAS_EVO = {
   chrono: 'chrono2', frost: 'frost2', blood: 'blood2', warden: 'warden2',
 };
 
+// 舊版神匠去重改表前曾持有的被動對照（僅供啟動時修補被誤覆蓋的已進化舊件）
+const LEGACY_PAS = {
+  '雙頭水蛇的鱗劍': 'tide',
+  '晶石荒野的指環': 'mirror',
+  '晶石峽谷的踏靴': 'first',
+  '白宮前庭的耳骨': 'king',
+  '灰燼平原的行靴': 'first',
+  '冰原的霜裘': 'shell',
+  '冰河的霜巨劍': 'ember',
+  '冰之迴廊的凍戒': 'mirror',
+  '荒野入口的骨盾': 'guard',
+  '空洞兵的護手': 'shell',
+  '迷宮底的殘響刃': 'shadow',
+  '裂縫邊的紫晶墜': 'tide',
+  '虛空側廊的無聲弓': 'ambush',
+  '深淵之瞳的凝視': 'giant',
+  '溺城衛兵的盔': 'shell',
+  '市集秤手的手套': 'exec',
+  '鐘樓的小鈴': 'first',
+  '星砂沙漏': 'tide',
+  '觀星者的指環': 'mirror',
+};
+
+// 依裝備「實際持有的被動」決定進化結果，避免改表前的舊神匠在進化時被強行換成別系被動
+function evoPasFor(it, e) {
+  const fromItem = it && it.pas && PAS_EVO[it.pas];
+  if (fromItem && I.PASSIVE[fromItem]) return fromItem;
+  return e.pas;
+}
+
 // 依來源樓層挑素材包（越深越貴、越難凑）。不下層藍蝶——那是 B6–7 稀有，只留給「藍蝶的耳墜」主題件。
 function matPack(f) {
   if (f <= 12) return { '硬甲獸的甲片': 8 + Math.floor(f / 3), '幼龍的鱗片': 3 };
@@ -164,26 +194,79 @@ function evolve(c, id) {
   const chk = canEvo(c, r.it); if (!chk || !chk.e) return '這件神匠不能進化（或已經進化過了）。';
   if (chk.why) return chk.why;
   const { e, cost } = chk, it = r.it;
+  const pas2 = evoPasFor(it, e);
   for (const [n, q] of Object.entries(e.need)) takeMat(c, n, q);
   c.money -= cost;
   it.evoFrom = it.n;
   it.n = e.n;
-  it.d = e.d;
-  it.pas = e.pas;
+  it.d = pas2 === e.pas ? e.d : `${it.evoFrom} 在深層重新鍛過。被動變成【${I.PASSIVE[pas2].n}】。`;
+  it.pas = pas2;
   const oldBand = it.band || 1;
   it.band = Math.max(oldBand, e.band);
   it.evo = 1;
   it.f = Math.max(it.f || 1, e.minF);
-  // 戰鬥 2.0：進化低層神匠時，將固定屬性依新舊檔位落差補升，讓進化的老神匠真正跟上深層防禦與血量
+  // 戰鬥 2.0：進化神匠時取「新檔位底材×1.12」與「原固定屬性×檔位落差倍率」較高者，確保老件與深層件底材皆不吃虧
   const bandBoost = Math.min(3.2, Math.max(1.12, Math.pow(1.06, Math.max(0, it.band - oldBand))));
-  for (const k of Object.keys(it.fixed || {})) {
-    if (typeof it.fixed[k] === 'number') it.fixed[k] = Math.round(it.fixed[k] * bandBoost * 1000) / 1000;
+  const N = I.NAMED.find((x) => x.n === it.evoFrom);
+  const sub = it.sub ?? (N ? N.sub ?? '' : '');
+  const baseOld = I.baseStats(it.slot, sub, oldBand) || {};
+  const baseNew = I.baseStats(it.slot, sub, it.band) || {};
+  const keys = new Set([...Object.keys(it.fixed || {}), ...Object.keys(baseNew)]);
+  it.fixed = it.fixed || {};
+  for (const k of keys) {
+    const cur = typeof it.fixed[k] === 'number' ? it.fixed[k] : 0;
+    const extra = Math.max(0, cur - (baseOld[k] || 0));
+    const byBase = Math.round(((baseNew[k] || 0) + extra) * 1.12 * 1000) / 1000;
+    const byBoost = Math.round(cur * bandBoost * 1000) / 1000;
+    const next = Math.max(byBase, byBoost);
+    if (next > 0) it.fixed[k] = next;
   }
   c.invVer = (c.invVer || 0) + 1;
   const smith = hasSmith(c) ? '你自己守著爐火，把神匠重新鍛了一遍。' : '工房的匠人把神匠重新鍛了一遍。';
-  X.log(c, 'feat loot q-myth', `✦ ${smith}「${it.evoFrom}」→「${it.n}」。被動變成【${I.PASSIVE[e.pas].n}】。（−₣${X.fmt(cost)}）`);
+  X.log(c, 'feat loot q-myth', `✦ ${smith}「${it.evoFrom}」→「${it.n}」。被動變成【${I.PASSIVE[pas2].n}】。（−₣${X.fmt(cost)}）`);
   try { require('./hooks').run('charDirty', c); } catch (_) { /* */ }
   return null;
+}
+
+function repairLegacyEvo(c) {
+  if (!c) return 0;
+  let fixed = 0;
+  const all = [...Object.values(c.eq || {}), ...(c.inv || [])];
+  for (const it of all) {
+    if (!it || it.q !== 'myth' || !it.evo || !it.evoFrom) continue;
+    const N = I.NAMED.find((x) => x.n === it.evoFrom);
+    if (!N) continue;
+    const e = byFrom[it.evoFrom];
+    const oldPas = LEGACY_PAS[it.evoFrom];
+    const oldPas2 = oldPas && PAS_EVO[oldPas];
+    if (e && oldPas2 && it.pas === e.pas && oldPas2 !== it.pas && I.PASSIVE[oldPas2]) {
+      const band = it.band || I.bandOf(it.f || N.f);
+      const actual = (it.lines || []).map((l) => l.s).join(',');
+      const oldKeys = I.makeMythLines({ ...N, pas: oldPas }, band).map((l) => l.s).join(',');
+      const newKeys = I.makeMythLines(N, band).map((l) => l.s).join(',');
+      if (actual && actual === oldKeys && actual !== newKeys) {
+        it.pas = oldPas2;
+        it.d = `${it.evoFrom} 在深層重新鍛過。被動變成【${I.PASSIVE[oldPas2].n}】。`;
+        fixed++;
+      }
+    }
+    // 補齊先前進化時底材未隨新檔位補升的落差
+    const sub = it.sub ?? (N.sub ?? '');
+    const baseMin = I.baseStats(it.slot, sub, it.band || I.bandOf(it.f || N.f)) || {};
+    it.fixed = it.fixed || {};
+    for (const [k, bv] of Object.entries(baseMin)) {
+      const floor = Math.round(bv * 1.12 * 1000) / 1000;
+      if (typeof it.fixed[k] === 'number' && it.fixed[k] < floor) {
+        it.fixed[k] = floor;
+        fixed++;
+      }
+    }
+  }
+  if (fixed > 0) {
+    c.invVer = (c.invVer || 0) + 1;
+    try { require('./hooks').run('charDirty', c); } catch (_) { /* */ }
+  }
+  return fixed;
 }
 
 function listFor(c) {
@@ -198,7 +281,7 @@ function listFor(c) {
       }
       return;
     }
-    const e = chk.e, cost = evoCost(c, e), P = I.PASSIVE[e.pas], P0 = I.PASSIVE[it.pas];
+    const e = chk.e, cost = evoCost(c, e), pas2 = evoPasFor(it, e), P = I.PASSIVE[pas2], P0 = I.PASSIVE[it.pas];
     out.push({
       id: it.id, n: it.n, to: e.n, pas0: P0, pas: P, up: (P && P.up) || (P && P.d) || '',
       need: e.need, cost, minF: e.minF, why: chk.why, ok: !chk.why, worn: !!worn, smith: hasSmith(c),
@@ -209,6 +292,10 @@ function listFor(c) {
   return out;
 }
 
+H.on('worldLoad', (_dir, world) => {
+  if (!world || !world.chars) return;
+  for (const c of Object.values(world.chars)) repairLegacyEvo(c);
+});
 H.on('enterFloor', (c, f) => {
   if ((c.maxFloor || 1) >= UNLOCK_F || f >= UNLOCK_F) openStory(c);
 });
@@ -218,4 +305,4 @@ H.on('view', (c) => {
 });
 H.on('command', (c, m) => (m.a === 'mythevo' ? evolve(c, m.id) : undefined));
 
-module.exports = { EVO, SPECIAL, PAS_EVO, UNLOCK_F, evolve, canEvo, listFor, evoCost, byFrom, unlocked, openStory };
+module.exports = { EVO, SPECIAL, PAS_EVO, LEGACY_PAS, UNLOCK_F, evoPasFor, repairLegacyEvo, evolve, canEvo, listFor, evoCost, byFrom, unlocked, openStory };
