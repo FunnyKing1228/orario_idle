@@ -4053,10 +4053,12 @@ function partyKillGrow(c, m) {
     const lv0 = n.lv || 1;
     const rng = NPC_RANGE[clamp(lv0, 1, 7)] || [1, 7];
     const floorK = f > rng[1] ? Math.min(2.4, 1 + (f - rng[1]) * 0.08) : (f < rng[0] ? Math.max(0.25, 1 - (rng[0] - f) * 0.08) : 1);
-    const baseExc = boss ? 8 : strong ? 1.5 : 0.45;
+    const baseExc = boss ? 5 : strong ? 0.5 : 0.06;
     n.exc = (n.exc || 0) + baseExc * floorK;
     if (f > (n.best || 1)) { n.best = f; major = true; }
     npcLevel(n);
+    a.lv = n.lv || a.lv;
+    a.tier = npcTier(n);
     if ((n.lv || 1) > lv0) major = true;
     affBit(c, n, boss ? 2 : strong ? 0.35 : 0.08, 4);
     if (boss) { if (npcGearGrow(n, 0.06, c)) major = true; }
@@ -4522,6 +4524,7 @@ function coopEvent(c, type, data) {
 H.on('coopEvent', (c, type, data) => { ensure(); try { coopEvent(c, type, data); } catch (e) { console.error('coopEvent', type, e.message); } });
 // 世界時間和新聞（ARCH2.md 1.2）。模擬器裡世界是懶惰建立的，時間跟著地城的 tick 走
 A.worldTime = () => { ensure(); const k = clock(); return { sec: W.sec, day: k.day, h: k.h, part: k.part, live: LIVE }; };
+A.npcLive = (id) => { ensure(); const n = npcById(String(id)); return alive(n) ? { lv: n.lv || 1, tier: npcTier(n) } : null; };
 A.news = (s, k) => { ensure(); addNews(String(s), typeof k === 'string' ? k : 'w', true); };
 
 // ---------------- 指令 ----------------

@@ -33,7 +33,8 @@
     const mem = px.mem || [], ids = px.ids || [];
     const E_ = v.world && v.world.esc && v.world.esc.on && !town ? v.world.esc : null; // 護衛委託的委託人：跟在你身邊、不會打架
     const lovId = (OI.bondFull && OI.bondFull() && OI.bondFull().lover && OI.bondFull().lover.id) || '';
-    const sig = [ids, mem.map((a) => [a.id, a.ko]), (px.down || []).map((d) => d.id), town, v.name, E_ && E_.who, E_ && E_.away, lovId];
+    const townSig = town ? ids.map((id) => { const n = (px.roster || []).find((r) => String(r.id) === String(id)); return n ? [id, n.lv, n.tier || 0, n.sig || ''] : [id]; }) : null;
+    const sig = [ids, townSig, mem.map((a) => [a.id, a.ko, a.lv, a.tier || 0]), (px.down || []).map((d) => d.id), town, v.name, E_ && E_.who, E_ && E_.away, lovId];
     if (changed('card', sig)) {
       const frontN = town ? ids.length : mem.filter((a) => !a.stu && !a.ko).length;
       const hasAny = town ? ids.length > 0 : (mem.length > 0 || !!E_);
@@ -56,7 +57,7 @@
           const br = OI.bondOf ? OI.bondOf(a.id) : null;
           const bTag = br && br.isLover ? '<span class="bpill pink">💕 戀人</span>' : br && br.isChild ? '<span class="bpill gold">🌟 孩子</span>' : '';
           h += `<div class="member ally${a.ko ? ' ko' : ''}${br && br.isLover ? ' is-lover' : ''}" data-mid="${esc(a.id)}"><div class="line"><b>${esc(a.n)}</b>${bTag}${a.stu ? '<span class="gold small">實習生</span>' : ''}<span class="sp"></span><span class="role r-${a.role}">${esc(a.rn)}</span></div>
-            <div class="line small dim pmeta">Lv${a.lv} ・ ${esc(a.wt)}${a.kit ? ` ・ ${esc(a.kit)}` : ''}${a.sig ? ` ・ ${esc(a.sig)}` : ''}</div>
+            <div class="line small dim pmeta">${OI.lvb(a.lv, a.tier || 0)} ・ ${esc(a.wt)}${a.kit ? ` ・ ${esc(a.kit)}` : ''}${a.sig ? ` ・ ${esc(a.sig)}` : ''}</div>
             <div class="line small pact"><span class="doing"></span><span class="sp"></span><span class="afx"></span></div>
             <div class="hpbar thin"><i class="ahp"></i></div><div class="atbbar thin"><i class="aatb"></i></div><div class="line small phpline"><span class="sp"></span><span class="ahpt"></span></div>
             ${a.stu || a.ko ? '' : `<div class="row small"><button class="btn small" data-pa="dismiss" data-id="${esc(a.id)}" title="非戰鬥時可先回地面">先回去</button></div>`}</div>`;

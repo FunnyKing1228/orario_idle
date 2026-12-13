@@ -60,8 +60,10 @@ function normNpc(n) {
   if (!n || n.id == null || !n.n) return null;
   const st = {};
   for (const k of E.STAT_KEYS) st[k] = Math.max(0, Number(n.st && n.st[k]) || 0);
-  return { id: String(n.id), n: String(n.n).slice(0, 16), lv: clamp(Math.floor(Number(n.lv) || 1), 1, 7), fam: n.fam ? String(n.fam) : '',
+  return { id: String(n.id), n: String(n.n).slice(0, 16), lv: clamp(Math.floor(Number(n.lv) || 1), 1, 7),
+    tier: clamp(Math.floor(Number(n.tier) || 0), 0, 4), fam: n.fam ? String(n.fam) : '',
     wt: normWt(n.wt), role: PD.ROLE[n.role] ? n.role : 'back', st, pers: n.pers || '', line: n.line ? String(n.line) : '', alias: n.alias || '', src: n.src || '',
+    sig: n.sig ? String(n.sig) : '', sigD: n.sigD ? String(n.sigD) : '',
     gq: Math.max(.5, Number(n.gq) || 1) };
 }
 function roster(c) {
@@ -900,7 +902,7 @@ function rosterView(c) {
   const t2 = now();
   const v = roster(c).map((n) => {
     const s = allyStats(n), kit = PD.kitOf(n);
-    return { id: n.id, n: n.n, lv: n.lv, fam: n.fam, wt: n.wt, wtN: PD.WT[n.wt].n, role: n.role, rn: PD.ROLE[n.role].n, pers: n.pers, line: n.line, alias: n.alias, src: n.src,
+    return { id: n.id, n: n.n, lv: n.lv, tier: n.tier || 0, fam: n.fam, wt: n.wt, wtN: PD.WT[n.wt].n, role: n.role, rn: PD.ROLE[n.role].n, pers: n.pers, line: n.line, alias: n.alias, src: n.src,
       kit: kit.n, kitK: kit.k, sig: n.sig || '', sigD: n.sigD || '',
       st: n.st, hp: s.maxhp, atk: Math.round(n.wt === 'mage' || n.role === 'heal' ? s.matk : s.atk), def: Math.round(s.def), spd: Math.round(s.spd), down: c.party.down[n.id] > t2 ? Math.ceil(c.party.down[n.id] - t2) : 0 };
   });
@@ -913,8 +915,13 @@ function view(c) {
   const out = {
     px: {
       ids: P.ids, max: PD.PARTY_MAX,
-      mem: P.mem.map((a) => ({ id: a.id, stu: !!a.stu, n: a.n, lv: a.lv, role: a.role, rn: PD.ROLE[a.role].n, wt: PD.WT[a.wt].n, kit: (a.kit && a.kit.n) || PD.kitOf(a).n, sig: (a.sig && a.sig.n) || '', hp: Math.max(0, Math.round(a.hp)), maxhp: a.s.maxhp, atb: Math.min(1, a.atb), pot: (a.potions || 0) + (a.hiPot || 0),
-        ko: !!a.ko, doing: a.doing, fx: Object.entries(a.fx).filter(([, s]) => s.t > 0).map(([k, s]) => ({ k, n: (AR().STATUS[k] || { n: k }).n, t: Math.ceil(s.t) })), dmg: Math.round(a.dmg), heal: Math.round(a.heal), kills: a.kills })),
+      mem: P.mem.map((a) => {
+        const live = !a.stu && H.api.npcLive ? H.api.npcLive(a.id) : null;
+        const lv = (live && live.lv) || a.lv;
+        const tier = live ? live.tier : (a.tier || 0);
+        return { id: a.id, stu: !!a.stu, n: a.n, lv, tier, role: a.role, rn: PD.ROLE[a.role].n, wt: PD.WT[a.wt].n, kit: (a.kit && a.kit.n) || PD.kitOf(a).n, sig: (a.sig && a.sig.n) || '', hp: Math.max(0, Math.round(a.hp)), maxhp: a.s.maxhp, atb: Math.min(1, a.atb), pot: (a.potions || 0) + (a.hiPot || 0),
+          ko: !!a.ko, doing: a.doing, fx: Object.entries(a.fx).filter(([, s]) => s.t > 0).map(([k, s]) => ({ k, n: (AR().STATUS[k] || { n: k }).n, t: Math.ceil(s.t) })), dmg: Math.round(a.dmg), heal: Math.round(a.heal), kills: a.kills };
+      }),
       down: Object.entries(P.down).filter(([, v]) => v > t).map(([id, v]) => ({ id, left: Math.ceil(v - t) })),
       res: P.res || null,
       taunt: alive(c).length ? { cd: Math.ceil((c.arts && c.arts.cd.taunt) || 0) } : null,
