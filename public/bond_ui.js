@@ -280,7 +280,7 @@
         <span class="bpill ${n.isLover ? 'pink' : n.tierLv >= 3 ? 'gold' : n.tierLv >= 2 ? 'ok' : ''}">${esc(n.tierN)}</span>
         ${n.mine ? '<span class="bpill ok">家人</span>' : ''}
         <span class="sp"></span>
-        ${lvb(n.lv, 0)}
+        ${lvb(n.lv, n.lvTier || 0)}
       </div>
       <div class="dim small" style="margin:2px 0 6px">${esc(n.fam)}・${esc(n.wt)}（${esc(n.rn)}）・${esc(n.pers)}${n.bonusPct > 0 ? `・<span class="green">贈裝／羈絆實戰 +${n.bonusPct}%</span>` : ''}</div>
       <div class="bmeters">

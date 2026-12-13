@@ -943,6 +943,7 @@ function buildView(c) {
         fam: famN(n.fam),
         mine: !!(d.god && n.fam === d.god),
         lv: n.lv || 1,
+        lvTier: (H.api.npcLive && H.api.npcLive(n.id) ? H.api.npcLive(n.id).tier : 0),
         wt: WD.WEAPN[n.wt] || n.wt,
         wtK: n.wt === 'mage' ? 'staff' : n.wt,
         pers: (WD.PERS[n.pers] && WD.PERS[n.pers].n) || '',
